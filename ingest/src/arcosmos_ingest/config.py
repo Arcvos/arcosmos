@@ -1,0 +1,115 @@
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+from dataclasses import dataclass
+from functools import cache
+from importlib.metadata import version
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from dotenv import load_dotenv
+
+# config.py -> arcosmos_ingest -> src -> ingest -> repo root
+REPO_ROOT = Path(__file__).resolve().parents[3]
+INGEST_ROOT = REPO_ROOT / "ingest"
+
+R2_VARS = ("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET")
+
+
+class ConfigError(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True)
+class R2Config:
+    endpoint_url: str
+    access_key_id: str
+    secret_access_key: str
+    bucket: str
+
+
+R2_HOST_SUFFIX = ".r2.cloudflarestorage.com"
+
+
+def _r2_endpoint(account: str, bucket: str) -> str:
+    """Accept either the account ID or the S3 endpoint URL the R2 dashboard shows.
+
+    The URL form keeps any jurisdiction label (e.g. <id>.eu.r2.cloudflarestorage.com).
+    """
+    if "://" in account or R2_HOST_SUFFIX in account:
+        parts = urlsplit(account if "://" in account else f"https://{account}")
+        host = parts.hostname or ""
+        path_bucket = parts.path.strip("/")
+        if path_bucket and path_bucket != bucket:
+            raise ConfigError(
+                f"R2_ACCOUNT_ID points at bucket {path_bucket!r} but R2_BUCKET is {bucket!r}."
+            )
+    else:
+        host = f"{account}{R2_HOST_SUFFIX}"
+    account_id = host.split(".")[0]
+    if not host.endswith(R2_HOST_SUFFIX) or not re.fullmatch(r"[0-9a-f]{32}", account_id):
+        raise ConfigError(
+            "R2_ACCOUNT_ID should be your 32-character account ID, or the S3 endpoint URL "
+            "shown with the API token (https://<account id>.r2.cloudflarestorage.com)."
+        )
+    return f"https://{host}"
+
+
+@dataclass(frozen=True)
+class Config:
+    database_url: str
+    data_dir: Path
+    migrations_dir: Path
+    r2: R2Config | None
+
+
+def load_config() -> Config:
+    # Real environment variables win over ingest/.env.
+    load_dotenv(INGEST_ROOT / ".env")
+
+    database_url = os.environ.get("DATABASE_URL")
+    if not database_url:
+        raise ConfigError(
+            "DATABASE_URL is not set. Copy ingest/.env.example to ingest/.env and fill it in."
+        )
+
+    r2_values = {name: os.environ.get(name, "").strip() for name in R2_VARS}
+    missing = [name for name, value in r2_values.items() if not value]
+    if len(missing) == len(R2_VARS):
+        r2 = None
+    elif missing:
+        raise ConfigError(f"R2 is partly configured. Missing: {', '.join(missing)}")
+    else:
+        r2 = R2Config(
+            endpoint_url=_r2_endpoint(r2_values["R2_ACCOUNT_ID"], r2_values["R2_BUCKET"]),
+            access_key_id=r2_values["R2_ACCESS_KEY_ID"],
+            secret_access_key=r2_values["R2_SECRET_ACCESS_KEY"],
+            bucket=r2_values["R2_BUCKET"],
+        )
+
+    return Config(
+        database_url=database_url,
+        data_dir=Path(os.environ.get("ARCOSMOS_DATA_DIR", REPO_ROOT / "data")),
+        migrations_dir=REPO_ROOT / "db" / "migrations",
+        r2=r2,
+    )
+
+
+@cache
+def ingest_version() -> str:
+    """Package version plus the git commit, so every release records the code that loaded it."""
+    base = version("arcosmos-ingest")
+    try:
+        commit = subprocess.run(
+            ["git", "rev-parse", "--short=12", "HEAD"],
+            cwd=REPO_ROOT, capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        dirty = subprocess.run(
+            ["git", "status", "--porcelain", "--", "ingest", "db"],
+            cwd=REPO_ROOT, capture_output=True, text=True, check=True,
+        ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return base
+    return f"{base}+{commit}{'.dirty' if dirty else ''}"

@@ -7,6 +7,7 @@
     "dev:api": "pnpm --filter api run dev",
     "dev:frontend": "pnpm --filter frontend run dev",
     "build": "pnpm -r --if-present run build",
-    "deploy": "pnpm -r --if-present run deploy"
+    "deploy": "pnpm -r --if-present run deploy",
+    "ingest": "uv run --project ingest arcosmos-ingest"
   }
 }
