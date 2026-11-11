@@ -1,5 +1,76 @@
-
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* The site is dark only. <html> carries the .dark class so shadcn's dark: variants apply. */
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+  /*
+   * The palette: one deep purple, black and white. Every shadcn token on :root is one of
+   * these or a mix of them, so changing a value here recolors the whole UI.
+   */
+  --color-nebula: #7c4dff; /* purple */
+  --color-void: #05060c; /* black */
+  /* White is Tailwind's built-in --color-white. */
+  /* Purple lightened with white, for icons and small text on dark surfaces. */
+  --color-nebula-soft: color-mix(in oklab, var(--color-nebula) 55%, var(--color-white));
+
+  /* Code colors in the Flythrough section, outside the palette. */
+  --color-warm: #ffb27a;
+  --color-cool: #9cc0ff;
+
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --font-display: "Archivo", "Arial Black", Impact, sans-serif;
+  --font-brand: "Michroma", "Eurostile", "Arial", sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+  --header-height: 4rem;
+
+  /*
+   * shadcn tokens, built from the palette above. Text is white on black, primary is the
+   * purple (white text on it has 4.8:1 contrast), and surfaces are black with a little
+   * purple mixed in, deeper for each layer up.
+   */
+  --background: var(--color-void);
+  --foreground: var(--color-white);
+  --card: color-mix(in oklab, var(--color-nebula) 7%, var(--color-void));
+  --card-foreground: var(--color-white);
+  --popover: color-mix(in oklab, var(--color-nebula) 9%, var(--color-void));
+  --popover-foreground: var(--color-white);
+  --primary: var(--color-nebula);
+  --primary-foreground: var(--color-white);
+  --secondary: color-mix(in oklab, var(--color-nebula) 16%, var(--color-void));
+  --secondary-foreground: var(--color-white);
+  --muted: color-mix(in oklab, var(--color-nebula) 12%, var(--color-void));
+  /* White mixed into black: a grey with 7.6:1 contrast on the background. */
+  --muted-foreground: color-mix(in oklab, var(--color-white) 66%, var(--color-void));
+  --accent: color-mix(in oklab, var(--color-nebula) 20%, var(--color-void));
+  --accent-foreground: var(--color-white);
+  /* The one color outside the palette, so errors still read as errors. */
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: color-mix(in oklab, var(--color-nebula) 22%, transparent);
+  --input: color-mix(in oklab, var(--color-nebula) 30%, transparent);
+  --ring: var(--color-nebula-soft);
+  /* Light to dark. */
+  --chart-1: color-mix(in oklab, var(--color-nebula) 35%, var(--color-white));
+  --chart-2: color-mix(in oklab, var(--color-nebula) 65%, var(--color-white));
+  --chart-3: var(--color-nebula);
+  --chart-4: color-mix(in oklab, var(--color-nebula) 80%, var(--color-void));
+  --chart-5: color-mix(in oklab, var(--color-nebula) 62%, var(--color-void));
+  --radius: 0.375rem;
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+}
 
 * {
   box-sizing: border-box;
@@ -11,7 +82,92 @@ body,
   min-height: 100%;
 }
 
-body {
-  margin: 0;
+html {
+  scroll-behavior: smooth;
+  /* Anchor jumps land below the fixed site header. */
+  scroll-padding-top: var(--header-height);
 }
 
+/* Background and text color come from the shadcn tokens, in @layer base below. */
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 3px;
+}
+
+@utility gutter {
+  padding-left: max(clamp(1rem, 4vw, 3.5rem), env(safe-area-inset-left, 0px));
+  padding-right: max(clamp(1rem, 4vw, 3.5rem), env(safe-area-inset-right, 0px));
+}
+
+@utility text-shadow-void {
+  text-shadow:
+    0 0 14px var(--color-void),
+    0 0 4px var(--color-void);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* Maps the shadcn tokens on :root to Tailwind utilities (bg-background, text-muted-foreground...). */
+@theme inline {
+  --font-heading: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}

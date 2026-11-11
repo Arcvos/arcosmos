@@ -1,0 +1,384 @@
+import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import {
+  ArrowRightIcon,
+  ArrowUpRightIcon,
+  CombineIcon,
+  CrosshairIcon,
+  DatabaseIcon,
+  EarthIcon,
+  FlaskConicalIcon,
+  MenuIcon,
+  OrbitIcon,
+  type LucideIcon,
+} from "lucide-react";
+import { Wordmark } from "#/components/brand/Wordmark";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "#/components/ui/accordion";
+import { Badge } from "#/components/ui/badge";
+import { Button } from "#/components/ui/button";
+import {
+  NavigationMenu,
+  NavigationMenuContent,
+  NavigationMenuItem,
+  NavigationMenuLink,
+  NavigationMenuList,
+  NavigationMenuTrigger,
+  navigationMenuTriggerStyle,
+} from "#/components/ui/navigation-menu";
+import { Separator } from "#/components/ui/separator";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "#/components/ui/sheet";
+
+// Placeholder destinations until these pages exist.
+type NavEntry = {
+  title: string;
+  href: string;
+  description: string;
+  icon?: LucideIcon;
+  badge?: string;
+};
+
+const PRODUCT: NavEntry[] = [
+  {
+    title: "Object resolution",
+    href: "#",
+    description: "Turn any name, alias or catalog ID into one canonical object.",
+    icon: CrosshairIcon,
+  },
+  {
+    title: "Spatial queries",
+    href: "#",
+    description: "Cone searches and true 3D proximity, measured in light-years.",
+    icon: OrbitIcon,
+  },
+  {
+    title: "Cross-matching",
+    href: "#",
+    description: "Match sources across catalogs, with epoch and proper motion handled.",
+    icon: CombineIcon,
+  },
+  {
+    title: "Exoplanets",
+    href: "#",
+    description: "Every confirmed planet, normalized and linked to its host star.",
+    icon: EarthIcon,
+  },
+  {
+    title: "Research Platform",
+    href: "#",
+    description: "Shareable datasets, reproducible workflows and team workspaces.",
+    icon: FlaskConicalIcon,
+    badge: "Soon",
+  },
+];
+
+const SOURCES: NavEntry[] = [
+  {
+    title: "Gaia",
+    href: "#",
+    description: "Positions, parallaxes and photometry for 1.8 billion sources.",
+    badge: "DR3",
+  },
+  {
+    title: "SIMBAD",
+    href: "#",
+    description: "Identifiers, object types and references for named objects.",
+  },
+  {
+    title: "VizieR",
+    href: "#",
+    description: "Published catalogs, with the most popular hosted in full.",
+  },
+  {
+    title: "NASA Exoplanet Archive",
+    href: "#",
+    description: "Confirmed planets and their measured parameters.",
+  },
+];
+
+const LINKS = [
+  { title: "Docs", href: "#" },
+  { title: "Pricing", href: "#" },
+  { title: "Changelog", href: "#" },
+];
+
+export function SiteHeader() {
+  const scrolled = useScrolled();
+
+  return (
+    <header
+      data-scrolled={scrolled}
+      className="fixed inset-x-0 top-0 z-50 h-(--header-height) border-b border-transparent transition-[background-color,border-color,backdrop-filter] duration-300 after:pointer-events-none after:absolute after:inset-x-0 after:-bottom-px after:h-px after:bg-linear-to-r after:from-transparent after:via-nebula/60 after:to-transparent after:opacity-0 after:transition-opacity after:duration-300 data-[scrolled=true]:border-border/60 data-[scrolled=true]:bg-background/70 data-[scrolled=true]:backdrop-blur-xl data-[scrolled=true]:after:opacity-100"
+    >
+      <div className="gutter mx-auto flex h-full max-w-7xl items-center gap-8">
+        <Logo />
+
+        <NavigationMenu className="hidden lg:flex">
+          <NavigationMenuList className="gap-1">
+            <NavigationMenuItem>
+              <NavigationMenuTrigger className="bg-transparent text-foreground/80 hover:text-foreground data-open:text-foreground">
+                Product
+              </NavigationMenuTrigger>
+              <NavigationMenuContent>
+                <ul className="grid w-160 grid-cols-[15rem_1fr] gap-1">
+                  <li className="row-span-5">
+                    <FeaturedCard />
+                  </li>
+                  {PRODUCT.map((entry) => (
+                    <li key={entry.title}>
+                      <MenuEntry entry={entry} />
+                    </li>
+                  ))}
+                </ul>
+              </NavigationMenuContent>
+            </NavigationMenuItem>
+
+            <NavigationMenuItem>
+              <NavigationMenuTrigger className="bg-transparent text-foreground/80 hover:text-foreground data-open:text-foreground">
+                Data sources
+              </NavigationMenuTrigger>
+              <NavigationMenuContent>
+                <div className="w-140">
+                  <ul className="grid grid-cols-2 gap-1">
+                    {SOURCES.map((entry) => (
+                      <li key={entry.title}>
+                        <MenuEntry entry={{ ...entry, icon: DatabaseIcon }} />
+                      </li>
+                    ))}
+                  </ul>
+                  <Separator className="my-1" />
+                  <NavigationMenuLink asChild>
+                    <a href="#" className="justify-between px-3 text-muted-foreground">
+                      <span>
+                        <span className="text-foreground">Gaia DR4</span> arrives December 2026.
+                        Every release gets its own namespace.
+                      </span>
+                      <ArrowUpRightIcon />
+                    </a>
+                  </NavigationMenuLink>
+                </div>
+              </NavigationMenuContent>
+            </NavigationMenuItem>
+
+            {LINKS.map((link) => (
+              <NavigationMenuItem key={link.title}>
+                <NavigationMenuLink
+                  asChild
+                  className={`${navigationMenuTriggerStyle()} bg-transparent text-foreground/80 hover:text-foreground`}
+                >
+                  <a href={link.href}>{link.title}</a>
+                </NavigationMenuLink>
+              </NavigationMenuItem>
+            ))}
+          </NavigationMenuList>
+        </NavigationMenu>
+
+        <div className="ml-auto flex items-center gap-2">
+          <Button
+            asChild
+            variant="ghost"
+            size="lg"
+            className="hidden px-3 text-foreground/80 hover:text-foreground sm:inline-flex"
+          >
+            <a href="#">Sign in</a>
+          </Button>
+          <Button asChild size="lg" className="px-3.5">
+            <a href="#">
+              Get API key
+              <ArrowRightIcon data-icon="inline-end" />
+            </a>
+          </Button>
+          <MobileNav />
+        </div>
+      </div>
+    </header>
+  );
+}
+
+/** The wordmark from the hero, at nav size. The starfield fill is skipped this small. */
+function Logo() {
+  return (
+    <Link to="/" aria-label="Arcosmos home" className="shrink-0 rounded-sm py-2">
+      <Wordmark className="text-[0.95rem]" />
+    </Link>
+  );
+}
+
+function FeaturedCard() {
+  return (
+    <NavigationMenuLink asChild>
+      <a
+        href="#"
+        className="relative isolate h-full flex-col items-start justify-end gap-2 overflow-hidden bg-secondary p-4 hover:bg-secondary focus:bg-secondary"
+      >
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 -z-10 bg-[radial-gradient(120%_70%_at_0%_100%,color-mix(in_oklab,var(--color-nebula)_60%,transparent),transparent_65%),radial-gradient(70%_50%_at_100%_0%,rgb(255_255_255/0.12),transparent_70%)]"
+        />
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 -z-10 opacity-70 bg-[radial-gradient(circle_at_18%_22%,#fff_0.6px,transparent_1.2px),radial-gradient(circle_at_72%_14%,#fff_0.5px,transparent_1px),radial-gradient(circle_at_86%_48%,#d6c4ff_0.7px,transparent_1.4px),radial-gradient(circle_at_40%_40%,#fff_0.4px,transparent_1px),radial-gradient(circle_at_60%_70%,#fff_0.5px,transparent_1px)]"
+        />
+        <Badge variant="outline" className="border-nebula/50 bg-background/40 text-foreground">
+          API v1
+        </Badge>
+        <span className="font-brand text-sm tracking-[0.18em] text-foreground">ARCOSMOS API</span>
+        <span className="text-[13px] leading-snug text-foreground/75">
+          Gaia, SIMBAD, VizieR and the NASA Exoplanet Archive behind one query.
+        </span>
+      </a>
+    </NavigationMenuLink>
+  );
+}
+
+function MenuEntry({ entry }: { entry: NavEntry }) {
+  const Icon = entry.icon;
+  return (
+    <NavigationMenuLink asChild>
+      <a href={entry.href} className="items-start gap-3 p-2.5">
+        {Icon && (
+          <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-secondary/60 text-nebula-soft">
+            <Icon />
+          </span>
+        )}
+        <span className="flex flex-col gap-0.5">
+          <span className="flex items-center gap-2 font-medium text-foreground">
+            {entry.title}
+            {entry.badge && (
+              <Badge variant="secondary" className="h-4 px-1.5 text-[10px] text-nebula-soft">
+                {entry.badge}
+              </Badge>
+            )}
+          </span>
+          <span className="text-[13px] leading-snug text-muted-foreground">
+            {entry.description}
+          </span>
+        </span>
+      </a>
+    </NavigationMenuLink>
+  );
+}
+
+function MobileNav() {
+  return (
+    <Sheet>
+      <SheetTrigger asChild>
+        <Button variant="ghost" size="icon-lg" className="lg:hidden" aria-label="Open menu">
+          <MenuIcon className="size-5" />
+        </Button>
+      </SheetTrigger>
+      <SheetContent side="right" className="w-full gap-0 border-border/60 sm:max-w-sm">
+        <SheetHeader className="h-(--header-height) justify-center border-b border-border/60 px-5">
+          <SheetTitle className="sr-only">Arcosmos</SheetTitle>
+          <Wordmark className="text-[0.95rem]" />
+          <SheetDescription className="sr-only">Site navigation</SheetDescription>
+        </SheetHeader>
+
+        <nav aria-label="Mobile" className="flex-1 overflow-y-auto px-5 py-2">
+          <Accordion type="multiple" defaultValue={["product"]}>
+            <MobileGroup value="product" title="Product" entries={PRODUCT} />
+            <MobileGroup value="sources" title="Data sources" entries={SOURCES} />
+          </Accordion>
+          <ul className="flex flex-col border-t border-border/60 py-2">
+            {LINKS.map((link) => (
+              <li key={link.title}>
+                <SheetClose asChild>
+                  <a
+                    href={link.href}
+                    className="flex h-11 items-center text-base font-medium text-foreground/90 hover:text-foreground"
+                  >
+                    {link.title}
+                  </a>
+                </SheetClose>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <SheetFooter className="border-t border-border/60 px-5 py-4">
+          <Button asChild size="lg" className="h-11">
+            <a href="#">
+              Get API key
+              <ArrowRightIcon data-icon="inline-end" />
+            </a>
+          </Button>
+          <Button asChild variant="outline" size="lg" className="h-11">
+            <a href="#">Sign in</a>
+          </Button>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function MobileGroup({
+  value,
+  title,
+  entries,
+}: {
+  value: string;
+  title: string;
+  entries: NavEntry[];
+}) {
+  return (
+    <AccordionItem value={value} className="border-border/60">
+      <AccordionTrigger className="py-3 text-base hover:no-underline">{title}</AccordionTrigger>
+      <AccordionContent className="[&_a]:no-underline">
+        <ul className="flex flex-col gap-1">
+          {entries.map((entry) => (
+            <li key={entry.title}>
+              <SheetClose asChild>
+                <a
+                  href={entry.href}
+                  className="flex flex-col gap-0.5 rounded-md px-3 py-2 hover:bg-muted"
+                >
+                  <span className="flex items-center gap-2 font-medium text-foreground">
+                    {entry.title}
+                    {entry.badge && (
+                      <Badge
+                        variant="secondary"
+                        className="h-4 px-1.5 text-[10px] text-nebula-soft"
+                      >
+                        {entry.badge}
+                      </Badge>
+                    )}
+                  </span>
+                  <span className="text-[13px] leading-snug text-muted-foreground">
+                    {entry.description}
+                  </span>
+                </a>
+              </SheetClose>
+            </li>
+          ))}
+        </ul>
+      </AccordionContent>
+    </AccordionItem>
+  );
+}
+
+/** True once the page has scrolled past the top, so the header can pick up a backdrop. */
+function useScrolled(threshold = 8) {
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > threshold);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, [threshold]);
+
+  return scrolled;
+}
