@@ -1,0 +1,12 @@
+packages:
+  - api
+  - frontend
+
+allowBuilds:
+  esbuild: true
+  lightningcss: true
+  sharp: true
+  workerd: true
+
+overrides:
+  vite: npm:@voidzero-dev/vite-plus-core@1.0.0
