@@ -2,7 +2,7 @@
 ## Technical Architecture & System Design
 
 **Document status:** Initial architecture proposal  
-**Version:** 1.1  
+**Version:** 1.2  
 **Purpose:** Technical foundation for an astronomical data aggregation, normalization, indexing, and API platform.
 
 ## Decisions since version 1.0
@@ -10,8 +10,9 @@
 The sections below have been updated to reflect these decisions.
 
 1. **Frontend runtime:** TanStack Start on Cloudflare Workers, chosen for SSR and SEO. Hono remains the real API layer. TanStack Start server functions are thin relays that call Hono via RPC.
-2. **Hosted data:** The major catalogs (Gaia, NASA Exoplanet Archive, SIMBAD, and frequently used VizieR catalogs) are downloaded and hosted on the platform's own infrastructure, so it is not limited by upstream rate limits or availability. Whether to fully host smaller or less frequently used databases is decided case by case.
+2. **Tiered data hosting:** Storing terabytes at the start is not financially sensible, so data is held in three tiers. Hosted in full in PostgreSQL: the NASA Exoplanet Archive, a nearby-stars table, the alias index, and popular small VizieR catalogs. Hosted as a subset on R2: every Gaia row with about 15 columns, as HATS Parquet. Fetched on demand, throttled and cached: other Gaia columns, SIMBAD details, and long-tail VizieR catalogs.
 3. **No Go at the start:** The application is TanStack Start and Hono only. Go is introduced only when CPU intensity becomes a real bottleneck or Go would bring a drastic benefit.
+4. **Gaia DR4 timing:** Gaia DR4 is due on 2 December 2026, its source list is independent of DR3, and the Gaia consortium plans Parquet bulk downloads in a HATS variant. The ingestion pipeline is prototyped on a few DR3 tiles, and the full-sky load waits until the DR4 format has been reviewed.
 
 ---
 
@@ -35,7 +36,7 @@ The primary data sources initially under consideration include:
 - Gaia
 - SIMBAD
 - NASA Exoplanet Archive
-- Frequently used VizieR catalogs
+- VizieR catalogs
 - Additional astronomical catalogs and survey databases as the platform develops.
 
 The architecture should prioritize data correctness, provenance, extensibility, query performance, and operational simplicity.
@@ -46,7 +47,7 @@ A core architectural principle is that the platform should own its data-access a
 
 The system should follow these principles:
 
-1. **Own the data layer.** Major catalogs are downloaded and hosted on the platform's own infrastructure. External astronomical databases are ingestion sources, not dependencies in user-facing requests. Smaller or less frequently used databases may stay external, decided case by case.
+1. **Own the data layer where it counts.** Data is held in three tiers: small catalogs hosted in full, a Gaia subset hosted on R2, and everything else fetched on demand. Common queries do not depend on upstream services, and terabytes are not stored at the start.
 2. **Separate raw data from normalized data.** Preserve source information and provenance while maintaining a consistent internal representation.
 3. **Separate API orchestration from computational workloads.** Lightweight HTTP operations should not be coupled to expensive astronomical processing.
 4. **Expose one consistent public API.** Both the frontend and external developers should consume the same API contract.
@@ -57,7 +58,7 @@ The system should follow these principles:
 
 # 3. High-Level Architecture
 
-The proposed architecture uses Cloudflare as the public-facing infrastructure layer, TanStack Start on Workers for the server-rendered frontend, Hono as the API layer, PostgreSQL for relational and identity data, R2 for object storage, and potentially DuckDB for analytical workloads. Go services are deferred (see Section 6).
+The proposed architecture uses Cloudflare as the public-facing infrastructure layer, TanStack Start on Workers for the server-rendered frontend, Hono as the API layer, PostgreSQL for aliases, small hosted catalogs, and metadata, R2 for the Gaia subset and other Parquet datasets, and potentially DuckDB for analytical workloads. Go services are deferred (see Section 6).
 
 ## System architecture
 
@@ -98,6 +99,7 @@ flowchart TB
     ORCH --> PG
     ORCH --> R2
     ORCH --> ANALYTICS
+    ORCH -->|Throttled, on demand| EXT
     ORCH --> REDIS
 
     ING --> CAT
@@ -265,8 +267,8 @@ The request should follow this general flow:
 2. Hono authenticates the user or API key.
 3. Request parameters are validated and normalized.
 4. Hono checks the appropriate cache.
-5. On a cache miss, Hono queries PostgreSQL or the relevant data store.
-6. The object is resolved and its normalized data is retrieved.
+5. On a cache miss, Hono resolves the identifier through the PostgreSQL alias index, using a throttled upstream lookup if the name is not yet known.
+6. Hono retrieves the object's data from PostgreSQL or, for Gaia sources, from the tiles on R2 (see Section 7.2).
 7. Hono returns a consistent public response.
 8. Cacheable responses are cached according to their data version and freshness policy.
 
@@ -392,6 +394,10 @@ Its responsibilities include:
 
 PostgreSQL should initially handle interactive metadata and identity-resolution queries.
 
+It also holds the data hosted in full: the NASA Exoplanet Archive, a nearby-stars table for 3D proximity search, the alias index, and popular small VizieR catalogs. The alias index fills in as SIMBAD lookups happen, so expect to outgrow a free tier.
+
+PostgreSQL is not a lookup layer for R2 files. HEALPix is deterministic, so Workers compute tile locations themselves (see Section 7.2).
+
 Evaluate PostGIS if spatial operations require it and the selected database provider supports the necessary extensions.
 
 If PostGIS is unavailable or unsuitable, evaluate alternative spatial indexing approaches, including HEALPix-based partitioning and indexing.
@@ -404,10 +410,11 @@ R2 should serve as the primary object-storage layer.
 
 Store:
 
-- Original catalog downloads.
+- The Gaia subset as HATS Parquet.
+- Original downloads of catalogs hosted in full, where licensing permits.
 - Versioned catalog snapshots.
 - Compressed CSV and Parquet files.
-- Raw ingestion artifacts.
+- Raw ingestion artifacts for catalogs hosted in full.
 - Large scientific data products.
 - Query exports.
 - Processed files and derived artifacts.
@@ -429,9 +436,6 @@ Example:
         catalog-id/
             release/
                 ...
-/simbad/
-    snapshots/
-        ...
 /products/
     images/
     spectra/
@@ -439,9 +443,27 @@ Example:
     ...
 ```
 
-The object store should preserve source files so that normalized tables and indexes can be rebuilt.
+For catalogs hosted in full, the object store should preserve source files so that normalized tables and indexes can be rebuilt. Gaia source files are not kept. Each Gaia release records its upstream source, ingestion version, and checksums so the subset can be rebuilt from the upstream release.
 
 R2 is not a replacement for a query engine.
+
+### Gaia subset
+
+The Gaia subset keeps every row but only about 15 columns: `source_id`, position, parallax, proper motion, G/BP/RP photometry, a quality indicator such as RUWE, and the position, parallax, and proper-motion errors. The final column list is settled when the pipeline is built.
+
+The estimated size is 60 GB to 150 GB for 10 columns. Five error columns add up to about 36 GB before compression.
+
+Tiles use the HATS format, a HEALPix-partitioned Parquet layout with adaptive tile sizes. Adaptive tiles matter because the Galactic plane is far denser than the rest of the sky.
+
+The read path in a Worker is:
+
+1. Compute the covering tiles from the coordinates or `source_id`, using a small partition map stored in R2 and held in memory.
+2. Range-read the Parquet footer and only the needed row groups. Do not stream whole files.
+3. Filter to the exact query and return at most a capped number of rows.
+
+Workers have a 128 MB memory limit per isolate, shared across concurrent requests, so row groups must stay small.
+
+A Gaia `source_id` encodes its level-12 HEALPix index (`source_id / 2^35`). A source can sit outside the pixel its ID encodes, so ID lookups should also check neighboring tiles.
 
 ## 7.3 DuckDB
 
@@ -493,7 +515,13 @@ Do not use Redis as the authoritative store for astronomical catalog data.
 
 ## 7.5 Cloudflare caching
 
-Cloudflare's caching capabilities should complement application-level caching.
+The Cloudflare Cache API is the first cache layer. It holds rolling public API responses with 7 to 30-day TTLs and stores no permanent data.
+
+Workers KV is used for name-to-ID lookups. Arbitrary cone searches rarely repeat, so they do not justify KV's write costs.
+
+Cache keys name the data release, such as `gaia-dr3`, because Gaia source IDs are not stable across releases.
+
+Cloudflare's caching capabilities should complement any application-level caching added later.
 
 Use edge caching for suitable HTTP responses, especially frequently requested public catalog data.
 
@@ -543,6 +571,8 @@ updated_at
 ```
 
 This record represents the platform's canonical entity, not necessarily a scientifically definitive identity.
+
+Not every Gaia source gets a row. Rows are created for objects that are named, resolved, or matched, and the full Gaia catalog stays on R2.
 
 Object identity can be uncertain or ambiguous. The model must support uncertainty and competing associations rather than forcing every external identifier into a single unquestionable match.
 
@@ -702,11 +732,19 @@ The matching subsystem should retain:
 
 Identity resolution should be reproducible and auditable.
 
+The alias index fills in over time. When a name is not yet known, a throttled SIMBAD lookup resolves it and the result is written to PostgreSQL.
+
 # 10. Data Ingestion Architecture
 
 The platform should own a repeatable ingestion pipeline for each hosted astronomical source.
 
-Major catalogs (Gaia, NASA Exoplanet Archive, SIMBAD, and frequently used VizieR catalogs) are downloaded and loaded into the platform's own systems. Smaller or less frequently used databases may stay external, decided case by case.
+What gets ingested depends on the data tier:
+
+- **Hosted in full:** The NASA Exoplanet Archive, nearby stars, and popular small VizieR catalogs are downloaded and loaded into PostgreSQL.
+- **Hosted as a subset:** Gaia is processed one source file at a time, reduced to the chosen columns, and written to R2 as HATS Parquet. The source file is then discarded, so terabytes are never stored.
+- **Fetched on demand:** Other Gaia columns, SIMBAD details, and long-tail VizieR catalogs are not bulk-ingested.
+
+Prototype the Gaia pipeline on a few DR3 tiles. Hold the full-sky load until the Gaia DR4 bulk format, due with the 2 December 2026 release, has been reviewed. Keep each release in its own namespace, because the DR4 source list is independent of DR3.
 
 ## Ingestion lifecycle
 
@@ -715,7 +753,7 @@ flowchart TD
     A[Scheduled or Manual Ingestion]
     B[Discover Source Release]
     C[Download Source Data]
-    D[Store Raw Files in R2]
+    D[Store Raw Files in R2 Where Retained]
     E[Validate Checksums and Schema]
     F[Transform and Normalize]
     G[Load Catalog Data]
@@ -744,7 +782,7 @@ Recommended release publishing process:
 
 1. Discover a new catalog release.
 2. Download the source data.
-3. Store immutable source artifacts.
+3. Store immutable source artifacts for catalogs hosted in full.
 4. Validate file integrity.
 5. Transform into the internal representation.
 6. Load into staging tables or a new dataset version.
@@ -772,6 +810,12 @@ Implement:
 - Controlled synchronization schedules.
 
 The platform should distinguish between locally available data and data that requires an upstream fallback.
+
+A miss on a dataset that holds every row, such as the Gaia subset, means the record does not exist. Upstream fallback applies only to data not held locally.
+
+On-demand fetches that cannot finish within a request go through a queue and return a job ID, because a queue cannot sit inside a synchronous request.
+
+Customer traffic must not depend on a single upstream account, because one ban would take down the fallback for everyone.
 
 Respect upstream service terms, rate limits, and redistribution requirements.
 
@@ -841,7 +885,7 @@ Responsibilities:
 
 ## Cloudflare R2
 
-Primary object-storage destination for raw catalogs, Parquet datasets, and scientific files.
+Primary object-storage destination for the Gaia subset, other Parquet datasets, retained raw files, and scientific files.
 
 ## Cloudflare Queues
 
@@ -849,7 +893,11 @@ Optional asynchronous job coordination and ingestion scheduling.
 
 ## Cloudflare Cache
 
-Caching of appropriate public API responses.
+The first cache layer, holding rolling public API responses.
+
+## Cloudflare KV
+
+Name-to-ID lookups.
 
 ## Cloudflare Hyperdrive
 
@@ -885,13 +933,15 @@ Recommended initial architecture:
 | Frontend | TanStack Start / React / TypeScript on Workers | Server rendering and user interface |
 | API layer | Hono / Workers | Public API and domain logic |
 | Heavy compute | Database and background jobs (Go deferred) | Expensive processing |
-| Relational database | PostgreSQL | Identity, metadata, relationships |
-| Object storage | Cloudflare R2 | Raw data and Parquet |
+| Relational database | PostgreSQL | Aliases, small hosted catalogs, nearby stars, metadata |
+| Object storage | Cloudflare R2 | Gaia subset, retained raw files, other Parquet |
 | Analytical engine | DuckDB | Selected analytical workloads |
-| Cache | None initially | Introduce when justified |
+| Cache | Cloudflare Cache API, KV for names | Rolling public responses and name-to-ID lookups |
 | Queue | Cloudflare Queues or equivalent | Background processing |
 
-The architecture should allow the analytical engine and cache to be introduced incrementally.
+The architecture should allow the analytical engine and additional cache layers to be introduced incrementally.
+
+The estimated base cost is roughly $6 to $10 a month: R2 storage for the Gaia subset, the $5 Workers base plan, KV, and PostgreSQL on a free tier. That excludes one-off ingestion compute and PostgreSQL once the alias index outgrows a free tier.
 
 Do not introduce infrastructure merely because it appears in the proposed architecture.
 
@@ -975,7 +1025,7 @@ Define backup policies for PostgreSQL and immutable retention policies for impor
 
 Test restoration, not just backup creation.
 
-Catalog releases should be reproducible from retained source files wherever licensing and retention terms permit.
+Catalogs hosted in full should be reproducible from retained source files wherever licensing and retention terms permit. The Gaia subset should be reproducible from the upstream release, ingestion version, and recorded checksums.
 
 # 16. Deployment Architecture
 
@@ -1050,7 +1100,13 @@ Requires efficient identifier indexing.
 
 Retrieve objects within a specified angular radius.
 
-Requires spatial indexing or a suitable sky-partitioning strategy.
+Served from the Gaia HATS tiles on R2 (see Section 7.2). A 5° cone averages about 3.4 million Gaia rows and far more in the Galactic plane, so responses are capped, and larger results are paginated by tile or run as jobs.
+
+### 3D proximity search
+
+Retrieve objects within a physical distance of a target.
+
+A sphere around a nearby star spans the whole sky, so HEALPix tiles would require a full scan. Serve these from the nearby-stars table in PostgreSQL. Distant targets can use a cone plus a parallax filter.
 
 ### Catalog filtering
 
@@ -1099,7 +1155,9 @@ Implement:
 - PostgreSQL database.
 - R2 object storage.
 - Basic object and identifier schema.
-- One or two initial catalog ingestion pipelines.
+- NASA Exoplanet Archive ingestion.
+- Gaia ingestion prototype on a few DR3 tiles.
+- Cloudflare Cache API for public responses.
 - Basic identifier resolution.
 - Standardized API response format.
 
@@ -1109,13 +1167,15 @@ Goal: Search for an astronomical object and return consolidated information from
 
 Implement:
 
-- Additional catalog ingestion.
+- Full-sky Gaia subset, once the DR4 bulk format has been reviewed.
+- Nearby-stars table.
+- Popular small VizieR catalogs.
 - Catalog release management.
 - More complete alias resolution.
 - Source provenance.
 - Improved object profiles.
 - Coordinate-based lookup.
-- Basic spatial search.
+- Cone search over Gaia tiles.
 
 Goal: Provide a meaningful unified astronomical object experience.
 
@@ -1167,7 +1227,7 @@ The following should remain explicit constraints throughout development:
 2. The public API must remain independent of internal service implementation.
 3. Hono request handlers should not perform heavy computation. It belongs in the database or background jobs.
 4. Internal services, including Go if introduced, should not need to expose their endpoints publicly.
-5. Raw source data should be retained independently of normalized database representations where permitted.
+5. Raw source data for catalogs hosted in full should be retained independently of normalized database representations where permitted. Gaia source files are not retained, so the subset must stay rebuildable from the upstream release.
 6. Catalog release versions must be tracked.
 7. Identity resolution must account for ambiguous matches.
 8. Measurements must retain units, uncertainty, and provenance.
@@ -1175,6 +1235,8 @@ The following should remain explicit constraints throughout development:
 10. Caching must not be required for correctness.
 11. Ingestion must be resumable and safe to repeat.
 12. External catalog licensing and redistribution conditions must be respected.
+13. Gaia reads in Workers must stay within the 128 MB isolate memory limit.
+14. Customer traffic must not depend on a single upstream account.
 
 # 20. Open Technical Decisions
 
@@ -1183,15 +1245,17 @@ These decisions require additional research and benchmarking before becoming per
 | Decision | Options to evaluate |
 |---|---|
 | PostgreSQL provider | PlanetScale Postgres, Neon, AWS RDS, other managed PostgreSQL |
-| Spatial indexing | PostGIS, HEALPix-based indexing, specialized spatial indexes |
+| PostgreSQL spatial indexing | PostGIS, HEALPix-based indexing, specialized spatial indexes |
 | Analytical engine | DuckDB, ClickHouse, PostgreSQL, hybrid approach |
-| Cache | Cloudflare Cache, Redis, Valkey, combination |
+| Cache beyond the Cache API | KV scope, Redis, Valkey, combination |
 | Go deployment (if introduced) | ECS/Fargate, EC2, other container infrastructure |
 | Ingestion language | TypeScript, Python/AstroPy, combination |
 | Ingestion compute | Container or batch compute outside Workers |
-| Smaller or less frequent databases | Host fully, or query upstream on demand, per source |
+| Which VizieR catalogs to host | Host fully, or query upstream on demand, per catalog |
+| Final Gaia subset columns | About 15 columns, including errors |
+| Upstream access terms | Gaia limits for authenticated accounts and CDS commercial terms for SIMBAD, to confirm with ESA and CDS |
 | Job coordination | Cloudflare Queues, other queue system |
-| Catalog partitioning | HEALPix, spatial partitions, source-native partitions |
+| Partitioning outside the Gaia subset | HATS, spatial partitions, source-native partitions |
 | Object resolution | Exact alias matching, coordinate matching, probabilistic matching |
 | Database organization | Shared catalog tables, per-catalog tables, hybrid |
 
@@ -1212,27 +1276,30 @@ Cloudflare Workers
     Hono API
     Resolution and Spatial Queries
        |
+       +------ Cloudflare Cache API
+       |       Rolling Public Responses
+       |       (KV for Name-to-ID Lookups)
+       |
        +------ PostgreSQL
-       |       Identity
        |       Aliases
-       |       Metadata
-       |       Provenance
+       |       Exoplanet Archive
+       |       Nearby Stars
+       |       Popular Small VizieR Catalogs
+       |       Metadata and Provenance
        |
        +------ Cloudflare R2
-               Raw Catalogs
-               Parquet
-               Data Products
+       |       Gaia Subset (HATS Parquet)
+       |       Retained Raw Files
+       |
+       +------ Upstream Archives (on demand, throttled)
+               Other Gaia Columns
+               SIMBAD Details
+               Long-Tail VizieR Catalogs
 
 Background:
     Ingestion Jobs
     Cloudflare Queues
     TypeScript / Python Processing
-
-Hosted catalogs (ingested, not queried live):
-    Gaia
-    NASA Exoplanet Archive
-    SIMBAD
-    Frequently used VizieR catalogs
 
 Future:
     Go Services, once CPU intensity justifies them

@@ -7,9 +7,9 @@ A modern, unified API and research platform for astronomical data. Full business
 
 Public astronomical data is spread across NASA, ESA, SIMBAD, VizieR, Gaia, and many smaller archives.
 Using it means learning ADQL/TAP and each archive's schema, then reconciling identifiers, units, and
-formats by hand. Arcosmos hosts the major catalogs on its own infrastructure and exposes them through
-one API, handling source discovery, query translation, retrieval, normalization, cross-matching, and
-enrichment.
+formats by hand. Arcosmos hosts the most-used data on its own infrastructure, fetches the rest on
+demand, and exposes everything through one API, handling source discovery, query translation,
+retrieval, normalization, cross-matching, and enrichment.
 
 > The opportunity is not to own astronomical data. It is to become the easiest and most powerful way
 > to access and work with it.
@@ -49,18 +49,19 @@ Start narrow: stars, exoplanets, object resolution, and spatial queries.
 
 ## Engineering principles
 
-- **Own the data layer.** Depending on live upstream queries leaves us exposed to their rate limits
-  and availability, so the major catalogs are downloaded and hosted on our own systems. Use existing
-  standards (TAP, ADQL, Cone Search, DataLink) where they help, and complement scientific
-  infrastructure rather than competing with it.
+- **Own the data layer where it counts.** Depending on live upstream queries leaves us exposed to
+  their rate limits and availability, but storing terabytes at the start is not financially sensible.
+  So the most-used data lives on our own systems, in tiers (see Architecture). Use existing standards
+  (TAP, ADQL, Cone Search, DataLink) where they help, and complement scientific infrastructure rather
+  than competing with it.
 - **Scientific accuracy comes first.** Preserve measurement uncertainties. Never silently drop or
   round them during normalization.
 - **Every value is traceable.** Keep provenance and source attribution through the whole pipeline so
   results are reproducible.
 - **One consistent shape.** Canonical object identity, and consistent schemas, units, and formats
   across providers.
-- **Keep upstreams out of the request path.** Ingestion from providers must be reliable, and queries
-  run against our own data with intelligent caching and optimization.
+- **Keep upstreams out of the common request path.** Ingestion from providers must be reliable.
+  Common queries run against our own data, and anything fetched upstream is throttled and cached.
 - **Own the spatial index.** A searchable Gaia index should serve proximity searches without
   repeatedly querying external archives.
 - **Public data stays accessible.** Revenue comes from infrastructure and productivity (institutional
@@ -79,14 +80,22 @@ clean public API.
 
 ### Decisions made
 
-- **TanStack Start on Workers** is the frontend, chosen for SSR and SEO. Hono is the real API layer.
-  Server functions stay thin: they call Hono via RPC and relay the result.
-- **We host the major catalogs.** Gaia, NASA Exoplanet Archive, SIMBAD, and frequently used VizieR
-  catalogs are downloaded and loaded into our own systems, because otherwise upstream rate limits and
-  availability would limit us. Whether to fully host smaller or less frequent databases is decided
-  when we reach them.
+- **TanStack Start on Workers** is the frontend, with React and TanStack Query, chosen for SSR and
+  SEO. Hono is the real API layer. Server functions stay thin: they call Hono via RPC and relay the
+  result.
+- **Data is hosted in three tiers,** shown in the table below. Storing terabytes at the start is not
+  financially sensible.
 - **No Go to start.** Everything is TanStack Start and Hono. Introduce Go only once CPU intensity is a
   real bottleneck or Go would be a drastic benefit.
+- **The full-sky Gaia load waits for DR4.** Gaia DR4 is due December 2, 2026, its source list is
+  independent of DR3, and bulk Parquet in a HATS variant is planned. Prototype on a few DR3 tiles now,
+  review the DR4 format before the full load, and give every release its own namespace.
+
+| Tier               | Data                                                                       | Where                          |
+| ------------------ | -------------------------------------------------------------------------- | ------------------------------ |
+| Hosted in full     | NASA Exoplanet Archive, nearby stars, alias index, popular small VizieR catalogs | PostgreSQL               |
+| Hosted as a subset | Every Gaia row, about 15 columns including errors                          | R2, HATS Parquet               |
+| Fetched on demand  | Other Gaia columns, SIMBAD details, long-tail VizieR catalogs              | Upstream, throttled and cached |
 
 ```text
 Browser                         External API clients
@@ -97,53 +106,52 @@ TanStack Start (SSR on Workers)         |
                     |
 Hono API on Cloudflare Workers (single API entry point)
         |
-        +-- PostgreSQL      identity, aliases, metadata, provenance
-        +-- Cloudflare R2   raw catalogs, Parquet, data products
+        +-- Cache API       rolling public responses (KV for name-to-ID lookups)
+        +-- PostgreSQL      aliases, small hosted catalogs, nearby stars, metadata, provenance
+        +-- Cloudflare R2   Gaia subset as HATS Parquet, retained raw files
+        +-- Upstreams       on demand only, throttled and cached
 
 Background:  ingestion jobs, coordinated by Cloudflare Queues
-             hosted catalogs -> R2 -> normalize -> PostgreSQL / Parquet
 Later:       Go services, DuckDB or other analytical engine, Redis / Valkey, advanced spatial indexing
 ```
 
-| Layer          | Proposed                                 | Responsibility                                                |
-| -------------- | ---------------------------------------- | ------------------------------------------------------------- |
-| Frontend       | TanStack Start on Workers, React, TanStack Query | SSR, SEO, and presentation; no business logic         |
-| API layer      | Hono on Cloudflare Workers               | Auth, API keys, validation, rate limits, metering, domain logic |
-| Heavy compute  | Database and background jobs for now     | Go only when CPU is a real bottleneck                         |
-| Ingestion      | Batch jobs (TypeScript or Python)        | Downloading, normalizing, and loading catalogs                |
-| Relational DB  | Managed PostgreSQL                       | Objects, aliases, catalog metadata, provenance, accounts      |
-| Object storage | Cloudflare R2                            | Immutable source files, Parquet, exports                      |
-| Analytics      | DuckDB, if justified                     | Large catalog queries over Parquet                            |
-| Cache          | None at first                            | Cloudflare Cache, then Redis/Valkey when justified            |
-| Queue          | Cloudflare Queues or equivalent          | Coordinates background jobs; does not do the computation      |
-
 ### Core design ideas
 
-- **Upstreams are ingestion sources.** Requests run against our own hosted data, not live archives.
-  A smaller database we choose not to host can be reached as a throttled upstream fallback.
+- **Upstream fetches are the exception.** Only data we don't hold goes upstream. A miss on an all-rows
+  dataset like Gaia means not found. Fetches that can't finish within a request go through a queue and
+  return a job ID. Customer traffic must not depend on a single upstream account.
+- **Gaia reads must fit in a Worker.** Workers get 128 MB per isolate, shared across concurrent
+  requests. Compute tiles in the Worker from a small partition map in R2 (PostgreSQL is not a file
+  index), range-read only the needed row groups, and cap rows per response. A `source_id` encodes its
+  HEALPix pixel, but a source can sit outside that pixel, so ID lookups also check neighboring tiles.
+- **3D search is not a HEALPix query.** A sphere around a nearby star spans the whole sky, so these
+  use a nearby-stars table in PostgreSQL. Distant targets use a cone plus a parallax filter.
 - **One public API.** The frontend (through server functions and RPC) and external developers use the
   same versioned API (`/api/v1/objects`, `catalogs`, `sky`, `queries`, `projects`, `account`,
   `api-keys`). It must not reveal internal services or upstream providers.
-- **Hono stays light.** With no Go service, Hono reaches PostgreSQL directly, likely through
-  Hyperdrive. Expensive work belongs in database queries, precomputed indexes, and background jobs,
-  not in request handlers.
-- **Raw and normalized stay separate.** R2 keeps source files so tables and indexes can be rebuilt,
-  where licensing permits. Respect upstream terms, rate limits, and redistribution conditions.
-- **Each store has one job.** PostgreSQL, R2, DuckDB, and Redis are not interchangeable. Not every
-  large catalog belongs in PostgreSQL.
+- **Hono stays light.** It owns auth, API keys, validation, rate limits, and metering, and reaches
+  PostgreSQL directly, likely through Hyperdrive. Expensive work belongs in database queries,
+  precomputed indexes, and background jobs, not in request handlers.
+- **Raw and normalized stay separate.** R2 keeps source files for catalogs hosted in full, where
+  licensing permits. Gaia source files are discarded after processing, and the release, ingestion
+  version, and checksums are recorded so the subset can be rebuilt. Respect upstream terms, rate
+  limits, and redistribution conditions.
 - **Long work is asynchronous.** Bulk queries, exports, and cross-matches run as jobs with IDs,
   status, retries, and stored results. They must never block ordinary API requests.
-- **Caching is only an optimization.** Correctness cannot depend on it. Keys include the catalog
-  version, and private data never enters shared caches.
+- **Caching is only an optimization.** Start with the Cache API on rolling 7 to 30-day TTLs, and keep
+  KV for name-to-ID lookups. Correctness cannot depend on it. Keys name the data release (`gaia-dr3`,
+  not `gaia_v1`), and private data never enters shared caches.
 - **Large results use cursor pagination,** never large OFFSETs.
 
 ### Data model and ingestion
 
 Keep these concepts distinct:
 
-- `astronomical_objects`: canonical entity with a stable internal ID independent of any catalog.
+- `astronomical_objects`: canonical entity with a stable internal ID independent of any catalog. Only
+  objects that are named, resolved, or matched get a row, not all 1.8 billion Gaia sources.
 - `object_identifiers`: normalized aliases with confidence. Resolution is a first-class subsystem,
-  not string comparison.
+  not string comparison. The index fills in as SIMBAD lookups happen, so expect to outgrow a free
+  PostgreSQL tier.
 - `catalogs` and `catalog_releases`: every result must trace back to a specific release.
 - `catalog_records`: source rows. Large catalogs may live in Parquet instead of PostgreSQL.
 - `measurements`: value, unit, uncertainty, source, and observational context. Don't imply that
@@ -151,30 +159,31 @@ Keep these concepts distinct:
 
 Identity can be ambiguous, so the model keeps competing candidates, confidence, and match method.
 Coordinate matching must account for frame, epoch, proper motion, and positional uncertainty.
-HEALPix is the likely basis for sky partitioning.
 
-Ingestion is resumable, idempotent, and versioned: discover release, download, store raw in R2,
-validate, normalize, load to staging, build indexes, validate again, then publish atomically. Never
-overwrite an active catalog during an import. Bulk loads exceed what a Worker can do, so they need
-batch compute outside Workers. Where that runs is still open.
+Ingestion is resumable, idempotent, and versioned: discover release, download, validate, normalize,
+load to staging or a new dataset version, build indexes, validate again, then publish atomically.
+Never overwrite an active catalog during an import. Bulk loads exceed what a Worker can do, so they
+need TypeScript or Python batch jobs outside Workers, and where those run is still open. The Gaia job
+handles one source file at a time and discards it, so terabytes are never stored.
 
 ### Proposed roadmap
 
-1. **Core:** TanStack Start app, Hono API, PostgreSQL, R2, object and identifier schema, one or two
-   ingestion pipelines, basic resolution, standard response format.
-2. **Catalog expansion:** more catalogs, release management, provenance, coordinate lookup, basic
-   spatial search.
+1. **Core:** TanStack Start app, Hono API, PostgreSQL, R2, object and identifier schema, Exoplanet
+   Archive ingestion, Gaia prototype on a few DR3 tiles, basic resolution, standard response format.
+2. **Catalog expansion:** full-sky Gaia subset once DR4's format is reviewed, nearby-stars table,
+   popular VizieR catalogs, release management, provenance, coordinate lookup, cone search.
 3. **Processing:** dedicated ingestion jobs, cross-matching, async queries, analytical engine if
    justified. Add Go here only if CPU has become a real bottleneck.
 4. **Production API:** API keys, metering, rate limits, public docs, observability, cache.
 5. **Scale:** partitioning, replicas, and new services, driven by measured workloads.
 
-**Open decisions**, to settle with real imports and benchmarks: PostgreSQL provider, spatial indexing
-(PostGIS or HEALPix), analytical engine, cache, ingestion language and runtime, job coordination,
-catalog partitioning, resolution strategy, shared versus per-catalog tables, and which smaller
-databases to host.
+**Open decisions**, to settle with real imports and benchmarks: PostgreSQL provider, PostgreSQL
+spatial indexing (PostGIS or HEALPix), analytical engine, ingestion language and runtime, job
+coordination, final Gaia columns, resolution strategy, shared versus per-catalog tables, and which
+VizieR catalogs to host.
 
-**Not built yet:** TanStack Query is not installed, and PostgreSQL, R2, and ingestion don't exist.
+**Unconfirmed, ask ESA and CDS directly:** Gaia's limits for authenticated accounts and CDS's
+commercial terms for SIMBAD.
 
 ## Repo layout
 
