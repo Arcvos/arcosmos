@@ -7,9 +7,13 @@
     "cf-typegen": "wrangler types --env-interface CloudflareBindings"
   },
   "dependencies": {
-    "hono": "^4.13.16"
+    "@hscmap/healpix": "^1.4.12",
+    "fzstd": "^0.1.1",
+    "hono": "^4.13.16",
+    "hyparquet": "^1.33.0"
   },
   "devDependencies": {
+    "typescript": "^7.0.2",
     "wrangler": "^4.110.0"
   }
 }

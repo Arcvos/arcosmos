@@ -449,9 +449,17 @@ R2 is not a replacement for a query engine.
 
 ### Gaia subset
 
-The Gaia subset keeps every row but only about 15 columns: `source_id`, position, parallax, proper motion, G/BP/RP photometry, a quality indicator such as RUWE, and the position, parallax, and proper-motion errors. The final column list is settled when the pipeline is built.
+The Gaia subset keeps every row and 27 columns, with the types Gaia publishes: `source_id`; position, parallax and proper motion, each with its error; the 10 correlation coefficients between those five parameters, without which positions can't be propagated to other epochs correctly; G, BP and RP magnitudes; RUWE; `astrometric_params_solved` (whether a parallax was measured at all); and `_healpix_29`, the position index rows are sorted by.
 
-The estimated size is 60 GB to 150 GB for 10 columns. Five error columns add up to about 36 GB before compression.
+The file layout was settled by a prototype in November 2026: four DR3 tiles of contrasting density (sparse, Galactic plane, Galactic centre), read from a Worker against R2. Each tile has 25,000 rows per row group, with BYTE_STREAM_SPLIT encoding for floating-point columns, DELTA_BINARY_PACKED for `source_id` and `_healpix_29`, and Snappy compression. That is about 101 bytes per source: about 183 GB for DR3 and an estimated 200 GB for DR4, of which the correlations are about 50 GB. Parquet's default encodings were about 40% larger.
+
+What the prototype measured:
+
+- Small cone searches and ID lookups read one row group (about 2.5 MB) and take 0.1 to 0.5 s once the tile's footer is cached. The first read of a footer by an isolate adds 0.5 to 1 s.
+- A 30 arcmin cone in the Galactic plane (319,000 matches) read about 60 MB in 4 to 8 s and stayed within the Worker memory limit. Caps and pagination are needed for latency, not memory.
+- Queries are mostly I/O. CPU was 5 to 40% of each query's time, most of it decompression and Parquet decoding.
+- 10,000-row groups weren't faster for small queries and had footers 2.4 times larger. 50,000-row groups read twice as much per query.
+- Snappy rather than ZSTD: ZSTD files are 10% smaller, but a Worker has to decompress them in pure JavaScript. That took about 40% of each query's CPU, against about 4% for Snappy, or roughly 50 ms more per query. The trade is about $0.27 a month of extra storage against about $1 per million queries in CPU, plus that 50 ms on every response. A ZSTD decoder compiled to WebAssembly at build time would reopen the choice.
 
 Tiles use the HATS format, a HEALPix-partitioned Parquet layout with adaptive tile sizes. Adaptive tiles matter because the Galactic plane is far denser than the rest of the sky.
 
@@ -463,7 +471,7 @@ The read path in a Worker is:
 
 Workers have a 128 MB memory limit per isolate, shared across concurrent requests, so row groups must stay small.
 
-A Gaia `source_id` encodes its level-12 HEALPix index (`source_id / 2^35`). A source can sit outside the pixel its ID encodes, so ID lookups should also check neighboring tiles.
+A Gaia `source_id` encodes its level-12 HEALPix index (`source_id / 2^35`). A source can sit outside the pixel its ID encodes, so ID lookups should also check neighboring tiles. Because rows are sorted by position, ID lookups select row groups by the `_healpix_29` range of that pixel, not by `source_id` statistics, which overlap between row groups. This reads one row group instead of a dozen.
 
 ## 7.3 DuckDB
 
@@ -1252,7 +1260,6 @@ These decisions require additional research and benchmarking before becoming per
 | Ingestion language | TypeScript, Python/AstroPy, combination |
 | Ingestion compute | Container or batch compute outside Workers |
 | Which VizieR catalogs to host | Host fully, or query upstream on demand, per catalog |
-| Final Gaia subset columns | About 15 columns, including errors |
 | Upstream access terms | Gaia limits for authenticated accounts and CDS commercial terms for SIMBAD, to confirm with ESA and CDS |
 | Job coordination | Cloudflare Queues, other queue system |
 | Partitioning outside the Gaia subset | HATS, spatial partitions, source-native partitions |

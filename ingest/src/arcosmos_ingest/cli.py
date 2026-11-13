@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 
 from psycopg.rows import dict_row
 
-from . import identity, pipeline
+from . import gaia_tiles, identity, pipeline
 from .config import ConfigError, load_config
 from .db import MigrationError, connect, migrate
 from .rawstore import RawStoreError
@@ -87,6 +87,13 @@ def main(argv: list[str] | None = None) -> int:
                                          "active nearby-stars and Exoplanet Archive releases")
     resolve = commands.add_parser("resolve", help="look up a name or designation")
     resolve.add_argument("name", nargs="+", help="e.g. Proxima Centauri b")
+    gaia = commands.add_parser("gaia-tiles", help="prototype: write a few Gaia DR3 subset "
+                                                  "tiles to R2 for the Worker read test")
+    gaia.add_argument("--tile", action="append", metavar="ORDER:NPIX",
+                      help="source partition to convert (default: four test tiles)")
+    gaia.add_argument("--variant", action="append", metavar="ROWS:CODEC",
+                      help="rows per row group and codec (zstd or snappy); repeatable "
+                           "(default: 25000:snappy)")
     for name, (_, help_text) in JOBS.items():
         sub = commands.add_parser(name, help=help_text)
         sub.add_argument("--release", help="release identifier (default: today's UTC date, "
@@ -115,6 +122,13 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(totals, indent=2))
         elif args.command == "resolve":
             _resolve(cfg.database_url, " ".join(args.name))
+        elif args.command == "gaia-tiles":
+            tiles = ([gaia_tiles.Tile(*map(int, t.split(":"))) for t in args.tile] if args.tile
+                     else [gaia_tiles.Tile(*t) for t in gaia_tiles.DEFAULT_TILES.values()])
+            variants = [gaia_tiles.Variant.parse(v)
+                        for v in args.variant or gaia_tiles.DEFAULT_VARIANTS]
+            summary = gaia_tiles.build(cfg, tiles=tiles, variants=variants)
+            print(json.dumps(summary, indent=2))
         else:
             job, _ = JOBS[args.command]
             pipeline.run(cfg, job, release=args.release, refresh=args.refresh,

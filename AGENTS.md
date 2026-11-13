@@ -94,7 +94,7 @@ clean public API.
 | Tier               | Data                                                                       | Where                          |
 | ------------------ | -------------------------------------------------------------------------- | ------------------------------ |
 | Hosted in full     | NASA Exoplanet Archive, nearby stars, alias index, popular small VizieR catalogs | PostgreSQL               |
-| Hosted as a subset | Every Gaia row, about 15 columns including errors                          | R2, HATS Parquet               |
+| Hosted as a subset | Every Gaia row, 27 columns including errors and correlations               | R2, HATS Parquet               |
 | Fetched on demand  | Other Gaia columns, SIMBAD details, long-tail VizieR catalogs              | Upstream, throttled and cached |
 
 ```text
@@ -178,22 +178,28 @@ handles one source file at a time and discards it, so terabytes are never stored
 5. **Scale:** partitioning, replicas, and new services, driven by measured workloads.
 
 **Open decisions**, to settle with real imports and benchmarks: PostgreSQL provider, PostgreSQL
-spatial indexing (PostGIS or HEALPix), analytical engine, ingestion language and runtime, job
-coordination, final Gaia columns, resolution strategy, shared versus per-catalog tables, and which
-VizieR catalogs to host.
+spatial indexing (PostGIS or HEALPix), analytical engine, where ingestion runs, job coordination,
+resolution strategy beyond shared IDs, and which VizieR catalogs to host.
+
+**Settled by building:** ingestion is Python (`ingest/`); hosted catalogs get one table per release
+behind a view; the Gaia subset's columns and file layout are in ARCHITECTURE_PROPOSAL.md section 7.2.
 
 **Unconfirmed, ask ESA and CDS directly:** Gaia's limits for authenticated accounts and CDS's
 commercial terms for SIMBAD.
 
 ## Repo layout
 
-pnpm workspace (`pnpm@12`) with two packages, both deployed to Cloudflare Workers. Both are still
-unmodified scaffolds, so none of the above is implemented yet.
+pnpm workspace (`pnpm@12`) with two Workers packages, plus a Python ingestion project.
 
 | Path        | Stack                                                                 |
 | ----------- | --------------------------------------------------------------------- |
-| `api/`      | Hono on Cloudflare Workers, managed with Wrangler                     |
+| `api/`      | Hono on Cloudflare Workers, managed with Wrangler. `src/gaia/` reads Gaia tiles from R2 |
 | `frontend/` | TanStack Start, React 19, Tailwind 4, built with Vite+ (`vp`, not `vite`) |
+| `ingest/`   | Python (uv): catalog loads, identity sync, Gaia tile builds. See `ingest/README.md` |
+| `db/`       | PostgreSQL migrations, applied by `pnpm ingest migrate`               |
+
+The API has no public endpoints yet; `/internal/gaia/*` are prototype benchmark routes, enabled
+only when `INTERNAL_TOKEN` is set.
 
 `frontend/AGENTS.md` has Vite+ toolchain instructions. Read it before working in `frontend/`.
 
@@ -208,6 +214,7 @@ pnpm dev:api        # api only
 pnpm dev:frontend   # frontend only, on port 3000
 pnpm build
 pnpm deploy
+pnpm ingest <command>   # catalog ingestion; `pnpm ingest --help` lists commands
 ```
 
 In `api/`, run `pnpm cf-typegen` after changing `wrangler.jsonc` to regenerate `CloudflareBindings`.

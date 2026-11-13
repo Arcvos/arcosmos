@@ -1,9 +1,76 @@
 import { Hono } from 'hono'
+import { GaiaCatalog } from './gaia/catalog.ts'
+import { r2Store } from './gaia/store.ts'
 
-const app = new Hono()
+type Bindings = {
+  CATALOGS: R2Bucket
+  /** Enables /internal routes when set; requests must send it as x-internal-token. */
+  INTERNAL_TOKEN?: string
+}
 
-app.get('/', (c) => {
-  return c.text('Hello Hono!')
+const app = new Hono<{ Bindings: Bindings }>()
+
+app.get('/', (c) => c.text('Arcosmos API'))
+
+// --- Internal: Gaia tile read-path benchmark (prototype, not part of the public API) ---
+
+const internal = new Hono<{ Bindings: Bindings }>()
+
+internal.use('*', async (c, next) => {
+  const token = c.env.INTERNAL_TOKEN
+  if (!token || c.req.header('x-internal-token') !== token) return c.notFound()
+  await next()
 })
+
+const GAIA_PROTOTYPE_PREFIX = 'catalogs/gaia/dr3/prototype'
+// The layout chosen for the full load: 25,000-row groups, Snappy.
+const DEFAULT_VARIANT = 'rg-25000-snappy'
+const catalogs = new Map<string, Promise<GaiaCatalog>>()
+
+function gaiaCatalog(bucket: R2Bucket, variant: string): Promise<GaiaCatalog> {
+  if (!/^rg-\d+-(zstd|snappy)$/.test(variant)) throw new RangeError(`unknown variant ${variant}`)
+  let catalog = catalogs.get(variant)
+  if (!catalog) {
+    catalog = GaiaCatalog.open(r2Store(bucket), `${GAIA_PROTOTYPE_PREFIX}/${variant}`)
+    catalog.catch(() => catalogs.delete(variant))
+    catalogs.set(variant, catalog)
+  }
+  return catalog
+}
+
+function numberParam(value: string | undefined, name: string, min: number, max: number): number {
+  const n = Number(value)
+  if (value === undefined || !Number.isFinite(n) || n < min || n > max) {
+    throw new RangeError(`${name} must be a number from ${min} to ${max}`)
+  }
+  return n
+}
+
+internal.onError((err, c) => {
+  if (err instanceof RangeError) return c.json({ error: err.message }, 400)
+  console.error(err)
+  return c.json({ error: 'internal error', detail: String(err) }, 500)
+})
+
+internal.get('/gaia/cone', async (c) => {
+  const ra = numberParam(c.req.query('ra'), 'ra', 0, 360)
+  const dec = numberParam(c.req.query('dec'), 'dec', -90, 90)
+  const radiusArcsec = numberParam(c.req.query('radius_arcsec'), 'radius_arcsec', 0.001, 7200)
+  const limit = Math.floor(numberParam(c.req.query('limit') ?? '100', 'limit', 0, 10_000))
+  const variant = c.req.query('variant') ?? DEFAULT_VARIANT
+  const catalog = await gaiaCatalog(c.env.CATALOGS, variant)
+  const result = await catalog.coneSearch({ ra, dec, radiusDeg: radiusArcsec / 3600, limit })
+  return c.json({ variant, query: { ra, dec, radius_arcsec: radiusArcsec, limit }, ...result })
+})
+
+internal.get('/gaia/source/:id', async (c) => {
+  const id = c.req.param('id')
+  if (!/^\d{1,19}$/.test(id)) throw new RangeError('source id must be a Gaia DR3 source_id')
+  const variant = c.req.query('variant') ?? DEFAULT_VARIANT
+  const catalog = await gaiaCatalog(c.env.CATALOGS, variant)
+  return c.json({ variant, source_id: id, ...(await catalog.bySourceId(BigInt(id))) })
+})
+
+app.route('/internal', internal)
 
 export default app
