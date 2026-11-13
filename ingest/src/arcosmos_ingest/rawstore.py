@@ -1,7 +1,8 @@
 """Retained copies of the raw files each catalog release was built from.
 
-Raw files are gzipped deterministically and stored under
-raw/<catalog>/<release>/<file>.gz, tagged with the sha256 of the original bytes.
+Raw files are stored under raw/<catalog>/<release>/, tagged with the sha256 of the bytes
+as downloaded. Uncompressed files are gzipped deterministically on the way in; files
+that arrive gzipped are stored as they are.
 """
 
 from __future__ import annotations
@@ -33,7 +34,7 @@ class StoredFile:
 
 
 class RawStore(Protocol):
-    def put_gzipped(self, key: str, source: Path, sha256: str) -> StoredFile: ...
+    def put(self, key: str, source: Path, sha256: str, *, compress: bool) -> StoredFile: ...
 
 
 def gzip_file(source: Path, dest: Path) -> None:
@@ -52,7 +53,7 @@ class LocalRawStore:
     def __init__(self, root: Path):
         self.root = root
 
-    def put_gzipped(self, key: str, source: Path, sha256: str) -> StoredFile:
+    def put(self, key: str, source: Path, sha256: str, *, compress: bool) -> StoredFile:
         dest = self.root / key
         marker = dest.with_name(dest.name + ".sha256")
         if dest.exists() and marker.exists() and marker.read_text().strip() == sha256:
@@ -60,7 +61,10 @@ class LocalRawStore:
         else:
             dest.parent.mkdir(parents=True, exist_ok=True)
             part = dest.with_name(dest.name + ".part")
-            gzip_file(source, part)
+            if compress:
+                gzip_file(source, part)
+            else:
+                shutil.copyfile(source, part)
             part.replace(dest)
             marker.write_text(sha256 + "\n")
             log.info("retained raw copy at %s", dest)
@@ -99,7 +103,7 @@ class R2RawStore:
                 return None
             raise
 
-    def put_gzipped(self, key: str, source: Path, sha256: str) -> StoredFile:
+    def put(self, key: str, source: Path, sha256: str, *, compress: bool) -> StoredFile:
         uri = f"r2://{self.bucket}/{key}"
         head = self._head(key)
         if head and head.get("Metadata", {}).get("sha256") == sha256:
@@ -108,15 +112,21 @@ class R2RawStore:
 
         self.scratch_dir.mkdir(parents=True, exist_ok=True)
         gz = self.scratch_dir / f"{source.name}.gz"
+        upload = gz if compress else source
+        gzipped = compress or source.suffix == ".gz"
         try:
-            gzip_file(source, gz)
-            size = gz.stat().st_size
+            if compress:
+                gzip_file(source, gz)
+            size = upload.stat().st_size
             log.info("uploading %s (%.1f MB)", uri, size / 1e6)
             self.client.upload_file(
-                str(gz),
+                str(upload),
                 self.bucket,
                 key,
-                ExtraArgs={"ContentType": "application/gzip", "Metadata": {"sha256": sha256}},
+                ExtraArgs={
+                    "ContentType": "application/gzip" if gzipped else "application/octet-stream",
+                    "Metadata": {"sha256": sha256},
+                },
             )
         finally:
             gz.unlink(missing_ok=True)

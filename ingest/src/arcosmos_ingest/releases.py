@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
@@ -37,6 +37,7 @@ class Column:
     ucd: str | None
     description: str | None
     documented: bool
+    details: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -91,6 +92,17 @@ def start_run(conn: psycopg.Connection, catalog_id: str, ingest_version: str,
     return run_id
 
 
+def start_job_run(conn: psycopg.Connection, job: str, ingest_version: str,
+                  details: dict[str, Any]) -> int:
+    """A run that isn't one catalog's release, such as identity sync."""
+    (run_id,) = conn.execute(
+        "insert into ingestion_runs (job, ingest_version, details)"
+        " values (%s, %s, %s) returning id",
+        (job, ingest_version, Jsonb(details)),
+    ).fetchone()
+    return run_id
+
+
 def finish_run(conn: psycopg.Connection, run_id: int, status: str, *,
                release_id: int | None = None, error: str | None = None,
                details: dict[str, Any] | None = None) -> None:
@@ -130,7 +142,7 @@ def delete_release(conn: psycopg.Connection, release_id: int) -> None:
 
 
 def create_release(conn: psycopg.Connection, *, catalog_id: str, release_identifier: str,
-                   source_url: str, retrieved_at: datetime, content_sha256: str,
+                   source_url: str | None, retrieved_at: datetime | None, content_sha256: str,
                    schema_version: int, ingest_version: str,
                    metadata: dict[str, Any]) -> int:
     (release_id,) = conn.execute(
@@ -157,6 +169,14 @@ def set_row_counts(conn: psycopg.Connection, release_id: int, counts: dict[str, 
     )
 
 
+def add_release_metadata(conn: psycopg.Connection, release_id: int,
+                         metadata: dict[str, Any]) -> None:
+    conn.execute(
+        "update catalog_releases set metadata = metadata || %s where id = %s",
+        (Jsonb(metadata), release_id),
+    )
+
+
 def record_files(conn: psycopg.Connection, release_id: int, files: list[ReleaseFile]) -> None:
     with conn.cursor() as cur:
         cur.executemany(
@@ -178,9 +198,9 @@ def record_columns(conn: psycopg.Connection, release_id: int, table_name: str,
             """
             insert into catalog_columns
                 (catalog_release_id, table_name, column_name, ordinal, upstream_datatype,
-                 pg_type, unit, ucd, description, documented)
-            values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                 pg_type, unit, ucd, description, documented, details)
+            values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
             [(release_id, table_name, c.name, c.ordinal, c.upstream_datatype, c.pg_type,
-              c.unit, c.ucd, c.description, c.documented) for c in columns],
+              c.unit, c.ucd, c.description, c.documented, Jsonb(c.details)) for c in columns],
         )

@@ -30,9 +30,11 @@ class DownloadedFile:
         return self.__dict__.copy()
 
 
-def http_client() -> httpx.Client:
+def http_client(connect_timeout: float = 30.0) -> httpx.Client:
     # TAP servers can think for a while before sending the first byte of a large table.
-    return httpx.Client(timeout=httpx.Timeout(30.0, read=600.0), follow_redirects=True)
+    return httpx.Client(
+        timeout=httpx.Timeout(30.0, connect=connect_timeout, read=600.0), follow_redirects=True
+    )
 
 
 def sha256_file(path: Path) -> str:
@@ -69,17 +71,17 @@ def _with_retries(label: str, attempts: int, fn):
     raise AssertionError("unreachable")
 
 
-def tap_sync(
-    client: httpx.Client, tap_url: str, query: str, dest: Path, *, fmt: str = "csv",
+def fetch(
+    client: httpx.Client, url: str, dest: Path, *, params: dict[str, str] | None = None,
     attempts: int = 4,
 ) -> DownloadedFile:
-    """Run a synchronous TAP query and stream the result to `dest`, hashing as it goes."""
+    """GET `url` and stream the body to `dest`, hashing as it goes."""
 
     def once() -> DownloadedFile:
         part = dest.with_name(dest.name + ".part")
         digest = hashlib.sha256()
         size = 0
-        with client.stream("GET", tap_url, params={"query": query, "format": fmt}) as response:
+        with client.stream("GET", url, params=params) as response:
             response.raise_for_status()
             source_url = str(response.url)
             with open(part, "wb") as out:
@@ -100,6 +102,15 @@ def tap_sync(
     result = _with_retries(dest.name, attempts, once)
     log.info("downloaded %s (%.1f MB)", dest.name, result.bytes / 1e6)
     return result
+
+
+def tap_sync(
+    client: httpx.Client, tap_url: str, query: str, dest: Path, *, fmt: str = "csv",
+    attempts: int = 4,
+) -> DownloadedFile:
+    """Run a synchronous TAP query and stream the result to `dest`."""
+    return fetch(client, tap_url, dest, params={"query": query, "format": fmt},
+                 attempts=attempts)
 
 
 def tap_count(client: httpx.Client, tap_url: str, table: str, *, attempts: int = 4) -> int:

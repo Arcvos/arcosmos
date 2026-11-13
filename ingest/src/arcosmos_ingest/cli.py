@@ -1,17 +1,28 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import sys
 from datetime import UTC, datetime
 
 from psycopg.rows import dict_row
 
+from . import identity, pipeline
 from .config import ConfigError, load_config
 from .db import MigrationError, connect, migrate
 from .rawstore import RawStoreError
 from .releases import IngestError
-from .sources import nasa_exoplanet_archive
+from .sources import cds_catalogs, nasa_exoplanet_archive, nearby_stars
+
+# Command name -> (job, help). Run order for nearby stars: cns5, gcns, nearby-stars.
+JOBS = {
+    "nea": (nasa_exoplanet_archive.JOB, "snapshot the NASA Exoplanet Archive"),
+    "cns5": (cds_catalogs.CNS5, "load CNS5, the Fifth Catalogue of Nearby Stars (25 pc)"),
+    "gcns": (cds_catalogs.GCNS, "load GCNS, the Gaia Catalogue of Nearby Stars (100 pc)"),
+    "nearby-stars": (nearby_stars.JOB,
+                     "build the 3D nearby-stars table from the active CNS5 and GCNS releases"),
+}
 
 
 def _utc(moment: datetime) -> str:
@@ -29,8 +40,9 @@ def _status(database_url: str) -> None:
         ).fetchall()
         runs = cur.execute(
             """
-            select id, catalog_id, status, started_at, finished_at, error
-            from ingestion_runs order by id desc limit 5
+            select id, coalesce(catalog_id, job) as catalog_id, status, started_at,
+                   finished_at, error
+            from ingestion_runs order by id desc limit 8
             """
         ).fetchall()
 
@@ -40,14 +52,28 @@ def _status(database_url: str) -> None:
     for r in releases:
         counts = ", ".join(f"{k}={v:,}" for k, v in (r["row_counts"] or {}).items())
         activated = _utc(r["activated_at"]) if r["activated_at"] else ""
-        print(f"  {r['catalog_id']:<26} {r['release_identifier']:<12} {r['status']:<11} "
+        print(f"  {r['catalog_id']:<24} {r['release_identifier']:<36} {r['status']:<11} "
               f"{activated:<21} {counts}")
     print("Recent runs")
     for r in runs:
-        line = f"  #{r['id']:<4} {r['catalog_id']:<26} {r['status']:<10} {_utc(r['started_at'])}"
+        line = f"  #{r['id']:<4} {r['catalog_id']:<24} {r['status']:<10} {_utc(r['started_at'])}"
         if r["error"]:
             line += f"  {r['error'][:120]}"
         print(line)
+
+
+def _resolve(database_url: str, name: str) -> None:
+    with connect(database_url) as conn, conn.cursor(row_factory=dict_row) as cur:
+        (key,) = cur.execute("select normalize_identifier(%s) as k", (name,)).fetchone().values()
+        candidates = cur.execute("select * from resolve_identifier(%s)", (name,)).fetchall()
+        print(f"{name!r} -> lookup key {key!r}")
+        if not candidates:
+            print("  no match")
+        for c in candidates:
+            print(f"  {c['canonical_name']:<28} {c['object_type'] or 'unclassified':<12} "
+                  f"confidence {c['confidence']:.2f}  via {c['namespace']} "
+                  f"{c['matched_identifier']!r} ({c['source_catalog_id']}, {c['method']})  "
+                  f"{c['object_id']}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -57,12 +83,18 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("migrate", help="apply pending database migrations from db/migrations")
     commands.add_parser("status", help="list catalog releases and recent ingestion runs")
-    nea = commands.add_parser("nea", help="snapshot the NASA Exoplanet Archive into PostgreSQL")
-    nea.add_argument("--release", help="release identifier (default: today's UTC date)")
-    nea.add_argument("--refresh", action="store_true",
-                     help="download again even if this release's files are already cached")
-    nea.add_argument("--allow-shrink", action="store_true",
-                     help="publish even if a table lost more than 5%% of its rows")
+    commands.add_parser("identity", help="sync canonical objects and identifiers from the "
+                                         "active nearby-stars and Exoplanet Archive releases")
+    resolve = commands.add_parser("resolve", help="look up a name or designation")
+    resolve.add_argument("name", nargs="+", help="e.g. Proxima Centauri b")
+    for name, (_, help_text) in JOBS.items():
+        sub = commands.add_parser(name, help=help_text)
+        sub.add_argument("--release", help="release identifier (default: today's UTC date, "
+                                           "or the input releases for derived tables)")
+        sub.add_argument("--refresh", action="store_true",
+                         help="download again even if this release's files are already cached")
+        sub.add_argument("--allow-shrink", action="store_true",
+                         help="publish even if a table lost more than 5%% of its rows")
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-7s %(message)s",
@@ -78,9 +110,15 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Applied {', '.join(applied)}" if applied else "Database is up to date.")
         elif args.command == "status":
             _status(cfg.database_url)
-        elif args.command == "nea":
-            nasa_exoplanet_archive.run(cfg, release=args.release, refresh=args.refresh,
-                                       allow_shrink=args.allow_shrink)
+        elif args.command == "identity":
+            totals = identity.sync(cfg)["totals"]
+            print(json.dumps(totals, indent=2))
+        elif args.command == "resolve":
+            _resolve(cfg.database_url, " ".join(args.name))
+        else:
+            job, _ = JOBS[args.command]
+            pipeline.run(cfg, job, release=args.release, refresh=args.refresh,
+                         allow_shrink=args.allow_shrink)
     except (ConfigError, MigrationError, IngestError, RawStoreError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
