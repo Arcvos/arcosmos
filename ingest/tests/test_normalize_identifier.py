@@ -45,6 +45,16 @@ SAME = [
     ["HD 209458", "HD209458", "hd 209458"],
     ["WISE J0855-0714", "WISE 0855-0714", "WISE J0855−0714"],
     ["BD+20 307", "BD +20 307", "bd+20 307"],
+    # SIMBAD's class markers and padding.
+    ["NAME Proxima Centauri", "Proxima Centauri"],
+    ["V* V645 Cen", "V645 Cen", "V*V645 Cen"],
+    ["* alf CMa", "alf CMa", "alpha Canis Majoris"],
+    ["NAME * 2 Cam AB", "2 Cam AB"],
+    ["** STF 2272", "STF 2272"],
+    ["Cl Melotte   22", "Melotte 22"],
+    ["Cl* NGC 2516 SKV 123", "NGC 2516 SKV 123"],
+    ["M  31", "M31", "M 31"],
+    ["HH  367A", "HH 367A"],
 ]
 
 # Different objects whose names look alike; their keys must differ.
@@ -57,6 +67,10 @@ DIFFERENT = [
     ("HIP 70890", "HD 70890"),
     ("Kepler-186 f", "Kepler-18 6f"),
     ("Gaia DR3 5853498713190525696", "Gaia DR2 5853498713190525696"),
+    ("V* V645 Cen", "V* V646 Cen"),
+    ("NGC 2516", "Cl* NGC 2516 SKV 123"),
+    # 'Cl' before coordinates is part of the designation, not a marker.
+    ("Cl 0024+1654", "0024+1654"),
 ]
 
 EXACT = [
@@ -70,6 +84,9 @@ EXACT = [
     ("GJ 822.1", "gj 822.1"),
     ("47 Ursae Majoris b", "47 uma b"),
     ("Sun", "sun"),
+    ("NAME Barnard's star", "barnards star"),
+    ("V* V645 Cen", "v 645 cen"),
+    ("Cl Melotte   22", "melotte 22"),
 ]
 
 

@@ -13,7 +13,8 @@ from .config import ConfigError, load_config
 from .db import MigrationError, connect, migrate
 from .rawstore import RawStoreError
 from .releases import IngestError
-from .sources import cds_catalogs, nasa_exoplanet_archive, nearby_stars
+from .sources import cds_catalogs, nasa_exoplanet_archive, nearby_stars, simbad
+from .tap import TapError
 
 # Command name -> (job, help). Run order for nearby stars: cns5, gcns, nearby-stars.
 JOBS = {
@@ -76,6 +77,13 @@ def _resolve(database_url: str, name: str) -> None:
                   f"{c['object_id']}")
 
 
+def _oid_range(text: str) -> tuple[int, int]:
+    lo, sep, hi = text.partition("-")
+    if not sep or not lo.isdigit() or not hi.isdigit():
+        raise argparse.ArgumentTypeError(f"expected LO-HI, e.g. 3370000-3390000, not {text!r}")
+    return int(lo), int(hi)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="arcosmos-ingest", description="Load astronomical catalogs into Arcosmos storage."
@@ -94,6 +102,21 @@ def main(argv: list[str] | None = None) -> int:
     gaia.add_argument("--variant", action="append", metavar="ROWS:CODEC",
                       help="rows per row group and codec (zstd or snappy); repeatable "
                            "(default: 25000:snappy)")
+    sim = commands.add_parser(
+        "simbad", help="harvest SIMBAD into PostgreSQL: everything the first time, then only "
+                       "what changed since the active release")
+    sim.add_argument("--full", action="store_true",
+                     help="harvest everything again instead of only what changed")
+    sim.add_argument("--host", choices=sorted(simbad.HOSTS),
+                     help="TAP service to harvest (default: CDS, then the Harvard and IDIA "
+                          "mirrors, whichever answers first)")
+    sim.add_argument("--sample", action="append", type=_oid_range, metavar="LO-HI",
+                     help="development: harvest only this range of SIMBAD oids (repeatable, "
+                          "one range per 250,000-oid window); the release is named *.sample")
+    sim.add_argument("--refresh", action="store_true",
+                     help="discard the downloads of an unfinished harvest instead of resuming")
+    sim.add_argument("--allow-shrink", action="store_true",
+                     help="publish even if a table lost more than 5%% of its rows")
     for name, (_, help_text) in JOBS.items():
         sub = commands.add_parser(name, help=help_text)
         sub.add_argument("--release", help="release identifier (default: today's UTC date, "
@@ -107,6 +130,7 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-7s %(message)s",
                         datefmt="%H:%M:%S")
     logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
     logging.getLogger("botocore").setLevel(logging.WARNING)
 
     try:
@@ -129,11 +153,15 @@ def main(argv: list[str] | None = None) -> int:
                         for v in args.variant or gaia_tiles.DEFAULT_VARIANTS]
             summary = gaia_tiles.build(cfg, tiles=tiles, variants=variants)
             print(json.dumps(summary, indent=2))
+        elif args.command == "simbad":
+            job = simbad.Simbad(full=args.full, host=args.host,
+                                sample=tuple(sorted(args.sample or ())))
+            pipeline.run(cfg, job, refresh=args.refresh, allow_shrink=args.allow_shrink)
         else:
             job, _ = JOBS[args.command]
             pipeline.run(cfg, job, release=args.release, refresh=args.refresh,
                          allow_shrink=args.allow_shrink)
-    except (ConfigError, MigrationError, IngestError, RawStoreError) as exc:
+    except (ConfigError, MigrationError, IngestError, RawStoreError, TapError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     return 0

@@ -72,6 +72,7 @@ class LoadedTable:
     row_count: int
     source_file: str | None = None  # snapshot file the rows came from
     details: dict[str, Any] = field(default_factory=dict)  # recorded on the release
+    allow_empty: bool = False       # e.g. a list of changes, which can have none
 
 
 class Job(Protocol):
@@ -87,6 +88,9 @@ class Job(Protocol):
 
     def validate(self, conn: psycopg.Connection, snapshot: Snapshot,
                  tables: list[LoadedTable]) -> list[str]: ...
+
+    # Optional: `after_publish(cfg, conn, release_id, snapshot)` runs once the release is
+    # active, for housekeeping such as dropping old tables. Its failure is only logged.
 
 
 def content_sha256(files: list[SnapshotFile]) -> str:
@@ -224,6 +228,12 @@ def run(cfg: Config, job: Job, *, release: str | None = None, refresh: bool = Fa
                     releases.add_release_metadata(conn, release_id, {"tables": table_details})
 
             _publish(conn, job, release_id, tables)
+            if after_publish := getattr(job, "after_publish", None):
+                try:
+                    after_publish(cfg, conn, release_id, snap)
+                except Exception:
+                    log.exception("housekeeping after publishing %s failed; the release is "
+                                  "active", snap.release_identifier)
 
             undocumented = {
                 t.name: n for t in tables if (n := sum(not c.documented for c in t.columns))
@@ -246,7 +256,7 @@ def _check_shrinkage(tables: list[LoadedTable], previous_counts: dict[str, int],
                      allow_shrink: bool) -> list[str]:
     problems = []
     for t in tables:
-        if t.row_count == 0:
+        if t.row_count == 0 and not t.allow_empty:
             problems.append(f"{t.name} is empty")
         previous = previous_counts.get(t.name)
         if previous and t.row_count < previous * (1 - MAX_SHRINK) and not allow_shrink:

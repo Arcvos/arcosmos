@@ -9,10 +9,21 @@ Runs as one transaction over the active releases and is safe to repeat:
   3. Planets: one object each, orbiting its host's object, named as the archive names it
      and as each established host designation plus the planet letter ('GJ 551 b').
   4. GCNS records are linked to objects that share their Gaia source id.
-  5. Canonical names are recomputed from the best identifier each object has.
+  5. SIMBAD, when a release is active (see _sync_simbad):
+     a. merges: when SIMBAD merged an object into another, the successor joins the
+        predecessor's object;
+     b. objects that have identifiers but no SIMBAD object yet are linked to the one
+        SIMBAD object that best shares them, if positions don't rule it out;
+     c. every other SIMBAD object gets an object of its own;
+     d. SIMBAD's positions and coarse types fill in what other sources didn't set.
+     SIMBAD's identifiers stay in simbad.ident; resolution and matching read them there.
+  6. Canonical names are recomputed from the best identifier each object has, SIMBAD's
+     proper names included, with SIMBAD's main identifier as the fallback.
 
 Objects are never deleted or re-keyed. A record maps to the same object in every
-release, and a source that stops asserting an identifier has it removed.
+release, and a source that stops asserting an identifier has it removed. When two
+objects turn out to be one, the SIMBAD-only one is merged into the other: it keeps its
+id, its catalog records move, and merged_into points at the object that remains.
 """
 
 from __future__ import annotations
@@ -33,11 +44,13 @@ from .releases import IngestError
 from .sources.cds_catalogs import CNS5, GCNS
 from .sources.nasa_exoplanet_archive import JOB as NEA
 from .sources.nearby_stars import JOB as NEARBY
+from .sources.simbad import JOB as SIMBAD
 
 log = logging.getLogger(__name__)
 
 JOB_NAME = "identity_sync"
 NEA_ID = NEA.catalog.id
+SIMBAD_ID = SIMBAD.catalog.id
 # Lowest score at which an archive host joins an existing object by HIP or designation.
 MIN_HOST_MATCH = 0.65
 # A shared HIP number or designation is a slightly weaker link than a shared Gaia source.
@@ -45,7 +58,17 @@ SECONDARY_ID_FACTOR = 0.95
 # Planet names built from a host designation and the planet letter.
 DERIVED_PLANET_NAME_CONFIDENCE = 0.9
 # Preference for canonical names, best first. Among equals: confidence, then shortest.
-CANONICAL_NAME_ORDER = ["name", "gj", "hd", "hip", "cns5", "gaia_dr3", "tic", "gaia_dr2"]
+# SIMBAD's main identifier is its editors' choice, so it leads when it's a proper name
+# ('NAME Proxima Centauri' over 'NAME Proxima'); other SIMBAD proper names follow the
+# other sources' names, and a main identifier that is a designation comes last.
+CANONICAL_NAME_ORDER = ["simbad_main_name", "name", "simbad_name", "gj", "hd", "hip", "cns5",
+                        "gaia_dr3", "tic", "gaia_dr2", "simbad_main"]
+# Linking an object to a SIMBAD object by a shared identifier: identifiers below this
+# confidence don't count, and the best match must reach it.
+MIN_SIMBAD_LINK = 0.9
+# A shared identifier with positions further apart than this is a false match. Generous,
+# because positions can be decades apart in epoch and the fastest stars move arcminutes.
+MAX_LINK_SEPARATION_ARCMIN = 10.0
 
 
 def sync(cfg: Config) -> dict[str, Any]:
@@ -56,12 +79,14 @@ def sync(cfg: Config) -> dict[str, Any]:
         try:
             with conn.transaction():
                 inputs = _inputs(conn)
-                _create_work_tables(conn)
+                _create_work_tables(conn, inputs)
                 stats: dict[str, Any] = {}
                 _sync_cns5(conn, inputs, stats)
                 _sync_nea(conn, inputs, stats)
                 _link_gcns(conn, inputs, stats)
-                _set_canonical_names(conn, stats)
+                if "simbad" in inputs:
+                    _sync_simbad(conn, inputs, stats)
+                _set_canonical_names(conn, inputs, stats)
                 stats["totals"] = _totals(conn)
             releases.finish_run(conn, run_id, "succeeded", details={
                 "inputs": {k: v["release_id"] for k, v in inputs.items()}, **stats})
@@ -85,7 +110,7 @@ def _inputs(conn: psycopg.Connection) -> dict[str, dict[str, Any]]:
     def physical(schema: str, table: str, release_identifier: str) -> sql.Identifier:
         return sql.Identifier(schema, f"{table}_{table_suffix(release_identifier)}")
 
-    return {
+    inputs = {
         "nearby-stars": {
             "release_id": nearby["id"],
             "position_matches": nearby["metadata"].get("tables", {}).get("stars", {})
@@ -106,9 +131,42 @@ def _inputs(conn: psycopg.Connection) -> dict[str, dict[str, Any]]:
             "table": physical(NEA.pg_schema, "pscomppars", nea["release_identifier"]),
         },
     }
+    # SIMBAD is optional: without it, identity covers the hosted catalogs only.
+    if simbad := releases.active_release(conn, SIMBAD_ID):
+        inputs["simbad"] = {
+            "release_id": simbad["id"],
+            **{t: physical(SIMBAD.pg_schema, t, simbad["release_identifier"])
+               for t in ("basic", "ident", "otypedef", "merges")},
+        }
+    return inputs
 
 
-def _create_work_tables(conn: psycopg.Connection) -> None:
+def _create_work_tables(conn: psycopg.Connection, inputs: dict) -> None:
+    # Every identifier known for an object: those asserted in object_identifiers, and
+    # SIMBAD's, which stay in the SIMBAD release table and reach objects through records.
+    if "simbad" in inputs:
+        conn.execute(sql.SQL("""
+            create or replace temp view known_identifiers as
+            select object_id, namespace, normalized, confidence, source_catalog_id
+            from object_identifiers
+            union all
+            select r.object_id, s.namespace, s.normalized, r.confidence, r.catalog_id
+            from {ident} s
+            join object_catalog_records r on r.catalog_id = {simbad}
+                                         and r.record_key = s.oidref::text
+        """).format(ident=inputs["simbad"]["ident"], simbad=sql.Literal(SIMBAD_ID)))
+    else:
+        conn.execute("""
+            create or replace temp view known_identifiers as
+            select object_id, namespace, normalized, confidence, source_catalog_id
+            from object_identifiers
+        """)
+    conn.execute("""
+        create temp table merge_pairs (
+            loser     uuid not null,
+            survivor  uuid not null
+        ) on commit drop
+    """)
     conn.execute("""
         create temp table desired_ids (
             object_id          uuid not null,
@@ -150,8 +208,11 @@ def _create_missing_objects(conn: psycopg.Connection, *, catalog_id: str, source
                               where r.catalog_id = %(catalog)s and r.record_key = {key})
         ),
         new_objects as (
-            insert into astronomical_objects (id, canonical_name, object_type)
-            select object_id, name, object_type from missing
+            insert into astronomical_objects
+                (id, canonical_name, object_type, object_type_catalog_id)
+            select object_id, name, object_type,
+                   case when object_type is not null then %(catalog)s end
+            from missing
         )
         insert into object_catalog_records
             (catalog_id, record_key, object_id, release_id, source_row, match_method, confidence)
@@ -352,7 +413,8 @@ def _sync_nea(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
 
     # Candidate objects for hosts not mapped yet. A Gaia DR3 id can match any source,
     # including an earlier archive host (a renamed host keeps its object). HIP numbers
-    # and names only match other catalogs, so two archive hosts never merge on them.
+    # and names only match other catalogs (SIMBAD included), so two archive hosts never
+    # merge on them.
     conn.execute("""
         create temp table host_candidates on commit drop as
         select hostname, object_id, max(score) as score,
@@ -364,7 +426,7 @@ def _sync_nea(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
             from nea_hosts h
             cross join lateral (values ('gaia_dr3', h.gaia_dr3_id), ('hip', h.hip_name),
                                        ('hd', h.hd_name), ('name', h.hostname)) as k(ns, ident)
-            join object_identifiers i on i.normalized = normalize_identifier(k.ident)
+            join known_identifiers i on i.normalized = normalize_identifier(k.ident)
             where k.ident is not null
               and not exists (select 1 from object_catalog_records r
                               where r.catalog_id = %(nea)s
@@ -506,28 +568,336 @@ def _link_gcns(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
     log.info("gcns: %s", stats["gcns"])
 
 
-# --- 5. Canonical names ---------------------------------------------------------------
+# --- 5. SIMBAD ------------------------------------------------------------------------
 
-def _set_canonical_names(conn: psycopg.Connection, stats: dict) -> None:
-    renamed = conn.execute("""
+# Objects with nothing but SIMBAD records: safe to merge into another object, since no
+# other source's identifiers or relations point at them.
+SIMBAD_ONLY = """
+    not exists (select 1 from object_catalog_records x
+                where x.object_id = {o}.id and x.catalog_id <> 'simbad')
+    and not exists (select 1 from object_identifiers x where x.object_id = {o}.id)
+    and not exists (select 1 from object_relations x
+                    where x.object_id = {o}.id or x.related_object_id = {o}.id)
+"""
+
+
+def _sync_simbad(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
+    s = inputs["simbad"]
+    params = {"release": s["release_id"], "simbad": SIMBAD_ID}
+    result: dict[str, int] = {}
+    result |= _follow_simbad_merges(conn, s, params)
+    result |= _link_to_simbad(conn, s, params)
+    result["objects_created"] = _create_simbad_objects(conn, s, params)
+    result |= _apply_simbad_properties(conn, s, params)
+    (result["records_no_longer_in_simbad"],) = conn.execute(sql.SQL("""
+        select count(*) from object_catalog_records r
+        where r.catalog_id = %(simbad)s
+          and not exists (select 1 from {basic} b where b.oid = r.record_key::bigint)
+    """).format(basic=s["basic"]), params).fetchone()
+    stats["simbad"] = result
+    log.info("simbad: %s", result)
+
+
+def _merge_objects(conn: psycopg.Connection) -> int:
+    """Merge each loser in temp table merge_pairs into its survivor.
+
+    Losers are SIMBAD-only objects. A loser keeps its id with merged_into set, and its
+    catalog records move to the survivor. Chains (A into B, B into C) resolve to the end.
+    """
+    for _ in range(20):
+        if not conn.execute("""
+            update merge_pairs p set survivor = q.survivor from merge_pairs q
+            where p.survivor = q.loser and q.survivor <> p.loser
+        """).rowcount:
+            break
+    conn.execute("""
+        update merge_pairs p set survivor = o.merged_into from astronomical_objects o
+        where o.id = p.survivor and o.merged_into is not null
+    """)
+    conn.execute("""
+        delete from merge_pairs p
+        where p.loser = p.survivor
+           or exists (select 1 from merge_pairs q where q.loser = p.survivor)
+           or exists (select 1 from merge_pairs q
+                      where q.loser = p.loser and q.survivor < p.survivor)
+    """)
+    conn.execute("""
+        update object_catalog_records r set object_id = p.survivor
+        from merge_pairs p where r.object_id = p.loser
+    """)
+    conn.execute("""
+        update astronomical_objects o set merged_into = p.survivor, updated_at = now()
+        from merge_pairs p where o.merged_into = p.loser
+    """)
+    merged = conn.execute("""
+        update astronomical_objects o set merged_into = p.survivor, updated_at = now()
+        from merge_pairs p where o.id = p.loser
+    """).rowcount
+    conn.execute("truncate merge_pairs")
+    return merged
+
+
+def _follow_simbad_merges(conn: psycopg.Connection, s: dict, params: dict) -> dict[str, int]:
+    """When SIMBAD merged an object into another, its successor joins the same object."""
+    conn.execute(sql.SQL("""
+        create temp table simbad_successors on commit drop as
+        with recursive chain as (
+            select m.old_oid, m.new_oid as oid, 1 as depth
+            from {merges} m where m.new_oid is not null
+            union all
+            select c.old_oid, m.new_oid, c.depth + 1
+            from chain c join {merges} m on m.old_oid = c.oid
+            where m.new_oid is not null and c.depth < 20
+        )
+        select distinct on (c.old_oid) c.old_oid, c.oid as new_oid
+        from chain c
+        where exists (select 1 from {basic} b where b.oid = c.oid)
+        order by c.old_oid, c.depth desc
+    """).format(merges=s["merges"], basic=s["basic"]))
+
+    taken_over = conn.execute("""
+        insert into object_catalog_records
+            (catalog_id, record_key, object_id, release_id, source_row, match_method, confidence)
+        select distinct on (m.new_oid) %(simbad)s, m.new_oid::text, r.object_id, %(release)s,
+               null, 'simbad_merge', r.confidence
+        from simbad_successors m
+        join object_catalog_records r on r.catalog_id = %(simbad)s
+                                     and r.record_key = m.old_oid::text
+        where not exists (select 1 from object_catalog_records x
+                          where x.catalog_id = %(simbad)s and x.record_key = m.new_oid::text)
+        order by m.new_oid, r.first_seen_at
+    """, params).rowcount
+
+    # Predecessor and successor already on different objects: merge the SIMBAD-only one.
+    pairs = conn.execute(sql.SQL("""
+        insert into merge_pairs (loser, survivor)
+        select distinct case when {a_only} then a.id else b.id end,
+                        case when {a_only} then b.id else a.id end
+        from simbad_successors m
+        join object_catalog_records ra on ra.catalog_id = %(simbad)s
+                                      and ra.record_key = m.old_oid::text
+        join object_catalog_records rb on rb.catalog_id = %(simbad)s
+                                      and rb.record_key = m.new_oid::text
+        join astronomical_objects a on a.id = ra.object_id and a.merged_into is null
+        join astronomical_objects b on b.id = rb.object_id and b.merged_into is null
+        where a.id <> b.id and (({a_only}) or ({b_only}))
+    """).format(a_only=sql.SQL(SIMBAD_ONLY.format(o="a")),
+                b_only=sql.SQL(SIMBAD_ONLY.format(o="b"))), params).rowcount
+    merged = _merge_objects(conn)
+    return {"successors_joined_predecessor": taken_over, "objects_merged_after_simbad_merge":
+            merged, "merge_conflicts": pairs - merged}
+
+
+def _link_to_simbad(conn: psycopg.Connection, s: dict, params: dict) -> dict[str, int]:
+    """Link objects that lack a SIMBAD object to the one that best shares their identifiers.
+
+    Scored like archive hosts: identifier confidence, times 0.95 unless it's a Gaia id.
+    Each object takes its single best SIMBAD object, and each SIMBAD object its single
+    best claimant; ties link nothing. A SIMBAD object that already had an object of its
+    own (created before the other source arrived) has that object merged in.
+    """
+    conn.execute(sql.SQL("""
+        create temp table simbad_links on commit drop as
+        with unlinked as (
+            select o.id, o.ra_deg, o.dec_deg from astronomical_objects o
+            where o.merged_into is null
+              and exists (select 1 from object_identifiers i where i.object_id = o.id)
+              and not exists (
+                  select 1 from object_catalog_records r
+                  join {basic} b on b.oid = r.record_key::bigint
+                  where r.object_id = o.id and r.catalog_id = %(simbad)s)
+        ),
+        candidates as (
+            select u.id as object_id, s.oidref as oid, max(w.score) as score,
+                   (array_agg(i.namespace order by w.score desc, i.namespace))[1] as via
+            from unlinked u
+            join object_identifiers i on i.object_id = u.id and i.confidence >= %(min)s
+            cross join lateral (
+                select i.confidence * case when i.namespace in ('gaia_dr3', 'gaia_dr2')
+                                           then 1 else %(factor)s end as score
+            ) w
+            join {ident} s on s.normalized = i.normalized
+            join {basic} b on b.oid = s.oidref
+            where u.ra_deg is null or b.ra is null
+               or 2 * asind(sqrt(power(sind((b.dec - u.dec_deg) / 2), 2)
+                                 + cosd(u.dec_deg) * cosd(b.dec)
+                                   * power(sind((b.ra - u.ra_deg) / 2), 2))) * 60
+                  <= %(max_sep)s
+            group by u.id, s.oidref
+        ),
+        best_for_object as (
+            select *, rank() over (partition by object_id order by score desc) as rk,
+                      count(*) over (partition by object_id, score) as tied
+            from candidates
+        ),
+        picked as (
+            select object_id, oid, score, via from best_for_object
+            where rk = 1 and tied = 1 and score >= %(min)s
+        ),
+        best_for_oid as (
+            select *, rank() over (partition by oid order by score desc) as rk,
+                      count(*) over (partition by oid, score) as tied
+            from picked
+        )
+        select object_id, oid, score, via from best_for_oid where rk = 1 and tied = 1
+    """).format(ident=s["ident"], basic=s["basic"]),
+        {**params, "factor": SECONDARY_ID_FACTOR, "min": MIN_SIMBAD_LINK,
+         "max_sep": MAX_LINK_SEPARATION_ARCMIN})
+
+    linked = conn.execute("""
+        insert into object_catalog_records
+            (catalog_id, record_key, object_id, release_id, source_row, match_method, confidence)
+        select %(simbad)s, l.oid::text, l.object_id, %(release)s, null, 'shared_' || l.via,
+               l.score
+        from simbad_links l
+        where not exists (select 1 from object_catalog_records r
+                          where r.catalog_id = %(simbad)s and r.record_key = l.oid::text)
+    """, params).rowcount
+    pairs = conn.execute(sql.SQL("""
+        insert into merge_pairs (loser, survivor)
+        select b.id, l.object_id
+        from simbad_links l
+        join object_catalog_records r on r.catalog_id = %(simbad)s
+                                     and r.record_key = l.oid::text
+        join astronomical_objects b on b.id = r.object_id
+        where b.id <> l.object_id and {b_only}
+    """).format(b_only=sql.SQL(SIMBAD_ONLY.format(o="b"))), params).rowcount
+    # The merged-in object's record now belongs to the linked object; say how it got there.
+    conn.execute("""
+        update object_catalog_records r set match_method = 'shared_' || l.via,
+               confidence = l.score
+        from simbad_links l
+        where r.catalog_id = %(simbad)s and r.record_key = l.oid::text
+          and r.match_method = 'catalog_record'
+          and exists (select 1 from merge_pairs p where p.survivor = l.object_id)
+    """, params)
+    merged = _merge_objects(conn)
+    (candidates,) = conn.execute("select count(*) from simbad_links").fetchone()
+    return {"objects_linked": linked + merged,
+            "simbad_objects_merged_into_linked": merged,
+            "link_conflicts": candidates - linked - pairs}
+
+
+def _create_simbad_objects(conn: psycopg.Connection, s: dict, params: dict) -> int:
+    """An object for every SIMBAD object that has none, named and placed as SIMBAD has it."""
+    return conn.execute(sql.SQL("""
+        with missing as (
+            select gen_random_uuid() as object_id, b.oid,
+                   simbad_display_name(b.main_id) as name,
+                   simbad_object_type(b.otype, d.path, d.is_candidate) as object_type,
+                   b.ra, b.dec
+            from {basic} b
+            left join {otypedef} d on d.otype = b.otype
+            where not exists (select 1 from object_catalog_records r
+                              where r.catalog_id = %(simbad)s and r.record_key = b.oid::text)
+        ),
+        new_objects as (
+            insert into astronomical_objects
+                (id, canonical_name, object_type, object_type_catalog_id, ra_deg, dec_deg,
+                 coord_frame, coord_epoch, position_catalog_id, position_release_id)
+            select object_id, name, object_type,
+                   case when object_type is not null then %(simbad)s end, ra, dec,
+                   case when ra is not null then 'ICRS' end,
+                   case when ra is not null then 2000.0 end,
+                   case when ra is not null then %(simbad)s end,
+                   case when ra is not null then %(release)s::bigint end
+            from missing
+        )
+        insert into object_catalog_records
+            (catalog_id, record_key, object_id, release_id, source_row, match_method, confidence)
+        select %(simbad)s, oid::text, object_id, %(release)s, null, 'catalog_record', 1
+        from missing
+    """).format(basic=s["basic"], otypedef=s["otypedef"]), params).rowcount
+
+
+def _apply_simbad_properties(conn: psycopg.Connection, s: dict, params: dict
+                             ) -> dict[str, int]:
+    """Positions (ICRS, epoch J2000) and coarse types from SIMBAD, where no other source
+    set them. Objects with several SIMBAD records use the most confident one."""
+    conn.execute(sql.SQL("""
+        create temp table simbad_current on commit drop as
+        select distinct on (r.object_id) r.object_id, b.ra, b.dec,
+               simbad_object_type(b.otype, d.path, d.is_candidate) as object_type
+        from object_catalog_records r
+        join {basic} b on b.oid = r.record_key::bigint
+        left join {otypedef} d on d.otype = b.otype
+        where r.catalog_id = %(simbad)s
+        order by r.object_id, r.confidence desc, r.record_key
+    """).format(basic=s["basic"], otypedef=s["otypedef"]), params)
+    positions = conn.execute("""
+        update astronomical_objects o
+        set ra_deg = c.ra, dec_deg = c.dec, coord_frame = 'ICRS', coord_epoch = 2000.0,
+            position_catalog_id = %(simbad)s, position_release_id = %(release)s,
+            position_source_row = null, updated_at = now()
+        from simbad_current c
+        where o.id = c.object_id and c.ra is not null and c.dec is not null
+          and (o.position_catalog_id = %(simbad)s
+               or (o.position_catalog_id is null and o.ra_deg is null))
+          and (o.ra_deg, o.dec_deg, o.position_catalog_id)
+              is distinct from (c.ra, c.dec, %(simbad)s)
+    """, params).rowcount
+    types = conn.execute("""
+        update astronomical_objects o
+        set object_type = c.object_type,
+            object_type_catalog_id = case when c.object_type is not null then %(simbad)s end,
+            updated_at = now()
+        from simbad_current c
+        where o.id = c.object_id
+          and (o.object_type_catalog_id = %(simbad)s or o.object_type_catalog_id is null)
+          and o.object_type is distinct from c.object_type
+    """, params).rowcount
+    return {"positions_set": positions, "types_set": types}
+
+
+# --- 6. Canonical names ---------------------------------------------------------------
+
+def _set_canonical_names(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
+    simbad_candidates = sql.SQL("")
+    if s := inputs.get("simbad"):
+        # SIMBAD's proper names ('NAME Proxima Centauri') compete with other names; its
+        # main identifier is the fallback for objects with nothing else.
+        simbad_candidates = sql.SQL("""
+            union all
+            select r.object_id, 'simbad_name', simbad_display_name(i.id), r.confidence
+            from object_catalog_records r
+            join {ident} i on i.oidref = r.record_key::bigint and i.namespace = 'name'
+            where r.catalog_id = {simbad} and r.confidence >= 0.9
+            union all
+            select r.object_id,
+                   case when simbad_namespace(b.main_id) = 'name' then 'simbad_main_name'
+                        else 'simbad_main' end,
+                   simbad_display_name(b.main_id), r.confidence
+            from object_catalog_records r
+            join {basic} b on b.oid = r.record_key::bigint
+            where r.catalog_id = {simbad} and r.confidence >= 0.9
+        """).format(ident=s["ident"], basic=s["basic"], simbad=sql.Literal(SIMBAD_ID))
+    renamed = conn.execute(sql.SQL("""
         update astronomical_objects o
         set canonical_name = best.identifier, updated_at = now()
         from (
             select distinct on (object_id) object_id, identifier
-            from object_identifiers
-            where confidence >= 0.9
+            from (
+                select object_id, namespace, identifier, confidence from object_identifiers
+                where confidence >= 0.9
+                {simbad}
+            ) candidates
             order by object_id, array_position(%(order)s::text[], namespace),
                      confidence desc, length(identifier), identifier
         ) best
         where o.id = best.object_id and o.canonical_name is distinct from best.identifier
-    """, {"order": CANONICAL_NAME_ORDER}).rowcount
+    """).format(simbad=simbad_candidates), {"order": CANONICAL_NAME_ORDER}).rowcount
     stats["canonical_names_changed"] = renamed
 
 
 def _totals(conn: psycopg.Connection) -> dict[str, Any]:
     with conn.cursor(row_factory=dict_row) as cur:
         objects = {r["object_type"] or "unclassified": r["n"] for r in cur.execute(
-            "select object_type, count(*) as n from astronomical_objects group by 1")}
+            "select object_type, count(*) as n from astronomical_objects"
+            " where merged_into is null group by 1")}
+        merged = cur.execute("select count(*) as n from astronomical_objects"
+                             " where merged_into is not null").fetchone()["n"]
+        if merged:
+            objects["merged_into_another"] = merged
         records = {r["catalog_id"]: r["n"] for r in cur.execute(
             "select catalog_id, count(*) as n from object_catalog_records group by 1")}
         identifiers = {r["namespace"]: r["n"] for r in cur.execute(

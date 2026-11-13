@@ -21,12 +21,12 @@ export function Hero() {
           <Wordmark starfill className="text-[clamp(2rem,5.2vw,5.5rem)]" />
           {/* Capped at 13em so the title balances onto two lines on wide screens. */}
           <span className="block max-w-[13em] font-display text-[clamp(1.75rem,3.6vw,3.75rem)] leading-[0.95] font-black text-balance font-stretch-125% text-white uppercase text-shadow-[0_0_30px_rgb(5_6_12/0.9),0_0_8px_rgb(5_6_12/0.8)]">
-            The Astronomy Data Platform
+            Ask the Sky by Name
           </span>
         </h1>
         <p className="text-shadow-void max-w-[52ch] text-lg leading-relaxed text-foreground">
-          Gaia, SIMBAD, VizieR and the NASA Exoplanet Archive behind one query. Stop learning four
-          schemas to answer one question.
+          Gaia, SIMBAD, VizieR and the NASA Exoplanet Archive behind one API and one schema.
+          Uncertainties kept, every value traced to its catalog release.
         </p>
         <Button asChild size="lg" className="h-12 px-5.5 text-[15px] font-semibold">
           <a href="#api">

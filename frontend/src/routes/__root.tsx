@@ -16,12 +16,12 @@ export const Route = createRootRoute({
         content: 'width=device-width, initial-scale=1, viewport-fit=cover',
       },
       {
-        title: 'Arcosmos | Every astronomy archive, one API',
+        title: 'Arcosmos | Ask the sky by name',
       },
       {
         name: 'description',
         content:
-          'Arcosmos brings Gaia, SIMBAD, VizieR and the NASA Exoplanet Archive together behind one API for stars, exoplanets and spatial queries.',
+          'Look up stars and exoplanets by name. Arcosmos puts Gaia, SIMBAD, VizieR and the NASA Exoplanet Archive behind one API, with every value traced to its source.',
       },
       {
         name: 'theme-color',

@@ -90,12 +90,16 @@ clean public API.
 - **The full-sky Gaia load waits for DR4.** Gaia DR4 is due December 2, 2026, its source list is
   independent of DR3, and bulk Parquet in a HATS variant is planned. Prototype on a few DR3 tiles now,
   review the DR4 format before the full load, and give every release its own namespace.
+- **SIMBAD is harvested, not queried per request.** It has no bulk download, and request-time TAP
+  queries would hit its rate limits at scale. `pnpm ingest simbad` harvests its TAP service once in
+  full, then only what changed (about 5% of objects a month), into PostgreSQL. SIMBAD is ODbL 1.0, so
+  this is permitted with attribution (see the ODbL note under Open decisions).
 
 | Tier               | Data                                                                       | Where                          |
 | ------------------ | -------------------------------------------------------------------------- | ------------------------------ |
-| Hosted in full     | NASA Exoplanet Archive, nearby stars, alias index, popular small VizieR catalogs | PostgreSQL               |
+| Hosted in full     | NASA Exoplanet Archive, nearby stars, alias index, SIMBAD (objects, identifiers, types, hierarchy), popular small VizieR catalogs | PostgreSQL |
 | Hosted as a subset | Every Gaia row, 27 columns including errors and correlations               | R2, HATS Parquet               |
-| Fetched on demand  | Other Gaia columns, SIMBAD details, long-tail VizieR catalogs              | Upstream, throttled and cached |
+| Fetched on demand  | Other Gaia columns, SIMBAD measurements and bibliography, names newer than the last SIMBAD sync, long-tail VizieR catalogs | Upstream, throttled and cached |
 
 ```text
 Browser                         External API clients
@@ -107,7 +111,7 @@ TanStack Start (SSR on Workers)         |
 Hono API on Cloudflare Workers (single API entry point)
         |
         +-- Cache API       rolling public responses (KV for name-to-ID lookups)
-        +-- PostgreSQL      aliases, small hosted catalogs, nearby stars, metadata, provenance
+        +-- PostgreSQL      aliases, SIMBAD, small hosted catalogs, nearby stars, metadata, provenance
         +-- Cloudflare R2   Gaia subset as HATS Parquet, retained raw files
         +-- Upstreams       on demand only, throttled and cached
 
@@ -150,8 +154,9 @@ Keep these concepts distinct:
 - `astronomical_objects`: canonical entity with a stable internal ID independent of any catalog. Only
   objects that are named, resolved, or matched get a row, not all 1.8 billion Gaia sources.
 - `object_identifiers`: normalized aliases with confidence. Resolution is a first-class subsystem,
-  not string comparison. The index fills in as SIMBAD lookups happen, so expect to outgrow a free
-  PostgreSQL tier.
+  not string comparison. SIMBAD's ~70 million identifiers stay in `simbad.ident` rather than being
+  copied here; resolution and matching search both. The SIMBAD tables take roughly 20-25 GB, beyond
+  a free PostgreSQL tier.
 - `catalogs` and `catalog_releases`: every result must trace back to a specific release.
 - `catalog_records`: source rows. Large catalogs may live in Parquet instead of PostgreSQL.
 - `measurements`: value, unit, uncertainty, source, and observational context. Don't imply that
@@ -179,13 +184,18 @@ handles one source file at a time and discards it, so terabytes are never stored
 
 **Open decisions**, to settle with real imports and benchmarks: PostgreSQL provider, PostgreSQL
 spatial indexing (PostGIS or HEALPix), analytical engine, where ingestion runs, job coordination,
-resolution strategy beyond shared IDs, and which VizieR catalogs to host.
+resolution strategy beyond shared IDs, and which VizieR catalogs to host. Also how to meet SIMBAD's
+ODbL share-alike term: a database derived from SIMBAD that we make public, which includes the alias
+index once SIMBAD identifiers are mixed in, must also be offered under the ODbL (likely as periodic
+dumps). Keep `source_catalog_id` on every row so the SIMBAD-derived part stays separable.
 
 **Settled by building:** ingestion is Python (`ingest/`); hosted catalogs get one table per release
-behind a view; the Gaia subset's columns and file layout are in ARCHITECTURE_PROPOSAL.md section 7.2.
+behind a view; the Gaia subset's columns and file layout are in ARCHITECTURE_PROPOSAL.md section 7.2;
+SIMBAD is harvested over TAP with deltas by `update_date` (`ingest/src/arcosmos_ingest/sources/simbad.py`).
 
-**Unconfirmed, ask ESA and CDS directly:** Gaia's limits for authenticated accounts and CDS's
-commercial terms for SIMBAD.
+**Unconfirmed, ask ESA and CDS directly:** Gaia's limits for authenticated accounts. SIMBAD's
+license is settled (ODbL 1.0, stated on its homepage), but tell CDS about the harvest and ask
+whether they offer a bulk dump or the replication feed their mirrors use.
 
 ## Repo layout
 
@@ -195,7 +205,7 @@ pnpm workspace (`pnpm@12`) with two Workers packages, plus a Python ingestion pr
 | ----------- | --------------------------------------------------------------------- |
 | `api/`      | Hono on Cloudflare Workers, managed with Wrangler. `src/gaia/` reads Gaia tiles from R2 |
 | `frontend/` | TanStack Start, React 19, Tailwind 4, built with Vite+ (`vp`, not `vite`) |
-| `ingest/`   | Python (uv): catalog loads, identity sync, Gaia tile builds. See `ingest/README.md` |
+| `ingest/`   | Python (uv): catalog loads, SIMBAD harvest, identity sync, Gaia tile builds. See `ingest/README.md` |
 | `db/`       | PostgreSQL migrations, applied by `pnpm ingest migrate`               |
 
 The API has no public endpoints yet; `/internal/gaia/*` are prototype benchmark routes, enabled

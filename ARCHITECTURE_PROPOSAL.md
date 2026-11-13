@@ -10,9 +10,10 @@
 The sections below have been updated to reflect these decisions.
 
 1. **Frontend runtime:** TanStack Start on Cloudflare Workers, chosen for SSR and SEO. Hono remains the real API layer. TanStack Start server functions are thin relays that call Hono via RPC.
-2. **Tiered data hosting:** Storing terabytes at the start is not financially sensible, so data is held in three tiers. Hosted in full in PostgreSQL: the NASA Exoplanet Archive, a nearby-stars table, the alias index, and popular small VizieR catalogs. Hosted as a subset on R2: every Gaia row with about 15 columns, as HATS Parquet. Fetched on demand, throttled and cached: other Gaia columns, SIMBAD details, and long-tail VizieR catalogs.
+2. **Tiered data hosting:** Storing terabytes at the start is not financially sensible, so data is held in three tiers. Hosted in full in PostgreSQL: the NASA Exoplanet Archive, a nearby-stars table, the alias index, SIMBAD's objects, identifiers, types and hierarchy, and popular small VizieR catalogs. Hosted as a subset on R2: every Gaia row with about 15 columns, as HATS Parquet. Fetched on demand, throttled and cached: other Gaia columns, SIMBAD measurements and bibliography, names newer than the last SIMBAD sync, and long-tail VizieR catalogs.
 3. **No Go at the start:** The application is TanStack Start and Hono only. Go is introduced only when CPU intensity becomes a real bottleneck or Go would bring a drastic benefit.
 4. **Gaia DR4 timing:** Gaia DR4 is due on 2 December 2026, its source list is independent of DR3, and the Gaia consortium plans Parquet bulk downloads in a HATS variant. The ingestion pipeline is prototyped on a few DR3 tiles, and the full-sky load waits until the DR4 format has been reviewed.
+5. **SIMBAD is harvested, not queried per request:** SIMBAD has no bulk download, and per-request TAP queries would run into its rate limits (about 5 to 10 queries a second, with temporary bans) once traffic grows. Its core is small (about 22 million objects and 70 million identifiers, roughly 20 to 25 GB in PostgreSQL) and published under the ODbL, so it is harvested once in full and then kept current with deltas (Section 10, "SIMBAD sync"). Upstream load then follows SIMBAD's rate of change, not our traffic. In November 2026 a cybersecurity incident at CDS took SIMBAD's main site offline while the Harvard and IDIA mirrors kept serving (with data up to 14 October), which shows why we host SIMBAD ourselves.
 
 ---
 
@@ -47,7 +48,7 @@ A core architectural principle is that the platform should own its data-access a
 
 The system should follow these principles:
 
-1. **Own the data layer where it counts.** Data is held in three tiers: small catalogs hosted in full, a Gaia subset hosted on R2, and everything else fetched on demand. Common queries do not depend on upstream services, and terabytes are not stored at the start.
+1. **Own the data layer where it counts.** Data is held in three tiers: small catalogs and SIMBAD's core hosted in full, a Gaia subset hosted on R2, and everything else fetched on demand. Common queries do not depend on upstream services, and terabytes are not stored at the start.
 2. **Separate raw data from normalized data.** Preserve source information and provenance while maintaining a consistent internal representation.
 3. **Separate API orchestration from computational workloads.** Lightweight HTTP operations should not be coupled to expensive astronomical processing.
 4. **Expose one consistent public API.** Both the frontend and external developers should consume the same API contract.
@@ -267,7 +268,7 @@ The request should follow this general flow:
 2. Hono authenticates the user or API key.
 3. Request parameters are validated and normalized.
 4. Hono checks the appropriate cache.
-5. On a cache miss, Hono resolves the identifier through the PostgreSQL alias index, using a throttled upstream lookup if the name is not yet known.
+5. On a cache miss, Hono resolves the identifier in PostgreSQL (`resolve_identifier`, which searches the alias index and the hosted SIMBAD identifiers). Only a name unknown to both goes to a throttled upstream lookup (Section 10, "Upstream service protection").
 6. Hono retrieves the object's data from PostgreSQL or, for Gaia sources, from the tiles on R2 (see Section 7.2).
 7. Hono returns a consistent public response.
 8. Cacheable responses are cached according to their data version and freshness policy.
@@ -394,7 +395,7 @@ Its responsibilities include:
 
 PostgreSQL should initially handle interactive metadata and identity-resolution queries.
 
-It also holds the data hosted in full: the NASA Exoplanet Archive, a nearby-stars table for 3D proximity search, the alias index, and popular small VizieR catalogs. The alias index fills in as SIMBAD lookups happen, so expect to outgrow a free tier.
+It also holds the data hosted in full: the NASA Exoplanet Archive, a nearby-stars table for 3D proximity search, the alias index, SIMBAD's core tables (schema `simbad`), and popular small VizieR catalogs. The SIMBAD tables take roughly 20 to 25 GB with indexes, so a free tier is not enough.
 
 PostgreSQL is not a lookup layer for R2 files. HEALPix is deterministic, so Workers compute tile locations themselves (see Section 7.2).
 
@@ -740,7 +741,7 @@ The matching subsystem should retain:
 
 Identity resolution should be reproducible and auditable.
 
-The alias index fills in over time. When a name is not yet known, a throttled SIMBAD lookup resolves it and the result is written to PostgreSQL.
+SIMBAD's identifiers are hosted (Section 10, "SIMBAD sync"), and `resolve_identifier` searches them alongside `object_identifiers`. Every SIMBAD object maps to an object through `object_catalog_records`. Existing objects are linked to the SIMBAD object that best shares their identifiers, and the rest get objects of their own. When SIMBAD merges two objects, or a SIMBAD-only object turns out to be one we already had, the SIMBAD-only object is merged: it keeps its id and `merged_into` points at the survivor. A name unknown locally is either not in SIMBAD or newer than the last sync; only then is SIMBAD asked (Section 10, "Upstream service protection").
 
 # 10. Data Ingestion Architecture
 
@@ -748,11 +749,21 @@ The platform should own a repeatable ingestion pipeline for each hosted astronom
 
 What gets ingested depends on the data tier:
 
-- **Hosted in full:** The NASA Exoplanet Archive, nearby stars, and popular small VizieR catalogs are downloaded and loaded into PostgreSQL.
+- **Hosted in full:** The NASA Exoplanet Archive, nearby stars, and popular small VizieR catalogs are downloaded and loaded into PostgreSQL. SIMBAD, which has no bulk download, is harvested into PostgreSQL over TAP (see "SIMBAD sync" below).
 - **Hosted as a subset:** Gaia is processed one source file at a time, reduced to the chosen columns, and written to R2 as HATS Parquet. The source file is then discarded, so terabytes are never stored.
-- **Fetched on demand:** Other Gaia columns, SIMBAD details, and long-tail VizieR catalogs are not bulk-ingested.
+- **Fetched on demand:** Other Gaia columns, SIMBAD measurements and bibliography, and long-tail VizieR catalogs are not bulk-ingested.
 
 Prototype the Gaia pipeline on a few DR3 tiles. Hold the full-sky load until the Gaia DR4 bulk format, due with the 2 December 2026 release, has been reviewed. Keep each release in its own namespace, because the DR4 source list is independent of DR3.
+
+## SIMBAD sync
+
+`pnpm ingest simbad` hosts SIMBAD's `basic` (one row per object, with every error, quality and reference column), `ident`, `otypes`, `h_link` and `otypedef` tables in schema `simbad`, plus `merges`, a cumulative list of objects that vanished upstream and what they were merged into. The details are in `ingest/src/arcosmos_ingest/sources/simbad.py`.
+
+- **Harvest.** oids are cut into 250,000-wide windows. Each table is counted per window in one `GROUP BY` query, and fetches are planned from those counts to stay under 1,000,000 rows (SIMBAD's limit is 2,000,000). Queries run one at a time as async TAP jobs, every fetch is checked against its windows' counts, and results are cached so an interrupted harvest resumes. A full harvest is a few hundred queries.
+- **Deltas.** A release is named for SIMBAD's newest change date. After the first full harvest, each run fetches objects whose `update_date` is on or after the active release's date (about 5% of objects a month), then compares every window's count with SIMBAD's. A window that differs, from deletions, merges, or identifiers added without a new `update_date`, is fetched whole. The new release is the active one with those objects and windows replaced, built in new tables and published by swapping views. A delta that changes nothing is skipped. Run `--full` occasionally as a backstop for edits that change neither `update_date` nor any count.
+- **Hosts.** CDS first, then the Harvard and IDIA mirrors; one host serves a whole run, and a host whose data is older than the active release is refused.
+- **Provenance.** Raw query results are retained under `raw/simbad/<release>/`, each recorded with a URL that reruns its query, and every row records the release that fetched it.
+- **License.** SIMBAD is ODbL 1.0. Attribution: cite Wenger et al. 2000 (A&AS 143, 9). Share-alike: a derived database we make public must be offered under the ODbL as well.
 
 ## Ingestion lifecycle
 
@@ -824,6 +835,15 @@ A miss on a dataset that holds every row, such as the Gaia subset, means the rec
 On-demand fetches that cannot finish within a request go through a queue and return a job ID, because a queue cannot sit inside a synchronous request.
 
 Customer traffic must not depend on a single upstream account, because one ban would take down the fallback for everyone.
+
+For names not in the hosted SIMBAD tables, the request path (not built yet) should keep upstream load proportional to distinct unknown names, not traffic:
+
+- One global token bucket for SIMBAD, in a Durable Object, of a few requests a second across all Workers.
+- Concurrent misses for the same normalized name share one upstream call.
+- "Not found" answers are cached per SIMBAD release, so repeated unknown names cost nothing until the next sync.
+- A per-API-key quota of misses, so nobody can drain the shared budget with junk names.
+- When the budget is spent, return a job ID instead of waiting.
+- Fail over between CDS and its mirrors.
 
 Respect upstream service terms, rate limits, and redistribution requirements.
 
@@ -941,7 +961,7 @@ Recommended initial architecture:
 | Frontend | TanStack Start / React / TypeScript on Workers | Server rendering and user interface |
 | API layer | Hono / Workers | Public API and domain logic |
 | Heavy compute | Database and background jobs (Go deferred) | Expensive processing |
-| Relational database | PostgreSQL | Aliases, small hosted catalogs, nearby stars, metadata |
+| Relational database | PostgreSQL | Aliases, SIMBAD, small hosted catalogs, nearby stars, metadata |
 | Object storage | Cloudflare R2 | Gaia subset, retained raw files, other Parquet |
 | Analytical engine | DuckDB | Selected analytical workloads |
 | Cache | Cloudflare Cache API, KV for names | Rolling public responses and name-to-ID lookups |
@@ -949,7 +969,7 @@ Recommended initial architecture:
 
 The architecture should allow the analytical engine and additional cache layers to be introduced incrementally.
 
-The estimated base cost is roughly $6 to $10 a month: R2 storage for the Gaia subset, the $5 Workers base plan, KV, and PostgreSQL on a free tier. That excludes one-off ingestion compute and PostgreSQL once the alias index outgrows a free tier.
+The estimated base cost is roughly $6 to $10 a month: R2 storage for the Gaia subset, the $5 Workers base plan, KV, and PostgreSQL on a free tier. That excludes one-off ingestion compute and PostgreSQL beyond a free tier, which hosting SIMBAD requires: roughly 20 to 25 GB, and room for a second copy while a new release is built.
 
 Do not introduce infrastructure merely because it appears in the proposed architecture.
 
@@ -1260,7 +1280,8 @@ These decisions require additional research and benchmarking before becoming per
 | Ingestion language | TypeScript, Python/AstroPy, combination |
 | Ingestion compute | Container or batch compute outside Workers |
 | Which VizieR catalogs to host | Host fully, or query upstream on demand, per catalog |
-| Upstream access terms | Gaia limits for authenticated accounts and CDS commercial terms for SIMBAD, to confirm with ESA and CDS |
+| Upstream access terms | Gaia limits for authenticated accounts, to confirm with ESA. SIMBAD is ODbL 1.0; ask CDS about a bulk dump or mirror feed |
+| SIMBAD share-alike | How to offer SIMBAD-derived data (including the alias index) under the ODbL, likely periodic dumps |
 | Job coordination | Cloudflare Queues, other queue system |
 | Partitioning outside the Gaia subset | HATS, spatial partitions, source-native partitions |
 | Object resolution | Exact alias matching, coordinate matching, probabilistic matching |
@@ -1289,6 +1310,7 @@ Cloudflare Workers
        |
        +------ PostgreSQL
        |       Aliases
+       |       SIMBAD (objects, identifiers, types, hierarchy)
        |       Exoplanet Archive
        |       Nearby Stars
        |       Popular Small VizieR Catalogs
@@ -1300,7 +1322,8 @@ Cloudflare Workers
        |
        +------ Upstream Archives (on demand, throttled)
                Other Gaia Columns
-               SIMBAD Details
+               SIMBAD Measurements and Bibliography
+               Names Newer Than the Last SIMBAD Sync
                Long-Tail VizieR Catalogs
 
 Background:

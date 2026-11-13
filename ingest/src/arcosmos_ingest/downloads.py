@@ -53,7 +53,7 @@ def _retry_delay(attempt: int, response: httpx.Response | None) -> float:
     return 5.0 * 2 ** (attempt - 1)
 
 
-def _with_retries(label: str, attempts: int, fn):
+def with_retries(label: str, attempts: int, fn):
     for attempt in range(1, attempts + 1):
         try:
             return fn()
@@ -99,7 +99,7 @@ def fetch(
         )
 
     log.info("downloading %s", dest.name)
-    result = _with_retries(dest.name, attempts, once)
+    result = with_retries(dest.name, attempts, once)
     log.info("downloaded %s (%.1f MB)", dest.name, result.bytes / 1e6)
     return result
 
@@ -126,4 +126,4 @@ def tap_count(client: httpx.Client, tap_url: str, table: str, *, attempts: int =
             raise ValueError(f"Unexpected count response for {table}: {response.text[:200]!r}")
         return int(rows[1][0])
 
-    return _with_retries(f"count {table}", attempts, once)
+    return with_retries(f"count {table}", attempts, once)
