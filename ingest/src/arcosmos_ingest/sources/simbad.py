@@ -121,7 +121,8 @@ class TableSpec:
 
 
 WINDOWED = (
-    TableSpec("basic", "oid", unique=("oid",)),
+    # hpx is SIMBAD's NESTED HEALPix pixel at order 10; the API's cone search reads it.
+    TableSpec("basic", "oid", unique=("oid",), indexes=("hpx",)),
     TableSpec("ident", "oidref", indexes=("normalized", "oidref")),
     TableSpec("otypes", "oidref", indexes=("oidref",)),
     TableSpec("h_link", "child", parent_key="parent", indexes=("child", "parent")),
@@ -1067,6 +1068,12 @@ def _index(conn: psycopg.Connection, spec: TableSpec, suffix: str) -> None:
         # Proper names, for canonical names in identity sync.
         conn.execute(sql.SQL("create index on {} (oidref) where namespace = 'name'").format(
             target))
+    if spec.name == "basic":
+        # Objects with a position but no hpx (about 18,400, all older SIMBAD records; SIMBAD
+        # leaves the column empty for them). sky_index.refresh() finds them through this and
+        # computes their pixels, so cone search doesn't miss them.
+        conn.execute(sql.SQL("create index {} on {} (oid) where hpx is null and ra is not null").format(
+            sql.Identifier(f"{spec.name}_{suffix}_hpx_missing"), target))
     conn.execute(sql.SQL("analyze {}").format(target))
 
 

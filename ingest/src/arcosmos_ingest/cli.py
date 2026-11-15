@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 
 from psycopg.rows import dict_row
 
-from . import gaia_tiles, identity, pipeline
+from . import gaia_tiles, identity, pipeline, sky_index
 from .config import ConfigError, load_config
 from .db import MigrationError, connect, migrate
 from .rawstore import RawStoreError
@@ -93,6 +93,9 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("status", help="list catalog releases and recent ingestion runs")
     commands.add_parser("identity", help="sync canonical objects and identifiers from the "
                                          "active nearby-stars and Exoplanet Archive releases")
+    commands.add_parser("sky-index", help="rebuild the cone-search pixels for positions "
+                                          "SIMBAD's own HEALPix index misses (identity "
+                                          "sync also does this)")
     resolve = commands.add_parser("resolve", help="look up a name or designation")
     resolve.add_argument("name", nargs="+", help="e.g. Proxima Centauri b")
     gaia = commands.add_parser("gaia-tiles", help="prototype: write a few Gaia DR3 subset "
@@ -144,6 +147,9 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "identity":
             totals = identity.sync(cfg)["totals"]
             print(json.dumps(totals, indent=2))
+        elif args.command == "sky-index":
+            with connect(cfg.database_url) as conn:
+                print(json.dumps(sky_index.refresh(conn), indent=2))
         elif args.command == "resolve":
             _resolve(cfg.database_url, " ".join(args.name))
         elif args.command == "gaia-tiles":

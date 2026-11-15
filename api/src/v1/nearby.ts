@@ -42,7 +42,7 @@ const COVERAGE_NOTE =
   + 'faintest objects, such as cool brown dwarfs.'
 
 /** A decimal number of degrees, checked by `range`. Blank or anything else non-numeric is rejected. */
-function degreesParam(message: string, range: z.ZodNumber) {
+export function degreesParam(message: string, range: z.ZodNumber) {
   return z.string()
     .regex(/^\s*[-+]?(\d+(\.\d*)?|\.\d+)\s*$/, message)
     .transform(Number)

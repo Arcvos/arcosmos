@@ -36,7 +36,7 @@ from psycopg import sql
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from . import releases
+from . import releases, sky_index
 from .config import Config, ingest_version
 from .db import connect, require_migrated
 from .pgload import table_suffix
@@ -97,6 +97,8 @@ def sync(cfg: Config) -> dict[str, Any]:
             # (db/migrations/0007). It follows the links just synced, so it's rebuilt here.
             (stats["nearby_star_links"],) = conn.execute("select refresh_star_objects()").fetchone()
             log.info("nearby-stars links: %s", stats["nearby_star_links"])
+            # Cone-search pixels for positions SIMBAD's own index misses (sky_index.py).
+            stats["sky_index_fallback"] = sky_index.refresh(conn)
             releases.finish_run(conn, run_id, "succeeded", details={
                 "inputs": {k: v["release_id"] for k, v in inputs.items()}, **stats})
             return stats

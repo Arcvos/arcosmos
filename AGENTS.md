@@ -189,8 +189,15 @@ ODbL share-alike term: a database derived from SIMBAD that we make public, which
 index once SIMBAD identifiers are mixed in, must also be offered under the ODbL (likely as periodic
 dumps). Keep `source_catalog_id` on every row so the SIMBAD-derived part stays separable.
 
-**Decided:** cone search on PostgreSQL positions (SIMBAD and the other hosted catalogs) uses HEALPix
-indexing, not PostGIS. This matches the Gaia tiles, which are HEALPix too.
+**Decided:** cone search on PostgreSQL positions uses HEALPix indexing, not PostGIS. This matches
+the Gaia tiles, which are HEALPix too. It is a hybrid, built as follows:
+
+- **SIMBAD's own pixel.** Most positions use `simbad.basic.hpx`, SIMBAD's NESTED order-10 pixel.
+  It's indexed per release, and our calculation matches it on a 3,000-object sample.
+- **Our fallback.** `sky_index_fallback` holds pixels we compute with cdshealpix for the positions
+  SIMBAD's index misses (about 18.7k, listed under the Spatial endpoints below).
+- **Pixel and position stay paired.** Each pixel is filtered on the exact position it was computed
+  from.
 
 **Settled by building:** ingestion is Python (`ingest/`); hosted catalogs get one table per release
 behind a view; the Gaia subset's columns and file layout are in ARCHITECTURE_PROPOSAL.md section 7.2;
@@ -198,7 +205,13 @@ SIMBAD is harvested over TAP with deltas by `update_date` (`ingest/src/arcosmos_
 
 **Unconfirmed, ask ESA and CDS directly:** Gaia's limits for authenticated accounts. SIMBAD's
 license is settled (ODbL 1.0, stated on its homepage), but tell CDS about the harvest and ask
-whether they offer a bulk dump or the replication feed their mirrors use.
+whether they offer a bulk dump or the replication feed their mirrors use. Also ask CDS:
+
+- **Missing HEALPix numbers.** 18,404 SIMBAD objects have a position but no `hpx`. Every one is an
+  older record (oid below 8.6M), live SIMBAD matches our harvest exactly, and objects updated in
+  2026 are still missing it. Is the gap deliberate?
+- **Classification origins.** How should the origin text in `otypes` be read, for example
+  `from basic data`, and the bibcode on `from id X ; bibcode=B`?
 
 ## Repo layout
 
@@ -258,6 +271,21 @@ The public API so far, under `/api/v1`. The Scalar docs at `/api/v1/docs` are th
   sync rebuilds it with `refresh_star_objects()`, so run `pnpm ingest identity` after loading a
   new nearby-stars release. Until then the stale links match nothing, and results come back
   unnamed.
+
+**Cone search** (`cone.ts`), angular, on every object with a position
+
+- `GET /sky/cone?ra&dec&radius=30 arcsec` and `GET /objects/{identifier}/cone?radius=…` list
+  objects within an angle, nearest first, with cursors. The radius is at most 1 deg.
+- **Two pixel sources** (`db/migrations/0008`):
+  - SIMBAD's `basic.hpx`, through a per-release index that the SIMBAD ingest builds.
+  - `sky_index_fallback`, for the 18,404 SIMBAD objects with no `hpx` and the 319 objects with no
+    SIMBAD record. Identity sync refreshes it, and `pnpm ingest sky-index` refreshes it alone
+    (`ingest/src/arcosmos_ingest/sky_index.py`).
+- **How a query runs:** the cone becomes merged pixel ranges (`coneRanges`), with one index range
+  scan per range. `OFFSET 0` stops the planner from replacing those scans with a full-table scan.
+  An exact haversine test follows.
+- **Positions are as published**, with no proper motion applied. An object cone is drawn on the
+  target's SIMBAD position (J2000) when it has one, so the center and the results share an epoch.
 
 **Stars** (`stars.ts`, `stars-schemas.ts`), on the same `nearby.stars` table
 

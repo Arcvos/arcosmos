@@ -64,6 +64,8 @@ export const INSOLATION = dimension('S_earth', { S_earth: 1 })
  * negative magnitudes, and blue stars negative colors.
  */
 export const MAGNITUDE = dimension('mag', { mag: 1 }, { signed: true })
+/** Angles on the sky, in degrees. */
+export const ANGLE = dimension('deg', { arcsec: 1 / 3600, arcmin: 1 / 60, deg: 1 })
 
 export interface Quantity<U extends string = string> {
   value: number

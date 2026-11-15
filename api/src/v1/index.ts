@@ -11,6 +11,7 @@ import { HTTPException } from 'hono/http-exception'
 import { connectionString, databaseUnavailable, openDatabase, type Sql } from '../db.ts'
 import { catalogs } from './catalogs.ts'
 import { classifications } from './classifications.ts'
+import { objectConeRoute, searchObjectCone, searchSkyCone, skyConeRoute } from './cone.ts'
 import { ApiError } from './envelope.ts'
 import { exoplanets } from './exoplanets.ts'
 import { listMembersRoute, listParentsRoute, loadHierarchy } from './hierarchy.ts'
@@ -195,6 +196,26 @@ export const routes = v1
       metadata: {
         ...stamp(), resolution, target: system.target, found_by: system.foundBy, stars_truncated: system.truncated,
         catalogs: await catalogInfo(sql, [...resolutionCatalogs(resolution), ...system.catalogs]),
+      },
+    }, 200)
+  })
+  .openapi(skyConeRoute, async (c) => {
+    const sql = c.var.db()
+    const cone = await searchSkyCone(sql, c.req.valid('query'))
+    return c.json({
+      data: cone.data,
+      metadata: { ...stamp(), ...cone.metadata, catalogs: await catalogInfo(sql, cone.catalogs) },
+    }, 200)
+  })
+  .openapi(objectConeRoute, async (c) => {
+    const sql = c.var.db()
+    const { id, resolution } = await resolveObject(sql, c.req.valid('param').identifier)
+    const cone = await searchObjectCone(sql, id, c.req.valid('query'))
+    return c.json({
+      data: cone.data,
+      metadata: {
+        ...stamp(), resolution, target: cone.target, ...cone.metadata,
+        catalogs: await catalogInfo(sql, [...resolutionCatalogs(resolution), ...cone.catalogs]),
       },
     }, 200)
   })

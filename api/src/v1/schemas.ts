@@ -63,7 +63,7 @@ export const IdentifierSchema = z.string()
 
 // --- Measurements ---------------------------------------------------------------------
 
-const ErrorEllipseSchema = z.object({
+export const ErrorEllipseSchema = z.object({
   kind: z.literal('error_ellipse'),
   major: z.number().nullable(),
   minor: z.number().nullable(),
