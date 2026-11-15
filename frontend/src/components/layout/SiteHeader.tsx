@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, type LinkProps } from "@tanstack/react-router";
 import {
   ArrowRightIcon,
   ArrowUpRightIcon,
@@ -109,9 +109,12 @@ const SOURCES: NavEntry[] = [
   },
 ];
 
-const LINKS = [
+/** A page that exists goes through the router (`to`); a placeholder is a plain `href`. */
+type HeaderLink = { title: string } & ({ to: LinkProps["to"] } | { href: string });
+
+const LINKS: HeaderLink[] = [
   { title: "Docs", href: "#" },
-  { title: "Pricing", href: "#" },
+  { title: "Pricing", to: "/pricing" },
   { title: "Changelog", href: "#" },
 ];
 
@@ -177,9 +180,9 @@ export function SiteHeader() {
               <NavigationMenuItem key={link.title}>
                 <NavigationMenuLink
                   asChild
-                  className={`${navigationMenuTriggerStyle()} bg-transparent text-foreground/80 hover:text-foreground`}
+                  className={`${navigationMenuTriggerStyle()} bg-transparent text-foreground/80 hover:text-foreground aria-[current=page]:text-foreground`}
                 >
-                  <a href={link.href}>{link.title}</a>
+                  <HeaderAnchor link={link} />
                 </NavigationMenuLink>
               </NavigationMenuItem>
             ))}
@@ -272,6 +275,25 @@ function MenuEntry({ entry }: { entry: NavEntry }) {
   );
 }
 
+/**
+ * One of LINKS as an anchor. Props from an `asChild` parent (class names, handlers, the ref)
+ * pass through to the element.
+ */
+function HeaderAnchor({
+  link,
+  ...props
+}: { link: HeaderLink } & Omit<React.ComponentProps<"a">, "href" | "children">) {
+  return "to" in link ? (
+    <Link to={link.to} {...props}>
+      {link.title}
+    </Link>
+  ) : (
+    <a href={link.href} {...props}>
+      {link.title}
+    </a>
+  );
+}
+
 function MobileNav() {
   return (
     <Sheet>
@@ -296,12 +318,10 @@ function MobileNav() {
             {LINKS.map((link) => (
               <li key={link.title}>
                 <SheetClose asChild>
-                  <a
-                    href={link.href}
+                  <HeaderAnchor
+                    link={link}
                     className="flex h-11 items-center text-base font-medium text-foreground/90 hover:text-foreground"
-                  >
-                    {link.title}
-                  </a>
+                  />
                 </SheetClose>
               </li>
             ))}
