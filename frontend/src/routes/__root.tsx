@@ -29,6 +29,10 @@ export const Route = createRootRoute({
       },
     ],
     links: [
+      // Rendered from brand/arcosmos-logo.png by scripts/render-favicons.py.
+      { rel: 'icon', href: '/favicon.ico', sizes: '16x16 32x32 48x48' },
+      { rel: 'icon', type: 'image/png', href: '/favicon-192.png', sizes: '192x192' },
+      { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
       { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
       { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossOrigin: 'anonymous' },
       {
