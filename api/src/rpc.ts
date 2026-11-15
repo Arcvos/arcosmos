@@ -1,0 +1,8 @@
+// Types for typed API clients (Hono RPC). Nothing here runs: the frontend imports these
+// through this package's "./rpc" export, which points at declarations built from this
+// file (dist/types/rpc.d.ts). `pnpm dev` keeps them current; `pnpm --filter api
+// build:types` builds them once.
+export type { AppType } from './index.ts'
+export type {
+  Candidate, CatalogInfo, Measurement, ObjectResponse, Reference, Resolution, Source, Uncertainty,
+} from './v1/schemas.ts'

@@ -1,0 +1,460 @@
+// The shapes /api/v1 accepts and returns, as Zod schemas. They are the one definition of
+// each shape: the TypeScript types are inferred from them, the OpenAPI document (and the
+// Scalar reference at /api/v1/docs) is generated from them, and RPC clients get their
+// types from the routes that use them.
+//
+// Responses are not validated at runtime. The compiler checks every handler's return
+// value against its route's response schema instead.
+import { z } from '@hono/zod-openapi'
+
+/**
+ * A named schema, or null. Use it instead of `.nullable()` on a schema registered with
+ * `.openapi('Name')`: zod-to-openapi gives the nullable wrapper the schema's name, and the
+ * shared component would then allow null wherever it is used.
+ */
+function orNull<T extends z.ZodType>(schema: T) {
+  return z.union([schema, z.null()])
+}
+
+// --- Shared ---------------------------------------------------------------------------
+
+export const SourceSchema = z.object({
+  catalog: z.string().openapi({
+    description: 'The catalog the value comes from. `metadata.catalogs` describes it.',
+    example: 'simbad',
+  }),
+  release: z.string().nullable().openapi({
+    description: 'The catalog release the value was read from.',
+    example: '2026-10-14',
+  }),
+  record: z.string().optional().openapi({
+    description: "The record's key in the catalog: a SIMBAD oid, a planet or host name, a source id.",
+    example: '3379714',
+  }),
+}).openapi('Source', { description: 'Where a value comes from.' })
+
+export const ReferenceSchema = z.object({
+  bibcode: z.string().optional().openapi({ example: '2025A&A...700A..11M' }),
+  label: z.string().optional().openapi({ example: 'Suárez Mascareño et al. 2025' }),
+  url: z.url().optional().openapi({ example: 'https://ui.adsabs.harvard.edu/abs/2025A&A...700A..11M/abstract' }),
+}).openapi('Reference', { description: 'The publication a value comes from: an ADS bibcode, or a citation with a link.' })
+
+export const CatalogSchema = z.object({
+  id: z.string().openapi({ example: 'simbad' }),
+  name: z.string().openapi({ example: 'SIMBAD' }),
+  provider: z.string().openapi({ example: 'CDS, Strasbourg' }),
+  release: z.string().nullable().openapi({ description: 'The catalog\'s active release, the one read.', example: '2026-10-14' }),
+  license: z.string().nullable().openapi({ example: 'ODbL 1.0 (Open Database License)' }),
+  citation: z.string().nullable().openapi({ description: 'How the catalog asks to be cited.' }),
+  homepage_url: z.string().nullable(),
+}).openapi('Catalog', {
+  description: "A catalog a response draws on, with the release read and what its license asks of you. "
+    + "SIMBAD's ODbL requires attribution.",
+})
+
+/** A path parameter naming an object: a name, a designation in any catalog, or an object id. */
+export const IdentifierSchema = z.string()
+  .trim()
+  .min(1, 'An identifier must not be blank.')
+  .max(200, 'An identifier must be at most 200 characters.')
+  .regex(/^[^\u0000-\u001f\u007f]*$/, 'An identifier must not contain control characters.')
+  // A lone surrogate (possible in JSON, not in a URL) isn't text PostgreSQL can store.
+  .refine((text) => text.isWellFormed(), 'An identifier must be valid Unicode text.')
+
+// --- Measurements ---------------------------------------------------------------------
+
+const ErrorEllipseSchema = z.object({
+  kind: z.literal('error_ellipse'),
+  major: z.number().nullable(),
+  minor: z.number().nullable(),
+  angle_deg: z.number().nullable().openapi({ description: 'Position angle of the major axis, east of north.' }),
+  unit: z.string().openapi({ example: 'mas' }),
+}).openapi('ErrorEllipse', { description: 'An error ellipse.' })
+
+const SymmetricUncertaintySchema = z.object({
+  kind: z.literal('symmetric'),
+  value: z.number(),
+}).openapi('SymmetricUncertainty', { description: 'A one-sigma error, in the value\'s unit.' })
+
+export const UncertaintySchema = z.discriminatedUnion('kind', [
+  SymmetricUncertaintySchema,
+  z.object({
+    kind: z.literal('asymmetric'),
+    plus: z.number().nullable().openapi({ description: 'The upper error (>= 0), as published.' }),
+    minus: z.number().nullable().openapi({ description: 'The lower error (<= 0), as published.' }),
+  }).openapi('AsymmetricUncertainty', { description: 'Upper and lower errors, in the value\'s unit.' }),
+  ErrorEllipseSchema,
+  z.object({
+    kind: z.literal('percentiles'),
+    p16: z.number().nullable(),
+    p84: z.number().nullable(),
+  }).openapi('PercentileUncertainty', {
+    description: '16th and 84th percentiles of a distribution whose median is the value.',
+  }),
+]).openapi('Uncertainty', { description: 'A measurement\'s uncertainty, in the form its catalog publishes.' })
+
+export const MeasurementSchema = z.object({
+  quantity: z.string().openapi({
+    description: 'What was measured: parallax, proper_motion_ra, proper_motion_dec, radial_velocity, '
+      + 'redshift, distance, effective_temperature, radius, mass, minimum_mass, metallicity, '
+      + 'log_luminosity, log_surface_gravity, age, orbital_period, semi_major_axis, eccentricity, '
+      + 'inclination, equilibrium_temperature, insolation_flux, spectral_type, morphological_type, object_type, '
+      + 'angular_size_major_axis, angular_size_minor_axis, angular_size_position_angle, '
+      + 'magnitude_<system>_<band>, and others. `proper_motion_ra` is mu_alpha* = mu_alpha cos(dec).',
+    example: 'parallax',
+  }),
+  value: z.union([z.number(), z.string()]).openapi({ description: 'The value as published.', example: 768.0665 }),
+  unit: z.string().nullable().openapi({
+    description: 'Written one way for every catalog: deg, arcmin, mas, mas/yr, km/s, pc, kpc, AU, d, Gyr, K, '
+      + 'mag, dex, R_earth, M_earth, R_sun, M_sun, S_earth (flux relative to Earth\'s), '
+      + 'log10(L_sun), log10(cm/s^2). Null for a dimensionless value or a label.',
+    example: 'mas',
+  }),
+  uncertainty: orNull(UncertaintySchema),
+  limit: z.enum(['upper', 'lower']).optional().openapi({
+    description: 'Set when the value is a limit rather than a measurement.',
+  }),
+  basis: z.string().optional().openapi({
+    description: "What the value is of, or how it was obtained, in the catalog's words.",
+    example: 'Msini',
+  }),
+  quality: z.string().optional().openapi({
+    description: "The catalog's quality grade for the value (SIMBAD: A best to E worst).",
+    example: 'A',
+  }),
+  reference: ReferenceSchema.optional(),
+  source: SourceSchema,
+}).openapi('Measurement', {
+  description: 'One value from one catalog record, exactly as published. Values are never converted, '
+    + 'averaged or combined: a SIMBAD parallax and a CNS5 parallax are two measurements. '
+    + 'A value the catalog leaves empty is omitted, never zeroed.',
+})
+
+// --- Objects --------------------------------------------------------------------------
+
+export const ObjectSummarySchema = z.object({
+  id: z.uuid(),
+  canonical_name: z.string().openapi({ example: 'Proxima Centauri b' }),
+  object_type: z.string().nullable().openapi({ example: 'planet' }),
+}).openapi('ObjectSummary')
+
+const PositionSchema = z.object({
+  ra: z.number().openapi({ example: 217.39232147200883 }),
+  dec: z.number().openapi({ example: -62.67607511676666 }),
+  unit: z.literal('deg'),
+  frame: z.string().nullable().openapi({ example: 'ICRS' }),
+  epoch: z.number().nullable().openapi({ description: 'A Julian year; null when the source does not state it.', example: 2016 }),
+  uncertainty: orNull(ErrorEllipseSchema),
+  quality: z.string().optional(),
+  reference: ReferenceSchema.optional(),
+  source: orNull(SourceSchema),
+}).openapi('Position')
+
+const IdentifierEntrySchema = z.object({
+  identifier: z.string().openapi({ example: 'Gaia DR3 5853498713190525696' }),
+  namespace: z.string().openapi({ description: 'The catalog or scheme the identifier belongs to.', example: 'gaia_dr3' }),
+  sources: z.array(SourceSchema.extend({ confidence: z.number(), method: z.string() }).openapi({
+    description: 'A source that lists the identifier, and how it was linked to the object.',
+  })),
+}).openapi('Identifier', { description: 'One identifier as written, with every source that lists it.' })
+
+const RelationSchema = z.object({
+  relation: z.enum(['orbits', 'orbited_by']),
+  object: ObjectSummarySchema,
+  confidence: z.number(),
+  method: z.string(),
+  source: SourceSchema,
+}).openapi('Relation')
+
+const CatalogRecordSchema = z.object({
+  catalog: z.string(),
+  release: z.string().nullable(),
+  record: z.string(),
+  match: z.object({
+    method: z.string().openapi({ description: 'How the record was matched to the object.' }),
+    confidence: z.number(),
+  }),
+}).openapi('CatalogRecord', { description: 'A catalog record matched to the object.' })
+
+export const ObjectSchema = z.object({
+  id: z.uuid().openapi({ description: "Arcosmos's stable id for the object." }),
+  canonical_name: z.string().openapi({ example: 'Proxima Centauri' }),
+  object_type: z.string().nullable().openapi({ example: 'star' }),
+  object_type_source: orNull(SourceSchema),
+  position: orNull(PositionSchema),
+  identifiers: z.array(IdentifierEntrySchema),
+  relations: z.array(RelationSchema),
+  measurements: z.array(MeasurementSchema),
+  sources: z.array(CatalogRecordSchema),
+}).openapi('Object')
+
+export const CandidateSchema = z.object({
+  id: z.uuid(),
+  canonical_name: z.string(),
+  object_type: z.string().nullable(),
+  matched_identifier: z.string(),
+  match: z.enum(['alias', 'name_variant', 'name']),
+  confidence: z.number(),
+}).openapi('Candidate', { description: 'Another object the query could name.' })
+
+export const ResolutionSchema = z.discriminatedUnion('method', [
+  z.object({
+    query: z.string(),
+    method: z.literal('object_id'),
+    merged_from: z.uuid().optional().openapi({ description: 'Set when the requested id was merged into this object.' }),
+  }).openapi('ResolutionById'),
+  z.object({
+    query: z.string(),
+    method: z.literal('identifier'),
+    matched_identifier: z.string(),
+    namespace: z.string(),
+    match: z.enum(['alias', 'name_variant', 'name']).openapi({
+      description: "How the query relates to the object's own names: `name` is one of them "
+        + 'as written (ignoring case and spaces), `name_variant` another spelling of one, '
+        + '`alias` another of its identifiers.',
+    }),
+    confidence: z.number(),
+    matched_by: z.string(),
+    source_catalog: z.string(),
+    other_candidates: z.array(CandidateSchema),
+  }).openapi('ResolutionByIdentifier'),
+]).openapi('Resolution', { description: 'How the request was resolved to an object.' })
+
+const MetadataSchema = z.object({
+  api_version: z.literal('v1'),
+  generated_at: z.iso.datetime(),
+  resolution: ResolutionSchema,
+  catalogs: z.array(CatalogSchema),
+}).openapi('ObjectMetadata')
+
+export const ObjectResponseSchema = z.object({
+  data: ObjectSchema,
+  metadata: MetadataSchema,
+}).openapi('ObjectResponse')
+
+// --- Lists about a target -------------------------------------------------------------
+//
+// Routes under /objects/{identifier}/ resolve the identifier like /objects does, then
+// return a list in `data`. Their metadata says how the target was resolved.
+
+export const targetMetadata = {
+  api_version: z.literal('v1'),
+  generated_at: z.iso.datetime(),
+  resolution: ResolutionSchema,
+  target: ObjectSummarySchema,
+  catalogs: z.array(CatalogSchema),
+}
+
+export const PageSchema = z.object({
+  limit: z.number().int(),
+  total: z.number().int().openapi({ description: 'How many results the query has across all pages.' }),
+  next_cursor: z.string().nullable().openapi({
+    description: 'Pass as `cursor` to get the next page. Null on the last page.',
+  }),
+}).openapi('Page', { description: 'Results come in pages, in a fixed order.' })
+
+export const PlanetSchema = z.object({
+  id: z.uuid(),
+  canonical_name: z.string().openapi({ example: 'TRAPPIST-1 e' }),
+  object_type: z.string().nullable().openapi({ example: 'planet' }),
+  relation: z.object({
+    confidence: z.number(),
+    method: z.string().openapi({ example: 'catalog_record' }),
+    source: SourceSchema,
+  }).openapi({ description: 'How the planet is known to orbit the target: the catalog that says so, and how it was linked.' }),
+  measurements: z.array(MeasurementSchema),
+}).openapi('Planet')
+
+export const PlanetsResponseSchema = z.object({
+  data: z.array(PlanetSchema),
+  metadata: z.object(targetMetadata).openapi('PlanetsMetadata'),
+}).openapi('PlanetsResponse')
+
+export const DistanceSchema = z.object({
+  value: z.number().openapi({ example: 1.2958 }),
+  unit: z.literal('pc'),
+  uncertainty: orNull(SymmetricUncertaintySchema),
+}).openapi('Distance', {
+  description: 'A distance derived from parallax (1000 / parallax in mas), not published by a catalog. Its '
+    + 'uncertainty is propagated to first order from the parallax errors; null when an error is missing.',
+})
+
+const StarPositionSchema = z.object({
+  ra: z.number(),
+  dec: z.number(),
+  unit: z.literal('deg'),
+  frame: z.literal('ICRS'),
+  epoch: z.number().nullable().openapi({ description: 'The epoch of the published position, as a Julian year.' }),
+}).openapi('StarPosition')
+
+const ParallaxSchema = z.object({
+  value: z.number().openapi({ example: 768.0665391873573 }),
+  unit: z.literal('mas'),
+  uncertainty: orNull(SymmetricUncertaintySchema),
+}).openapi('Parallax')
+
+export const NearbyStarSchema = z.object({
+  object: orNull(ObjectSummarySchema.extend({
+    matched_by: z.enum(['catalog_record', 'shared_gaia_dr3']).openapi({
+      description: '`catalog_record`: identity sync linked this catalog record to the object. '
+        + '`shared_gaia_dr3`: SIMBAD lists the star\'s Gaia DR3 source for the object.',
+    }),
+  }).openapi({ description: 'The Arcosmos object for the star, when one is known. Request it from /objects by id.' })),
+  designations: z.object({
+    cns5: z.number().int().nullable(),
+    gj: z.string().nullable().openapi({ description: 'Gliese-Jahreiss number, from CNS5.' }),
+    component: z.string().nullable().openapi({ description: 'Component of a multiple system, from CNS5.' }),
+    hip: z.number().int().nullable(),
+    gaia_dr3: z.string().nullable().openapi({ description: 'Gaia DR3 source_id, as a string (it exceeds 2^53).' }),
+  }),
+  position: orNull(StarPositionSchema).openapi({ description: 'As published. Null for the Sun.' }),
+  parallax: orNull(ParallaxSchema).openapi({ description: 'As published. Null for the Sun.' }),
+  distance: DistanceSchema,
+  distance_from_sun: DistanceSchema,
+  planet_count: z.number().int().openapi({
+    description: 'How many planets the NASA Exoplanet Archive lists for the star (so 0 for the Sun). '
+      + '`/objects/{id}/planets` lists them.',
+    example: 2,
+  }),
+  source: SourceSchema,
+}).openapi('NearbyStar', {
+  description: 'A star found by a 3D search. `distance` is from the search center and `distance_from_sun` from '
+    + 'the Sun; both are derived from parallaxes (see Distance), not published.',
+})
+
+export const NearbyCenterSchema = z.object({
+  object: ObjectSummarySchema,
+  via: z.enum(['target', 'host_star']).openapi({
+    description: '`host_star` when the object asked for is a planet, so the star it orbits stands in for it.',
+  }),
+  position: orNull(StarPositionSchema).openapi({ description: 'Null for the Sun.' }),
+  distance_from_sun: DistanceSchema,
+  source: SourceSchema,
+}).openapi('NearbyCenter', { description: 'The star in the nearby-stars table that stands for an object.' })
+
+const DistanceEchoSchema = z.object({
+  value: z.number().openapi({ example: 10 }),
+  unit: z.enum(['pc', 'ly']).openapi({ example: 'ly' }),
+  pc: z.number().openapi({ description: 'In parsecs.', example: 3.0660139378 }),
+})
+
+const CoverageSchema = z.object({
+  volume_radius_pc: z.number().openapi({ example: 100 }),
+  sphere_inside_volume: z.boolean(),
+}).openapi('Coverage', {
+  description: 'The nearby-stars table covers a sphere of `volume_radius_pc` around the Sun. '
+    + '`sphere_inside_volume` is false when part of the search sphere lies beyond it, so stars '
+    + 'there are missing from the results.',
+})
+
+const hasPlanetsEcho = z.boolean().openapi({ description: 'Whether only stars with known planets were returned.' })
+
+export const NearbyResponseSchema = z.object({
+  data: z.array(NearbyStarSchema),
+  metadata: z.object({
+    ...targetMetadata,
+    center: NearbyCenterSchema,
+    query: z.object({ radius: DistanceEchoSchema, has_planets: hasPlanetsEcho }),
+    coverage: CoverageSchema,
+    page: PageSchema,
+  }).openapi('NearbyMetadata'),
+}).openapi('NearbyResponse')
+
+export const PointNearbyResponseSchema = z.object({
+  data: z.array(NearbyStarSchema),
+  metadata: z.object({
+    api_version: z.literal('v1'),
+    generated_at: z.iso.datetime(),
+    center: z.object({
+      position: StarPositionSchema,
+      distance_from_sun: DistanceSchema,
+    }).openapi('PointCenter', { description: 'The point the search is centered on, as given (its uncertainty is null).' }),
+    query: z.object({
+      ra: z.number(),
+      dec: z.number(),
+      distance: DistanceEchoSchema,
+      radius: DistanceEchoSchema,
+      has_planets: hasPlanetsEcho,
+    }),
+    coverage: CoverageSchema,
+    page: PageSchema,
+    catalogs: z.array(CatalogSchema),
+  }).openapi('PointNearbyMetadata'),
+}).openapi('PointNearbyResponse')
+
+export const DistanceBetweenResponseSchema = z.object({
+  data: z.object({
+    distance: DistanceSchema,
+    from: NearbyCenterSchema,
+    to: NearbyCenterSchema,
+  }).openapi({
+    description: '`distance` is the straight-line distance between the two stars, derived from their parallaxes '
+      + '(see Distance).',
+  }),
+  metadata: z.object({
+    api_version: z.literal('v1'),
+    generated_at: z.iso.datetime(),
+    resolution: z.object({ from: ResolutionSchema, to: ResolutionSchema }),
+    catalogs: z.array(CatalogSchema),
+  }).openapi('DistanceBetweenMetadata'),
+}).openapi('DistanceBetweenResponse')
+
+// --- Errors ---------------------------------------------------------------------------
+
+// Each error declares the exact `details` it carries, if any. A loose record type would
+// leave clients guessing, and TanStack Start can't check it is serializable.
+
+/** The `error` member of an error body. */
+function errorBody<const Code extends string>(code: Code) {
+  return z.object({ code: z.literal(code), message: z.string() })
+}
+
+export const InvalidRequestSchema = z.object({
+  error: errorBody('invalid_request').extend({
+    details: z.object({
+      target: z.string().openapi({ description: 'The part of the request that failed: param, query, json or header.', example: 'param' }),
+      issues: z.array(z.object({
+        path: z.string().openapi({ example: 'identifier' }),
+        message: z.string().openapi({ example: 'An identifier must not be blank.' }),
+      })),
+    }),
+  }),
+}).openapi('InvalidRequestError', { description: 'The request failed validation. `details.issues` says what is wrong.' })
+
+export const NotFoundSchema = z.object({ error: errorBody('not_found') }).openapi('NotFoundError')
+const InternalErrorSchema = z.object({ error: errorBody('internal_error') }).openapi('InternalError')
+const UnavailableSchema = z.object({ error: errorBody('unavailable') }).openapi('UnavailableError')
+export const OutsideCoverageSchema = z.object({ error: errorBody('outside_coverage') }).openapi('OutsideCoverageError')
+export const UnsupportedMediaTypeSchema = z.object({ error: errorBody('unsupported_media_type') }).openapi('UnsupportedMediaTypeError')
+
+export const AmbiguousSchema = z.object({
+  error: errorBody('ambiguous_identifier').extend({
+    details: z.object({ candidates: z.array(CandidateSchema) }),
+  }),
+}).openapi('AmbiguousIdentifierError')
+
+/** A JSON response for a route's `responses`. */
+export function json<T extends z.ZodType>(schema: T, description: string) {
+  return { content: { 'application/json': { schema } }, description }
+}
+
+/** The errors any route can return. */
+export const serverErrors = {
+  500: json(InternalErrorSchema, 'The request failed on our side.'),
+  503: json(UnavailableSchema, 'The database is not configured or cannot be reached.'),
+}
+
+// --- Types ----------------------------------------------------------------------------
+
+export type Source = z.infer<typeof SourceSchema>
+export type Reference = z.infer<typeof ReferenceSchema>
+export type CatalogInfo = z.infer<typeof CatalogSchema>
+export type Uncertainty = z.infer<typeof UncertaintySchema>
+export type Measurement = z.infer<typeof MeasurementSchema>
+export type Resolution = z.infer<typeof ResolutionSchema>
+export type Candidate = z.infer<typeof CandidateSchema>
+export type ObjectResponse = z.infer<typeof ObjectResponseSchema>
+export type ObjectSummary = z.infer<typeof ObjectSummarySchema>
+export type Planet = z.infer<typeof PlanetSchema>
+export type NearbyStar = z.infer<typeof NearbyStarSchema>
+export type NearbyResponse = z.infer<typeof NearbyResponseSchema>

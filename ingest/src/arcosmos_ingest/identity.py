@@ -88,6 +88,15 @@ def sync(cfg: Config) -> dict[str, Any]:
                     _sync_simbad(conn, inputs, stats)
                 _set_canonical_names(conn, inputs, stats)
                 stats["totals"] = _totals(conn)
+            # A sync can add millions of rows (one object per SIMBAD object). Until the
+            # statistics catch up, the planner takes these tables to be as small as
+            # before and picks plans that scan them, so lookups by SIMBAD oid get slow.
+            conn.execute("analyze astronomical_objects, object_catalog_records, "
+                         "object_identifiers, object_relations")
+            # Which object each nearby star stands for, read by the API's 3D searches
+            # (db/migrations/0007). It follows the links just synced, so it's rebuilt here.
+            (stats["nearby_star_links"],) = conn.execute("select refresh_star_objects()").fetchone()
+            log.info("nearby-stars links: %s", stats["nearby_star_links"])
             releases.finish_run(conn, run_id, "succeeded", details={
                 "inputs": {k: v["release_id"] for k, v in inputs.items()}, **stats})
             return stats

@@ -1,0 +1,308 @@
+// Measurements read from an object's catalog records, each with its unit, uncertainty,
+// reference and source exactly as the catalog publishes them. Nothing is converted,
+// averaged or combined: a SIMBAD parallax and a CNS5 parallax are two measurements.
+// A measurement's shape, and the units it is written in, are MeasurementSchema in
+// schemas.ts. proper_motion_ra is mu_alpha* = mu_alpha cos(dec) in every catalog here.
+import type { Sql } from '../db.ts'
+import { bibcodeReference, htmlLinkReference } from './envelope.ts'
+import type { Measurement, Reference, Source, Uncertainty } from './schemas.ts'
+
+export type Row = Record<string, unknown>
+
+type UncertaintySpec =
+  | { kind: 'symmetric'; column: string }
+  | { kind: 'asymmetric'; plus: string; minus: string }
+  | { kind: 'error_ellipse'; major: string; minor: string; angle: string; unit: string }
+  | { kind: 'percentiles'; p16: string; p84: string }
+
+interface QuantitySpec {
+  quantity: string
+  value: string
+  unit: string | null
+  uncertainty?: UncertaintySpec
+  /** Limit flag column: 1 means an upper limit, -1 a lower limit. */
+  limit?: string
+  basis?: string
+  quality?: string
+  reference?: { column: string; format: 'bibcode' | 'html_link' }
+  /** Read the quantity only when this column's value is (or isn't) one of these. */
+  when?: { column: string; in?: string[]; notIn?: string[] }
+}
+
+export interface RecordTable {
+  /** View serving the catalog's active release. */
+  table: string
+  /** Column holding the record key. */
+  key: string
+  /** When several rows share a key, the first by this column is read. */
+  order?: string
+  /** Further columns the caller reads from the row. */
+  extra?: string[]
+  quantities: QuantitySpec[]
+}
+
+const symmetric = (column: string): UncertaintySpec => ({ kind: 'symmetric', column })
+
+/** NASA Exoplanet Archive columns come with err1, err2, a limit flag and a reference. */
+function archive(quantity: string, column: string, unit: string | null,
+                 more: Partial<QuantitySpec> = {}): QuantitySpec {
+  return {
+    quantity, value: column, unit,
+    uncertainty: { kind: 'asymmetric', plus: `${column}err1`, minus: `${column}err2` },
+    limit: `${column}lim`,
+    reference: { column: `${column}_reflink`, format: 'html_link' },
+    ...more,
+  }
+}
+
+// SIMBAD's basic table. Its radial velocity and redshift are one measurement: rvz_type
+// says which was measured ('v' a velocity, 'z' a redshift, 'c' a cz), and the other is
+// derived from it. rvz_err is the error of the measured one, in its own units, although
+// the column is documented in km/s: for 'z' and 'c' its median is about 1e-4.
+const SIMBAD: RecordTable = {
+  table: 'simbad.basic',
+  key: 'oid',
+  extra: ['ra', 'dec', 'coo_err_maj', 'coo_err_min', 'coo_err_angle', 'coo_qual', 'coo_bibcode'],
+  quantities: [
+    { quantity: 'object_type', value: 'otype', unit: null },
+    { quantity: 'parallax', value: 'plx_value', unit: 'mas', uncertainty: symmetric('plx_err'),
+      quality: 'plx_qual', reference: { column: 'plx_bibcode', format: 'bibcode' } },
+    ...(['ra', 'dec'] as const).map((axis): QuantitySpec => ({
+      quantity: `proper_motion_${axis}`, value: axis === 'ra' ? 'pmra' : 'pmdec', unit: 'mas/yr',
+      uncertainty: { kind: 'error_ellipse', major: 'pm_err_maj', minor: 'pm_err_min',
+                     angle: 'pm_err_angle', unit: 'mas/yr' },
+      quality: 'pm_qual', reference: { column: 'pm_bibcode', format: 'bibcode' },
+    })),
+    { quantity: 'radial_velocity', value: 'rvz_radvel', unit: 'km/s', uncertainty: symmetric('rvz_err'),
+      quality: 'rvz_qual', reference: { column: 'rvz_bibcode', format: 'bibcode' },
+      when: { column: 'rvz_type', in: ['v'] } },
+    { quantity: 'redshift', value: 'rvz_redshift', unit: null, uncertainty: symmetric('rvz_err'),
+      quality: 'rvz_qual', reference: { column: 'rvz_bibcode', format: 'bibcode' },
+      when: { column: 'rvz_type', in: ['z', 'c'] } },
+    { quantity: 'spectral_type', value: 'sp_type', unit: null, quality: 'sp_qual',
+      reference: { column: 'sp_bibcode', format: 'bibcode' } },
+    { quantity: 'morphological_type', value: 'morph_type', unit: null, quality: 'morph_qual',
+      reference: { column: 'morph_bibcode', format: 'bibcode' } },
+    // A galaxy's (or nebula's) apparent ellipse. SIMBAD publishes no errors for these, only
+    // how many digits are significant, so no uncertainty is given. The basis is the
+    // wavelength class the dimension was measured in ('O' optical, 'I' infrared...).
+    ...([
+      ['angular_size_major_axis', 'galdim_majaxis', 'arcmin'],
+      ['angular_size_minor_axis', 'galdim_minaxis', 'arcmin'],
+      ['angular_size_position_angle', 'galdim_angle', 'deg'],
+    ] as const).map(([quantity, value, unit]): QuantitySpec => ({
+      quantity, value, unit, basis: 'galdim_wavelength', quality: 'galdim_qual',
+      reference: { column: 'galdim_bibcode', format: 'bibcode' },
+    })),
+  ],
+}
+
+// The archive's composite table: one row per planet, each parameter from the reference
+// the archive picked for it. pl_bmassprov says whether the mass is a true mass, M sin i
+// (a minimum mass) or estimated from a mass-radius relation.
+const ARCHIVE_PLANET: RecordTable = {
+  table: 'nea.pscomppars',
+  key: 'pl_name',
+  quantities: [
+    archive('orbital_period', 'pl_orbper', 'd'),
+    archive('semi_major_axis', 'pl_orbsmax', 'AU'),
+    archive('eccentricity', 'pl_orbeccen', null),
+    archive('inclination', 'pl_orbincl', 'deg'),
+    archive('radius', 'pl_rade', 'R_earth'),
+    archive('mass', 'pl_bmasse', 'M_earth',
+            { basis: 'pl_bmassprov', when: { column: 'pl_bmassprov', notIn: ['Msini'] } }),
+    archive('minimum_mass', 'pl_bmasse', 'M_earth',
+            { basis: 'pl_bmassprov', when: { column: 'pl_bmassprov', in: ['Msini'] } }),
+    archive('equilibrium_temperature', 'pl_eqt', 'K'),
+    archive('insolation_flux', 'pl_insol', 'S_earth'),
+    { quantity: 'discovery_method', value: 'discoverymethod', unit: null,
+      reference: { column: 'disc_refname', format: 'html_link' } },
+    { quantity: 'discovery_year', value: 'disc_year', unit: null,
+      reference: { column: 'disc_refname', format: 'html_link' } },
+    { quantity: 'discovery_facility', value: 'disc_facility', unit: null,
+      reference: { column: 'disc_refname', format: 'html_link' } },
+  ],
+}
+
+// A host's stellar parameters, from its first planet's row (the row identity sync
+// records for the host).
+const ARCHIVE_HOST: RecordTable = {
+  table: 'nea.pscomppars',
+  key: 'hostname',
+  order: 'source_row',
+  quantities: [
+    archive('effective_temperature', 'st_teff', 'K'),
+    archive('radius', 'st_rad', 'R_sun'),
+    archive('mass', 'st_mass', 'M_sun'),
+    archive('metallicity', 'st_met', 'dex', { basis: 'st_metratio' }),
+    archive('log_luminosity', 'st_lum', 'log10(L_sun)'),
+    archive('log_surface_gravity', 'st_logg', 'log10(cm/s^2)'),
+    archive('age', 'st_age', 'Gyr'),
+    archive('radial_velocity', 'st_radv', 'km/s'),
+    archive('distance', 'sy_dist', 'pc'),
+    { quantity: 'spectral_type', value: 'st_spectype', unit: null,
+      reference: { column: 'st_spectype_reflink', format: 'html_link' } },
+  ],
+}
+
+const CNS5: RecordTable = {
+  table: 'cns5.stars',
+  key: 'CNS5',
+  quantities: [
+    { quantity: 'parallax', value: 'plx', unit: 'mas', uncertainty: symmetric('e_plx'),
+      reference: { column: 'r_plx', format: 'bibcode' } },
+    { quantity: 'proper_motion_ra', value: 'pmRA', unit: 'mas/yr', uncertainty: symmetric('e_pmRA'),
+      reference: { column: 'r_pmRA', format: 'bibcode' } },
+    { quantity: 'proper_motion_dec', value: 'pmDE', unit: 'mas/yr', uncertainty: symmetric('e_pmDE'),
+      reference: { column: 'r_pmRA', format: 'bibcode' } },
+    { quantity: 'radial_velocity', value: 'RV', unit: 'km/s', uncertainty: symmetric('e_RV'),
+      reference: { column: 'r_RV', format: 'bibcode' } },
+    { quantity: 'magnitude_gaia_g', value: 'Gmag', unit: 'mag', uncertainty: symmetric('e_Gmag') },
+    { quantity: 'magnitude_gaia_bp', value: 'BPmag', unit: 'mag', uncertainty: symmetric('e_BPmag') },
+    { quantity: 'magnitude_gaia_rp', value: 'RPmag', unit: 'mag', uncertainty: symmetric('e_RPmag') },
+    ...(['J', 'H', 'Ks'] as const).map((band): QuantitySpec => ({
+      quantity: `magnitude_2mass_${band.toLowerCase()}`, value: `${band}mag`, unit: 'mag',
+      uncertainty: symmetric(`e_${band}mag`), reference: { column: 'r_Jmag', format: 'bibcode' },
+    })),
+  ],
+}
+
+// GCNS: Gaia EDR3 astrometry for sources within 100 pc, with distances from the
+// catalog's own probabilistic model (in kpc, as published).
+const GCNS: RecordTable = {
+  table: 'gcns.selected',
+  key: 'GaiaEDR3',
+  quantities: [
+    { quantity: 'parallax', value: 'Plx', unit: 'mas', uncertainty: symmetric('e_Plx') },
+    { quantity: 'proper_motion_ra', value: 'pmRA', unit: 'mas/yr', uncertainty: symmetric('e_pmRA') },
+    { quantity: 'proper_motion_dec', value: 'pmDE', unit: 'mas/yr', uncertainty: symmetric('e_pmDE') },
+    { quantity: 'radial_velocity', value: 'RV', unit: 'km/s', uncertainty: symmetric('e_RV') },
+    { quantity: 'distance', value: 'Dist50', unit: 'kpc',
+      uncertainty: { kind: 'percentiles', p16: 'Dist16', p84: 'Dist84' } },
+    { quantity: 'magnitude_gaia_g', value: 'Gmag', unit: 'mag' },
+    { quantity: 'ruwe', value: 'RUWE', unit: null },
+  ],
+}
+
+const ARCHIVE_ID = 'nasa-exoplanet-archive'
+
+/** The table and key to read a catalog record from, if its catalog has measurements. */
+export function recordTable(catalog: string, recordKey: string): { spec: RecordTable; key: string } | null {
+  switch (catalog) {
+    case 'simbad': return { spec: SIMBAD, key: recordKey }
+    case 'cns5': return { spec: CNS5, key: recordKey }
+    case 'gcns': return { spec: GCNS, key: recordKey }
+    case ARCHIVE_ID:
+      if (recordKey.startsWith('planet:')) return { spec: ARCHIVE_PLANET, key: recordKey.slice(7) }
+      if (recordKey.startsWith('host:')) return { spec: ARCHIVE_HOST, key: recordKey.slice(5) }
+      return null
+    default: return null
+  }
+}
+
+/** A record key as its catalog writes it (the archive's keys carry a planet:/host: prefix). */
+export function recordLabel(catalog: string, recordKey: string): string {
+  return catalog === ARCHIVE_ID ? recordKey.replace(/^(planet|host):/, '') : recordKey
+}
+
+export function columnsOf(spec: RecordTable): string[] {
+  const columns = new Set(spec.extra)
+  for (const q of spec.quantities) {
+    columns.add(q.value)
+    const u = q.uncertainty
+    if (u?.kind === 'symmetric') columns.add(u.column)
+    if (u?.kind === 'asymmetric') { columns.add(u.plus); columns.add(u.minus) }
+    if (u?.kind === 'error_ellipse') { columns.add(u.major); columns.add(u.minor); columns.add(u.angle) }
+    if (u?.kind === 'percentiles') { columns.add(u.p16); columns.add(u.p84) }
+    for (const c of [q.limit, q.basis, q.quality, q.reference?.column, q.when?.column]) if (c) columns.add(c)
+  }
+  return [...columns]
+}
+
+export async function readRecord(sql: Sql, spec: RecordTable, key: string): Promise<Row | null> {
+  const order = spec.order ? sql`order by ${sql(spec.order)}` : sql``
+  const [row] = await sql<Row[]>`
+    select ${sql(columnsOf(spec))} from ${sql(spec.table)}
+    where ${sql(spec.key)} = ${key} ${order} limit 1`
+  return row ?? null
+}
+
+export function num(value: unknown): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null
+  if (typeof value === 'string' && value.trim() !== '') {
+    const n = Number(value)
+    return Number.isFinite(n) ? n : null
+  }
+  return null
+}
+
+export function text(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const s = value.trim()
+  return s === '' ? null : s
+}
+
+function uncertainty(spec: UncertaintySpec | undefined, row: Row): Uncertainty | null {
+  switch (spec?.kind) {
+    case 'symmetric': {
+      const value = num(row[spec.column])
+      return value === null ? null : { kind: 'symmetric', value }
+    }
+    case 'asymmetric': {
+      const plus = num(row[spec.plus]), minus = num(row[spec.minus])
+      return plus === null && minus === null ? null : { kind: 'asymmetric', plus, minus }
+    }
+    case 'error_ellipse': {
+      const major = num(row[spec.major]), minor = num(row[spec.minor]), angle = num(row[spec.angle])
+      return major === null && minor === null ? null
+        : { kind: 'error_ellipse', major, minor, angle_deg: angle, unit: spec.unit }
+    }
+    case 'percentiles': {
+      const p16 = num(row[spec.p16]), p84 = num(row[spec.p84])
+      return p16 === null && p84 === null ? null : { kind: 'percentiles', p16, p84 }
+    }
+    default:
+      return null
+  }
+}
+
+// The only catalog publishing HTML links; some are relative to its site.
+const ARCHIVE_SITE = 'https://exoplanetarchive.ipac.caltech.edu/'
+
+export function reference(row: Row, spec: QuantitySpec['reference']): Reference | undefined {
+  if (!spec) return undefined
+  const value = text(row[spec.column])
+  return spec.format === 'bibcode' ? bibcodeReference(value) : htmlLinkReference(value, ARCHIVE_SITE)
+}
+
+/** Every quantity the row has a value for. A missing value is left out, never zeroed. */
+export function measurementsFrom(spec: RecordTable, row: Row, source: Source): Measurement[] {
+  const result: Measurement[] = []
+  for (const q of spec.quantities) {
+    if (q.when) {
+      const v = text(row[q.when.column])
+      if (q.when.in && (v === null || !q.when.in.includes(v))) continue
+      if (q.when.notIn && v !== null && q.when.notIn.includes(v)) continue
+    }
+    const raw = row[q.value]
+    const value = typeof raw === 'string' ? text(raw) : num(raw)
+    if (value === null) continue
+    const flag = q.limit ? num(row[q.limit]) : null
+    const basis = q.basis ? text(row[q.basis]) : null
+    const quality = q.quality ? text(row[q.quality]) : null
+    const ref = reference(row, q.reference)
+    result.push({
+      quantity: q.quantity,
+      value,
+      unit: q.unit,
+      uncertainty: uncertainty(q.uncertainty, row),
+      ...(flag === 1 && { limit: 'upper' as const }),
+      ...(flag === -1 && { limit: 'lower' as const }),
+      ...(basis && { basis }),
+      ...(quality && { quality }),
+      ...(ref && { reference: ref }),
+      source,
+    })
+  }
+  return result
+}

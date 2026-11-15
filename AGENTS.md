@@ -182,12 +182,15 @@ handles one source file at a time and discards it, so terabytes are never stored
 4. **Production API:** API keys, metering, rate limits, public docs, observability, cache.
 5. **Scale:** partitioning, replicas, and new services, driven by measured workloads.
 
-**Open decisions**, to settle with real imports and benchmarks: PostgreSQL provider, PostgreSQL
-spatial indexing (PostGIS or HEALPix), analytical engine, where ingestion runs, job coordination,
+**Open decisions**, to settle with real imports and benchmarks: PostgreSQL provider, analytical
+engine, where ingestion runs, job coordination,
 resolution strategy beyond shared IDs, and which VizieR catalogs to host. Also how to meet SIMBAD's
 ODbL share-alike term: a database derived from SIMBAD that we make public, which includes the alias
 index once SIMBAD identifiers are mixed in, must also be offered under the ODbL (likely as periodic
 dumps). Keep `source_catalog_id` on every row so the SIMBAD-derived part stays separable.
+
+**Decided:** cone search on PostgreSQL positions (SIMBAD and the other hosted catalogs) uses HEALPix
+indexing, not PostGIS. This matches the Gaia tiles, which are HEALPix too.
 
 **Settled by building:** ingestion is Python (`ingest/`); hosted catalogs get one table per release
 behind a view; the Gaia subset's columns and file layout are in ARCHITECTURE_PROPOSAL.md section 7.2;
@@ -203,13 +206,153 @@ pnpm workspace (`pnpm@12`) with two Workers packages, plus a Python ingestion pr
 
 | Path        | Stack                                                                 |
 | ----------- | --------------------------------------------------------------------- |
-| `api/`      | Hono on Cloudflare Workers, managed with Wrangler. `src/gaia/` reads Gaia tiles from R2 |
+| `api/`      | Hono on Cloudflare Workers, managed with Wrangler. `src/v1/` is the public API; `src/gaia/` reads Gaia tiles from R2 |
 | `frontend/` | TanStack Start, React 19, Tailwind 4, built with Vite+ (`vp`, not `vite`) |
 | `ingest/`   | Python (uv): catalog loads, SIMBAD harvest, identity sync, Gaia tile builds. See `ingest/README.md` |
 | `db/`       | PostgreSQL migrations, applied by `pnpm ingest migrate`               |
+| `brand/`    | Logo master (`arcosmos-logo.png`). Favicons in `frontend/public/` are rendered from it by `uv run frontend/scripts/render-favicons.py` |
 
-The API has no public endpoints yet; `/internal/gaia/*` are prototype benchmark routes, enabled
-only when `INTERNAL_TOKEN` is set.
+The public API so far, under `/api/v1`. The Scalar docs at `/api/v1/docs` are the full reference.
+
+**Objects** (`objects.ts`, `planets.ts`, `hierarchy.ts`, `solutions.ts`, `resolve.ts`, `system.ts`,
+`classifications.ts`)
+
+- `GET /objects/{identifier}` resolves a name, designation or object id. It returns the object's
+  identifiers, relations and per-source measurements, with units, uncertainties, references and
+  catalog releases.
+- `POST /objects/resolve` resolves up to 100 identifiers. Each gets its own status: `resolved`,
+  `ambiguous`, `not_found` or `invalid`.
+- `GET /objects/{identifier}/planets` lists the planets that orbit the object (`object_relations`).
+- `GET /objects/{identifier}/members` and `/parents` follow SIMBAD's hierarchy (`simbad.h_link`),
+  with membership and reference.
+- `GET /objects/{identifier}/solutions` lists every published parameter set from the NASA
+  Exoplanet Archive: `nea.ps` for planets and `nea.stellarhosts` for stars.
+- `GET /objects/{identifier}/system` (`system.ts`) returns a star's whole system in one response:
+  - the system object;
+  - each star (one level of SIMBAD's hierarchy) with its measurements and planets;
+  - planets that orbit the system as a whole.
+
+  A planet is replaced by its host star. A star filed under a stellar parent belongs to that
+  parent's system. Non-stellar objects return 422 `not_a_system`.
+- `GET /objects/{identifier}/classifications` lists every type SIMBAD assigns the object
+  (`simbad.otypes`). Each comes with its definition, its canonical mapping, and its origin, both as
+  published and parsed into an identifier and/or bibcode. `metadata.current_types` gives SIMBAD's
+  main type and the canonical type, with the catalog that set it.
+
+**Types** (`classifications.ts`)
+
+- `GET /types` lists Arcosmos's canonical types and SIMBAD's types (`simbad.otypedef`). The mapping
+  between them is read live from `simbad_object_type()`.
+- `GET /types/{otype}` gives one type, with its ancestors, subtypes and candidate types.
+
+**Spatial** (`nearby.ts`), all on the `nearby.stars` table (CNS5 and GCNS, to about 100 pc)
+
+- `GET /objects/{identifier}/nearby?radius=10 ly` lists stars within a 3D radius, nearest first,
+  and takes `has_planets=true`.
+- `GET /sky/nearby?ra&dec&distance&radius` does the same around a point.
+- `GET /objects/{identifier}/distance/{other}` gives the distance between two stars.
+- A planet is replaced by its host star. An object outside the table returns 422
+  `outside_coverage`.
+- Which object each nearby star stands for comes from `nearby.star_objects`
+  (`db/migrations/0007`), which names results, counts planets and finds a target's row. Identity
+  sync rebuilds it with `refresh_star_objects()`, so run `pnpm ingest identity` after loading a
+  new nearby-stars release. Until then the stale links match nothing, and results come back
+  unnamed.
+
+**Stars** (`stars.ts`, `stars-schemas.ts`), on the same `nearby.stars` table
+
+- `GET /stars` searches the table, sorted, with cursors. It filters on:
+  - distance from the Sun;
+  - apparent Gaia G magnitude;
+  - derived absolute G magnitude;
+  - BP−RP color;
+  - `parallax_over_error_min`;
+  - `has_planets`.
+- Magnitudes and colors take the signed unit `mag` (`MAGNITUDE` in `quantities.ts`).
+- `absolute_g_mag` is G + 5 log10(parallax / mas) − 10, with a first-order uncertainty. That
+  uncertainty is null where G's error isn't carried, which is every GCNS row; `parallax_uncertainty`
+  gives the parallax term.
+- No extinction correction is applied.
+- The ingest could carry more errors and photometry: CNS5's BP and RP errors, GCNS's G errors, and
+  CNS5's Hipparcos-based G for the bright stars Gaia lacks, such as Sirius A and Vega.
+
+**Catalogs** (`catalogs.ts`)
+
+- `GET /catalogs` and `/catalogs/{id}` cover releases, licenses, citations and column
+  documentation.
+- `GET /catalogs/{id}/records/{key}` returns one row as published.
+
+**Exoplanets** (`exoplanets.ts`)
+
+- `GET /exoplanets` searches the archive's composite planets (`nea.pscomppars`), sorted and with
+  cursors. It filters on distance, radius, mass, orbital period, equilibrium temperature,
+  insolation, discovery method and discovery year.
+- Each bound compares the published nominal value.
+- A limit value counts only toward a bound it settles: an upper limit can meet `_max`, a lower
+  limit `_min`.
+- `calculated=exclude` ignores values the archive calculated itself.
+
+Responses are `{ data, metadata }`. Errors are `{ error: { code, message, details? } }`, and each
+error declares its exact `details`. A 300 `ambiguous_identifier` lists the candidates.
+
+The API reads PostgreSQL through `env.HYPERDRIVE` when bound, else `DATABASE_URL` from
+`api/.dev.vars` (locally, the database `pnpm ingest` loads). `/internal/gaia/*` are prototype
+benchmark routes, enabled only when `INTERNAL_TOKEN` is set.
+
+**API conventions**, set by the routes above:
+
+- **Routes under `/objects/{identifier}/`** resolve the target with `resolveObject`. They return a
+  list in `data`. Their metadata carries `resolution`, `target` and `catalogs`
+  (`targetMetadata` in `schemas.ts`).
+- **Paged lists** take `limit` and an opaque `cursor`, and return `metadata.page`
+  (`{ limit, total, next_cursor }`). Pages are keyset pagination over a fixed total order, with a
+  unique tie-breaker, never OFFSET. A cursor encodes the query it belongs to, and a mismatch is a
+  400.
+- **Physical quantities in query parameters** are strings with a unit, such as `10 ly` or `3 pc`,
+  parsed by `api/src/v1/quantities.ts`. A bare number is rejected. Metadata echoes the parsed value
+  and its value in the canonical unit. The exception is celestial coordinates (`ra`, `dec`), which
+  are ICRS decimal degrees, as in VO Cone Search.
+- **Batch routes** answer 200 with a status for each item, so one bad item doesn't fail the list.
+- **Shared parameters** come from `router.ts`.
+  - `cursorParam()`: a blank cursor is a 400, not the first page.
+  - `hasPlanetsParam()`: only `true` is accepted. Leaving it out means every star, so `false` would be
+    ambiguous.
+- **Unknown query parameters are a 400**, so a typo isn't silently ignored. Declare routes with
+  `apiRoute()` from `router.ts`, not `createRoute()`. It adds the check as route middleware,
+  leaving query schemas and RPC types as they are.
+- **Values the API computes rather than reads from a catalog** are documented as derived in the
+  schema, along with the method, and carry propagated uncertainties.
+- **Regexes in schemas carry no flags.** The OpenAPI document copies the pattern, and JSON Schema
+  has no flags.
+- **Every catalog a response draws on** goes into `metadata.catalogs` (`catalogInfo`), so its
+  license and citation reach the client.
+
+**Every public route is declared with Zod OpenAPI.** Each route is a `createRoute` (with
+`@hono/zod-openapi`). It is chained either onto `routes` in `api/src/v1/index.ts`, or onto a
+resource module's router (`createRouter()` in `router.ts`) that `index.ts` mounts with `.route()`.
+Its shapes are Zod schemas: shared ones in `api/src/v1/schemas.ts`, a single route's own ones beside
+it. From that one definition come:
+
+- request validation, which returns 400 `invalid_request`;
+- the OpenAPI document at `/api/v1/openapi.json`;
+- the Scalar reference at `/api/v1/docs`;
+- the RPC types the frontend uses.
+
+The TypeScript types come from the schemas (`z.infer`), not separate interfaces. Responses aren't
+validated at runtime; the compiler checks each handler's return value against its schema.
+
+On a schema registered with `.openapi('Name')`, use `orNull()` instead of `.nullable()`. Otherwise
+the shared component allows null wherever it is used.
+
+**The frontend calls the API through Hono RPC.** Server functions in `frontend/src/server/` call
+`api()` (`hc<AppType>`) and relay the result; the browser never calls the API directly.
+
+- `AppType` comes from declarations the API emits to `api/dist/types` (the `api/rpc` package
+  export), not from its source.
+- `pnpm dev` keeps those declarations current. Otherwise run `pnpm --filter api build:types`
+  before type-checking the frontend.
+- Both packages take `hono` from the workspace catalog, because client and server must run the
+  same Hono version.
 
 `frontend/AGENTS.md` has Vite+ toolchain instructions. Read it before working in `frontend/`.
 

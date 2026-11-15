@@ -1,0 +1,418 @@
+// GET /api/v1/objects/:identifier
+//
+// Resolves a name, designation or object id to one object and returns what the hosted
+// catalogs hold for it: position, identifiers, relations, and measurements per source.
+import { z } from '@hono/zod-openapi'
+import { apiRoute } from './router.ts'
+import type { Sql } from '../db.ts'
+import { ApiError } from './envelope.ts'
+import { measurementsFrom, num, readRecord, recordLabel, recordTable, reference, text, type Row } from './measurements.ts'
+import {
+  AmbiguousSchema, IdentifierSchema, InvalidRequestSchema, NotFoundSchema, ObjectResponseSchema, json, serverErrors,
+  type Candidate, type CatalogInfo, type Measurement, type ObjectSummary, type Resolution, type Source,
+} from './schemas.ts'
+
+export const getObjectRoute = apiRoute({
+  method: 'get',
+  path: '/objects/{identifier}',
+  operationId: 'getObject',
+  tags: ['Objects'],
+  summary: 'Look up an object',
+  description:
+    'Resolves a name, a designation in any hosted catalog, or an Arcosmos object id to one object, '
+    + 'and returns its position, identifiers, relations, and every measurement the hosted catalogs '
+    + 'publish for it, each with its unit, uncertainty, reference and source.\n\n'
+    + 'Names are matched ignoring case, spacing and common spelling variants (`alpha Cen A` finds '
+    + '`alf Cen A`). When a name fits several objects equally well the response is a 300 listing them; '
+    + 'request one by its id.',
+  request: {
+    params: z.object({
+      identifier: IdentifierSchema.openapi({
+        description: 'A name (`Proxima Centauri`), a designation (`HD 209458 b`, `Gaia DR3 5853498713190525696`) '
+          + 'or an object id.',
+        example: 'Proxima Centauri',
+      }),
+    }),
+  },
+  responses: {
+    200: json(ObjectResponseSchema, 'The object, with its data from every hosted catalog.'),
+    300: json(AmbiguousSchema, 'The identifier names several objects equally well. `details.candidates` lists them.'),
+    400: json(InvalidRequestSchema, 'The identifier is blank, longer than 200 characters, or has control characters.'),
+    404: json(NotFoundSchema, 'No object is known by the identifier.'),
+    ...serverErrors,
+  },
+})
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const MAX_CANDIDATES = 10
+
+/** How the query relates to the object's own names (resolve_identifier's name_match). */
+const NAME_MATCH = ['alias', 'name_variant', 'name'] as const
+
+interface CandidateRow {
+  object_id: string
+  canonical_name: string
+  object_type: string | null
+  matched_identifier: string
+  namespace: string
+  confidence: number
+  method: string
+  source_catalog_id: string
+  name_match: number
+}
+
+function candidateView(c: CandidateRow): Candidate {
+  return {
+    id: c.object_id,
+    canonical_name: c.canonical_name,
+    object_type: c.object_type,
+    matched_identifier: c.matched_identifier,
+    match: NAME_MATCH[c.name_match] ?? 'alias',
+    confidence: c.confidence,
+  }
+}
+
+/** What resolving one identifier came to. */
+export type Outcome =
+  | { status: 'resolved'; object: ObjectSummary; resolution: Resolution }
+  | { status: 'ambiguous'; message: string; candidates: Candidate[] }
+  | { status: 'not_found'; message: string }
+
+interface IdRow {
+  requested: string
+  id: string
+  canonical_name: string
+  object_type: string | null
+}
+
+/** An object id's outcome, following a merge to the object it was merged into. */
+function idOutcome(query: string, row: IdRow | undefined): Outcome {
+  if (!row) return { status: 'not_found', message: `No object has id ${query}.` }
+  const object = { id: row.id, canonical_name: row.canonical_name, object_type: row.object_type }
+  return {
+    status: 'resolved',
+    object,
+    resolution: row.requested === row.id
+      ? { query, method: 'object_id' }
+      : { query, method: 'object_id', merged_from: row.requested },
+  }
+}
+
+/** The outcome of resolve_identifier's candidates (best first) for a name or designation. */
+function nameOutcome(query: string, candidates: CandidateRow[]): Outcome {
+  const [best, next] = candidates
+  if (!best) return { status: 'not_found', message: `No object is known by "${query}".` }
+  if (next && next.confidence === best.confidence && next.name_match === best.name_match) {
+    const tied = candidates.filter((c) => c.confidence === best.confidence && c.name_match === best.name_match)
+    return {
+      status: 'ambiguous',
+      message: `"${query}" names ${tied.length} objects equally well. Request one by its id.`,
+      candidates: candidates.slice(0, MAX_CANDIDATES).map(candidateView),
+    }
+  }
+  return {
+    status: 'resolved',
+    object: { id: best.object_id, canonical_name: best.canonical_name, object_type: best.object_type },
+    resolution: {
+      query,
+      method: 'identifier',
+      matched_identifier: best.matched_identifier,
+      namespace: best.namespace,
+      match: NAME_MATCH[best.name_match] ?? 'alias',
+      confidence: best.confidence,
+      matched_by: best.method,
+      source_catalog: best.source_catalog_id,
+      other_candidates: candidates.slice(1, MAX_CANDIDATES).map(candidateView),
+    },
+  }
+}
+
+const ID_ROWS = (sql: Sql, ids: string[]) => sql<IdRow[]>`
+  select a.id as requested, o.id, o.canonical_name, o.object_type
+  from astronomical_objects a
+  join astronomical_objects o on o.id = coalesce(a.merged_into, a.id)
+  where a.id in ${sql(ids)}`
+
+/** Resolves an identifier (already validated by IdentifierSchema), without throwing. */
+export async function resolveOutcome(sql: Sql, query: string): Promise<Outcome> {
+  if (UUID.test(query)) return idOutcome(query, (await ID_ROWS(sql, [query]))[0])
+  return nameOutcome(query, await sql<CandidateRow[]>`select * from resolve_identifier(${query})`)
+}
+
+/**
+ * Resolves many identifiers (each already validated), in their order. Names are resolved
+ * in up to `parallel` queries at once, one database round trip per chunk.
+ */
+export async function resolveOutcomes(sql: Sql, queries: string[], parallel = 5): Promise<Outcome[]> {
+  const ids = [...new Set(queries.filter((q) => UUID.test(q)))]
+  const names = queries.filter((q) => !UUID.test(q))
+  const chunkSize = Math.max(1, Math.ceil(names.length / parallel))
+  const chunks: string[][] = []
+  for (let i = 0; i < names.length; i += chunkSize) chunks.push(names.slice(i, i + chunkSize))
+
+  const [idRows, ...chunkRows] = await Promise.all([
+    ids.length ? ID_ROWS(sql, ids) : Promise.resolve([] as IdRow[]),
+    ...chunks.map((chunk) => sql<(CandidateRow & { ord: number })[]>`
+      select q.ord::int as ord, r.*
+      from json_array_elements_text(${JSON.stringify(chunk)}::text::json) with ordinality as q(query, ord)
+      cross join lateral resolve_identifier(q.query) r
+      order by q.ord, r.confidence desc, r.name_match desc, r.canonical_name`),
+  ])
+
+  const byName = new Map<string, CandidateRow[]>()
+  chunks.forEach((chunk, c) => {
+    const rows = chunkRows[c]
+    chunk.forEach((name, i) => byName.set(name, rows.filter((r) => r.ord === i + 1)))
+  })
+  return queries.map((q) => UUID.test(q)
+    ? idOutcome(q, idRows.find((r) => r.requested.toLowerCase() === q.toLowerCase()))
+    : nameOutcome(q, byName.get(q) ?? []))
+}
+
+/** Resolves an identifier (already validated by IdentifierSchema) to one object, or throws. */
+export async function resolveObject(sql: Sql, query: string): Promise<{ id: string; resolution: Resolution }> {
+  const outcome = await resolveOutcome(sql, query)
+  switch (outcome.status) {
+    case 'resolved': return { id: outcome.object.id, resolution: outcome.resolution }
+    case 'not_found': throw new ApiError(404, 'not_found', outcome.message)
+    case 'ambiguous': throw new ApiError(300, 'ambiguous_identifier', outcome.message, { candidates: outcome.candidates })
+  }
+}
+
+interface ObjectRow {
+  id: string
+  canonical_name: string
+  object_type: string | null
+  object_type_catalog_id: string | null
+  ra_deg: number | null
+  dec_deg: number | null
+  coord_frame: string | null
+  coord_epoch: number | null
+  position_catalog_id: string | null
+  position_release: string | null
+}
+
+interface RecordRow {
+  catalog_id: string
+  record_key: string
+  match_method: string
+  confidence: number
+  release: string | null
+}
+
+interface IdentifierRow {
+  identifier: string
+  namespace: string
+  confidence: number
+  method: string
+  catalog: string
+  release: string | null
+}
+
+interface RelationRow {
+  relation: 'orbits' | 'orbited_by'
+  id: string
+  canonical_name: string
+  object_type: string | null
+  confidence: number
+  method: string
+  catalog: string
+  release: string | null
+}
+
+interface IdentifierView {
+  identifier: string
+  namespace: string
+  sources: (Source & { confidence: number; method: string })[]
+}
+
+/** One entry per identifier as written (case and spacing aside), listing every source. */
+function groupIdentifiers(rows: IdentifierRow[]): IdentifierView[] {
+  const groups = new Map<string, IdentifierView>()
+  for (const row of rows) {
+    const identifier = row.identifier.replace(/\s+/g, ' ').trim()
+    const key = identifier.toLowerCase()
+    let group = groups.get(key)
+    if (!group) groups.set(key, group = { identifier, namespace: row.namespace, sources: [] })
+    group.sources.push({ catalog: row.catalog, release: row.release, confidence: row.confidence, method: row.method })
+  }
+  const rank = (namespace: string) => (namespace === 'name' ? 0 : 1)
+  return [...groups.values()].sort((a, b) =>
+    rank(a.namespace) - rank(b.namespace)
+    || a.namespace.localeCompare(b.namespace)
+    || a.identifier.localeCompare(b.identifier, 'en', { numeric: true }))
+}
+
+export async function loadObject(sql: Sql, id: string) {
+  const [objects, records, identifiers, relations] = await Promise.all([
+    sql<ObjectRow[]>`
+      select o.id, o.canonical_name, o.object_type, o.object_type_catalog_id, o.ra_deg, o.dec_deg,
+             o.coord_frame, o.coord_epoch, o.position_catalog_id, p.release_identifier as position_release
+      from astronomical_objects o
+      left join catalog_releases p on p.id = o.position_release_id
+      where o.id = ${id}`,
+    sql<RecordRow[]>`
+      select r.catalog_id, r.record_key, r.match_method, r.confidence, a.release_identifier as release
+      from object_catalog_records r
+      left join catalog_releases a on a.catalog_id = r.catalog_id and a.status = 'active'
+      where r.object_id = ${id}
+      order by r.catalog_id, r.confidence desc, r.record_key`,
+    sql<IdentifierRow[]>`
+      select i.identifier, i.namespace, i.confidence, i.method, i.source_catalog_id as catalog,
+             c.release_identifier as release
+      from object_identifiers i
+      left join catalog_releases c on c.id = i.source_release_id
+      where i.object_id = ${id}
+      union all
+      select simbad_display_name(s.id), s.namespace, r.confidence, 'simbad_identifier', 'simbad',
+             c.release_identifier
+      from object_catalog_records r
+      -- The case keeps the cast away from other catalogs' keys ('host:...').
+      join simbad.ident s on s.oidref = case when r.catalog_id = 'simbad' then r.record_key::bigint end
+      left join catalog_releases c on c.id = s.catalog_release_id
+      where r.object_id = ${id} and r.catalog_id = 'simbad'`,
+    sql<RelationRow[]>`
+      select 'orbits' as relation, o.id, o.canonical_name, o.object_type, x.confidence, x.method,
+             x.source_catalog_id as catalog, c.release_identifier as release
+      from object_relations x
+      join astronomical_objects o on o.id = x.related_object_id
+      left join catalog_releases c on c.id = x.source_release_id
+      where x.object_id = ${id}
+      union all
+      select 'orbited_by', o.id, o.canonical_name, o.object_type, x.confidence, x.method,
+             x.source_catalog_id, c.release_identifier
+      from object_relations x
+      join astronomical_objects o on o.id = x.object_id
+      left join catalog_releases c on c.id = x.source_release_id
+      where x.related_object_id = ${id}
+      order by 1, 3`,
+  ])
+  const object = objects[0]
+  if (!object) throw new ApiError(404, 'not_found', `No object has id ${id}.`)
+
+  const read = await readRecords(sql, records)
+  const measurements: Measurement[] = read.flatMap((r) => r.measurements)
+
+  const catalogs = await catalogInfo(sql, [
+    ...records.map((r) => r.catalog_id),
+    ...identifiers.map((i) => i.catalog),
+    ...relations.map((r) => r.catalog),
+    ...[object.position_catalog_id, object.object_type_catalog_id].filter((c): c is string => c !== null),
+  ])
+  const releaseOf = (catalog: string) => catalogs.find((c) => c.id === catalog)?.release ?? null
+
+  return {
+    data: {
+      id: object.id,
+      canonical_name: object.canonical_name,
+      object_type: object.object_type,
+      object_type_source: object.object_type_catalog_id
+        ? { catalog: object.object_type_catalog_id, release: releaseOf(object.object_type_catalog_id) }
+        : null,
+      position: position(object, read),
+      identifiers: groupIdentifiers(identifiers),
+      relations: relations.map((r) => ({
+        relation: r.relation,
+        object: { id: r.id, canonical_name: r.canonical_name, object_type: r.object_type },
+        confidence: r.confidence,
+        method: r.method,
+        source: { catalog: r.catalog, release: r.release },
+      })),
+      measurements,
+      sources: records.map((r) => ({
+        catalog: r.catalog_id,
+        release: r.release,
+        record: recordLabel(r.catalog_id, r.record_key),
+        match: { method: r.match_method, confidence: r.confidence },
+      })),
+    },
+    catalogs,
+  }
+}
+
+interface RecordRef {
+  catalog_id: string
+  record_key: string
+  /** The catalog's active release. */
+  release: string | null
+}
+
+/** Each catalog record's row, read from the catalog's active release, with its measurements. */
+export function readRecords<R extends RecordRef>(sql: Sql, records: R[]) {
+  return Promise.all(records.map(async (r) => {
+    const target = recordTable(r.catalog_id, r.record_key)
+    const row = target ? await readRecord(sql, target.spec, target.key) : null
+    const source: Source = { catalog: r.catalog_id, release: r.release, record: recordLabel(r.catalog_id, r.record_key) }
+    return { record: r, row, source, measurements: target && row ? measurementsFrom(target.spec, row, source) : [] }
+  }))
+}
+
+/**
+ * The measurements of several objects, from all their catalog records, keyed by object id,
+ * and the catalogs they came from. One query for the records; each record's row is read
+ * from its catalog's active release.
+ */
+export async function measurementsOf(sql: Sql, objectIds: string[]) {
+  const byObject = new Map<string, Measurement[]>(objectIds.map((id) => [id, []]))
+  if (objectIds.length === 0) return { byObject, catalogs: [] as string[] }
+  const records = await sql<(RecordRef & { object_id: string })[]>`
+    select r.object_id, r.catalog_id, r.record_key, a.release_identifier as release
+    from object_catalog_records r
+    left join catalog_releases a on a.catalog_id = r.catalog_id and a.status = 'active'
+    where r.object_id in ${sql([...new Set(objectIds)])}
+    order by r.catalog_id, r.confidence desc, r.record_key`
+  for (const r of await readRecords(sql, records)) byObject.get(r.record.object_id)?.push(...r.measurements)
+  return { byObject, catalogs: records.map((r) => r.catalog_id) }
+}
+
+/** The catalogs a response draws on, with their active release and license. */
+export async function catalogInfo(sql: Sql, ids: Iterable<string>): Promise<CatalogInfo[]> {
+  const unique = [...new Set(ids)]
+  if (unique.length === 0) return []
+  return sql<CatalogInfo[]>`
+    select c.id, c.name, c.provider, r.release_identifier as release, c.license, c.citation, c.homepage_url
+    from catalogs c
+    left join catalog_releases r on r.catalog_id = c.id and r.status = 'active'
+    where c.id in ${sql(unique)}
+    order by c.id`
+}
+
+/** An object's id, name and type. */
+export async function objectSummary(sql: Sql, id: string): Promise<ObjectSummary> {
+  const [row] = await sql<ObjectSummary[]>`
+    select id, canonical_name, object_type from astronomical_objects where id = ${id}`
+  if (!row) throw new ApiError(404, 'not_found', `No object has id ${id}.`)
+  return row
+}
+
+/**
+ * The object's position (epoch as a Julian year; null when the source doesn't state it).
+ * SIMBAD publishes an error ellipse for its positions, attached when the position is the
+ * one read from the object's SIMBAD record.
+ */
+function position(object: ObjectRow, read: { record: RecordRow; row: Row | null }[]) {
+  if (object.ra_deg === null || object.dec_deg === null) return null
+  const simbad = read.find((r) => r.record.catalog_id === 'simbad' && r.row)?.row
+  const fromSimbad = object.position_catalog_id === 'simbad' && simbad
+    && num(simbad.ra) === object.ra_deg && num(simbad.dec) === object.dec_deg
+  const major = fromSimbad ? num(simbad.coo_err_maj) : null
+  const minor = fromSimbad ? num(simbad.coo_err_min) : null
+  const quality = fromSimbad ? text(simbad.coo_qual) : null
+  const ref = fromSimbad ? reference(simbad, { column: 'coo_bibcode', format: 'bibcode' }) : undefined
+  return {
+    ra: object.ra_deg,
+    dec: object.dec_deg,
+    unit: 'deg' as const,
+    frame: object.coord_frame,
+    epoch: object.coord_epoch,
+    uncertainty: major === null && minor === null ? null : {
+      kind: 'error_ellipse' as const, major, minor,
+      angle_deg: fromSimbad ? num(simbad.coo_err_angle) : null, unit: 'mas',
+    },
+    ...(quality && { quality }),
+    ...(ref && { reference: ref }),
+    source: object.position_catalog_id
+      ? { catalog: object.position_catalog_id, release: object.position_release }
+      : null,
+  }
+}

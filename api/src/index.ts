@@ -1,8 +1,10 @@
 import { Hono } from 'hono'
+import type { DatabaseBindings } from './db.ts'
 import { GaiaCatalog } from './gaia/catalog.ts'
 import { r2Store } from './gaia/store.ts'
+import { routes as v1, V1_BASE } from './v1/index.ts'
 
-type Bindings = {
+type Bindings = DatabaseBindings & {
   CATALOGS: R2Bucket
   /** Enables /internal routes when set; requests must send it as x-internal-token. */
   INTERNAL_TOKEN?: string
@@ -10,7 +12,7 @@ type Bindings = {
 
 const app = new Hono<{ Bindings: Bindings }>()
 
-app.get('/', (c) => c.text('Arcosmos API'))
+app.get('/', (c) => c.text(`Arcosmos API. Documentation: ${V1_BASE}/docs`))
 
 // --- Internal: Gaia tile read-path benchmark (prototype, not part of the public API) ---
 
@@ -72,5 +74,15 @@ internal.get('/gaia/source/:id', async (c) => {
 })
 
 app.route('/internal', internal)
+
+const routes = app.route(V1_BASE, v1)
+
+app.notFound((c) =>
+  c.req.path.startsWith('/api/')
+    ? c.json({ error: { code: 'not_found', message: `There is no endpoint at ${c.req.path}.` } }, 404)
+    : c.text('Not Found', 404))
+
+/** The route types, for typed clients (Hono RPC) such as the frontend's server functions. */
+export type AppType = typeof routes
 
 export default app

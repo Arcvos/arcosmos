@@ -1,0 +1,12 @@
+// Emits declarations for src/rpc.ts and everything it imports, for RPC clients.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "rootDir": "src",
+    "outDir": "dist/types"
+  },
+  "include": ["src/rpc.ts"]
+}

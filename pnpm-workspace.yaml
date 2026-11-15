@@ -2,6 +2,11 @@ packages:
   - api
   - frontend
 
+# Versions every package shares. Hono must be one version across the API and its RPC
+# clients, or the client types break ("Type instantiation is excessively deep").
+catalog:
+  hono: ^4.13.17
+
 allowBuilds:
   esbuild: true
   lightningcss: true
