@@ -10,33 +10,52 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as DocsApiRouteImport } from './routes/docs/api'
+import { Route as DocsApiOpenapiDotjsonRouteImport } from './routes/docs/api/openapi[.]json'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DocsApiRoute = DocsApiRouteImport.update({
+  id: '/docs/api',
+  path: '/docs/api',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DocsApiOpenapiDotjsonRoute = DocsApiOpenapiDotjsonRouteImport.update({
+  id: '/openapi.json',
+  path: '/openapi.json',
+  getParentRoute: () => DocsApiRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/docs/api': typeof DocsApiRouteWithChildren
+  '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/docs/api': typeof DocsApiRouteWithChildren
+  '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/docs/api': typeof DocsApiRouteWithChildren
+  '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/docs/api' | '/docs/api/openapi.json'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/docs/api' | '/docs/api/openapi.json'
+  id: '__root__' | '/' | '/docs/api' | '/docs/api/openapi.json'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  DocsApiRoute: typeof DocsApiRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +67,37 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/docs/api': {
+      id: '/docs/api'
+      path: '/docs/api'
+      fullPath: '/docs/api'
+      preLoaderRoute: typeof DocsApiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/docs/api/openapi.json': {
+      id: '/docs/api/openapi.json'
+      path: '/openapi.json'
+      fullPath: '/docs/api/openapi.json'
+      preLoaderRoute: typeof DocsApiOpenapiDotjsonRouteImport
+      parentRoute: typeof DocsApiRoute
+    }
   }
 }
 
+interface DocsApiRouteChildren {
+  DocsApiOpenapiDotjsonRoute: typeof DocsApiOpenapiDotjsonRoute
+}
+
+const DocsApiRouteChildren: DocsApiRouteChildren = {
+  DocsApiOpenapiDotjsonRoute: DocsApiOpenapiDotjsonRoute,
+}
+
+const DocsApiRouteWithChildren =
+  DocsApiRoute._addFileChildren(DocsApiRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  DocsApiRoute: DocsApiRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

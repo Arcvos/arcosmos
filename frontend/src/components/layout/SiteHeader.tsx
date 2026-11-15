@@ -220,8 +220,8 @@ function Logo() {
 function FeaturedCard() {
   return (
     <NavigationMenuLink asChild>
-      <a
-        href="#"
+      <Link
+        to="/docs/api"
         className="relative isolate h-full flex-col items-start justify-end gap-2 overflow-hidden bg-secondary p-4 hover:bg-secondary focus:bg-secondary"
       >
         <span
@@ -239,7 +239,7 @@ function FeaturedCard() {
         <span className="text-[13px] leading-snug text-foreground/75">
           Gaia, SIMBAD, VizieR and the NASA Exoplanet Archive behind one query.
         </span>
-      </a>
+      </Link>
     </NavigationMenuLink>
   );
 }

@@ -12,6 +12,9 @@ allowBuilds:
   lightningcss: true
   sharp: true
   workerd: true
+  # Scalar's docs renderer (frontend) pulls it in. Its postinstall only switches between
+  # Vue 2 and Vue 3 builds, and the files it ships are already the Vue 3 ones we use.
+  vue-demi: false
 
 overrides:
   vite: npm:@voidzero-dev/vite-plus-core@1.0.0

@@ -13,7 +13,12 @@ import type { AppType } from "api/rpc";
 // hc<AppType>('https://api', { fetch: env.API.fetch.bind(env.API) }).
 const DEFAULT_API_URL = "http://localhost:8787";
 
+/** Where the API is served, e.g. `http://localhost:8787`. */
+export function apiOrigin() {
+  return process.env.API_URL ?? DEFAULT_API_URL;
+}
+
 /** The client for /api/v1. */
 export function api() {
-  return hc<AppType>(process.env.API_URL ?? DEFAULT_API_URL).api.v1;
+  return hc<AppType>(apiOrigin()).api.v1;
 }

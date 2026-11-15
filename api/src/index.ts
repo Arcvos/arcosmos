@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { cors } from 'hono/cors'
 import type { DatabaseBindings } from './db.ts'
 import { GaiaCatalog } from './gaia/catalog.ts'
 import { r2Store } from './gaia/store.ts'
@@ -13,6 +14,11 @@ type Bindings = DatabaseBindings & {
 const app = new Hono<{ Bindings: Bindings }>()
 
 app.get('/', (c) => c.text(`Arcosmos API. Documentation: ${V1_BASE}/docs`))
+
+// Any site may call the public API from a browser: it serves public data and uses no cookies.
+// The frontend's API reference (/docs/api) sends its "Try it" requests this way. Registered
+// before the routes so it answers preflight requests.
+app.use(`${V1_BASE}/*`, cors())
 
 // --- Internal: Gaia tile read-path benchmark (prototype, not part of the public API) ---
 

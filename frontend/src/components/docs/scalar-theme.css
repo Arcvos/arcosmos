@@ -1,0 +1,32 @@
+/*
+ * The API reference (routes/docs/api.tsx) in the site's palette and fonts. ApiReference.tsx
+ * passes this file to Scalar as customCss, which Scalar applies over its theme (deepSpace,
+ * the one the API's own /api/v1/docs uses) for as long as the reference is mounted.
+ * The var() tokens are the site's, defined in styles.css.
+ */
+
+:root {
+  /* Keeps Scalar's sticky sidebar and its section jumps below the fixed site header. */
+  --scalar-custom-header-height: var(--header-height);
+  --scalar-font: var(--font-sans);
+  --scalar-font-code: var(--font-mono);
+}
+
+.dark-mode {
+  --scalar-background-1: var(--background);
+  --scalar-background-2: var(--card);
+  --scalar-background-3: var(--secondary);
+  --scalar-background-accent: color-mix(in oklab, var(--color-nebula) 18%, transparent);
+
+  --scalar-color-1: var(--foreground);
+  --scalar-color-2: var(--muted-foreground);
+  --scalar-color-3: color-mix(in oklab, var(--foreground) 52%, var(--background));
+  --scalar-color-accent: var(--color-nebula-soft);
+  --scalar-color-purple: var(--color-nebula-soft);
+
+  --scalar-border-color: var(--border);
+
+  --scalar-button-1: var(--primary);
+  --scalar-button-1-hover: color-mix(in oklab, var(--primary) 85%, var(--foreground));
+  --scalar-button-1-color: var(--primary-foreground);
+}

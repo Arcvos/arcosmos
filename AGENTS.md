@@ -225,7 +225,8 @@ pnpm workspace (`pnpm@12`) with two Workers packages, plus a Python ingestion pr
 | `db/`       | PostgreSQL migrations, applied by `pnpm ingest migrate`               |
 | `brand/`    | Logo master (`arcosmos-logo.png`). Favicons in `frontend/public/` are rendered from it by `uv run frontend/scripts/render-favicons.py` |
 
-The public API so far, under `/api/v1`. The Scalar docs at `/api/v1/docs` are the full reference.
+The public API so far, under `/api/v1`. The Scalar docs at `/api/v1/docs` are the full reference,
+and the frontend shows the same reference inside the site at `/docs/api`.
 
 **Objects** (`objects.ts`, `planets.ts`, `hierarchy.ts`, `solutions.ts`, `resolve.ts`, `system.ts`,
 `classifications.ts`)
@@ -374,6 +375,12 @@ the shared component allows null wherever it is used.
 
 **The frontend calls the API through Hono RPC.** Server functions in `frontend/src/server/` call
 `api()` (`hc<AppType>`) and relay the result; the browser never calls the API directly.
+
+- The exception is the API reference at `/docs/api` (`frontend/src/routes/docs/`). Scalar renders
+  it in the browser only, loaded lazily so it stays out of the server bundle. A server route
+  relays the OpenAPI document with its `servers` made absolute, so code samples and "Try it"
+  requests go to the API itself. `/api/v1/*` allows any origin (CORS) for that, and for external
+  browser clients.
 
 - `AppType` comes from declarations the API emits to `api/dist/types` (the `api/rpc` package
   export), not from its source.
