@@ -1,0 +1,92 @@
+// Object lookup and resolution, against the loaded database.
+import { afterAll, describe, expect, it } from 'vitest'
+import { ResolveResponseSchema } from '../../src/v1/resolve.ts'
+import { AmbiguousSchema, NotFoundSchema, ObjectResponseSchema } from '../../src/v1/schemas.ts'
+import { api, closeDatabase, describeWithDatabase, expectSchema, postJson } from '../helpers.ts'
+
+const enc = encodeURIComponent
+
+afterAll(closeDatabase)
+
+describeWithDatabase('GET /objects/{identifier}', () => {
+  it.each([
+    'Proxima Centauri', 'Proxima Cen b', 'M 31', 'Sirius', 'TRAPPIST-1 e', 'Betelgeuse', 'HD 209458 b',
+    'Gaia DR3 5853498713190525696', "Barnard's Star", 'Sgr A*', 'Pleiades', 'Crab Nebula', '3C 273', 'CoRoT-10 b',
+    'Kepler-16',
+  ])('%s matches its schema exactly', async (name) => {
+    const { status, body } = await api(`/api/v1/objects/${enc(name)}`)
+    expect(status, JSON.stringify(body?.error)).toBe(200)
+    expectSchema(ObjectResponseSchema, body)
+  })
+
+  it('keeps each catalog\'s parallax as its own measurement, with provenance', async () => {
+    const { body } = await api('/api/v1/objects/Proxima%20Centauri')
+    const parallaxes = body.data.measurements.filter((m: any) => m.quantity === 'parallax')
+    expect(parallaxes.map((m: any) => m.source.catalog).sort()).toEqual(['cns5', 'gcns', 'simbad'])
+    for (const m of parallaxes) {
+      expect(m.unit).toBe('mas')
+      expect(m.uncertainty?.kind).toBe('symmetric')
+      expect(m.source.release).toBeTruthy()
+      expect(m.value).toBeGreaterThan(768)
+      expect(m.value).toBeLessThan(769)
+    }
+    const simbad = body.metadata.catalogs.find((c: any) => c.id === 'simbad')
+    expect(simbad.license).toMatch(/ODbL/)
+  })
+
+  it('resolves spellings and designations of one object to the same id', async () => {
+    const ids = await Promise.all(['M 31', 'M31', 'm31', 'NGC 224'].map(async (name) =>
+      (await api(`/api/v1/objects/${enc(name)}`)).body.data.id))
+    expect(new Set(ids).size).toBe(1)
+  })
+
+  it('looks an object up by id, the same as by name', async () => {
+    const byName = (await api('/api/v1/objects/Vega')).body
+    const byId = (await api(`/api/v1/objects/${byName.data.id}`)).body
+    expect(byId.data.id).toBe(byName.data.id)
+    expect(byId.metadata.resolution.method).toBe('object_id')
+  })
+
+  it('answers 300 with the candidates when a name fits several objects equally well', async () => {
+    const { status, body } = await api('/api/v1/objects/1')
+    expect(status).toBe(300)
+    expectSchema(AmbiguousSchema, body)
+    expect(body.error.details.candidates.length).toBeGreaterThan(1)
+  })
+
+  it.each(['%', 'V*', '*', 'nothing-xyz', '00000000-0000-0000-0000-000000000000'])(
+    'answers 404 for %s (including queries that normalize to nothing)', async (query) => {
+      const { status, body } = await api(`/api/v1/objects/${enc(query)}`)
+      expect(status).toBe(404)
+      expectSchema(NotFoundSchema, body)
+    })
+
+  it('decodes percent-encoded bibcodes from the archive\'s links', async () => {
+    const { body } = await api('/api/v1/objects/CoRoT-10%20b')
+    const bibcodes = body.data.measurements.flatMap((m: any) => (m.reference?.bibcode ? [m.reference.bibcode] : []))
+    expect(bibcodes.length).toBeGreaterThan(0)
+    for (const bibcode of bibcodes) expect(bibcode).not.toContain('%')
+  })
+})
+
+describeWithDatabase('POST /objects/resolve', () => {
+  it('gives every identifier its own status, in the order sent', async () => {
+    const identifiers = ['Proxima Centauri', '1', 'nothing-xyz', '  ', 'M 31', 'Proxima Centauri']
+    const { status, body } = await postJson('/api/v1/objects/resolve', { identifiers })
+    expect(status).toBe(200)
+    expectSchema(ResolveResponseSchema, body)
+    expect(body.data.map((d: any) => d.status)).toEqual(['resolved', 'ambiguous', 'not_found', 'invalid', 'resolved', 'resolved'])
+    expect(body.data.map((d: any) => d.query)).toEqual(identifiers)
+    expect(body.data[0].object.id).toBe(body.data[5].object.id)
+    expect(body.metadata.counts).toEqual({ resolved: 3, ambiguous: 1, not_found: 1, invalid: 1 })
+  })
+
+  it('resolves 100 identifiers in one request', async () => {
+    const names = ['Sirius', 'Vega', 'Betelgeuse', 'Polaris', 'TRAPPIST-1', 'HD 209458', '51 Peg', 'Ross 128', 'Tau Ceti', 'Altair']
+    const identifiers = Array.from({ length: 100 }, (_, i) => names[i % names.length])
+    const { status, body } = await postJson('/api/v1/objects/resolve', { identifiers })
+    expect(status).toBe(200)
+    expect(body.data).toHaveLength(100)
+    expect(body.metadata.counts.resolved).toBe(100)
+  })
+})

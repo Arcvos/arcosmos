@@ -395,7 +395,33 @@ pnpm dev:api        # api only
 pnpm dev:frontend   # frontend only, on port 3000
 pnpm build
 pnpm deploy
+pnpm test           # the API's test suite (pnpm --filter api test:watch to rerun on change)
 pnpm ingest <command>   # catalog ingestion; `pnpm ingest --help` lists commands
 ```
 
-In `api/`, run `pnpm cf-typegen` after changing `wrangler.jsonc` to regenerate `CloudflareBindings`.
+In `api/`, run `pnpm cf-typegen` after changing `wrangler.jsonc` to regenerate `CloudflareBindings`,
+and `pnpm typecheck` to check the source and the tests.
+
+## Testing the API
+
+`api/test/` runs Vitest inside workerd, through `@cloudflare/vitest-plugin`, so tests see the
+production runtime. The plugin's bundled workerd must support the compatibility date in
+`wrangler.jsonc`. When that date moves, pin a plugin release whose workerd matches the one
+`wrangler dev` uses. Tests call the Worker as a client would, with `api()` in `test/helpers.ts`.
+
+- **`unit/`** tests pure logic: quantities and units, HEALPix cone coverage, references,
+  identifiers. No database.
+- **`contract/`** tests the OpenAPI document (paths, references, no nullable shared components, no
+  regex flags) and every rejection made before database work. No database.
+- **`integration/`** reads the database `pnpm ingest` loads, through `DATABASE_URL` in
+  `api/.dev.vars`. Without it these tests skip; `ARCOSMOS_TEST_NO_DB=1` runs the suite that way.
+
+**Conventions:**
+
+- Check responses with `expectSchema()`, which also fails on fields the schema doesn't declare.
+- Compare counts with SQL run in the test (`database()`), never with hardcoded numbers, because
+  SIMBAD updates change them.
+- Check paging with `allPages()` against a single large page.
+- Cone results are compared with a brute-force scan of every position.
+- The integration tests need the loaded database (about 25 GB), so they don't run in CI yet. A
+  small fixture database would let them.

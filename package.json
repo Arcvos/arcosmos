@@ -8,6 +8,7 @@
     "dev:frontend": "pnpm --filter frontend run dev",
     "build": "pnpm -r --if-present run build",
     "deploy": "pnpm -r --if-present run deploy",
-    "ingest": "uv run --project ingest arcosmos-ingest"
+    "ingest": "uv run --project ingest arcosmos-ingest",
+    "test": "pnpm -r --if-present run test"
   }
 }
