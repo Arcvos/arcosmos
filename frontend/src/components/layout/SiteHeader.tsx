@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Link, type LinkProps } from "@tanstack/react-router";
 import {
   ArrowRightIcon,
-  ArrowUpRightIcon,
   CombineIcon,
   CrosshairIcon,
   DatabaseIcon,
@@ -16,6 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Wordmark } from "#/components/brand/Wordmark";
+import { DATA_SOURCES } from "#/components/sources/sources";
 import {
   Accordion,
   AccordionContent,
@@ -91,29 +91,7 @@ const PRODUCT: NavEntry[] = [
   },
 ];
 
-const SOURCES: NavEntry[] = [
-  {
-    title: "Gaia",
-    href: "#",
-    description: "Positions, parallaxes and photometry for 1.8 billion sources.",
-    badge: "DR3",
-  },
-  {
-    title: "SIMBAD",
-    href: "#",
-    description: "Identifiers, object types and references for named objects.",
-  },
-  {
-    title: "VizieR",
-    href: "#",
-    description: "Published catalogs, with the most popular hosted in full.",
-  },
-  {
-    title: "NASA Exoplanet Archive",
-    href: "#",
-    description: "Confirmed planets and their measured parameters.",
-  },
-];
+const SOURCES: NavEntry[] = DATA_SOURCES;
 
 // Demo apps built on the public API. Each is a client of /api/v1, like any developer's.
 const APPS: NavEntry[] = [
@@ -155,7 +133,7 @@ const APPS: NavEntry[] = [
 type HeaderLink = { title: string } & Destination;
 
 const LINKS: HeaderLink[] = [
-  { title: "Docs", href: "#" },
+  { title: "Docs", to: "/docs/api" },
   { title: "Pricing", to: "/pricing" },
   { title: "Changelog", href: "#" },
 ];
@@ -206,13 +184,17 @@ export function SiteHeader() {
                   </ul>
                   <Separator className="my-1" />
                   <NavigationMenuLink asChild>
-                    <a href="#" className="justify-between px-3 text-muted-foreground">
+                    <Link
+                      to="/sources/gaia"
+                      hash="dr4"
+                      className="justify-between px-3 text-muted-foreground"
+                    >
                       <span>
                         <span className="text-foreground">Gaia DR4</span> arrives December 2026.
                         Every release gets its own namespace.
                       </span>
-                      <ArrowUpRightIcon />
-                    </a>
+                      <ArrowRightIcon />
+                    </Link>
                   </NavigationMenuLink>
                 </div>
               </NavigationMenuContent>

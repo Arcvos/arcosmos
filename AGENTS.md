@@ -419,7 +419,11 @@ Shared pieces (layout, search box, error states, formatting) sit at the top of
 `frontend/src/components/apps/`, and each app's own components in a folder named for it.
 
 - **Object lookup** (`/apps/lookup?q=…`). Its links to other objects pass the object id, because
-  a canonical name can resolve to a namesake: `Fomalhaut b` finds the star Fomalhaut B.
+  a canonical name can resolve to a namesake: `Fomalhaut b` finds the star Fomalhaut B. Stars,
+  brown dwarfs, neutron stars and black holes get an animated WebGL portrait
+  (`components/apps/portrait/`). It is drawn from the spectral type, SIMBAD types and any
+  published temperature, and its caption names them. Gate it on the canonical type, not
+  SIMBAD's: SIMBAD files planets under `*`, and M31 carries a stray `*`.
 - **System viewer** (`/apps/system?q=…&compare=…`). It calls `/system`, then `/solutions` for each
   planet and host star in parallel, and draws the orbits from the composite values. The API
   publishes neither where a planet is on its orbit nor which way the orbit points, so the

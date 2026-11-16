@@ -1,6 +1,9 @@
+import { useMemo } from "react";
 import type { CatalogInfo } from "api/rpc";
 import { ApiCallsSheet, pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
 import { CopyButton } from "#/components/apps/CopyButton";
+import { ObjectPortrait } from "#/components/apps/portrait/ObjectPortrait";
+import { portraitOf } from "#/components/apps/portrait/portrait";
 import { Card } from "#/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { HIERARCHY_PAGE } from "#/server/objects";
@@ -39,8 +42,17 @@ export function ObjectView({
     (sum, b) => sum + ("data" in b ? b.metadata.page.total : 0),
     0,
   );
-  const classifications =
-    "data" in related.classifications ? related.classifications.data.length : 0;
+  const classificationList =
+    "data" in related.classifications ? related.classifications.data : null;
+  const classifications = classificationList?.length ?? 0;
+  // Memoized: a new portrait object would restart its WebGL scene.
+  const portrait = useMemo(
+    () =>
+      portraitOf(object.object_type, object.measurements, classificationList ?? [], (id) =>
+        catalogShortName(id, catalogs),
+      ),
+    [object, classificationList, catalogs],
+  );
 
   const calls: ApiCall[] = [
     { label: "Object", path: `/objects/${pathSegment(query)}`, body },
@@ -88,6 +100,8 @@ export function ObjectView({
             <ApiCallsSheet origin={origin} calls={calls} />
           </div>
         </div>
+
+        {portrait && <ObjectPortrait key={object.id} portrait={portrait} objectId={object.id} />}
 
         <div className="grid gap-6 border-t border-border/70 pt-5 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <PositionBlock object={object} catalogs={catalogs} />

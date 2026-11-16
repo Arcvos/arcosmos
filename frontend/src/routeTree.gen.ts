@@ -15,6 +15,10 @@ import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as AppsLookupRouteImport } from './routes/apps/lookup'
 import { Route as AppsSystemRouteImport } from './routes/apps/system'
 import { Route as DocsApiRouteImport } from './routes/docs/api'
+import { Route as SourcesGaiaRouteImport } from './routes/sources/gaia'
+import { Route as SourcesNasaExoplanetArchiveRouteImport } from './routes/sources/nasa-exoplanet-archive'
+import { Route as SourcesSimbadRouteImport } from './routes/sources/simbad'
+import { Route as SourcesVizierRouteImport } from './routes/sources/vizier'
 import { Route as DocsApiOpenapiDotjsonRouteImport } from './routes/docs/api/openapi[.]json'
 
 const IndexRoute = IndexRouteImport.update({
@@ -47,6 +51,27 @@ const DocsApiRoute = DocsApiRouteImport.update({
   path: '/docs/api',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SourcesGaiaRoute = SourcesGaiaRouteImport.update({
+  id: '/sources/gaia',
+  path: '/sources/gaia',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SourcesNasaExoplanetArchiveRoute =
+  SourcesNasaExoplanetArchiveRouteImport.update({
+    id: '/sources/nasa-exoplanet-archive',
+    path: '/sources/nasa-exoplanet-archive',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const SourcesSimbadRoute = SourcesSimbadRouteImport.update({
+  id: '/sources/simbad',
+  path: '/sources/simbad',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SourcesVizierRoute = SourcesVizierRouteImport.update({
+  id: '/sources/vizier',
+  path: '/sources/vizier',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DocsApiOpenapiDotjsonRoute = DocsApiOpenapiDotjsonRouteImport.update({
   id: '/openapi.json',
   path: '/openapi.json',
@@ -60,6 +85,10 @@ export interface FileRoutesByFullPath {
   '/apps/lookup': typeof AppsLookupRoute
   '/apps/system': typeof AppsSystemRoute
   '/docs/api': typeof DocsApiRouteWithChildren
+  '/sources/gaia': typeof SourcesGaiaRoute
+  '/sources/nasa-exoplanet-archive': typeof SourcesNasaExoplanetArchiveRoute
+  '/sources/simbad': typeof SourcesSimbadRoute
+  '/sources/vizier': typeof SourcesVizierRoute
   '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
 }
 export interface FileRoutesByTo {
@@ -69,6 +98,10 @@ export interface FileRoutesByTo {
   '/apps/lookup': typeof AppsLookupRoute
   '/apps/system': typeof AppsSystemRoute
   '/docs/api': typeof DocsApiRouteWithChildren
+  '/sources/gaia': typeof SourcesGaiaRoute
+  '/sources/nasa-exoplanet-archive': typeof SourcesNasaExoplanetArchiveRoute
+  '/sources/simbad': typeof SourcesSimbadRoute
+  '/sources/vizier': typeof SourcesVizierRoute
   '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
 }
 export interface FileRoutesById {
@@ -79,6 +112,10 @@ export interface FileRoutesById {
   '/apps/lookup': typeof AppsLookupRoute
   '/apps/system': typeof AppsSystemRoute
   '/docs/api': typeof DocsApiRouteWithChildren
+  '/sources/gaia': typeof SourcesGaiaRoute
+  '/sources/nasa-exoplanet-archive': typeof SourcesNasaExoplanetArchiveRoute
+  '/sources/simbad': typeof SourcesSimbadRoute
+  '/sources/vizier': typeof SourcesVizierRoute
   '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
 }
 export interface FileRouteTypes {
@@ -90,6 +127,10 @@ export interface FileRouteTypes {
     | '/apps/lookup'
     | '/apps/system'
     | '/docs/api'
+    | '/sources/gaia'
+    | '/sources/nasa-exoplanet-archive'
+    | '/sources/simbad'
+    | '/sources/vizier'
     | '/docs/api/openapi.json'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -99,6 +140,10 @@ export interface FileRouteTypes {
     | '/apps/lookup'
     | '/apps/system'
     | '/docs/api'
+    | '/sources/gaia'
+    | '/sources/nasa-exoplanet-archive'
+    | '/sources/simbad'
+    | '/sources/vizier'
     | '/docs/api/openapi.json'
   id:
     | '__root__'
@@ -108,6 +153,10 @@ export interface FileRouteTypes {
     | '/apps/lookup'
     | '/apps/system'
     | '/docs/api'
+    | '/sources/gaia'
+    | '/sources/nasa-exoplanet-archive'
+    | '/sources/simbad'
+    | '/sources/vizier'
     | '/docs/api/openapi.json'
   fileRoutesById: FileRoutesById
 }
@@ -118,6 +167,10 @@ export interface RootRouteChildren {
   AppsLookupRoute: typeof AppsLookupRoute
   AppsSystemRoute: typeof AppsSystemRoute
   DocsApiRoute: typeof DocsApiRouteWithChildren
+  SourcesGaiaRoute: typeof SourcesGaiaRoute
+  SourcesNasaExoplanetArchiveRoute: typeof SourcesNasaExoplanetArchiveRoute
+  SourcesSimbadRoute: typeof SourcesSimbadRoute
+  SourcesVizierRoute: typeof SourcesVizierRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -164,6 +217,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsApiRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sources/gaia': {
+      id: '/sources/gaia'
+      path: '/sources/gaia'
+      fullPath: '/sources/gaia'
+      preLoaderRoute: typeof SourcesGaiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sources/nasa-exoplanet-archive': {
+      id: '/sources/nasa-exoplanet-archive'
+      path: '/sources/nasa-exoplanet-archive'
+      fullPath: '/sources/nasa-exoplanet-archive'
+      preLoaderRoute: typeof SourcesNasaExoplanetArchiveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sources/simbad': {
+      id: '/sources/simbad'
+      path: '/sources/simbad'
+      fullPath: '/sources/simbad'
+      preLoaderRoute: typeof SourcesSimbadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sources/vizier': {
+      id: '/sources/vizier'
+      path: '/sources/vizier'
+      fullPath: '/sources/vizier'
+      preLoaderRoute: typeof SourcesVizierRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/docs/api/openapi.json': {
       id: '/docs/api/openapi.json'
       path: '/openapi.json'
@@ -192,6 +273,10 @@ const rootRouteChildren: RootRouteChildren = {
   AppsLookupRoute: AppsLookupRoute,
   AppsSystemRoute: AppsSystemRoute,
   DocsApiRoute: DocsApiRouteWithChildren,
+  SourcesGaiaRoute: SourcesGaiaRoute,
+  SourcesNasaExoplanetArchiveRoute: SourcesNasaExoplanetArchiveRoute,
+  SourcesSimbadRoute: SourcesSimbadRoute,
+  SourcesVizierRoute: SourcesVizierRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,0 +1,303 @@
+// Draws a portrait into a canvas with WebGL2. Loaded only in the browser, when a portrait
+// mounts, so none of it reaches the server bundle.
+import { fitCanvas, startRenderLoop } from "#/lib/canvas";
+import type { Portrait, StarSpec } from "./portrait";
+import { displayColor, type SizeClass } from "./spectral";
+import { PULSAR_FRAGMENT, STAR_FRAGMENT, VERTEX } from "./shaders";
+
+/** Stars move slowly, so 30 frames per second looks smooth. */
+const MAX_FPS = 30;
+
+interface Scene {
+  resize: (width: number, height: number) => void;
+  draw: (time: number) => void;
+}
+
+function compile(gl: WebGL2RenderingContext, type: number, source: string) {
+  const shader = gl.createShader(type);
+  if (!shader) throw new Error("Could not create shader");
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    throw new Error(gl.getShaderInfoLog(shader) ?? "Shader failed to compile");
+  }
+  return shader;
+}
+
+/** A program drawing one oversized triangle over the viewport, and its uniform lookup. */
+function fullscreen(gl: WebGL2RenderingContext, fragment: string) {
+  const program = gl.createProgram();
+  gl.attachShader(program, compile(gl, gl.VERTEX_SHADER, VERTEX));
+  gl.attachShader(program, compile(gl, gl.FRAGMENT_SHADER, fragment));
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    throw new Error(gl.getProgramInfoLog(program) ?? "Shader program failed to link");
+  }
+  gl.bindVertexArray(gl.createVertexArray());
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  gl.useProgram(program);
+  const cache = new Map<string, WebGLUniformLocation | null>();
+  const uniform = (name: string) => {
+    if (!cache.has(name)) cache.set(name, gl.getUniformLocation(program, name));
+    return cache.get(name) ?? null;
+  };
+  return { uniform };
+}
+
+/** 0 for the coolest stars drawn, 1 for the hottest, on a log scale. */
+function heat(kelvin: number) {
+  const t = (Math.log10(kelvin) - Math.log10(2400)) / (Math.log10(40000) - Math.log10(2400));
+  return Math.min(Math.max(t, 0), 1);
+}
+
+/** Radius in canvas heights. A supergiant overflows the frame, which is the point. */
+const RADIUS: Record<SizeClass, number> = {
+  white_dwarf: 0.05,
+  brown_dwarf: 0.21,
+  subdwarf: 0.2,
+  dwarf: 0.26,
+  subgiant: 0.31,
+  giant: 0.38,
+  bright_giant: 0.46,
+  supergiant: 0.62,
+  hypergiant: 0.74,
+  wolf_rayet: 0.16,
+};
+/** Granulation cells: fine on a dwarf, a few huge ones on a supergiant; 0 draws cloud bands. */
+const GRANULATION: Record<SizeClass, number> = {
+  white_dwarf: 12,
+  brown_dwarf: 0,
+  subdwarf: 9,
+  dwarf: 8,
+  subgiant: 7,
+  giant: 5,
+  bright_giant: 4,
+  supergiant: 2.6,
+  hypergiant: 2.3,
+  wolf_rayet: 6,
+};
+/** Spin, radians per second: brown dwarfs turn fast, supergiants barely. */
+const SPIN: Record<SizeClass, number> = {
+  white_dwarf: 0.3,
+  brown_dwarf: 0.12,
+  subdwarf: 0.06,
+  dwarf: 0.05,
+  subgiant: 0.04,
+  giant: 0.025,
+  bright_giant: 0.018,
+  supergiant: 0.01,
+  hypergiant: 0.008,
+  wolf_rayet: 0.04,
+};
+
+function radiusOf(star: StarSpec) {
+  // Hotter main-sequence stars are larger.
+  if (star.size === "dwarf") return 0.22 + 0.12 * heat(star.temperature);
+  return RADIUS[star.size];
+}
+
+function glowOf(star: StarSpec) {
+  if (star.size === "white_dwarf") return 1.7;
+  if (star.size === "wolf_rayet") return 2.1;
+  if (star.size === "brown_dwarf") return 0.25;
+  return 0.7 + 0.55 * heat(star.temperature);
+}
+
+function starScene(gl: WebGL2RenderingContext, stars: StarSpec[], seed: number): Scene {
+  const { uniform } = fullscreen(gl, STAR_FRAGMENT);
+  const pair = stars.length === 2;
+  // In a pair, both are smaller, and they orbit their middle on a tilted orbit, passing in
+  // front of each other twice a turn.
+  const radii = stars.map((s) => (pair ? Math.min(radiusOf(s) * 0.75, 0.4) : radiusOf(s)));
+  const separation = pair ? radii[0] + radii[1] + 0.6 : 0;
+  const per = (f: (s: StarSpec, i: number) => number) =>
+    new Float32Array([0, 1].map((i) => (stars[i] ? f(stars[i], i) : 0)));
+
+  gl.uniform1i(uniform("uCount"), stars.length);
+  gl.uniform1fv(uniform("uRadius"), new Float32Array([radii[0], radii[1] ?? 0]));
+  gl.uniform3fv(
+    uniform("uColor"),
+    new Float32Array([0, 1].flatMap((i) => (stars[i] ? displayColor(stars[i].color) : [0, 0, 0]))),
+  );
+  gl.uniform1fv(
+    uniform("uGran"),
+    per((s) => GRANULATION[s.size]),
+  );
+  gl.uniform1fv(
+    uniform("uSpin"),
+    per((s) => SPIN[s.size]),
+  );
+  gl.uniform1fv(uniform("uGlow"), per(glowOf));
+  gl.uniform1fv(
+    uniform("uWind"),
+    per((s) =>
+      s.size === "wolf_rayet" ? 1 : s.size === "supergiant" || s.size === "hypergiant" ? 0.35 : 0,
+    ),
+  );
+  gl.uniform1fv(
+    uniform("uFlares"),
+    per((s) => (s.flares ? 1 : 0)),
+  );
+  gl.uniform1fv(
+    uniform("uSpots"),
+    per((s) => (s.spots ? 1 : 0)),
+  );
+  gl.uniform1fv(
+    uniform("uSeed"),
+    per((_, i) => (seed * (i + 1) * 0.618) % 1),
+  );
+
+  let width = 0;
+  let height = 0;
+  return {
+    resize(w, h) {
+      width = w;
+      height = h;
+      gl.uniform2f(uniform("uRes"), w, h);
+    },
+    draw(time) {
+      if (!width) return;
+      gl.viewport(0, 0, width, height);
+      if (pair) {
+        // Each star's distance from the middle is in proportion to the other's size. They
+        // start near their widest apart, side by side, and meet about 12 seconds in.
+        const angle = (2 * Math.PI * time) / 48 + (seed - 0.5) * 0.8;
+        const share = radii[1] / (radii[0] + radii[1]);
+        const offsets = [-share, 1 - share].map((k) => k * separation);
+        const centers = offsets.flatMap((o) => [o * Math.cos(angle), o * Math.sin(angle) * 0.3]);
+        gl.uniform2fv(uniform("uCenter"), new Float32Array(centers));
+        // The star with the larger depth toward the viewer is in front.
+        gl.uniform1i(
+          uniform("uFront"),
+          offsets[0] * Math.sin(angle) > offsets[1] * Math.sin(angle) ? 0 : 1,
+        );
+      } else {
+        gl.uniform2fv(uniform("uCenter"), new Float32Array([0, 0, 0, 0]));
+        gl.uniform1i(uniform("uFront"), 0);
+      }
+      gl.uniform1f(uniform("uTime"), time % 3600);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    },
+  };
+}
+
+/**
+ * A neutron star turning about an axis tipped toward the viewer, with its magnetic axis
+ * inclined from the spin axis by about as much, so a pulsar's beam sweeps across the
+ * viewer once a turn. Real pulsars turn up to hundreds of times a second; this one is
+ * slowed to a turn every two seconds.
+ */
+function pulsarScene(gl: WebGL2RenderingContext, pulsar: boolean, seed: number): Scene {
+  const { uniform } = fullscreen(gl, PULSAR_FRAGMENT);
+  gl.uniform1f(uniform("uPulsar"), pulsar ? 1 : 0);
+  gl.uniform1f(uniform("uSeed"), seed);
+  const spinAxis = normalize([0.22, 0.78, 0.58]);
+  const u = normalize(cross(spinAxis, [0, 0, 1]));
+  const v = cross(spinAxis, u);
+  const tilt = Math.acos(spinAxis[2]);
+  let width = 0;
+  let height = 0;
+  return {
+    resize(w, h) {
+      width = w;
+      height = h;
+      gl.uniform2f(uniform("uRes"), w, h);
+    },
+    draw(time) {
+      if (!width) return;
+      gl.viewport(0, 0, width, height);
+      const turn = time * (pulsar ? Math.PI : 0.4);
+      const m = [0, 1, 2].map(
+        (k) =>
+          Math.cos(tilt) * spinAxis[k] +
+          Math.sin(tilt) * (Math.cos(turn) * u[k] + Math.sin(turn) * v[k]),
+      );
+      gl.uniform3f(uniform("uMag"), m[0], m[1], m[2]);
+      gl.uniform1f(uniform("uTime"), time % 3600);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    },
+  };
+}
+
+/** The landing page's black hole, centered in the frame. */
+async function blackHoleScene(gl: WebGL2RenderingContext): Promise<Scene> {
+  const { createBlackHoleRenderer } = await import("#/components/home/blackHoleRenderer");
+  const renderer = createBlackHoleRenderer(gl);
+  return {
+    resize(w, h) {
+      // The hole's shadow takes a fifth of the frame's height, as on the landing page.
+      renderer.trace(w, h, { centerX: 0, centerY: 0, shadowRadius: 1 / 4.9 });
+    },
+    draw(time) {
+      renderer.draw(time);
+    },
+  };
+}
+
+type Vec3 = [number, number, number];
+function normalize(a: number[]): Vec3 {
+  const l = Math.hypot(a[0], a[1], a[2]);
+  return [a[0] / l, a[1] / l, a[2] / l];
+}
+function cross(a: number[], b: number[]): Vec3 {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}
+
+/**
+ * Starts drawing `portrait` into `canvas`, sized to the canvas and paused while it's off
+ * screen. Returns a function that stops it, or null when the device can't draw it
+ * (no WebGL2, or only a software renderer), in which case the canvas stays blank.
+ */
+export async function startPortrait(
+  canvas: HTMLCanvasElement,
+  portrait: Portrait,
+  seed: number,
+): Promise<(() => void) | null> {
+  const gl = canvas.getContext("webgl2", {
+    alpha: false,
+    antialias: false,
+    depth: false,
+    failIfMajorPerformanceCaveat: true,
+  });
+  if (!gl || gl.isContextLost()) return null;
+
+  let scene: Scene;
+  try {
+    scene =
+      portrait.kind === "black_hole"
+        ? await blackHoleScene(gl)
+        : portrait.kind === "neutron_star"
+          ? pulsarScene(gl, portrait.pulsar, seed)
+          : starScene(gl, portrait.stars, seed);
+  } catch (error) {
+    console.error("Object portrait disabled:", error);
+    return null;
+  }
+
+  // The black hole is soft glow and renders at a lower scale, as on the landing page;
+  // star surfaces keep more detail.
+  const scale = portrait.kind === "black_hole" ? 0.7 : 1.25;
+  const measure = () => {
+    fitCanvas(canvas, scale);
+    scene.resize(canvas.width, canvas.height);
+  };
+  measure();
+  const loop = startRenderLoop(canvas, (time) => scene.draw(time), {
+    maxFps: MAX_FPS,
+    // Reduced motion draws one still frame; this one has the stars settled and no flare.
+    startTime: 2,
+    restTime: 4,
+  });
+  const resize = new ResizeObserver(() => {
+    measure();
+    loop.redraw();
+  });
+  resize.observe(canvas);
+  return () => {
+    loop.stop();
+    resize.disconnect();
+  };
+}

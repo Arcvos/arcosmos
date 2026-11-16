@@ -1,0 +1,145 @@
+import { createFileRoute } from "@tanstack/react-router";
+import {
+  Code,
+  Credit,
+  Endpoints,
+  List,
+  Section,
+  SourcePage,
+  type Endpoint,
+  type Fact,
+} from "#/components/sources/SourcePage";
+
+export const Route = createFileRoute("/sources/simbad")({
+  head: () => ({
+    meta: [
+      { title: "SIMBAD | Data sources | Arcosmos" },
+      {
+        name: "description",
+        content:
+          "How Arcosmos uses SIMBAD, the CDS reference database for objects beyond the solar system: its objects, identifiers, types and hierarchy, hosted in full and kept in sync.",
+      },
+    ],
+  }),
+  component: SimbadPage,
+});
+
+const FACTS: Fact[] = [
+  { label: "Operated by", value: "CDS, the Strasbourg Astronomical Data Center" },
+  { label: "Covers", value: "About 22 million objects and 70 million identifiers" },
+  { label: "In Arcosmos", value: "Hosted in full: objects, identifiers, types and hierarchy" },
+  { label: "License", value: "Open Database License (ODbL 1.0)" },
+];
+
+const ENDPOINTS: Endpoint[] = [
+  {
+    path: "/objects/{identifier}",
+    does: "Resolves any SIMBAD identifier to one object, with SIMBAD's basic data among its measurements.",
+  },
+  { method: "POST", path: "/objects/resolve", does: "Resolves up to 100 names in one call." },
+  {
+    path: "/objects/{identifier}/classifications",
+    does: "Every type SIMBAD assigns the object, with where each came from.",
+  },
+  {
+    path: "/types",
+    does: "SIMBAD's object types, and how each maps to Arcosmos's canonical types.",
+  },
+  {
+    path: "/objects/{identifier}/members",
+    does: "The objects SIMBAD files under this one, such as a cluster's stars, with membership and reference.",
+  },
+  {
+    path: "/objects/{identifier}/parents",
+    does: "The objects this one belongs to, such as a planet's star or a star's cluster.",
+  },
+  {
+    path: "/sky/cone",
+    does: "Objects within an angle of a point, nearest first, on SIMBAD's positions.",
+  },
+  {
+    path: "/objects/{identifier}/system",
+    does: "A star's whole system, with its stars grouped by SIMBAD's hierarchy.",
+  },
+];
+
+function SimbadPage() {
+  return (
+    <SourcePage
+      name="SIMBAD"
+      summary="SIMBAD is the reference database of names for objects beyond the solar system. Arcosmos hosts its objects, identifiers, types and hierarchy, and uses them to turn any name into one object."
+      homepage={{ href: "https://simbad.cds.unistra.fr/simbad/", label: "SIMBAD at CDS" }}
+      facts={FACTS}
+    >
+      <Section id="what" title="What it is">
+        <p>
+          SIMBAD, the Set of Identifications, Measurements and Bibliography for Astronomical Data,
+          is maintained by astronomers at CDS who read the literature and cross-identify objects
+          across it. One SIMBAD record gathers every name an object goes by: Proxima Centauri is
+          also alf Cen C, V645 Cen, GJ 551 and HIP 70890.
+        </p>
+        <p>
+          Each object also carries basic data, each value with its error and the paper it came from:
+          an ICRS position, proper motion, parallax, radial velocity, spectral type, and its object
+          type, such as a star, a brown dwarf or a galaxy. Objects are linked into a hierarchy, so a
+          planet points to its star and a star to its cluster.
+        </p>
+      </Section>
+
+      <Section id="usage" title="How Arcosmos uses it">
+        <p>
+          SIMBAD offers no bulk download, so Arcosmos harvests its TAP service: once in full, then
+          only what has changed. Each update fetches the objects SIMBAD has modified since the last
+          one, and compares object counts range by range to catch objects deleted or merged
+          upstream. A release is named for the date of SIMBAD's newest change, such as{" "}
+          <Code>2026-10-14</Code>.
+        </p>
+        <p>
+          Arcosmos hosts five of SIMBAD's tables, with column names, units, errors and quality codes
+          as published:
+        </p>
+        <List>
+          <li>Basic data, one row per object.</li>
+          <li>Identifiers, every name of every object.</li>
+          <li>Object types, every type SIMBAD assigns an object, and where each came from.</li>
+          <li>Hierarchy, the parent and child objects of each object.</li>
+          <li>SIMBAD's vocabulary of object types and how they nest.</li>
+        </List>
+        <p>
+          SIMBAD's identifiers drive name resolution. Names are matched on a normalized form, so
+          case, spacing, Greek letters and constellation names don't matter:{" "}
+          <Code>alpha Centauri</Code>, <Code>α Cen</Code> and <Code>alf Cen</Code> find the same
+          star. Arcosmos object IDs are permanent. When SIMBAD merges two objects, the old ID keeps
+          working and resolves to the one that remains.
+        </p>
+        <p>
+          SIMBAD's positions are also the basis of cone search, indexed with SIMBAD's own HEALPix
+          pixel numbers. Positions are as published, at epoch J2000, with no proper motion applied.
+        </p>
+        <p>
+          SIMBAD's measurement tables and bibliography aren't hosted. They're planned as on-demand
+          fetches, as are names added to SIMBAD since the last update.
+        </p>
+      </Section>
+
+      <Section id="api" title="In the API">
+        <Endpoints items={ENDPOINTS} />
+      </Section>
+
+      <Section id="credit" title="Credit">
+        <p>
+          SIMBAD is published under the Open Database License (ODbL 1.0), which allows reuse with
+          attribution. CDS asks that work using it include this acknowledgement:
+        </p>
+        <Credit>
+          This research has made use of the SIMBAD database, operated at CDS, Strasbourg, France
+          (Wenger et al. 2000, A&amp;AS 143, 9).
+        </Credit>
+        <p>
+          Every API response that draws on SIMBAD names it in <Code>metadata.catalogs</Code>, with
+          its release, license and citation.
+        </p>
+      </Section>
+    </SourcePage>
+  );
+}

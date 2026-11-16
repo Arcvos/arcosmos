@@ -1,0 +1,261 @@
+// What an object's portrait shows, read from its published data: its spectral type, its
+// SIMBAD types and, for a single star, a published temperature. The portrait is an
+// illustration; `basis` lists what it was drawn from, so the page can say so.
+import type { Measurement } from "api/rpc";
+import type { Classification } from "#/components/apps/lookup/types";
+import {
+  blackbodyColor,
+  parseSpectralType,
+  typicalTemperature,
+  type SizeClass,
+  type SpectralComponent,
+} from "./spectral";
+
+/** One star to draw. */
+export interface StarSpec {
+  /** Kelvin, for its color only. */
+  temperature: number;
+  size: SizeClass;
+  flares: boolean;
+  spots: boolean;
+  /** Linear sRGB, brightest channel 1. */
+  color: [number, number, number];
+}
+
+/** A value a portrait was drawn from, and the catalog that publishes it. */
+export interface Basis {
+  label: string;
+  value: string;
+  catalog: string;
+}
+
+export type Portrait =
+  | { kind: "stars"; stars: StarSpec[]; title: string; basis: Basis[] }
+  | { kind: "neutron_star"; pulsar: boolean; title: string; basis: Basis[] }
+  | { kind: "black_hole"; candidate: boolean; title: string; basis: Basis[] };
+
+/** SIMBAD types that settle a star's size when its spectral type doesn't, in order. */
+const SIZE_BY_TYPE: [string, SizeClass][] = [
+  ["WD*", "white_dwarf"],
+  ["BD*", "brown_dwarf"],
+  ["WR*", "wolf_rayet"],
+  ["sg*", "supergiant"],
+  ["RG*", "giant"],
+  ["AB*", "giant"],
+  ["HB*", "giant"],
+  ["C*", "giant"],
+  ["S*", "giant"],
+  ["MS*", "dwarf"],
+  ["LM*", "dwarf"],
+];
+
+/** A representative temperature for a type when there's no spectral type: s*r is a red supergiant. */
+const TEMPERATURE_BY_TYPE: [string, number][] = [
+  ["WD*", 12000],
+  ["BD*", 1500],
+  ["WR*", 70000],
+  ["s*r", 3600],
+  ["s*y", 6000],
+  ["s*b", 15000],
+  ["RG*", 4500],
+  ["C*", 3000],
+  ["LM*", 3300],
+];
+
+const STELLAR = new Set(["star", "brown_dwarf", "multiple_star"]);
+
+/** Classes whose letter is read with a leading vowel sound: an M dwarf, an F giant. */
+const AN_LETTERS = new Set(["A", "E", "F", "H", "I", "L", "M", "N", "O", "R", "S", "X"]);
+
+/** The color supergiants of each class are known by. */
+const HUE: Record<string, string> = {
+  O: "blue",
+  B: "blue",
+  A: "blue-white",
+  F: "yellow",
+  G: "yellow",
+  K: "red",
+  M: "red",
+};
+
+/**
+ * How one star reads in the title, in the names astronomers use: "red dwarf", "blue
+ * supergiant", "A-type main-sequence star". With no luminosity class, only the class.
+ */
+function describe(c: SpectralComponent | null, size: SizeClass | null) {
+  if (size === "white_dwarf") return "white dwarf";
+  if (size === "wolf_rayet") return "Wolf-Rayet star";
+  const letter = c?.letter;
+  if (size === "brown_dwarf") {
+    return letter && "LTY".includes(letter) ? `${letter}-type brown dwarf` : "brown dwarf";
+  }
+  if (letter === "C") return "carbon star";
+  if (!letter) return size ? size.replace("_", " ") : "star";
+  switch (size) {
+    case null:
+      return `${letter}-type star`;
+    case "dwarf":
+      return letter === "M"
+        ? "red dwarf"
+        : letter === "K"
+          ? "orange dwarf"
+          : letter === "G"
+            ? "yellow dwarf"
+            : `${letter}-type main-sequence star`;
+    case "giant":
+      return letter === "K" || letter === "M" ? "red giant" : `${letter}-type giant`;
+    case "supergiant":
+    case "hypergiant":
+      return HUE[letter] ? `${HUE[letter]} ${size}` : `${letter}-type ${size}`;
+    case "subdwarf":
+      return letter === "O" || letter === "B" ? "hot subdwarf" : `${letter}-type subdwarf`;
+    default:
+      return `${letter}-type ${size.replace("_", " ")}`;
+  }
+}
+
+function withArticle(text: string) {
+  const an = /^[A-Z][- ]/.test(text) ? AN_LETTERS.has(text[0]) : /^[aeiou]/i.test(text);
+  return `${an ? "an" : "a"} ${text}`;
+}
+
+/**
+ * The portrait for an object, or null when there is none yet (planets, galaxies, clusters
+ * and anything else not stellar). `catalogName` names a catalog id for the caption.
+ */
+export function portraitOf(
+  objectType: string | null,
+  measurements: Measurement[],
+  classifications: Classification[],
+  catalogName: (id: string) => string,
+): Portrait | null {
+  // The canonical type decides what can have a portrait. SIMBAD's own types can't: planets
+  // sit under `*` in its hierarchy, and some galaxies (M31) carry a stray `*` too.
+  if (objectType !== null && objectType !== "black_hole" && !STELLAR.has(objectType)) return null;
+
+  // Every SIMBAD type the object has, with the types above it, so `Psr` also counts as
+  // `N*`. Candidate types (`BH?`) count separately, under the type they're a candidate for.
+  const confirmed = new Map<string, Classification>();
+  const candidates = new Map<string, Classification>();
+  for (const c of classifications) {
+    const definition = c.definition;
+    if (definition?.candidate) {
+      if (definition.candidate_for) candidates.set(definition.candidate_for, c);
+      continue;
+    }
+    for (const t of definition?.path ?? [c.otype]) if (!confirmed.has(t)) confirmed.set(t, c);
+  }
+  const typeBasis = (c: Classification): Basis => ({
+    label: "SIMBAD type",
+    value: c.definition ? `${c.otype}, ${c.definition.description.toLowerCase()}` : c.otype,
+    catalog: catalogName(c.source.catalog),
+  });
+
+  const hole = confirmed.get("BH") ?? candidates.get("BH");
+  if (hole || objectType === "black_hole") {
+    const candidate = !confirmed.has("BH") && objectType !== "black_hole";
+    return {
+      kind: "black_hole",
+      candidate,
+      title: candidate ? "A black hole candidate" : "A black hole",
+      basis: hole ? [typeBasis(hole)] : [],
+    };
+  }
+  const neutron = confirmed.get("N*");
+  if (neutron) {
+    const pulsar = confirmed.get("Psr");
+    return {
+      kind: "neutron_star",
+      pulsar: !!pulsar,
+      title: pulsar ? "A pulsar" : "A neutron star",
+      basis: [typeBasis(pulsar ?? neutron)],
+    };
+  }
+  // An unclassified object gets a black hole or neutron star above, but not a star.
+  if (objectType === null) return null;
+
+  // SIMBAD's spectral type first: most stars have one, and it keeps its flags (the e in M5.5Ve).
+  const spectral = measurements
+    .filter((m) => m.quantity === "spectral_type" && typeof m.value === "string")
+    .sort(
+      (a, b) => Number(b.source.catalog === "simbad") - Number(a.source.catalog === "simbad"),
+    )[0];
+  const components = spectral ? parseSpectralType(String(spectral.value)) : [];
+
+  const first = <T>(list: [string, T][]) => list.find(([t]) => confirmed.has(t));
+  const sizeType = first(SIZE_BY_TYPE);
+  const temperatureType = first(TEMPERATURE_BY_TYPE);
+  const flaring = confirmed.get("Er*") ?? confirmed.get("Fl*");
+  const spotted = confirmed.get("BY*") ?? confirmed.get("RS*") ?? confirmed.get("Ro*");
+  // A published temperature sets a single star's color; a pair's belongs to neither star.
+  const published =
+    components.length <= 1
+      ? measurements.find(
+          (m) => m.quantity === "effective_temperature" && typeof m.value === "number",
+        )
+      : undefined;
+
+  const stars = (components.length > 0 ? components : [null]).map((c, i) => {
+    const temperature =
+      i === 0 && published
+        ? Number(published.value)
+        : c
+          ? typicalTemperature(c)
+          : (temperatureType?.[1] ?? null);
+    const size =
+      c?.size ??
+      (i === 0 ? sizeType?.[1] : undefined) ??
+      (objectType === "brown_dwarf" ? "brown_dwarf" : null);
+    const coolDwarf = (size ?? "dwarf") === "dwarf" && (c?.letter === "M" || c?.letter === "K");
+    const spec: StarSpec = {
+      temperature: temperature ?? 5800,
+      // A star with no luminosity class is drawn as a dwarf, as most stars are.
+      size: size ?? "dwarf",
+      flares: i === 0 && (!!flaring || (!!c?.emission && coolDwarf)),
+      spots: i === 0 && !!spotted,
+      // With nothing to set its temperature, the star is drawn white.
+      color: temperature === null ? [1, 1, 1] : blackbodyColor(temperature),
+    };
+    return { spec, word: describe(c, size) };
+  });
+
+  const basis: Basis[] = [];
+  if (spectral && components.length > 0) {
+    basis.push({
+      label: "spectral type",
+      value: String(spectral.value),
+      catalog: catalogName(spectral.source.catalog),
+    });
+  }
+  if (published) {
+    basis.push({
+      label: "effective temperature",
+      value: `${published.value} K`,
+      catalog: catalogName(published.source.catalog),
+    });
+  }
+  const types = [
+    components.length === 0 && temperatureType ? confirmed.get(temperatureType[0]) : undefined,
+    components.length === 0 && sizeType ? confirmed.get(sizeType[0]) : undefined,
+    flaring,
+    spotted,
+  ];
+  for (const c of types) {
+    if (c && !basis.some((b) => b.value.startsWith(`${c.otype},`))) basis.push(typeBasis(c));
+  }
+
+  const [lead, second] = stars;
+  const leadText = lead.spec.flares
+    ? `${lead.word} with flares`
+    : lead.spec.spots
+      ? `${lead.word} with starspots`
+      : lead.word;
+  const title = second
+    ? `A pair: ${withArticle(leadText)} and ${withArticle(second.word)}`
+    : capitalize(withArticle(leadText));
+  return { kind: "stars", stars: stars.map((s) => s.spec), title, basis };
+}
+
+function capitalize(text: string) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
