@@ -1,0 +1,254 @@
+// Display helpers for the object lookup app. Values are printed exactly as the API returns
+// them, never rounded: a reader comparing two catalogs' parallaxes needs every digit each
+// one published. Units are only typeset. The one conversion is sexagesimal coordinates,
+// shown beside the decimal degrees they come from.
+import type { CatalogInfo, Measurement, Uncertainty } from "api/rpc";
+
+/** A published value, in full. */
+export function formatValue(value: number | string) {
+  return String(value);
+}
+
+/** Units as the API writes them, typeset. Units not listed print as written. */
+const UNITS: Record<string, string> = {
+  deg: "°",
+  arcmin: "′",
+  d: "days",
+  R_earth: "R⊕",
+  M_earth: "M⊕",
+  R_sun: "R☉",
+  M_sun: "M☉",
+  S_earth: "S⊕",
+  "log10(L_sun)": "log₁₀ L☉",
+  "log10(cm/s^2)": "log₁₀ cm s⁻²",
+};
+
+/** Units written against the number, with no space: 66′, 90°. */
+const ATTACHED = new Set(["deg", "arcmin"]);
+
+export function formatUnit(unit: string | null) {
+  if (unit === null) return null;
+  return { text: UNITS[unit] ?? unit, attached: ATTACHED.has(unit) };
+}
+
+/** A measurement's value with its limit sign and unit: "< 0.0063", "768.0665 mas". */
+export function formatMeasurement(m: Pick<Measurement, "value" | "unit" | "limit">) {
+  const sign = m.limit === "upper" ? "< " : m.limit === "lower" ? "> " : "";
+  const unit = formatUnit(m.unit);
+  const value = `${sign}${formatValue(m.value)}`;
+  if (!unit) return value;
+  return unit.attached ? `${value}${unit.text}` : `${value} ${unit.text}`;
+}
+
+/** An uncertainty in the form its catalog publishes it, or null when none is given. */
+export function formatUncertainty(u: Uncertainty | null) {
+  if (u === null) return null;
+  switch (u.kind) {
+    case "symmetric":
+      return `± ${u.value}`;
+    case "asymmetric":
+      // Published as an upper error (>= 0) and a lower error (<= 0).
+      if (u.plus !== null && u.minus !== null && u.plus === -u.minus) return `± ${u.plus}`;
+      return `+${u.plus ?? "?"} / ${u.minus ?? "?"}`;
+    case "error_ellipse": {
+      const angle = u.angle_deg === null ? "" : `, PA ${u.angle_deg}°`;
+      return `ellipse ${u.major ?? "?"} × ${u.minor ?? "?"} ${u.unit}${angle}`;
+    }
+    case "percentiles":
+      return `${u.p16 ?? "?"} to ${u.p84 ?? "?"} (16th–84th percentile)`;
+  }
+}
+
+// --- Quantities -----------------------------------------------------------------------
+
+export const QUANTITY_GROUPS = [
+  "Astrometry",
+  "Physical properties",
+  "Orbit",
+  "Photometry",
+  "Apparent size",
+  "Classification",
+  "Discovery",
+  "Other",
+] as const;
+
+export type QuantityGroup = (typeof QUANTITY_GROUPS)[number];
+
+interface QuantityInfo {
+  label: string;
+  group: QuantityGroup;
+  /** What the quantity means, where its name doesn't say. */
+  hint?: string;
+}
+
+/** Every quantity the API names, in the order the app lists them within their group. */
+const QUANTITIES: Record<string, QuantityInfo> = {
+  parallax: { label: "Parallax", group: "Astrometry" },
+  distance: { label: "Distance", group: "Astrometry" },
+  proper_motion_ra: {
+    label: "Proper motion in RA",
+    group: "Astrometry",
+    hint: "μα* = μα cos δ, as every catalog here publishes it.",
+  },
+  proper_motion_dec: { label: "Proper motion in Dec", group: "Astrometry" },
+  radial_velocity: { label: "Radial velocity", group: "Astrometry" },
+  redshift: { label: "Redshift", group: "Astrometry" },
+  ruwe: {
+    label: "RUWE",
+    group: "Astrometry",
+    hint: "Gaia's renormalised unit weight error. Near 1 for a good single-star fit; above about 1.4 suggests a binary or a poor fit.",
+  },
+  effective_temperature: { label: "Effective temperature", group: "Physical properties" },
+  radius: { label: "Radius", group: "Physical properties" },
+  mass: { label: "Mass", group: "Physical properties" },
+  minimum_mass: {
+    label: "Minimum mass",
+    group: "Physical properties",
+    hint: "M sin i: the mass a radial-velocity orbit implies, for an orbit seen edge-on.",
+  },
+  metallicity: { label: "Metallicity", group: "Physical properties" },
+  log_luminosity: { label: "Luminosity", group: "Physical properties" },
+  log_surface_gravity: { label: "Surface gravity", group: "Physical properties" },
+  age: { label: "Age", group: "Physical properties" },
+  orbital_period: { label: "Orbital period", group: "Orbit" },
+  semi_major_axis: { label: "Semi-major axis", group: "Orbit" },
+  eccentricity: { label: "Eccentricity", group: "Orbit" },
+  inclination: { label: "Inclination", group: "Orbit" },
+  insolation_flux: {
+    label: "Insolation",
+    group: "Orbit",
+    hint: "Flux received, relative to Earth's.",
+  },
+  equilibrium_temperature: { label: "Equilibrium temperature", group: "Orbit" },
+  angular_size_major_axis: { label: "Major axis", group: "Apparent size" },
+  angular_size_minor_axis: { label: "Minor axis", group: "Apparent size" },
+  angular_size_position_angle: {
+    label: "Position angle",
+    group: "Apparent size",
+    hint: "Of the major axis, east of north.",
+  },
+  spectral_type: { label: "Spectral type", group: "Classification" },
+  morphological_type: { label: "Morphological type", group: "Classification" },
+  object_type: {
+    label: "SIMBAD main type",
+    group: "Classification",
+    hint: "SIMBAD's code. The Classifications tab defines it.",
+  },
+  discovery_method: { label: "Method", group: "Discovery" },
+  discovery_year: { label: "Year", group: "Discovery" },
+  discovery_facility: { label: "Facility", group: "Discovery" },
+};
+
+const QUANTITY_ORDER = Object.keys(QUANTITIES);
+
+const PHOTOMETRIC_SYSTEMS: Record<string, string> = { gaia: "Gaia", "2mass": "2MASS" };
+
+/** A quantity's label, group and hint. magnitude_<system>_<band> reads as "Gaia G". */
+export function quantityInfo(quantity: string): QuantityInfo {
+  const known = QUANTITIES[quantity];
+  if (known) return known;
+  const magnitude = /^magnitude_([a-z0-9]+)_([a-z0-9]+)$/.exec(quantity);
+  if (magnitude) {
+    const [, system, band] = magnitude;
+    const bandLabel = band === "ks" ? "Ks" : band.toUpperCase();
+    return {
+      label: `${PHOTOMETRIC_SYSTEMS[system] ?? system.toUpperCase()} ${bandLabel}`,
+      group: "Photometry",
+    };
+  }
+  return { label: sentenceCase(quantity.replaceAll("_", " ")), group: "Other" };
+}
+
+/** Where a quantity sorts within its group: listed quantities in list order, then by name. */
+export function quantityRank(quantity: string) {
+  const index = QUANTITY_ORDER.indexOf(quantity);
+  return index === -1 ? QUANTITY_ORDER.length : index;
+}
+
+// --- Catalogs, identifiers and matching -----------------------------------------------
+
+/**
+ * A catalog's short name: the abbreviation its full name ends with, as in "Fifth Catalogue
+ * of Nearby Stars (CNS5)", else the name, else the id.
+ */
+export function catalogShortName(id: string, catalogs: CatalogInfo[]) {
+  const name = catalogs.find((c) => c.id === id)?.name;
+  if (!name) return id;
+  return /\(([^()]+)\)\s*$/.exec(name)?.[1] ?? name;
+}
+
+const NAMESPACES: Record<string, string> = {
+  name: "Names",
+  bayer_flamsteed: "Bayer / Flamsteed",
+  variable_star: "Variable star",
+  gaia_dr1: "Gaia DR1",
+  gaia_dr2: "Gaia DR2",
+  gaia_dr3: "Gaia DR3",
+  hip: "Hipparcos",
+};
+
+export function namespaceLabel(namespace: string) {
+  return NAMESPACES[namespace] ?? namespace.toUpperCase();
+}
+
+const METHODS: Record<string, string> = {
+  catalog_record: "Catalog record",
+  simbad_identifier: "SIMBAD identifier",
+  shared_gaia_dr2: "Shared Gaia DR2 source",
+  shared_gaia_dr3: "Shared Gaia DR3 source",
+};
+
+/** How a record, identifier or relation was linked to the object. */
+export function methodLabel(method: string) {
+  return METHODS[method] ?? sentenceCase(method.replaceAll("_", " "));
+}
+
+/** How a query relates to the object's own names (Resolution and Candidate `match`). */
+export function nameMatchLabel(match: "alias" | "name_variant" | "name") {
+  switch (match) {
+    case "name":
+      return "one of its names";
+    case "name_variant":
+      return "a spelling of one of its names";
+    case "alias":
+      return "one of its identifiers";
+  }
+}
+
+/** A confidence from 0 to 1, as a percentage. */
+export function formatConfidence(confidence: number) {
+  return `${Math.round(confidence * 1000) / 10}%`;
+}
+
+/** A canonical object type as words: "star_cluster" reads "star cluster". */
+export function objectTypeLabel(type: string | null) {
+  return type === null ? "Unclassified" : type.replaceAll("_", " ");
+}
+
+function sentenceCase(text: string) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+// --- Coordinates ----------------------------------------------------------------------
+
+/** Right ascension in degrees as hours, minutes and seconds, to 0.01 s. */
+export function formatRa(deg: number) {
+  const hundredths = Math.round((((deg % 360) + 360) % 360) * 240 * 100);
+  const h = Math.floor(hundredths / 360_000) % 24;
+  const m = Math.floor(hundredths / 6_000) % 60;
+  const s = (hundredths % 6_000) / 100;
+  return `${pad(h)}h ${pad(m)}m ${s.toFixed(2).padStart(5, "0")}s`;
+}
+
+/** Declination in degrees as degrees, arcminutes and arcseconds, to 0.1″. */
+export function formatDec(deg: number) {
+  const tenths = Math.round(Math.abs(deg) * 36_000);
+  const d = Math.floor(tenths / 36_000);
+  const m = Math.floor(tenths / 600) % 60;
+  const s = (tenths % 600) / 10;
+  return `${deg < 0 ? "-" : "+"}${pad(d)}° ${pad(m)}′ ${s.toFixed(1).padStart(4, "0")}″`;
+}
+
+function pad(n: number) {
+  return String(n).padStart(2, "0");
+}

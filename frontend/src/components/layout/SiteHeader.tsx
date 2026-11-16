@@ -8,8 +8,11 @@ import {
   DatabaseIcon,
   EarthIcon,
   FlaskConicalIcon,
+  ListChecksIcon,
   MenuIcon,
   OrbitIcon,
+  SearchIcon,
+  SunIcon,
   type LucideIcon,
 } from "lucide-react";
 import { Wordmark } from "#/components/brand/Wordmark";
@@ -42,14 +45,17 @@ import {
   SheetTrigger,
 } from "#/components/ui/sheet";
 
-// Placeholder destinations until these pages exist.
+/** A page that exists goes through the router (`to`); a placeholder is a plain `href`. */
+type Destination = { to: LinkProps["to"] } | { href: string };
+
 type NavEntry = {
   title: string;
-  href: string;
   description: string;
   icon?: LucideIcon;
   badge?: string;
-};
+} & Destination;
+
+// Placeholder destinations (href "#") until these pages exist.
 
 const PRODUCT: NavEntry[] = [
   {
@@ -109,8 +115,45 @@ const SOURCES: NavEntry[] = [
   },
 ];
 
-/** A page that exists goes through the router (`to`); a placeholder is a plain `href`. */
-type HeaderLink = { title: string } & ({ to: LinkProps["to"] } | { href: string });
+// Demo apps built on the public API. Each is a client of /api/v1, like any developer's.
+const APPS: NavEntry[] = [
+  {
+    title: "Object lookup",
+    to: "/apps/lookup",
+    description: "Resolve any name or designation and compare what every catalog says.",
+    icon: SearchIcon,
+  },
+  {
+    title: "Stellar neighborhood",
+    href: "#",
+    description: "The stars around any nearby star, mapped in 3D.",
+    icon: OrbitIcon,
+    badge: "Soon",
+  },
+  {
+    title: "System viewer",
+    href: "#",
+    description: "A star's companions and planets, with every published solution.",
+    icon: SunIcon,
+    badge: "Soon",
+  },
+  {
+    title: "Exoplanet explorer",
+    href: "#",
+    description: "Filter and plot confirmed planets by size, orbit and temperature.",
+    icon: EarthIcon,
+    badge: "Soon",
+  },
+  {
+    title: "Batch resolver",
+    href: "#",
+    description: "Paste a list of names and get canonical objects and positions back.",
+    icon: ListChecksIcon,
+    badge: "Soon",
+  },
+];
+
+type HeaderLink = { title: string } & Destination;
 
 const LINKS: HeaderLink[] = [
   { title: "Docs", href: "#" },
@@ -171,6 +214,33 @@ export function SiteHeader() {
                       </span>
                       <ArrowUpRightIcon />
                     </a>
+                  </NavigationMenuLink>
+                </div>
+              </NavigationMenuContent>
+            </NavigationMenuItem>
+
+            <NavigationMenuItem>
+              <NavigationMenuTrigger className="bg-transparent text-foreground/80 hover:text-foreground data-open:text-foreground">
+                Apps
+              </NavigationMenuTrigger>
+              <NavigationMenuContent>
+                <div className="w-140">
+                  <ul className="grid grid-cols-2 gap-1">
+                    {APPS.map((entry) => (
+                      <li key={entry.title}>
+                        <MenuEntry entry={entry} />
+                      </li>
+                    ))}
+                  </ul>
+                  <Separator className="my-1" />
+                  <NavigationMenuLink asChild>
+                    <Link to="/docs/api" className="justify-between px-3 text-muted-foreground">
+                      <span>
+                        <span className="text-foreground">Built on the public API.</span> Every app
+                        shows the calls it makes.
+                      </span>
+                      <ArrowRightIcon />
+                    </Link>
                   </NavigationMenuLink>
                 </div>
               </NavigationMenuContent>
@@ -251,7 +321,7 @@ function MenuEntry({ entry }: { entry: NavEntry }) {
   const Icon = entry.icon;
   return (
     <NavigationMenuLink asChild>
-      <a href={entry.href} className="items-start gap-3 p-2.5">
+      <NavAnchor dest={entry} className="items-start gap-3 p-2.5">
         {Icon && (
           <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-secondary/60 text-nebula-soft">
             <Icon />
@@ -270,27 +340,32 @@ function MenuEntry({ entry }: { entry: NavEntry }) {
             {entry.description}
           </span>
         </span>
-      </a>
+      </NavAnchor>
     </NavigationMenuLink>
   );
 }
 
 /**
- * One of LINKS as an anchor. Props from an `asChild` parent (class names, handlers, the ref)
- * pass through to the element.
+ * An anchor to a destination: a router link for a page that exists, a plain href for a
+ * placeholder. Props from an `asChild` parent (class names, handlers, the ref) pass through
+ * to the element.
  */
+function NavAnchor({
+  dest,
+  ...props
+}: { dest: Destination } & Omit<React.ComponentProps<"a">, "href">) {
+  return "to" in dest ? <Link to={dest.to} {...props} /> : <a href={dest.href} {...props} />;
+}
+
+/** One of LINKS as an anchor, titled. */
 function HeaderAnchor({
   link,
   ...props
 }: { link: HeaderLink } & Omit<React.ComponentProps<"a">, "href" | "children">) {
-  return "to" in link ? (
-    <Link to={link.to} {...props}>
+  return (
+    <NavAnchor dest={link} {...props}>
       {link.title}
-    </Link>
-  ) : (
-    <a href={link.href} {...props}>
-      {link.title}
-    </a>
+    </NavAnchor>
   );
 }
 
@@ -313,6 +388,7 @@ function MobileNav() {
           <Accordion type="multiple" defaultValue={["product"]}>
             <MobileGroup value="product" title="Product" entries={PRODUCT} />
             <MobileGroup value="sources" title="Data sources" entries={SOURCES} />
+            <MobileGroup value="apps" title="Apps" entries={APPS} />
           </Accordion>
           <ul className="flex flex-col border-t border-border/60 py-2">
             {LINKS.map((link) => (
@@ -361,8 +437,8 @@ function MobileGroup({
           {entries.map((entry) => (
             <li key={entry.title}>
               <SheetClose asChild>
-                <a
-                  href={entry.href}
+                <NavAnchor
+                  dest={entry}
                   className="flex flex-col gap-0.5 rounded-md px-3 py-2 hover:bg-muted"
                 >
                   <span className="flex items-center gap-2 font-medium text-foreground">
@@ -379,7 +455,7 @@ function MobileGroup({
                   <span className="text-[13px] leading-snug text-muted-foreground">
                     {entry.description}
                   </span>
-                </a>
+                </NavAnchor>
               </SheetClose>
             </li>
           ))}

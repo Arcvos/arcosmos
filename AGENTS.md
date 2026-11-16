@@ -389,6 +389,17 @@ the shared component allows null wherever it is used.
 - Both packages take `hono` from the workspace catalog, because client and server must run the
   same Hono version.
 
+**Demo apps** live under `/apps` (`frontend/src/routes/apps/`, components in
+`frontend/src/components/apps/`) and are listed in the header's Apps menu. Each is an ordinary
+API client:
+
+- Its server functions relay API bodies unchanged.
+- It shows the calls it made, as curl and JSON (`ApiCallsSheet`).
+- It prints values as published, never rounded.
+
+The object lookup (`/apps/lookup?q=…`) is the first. Its links to other objects pass the object
+id, because a canonical name can resolve to a namesake: `Fomalhaut b` finds the star Fomalhaut B.
+
 `frontend/AGENTS.md` has Vite+ toolchain instructions. Read it before working in `frontend/`.
 
 ## Commands
