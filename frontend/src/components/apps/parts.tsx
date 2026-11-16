@@ -1,11 +1,12 @@
-// Small pieces the object lookup app's panels share.
+// Small pieces the demo apps share.
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRightIcon, InfoIcon } from "lucide-react";
-import type { CatalogInfo, Reference, Source } from "api/rpc";
+import type { CatalogInfo, Reference, Resolution, Source } from "api/rpc";
 import { cn } from "cn";
 import { Badge } from "#/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
-import { catalogShortName, objectTypeLabel } from "./format";
+import type { AppRoute } from "./SearchForm";
+import { catalogShortName, formatConfidence, nameMatchLabel, objectTypeLabel } from "./format";
 
 /** A catalog and release, with the record key on hover. */
 export function SourceLabel({ source, catalogs }: { source: Source; catalogs: CatalogInfo[] }) {
@@ -90,19 +91,24 @@ export function TypeBadge({ type, className }: { type: string | null; className?
   );
 }
 
-/** A link to another object in the lookup app, by id so it can't resolve to a namesake. */
+/**
+ * A link to an object in an app, the object lookup unless `to` names another. It passes the
+ * object id, so it can't resolve to a namesake.
+ */
 export function ObjectLink({
   object,
+  to = "/apps/lookup",
   className,
   children,
 }: {
   object: { id: string; canonical_name: string };
+  to?: AppRoute;
   className?: string;
   children?: React.ReactNode;
 }) {
   return (
     <Link
-      to="/apps/lookup"
+      to={to}
       search={{ q: object.id }}
       className={cn(
         "font-medium text-foreground underline-offset-3 hover:text-nebula-soft hover:underline",
@@ -117,6 +123,73 @@ export function ObjectLink({
 /** The short explanation at the top of a panel. */
 export function PanelNote({ children }: { children: React.ReactNode }) {
   return <p className="max-w-[72ch] text-sm leading-relaxed text-muted-foreground">{children}</p>;
+}
+
+/** A count in an overview card. */
+export function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="font-display text-2xl leading-none font-black font-stretch-125%">
+        {value.toLocaleString("en-US")}
+      </dd>
+    </div>
+  );
+}
+
+/**
+ * How the query became an object, and what else it could have named. The other
+ * candidates link to `to`, the app the reader is in.
+ */
+export function ResolutionNote({
+  resolution,
+  catalogs,
+  to,
+}: {
+  resolution: Resolution;
+  catalogs: CatalogInfo[];
+  to?: AppRoute;
+}) {
+  if (resolution.method === "object_id") {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Looked up by its Arcosmos object id
+        {resolution.merged_from && (
+          <>
+            , which was merged from{" "}
+            <code className="font-mono text-xs">{resolution.merged_from}</code>
+          </>
+        )}
+        .
+      </p>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-1.5 text-sm text-muted-foreground">
+      <p>
+        <span className="text-foreground">“{resolution.query}”</span> matched{" "}
+        <code className="rounded bg-secondary/60 px-1.5 py-0.5 font-mono text-[13px] text-foreground">
+          {resolution.matched_identifier}
+        </code>
+        , {nameMatchLabel(resolution.match)}, as{" "}
+        {catalogShortName(resolution.source_catalog, catalogs)} lists it. Confidence{" "}
+        {formatConfidence(resolution.confidence)}.
+      </p>
+      {resolution.other_candidates.length > 0 && (
+        <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          <span>It could also name</span>
+          {resolution.other_candidates.map((c, i) => (
+            <span key={c.id}>
+              <ObjectLink object={c} to={to} />
+              <span className="ml-1 text-xs">({objectTypeLabel(c.object_type)})</span>
+              {i < resolution.other_candidates.length - 1 && ","}
+            </span>
+          ))}
+        </p>
+      )}
+    </div>
+  );
 }
 
 /** A panel's subsection heading. */

@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiKeysRouteImport } from './routes/api-keys'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as AppsLookupRouteImport } from './routes/apps/lookup'
+import { Route as AppsSystemRouteImport } from './routes/apps/system'
 import { Route as DocsApiRouteImport } from './routes/docs/api'
 import { Route as DocsApiOpenapiDotjsonRouteImport } from './routes/docs/api/openapi[.]json'
 
@@ -36,6 +37,11 @@ const AppsLookupRoute = AppsLookupRouteImport.update({
   path: '/apps/lookup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppsSystemRoute = AppsSystemRouteImport.update({
+  id: '/apps/system',
+  path: '/apps/system',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DocsApiRoute = DocsApiRouteImport.update({
   id: '/docs/api',
   path: '/docs/api',
@@ -52,6 +58,7 @@ export interface FileRoutesByFullPath {
   '/api-keys': typeof ApiKeysRoute
   '/pricing': typeof PricingRoute
   '/apps/lookup': typeof AppsLookupRoute
+  '/apps/system': typeof AppsSystemRoute
   '/docs/api': typeof DocsApiRouteWithChildren
   '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
 }
@@ -60,6 +67,7 @@ export interface FileRoutesByTo {
   '/api-keys': typeof ApiKeysRoute
   '/pricing': typeof PricingRoute
   '/apps/lookup': typeof AppsLookupRoute
+  '/apps/system': typeof AppsSystemRoute
   '/docs/api': typeof DocsApiRouteWithChildren
   '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
 }
@@ -69,6 +77,7 @@ export interface FileRoutesById {
   '/api-keys': typeof ApiKeysRoute
   '/pricing': typeof PricingRoute
   '/apps/lookup': typeof AppsLookupRoute
+  '/apps/system': typeof AppsSystemRoute
   '/docs/api': typeof DocsApiRouteWithChildren
   '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
 }
@@ -79,6 +88,7 @@ export interface FileRouteTypes {
     | '/api-keys'
     | '/pricing'
     | '/apps/lookup'
+    | '/apps/system'
     | '/docs/api'
     | '/docs/api/openapi.json'
   fileRoutesByTo: FileRoutesByTo
@@ -87,6 +97,7 @@ export interface FileRouteTypes {
     | '/api-keys'
     | '/pricing'
     | '/apps/lookup'
+    | '/apps/system'
     | '/docs/api'
     | '/docs/api/openapi.json'
   id:
@@ -95,6 +106,7 @@ export interface FileRouteTypes {
     | '/api-keys'
     | '/pricing'
     | '/apps/lookup'
+    | '/apps/system'
     | '/docs/api'
     | '/docs/api/openapi.json'
   fileRoutesById: FileRoutesById
@@ -104,6 +116,7 @@ export interface RootRouteChildren {
   ApiKeysRoute: typeof ApiKeysRoute
   PricingRoute: typeof PricingRoute
   AppsLookupRoute: typeof AppsLookupRoute
+  AppsSystemRoute: typeof AppsSystemRoute
   DocsApiRoute: typeof DocsApiRouteWithChildren
 }
 
@@ -135,6 +148,13 @@ declare module '@tanstack/react-router' {
       path: '/apps/lookup'
       fullPath: '/apps/lookup'
       preLoaderRoute: typeof AppsLookupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/apps/system': {
+      id: '/apps/system'
+      path: '/apps/system'
+      fullPath: '/apps/system'
+      preLoaderRoute: typeof AppsSystemRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/docs/api': {
@@ -170,6 +190,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiKeysRoute: ApiKeysRoute,
   PricingRoute: PricingRoute,
   AppsLookupRoute: AppsLookupRoute,
+  AppsSystemRoute: AppsSystemRoute,
   DocsApiRoute: DocsApiRouteWithChildren,
 }
 export const routeTree = rootRouteImport

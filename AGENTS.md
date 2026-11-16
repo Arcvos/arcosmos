@@ -415,8 +415,16 @@ API client:
 - It shows the calls it made, as curl and JSON (`ApiCallsSheet`).
 - It prints values as published, never rounded.
 
-The object lookup (`/apps/lookup?q=…`) is the first. Its links to other objects pass the object
-id, because a canonical name can resolve to a namesake: `Fomalhaut b` finds the star Fomalhaut B.
+Shared pieces (layout, search box, error states, formatting) sit at the top of
+`frontend/src/components/apps/`, and each app's own components in a folder named for it.
+
+- **Object lookup** (`/apps/lookup?q=…`). Its links to other objects pass the object id, because
+  a canonical name can resolve to a namesake: `Fomalhaut b` finds the star Fomalhaut B.
+- **System viewer** (`/apps/system?q=…&compare=…`). It calls `/system`, then `/solutions` for each
+  planet and host star in parallel, and draws the orbits from the composite values. The API
+  publishes neither where a planet is on its orbit nor which way the orbit points, so the
+  diagram labels both as illustrative. `compare` names the body whose parameter sets are
+  compared; changing it doesn't reload the data (`shouldReload: false`).
 
 `frontend/AGENTS.md` has Vite+ toolchain instructions. Read it before working in `frontend/`.
 

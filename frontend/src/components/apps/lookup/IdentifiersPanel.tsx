@@ -5,8 +5,13 @@ import { cn } from "cn";
 import { useCopy } from "#/components/apps/CopyButton";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "#/components/ui/input-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
-import { catalogShortName, formatConfidence, methodLabel, namespaceLabel } from "./format";
-import { PanelHeading, PanelNote } from "./parts";
+import {
+  catalogShortName,
+  formatConfidence,
+  methodLabel,
+  namespaceLabel,
+} from "#/components/apps/format";
+import { PanelHeading, PanelNote } from "#/components/apps/parts";
 import type { ObjectData } from "./types";
 
 type Identifier = ObjectData["identifiers"][number];

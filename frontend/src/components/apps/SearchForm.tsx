@@ -7,40 +7,43 @@ import {
   InputGroupInput,
 } from "#/components/ui/input-group";
 
-/** Queries that show what resolution handles: names, spellings, designations, planets. */
-export const EXAMPLES: { query: string; shows: string }[] = [
-  { query: "Proxima Centauri", shows: "A star four catalogs describe" },
-  { query: "alpha Cen A", shows: "Another spelling of alf Cen A" },
-  { query: "Gaia DR3 5853498713190525696", shows: "A Gaia source id" },
-  { query: "TRAPPIST-1", shows: "A star with seven planets" },
-  { query: "HD 209458 b", shows: "An exoplanet" },
-  { query: "M31", shows: "A galaxy, by its Messier number" },
-  { query: "Pleiades", shows: "A cluster with thousands of members" },
-  { query: "Fomalhaut b", shows: "A name two objects share" },
-];
+/** The app routes that take a `q` query. */
+export type AppRoute = "/apps/lookup" | "/apps/system";
+
+/** An example query, and what it shows (as the link's title). */
+export interface Example {
+  query: string;
+  shows: string;
+}
 
 /**
- * The lookup's search box. It submits as a plain GET form, so it works before the page
+ * An app's search box. It submits as a plain GET form, so it works before the page
  * hydrates; once it has, the router navigates instead.
  */
-export function SearchForm({ query, pending }: { query: string | undefined; pending: boolean }) {
+export function SearchForm({
+  to,
+  query,
+  pending,
+  placeholder,
+  submitLabel,
+}: {
+  to: AppRoute;
+  query: string | undefined;
+  pending: boolean;
+  placeholder: string;
+  submitLabel: string;
+}) {
   const navigate = useNavigate();
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = new FormData(event.currentTarget).get("q");
     const q = typeof value === "string" ? value.trim() : "";
-    if (q) void navigate({ to: "/apps/lookup", search: { q } });
+    if (q) void navigate({ to, search: { q } });
   }
 
   return (
-    <form
-      role="search"
-      action="/apps/lookup"
-      method="get"
-      onSubmit={submit}
-      className="w-full max-w-2xl"
-    >
+    <form role="search" action={to} method="get" onSubmit={submit} className="w-full max-w-2xl">
       <InputGroup className="h-13 rounded-xl bg-card/80 pr-1.5 backdrop-blur-sm has-[[data-slot=input-group-control]:focus-visible]:ring-nebula/30 dark:bg-card/80">
         <InputGroupAddon className="pl-4">
           <SearchIcon className="size-5" />
@@ -50,7 +53,7 @@ export function SearchForm({ query, pending }: { query: string | undefined; pend
           key={query}
           name="q"
           defaultValue={query}
-          placeholder="A name, designation or Gaia source id"
+          placeholder={placeholder}
           aria-label="Object name or identifier"
           autoComplete="off"
           spellCheck={false}
@@ -67,7 +70,7 @@ export function SearchForm({ query, pending }: { query: string | undefined; pend
             className="h-9 rounded-lg px-4"
           >
             {pending && <LoaderCircleIcon className="animate-spin" />}
-            Look up
+            {submitLabel}
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>
@@ -75,14 +78,22 @@ export function SearchForm({ query, pending }: { query: string | undefined; pend
   );
 }
 
-/** The example queries as links. */
-export function Examples({ className }: { className?: string }) {
+/** Example queries as links. */
+export function Examples({
+  to,
+  examples,
+  className,
+}: {
+  to: AppRoute;
+  examples: Example[];
+  className?: string;
+}) {
   return (
     <ul className={className ?? "flex flex-wrap justify-center gap-2"}>
-      {EXAMPLES.map((example) => (
+      {examples.map((example) => (
         <li key={example.query}>
           <Link
-            to="/apps/lookup"
+            to={to}
             search={{ q: example.query }}
             title={example.shows}
             className="inline-flex h-7 items-center rounded-full border border-border bg-background/40 px-3 text-[13px] text-foreground/80 transition-colors hover:border-nebula/60 hover:bg-secondary hover:text-foreground"

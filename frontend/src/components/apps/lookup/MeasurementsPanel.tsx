@@ -10,8 +10,8 @@ import {
   quantityInfo,
   quantityRank,
   type QuantityGroup,
-} from "./format";
-import { Hint, PanelHeading, PanelNote, ReferenceLink, SourceLabel } from "./parts";
+} from "#/components/apps/format";
+import { Hint, PanelHeading, PanelNote, ReferenceLink, SourceLabel } from "#/components/apps/parts";
 
 /** Measurements of one quantity, from every catalog that publishes it. */
 interface QuantityRows {

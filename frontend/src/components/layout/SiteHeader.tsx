@@ -132,10 +132,9 @@ const APPS: NavEntry[] = [
   },
   {
     title: "System viewer",
-    href: "#",
-    description: "A star's companions and planets, with every published solution.",
+    to: "/apps/system",
+    description: "A star's planets and companions, with every paper's parameters side by side.",
     icon: SunIcon,
-    badge: "Soon",
   },
   {
     title: "Exoplanet explorer",

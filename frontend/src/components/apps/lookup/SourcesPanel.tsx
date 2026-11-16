@@ -11,8 +11,8 @@ import {
   TableHeader,
   TableRow,
 } from "#/components/ui/table";
-import { catalogShortName, formatConfidence, methodLabel } from "./format";
-import { PanelHeading, PanelNote } from "./parts";
+import { catalogShortName, formatConfidence, methodLabel } from "#/components/apps/format";
+import { PanelHeading, PanelNote } from "#/components/apps/parts";
 import type { ObjectData } from "./types";
 
 export function SourcesPanel({

@@ -18,6 +18,11 @@ export function apiOrigin() {
   return process.env.API_URL ?? DEFAULT_API_URL;
 }
 
+/** An identifier as a path parameter. hc doesn't encode them, and names can hold '/', '#' or '?'. */
+export function identifierParam(identifier: string) {
+  return { identifier: encodeURIComponent(identifier) };
+}
+
 /** The client for /api/v1. */
 export function api() {
   return hc<AppType>(apiOrigin()).api.v1;

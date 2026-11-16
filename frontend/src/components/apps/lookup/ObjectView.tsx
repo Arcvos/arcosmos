@@ -1,4 +1,4 @@
-import type { CatalogInfo, Resolution } from "api/rpc";
+import type { CatalogInfo } from "api/rpc";
 import { ApiCallsSheet, pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
 import { CopyButton } from "#/components/apps/CopyButton";
 import { Card } from "#/components/ui/card";
@@ -9,8 +9,15 @@ import { IdentifiersPanel } from "./IdentifiersPanel";
 import { MeasurementsPanel } from "./MeasurementsPanel";
 import { RelationsPanel } from "./RelationsPanel";
 import { SourcesPanel } from "./SourcesPanel";
-import { catalogShortName, formatConfidence, formatDec, formatRa, nameMatchLabel } from "./format";
-import { Hint, ObjectLink, ReferenceLink, SourceLabel, TypeBadge } from "./parts";
+import { catalogShortName, formatDec, formatRa } from "#/components/apps/format";
+import {
+  Hint,
+  ReferenceLink,
+  ResolutionNote,
+  SourceLabel,
+  Stat,
+  TypeBadge,
+} from "#/components/apps/parts";
 import type { ObjectBody, ObjectData, Related } from "./types";
 
 /** A resolved object: how the query was resolved, an overview, and a tab per facet. */
@@ -143,17 +150,6 @@ function Tab({ value, label, count }: { value: string; label: string; count: num
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="font-display text-2xl leading-none font-black font-stretch-125%">
-        {value.toLocaleString("en-US")}
-      </dd>
-    </div>
-  );
-}
-
 function PositionBlock({ object, catalogs }: { object: ObjectData; catalogs: CatalogInfo[] }) {
   const position = object.position;
   if (!position) {
@@ -204,58 +200,6 @@ function PositionBlock({ object, catalogs }: { object: ObjectData; catalogs: Cat
         {position.quality && <span>Quality {position.quality}</span>}
         {position.reference && <ReferenceLink reference={position.reference} />}
       </p>
-    </div>
-  );
-}
-
-/** How the query became this object, and what else it could have named. */
-function ResolutionNote({
-  resolution,
-  catalogs,
-}: {
-  resolution: Resolution;
-  catalogs: CatalogInfo[];
-}) {
-  if (resolution.method === "object_id") {
-    return (
-      <p className="text-sm text-muted-foreground">
-        Looked up by its Arcosmos object id
-        {resolution.merged_from && (
-          <>
-            , which was merged from{" "}
-            <code className="font-mono text-xs">{resolution.merged_from}</code>
-          </>
-        )}
-        .
-      </p>
-    );
-  }
-
-  return (
-    <div className="flex flex-col gap-1.5 text-sm text-muted-foreground">
-      <p>
-        <span className="text-foreground">“{resolution.query}”</span> matched{" "}
-        <code className="rounded bg-secondary/60 px-1.5 py-0.5 font-mono text-[13px] text-foreground">
-          {resolution.matched_identifier}
-        </code>
-        , {nameMatchLabel(resolution.match)}, as{" "}
-        {catalogShortName(resolution.source_catalog, catalogs)} lists it. Confidence{" "}
-        {formatConfidence(resolution.confidence)}.
-      </p>
-      {resolution.other_candidates.length > 0 && (
-        <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-          <span>It could also name</span>
-          {resolution.other_candidates.map((c, i) => (
-            <span key={c.id}>
-              <ObjectLink object={c} />
-              <span className="ml-1 text-xs">
-                ({c.object_type?.replaceAll("_", " ") ?? "unclassified"})
-              </span>
-              {i < resolution.other_candidates.length - 1 && ","}
-            </span>
-          ))}
-        </p>
-      )}
     </div>
   );
 }

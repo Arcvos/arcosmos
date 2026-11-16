@@ -13,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "#/components/ui/table";
-import { formatConfidence, methodLabel } from "./format";
+import { formatConfidence, methodLabel } from "#/components/apps/format";
 import {
   Hint,
   ObjectLink,
@@ -22,7 +22,7 @@ import {
   ReferenceLink,
   SourceLabel,
   TypeBadge,
-} from "./parts";
+} from "#/components/apps/parts";
 import type {
   HierarchyBody,
   HierarchyDirection,

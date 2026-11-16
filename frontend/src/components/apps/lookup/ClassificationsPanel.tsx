@@ -10,8 +10,8 @@ import {
   TableHeader,
   TableRow,
 } from "#/components/ui/table";
-import { catalogShortName, objectTypeLabel } from "./format";
-import { PanelHeading, PanelNote, ReferenceLink, TypeBadge } from "./parts";
+import { catalogShortName, objectTypeLabel } from "#/components/apps/format";
+import { PanelHeading, PanelNote, ReferenceLink, TypeBadge } from "#/components/apps/parts";
 import type { Classification, Related } from "./types";
 
 export function ClassificationsPanel({

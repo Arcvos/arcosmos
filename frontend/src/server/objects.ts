@@ -1,10 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { api, apiOrigin } from "./api";
-
-/** hc doesn't encode path parameters, and identifiers can hold '/', '#' or '?'. */
-function identifierParam(identifier: string) {
-  return { identifier: encodeURIComponent(identifier) };
-}
+import { api, apiOrigin, identifierParam } from "./api";
 
 /** SIMBAD hierarchy links per page, for the object lookup app. */
 export const HIERARCHY_PAGE = 50;
