@@ -14,7 +14,7 @@ import { objectSummary } from './objects.ts'
 import { distanceParam, parseDistance } from './quantities.ts'
 import {
   AmbiguousSchema, DistanceBetweenResponseSchema, IdentifierSchema, InvalidRequestSchema, NearbyResponseSchema,
-  NotFoundSchema, OutsideCoverageSchema, PointNearbyResponseSchema, json, serverErrors,
+  NotFoundSchema, OutsideCoverageSchema, PointNearbyResponseSchema, json, commonErrors,
   type NearbyResponse, type NearbyStar, type ObjectSummary,
 } from './schemas.ts'
 
@@ -70,7 +70,7 @@ const errorResponses = {
   400: json(InvalidRequestSchema, 'A parameter is missing or invalid.'),
   404: json(NotFoundSchema, 'No object is known by an identifier.'),
   422: json(OutsideCoverageSchema, 'An object is not a star in the nearby-stars table, nor a planet orbiting one.'),
-  ...serverErrors,
+  ...commonErrors,
 }
 
 export const listNearbyRoute = apiRoute({
@@ -123,7 +123,7 @@ export const nearPointRoute = apiRoute({
   responses: {
     200: json(PointNearbyResponseSchema, 'The stars, nearest first, possibly none.'),
     400: errorResponses[400],
-    ...serverErrors,
+    ...commonErrors,
   },
 })
 

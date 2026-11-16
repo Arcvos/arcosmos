@@ -11,6 +11,7 @@ const PATHS = [
   '/objects/{identifier}/classifications', '/objects/{identifier}/nearby', '/sky/nearby',
   '/objects/{identifier}/distance/{other}', '/objects/{identifier}/cone', '/sky/cone', '/stars', '/exoplanets',
   '/catalogs', '/catalogs/{id}', '/catalogs/{id}/records/{key}', '/types', '/types/{otype}',
+  '/api-keys', '/api-keys/{id}', '/api-keys/{id}/requests',
 ]
 
 let doc: any
@@ -30,7 +31,7 @@ describe('OpenAPI document', () => {
     expect(doc.servers).toEqual([{ url: '/api/v1' }])
   })
 
-  it('gives every operation an id, a tag, a summary, and the server errors', () => {
+  it('gives every operation an id, a tag, a summary, a success, and the common errors', () => {
     const ids = new Set<string>()
     for (const { path, method, op } of operations()) {
       const where = `${method.toUpperCase()} ${path}`
@@ -39,8 +40,18 @@ describe('OpenAPI document', () => {
       ids.add(op.operationId)
       expect(op.tags?.length, where).toBeGreaterThan(0)
       expect(op.summary, where).toBeTruthy()
-      expect(Object.keys(op.responses), where).toEqual(expect.arrayContaining(['200', '500', '503']))
+      const statuses = Object.keys(op.responses)
+      expect(statuses.filter((s) => s === '200' || s === '201'), where).toHaveLength(1)
+      expect(statuses, where).toEqual(expect.arrayContaining(['401', '500', '503']))
     }
+  })
+
+  it('declares API keys as optional, except on the routes that manage a key', () => {
+    expect(doc.components.securitySchemes.apiKey).toMatchObject({ type: 'http', scheme: 'bearer' })
+    expect(doc.security).toEqual([{ apiKey: [] }, {}])
+    const required = operations().filter(({ op }) => op.security).map(({ path, method }) => `${method.toUpperCase()} ${path}`)
+    expect(required.sort()).toEqual(['DELETE /api-keys/{id}', 'GET /api-keys/{id}', 'GET /api-keys/{id}/requests'])
+    for (const { op } of operations().filter(({ op }) => op.security)) expect(op.security).toEqual([{ apiKey: [] }])
   })
 
   it('resolves every $ref', () => {

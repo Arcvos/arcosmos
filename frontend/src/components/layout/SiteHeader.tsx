@@ -269,10 +269,10 @@ export function SiteHeader() {
             <a href="#">Sign in</a>
           </Button>
           <Button asChild size="lg" className="px-3.5">
-            <a href="#">
+            <Link to="/api-keys">
               Get API key
               <ArrowRightIcon data-icon="inline-end" />
-            </a>
+            </Link>
           </Button>
           <MobileNav />
         </div>
@@ -405,12 +405,14 @@ function MobileNav() {
         </nav>
 
         <SheetFooter className="border-t border-border/60 px-5 py-4">
-          <Button asChild size="lg" className="h-11">
-            <a href="#">
-              Get API key
-              <ArrowRightIcon data-icon="inline-end" />
-            </a>
-          </Button>
+          <SheetClose asChild>
+            <Button asChild size="lg" className="h-11">
+              <Link to="/api-keys">
+                Get API key
+                <ArrowRightIcon data-icon="inline-end" />
+              </Link>
+            </Button>
+          </SheetClose>
           <Button asChild variant="outline" size="lg" className="h-11">
             <a href="#">Sign in</a>
           </Button>

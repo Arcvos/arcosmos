@@ -422,6 +422,13 @@ export const InvalidRequestSchema = z.object({
 }).openapi('InvalidRequestError', { description: 'The request failed validation. `details.issues` says what is wrong.' })
 
 export const NotFoundSchema = z.object({ error: errorBody('not_found') }).openapi('NotFoundError')
+export const InvalidApiKeySchema = z.object({ error: errorBody('invalid_api_key') }).openapi('InvalidApiKeyError', {
+  description: 'The request sent an API key that is malformed, unknown or revoked. A request without a key is not refused.',
+})
+export const ApiKeyRequiredSchema = z.object({ error: errorBody('api_key_required') }).openapi('ApiKeyRequiredError', {
+  description: 'The route needs an API key, and the request sent none.',
+})
+export const ForbiddenSchema = z.object({ error: errorBody('forbidden') }).openapi('ForbiddenError')
 const InternalErrorSchema = z.object({ error: errorBody('internal_error') }).openapi('InternalError')
 const UnavailableSchema = z.object({ error: errorBody('unavailable') }).openapi('UnavailableError')
 export const OutsideCoverageSchema = z.object({ error: errorBody('outside_coverage') }).openapi('OutsideCoverageError')
@@ -439,7 +446,8 @@ export function json<T extends z.ZodType>(schema: T, description: string) {
 }
 
 /** The errors any route can return. */
-export const serverErrors = {
+export const commonErrors = {
+  401: json(InvalidApiKeySchema, 'The API key sent is malformed, unknown or revoked.'),
   500: json(InternalErrorSchema, 'The request failed on our side.'),
   503: json(UnavailableSchema, 'The database is not configured or cannot be reached.'),
 }

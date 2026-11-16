@@ -8,7 +8,7 @@ import type { Sql } from '../db.ts'
 import { ApiError } from './envelope.ts'
 import { measurementsFrom, num, readRecord, recordLabel, recordTable, reference, text, type Row } from './measurements.ts'
 import {
-  AmbiguousSchema, IdentifierSchema, InvalidRequestSchema, NotFoundSchema, ObjectResponseSchema, json, serverErrors,
+  AmbiguousSchema, IdentifierSchema, InvalidRequestSchema, NotFoundSchema, ObjectResponseSchema, json, commonErrors,
   type Candidate, type CatalogInfo, type Measurement, type ObjectSummary, type Resolution, type Source,
 } from './schemas.ts'
 
@@ -39,7 +39,7 @@ export const getObjectRoute = apiRoute({
     300: json(AmbiguousSchema, 'The identifier names several objects equally well. `details.candidates` lists them.'),
     400: json(InvalidRequestSchema, 'The identifier is blank, longer than 200 characters, or has control characters.'),
     404: json(NotFoundSchema, 'No object is known by the identifier.'),
-    ...serverErrors,
+    ...commonErrors,
   },
 })
 

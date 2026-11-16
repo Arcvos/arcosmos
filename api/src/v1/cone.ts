@@ -20,7 +20,7 @@ import { ANGLE, parseQuantity } from './quantities.ts'
 import { apiRoute, cursorParam } from './router.ts'
 import {
   AmbiguousSchema, CatalogSchema, ErrorEllipseSchema, IdentifierSchema, InvalidRequestSchema, NotFoundSchema,
-  ObjectSummarySchema, PageSchema, ReferenceSchema, SourceSchema, json, serverErrors, targetMetadata,
+  ObjectSummarySchema, PageSchema, ReferenceSchema, SourceSchema, json, commonErrors, targetMetadata,
 } from './schemas.ts'
 
 /** The order of SIMBAD's basic.hpx, which the fallback pixels match. */
@@ -160,7 +160,7 @@ export const skyConeRoute = apiRoute({
   responses: {
     200: json(SkyConeResponseSchema, 'The objects in the cone, nearest first, possibly none.'),
     400: json(InvalidRequestSchema, 'A parameter is missing or invalid.'),
-    ...serverErrors,
+    ...commonErrors,
   },
 })
 
@@ -187,7 +187,7 @@ export const objectConeRoute = apiRoute({
     400: json(InvalidRequestSchema, 'A parameter is missing or invalid.'),
     404: json(NotFoundSchema, 'No object is known by the identifier.'),
     422: json(NoPositionSchema, 'The object has no position to search around.'),
-    ...serverErrors,
+    ...commonErrors,
   },
 })
 

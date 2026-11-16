@@ -321,6 +321,22 @@ and the frontend shows the same reference inside the site at `/docs/api`.
   limit `_min`.
 - `calculated=exclude` ignores values the archive calculated itself.
 
+**API keys** (`api-keys.ts`, `keys.ts`, `usage.ts`; `db/migrations/0009`)
+
+- A key is `arc_` and 32 base62 characters, sent as `Authorization: Bearer <key>`. Only its
+  SHA-256 is stored, so `POST /api-keys` shows the key once, in `secret`.
+- **Keys are optional for now.** A request without one is answered and not recorded. A
+  malformed, unknown or revoked key is a 401 `invalid_api_key` on every route, so a broken key
+  never passes for anonymous access. A blank `Authorization` header counts as none.
+- **There are no accounts yet.** Anyone can create a key, and a key manages only itself:
+  `GET /api-keys/{id}` (with usage by route), `GET /api-keys/{id}/requests` (paged log, newest
+  first) and `DELETE /api-keys/{id}` must be called with that key. Another key gets 403.
+- **Every request made with a key to a documented data route** goes into `api_requests`: route,
+  path with query, status and duration. It is written after the response (`waitUntil`), so it
+  never delays or fails a request. The `/api-keys` routes and the docs aren't recorded.
+- The frontend's `/api-keys` page keeps the keys it creates in the browser's localStorage
+  (`components/api-keys/store.ts`). Its server functions are POSTs, so a key never goes in a URL.
+
 Responses are `{ data, metadata }`. Errors are `{ error: { code, message, details? } }`, and each
 error declares its exact `details`. A 300 `ambiguous_identifier` lists the candidates.
 
@@ -355,6 +371,8 @@ benchmark routes, enabled only when `INTERNAL_TOKEN` is set.
   has no flags.
 - **Every catalog a response draws on** goes into `metadata.catalogs` (`catalogInfo`), so its
   license and citation reach the client.
+- **Every route documents the common errors** by spreading `commonErrors` from `schemas.ts`: 401
+  `invalid_api_key`, 500 and 503.
 
 **Every public route is declared with Zod OpenAPI.** Each route is a `createRoute` (with
 `@hono/zod-openapi`). It is chained either onto `routes` in `api/src/v1/index.ts`, or onto a

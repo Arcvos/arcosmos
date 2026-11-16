@@ -12,7 +12,7 @@ import { loadPlanets } from './planets.ts'
 import { apiRoute } from './router.ts'
 import {
   AmbiguousSchema, IdentifierSchema, InvalidRequestSchema, MeasurementSchema, NotFoundSchema, ObjectSummarySchema,
-  PlanetSchema, ReferenceSchema, json, serverErrors, targetMetadata, type Measurement, type ObjectSummary, type Planet,
+  PlanetSchema, ReferenceSchema, json, commonErrors, targetMetadata, type Measurement, type ObjectSummary, type Planet,
 } from './schemas.ts'
 
 /** Most multiple systems have a handful of stars; a root with more is listed in part. */
@@ -101,7 +101,7 @@ export const getSystemRoute = apiRoute({
     400: json(InvalidRequestSchema, 'The identifier is blank, longer than 200 characters, or has control characters.'),
     404: json(NotFoundSchema, 'No object is known by the identifier.'),
     422: json(NotASystemSchema, 'The object is not a star, brown dwarf, multiple-star system or planet.'),
-    ...serverErrors,
+    ...commonErrors,
   },
 })
 

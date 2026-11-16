@@ -10,7 +10,7 @@ import type { Sql } from '../db.ts'
 import { ApiError, bibcodeReference } from './envelope.ts'
 import {
   AmbiguousSchema, IdentifierSchema, InvalidRequestSchema, NotFoundSchema, ObjectSummarySchema, PageSchema,
-  ReferenceSchema, SourceSchema, json, serverErrors, targetMetadata,
+  ReferenceSchema, SourceSchema, json, commonErrors, targetMetadata,
 } from './schemas.ts'
 
 const MAX_LIMIT = 1000
@@ -70,7 +70,7 @@ function hierarchyRoute(direction: Direction) {
       300: json(AmbiguousSchema, 'The identifier names several objects equally well. `details.candidates` lists them.'),
       400: json(InvalidRequestSchema, 'A parameter is invalid.'),
       404: json(NotFoundSchema, 'No object is known by the identifier.'),
-      ...serverErrors,
+      ...commonErrors,
     },
   })
 }

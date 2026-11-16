@@ -21,7 +21,7 @@ import {
   DISTANCE, MAGNITUDE, echoQuantity, parseQuantity, quantityParam, unitList, type Dimension, type Quantity,
 } from './quantities.ts'
 import { apiRoute, createRouter, cursorParam, hasPlanetsParam } from './router.ts'
-import { InvalidRequestSchema, json, serverErrors } from './schemas.ts'
+import { InvalidRequestSchema, json, commonErrors } from './schemas.ts'
 import {
   SORT_KEYS, StarSearchResponseSchema, type SortKey, type Star, type StarPhotometry, type StarQuery,
 } from './stars-schemas.ts'
@@ -139,7 +139,7 @@ export const searchStarsRoute = apiRoute({
     200: json(StarSearchResponseSchema, 'The stars that pass every filter, possibly none.'),
     400: json(InvalidRequestSchema, 'A parameter is invalid: a bound without a unit, a minimum above its maximum, '
       + 'or a cursor from another search.'),
-    ...serverErrors,
+    ...commonErrors,
   },
 })
 

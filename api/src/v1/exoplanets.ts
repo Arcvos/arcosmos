@@ -23,7 +23,7 @@ import {
   echoQuantity, parseQuantity, quantityParam, unitList, type Dimension, type Quantity,
 } from './quantities.ts'
 import { apiRoute, createRouter, cursorParam } from './router.ts'
-import { InvalidRequestSchema, json, serverErrors, type Source } from './schemas.ts'
+import { InvalidRequestSchema, json, commonErrors, type Source } from './schemas.ts'
 
 const ARCHIVE_ID = 'nasa-exoplanet-archive'
 const MAX_LIMIT = 500
@@ -162,7 +162,7 @@ export const searchExoplanetsRoute = apiRoute({
     200: json(ExoplanetSearchResponseSchema, 'The planets that pass every filter, possibly none.'),
     400: json(InvalidRequestSchema, 'A parameter is invalid: a bound without a unit, a minimum above its maximum, '
       + 'or a cursor from another search.'),
-    ...serverErrors,
+    ...commonErrors,
   },
 })
 

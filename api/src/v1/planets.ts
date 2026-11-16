@@ -8,7 +8,7 @@ import { apiRoute } from './router.ts'
 import type { Sql } from '../db.ts'
 import { measurementsOf } from './objects.ts'
 import {
-  AmbiguousSchema, IdentifierSchema, InvalidRequestSchema, NotFoundSchema, PlanetsResponseSchema, json, serverErrors,
+  AmbiguousSchema, IdentifierSchema, InvalidRequestSchema, NotFoundSchema, PlanetsResponseSchema, json, commonErrors,
   type Planet,
 } from './schemas.ts'
 
@@ -34,7 +34,7 @@ export const listPlanetsRoute = apiRoute({
     300: json(AmbiguousSchema, 'The identifier names several objects equally well. `details.candidates` lists them.'),
     400: json(InvalidRequestSchema, 'The identifier is blank, longer than 200 characters, or has control characters.'),
     404: json(NotFoundSchema, 'No object is known by the identifier.'),
-    ...serverErrors,
+    ...commonErrors,
   },
 })
 

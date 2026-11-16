@@ -17,7 +17,7 @@ import { ApiError, bibcodeReference } from './envelope.ts'
 import { catalogInfo, resolveObject } from './objects.ts'
 import { apiRoute, createRouter, resolutionCatalogs } from './router.ts'
 import {
-  AmbiguousSchema, IdentifierSchema, InvalidRequestSchema, NotFoundSchema, json, serverErrors,
+  AmbiguousSchema, IdentifierSchema, InvalidRequestSchema, NotFoundSchema, json, commonErrors,
 } from './schemas.ts'
 
 const SIMBAD = 'simbad'
@@ -53,7 +53,7 @@ const listClassificationsRoute = apiRoute({
     300: json(AmbiguousSchema, 'The identifier names several objects equally well. `details.candidates` lists them.'),
     400: json(InvalidRequestSchema, 'The identifier is blank, longer than 200 characters, or has control characters.'),
     404: json(NotFoundSchema, 'No object is known by the identifier.'),
-    ...serverErrors,
+    ...commonErrors,
   },
 })
 
@@ -77,7 +77,7 @@ const listTypesRoute = apiRoute({
     + 'the canonical type it maps to.\n\n' + TYPES_DESCRIPTION,
   responses: {
     200: json(TypesResponseSchema, 'The canonical types and SIMBAD\'s types.'),
-    ...serverErrors,
+    ...commonErrors,
   },
 })
 
@@ -106,7 +106,7 @@ const getTypeRoute = apiRoute({
     200: json(TypeResponseSchema, 'The type.'),
     400: json(InvalidRequestSchema, 'The code is blank, longer than 20 characters, or has control characters.'),
     404: json(NotFoundSchema, 'SIMBAD\'s vocabulary has no type with the code.'),
-    ...serverErrors,
+    ...commonErrors,
   },
 })
 

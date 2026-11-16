@@ -1,7 +1,10 @@
-// Requests rejected before any database work: validation, unknown parameters, bodies.
-// Every rejection must use the API's error shape. Needs no database.
+// Requests rejected before any database work: validation, unknown parameters, bodies,
+// malformed API keys. Every rejection must use the API's error shape. Needs no database.
+import { exports } from 'cloudflare:workers'
 import { describe, expect, it } from 'vitest'
-import { InvalidRequestSchema, UnsupportedMediaTypeSchema } from '../../src/v1/schemas.ts'
+import {
+  ApiKeyRequiredSchema, InvalidApiKeySchema, InvalidRequestSchema, UnsupportedMediaTypeSchema,
+} from '../../src/v1/schemas.ts'
 import { api, expectSchema, postJson } from '../helpers.ts'
 
 const enc = encodeURIComponent
@@ -64,6 +67,53 @@ describe('request bodies', () => {
     ['a bare list', ['Vega']],
   ])('rejects %s with 400', async (_, payload) => {
     const { status, body } = await postJson('/api/v1/objects/resolve', payload)
+    expect(status).toBe(400)
+    expectSchema(InvalidRequestSchema, body)
+  })
+})
+
+describe('API keys', () => {
+  const id = '0b5e6c1e-4f7a-4d2b-9a43-6f1e2d8c9b10'
+
+  // Refused from the header alone, before the database is read.
+  it.each([
+    ['"Bearer" alone', 'Bearer'],
+    ['another scheme', 'Basic dXNlcjpwYXNz'],
+    ['a key that is not an Arcosmos key', 'Bearer sk_live_123'],
+    ['"Bearer undefined"', 'Bearer undefined'],
+  ])('refuses %s with 401 invalid_api_key, on any route', async (_, authorization) => {
+    for (const path of ['/catalogs', '/objects/Vega', `/api-keys/${id}`]) {
+      const response = await exports.default.fetch(new Request(`https://api.test/api/v1${path}`, { headers: { authorization } }))
+      expect(response.status, path).toBe(401)
+      expect(response.headers.get('www-authenticate')).toBe('Bearer')
+      expectSchema(InvalidApiKeySchema, await response.json())
+    }
+  })
+
+  it.each([
+    ['GET', `/api-keys/${id}`],
+    ['GET', `/api-keys/${id}/requests`],
+    ['DELETE', `/api-keys/${id}`],
+  ])('answers %s %s without a key with 401 api_key_required', async (method, path) => {
+    const { status, body } = await api(`/api/v1${path}`, { method })
+    expect(status).toBe(401)
+    expectSchema(ApiKeyRequiredSchema, body)
+  })
+
+  it.each([
+    ['a blank name', { name: '  ' }],
+    ['an over-long name', { name: 'x'.repeat(101) }],
+    ['a name with a control character', { name: 'a\u0001b' }],
+    ['a field the route does not take', { nam: 'Thesis' }],
+    ['a name that is not a string', { name: 42 }],
+  ])('refuses to create a key with %s', async (_, payload) => {
+    const { status, body } = await postJson('/api/v1/api-keys', payload)
+    expect(status, JSON.stringify(body)).toBe(400)
+    expectSchema(InvalidRequestSchema, body)
+  })
+
+  it('refuses a key id that is not a UUID with 400, before asking for a key', async () => {
+    const { status, body } = await api('/api/v1/api-keys/abc/requests')
     expect(status).toBe(400)
     expectSchema(InvalidRequestSchema, body)
   })

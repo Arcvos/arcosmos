@@ -61,8 +61,12 @@ export function apiRoute<P extends string, R extends Omit<RouteConfig, 'path'> &
 
 export type V1Env = {
   Bindings: DatabaseBindings
-  /** The request's database client, opened on first use (index.ts sets it). */
-  Variables: { db: () => Sql }
+  Variables: {
+    /** The request's database client, opened on first use (index.ts sets it). */
+    db: () => Sql
+    /** The API key the request was made with, or null for none (keys.ts authenticates it). */
+    apiKey: { id: string } | null
+  }
 }
 
 export function createRouter() {

@@ -19,7 +19,7 @@ import {
   type CatalogDetail, type CatalogSummary, type ReleaseStatus, type RowValue,
 } from './catalogs-schemas.ts'
 import { apiRoute, createRouter } from './router.ts'
-import { InvalidRequestSchema, NotFoundSchema, json, serverErrors } from './schemas.ts'
+import { InvalidRequestSchema, NotFoundSchema, json, commonErrors } from './schemas.ts'
 
 // --- Routes ---------------------------------------------------------------------------
 
@@ -48,7 +48,7 @@ const listCatalogsRoute = apiRoute({
     + 'its releases and what each column means.',
   responses: {
     200: json(CatalogsResponseSchema, 'The hosted catalogs.'),
-    ...serverErrors,
+    ...commonErrors,
   },
 })
 
@@ -76,7 +76,7 @@ const getCatalogRoute = apiRoute({
     200: json(CatalogResponseSchema, 'The catalog, its releases, and the columns of its active release.'),
     400: json(InvalidRequestSchema, 'The id is longer than 100 characters or has control characters.'),
     404: json(NotFoundSchema, 'No hosted catalog has the id.'),
-    ...serverErrors,
+    ...commonErrors,
   },
 })
 
@@ -109,7 +109,7 @@ const getCatalogRowRoute = apiRoute({
     200: json(CatalogRowResponseSchema, 'The record.'),
     400: json(InvalidRequestSchema, 'A parameter is blank, too long, or has control characters.'),
     404: json(NotFoundSchema, 'No hosted catalog has the id, the catalog has no records to look up, or no record has the key.'),
-    ...serverErrors,
+    ...commonErrors,
   },
 })
 

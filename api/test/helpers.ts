@@ -50,14 +50,14 @@ export function expectSchema(schema: z.ZodType, body: unknown): void {
 }
 
 /** Pages through a cursor-paginated route, returning every item and the pages' totals. */
-export async function allPages<T = any>(path: string, maxPages = 500): Promise<{ items: T[]; totals: number[]; pages: number }> {
+export async function allPages<T = any>(path: string, maxPages = 500, init?: RequestInit): Promise<{ items: T[]; totals: number[]; pages: number }> {
   const items: T[] = []
   const totals: number[] = []
   let cursor: string | null = null
   let pages = 0
   do {
     const separator = path.includes('?') ? '&' : '?'
-    const { status, body }: ApiResponse = await api(`${path}${cursor ? `${separator}cursor=${encodeURIComponent(cursor)}` : ''}`)
+    const { status, body }: ApiResponse = await api(`${path}${cursor ? `${separator}cursor=${encodeURIComponent(cursor)}` : ''}`, init)
     expect(status, JSON.stringify(body?.error)).toBe(200)
     items.push(...body.data)
     totals.push(body.metadata.page.total)

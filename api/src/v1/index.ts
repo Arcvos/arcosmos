@@ -9,12 +9,14 @@
 import { Scalar } from '@scalar/hono-api-reference'
 import { HTTPException } from 'hono/http-exception'
 import { connectionString, databaseUnavailable, openDatabase, type Sql } from '../db.ts'
+import { apiKeys } from './api-keys.ts'
 import { catalogs } from './catalogs.ts'
 import { classifications } from './classifications.ts'
 import { objectConeRoute, searchObjectCone, searchSkyCone, skyConeRoute } from './cone.ts'
 import { ApiError } from './envelope.ts'
 import { exoplanets } from './exoplanets.ts'
 import { listMembersRoute, listParentsRoute, loadHierarchy } from './hierarchy.ts'
+import { authenticate } from './keys.ts'
 import { distanceBetween, distanceRoute, listNearbyRoute, nearPointRoute, searchNearby, searchNearPoint } from './nearby.ts'
 import { catalogInfo, getObjectRoute, loadObject, objectSummary, resolveObject } from './objects.ts'
 import { listPlanetsRoute, loadPlanets } from './planets.ts'
@@ -23,6 +25,7 @@ import { createRouter, resolutionCatalogs } from './router.ts'
 import { listSolutionsRoute, loadSolutions } from './solutions.ts'
 import { stars } from './stars.ts'
 import { getSystemRoute, loadSystem } from './system.ts'
+import { requestRecord, saveRequest } from './usage.ts'
 
 /** The metadata every response starts with. */
 const stamp = () => ({ api_version: 'v1' as const, generated_at: new Date().toISOString() })
@@ -35,24 +38,42 @@ const SCALAR_CDN = 'https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.76.4'
 
 const v1 = createRouter()
 
+// The documented routes, as 'GET /objects/{identifier}': the requests worth recording.
+let documented: Set<string> | undefined
+function documentedRoutes(): Set<string> {
+  return documented ??= new Set(v1.openAPIRegistry.definitions.flatMap((d) =>
+    d.type === 'route' ? [`${d.route.method.toUpperCase()} ${d.route.path}`] : []))
+}
+
 // One database client per request, opened only if the route needs it (the docs don't),
-// and closed after the response.
+// and closed after the response. A request made with a key to a data route is recorded
+// after the response too (usage.ts).
 v1.use('*', async (c, next) => {
+  const started = Date.now()
+  const url = connectionString(c.env)
   let sql: Sql | undefined
-  c.set('db', () => {
-    if (sql) return sql
-    const url = connectionString(c.env)
+  const db = () => {
     if (!url) throw new ApiError(503, 'unavailable', 'The database is not configured.')
-    return (sql = openDatabase(url))
-  })
+    return (sql ??= openDatabase(url))
+  }
+  c.set('db', db)
+  c.set('apiKey', null)
   try {
     await next()
   } finally {
-    if (sql) c.executionCtx.waitUntil(sql.end())
+    const record = url ? requestRecord(c, V1_BASE, documentedRoutes(), started) : null
+    if (record) c.executionCtx.waitUntil(saveRequest(db(), record).finally(() => sql?.end()))
+    else if (sql) c.executionCtx.waitUntil(sql.end())
   }
 })
 
+// After the middleware above, which sets apiKey to null; this sets it for a good key and
+// refuses a bad one.
+v1.use('*', authenticate)
+
 v1.onError((err, c) => {
+  // A 401 names the scheme a client should authenticate with (RFC 9110).
+  if (err instanceof ApiError && err.status === 401) c.header('WWW-Authenticate', 'Bearer')
   if (err instanceof ApiError) return c.json(err.body(), err.status)
   // Hono's validators throw these for a body they can't read: 400 for malformed JSON,
   // 415 for a body that isn't JSON at all.
@@ -223,8 +244,15 @@ export const routes = v1
   .route('/', exoplanets)
   .route('/', classifications)
   .route('/', stars)
+  .route('/', apiKeys)
 
 // The OpenAPI document and its reference page. Not chained, so they stay out of AppType.
+v1.openAPIRegistry.registerComponent('securitySchemes', 'apiKey', {
+  type: 'http',
+  scheme: 'bearer',
+  description: 'An Arcosmos API key (`arc_…`), from `POST /api-keys`. Optional for now on data routes.',
+})
+
 v1.doc31('/openapi.json', {
   openapi: '3.1.0',
   info: {
@@ -242,10 +270,16 @@ v1.doc31('/openapi.json', {
         + 'the distance between two stars, are documented as derived and carry propagated uncertainties. '
         + '`metadata.catalogs` lists each catalog a response draws on, with its license and citation. SIMBAD '
         + 'data is under the ODbL 1.0 and needs attribution.',
+      '**API keys.** Send a key as `Authorization: Bearer <key>`, and each request is recorded against it. '
+        + 'Create one with `POST /api-keys`. Keys are optional for now: a request without one is answered, '
+        + 'but not recorded. '
+        + 'A request with a malformed, unknown or revoked key is a 401 `invalid_api_key`, on every route.',
       '**Status.** In development and running locally. Endpoints and shapes may still change.',
     ].join('\n\n'),
   },
   servers: [{ url: V1_BASE }],
+  // A key is optional: `{}` allows a request without one. The key routes require it.
+  security: [{ apiKey: [] }, {}],
   tags: [
     { name: 'Objects', description: 'Stars, planets, galaxies and anything else with a name.' },
     { name: 'Spatial', description: 'Searches by position and distance.' },
@@ -253,6 +287,7 @@ v1.doc31('/openapi.json', {
     { name: 'Catalogs', description: 'The catalogs Arcosmos hosts, their releases, licenses and columns.' },
     { name: 'Stars', description: 'Searching the nearby-star volume by distance, brightness and color.' },
     { name: 'Types', description: 'Object types: SIMBAD\'s classification vocabulary and Arcosmos\'s canonical types.' },
+    { name: 'API keys', description: 'Creating keys, and seeing what each has been used for. A key manages only itself until accounts arrive.' },
   ],
 })
 

@@ -7,7 +7,7 @@ import { z } from '@hono/zod-openapi'
 import { apiRoute } from './router.ts'
 import type { Sql } from '../db.ts'
 import { resolveOutcomes, type Outcome } from './objects.ts'
-import { CandidateSchema, CatalogSchema, IdentifierSchema, InvalidRequestSchema, ObjectSummarySchema, ResolutionSchema, UnsupportedMediaTypeSchema, json, serverErrors } from './schemas.ts'
+import { CandidateSchema, CatalogSchema, IdentifierSchema, InvalidRequestSchema, ObjectSummarySchema, ResolutionSchema, UnsupportedMediaTypeSchema, json, commonErrors } from './schemas.ts'
 
 export const MAX_BATCH = 100
 
@@ -86,7 +86,7 @@ export const resolveBatchRoute = apiRoute({
     200: json(ResolveResponseSchema, 'One entry per identifier, in the order sent.'),
     400: json(InvalidRequestSchema, 'The body is not `{ "identifiers": [...] }` with 1 to 100 strings.'),
     415: json(UnsupportedMediaTypeSchema, 'The body is not sent as JSON.'),
-    ...serverErrors,
+    ...commonErrors,
   },
 })
 
