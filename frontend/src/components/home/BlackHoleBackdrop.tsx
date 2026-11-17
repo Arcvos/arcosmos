@@ -3,10 +3,13 @@ import { fitCanvas, startRenderLoop } from "#/lib/canvas";
 import { createBlackHoleRenderer, type BlackHoleView } from "./blackHoleRenderer";
 
 /**
- * Render at 70% of CSS resolution and let the browser upscale. The scene is soft glow, so
- * this halves the pixels shaded per frame with little visible difference.
+ * Render at 70% of the screen's resolution and let the browser upscale. The scene is soft
+ * glow, so this halves the pixels shaded per frame with little visible difference. Pixel
+ * ratios above MAX_PIXEL_RATIO count as that ratio, which keeps a phone's 3x screen sharp
+ * without shading every one of its pixels.
  */
 const RENDER_SCALE = 0.7;
+const MAX_PIXEL_RATIO = 2;
 
 /** The disk turns slowly, so 30 frames per second looks smooth and costs far less on fast displays. */
 const MAX_FPS = 30;
@@ -53,17 +56,19 @@ export function BlackHoleBackdrop({ slotRef }: { slotRef: RefObject<HTMLElement 
       const box = canvas.getBoundingClientRect();
       const slot = slotRef.current?.getBoundingClientRect();
       if (!box.width || !box.height || !slot) return;
-      fitCanvas(canvas, RENDER_SCALE);
+      const pixelRatio = fitCanvas(canvas, MAX_PIXEL_RATIO, RENDER_SCALE);
       const rs = Math.min(slot.height / HOLE.slotHeightInRs, slot.width * HOLE.maxRsPerWidth);
       const view: BlackHoleView = {
         centerX: (slot.left + slot.width / 2 - box.left - box.width / 2) / box.height,
         centerY: -(slot.top + slot.height / 2 - box.top - box.height / 2) / box.height,
         shadowRadius: rs / box.height,
       };
-      const key = `${canvas.width}x${canvas.height}:${view.centerX}:${view.centerY}:${view.shadowRadius}`;
+      // The ratio is in the key because browser zoom can change it while the canvas size
+      // stays the same.
+      const key = `${canvas.width}x${canvas.height}@${pixelRatio}:${view.centerX}:${view.centerY}:${view.shadowRadius}`;
       if (key === traced) return;
       traced = key;
-      renderer.trace(canvas.width, canvas.height, view);
+      renderer.trace(canvas.width, canvas.height, view, pixelRatio);
     };
 
     measure();

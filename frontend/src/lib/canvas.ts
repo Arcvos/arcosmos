@@ -68,18 +68,22 @@ export function startRenderLoop(
 }
 
 /**
- * Matches the canvas backing store to its CSS size times `scale`, where scale is the
- * device pixel ratio capped at `maxScale`. Returns true when the size changed.
+ * Matches the canvas backing store to its CSS size times the device pixel ratio, capped at
+ * `maxRatio`, times `fraction`. A fraction below 1 suits soft scenes: fewer pixels to shade,
+ * upscaled by the browser. It applies to the screen's resolution, not the CSS size, so a
+ * denser screen keeps more detail. Returns the scale, in canvas pixels per CSS pixel.
  */
-export function fitCanvas(canvas: HTMLCanvasElement, maxScale: number): boolean {
+export function fitCanvas(canvas: HTMLCanvasElement, maxRatio: number, fraction = 1): number {
   const box = canvas.getBoundingClientRect();
-  const scale = Math.min(window.devicePixelRatio || 1, maxScale);
+  const scale = Math.min(window.devicePixelRatio || 1, maxRatio) * fraction;
   const width = Math.max(1, Math.round(box.width * scale));
   const height = Math.max(1, Math.round(box.height * scale));
-  if (canvas.width === width && canvas.height === height) return false;
-  canvas.width = width;
-  canvas.height = height;
-  return true;
+  // Assigning a size clears the canvas, even an unchanged one.
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+  return scale;
 }
 
 /** Deterministic PRNG (mulberry32), so every visitor sees the same starfield. */

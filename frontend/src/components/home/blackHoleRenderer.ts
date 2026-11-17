@@ -13,6 +13,12 @@ export interface BlackHoleView {
  */
 const DOPPLER = 0.35;
 
+/**
+ * Canvas pixels per CSS pixel the bloom was tuned at. At other resolutions its mip levels
+ * shift, so the glow keeps the same size on screen.
+ */
+const BLOOM_PIXEL_RATIO = 0.7;
+
 function compile(gl: WebGL2RenderingContext, type: number, source: string) {
   const shader = gl.createShader(type);
   if (!shader) throw new Error("Could not create shader");
@@ -97,12 +103,17 @@ export function createBlackHoleRenderer(gl: WebGL2RenderingContext) {
   );
 
   let current: BlackHoleView = { centerX: 0, centerY: 0, shadowRadius: 0.1 };
+  let bloomLod = 0;
 
   return {
-    /** Re-traces light paths. Call when the canvas size or the view changes. */
-    trace(w: number, h: number, view: BlackHoleView) {
+    /**
+     * Re-traces light paths. Call when the canvas size or the view changes. `pixelRatio` is
+     * canvas pixels per CSS pixel, as `fitCanvas` returns.
+     */
+    trace(w: number, h: number, view: BlackHoleView, pixelRatio: number) {
       if (w !== width || h !== height) allocate(w, h);
       current = view;
+      bloomLod = Math.log2(pixelRatio / BLOOM_PIXEL_RATIO);
       gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
       gl.viewport(0, 0, w, h);
       gl.useProgram(trace.program);
@@ -129,6 +140,7 @@ export function createBlackHoleRenderer(gl: WebGL2RenderingContext) {
       gl.uniform1f(shade.uniform("uScale"), current.shadowRadius);
       gl.uniform1f(shade.uniform("uTime"), time % 3600);
       gl.uniform1f(shade.uniform("uDoppler"), DOPPLER);
+      gl.uniform1f(shade.uniform("uBloomLod"), bloomLod);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
   };

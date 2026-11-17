@@ -137,6 +137,7 @@ uniform vec2 uCenter;
 uniform float uScale;
 uniform float uTime;
 uniform float uDoppler;
+uniform float uBloomLod;  // mip level offset that keeps the bloom one size on screen
 out vec4 outColor;
 ${COMMON}
 const float SPIN = 2.4;    // speed-up of the Keplerian rotation, so the disk visibly turns
@@ -223,8 +224,9 @@ void main() {
   col = far.rgb + col * (1.0 - far.a);
   col += vec3(1.0, 0.88, 0.7) * photonRing() * 0.8;
   col = near.rgb + col * (1.0 - near.a);
-  vec3 bloom = textureLod(uGlow, uv, 3.0).rgb * 0.2 + textureLod(uGlow, uv, 5.0).rgb * 0.25
-    + textureLod(uGlow, uv, 7.0).rgb * 0.25;
+  vec3 bloom = textureLod(uGlow, uv, 3.0 + uBloomLod).rgb * 0.2
+    + textureLod(uGlow, uv, 5.0 + uBloomLod).rgb * 0.25
+    + textureLod(uGlow, uv, 7.0 + uBloomLod).rgb * 0.25;
   col += bloom * 0.9;
   col = 1.0 - exp(-col * 1.5);  // filmic exposure: the bright inner disk saturates to warm white
   col += (hash(vec3(gl_FragCoord.xy, fract(uTime) * 61.0)) - 0.5) * 0.02;  // light film grain

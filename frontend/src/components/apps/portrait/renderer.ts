@@ -9,7 +9,8 @@ import { PULSAR_FRAGMENT, STAR_FRAGMENT, VERTEX } from "./shaders";
 const MAX_FPS = 30;
 
 interface Scene {
-  resize: (width: number, height: number) => void;
+  /** Canvas size, and canvas pixels per CSS pixel. */
+  resize: (width: number, height: number, pixelRatio: number) => void;
   draw: (time: number) => void;
 }
 
@@ -247,9 +248,9 @@ async function blackHoleScene(gl: WebGL2RenderingContext): Promise<Scene> {
   const { createBlackHoleRenderer } = await import("#/components/home/blackHoleRenderer");
   const renderer = createBlackHoleRenderer(gl);
   return {
-    resize(w, h) {
+    resize(w, h, pixelRatio) {
       // The hole's shadow takes a fifth of the frame's height, as on the landing page.
-      renderer.trace(w, h, { centerX: 0, centerY: 0, shadowRadius: 1 / 4.9 });
+      renderer.trace(w, h, { centerX: 0, centerY: 0, shadowRadius: 1 / 4.9 }, pixelRatio);
     },
     draw(time) {
       renderer.draw(time);
@@ -297,12 +298,12 @@ export async function startPortrait(
     return null;
   }
 
-  // The black hole is soft glow and renders at a lower scale, as on the landing page;
-  // star surfaces keep more detail.
-  const scale = portrait.kind === "black_hole" ? 0.7 : 1.25;
+  // The black hole is soft glow and renders at 70% of the screen's resolution, as on the
+  // landing page; star surfaces keep more detail.
+  const [maxRatio, fraction] = portrait.kind === "black_hole" ? [2, 0.7] : [1.25, 1];
   const measure = () => {
-    fitCanvas(canvas, scale);
-    scene.resize(canvas.width, canvas.height);
+    const pixelRatio = fitCanvas(canvas, maxRatio, fraction);
+    scene.resize(canvas.width, canvas.height, pixelRatio);
   };
   measure();
   const loop = startRenderLoop(canvas, (time) => scene.draw(time), {
