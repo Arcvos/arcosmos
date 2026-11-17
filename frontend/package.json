@@ -6,7 +6,7 @@
     "#/*": "./src/*"
   },
   "scripts": {
-    "dev": "vp dev --port 3000",
+    "dev": "CLOUDFLARE_DEV_REGISTRY_PATH=../.wrangler/dev-registry vp dev --port 3000",
     "generate-routes": "vp build",
     "build": "vp build",
     "preview": "vp preview",

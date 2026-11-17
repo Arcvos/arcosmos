@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "pnpm run --parallel \"/^dev:/\"",
-    "dev:worker": "wrangler dev",
+    "dev:worker": "CLOUDFLARE_DEV_REGISTRY_PATH=../.wrangler/dev-registry wrangler dev",
     "dev:types": "tsc -p tsconfig.types.json --watch --preserveWatchOutput",
     "build:types": "tsc -p tsconfig.types.json",
     "deploy": "wrangler deploy --minify",

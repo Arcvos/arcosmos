@@ -450,8 +450,19 @@ the shared component allows null wherever it is used.
   plain `fetch` to the API's URL. A Worker can't fetch another Worker on the same
   workers.dev subdomain or zone: it gets error 1042. `API_URL` is only the public address
   that curl examples and the reference's servers ("Try it") show: `https://api.arcosmos.space`
-  in `wrangler.jsonc`, and `http://localhost:8787` from `frontend/.dev.vars` locally. Locally,
-  `pnpm dev` connects the binding to the API's `wrangler dev` session.
+  in `wrangler.jsonc`, and `http://localhost:8787` from `frontend/.dev.vars` locally.
+- Locally, `pnpm dev` connects the binding to the API's `wrangler dev` session through a dev
+  registry, `.wrangler/dev-registry` at the repo root.
+  - Both dev scripts name it in `CLOUDFLARE_DEV_REGISTRY_PATH`. Wrangler and the Vite plugin
+    otherwise each use a different default registry, and the binding answers "Worker "api"
+    not found" as plain text.
+  - `shellEmulator` in `pnpm-workspace.yaml` makes the `VAR=value` syntax work on Windows.
+  - Plain `wrangler dev` or `vp dev` skips the setting, so start them with the package
+    scripts.
+  - A session that doesn't shut down cleanly leaves its entries behind. A new server won't
+    replace them until they are 90 s old, and until then the binding answers "Network
+    connection lost". So the root `pnpm dev` deletes the registry before it starts. A live
+    server writes its entry back within 10 s.
 
 - `AppType` comes from declarations the API emits to `api/dist/types` (the `api/rpc` package
   export), not from its source.

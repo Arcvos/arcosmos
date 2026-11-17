@@ -18,3 +18,9 @@ allowBuilds:
 
 overrides:
   vite: npm:@voidzero-dev/vite-plus-core@1.0.0
+
+# Runs package scripts in pnpm's own bash-like shell, so `VAR=value command` works on
+# Windows too. The dev scripts use it to share one dev registry: wrangler (the API) and the
+# Vite plugin (the frontend) each default to a different one (wrangler 4.159, plugin 1.68),
+# and the frontend's API binding would find nothing.
+shellEmulator: true
