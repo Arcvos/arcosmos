@@ -142,6 +142,7 @@ out vec4 outColor;
 ${COMMON}
 const float SPIN = 2.4;    // speed-up of the Keplerian rotation, so the disk visibly turns
 const float CYCLE = 20.0;  // seconds per noise layer; two offset layers keep shear bounded
+const vec3 VOID = vec3(5.0, 6.0, 12.0) / 255.0;  // --color-void in styles.css (#05060c)
 
 float hash(vec3 p) {
   p = fract(p * 0.3183099 + 0.1);
@@ -197,8 +198,6 @@ vec3 sky(vec3 d) {
     float twinkle = 0.6 + 0.4 * sin(uTime * 1.3 + seed * 60.0);
     col += star * twinkle * (layer == 0 ? 1.0 : 0.5) * mix(vec3(1.0, 0.85, 0.7), vec3(0.75, 0.85, 1.0), hash(vec3(id, 9.0)));
   }
-  vec3 q = vec3(cos(lon) * cos(lat), lat, sin(lon) * cos(lat));
-  col += vec3(0.07, 0.035, 0.13) * pow(fbm(q * 2.2 + 4.0), 2.5) * 1.8;  // faint violet nebula
   return col;
 }
 
@@ -229,6 +228,10 @@ void main() {
     + textureLod(uGlow, uv, 7.0 + uBloomLod).rgb * 0.25;
   col += bloom * 0.9;
   col = 1.0 - exp(-col * 1.5);  // filmic exposure: the bright inner disk saturates to warm white
-  col += (hash(vec3(gl_FragCoord.xy, fract(uTime) * 61.0)) - 0.5) * 0.02;  // light film grain
+  // Light film grain, faded out in empty sky so the background stays an even black.
+  float lit = smoothstep(0.0, 0.08, max(col.r, max(col.g, col.b)));
+  col += (hash(vec3(gl_FragCoord.xy, fract(uTime) * 61.0)) - 0.5) * 0.02 * lit;
+  // Empty sky is the page's black, so the hero meets the sections around it without a seam.
+  col = VOID + col * (1.0 - VOID);
   outColor = vec4(col, 1.0);
 }`;

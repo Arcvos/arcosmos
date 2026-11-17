@@ -10,7 +10,7 @@ export function Hero() {
   return (
     <section className="relative isolate flex min-h-svh flex-col items-center overflow-hidden bg-void">
       <BlackHoleBackdrop slotRef={slotRef} />
-      {/* Fades the nebula into the plain background of the next section. */}
+      {/* Fades the stars and the disk's glow into the plain background of the next section. */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 bottom-0 -z-5 h-20 bg-linear-to-b from-transparent to-void"
