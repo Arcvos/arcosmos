@@ -1,19 +1,34 @@
 // PostgreSQL access for API requests.
 //
 // Locally the connection string is DATABASE_URL in .dev.vars, pointing at the database
-// the ingest jobs load. Once there is a hosted database, a Hyperdrive binding named
-// HYPERDRIVE takes precedence and nothing else changes.
+// the ingest jobs load. With a hosted database, two Hyperdrive bindings take precedence:
+//
+// - HYPERDRIVE caches read queries (for up to a minute, and a write doesn't clear the
+//   cache). Catalog data changes only when a release is loaded, so data routes use it.
+// - HYPERDRIVE_FRESH has caching disabled. API keys and the request log use it: through
+//   the cache, a revoked key would keep working and usage would lag.
 import postgres from 'postgres'
 
 export type Sql = postgres.Sql
 
 export interface DatabaseBindings {
   HYPERDRIVE?: Hyperdrive
+  HYPERDRIVE_FRESH?: Hyperdrive
   DATABASE_URL?: string
 }
 
+/** The connection for catalog reads, which may be answered from Hyperdrive's cache. */
 export function connectionString(env: DatabaseBindings): string | undefined {
   return env.HYPERDRIVE?.connectionString ?? env.DATABASE_URL
+}
+
+/**
+ * The connection for reads that must be current: keys, and what they have been used for.
+ * It never falls back to HYPERDRIVE, whose cache would serve stale answers. Without
+ * HYPERDRIVE_FRESH or DATABASE_URL, every request that needs a key fails with 503.
+ */
+export function freshConnectionString(env: DatabaseBindings): string | undefined {
+  return env.HYPERDRIVE_FRESH?.connectionString ?? env.DATABASE_URL
 }
 
 // postgres.js's own connection failures, by error code.

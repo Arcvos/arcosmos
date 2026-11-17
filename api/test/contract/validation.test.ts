@@ -1,11 +1,13 @@
-// Requests rejected before any database work: validation, unknown parameters, bodies,
-// malformed API keys. Every rejection must use the API's error shape. Needs no database.
+// Requests rejected before any data is read: validation, unknown parameters, bodies,
+// missing and malformed API keys. Every rejection must use the API's error shape. Needs
+// no database: without one, test/setup.ts lets the fixture keys through.
 import { exports } from 'cloudflare:workers'
 import { describe, expect, it } from 'vitest'
 import {
   ApiKeyRequiredSchema, InvalidApiKeySchema, InvalidRequestSchema, UnsupportedMediaTypeSchema,
 } from '../../src/v1/schemas.ts'
-import { api, expectSchema, postJson } from '../helpers.ts'
+import { CLIENT_KEY } from '../fixture-keys.ts'
+import { api, apiWithoutKey, expectSchema, postJson, withKey } from '../helpers.ts'
 
 const enc = encodeURIComponent
 
@@ -95,7 +97,7 @@ describe('API keys', () => {
     ['GET', `/api-keys/${id}/requests`],
     ['DELETE', `/api-keys/${id}`],
   ])('answers %s %s without a key with 401 api_key_required', async (method, path) => {
-    const { status, body } = await api(`/api/v1${path}`, { method })
+    const { status, body } = await apiWithoutKey(`/api/v1${path}`, { method })
     expect(status).toBe(401)
     expectSchema(ApiKeyRequiredSchema, body)
   })
@@ -107,12 +109,12 @@ describe('API keys', () => {
     ['a field the route does not take', { nam: 'Thesis' }],
     ['a name that is not a string', { name: 42 }],
   ])('refuses to create a key with %s', async (_, payload) => {
-    const { status, body } = await postJson('/api/v1/api-keys', payload)
+    const { status, body } = await postJson('/api/v1/api-keys', payload, withKey(CLIENT_KEY))
     expect(status, JSON.stringify(body)).toBe(400)
     expectSchema(InvalidRequestSchema, body)
   })
 
-  it('refuses a key id that is not a UUID with 400, before asking for a key', async () => {
+  it('refuses a key id that is not a UUID with 400', async () => {
     const { status, body } = await api('/api/v1/api-keys/abc/requests')
     expect(status).toBe(400)
     expectSchema(InvalidRequestSchema, body)

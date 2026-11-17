@@ -8,7 +8,8 @@ from datetime import UTC, datetime
 
 from psycopg.rows import dict_row
 
-from . import gaia_tiles, identity, pipeline, sky_index
+from . import client_keys, gaia_tiles, identity, pipeline, sky_index
+from .client_keys import ClientKeyError
 from .config import ConfigError, load_config
 from .db import MigrationError, connect, migrate
 from .rawstore import RawStoreError
@@ -77,6 +78,18 @@ def _resolve(database_url: str, name: str) -> None:
                   f"{c['object_id']}")
 
 
+def _client_key(database_url: str, name: str) -> None:
+    with connect(database_url) as conn:
+        key = client_keys.create_or_rotate(conn, name)
+    # Only the key itself goes to stdout, so it can be piped (e.g. into `wrangler secret put`).
+    revoked = f" Revoked {', '.join(key.revoked_prefixes)}." if key.revoked_prefixes else ""
+    print(f"Created {key.prefix}... for first-party client {key.client} (id {key.id}).{revoked}",
+          file=sys.stderr)
+    print("This is the only time the key is shown. Store it as the client's ARCOSMOS_API_KEY.",
+          file=sys.stderr)
+    print(key.secret)
+
+
 def _oid_range(text: str) -> tuple[int, int]:
     lo, sep, hi = text.partition("-")
     if not sep or not lo.isdigit() or not hi.isdigit():
@@ -98,6 +111,10 @@ def main(argv: list[str] | None = None) -> int:
                                           "sync also does this)")
     resolve = commands.add_parser("resolve", help="look up a name or designation")
     resolve.add_argument("name", nargs="+", help="e.g. Proxima Centauri b")
+    client_key = commands.add_parser(
+        "client-key", help="create the API key of a first-party client (one of Arcosmos's own "
+                           "apps), revoking its previous key; prints the key once")
+    client_key.add_argument("name", help="the client's name, e.g. arcosmos-web")
     gaia = commands.add_parser("gaia-tiles", help="prototype: write a few Gaia DR3 subset "
                                                   "tiles to R2 for the Worker read test")
     gaia.add_argument("--tile", action="append", metavar="ORDER:NPIX",
@@ -152,6 +169,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(json.dumps(sky_index.refresh(conn), indent=2))
         elif args.command == "resolve":
             _resolve(cfg.database_url, " ".join(args.name))
+        elif args.command == "client-key":
+            _client_key(cfg.database_url, args.name)
         elif args.command == "gaia-tiles":
             tiles = ([gaia_tiles.Tile(*map(int, t.split(":"))) for t in args.tile] if args.tile
                      else [gaia_tiles.Tile(*t) for t in gaia_tiles.DEFAULT_TILES.values()])
@@ -167,7 +186,8 @@ def main(argv: list[str] | None = None) -> int:
             job, _ = JOBS[args.command]
             pipeline.run(cfg, job, release=args.release, refresh=args.refresh,
                          allow_shrink=args.allow_shrink)
-    except (ConfigError, MigrationError, IngestError, RawStoreError, TapError) as exc:
+    except (ConfigError, MigrationError, IngestError, RawStoreError, TapError,
+            ClientKeyError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     return 0

@@ -4,6 +4,8 @@
 import { OpenAPIHono, createRoute, z, type RouteConfig } from '@hono/zod-openapi'
 import type { MiddlewareHandler } from 'hono'
 import type { DatabaseBindings, Sql } from '../db.ts'
+import type { RequestKey } from './keys.ts'
+import type { RateLimitBindings } from './rate-limit.ts'
 import type { Resolution } from './schemas.ts'
 
 /**
@@ -52,20 +54,31 @@ export function hasPlanetsParam(description: string) {
     .optional().openapi({ description })
 }
 
-/** createRoute, with unknown query parameters rejected. Every /api/v1 route is declared with it. */
-export function apiRoute<P extends string, R extends Omit<RouteConfig, 'path'> & { path: P }>(config: R) {
+/**
+ * createRoute, with unknown query parameters rejected. Every /api/v1 route is declared with
+ * it. `middleware` runs after that check and before validation, as for a check on who may
+ * call the route at all.
+ */
+export function apiRoute<P extends string, R extends Omit<RouteConfig, 'path' | 'middleware'> & { path: P }>(
+  config: R, ...middleware: MiddlewareHandler<V1Env>[]
+) {
   const query = config.request?.query
   const declared = query && 'shape' in query ? Object.keys(query.shape as object) : []
-  return createRoute({ ...config, middleware: rejectUnknownQuery(declared) })
+  return createRoute({ ...config, middleware: [rejectUnknownQuery(declared), ...middleware] })
 }
 
 export type V1Env = {
-  Bindings: DatabaseBindings
+  Bindings: DatabaseBindings & RateLimitBindings
   Variables: {
-    /** The request's database client, opened on first use (index.ts sets it). */
+    /** The request's client for catalog reads, which Hyperdrive may cache (index.ts sets it). */
     db: () => Sql
-    /** The API key the request was made with, or null for none (keys.ts authenticates it). */
-    apiKey: { id: string } | null
+    /** The request's client for keys and usage, never cached (db.ts). */
+    dbFresh: () => Sql
+    /**
+     * The API key the request was made with (keys.ts authenticates it). Null only on the
+     * routes that need no key: the reference page and the OpenAPI document.
+     */
+    apiKey: RequestKey | null
   }
 }
 

@@ -2,10 +2,10 @@
 // (api_requests, db/migrations/0009). index.ts records each request after its response,
 // so recording never delays an answer, and a failed write never fails a request.
 //
-// Only requests made with a key to documented data routes are recorded. The reference
-// pages aren't API calls, and the key routes (/api-keys/...) are left out so that checking
-// a key's usage doesn't add to it. Anonymous requests aren't recorded: that would be a
-// database write per request, and Workers observability already counts traffic.
+// Every request to a documented data route is recorded once its key is accepted,
+// including those refused afterwards (400, 404, 429). The reference pages aren't API
+// calls, and the key routes (/api-keys/...) are left out so that checking a key's usage
+// doesn't add to it. A request refused for its key (401) has no key to record it against.
 import type { Context } from 'hono'
 import { matchedRoutes } from 'hono/route'
 import { databaseUnavailable, type Sql } from '../db.ts'
@@ -19,6 +19,8 @@ export interface RequestRecord {
   path: string
   status: number
   duration_ms: number
+  /** For a first-party key: the app that made the request (first-party.ts). */
+  client_app: string | null
 }
 
 /** Paths are cut to this length, so a very long query can't bloat the log. */
@@ -56,6 +58,7 @@ export function requestRecord(c: Context<V1Env>, base: string, documented: Set<s
     path: (url.pathname.slice(base.length) + url.search).slice(0, MAX_PATH),
     status: c.res.status,
     duration_ms: Math.max(0, Date.now() - started),
+    client_app: key.app,
   }
 }
 

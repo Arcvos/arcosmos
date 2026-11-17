@@ -55,7 +55,7 @@ export function ApiCallsSheet({ origin, calls }: { origin: string; calls: ApiCal
           <SheetTitle>The API calls behind this page</SheetTitle>
           <SheetDescription>
             This page is a client of the public Arcosmos API. These are the requests it made, ready
-            to repeat, and what each returned.
+            to repeat with your own API key, and what each returned.
           </SheetDescription>
         </SheetHeader>
 
@@ -91,7 +91,8 @@ export function ApiCallsSheet({ origin, calls }: { origin: string; calls: ApiCal
 
 function CallDetail({ origin, call }: { origin: string; call: ApiCall }) {
   const url = `${origin}${V1_BASE}${call.path}`;
-  const curl = `curl '${url}'`;
+  // Every route needs a key: the reader repeats the call with their own.
+  const curl = `curl -H "Authorization: Bearer $ARCOSMOS_API_KEY" '${url}'`;
   const json = JSON.stringify(call.body, null, 2);
 
   return (

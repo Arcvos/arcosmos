@@ -1,5 +1,6 @@
 // API keys: creating one, using it, reading what it was used for, and revoking it. Writes
 // to the loaded database; every key the tests create, and its requests, is deleted after.
+// Keys are created with the test file's first-party key, as the website creates them.
 import { exports } from 'cloudflare:workers'
 import { afterAll, expect, it, vi } from 'vitest'
 import {
@@ -7,7 +8,10 @@ import {
 } from '../../src/v1/api-keys-schemas.ts'
 import { KEY_PATTERN, generateKey, keyDigest } from '../../src/v1/keys.ts'
 import { ForbiddenSchema, InvalidApiKeySchema, InvalidRequestSchema } from '../../src/v1/schemas.ts'
-import { allPages, api, closeDatabase, database, describeWithDatabase, expectSchema, postJson } from '../helpers.ts'
+import { CLIENT_KEY } from '../fixture-keys.ts'
+import {
+  allPages, api, closeDatabase, database, describeWithDatabase, expectSchema, postJson, withKey,
+} from '../helpers.ts'
 
 interface Key {
   id: string
@@ -26,14 +30,10 @@ afterAll(async () => {
 })
 
 async function createKey(name = 'Integration test'): Promise<Key> {
-  const { status, body } = await postJson('/api/v1/api-keys', { name })
+  const { status, body } = await postJson('/api/v1/api-keys', { name }, withKey(CLIENT_KEY))
   expect(status, JSON.stringify(body)).toBe(201)
   created.push(body.data.id)
   return body.data
-}
-
-function withKey(key: Key, init: RequestInit = {}): RequestInit {
-  return { ...init, headers: { ...init.headers, authorization: `Bearer ${key.secret}` } }
 }
 
 /** How many requests the database holds for a key. */
@@ -53,7 +53,9 @@ async function call(key: Key, path: string): Promise<number> {
 describeWithDatabase('creating a key', () => {
   it('returns the key once, stores only its hash, and sends no-store', async () => {
     const response = await exports.default.fetch(new Request('https://api.test/api/v1/api-keys', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: '  Thesis pipeline ' }),
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${CLIENT_KEY.secret}` },
+      body: JSON.stringify({ name: '  Thesis pipeline ' }),
     }))
     expect(response.status).toBe(201)
     expect(response.headers.get('cache-control')).toBe('no-store')
@@ -73,7 +75,7 @@ describeWithDatabase('creating a key', () => {
   })
 
   it('needs no body', async () => {
-    const { status, body } = await api('/api/v1/api-keys', { method: 'POST' })
+    const { status, body } = await api('/api/v1/api-keys', withKey(CLIENT_KEY, { method: 'POST' }))
     expect(status).toBe(201)
     created.push(body.data.id)
     expect(body.data.name).toBeNull()
@@ -138,13 +140,8 @@ describeWithDatabase('using a key', () => {
     expect(new Set(paged.totals)).toEqual(new Set([await recordedCount(key)]))
   })
 
-  it('still answers requests without a key', async () => {
-    const { status } = await api('/api/v1/catalogs')
-    expect(status).toBe(200)
-  })
-
   it('refuses a well-formed key that Arcosmos never issued', async () => {
-    const { status, body } = await api('/api/v1/catalogs', withKey({ id: '', secret: generateKey() }))
+    const { status, body } = await api('/api/v1/catalogs', withKey({ secret: generateKey() }))
     expect(status).toBe(401)
     expectSchema(InvalidApiKeySchema, body)
   })

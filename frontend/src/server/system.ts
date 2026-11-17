@@ -10,7 +10,7 @@ import { api, apiOrigin, identifierParam } from "./api";
 export const viewSystem = createServerFn({ method: "GET" })
   .validator((query: string) => query)
   .handler(async ({ data: query }) => {
-    const objects = api().objects[":identifier"];
+    const objects = api("system").objects[":identifier"];
     const system = await (await objects.system.$get({ param: identifierParam(query) })).json();
     // The page shows the calls it made, so a reader can repeat them against the API.
     const origin = apiOrigin();

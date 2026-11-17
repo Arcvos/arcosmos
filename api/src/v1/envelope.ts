@@ -10,6 +10,8 @@ export class ApiError extends Error {
     readonly code: string,
     message: string,
     readonly details?: Record<string, unknown>,
+    /** Response headers the error comes with, such as Retry-After. */
+    readonly headers?: Record<string, string>,
   ) {
     super(message)
   }

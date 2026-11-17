@@ -423,10 +423,13 @@ export const InvalidRequestSchema = z.object({
 
 export const NotFoundSchema = z.object({ error: errorBody('not_found') }).openapi('NotFoundError')
 export const InvalidApiKeySchema = z.object({ error: errorBody('invalid_api_key') }).openapi('InvalidApiKeyError', {
-  description: 'The request sent an API key that is malformed, unknown or revoked. A request without a key is not refused.',
+  description: 'The request sent an API key that is malformed, unknown or revoked.',
 })
 export const ApiKeyRequiredSchema = z.object({ error: errorBody('api_key_required') }).openapi('ApiKeyRequiredError', {
-  description: 'The route needs an API key, and the request sent none.',
+  description: 'The request sent no API key. Every route needs one.',
+})
+export const RateLimitedSchema = z.object({ error: errorBody('rate_limited') }).openapi('RateLimitedError', {
+  description: 'The key made too many requests in a short time. Retry after the seconds `Retry-After` gives.',
 })
 export const ForbiddenSchema = z.object({ error: errorBody('forbidden') }).openapi('ForbiddenError')
 const InternalErrorSchema = z.object({ error: errorBody('internal_error') }).openapi('InternalError')
@@ -447,7 +450,17 @@ export function json<T extends z.ZodType>(schema: T, description: string) {
 
 /** The errors any route can return. */
 export const commonErrors = {
-  401: json(InvalidApiKeySchema, 'The API key sent is malformed, unknown or revoked.'),
+  401: json(z.union([ApiKeyRequiredSchema, InvalidApiKeySchema]),
+    'The request sent no API key, or one that is malformed, unknown or revoked.'),
+  429: {
+    ...json(RateLimitedSchema, 'Too many requests with this key in a short time.'),
+    headers: {
+      'Retry-After': {
+        description: 'Seconds to wait before trying again.',
+        schema: { type: 'integer' as const, example: 10 },
+      },
+    },
+  },
   500: json(InternalErrorSchema, 'The request failed on our side.'),
   503: json(UnavailableSchema, 'The database is not configured or cannot be reached.'),
 }

@@ -1,0 +1,64 @@
+// Runs before each test file (vitest.config.ts, setupFiles): makes the file's fixture keys
+// (fixture-keys.ts) work.
+//
+// With the loaded database, the keys are inserted before the file's tests and deleted
+// after them, with every request they made. Without one, the key lookup is replaced so the
+// fixture keys are found anyway: the contract tests then still get past authentication to
+// the checks they make, none of which reads the database.
+import { env } from 'cloudflare:workers'
+import { afterAll, beforeAll, vi } from 'vitest'
+import { openDatabase } from '../src/db.ts'
+import { keyDigest, keyPrefix } from '../src/v1/keys.ts'
+import { FIXTURE_KEYS } from './fixture-keys.ts'
+
+vi.mock('../src/v1/key-lookup.ts', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../src/v1/key-lookup.ts')>()
+  const { env } = await import('cloudflare:workers')
+  if (env.DATABASE_URL) return original
+  return {
+    ...original,
+    // fixture-keys.ts is imported on lookup, not here: it imports keys.ts, which imports
+    // this module, so importing it while this factory runs would wait on itself forever.
+    findKey: async (_db: unknown, digest: string) => (await import('./fixture-keys.ts')).fixtureRecord(digest),
+  }
+})
+
+const url = env.DATABASE_URL
+
+beforeAll(async () => {
+  if (!url) return
+  const sql = openDatabase(url)
+  try {
+    for (const key of FIXTURE_KEYS) {
+      await sql`
+        insert into api_keys (id, name, prefix, secret_sha256, client)
+        values (${key.id}, 'Test suite', ${keyPrefix(key.secret)}, ${await keyDigest(key.secret)}, ${key.client})`
+    }
+  } finally {
+    await sql.end()
+  }
+})
+
+afterAll(async () => {
+  if (!url) return
+  const sql = openDatabase(url)
+  const ids = FIXTURE_KEYS.map((key) => key.id)
+  try {
+    // A request's record is written after its response, so the last few may still be on
+    // their way: a write landing between the two deletes fails the second. Try again.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await sql.begin(async (tx) => {
+          await tx`delete from api_requests where api_key_id in ${tx(ids)}`
+          await tx`delete from api_keys where id in ${tx(ids)}`
+        })
+        break
+      } catch (err) {
+        if (attempt === 5) throw err
+        await new Promise((resolve) => setTimeout(resolve, 200 * attempt))
+      }
+    }
+  } finally {
+    await sql.end()
+  }
+})

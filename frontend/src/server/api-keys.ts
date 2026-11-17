@@ -1,12 +1,14 @@
 // Server functions for the API keys page (/api-keys). Each relays the API's body as it is
 // returned: `{ data, metadata }`, or `{ error }` (check `'error' in result`).
 //
-// Until accounts exist, keys live in the browser that created them, and a key is managed
-// with itself: the browser sends the key here, and it goes on to the API as
-// `Authorization: Bearer <key>`. Every function that carries a key is a POST, so the key
-// travels in a request body, never in a URL that logs or history would keep.
+// Until accounts exist, a key is created with the site's own first-party key (only such a
+// key may create keys), and kept in the browser that created it. It is then managed with
+// itself: the browser sends the key here, and it goes on to the API as
+// `Authorization: Bearer <key>`, with nothing of the site's. Every function that carries a
+// key is a POST, so the key travels in a request body, never in a URL that logs or
+// history would keep.
 import { createServerFn } from "@tanstack/react-start";
-import { api, apiOrigin } from "./api";
+import { api, apiOrigin, apiWithKey } from "./api";
 
 /** A key's id and the key itself, as the browser holds them. */
 export interface KeyCredentials {
@@ -21,19 +23,16 @@ function credentials(input: unknown): KeyCredentials {
   return { id, secret };
 }
 
-/** The API call for one key: its id as a path parameter, and the key as a bearer token. */
+/** The API's key routes, called with the key itself, and that key's id as the path parameter. */
 function asKey({ id, secret }: KeyCredentials) {
   // hc doesn't encode path parameters.
-  return [
-    { param: { id: encodeURIComponent(id) } },
-    { headers: { authorization: `Bearer ${secret}` } },
-  ] as const;
+  return { route: apiWithKey(secret)["api-keys"][":id"], param: { id: encodeURIComponent(id) } };
 }
 
 /** Where the API is served, for the examples the page shows. */
 export const getApiOrigin = createServerFn({ method: "GET" }).handler(() => apiOrigin());
 
-/** POST /api/v1/api-keys. The body holds the new key, shown only this once. */
+/** POST /api/v1/api-keys, with the site's key. The body holds the new key, shown only this once. */
 export const createApiKey = createServerFn({ method: "POST" })
   .validator((input: { name?: string }) => {
     const name = input?.name;
@@ -41,7 +40,7 @@ export const createApiKey = createServerFn({ method: "POST" })
     return { name };
   })
   .handler(async ({ data: { name } }) => {
-    const res = await api()["api-keys"].$post({ json: name ? { name } : {} });
+    const res = await api("api-keys")["api-keys"].$post({ json: name ? { name } : {} });
     return res.json();
   });
 
@@ -49,7 +48,8 @@ export const createApiKey = createServerFn({ method: "POST" })
 export const getApiKey = createServerFn({ method: "POST" })
   .validator(credentials)
   .handler(async ({ data }) => {
-    const res = await api()["api-keys"][":id"].$get(...asKey(data));
+    const { route, param } = asKey(data);
+    const res = await route.$get({ param });
     return res.json();
   });
 
@@ -62,9 +62,9 @@ export const listApiKeyRequests = createServerFn({ method: "POST" })
     return { ...credentials(input), cursor };
   })
   .handler(async ({ data: { cursor, ...key } }) => {
-    const [args, options] = asKey(key);
+    const { route, param } = asKey(key);
     const query = { limit: "20", ...(cursor && { cursor }) };
-    const res = await api()["api-keys"][":id"].requests.$get({ ...args, query }, options);
+    const res = await route.requests.$get({ param, query });
     return res.json();
   });
 
@@ -72,6 +72,7 @@ export const listApiKeyRequests = createServerFn({ method: "POST" })
 export const revokeApiKey = createServerFn({ method: "POST" })
   .validator(credentials)
   .handler(async ({ data }) => {
-    const res = await api()["api-keys"][":id"].$delete(...asKey(data));
+    const { route, param } = asKey(data);
+    const res = await route.$delete({ param });
     return res.json();
   });

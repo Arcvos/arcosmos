@@ -4,8 +4,9 @@ import type { DatabaseBindings } from './db.ts'
 import { GaiaCatalog } from './gaia/catalog.ts'
 import { r2Store } from './gaia/store.ts'
 import { routes as v1, V1_BASE } from './v1/index.ts'
+import type { RateLimitBindings } from './v1/rate-limit.ts'
 
-type Bindings = DatabaseBindings & {
+type Bindings = DatabaseBindings & RateLimitBindings & {
   CATALOGS: R2Bucket
   /** Enables /internal routes when set; requests must send it as x-internal-token. */
   INTERNAL_TOKEN?: string

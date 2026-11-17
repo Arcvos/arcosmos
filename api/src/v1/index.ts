@@ -8,7 +8,7 @@
 // clients won't see them.
 import { Scalar } from '@scalar/hono-api-reference'
 import { HTTPException } from 'hono/http-exception'
-import { connectionString, databaseUnavailable, openDatabase, type Sql } from '../db.ts'
+import { connectionString, databaseUnavailable, freshConnectionString, openDatabase, type Sql } from '../db.ts'
 import { apiKeys } from './api-keys.ts'
 import { catalogs } from './catalogs.ts'
 import { classifications } from './classifications.ts'
@@ -20,6 +20,7 @@ import { authenticate } from './keys.ts'
 import { distanceBetween, distanceRoute, listNearbyRoute, nearPointRoute, searchNearby, searchNearPoint } from './nearby.ts'
 import { catalogInfo, getObjectRoute, loadObject, objectSummary, resolveObject } from './objects.ts'
 import { listPlanetsRoute, loadPlanets } from './planets.ts'
+import { KEY_RATE_LIMIT, RATE_WINDOW_SECONDS, rateLimit } from './rate-limit.ts'
 import { resolveBatch, resolveBatchRoute } from './resolve.ts'
 import { createRouter, resolutionCatalogs } from './router.ts'
 import { listSolutionsRoute, loadSolutions } from './solutions.ts'
@@ -45,36 +46,55 @@ function documentedRoutes(): Set<string> {
     d.type === 'route' ? [`${d.route.method.toUpperCase()} ${d.route.path}`] : []))
 }
 
-// One database client per request, opened only if the route needs it (the docs don't),
-// and closed after the response. A request made with a key to a data route is recorded
-// after the response too (usage.ts).
+/** The routes any client may read without a key: the reference page and the document it renders. */
+const PUBLIC_PATHS = new Set([`${V1_BASE}/docs`, `${V1_BASE}/openapi.json`])
+
+// Two database clients per request, each opened only if the request needs it (the docs
+// need neither): `db` for catalog reads, which Hyperdrive may cache, and `dbFresh` for
+// keys and usage, which it must not (db.ts). Both are closed after the response. The
+// request is recorded after the response too (usage.ts).
 v1.use('*', async (c, next) => {
   const started = Date.now()
-  const url = connectionString(c.env)
-  let sql: Sql | undefined
-  const db = () => {
-    if (!url) throw new ApiError(503, 'unavailable', 'The database is not configured.')
-    return (sql ??= openDatabase(url))
+  const opened: Sql[] = []
+  const client = (url: string | undefined) => {
+    let sql: Sql | undefined
+    return () => {
+      if (!url) throw new ApiError(503, 'unavailable', 'The database is not configured.')
+      if (!sql) opened.push(sql = openDatabase(url))
+      return sql
+    }
   }
-  c.set('db', db)
+  const fresh = freshConnectionString(c.env)
+  const dbFresh = client(fresh)
+  c.set('db', client(connectionString(c.env)))
+  c.set('dbFresh', dbFresh)
   c.set('apiKey', null)
   try {
     await next()
   } finally {
-    const record = url ? requestRecord(c, V1_BASE, documentedRoutes(), started) : null
-    if (record) c.executionCtx.waitUntil(saveRequest(db(), record).finally(() => sql?.end()))
-    else if (sql) c.executionCtx.waitUntil(sql.end())
+    const record = fresh ? requestRecord(c, V1_BASE, documentedRoutes(), started) : null
+    const saved = record ? saveRequest(dbFresh(), record) : null
+    if (saved || opened.length) {
+      c.executionCtx.waitUntil((async () => {
+        await saved
+        await Promise.all(opened.map((sql) => sql.end()))
+      })())
+    }
   }
 })
 
-// After the middleware above, which sets apiKey to null; this sets it for a good key and
-// refuses a bad one.
-v1.use('*', authenticate)
+// Every other route needs a good key (keys.ts), and then passes the key's rate limit
+// (rate-limit.ts). The middleware above has set apiKey to null; authenticate sets it.
+v1.use('*', (c, next) => PUBLIC_PATHS.has(c.req.path) ? next() : authenticate(c, next))
+v1.use('*', rateLimit)
 
 v1.onError((err, c) => {
   // A 401 names the scheme a client should authenticate with (RFC 9110).
   if (err instanceof ApiError && err.status === 401) c.header('WWW-Authenticate', 'Bearer')
-  if (err instanceof ApiError) return c.json(err.body(), err.status)
+  if (err instanceof ApiError) {
+    for (const [name, value] of Object.entries(err.headers ?? {})) c.header(name, value)
+    return c.json(err.body(), err.status)
+  }
   // Hono's validators throw these for a body they can't read: 400 for malformed JSON,
   // 415 for a body that isn't JSON at all.
   if (err instanceof HTTPException && err.status === 415) {
@@ -250,7 +270,7 @@ export const routes = v1
 v1.openAPIRegistry.registerComponent('securitySchemes', 'apiKey', {
   type: 'http',
   scheme: 'bearer',
-  description: 'An Arcosmos API key (`arc_…`), from `POST /api-keys`. Optional for now on data routes.',
+  description: 'An Arcosmos API key (`arc_…`), created on the Arcosmos website. Every route needs one.',
 })
 
 v1.doc31('/openapi.json', {
@@ -270,16 +290,17 @@ v1.doc31('/openapi.json', {
         + 'the distance between two stars, are documented as derived and carry propagated uncertainties. '
         + '`metadata.catalogs` lists each catalog a response draws on, with its license and citation. SIMBAD '
         + 'data is under the ODbL 1.0 and needs attribution.',
-      '**API keys.** Send a key as `Authorization: Bearer <key>`, and each request is recorded against it. '
-        + 'Create one with `POST /api-keys`. Keys are optional for now: a request without one is answered, '
-        + 'but not recorded. '
-        + 'A request with a malformed, unknown or revoked key is a 401 `invalid_api_key`, on every route.',
+      '**API keys.** Every route needs a key, sent as `Authorization: Bearer <key>`, and each request is '
+        + 'recorded against it. Create a key on the Arcosmos website\'s API keys page. A request without a key '
+        + 'is a 401 `api_key_required`; one with a malformed, unknown or revoked key is a 401 `invalid_api_key`.',
+      `**Rate limits.** A key may make about ${KEY_RATE_LIMIT} requests every ${RATE_WINDOW_SECONDS} seconds. Past that, `
+        + 'requests are a 429 `rate_limited` with a `Retry-After` header, until the window has passed.',
       '**Status.** In development and running locally. Endpoints and shapes may still change.',
     ].join('\n\n'),
   },
   servers: [{ url: V1_BASE }],
-  // A key is optional: `{}` allows a request without one. The key routes require it.
-  security: [{ apiKey: [] }, {}],
+  // Every route needs a key. Only this document and the reference page don't, and neither is in it.
+  security: [{ apiKey: [] }],
   tags: [
     { name: 'Objects', description: 'Stars, planets, galaxies and anything else with a name.' },
     { name: 'Spatial', description: 'Searches by position and distance.' },
@@ -287,7 +308,7 @@ v1.doc31('/openapi.json', {
     { name: 'Catalogs', description: 'The catalogs Arcosmos hosts, their releases, licenses and columns.' },
     { name: 'Stars', description: 'Searching the nearby-star volume by distance, brightness and color.' },
     { name: 'Types', description: 'Object types: SIMBAD\'s classification vocabulary and Arcosmos\'s canonical types.' },
-    { name: 'API keys', description: 'Creating keys, and seeing what each has been used for. A key manages only itself until accounts arrive.' },
+    { name: 'API keys', description: 'Seeing what a key has been used for, and revoking it. A key manages only itself until accounts arrive.' },
   ],
 })
 

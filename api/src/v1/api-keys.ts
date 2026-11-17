@@ -1,12 +1,14 @@
 // POST /api/v1/api-keys, GET and DELETE /api-keys/:id, and GET /api-keys/:id/requests
 //
-// There are no accounts yet. Anyone can create a key, and a key manages only itself: the
-// routes that read or revoke a key must be called with that key. Once accounts exist, an
-// account will list and manage its keys, and these routes will accept the account too.
+// There are no accounts yet. Keys are created through Arcosmos's own website: only a
+// first-party key (api_keys.client) may call POST /api-keys. A key manages only itself:
+// the routes that read or revoke a key must be called with that key. Once accounts exist,
+// keys will be created by signed-in users, and an account will manage its keys.
 //
+// Every query here uses the uncached client (dbFresh), so usage and revocation show at once.
 // Usage is read from api_requests, which index.ts fills after each response (usage.ts).
 import { z } from '@hono/zod-openapi'
-import type { Context } from 'hono'
+import type { Context, MiddlewareHandler } from 'hono'
 import {
   ApiKeyResponseSchema, ApiRequestsResponseSchema, NewApiKeyResponseSchema, RevokedApiKeyResponseSchema,
   type ApiKey, type ApiKeyUsage, type ApiRequest,
@@ -15,16 +17,12 @@ import { ApiError } from './envelope.ts'
 import { generateKey, keyDigest, keyPrefix } from './keys.ts'
 import { apiRoute, createRouter, cursorParam, type V1Env } from './router.ts'
 import {
-  ApiKeyRequiredSchema, ForbiddenSchema, InvalidApiKeySchema, InvalidRequestSchema, UnsupportedMediaTypeSchema,
-  commonErrors, json,
+  ForbiddenSchema, InvalidRequestSchema, UnsupportedMediaTypeSchema, commonErrors, json,
 } from './schemas.ts'
 
 const TAG = 'API keys'
 const MAX_LIMIT = 100
 const LIMIT_MESSAGE = `limit must be a whole number from 1 to ${MAX_LIMIT}.`
-
-/** How a route that a key calls on itself is documented as secured. */
-const KEY_REQUIRED = [{ apiKey: [] }]
 
 const keyIdParams = z.object({
   id: z.uuid({ error: 'An API key id is a UUID, as POST /api-keys returns it.' }).openapi({
@@ -36,9 +34,19 @@ const keyIdParams = z.object({
 /** The errors of a route that a key calls on itself. */
 const ownKeyErrors = {
   ...commonErrors,
-  401: json(z.union([ApiKeyRequiredSchema, InvalidApiKeySchema]),
-    'The request sent no API key, or one that is malformed, unknown or revoked.'),
   403: json(ForbiddenSchema, 'The request was made with a different key. A key reads and revokes only itself.'),
+}
+
+/**
+ * Lets only a first-party key through: until accounts exist, keys are created on the
+ * Arcosmos website, which calls the API with its own key. Checked before the body is.
+ */
+const firstPartyOnly: MiddlewareHandler<V1Env> = async (c, next) => {
+  if (!c.var.apiKey?.client) {
+    throw new ApiError(403, 'forbidden',
+      'Create API keys on the Arcosmos website. Until accounts arrive, only Arcosmos\'s own apps may create keys.')
+  }
+  await next()
 }
 
 const createApiKeyRoute = apiRoute({
@@ -52,8 +60,8 @@ const createApiKeyRoute = apiRoute({
     + 'and each request is recorded against it. `GET /api-keys/{id}` then shows what the key has been used for.\n\n'
     + '**The key is shown once.** Arcosmos stores only a hash of it. Keep it somewhere safe, and create '
     + 'another if it is lost.\n\n'
-    + '**No account is needed yet.** Until accounts arrive, anyone can create a key, and a key manages '
-    + 'only itself. A key is optional for now: requests without one are answered, but not recorded.',
+    + '**Create keys on the Arcosmos website.** Until accounts arrive, only Arcosmos\'s own apps may call '
+    + 'this route; any other key gets a 403. A key manages only itself.',
   request: {
     body: {
       content: {
@@ -74,10 +82,11 @@ const createApiKeyRoute = apiRoute({
   responses: {
     201: json(NewApiKeyResponseSchema, 'The new key. `secret` is the key itself, shown only this once.'),
     400: json(InvalidRequestSchema, 'The name is blank, too long or has control characters, or the body has other fields.'),
+    403: json(ForbiddenSchema, 'The key is not one of Arcosmos\'s own apps. Create keys on the Arcosmos website.'),
     415: json(UnsupportedMediaTypeSchema, 'A body was sent, but not as JSON.'),
     ...commonErrors,
   },
-})
+}, firstPartyOnly)
 
 const getApiKeyRoute = apiRoute({
   method: 'get',
@@ -89,7 +98,6 @@ const getApiKeyRoute = apiRoute({
     'The key, and how much it has been used: how many requests it has made, when, and to which routes. '
     + 'Call it with the key itself. Requests to the `/api-keys` routes aren\'t counted, so checking '
     + 'a key doesn\'t add to its usage.',
-  security: KEY_REQUIRED,
   request: { params: keyIdParams },
   responses: {
     200: json(ApiKeyResponseSchema, 'The key and its usage.'),
@@ -107,7 +115,6 @@ const listApiKeyRequestsRoute = apiRoute({
   description:
     'Every request made with the key to a data route, newest first: the route, the path as requested, '
     + 'the status and how long the API took. Call it with the key itself.',
-  security: KEY_REQUIRED,
   request: {
     params: keyIdParams,
     query: z.object({
@@ -132,7 +139,6 @@ const revokeApiKeyRoute = apiRoute({
   description:
     'Revokes the key at once and for good: every later request that sends it gets a 401. Call it with the '
     + 'key itself. Its recorded requests are kept.',
-  security: KEY_REQUIRED,
   request: { params: keyIdParams },
   responses: {
     200: json(RevokedApiKeyResponseSchema, 'The key, now revoked.'),
@@ -167,11 +173,8 @@ function metadata() {
  * not the id exists, so ids can't be probed.
  */
 function ownKey(c: Context<V1Env>, id: string): string {
-  const key = c.var.apiKey
-  if (!key) {
-    throw new ApiError(401, 'api_key_required',
-      'Send the key as `Authorization: Bearer <key>`. Until accounts arrive, a key is managed with itself.')
-  }
+  // authenticate (keys.ts) has already refused a request without a good key.
+  const key = c.var.apiKey!
   if (key.id !== id) {
     throw new ApiError(403, 'forbidden', 'A key reads and revokes only itself. Send the key whose id is in the path.')
   }
@@ -179,7 +182,7 @@ function ownKey(c: Context<V1Env>, id: string): string {
 }
 
 async function keyUsage(c: Context<V1Env>, id: string): Promise<ApiKeyUsage> {
-  const rows = await c.var.db()<{ method: string; route: string; requests: number; first: Date; last: Date }[]>`
+  const rows = await c.var.dbFresh()<{ method: string; route: string; requests: number; first: Date; last: Date }[]>`
     select method, route, count(*)::float8 as requests, min(requested_at) as first, max(requested_at) as last
     from api_requests
     where api_key_id = ${id}
@@ -236,7 +239,7 @@ export const apiKeys = createRouter()
   .openapi(createApiKeyRoute, async (c) => {
     const { name } = c.req.valid('json')
     const secret = generateKey()
-    const sql = c.var.db()
+    const sql = c.var.dbFresh()
     const [row] = await sql<KeyRow[]>`
       insert into api_keys (name, prefix, secret_sha256)
       values (${name ?? null}, ${keyPrefix(secret)}, ${await keyDigest(secret)})
@@ -247,7 +250,7 @@ export const apiKeys = createRouter()
   })
   .openapi(getApiKeyRoute, async (c) => {
     const id = ownKey(c, c.req.valid('param').id)
-    const sql = c.var.db()
+    const sql = c.var.dbFresh()
     const [[row], usage] = await Promise.all([
       sql<KeyRow[]>`select ${sql(KEY_COLUMNS)} from api_keys where id = ${id}`,
       keyUsage(c, id),
@@ -258,7 +261,7 @@ export const apiKeys = createRouter()
     const id = ownKey(c, c.req.valid('param').id)
     const { limit, cursor } = c.req.valid('query')
     const before = cursor ? decodeCursor(cursor, id) : null
-    const sql = c.var.db()
+    const sql = c.var.dbFresh()
     const [rows, [{ total }]] = await Promise.all([
       sql<(Omit<ApiRequest, 'requested_at'> & { id: string; requested_at: Date })[]>`
         select id::text, requested_at, method, route, path, status, duration_ms
@@ -287,7 +290,7 @@ export const apiKeys = createRouter()
   })
   .openapi(revokeApiKeyRoute, async (c) => {
     const id = ownKey(c, c.req.valid('param').id)
-    const sql = c.var.db()
+    const sql = c.var.dbFresh()
     const [row] = await sql<KeyRow[]>`
       update api_keys set revoked_at = coalesce(revoked_at, now())
       where id = ${id}

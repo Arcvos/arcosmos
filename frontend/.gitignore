@@ -4,6 +4,8 @@ dist
 dist-ssr
 *.local
 .env
+# Local secrets for the Worker, such as ARCOSMOS_API_KEY.
+.dev.vars*
 .nitro
 .tanstack
 .wrangler

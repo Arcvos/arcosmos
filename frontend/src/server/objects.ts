@@ -11,7 +11,9 @@ export const HIERARCHY_PAGE = 50;
 export const getObject = createServerFn({ method: "GET" })
   .validator((identifier: string) => identifier)
   .handler(async ({ data: identifier }) => {
-    const res = await api().objects[":identifier"].$get({ param: identifierParam(identifier) });
+    const res = await api("lookup").objects[":identifier"].$get({
+      param: identifierParam(identifier),
+    });
     return res.json();
   });
 
@@ -24,7 +26,7 @@ export const getObject = createServerFn({ method: "GET" })
 export const lookupObject = createServerFn({ method: "GET" })
   .validator((query: string) => query)
   .handler(async ({ data: query }) => {
-    const objects = api().objects[":identifier"];
+    const objects = api("lookup").objects[":identifier"];
     const object = await (await objects.$get({ param: identifierParam(query) })).json();
     // The page shows the calls it made, so a reader can repeat them against the API.
     const origin = apiOrigin();
@@ -46,7 +48,7 @@ export const lookupObject = createServerFn({ method: "GET" })
 export const listHierarchy = createServerFn({ method: "GET" })
   .validator((input: { id: string; direction: "members" | "parents"; cursor: string }) => input)
   .handler(async ({ data: { id, direction, cursor } }) => {
-    const objects = api().objects[":identifier"];
+    const objects = api("lookup").objects[":identifier"];
     const args = { param: identifierParam(id), query: { limit: String(HIERARCHY_PAGE), cursor } };
     const res =
       direction === "members" ? await objects.members.$get(args) : await objects.parents.$get(args);

@@ -42,16 +42,34 @@ describe('OpenAPI document', () => {
       expect(op.summary, where).toBeTruthy()
       const statuses = Object.keys(op.responses)
       expect(statuses.filter((s) => s === '200' || s === '201'), where).toHaveLength(1)
-      expect(statuses, where).toEqual(expect.arrayContaining(['401', '500', '503']))
+      expect(statuses, where).toEqual(expect.arrayContaining(['401', '429', '500', '503']))
     }
   })
 
-  it('declares API keys as optional, except on the routes that manage a key', () => {
+  it('documents a missing key and a bad key as the 401s of every route', () => {
+    for (const { path, method, op } of operations()) {
+      const schema = op.responses['401'].content['application/json'].schema
+      const refs = (schema.anyOf ?? schema.oneOf ?? []).map((s: any) => s.$ref)
+      expect(refs.sort(), `${method.toUpperCase()} ${path}`).toEqual([
+        '#/components/schemas/ApiKeyRequiredError', '#/components/schemas/InvalidApiKeyError',
+      ])
+    }
+  })
+
+  it('documents the rate limit as the 429 of every route, with Retry-After', () => {
+    for (const { path, method, op } of operations()) {
+      const response = op.responses['429']
+      expect(response.content['application/json'].schema.$ref, `${method.toUpperCase()} ${path}`)
+        .toBe('#/components/schemas/RateLimitedError')
+      expect(response.headers['Retry-After'].schema.type).toBe('integer')
+    }
+  })
+
+  it('requires an API key on every route', () => {
     expect(doc.components.securitySchemes.apiKey).toMatchObject({ type: 'http', scheme: 'bearer' })
-    expect(doc.security).toEqual([{ apiKey: [] }, {}])
-    const required = operations().filter(({ op }) => op.security).map(({ path, method }) => `${method.toUpperCase()} ${path}`)
-    expect(required.sort()).toEqual(['DELETE /api-keys/{id}', 'GET /api-keys/{id}', 'GET /api-keys/{id}/requests'])
-    for (const { op } of operations().filter(({ op }) => op.security)) expect(op.security).toEqual([{ apiKey: [] }])
+    expect(doc.security).toEqual([{ apiKey: [] }])
+    // No route overrides it, as `security: [{}]` would to make the key optional again.
+    expect(operations().filter(({ op }) => op.security).map(({ path }) => path)).toEqual([])
   })
 
   it('resolves every $ref', () => {

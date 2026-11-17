@@ -188,9 +188,9 @@ function UsingAKey({ origin }: { origin: string }) {
       </h2>
       <p className="text-sm leading-relaxed text-muted-foreground">
         Send the key in the <code className="font-mono text-nebula-soft">Authorization</code> header
-        with every request. Keys are optional for now: a request without one is still answered, but
-        only requests made with a key show up here. A malformed, unknown or revoked key is refused
-        with a 401.
+        with every request: the API refuses a request without one, or with a malformed, unknown or
+        revoked key, with a 401. Each key may make about 100 requests every 10 seconds; past that,
+        requests get a 429 until the window has passed.
       </p>
       <div className="relative">
         <div className="absolute top-2 right-2">

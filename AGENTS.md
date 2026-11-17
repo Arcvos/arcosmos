@@ -321,28 +321,57 @@ and the frontend shows the same reference inside the site at `/docs/api`.
   limit `_min`.
 - `calculated=exclude` ignores values the archive calculated itself.
 
-**API keys** (`api-keys.ts`, `keys.ts`, `usage.ts`; `db/migrations/0009`)
+**API keys** (`api-keys.ts`, `keys.ts`, `first-party.ts`, `rate-limit.ts`, `usage.ts`;
+`db/migrations/0009`, `0010`)
 
 - A key is `arc_` and 32 base62 characters, sent as `Authorization: Bearer <key>`. Only its
   SHA-256 is stored, so `POST /api-keys` shows the key once, in `secret`.
-- **Keys are optional for now.** A request without one is answered and not recorded. A
-  malformed, unknown or revoked key is a 401 `invalid_api_key` on every route, so a broken key
-  never passes for anonymous access. A blank `Authorization` header counts as none.
-- **There are no accounts yet.** Anyone can create a key, and a key manages only itself:
-  `GET /api-keys/{id}` (with usage by route), `GET /api-keys/{id}/requests` (paged log, newest
-  first) and `DELETE /api-keys/{id}` must be called with that key. Another key gets 403.
-- **Every request made with a key to a documented data route** goes into `api_requests`: route,
-  path with query, status and duration. It is written after the response (`waitUntil`), so it
-  never delays or fails a request. The `/api-keys` routes and the docs aren't recorded.
+- **Every route needs a key.** Only `/api/v1/docs`, `/api/v1/openapi.json` and CORS preflights
+  don't. A request without one is a 401 `api_key_required`. A malformed, unknown or revoked key
+  is a 401 `invalid_api_key`. A blank `Authorization` header counts as none.
+- **First-party clients** are Arcosmos's own apps. Each has its own key, marked by
+  `api_keys.client` (such as `arcosmos-web`). There is one active key per client.
+  - `pnpm ingest client-key <name>` creates the key, or rotates it: the old key is revoked at
+    once, so put the new one in place straight away. It prints the key once.
+  - A first-party key may send `X-Arcosmos-Visitor`, the visitor's IP address. An IPv6 address
+    counts as its /64.
+  - It may also send `X-Arcosmos-App`, an app label recorded in `api_requests.client_app`.
+  - A malformed value in either header is a 400. From any other key, both headers are ignored.
+- **There are no accounts yet.** Only a first-party key may `POST /api-keys`; any other key
+  gets 403. A key manages only itself: `GET /api-keys/{id}` (with usage by route),
+  `GET /api-keys/{id}/requests` (paged log, newest first) and `DELETE /api-keys/{id}` must be
+  called with that key. Another key gets 403.
+- **Rate limits** use the Workers Rate Limiting bindings in `wrangler.jsonc`.
+  - `RL_KEY` allows 100 requests per 10 s for each ordinary key.
+  - `RL_VISITOR` allows 60 per 10 s for each visitor of a first-party client. Without a
+    visitor header, the client's key is the bucket.
+  - Past the limit, a request is a 429 `rate_limited` with `Retry-After: 10`.
+  - The limits are counted per Cloudflare location and are approximate, so they stop bursts
+    but don't account for usage. `rate-limit.ts` states `RL_KEY`'s limit in the reference, so
+    change it there too.
+- **Every request to a documented data route** goes into `api_requests`, once its key is
+  accepted, including those refused afterwards (400, 404, 429). It records the route, the path
+  with its query, the status, the duration and `client_app`. It is written after the response
+  (`waitUntil`), so it never delays or fails a request. The `/api-keys` routes and the docs
+  aren't recorded.
 - The frontend's `/api-keys` page keeps the keys it creates in the browser's localStorage
-  (`components/api-keys/store.ts`). Its server functions are POSTs, so a key never goes in a URL.
+  (`components/api-keys/store.ts`). Its server functions are POSTs, so a key never goes in a
+  URL. Keys are created with the site's key, and managed with the user's own key, which
+  `apiWithKey()` sends with nothing of the site's.
 
 Responses are `{ data, metadata }`. Errors are `{ error: { code, message, details? } }`, and each
 error declares its exact `details`. A 300 `ambiguous_identifier` lists the candidates.
 
-The API reads PostgreSQL through `env.HYPERDRIVE` when bound, else `DATABASE_URL` from
-`api/.dev.vars` (locally, the database `pnpm ingest` loads). `/internal/gaia/*` are prototype
-benchmark routes, enabled only when `INTERNAL_TOKEN` is set.
+The API opens two PostgreSQL clients per request, each only when first used (`db.ts`):
+
+- `c.var.db()` serves catalog reads. It uses `env.HYPERDRIVE`, a cached Hyperdrive config.
+- `c.var.dbFresh()` serves keys, the request log and anything else that must be current. It
+  uses `env.HYPERDRIVE_FRESH`, which has caching disabled. It never falls back to the cached
+  binding: through the cache, a revoked key would keep working for about a minute.
+- Both fall back to `DATABASE_URL` from `api/.dev.vars`, which locally is the database
+  `pnpm ingest` loads.
+
+`/internal/gaia/*` are prototype benchmark routes, enabled only when `INTERNAL_TOKEN` is set.
 
 **API conventions**, set by the routes above:
 
@@ -371,8 +400,12 @@ benchmark routes, enabled only when `INTERNAL_TOKEN` is set.
   has no flags.
 - **Every catalog a response draws on** goes into `metadata.catalogs` (`catalogInfo`), so its
   license and citation reach the client.
-- **Every route documents the common errors** by spreading `commonErrors` from `schemas.ts`: 401
-  `invalid_api_key`, 500 and 503.
+- **Every route documents the common errors** by spreading `commonErrors` from `schemas.ts`:
+  - 401, either `api_key_required` or `invalid_api_key`;
+  - 429 `rate_limited`, with `Retry-After`;
+  - 500 and 503.
+- **A check on who may call a route** goes in `apiRoute(config, ...middleware)`. That
+  middleware runs before validation, as `POST /api-keys` does with its first-party check.
 
 **Every public route is declared with Zod OpenAPI.** Each route is a `createRoute` (with
 `@hono/zod-openapi`). It is chained either onto `routes` in `api/src/v1/index.ts`, or onto a
@@ -392,13 +425,21 @@ On a schema registered with `.openapi('Name')`, use `orNull()` instead of `.null
 the shared component allows null wherever it is used.
 
 **The frontend calls the API through Hono RPC.** Server functions in `frontend/src/server/` call
-`api()` (`hc<AppType>`) and relay the result; the browser never calls the API directly.
+`api(app)` (`hc<AppType>`) and relay the result; the browser never calls the API directly.
 
 - The exception is the API reference at `/docs/api` (`frontend/src/routes/docs/`). Scalar renders
   it in the browser only, loaded lazily so it stays out of the server bundle. A server route
   relays the OpenAPI document with its `servers` made absolute, so code samples and "Try it"
-  requests go to the API itself. `/api/v1/*` allows any origin (CORS) for that, and for external
-  browser clients.
+  requests go to the API itself. Those requests need the reader's own key, as the document's
+  security requirement tells Scalar. `/api/v1/*` allows any origin (CORS) for that, and for
+  external browser clients.
+
+- The site is a first-party client. `api(app)` sends the site's key, which is the secret
+  `ARCOSMOS_API_KEY`:
+  - locally, from `frontend/.dev.vars`;
+  - when deployed, set with `wrangler secret put ARCOSMOS_API_KEY`.
+- With each call, `api(app)` also sends the visitor's `cf-connecting-ip`, and the app label
+  (`lookup`, `system`, `api-keys`).
 
 - `AppType` comes from declarations the API emits to `api/dist/types` (the `api/rpc` package
   export), not from its source.
@@ -411,8 +452,9 @@ the shared component allows null wherever it is used.
 `frontend/src/components/apps/`) and are listed in the header's Apps menu. Each is an ordinary
 API client:
 
-- Its server functions relay API bodies unchanged.
-- It shows the calls it made, as curl and JSON (`ApiCallsSheet`).
+- Its server functions relay API bodies unchanged. Each calls `api(app)` with its own label.
+- It shows the calls it made, as curl and JSON (`ApiCallsSheet`). The curl command sends
+  `$ARCOSMOS_API_KEY`, never the site's key.
 - It prints values as published, never rounded.
 
 Shared pieces (layout, search box, error states, formatting) sit at the top of
@@ -457,10 +499,23 @@ production runtime. The plugin's bundled workerd must support the compatibility 
 `wrangler.jsonc`. When that date moves, pin a plugin release whose workerd matches the one
 `wrangler dev` uses. Tests call the Worker as a client would, with `api()` in `test/helpers.ts`.
 
+**Keys in tests.** Every route needs a key, so each test file gets its own pair from
+`test/fixture-keys.ts`: `TEST_KEY`, an ordinary key, and `CLIENT_KEY`, a first-party key.
+
+- `api()` sends `TEST_KEY` unless the request sets its own `Authorization`.
+- `apiWithoutKey()` sends no key.
+- `test/setup.ts` (a `setupFiles` entry) inserts the pair before the file's tests and deletes
+  it, and its requests, afterwards.
+- Without a database, `test/setup.ts` replaces the key lookup (`src/v1/key-lookup.ts`) with
+  `vi.mock`, so the contract tests still get past authentication.
+- `vitest.config.ts` raises both rate limits out of reach. A test of the limits swaps a binding
+  for `fakeLimiter()` through `apiWithBindings()`.
+
 - **`unit/`** tests pure logic: quantities and units, HEALPix cone coverage, references,
-  identifiers. No database.
+  identifiers, visitor addresses. No database.
 - **`contract/`** tests the OpenAPI document (paths, references, no nullable shared components, no
-  regex flags) and every rejection made before database work. No database.
+  regex flags), every rejection made before data is read, and who may call what, including rate
+  limits. No database.
 - **`integration/`** reads the database `pnpm ingest` loads, through `DATABASE_URL` in
   `api/.dev.vars`. Without it these tests skip; `ARCOSMOS_TEST_NO_DB=1` runs the suite that way.
 

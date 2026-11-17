@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ArrowRightIcon, CheckIcon, GraduationCapIcon } from "lucide-react";
+import { CheckIcon } from "lucide-react";
 import { cn } from "cn";
 import {
   Accordion,
@@ -70,7 +70,7 @@ const PLANS: Plan[] = [
     features: [
       { label: "Every endpoint and catalog" },
       { label: "Uncertainties, provenance and citations" },
-      { label: "One API key" },
+      { label: "Two API keys" },
       { label: "Community support" },
     ],
     cta: "Get a free key",
@@ -227,26 +227,6 @@ function Pricing() {
         <p className="mt-4 text-center text-sm text-muted-foreground">
           Prices in US dollars, before tax.
         </p>
-      </section>
-
-      <section aria-label="Academic access" className="gutter mx-auto mt-12 max-w-7xl">
-        <Card className="flex-col gap-4 px-6 py-6 md:flex-row md:items-center">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-secondary/60 text-nebula-soft">
-            <GraduationCapIcon className="size-5" />
-          </span>
-          <div className="flex flex-1 flex-col gap-1">
-            <h2 className="text-base font-medium">Researchers get five times more for free</h2>
-            <p className="text-sm text-muted-foreground">
-              Sign in with your ORCID iD and your free plan rises to 500,000 requests a month.
-            </p>
-          </div>
-          <Button asChild variant="outline" size="lg" className="self-start md:self-auto">
-            <a href="#">
-              Verify with ORCID
-              <ArrowRightIcon data-icon="inline-end" />
-            </a>
-          </Button>
-        </Card>
       </section>
 
       <section aria-labelledby="counting" className="gutter mx-auto mt-24 max-w-4xl">

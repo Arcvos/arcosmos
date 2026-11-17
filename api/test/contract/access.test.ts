@@ -1,0 +1,123 @@
+// Who may call what: every route needs a key, first-party keys may do a little more, and
+// each key or visitor has a rate limit. Rate limiters are replaced by fakes here, so the
+// limits are tested without making hundreds of requests. Needs no database: without one,
+// test/setup.ts lets the fixture keys through.
+import { exports } from 'cloudflare:workers'
+import { beforeAll, describe, expect, it } from 'vitest'
+import {
+  ApiKeyRequiredSchema, ForbiddenSchema, InvalidRequestSchema, RateLimitedSchema,
+} from '../../src/v1/schemas.ts'
+import { CLIENT_KEY, TEST_KEY } from '../fixture-keys.ts'
+import { api, apiWithBindings, apiWithoutKey, expectSchema, fakeLimiter, postJson, withKey } from '../helpers.ts'
+
+/** A path that matches no route: answered 404 once the key and its rate limit have passed. */
+const NO_ROUTE = '/api/v1/no-such-route'
+
+describe('a request without a key', () => {
+  let operations: { method: string; path: string }[]
+
+  beforeAll(async () => {
+    const { body } = await api('/api/v1/openapi.json')
+    operations = Object.entries(body.paths).flatMap(([path, ops]: [string, any]) =>
+      Object.keys(ops).map((method) => ({ method: method.toUpperCase(), path })))
+  })
+
+  it('is refused on every documented route with 401 api_key_required', async () => {
+    expect(operations.length).toBeGreaterThan(20)
+    for (const { method, path } of operations) {
+      // Any value will do for a path parameter: the key is checked before anything else.
+      const url = `/api/v1${path.replace(/\{[^}]+\}/g, 'Vega')}`
+      const response = await exports.default.fetch(new Request(`https://api.test${url}`, { method }))
+      expect(response.status, `${method} ${path}`).toBe(401)
+      expect(response.headers.get('www-authenticate'), `${method} ${path}`).toBe('Bearer')
+      expectSchema(ApiKeyRequiredSchema, await response.json())
+    }
+  })
+
+  it('is refused on a path no route matches, too', async () => {
+    const { status, body } = await apiWithoutKey(NO_ROUTE)
+    expect(status).toBe(401)
+    expectSchema(ApiKeyRequiredSchema, body)
+  })
+
+  it('may read the OpenAPI document and the reference page', async () => {
+    const doc = await apiWithoutKey('/api/v1/openapi.json')
+    expect(doc.status).toBe(200)
+    expect(doc.body.openapi).toBe('3.1.0')
+    const page = await exports.default.fetch(new Request('https://api.test/api/v1/docs'))
+    expect(page.status).toBe(200)
+    expect(await page.text()).toContain('/api/v1/openapi.json')
+  })
+
+  it('gets a CORS preflight answer, so browsers can send the key', async () => {
+    const response = await exports.default.fetch(new Request('https://api.test/api/v1/catalogs', {
+      method: 'OPTIONS',
+      headers: { origin: 'https://example.org', 'access-control-request-method': 'GET', 'access-control-request-headers': 'authorization' },
+    }))
+    expect(response.status).toBe(204)
+    expect(response.headers.get('access-control-allow-origin')).toBe('*')
+    expect(response.headers.get('access-control-allow-headers')?.toLowerCase()).toContain('authorization')
+  })
+})
+
+describe('creating a key', () => {
+  it('is refused without a key with 401', async () => {
+    const { status, body } = await apiWithoutKey('/api/v1/api-keys', { method: 'POST' })
+    expect(status).toBe(401)
+    expectSchema(ApiKeyRequiredSchema, body)
+  })
+
+  it('is refused to an ordinary key with 403, before its body is read', async () => {
+    for (const payload of [{ name: 'Mine' }, { name: '' }]) {
+      const { status, body } = await postJson('/api/v1/api-keys', payload)
+      expect(status, JSON.stringify(payload)).toBe(403)
+      expectSchema(ForbiddenSchema, body)
+    }
+  })
+})
+
+describe('rate limits', () => {
+  it('answer 429 rate_limited with Retry-After once a key is over its limit', async () => {
+    const limiter = fakeLimiter(false)
+    const { response, body } = await apiWithBindings(NO_ROUTE, withKey(TEST_KEY), { RL_KEY: limiter })
+    expect(response.status).toBe(429)
+    expect(response.headers.get('retry-after')).toBe('10')
+    expectSchema(RateLimitedSchema, body)
+    expect(limiter.keys).toEqual([TEST_KEY.id])
+  })
+
+  it('count an ordinary key by its id, ignoring the headers only first-party keys may send', async () => {
+    const [key, visitor] = [fakeLimiter(true), fakeLimiter(true)]
+    const init = withKey(TEST_KEY, { headers: { 'x-arcosmos-visitor': 'not an address', 'x-arcosmos-app': 'NOT A LABEL' } })
+    const { response } = await apiWithBindings(NO_ROUTE, init, { RL_KEY: key, RL_VISITOR: visitor })
+    expect(response.status).toBe(404)
+    expect(key.keys).toEqual([TEST_KEY.id])
+    expect(visitor.keys).toEqual([])
+  })
+
+  it('count each visitor of a first-party client apart, an IPv6 visitor by its /64', async () => {
+    const cases: [string | undefined, string][] = [
+      ['203.0.113.7', `${CLIENT_KEY.id}:203.0.113.7`],
+      ['2001:db8:1:2:aaaa:bbbb:cccc:dddd', `${CLIENT_KEY.id}:2001:db8:1:2::/64`],
+      ['2001:db8:1:2::1', `${CLIENT_KEY.id}:2001:db8:1:2::/64`],
+      [undefined, CLIENT_KEY.id],
+    ]
+    for (const [address, bucket] of cases) {
+      const [key, visitor] = [fakeLimiter(true), fakeLimiter(true)]
+      const headers: Record<string, string> = address ? { 'x-arcosmos-visitor': address } : {}
+      const { response } = await apiWithBindings(NO_ROUTE, withKey(CLIENT_KEY, { headers }), { RL_KEY: key, RL_VISITOR: visitor })
+      expect(response.status, address).toBe(404)
+      expect(visitor.keys, address).toEqual([bucket])
+      expect(key.keys, address).toEqual([])
+    }
+  })
+
+  it('refuse a first-party request that names its visitor or app badly, with 400', async () => {
+    for (const [header, value] of [['x-arcosmos-visitor', '300.1.1.1'], ['x-arcosmos-app', 'Lookup!']]) {
+      const { response, body } = await apiWithBindings(NO_ROUTE, withKey(CLIENT_KEY, { headers: { [header]: value } }), {})
+      expect(response.status, header).toBe(400)
+      expectSchema(InvalidRequestSchema, body)
+      expect(body.error.details).toMatchObject({ target: 'header', issues: [{ path: header }] })
+    }
+  })
+})

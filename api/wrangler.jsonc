@@ -10,9 +10,31 @@
       "bucket_name": "arcosmos-dev"
     }
   ],
+  // Burst limits (src/v1/rate-limit.ts). Counted per Cloudflare location, approximately;
+  // the period can only be 10 or 60 seconds. src/v1/rate-limit.ts states RL_KEY's limit
+  // in the API reference, so change both together.
+  "ratelimits": [
+    {
+      // Each ordinary key, by key id.
+      "name": "RL_KEY",
+      "namespace_id": "1001",
+      "simple": { "limit": 100, "period": 10 }
+    },
+    {
+      // Each visitor of a first-party client (the website's apps), by the client's key
+      // and the visitor's address.
+      "name": "RL_VISITOR",
+      "namespace_id": "1002",
+      "simple": { "limit": 60, "period": 10 }
+    }
+  ],
   "observability": {
     "enabled": true
   }
   // INTERNAL_TOKEN (enables /internal routes) is a secret: `.dev.vars` locally,
   // `wrangler secret put INTERNAL_TOKEN` when deployed.
+  //
+  // PostgreSQL: DATABASE_URL in .dev.vars locally. Hosted, two Hyperdrive bindings, both
+  // required (src/db.ts): HYPERDRIVE (cached, catalog reads) and HYPERDRIVE_FRESH (caching
+  // disabled, keys and usage).
 }

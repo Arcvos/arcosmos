@@ -1,9 +1,13 @@
 // Shared test helpers: calling the Worker, checking responses against their schemas
 // strictly, and reading the database for independent answers.
+import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test'
 import { env, exports } from 'cloudflare:workers'
 import { describe, expect } from 'vitest'
 import type { z } from 'zod'
 import { openDatabase, type Sql } from '../src/db.ts'
+import app from '../src/index.ts'
+import type { Limiter } from '../src/v1/rate-limit.ts'
+import { TEST_KEY, type FixtureKey } from './fixture-keys.ts'
 
 /** Whether the loaded database is configured (DATABASE_URL in .dev.vars). */
 export const hasDatabase = Boolean(env.DATABASE_URL)
@@ -16,16 +20,57 @@ export interface ApiResponse<T = any> {
   body: T
 }
 
-/** Calls the Worker's own fetch handler, as a client would. */
-export async function api<T = any>(path: string, init?: RequestInit): Promise<ApiResponse<T>> {
+/** `init` with a key's Authorization header added. */
+export function withKey(key: Pick<FixtureKey, 'secret'>, init: RequestInit = {}): RequestInit {
+  const headers = new Headers(init.headers)
+  headers.set('authorization', `Bearer ${key.secret}`)
+  return { ...init, headers }
+}
+
+async function send<T>(path: string, init?: RequestInit): Promise<ApiResponse<T>> {
   const response = await exports.default.fetch(new Request(`https://api.test${path}`, init))
   const text = await response.text()
   return { status: response.status, body: (text ? JSON.parse(text) : null) as T }
 }
 
+/**
+ * Calls the Worker's own fetch handler, as a client would, with the test file's key
+ * (fixture-keys.ts) unless the request sends its own Authorization header.
+ */
+export async function api<T = any>(path: string, init?: RequestInit): Promise<ApiResponse<T>> {
+  return send(path, new Headers(init?.headers).has('authorization') ? init : withKey(TEST_KEY, init))
+}
+
+/** The same call with no API key at all. */
+export function apiWithoutKey<T = any>(path: string, init?: RequestInit): Promise<ApiResponse<T>> {
+  return send(path, init)
+}
+
 /** A POST with a JSON body. */
-export function postJson(path: string, body: unknown): Promise<ApiResponse> {
-  return api(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+export function postJson(path: string, body: unknown, init: RequestInit = {}): Promise<ApiResponse> {
+  const headers = new Headers(init.headers)
+  headers.set('content-type', 'application/json')
+  return api(path, { ...init, method: 'POST', headers, body: JSON.stringify(body) })
+}
+
+/** A rate limiter that answers every request the same way, and keeps the keys it was asked about. */
+export function fakeLimiter(success: boolean): Limiter & { keys: string[] } {
+  const keys: string[] = []
+  return { keys, limit: async ({ key }) => (keys.push(key), { success }) }
+}
+
+/**
+ * Calls the Worker with some of its bindings replaced, such as a rate limiter by a fake.
+ * Resolves once the work it left for after the response (recording the request) is done.
+ */
+export async function apiWithBindings(
+  path: string, init: RequestInit, bindings: Partial<Cloudflare.Env>,
+): Promise<{ response: Response; body: any }> {
+  const ctx = createExecutionContext()
+  const response = await app.request(`https://api.test${path}`, init, { ...env, ...bindings }, ctx)
+  const text = await response.text()
+  await waitOnExecutionContext(ctx)
+  return { response, body: text ? JSON.parse(text) : null }
 }
 
 /** Sorts object keys at every level, so two values compare regardless of key order. */

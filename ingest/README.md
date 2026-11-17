@@ -20,7 +20,29 @@ pnpm ingest simbad         # SIMBAD: full the first time, then what changed -> s
 pnpm ingest identity       # canonical objects and identifiers from the above
 pnpm ingest resolve "Proxima Centauri b"
 pnpm ingest status         # releases and recent runs
+pnpm ingest client-key arcosmos-web   # API key of a first-party client (see below)
 ```
+
+## First-party client keys
+
+Every API route needs a key. Arcosmos's own apps call the API with keys of their own,
+marked by `api_keys.client` (`db/migrations/0010`). Such a key may name the visitor each
+request is for, so every visitor gets their own rate limit. Until accounts exist, it is
+also the only kind of key that may create keys.
+
+```sh
+pnpm ingest client-key arcosmos-web
+```
+
+- The command creates the client's key, or rotates it. Rotating revokes the previous key at
+  once, so put the new one in place straight away.
+- It prints the key on stdout, once, and what it did on stderr. Arcosmos keeps only the key's
+  SHA-256, so a lost key can't be recovered, only rotated.
+- Keys are made exactly as the API makes them (`api/src/v1/keys.ts`).
+- The website reads its key as the secret `ARCOSMOS_API_KEY`:
+  - locally, put `ARCOSMOS_API_KEY=arc_…` in `frontend/.dev.vars`;
+  - when deployed, run `wrangler secret put ARCOSMOS_API_KEY` in `frontend/`.
+- The command uses `DATABASE_URL`, so check which database it points at first.
 
 ## Object identity
 

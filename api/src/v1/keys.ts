@@ -5,17 +5,33 @@
 // The database keeps only the key's SHA-256, so the full key is shown once, when it is
 // created (db/migrations/0009).
 //
-// A key is optional for now: a request without one is answered, but not recorded (usage.ts).
-// A request that sends a key must send a good one. A malformed, unknown or revoked key is
-// a 401 on every route, so a client never mistakes a broken key for working access.
+// Every route needs a key, except the reference page and the OpenAPI document. A request
+// without one is a 401 `api_key_required`; a malformed, unknown or revoked key is a 401
+// `invalid_api_key`, so a client never mistakes a broken key for working access.
+//
+// Arcosmos's own apps call the API with first-party keys (api_keys.client), which may say
+// which visitor and which app a request is for (first-party.ts).
 import type { MiddlewareHandler } from 'hono'
 import { ApiError } from './envelope.ts'
+import { APP_HEADER, VISITOR_HEADER, appHeader, visitorHeader } from './first-party.ts'
+import { findKey } from './key-lookup.ts'
 import type { V1Env } from './router.ts'
 
 const KEY_PREFIX = 'arc_'
 const KEY_LENGTH = 32
 const ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
 export const KEY_PATTERN = /^arc_[0-9A-Za-z]{32}$/
+
+/** The key a request was made with, once authenticated. */
+export interface RequestKey {
+  id: string
+  /** The first-party client the key belongs to, such as `arcosmos-web`; null for most keys. */
+  client: string | null
+  /** For a first-party key: the visitor the request is for, from X-Arcosmos-Visitor. */
+  visitor: string | null
+  /** For a first-party key: the app that made the request, from X-Arcosmos-App. */
+  app: string | null
+}
 
 /** A new random key. */
 export function generateKey(): string {
@@ -60,17 +76,25 @@ export function presentedKey(header: string | undefined): string | null {
 }
 
 /**
- * Middleware that checks the request's key, if it sent one, and sets `apiKey`. One
- * indexed lookup per request that sends a key.
+ * Middleware that requires a good key and sets `apiKey`. One indexed lookup per request,
+ * on the uncached database client, so a revoked key is refused at once.
  */
 export const authenticate: MiddlewareHandler<V1Env> = async (c, next) => {
   const key = presentedKey(c.req.header('authorization'))
-  if (key !== null) {
-    const [row] = await c.var.db()<{ id: string; revoked_at: Date | null }[]>`
-      select id, revoked_at from api_keys where secret_sha256 = ${await keyDigest(key)}`
-    if (!row) throw invalidKey('Arcosmos issued no such key. Check that it was copied whole.')
-    if (row.revoked_at) throw invalidKey('This API key was revoked. Create a new one.')
-    c.set('apiKey', { id: row.id })
+  if (key === null) {
+    throw new ApiError(401, 'api_key_required',
+      'Every request needs an API key, sent as `Authorization: Bearer <key>`. Create one on the Arcosmos website.')
   }
+  const row = await findKey(c.var.dbFresh, await keyDigest(key))
+  if (!row) throw invalidKey('Arcosmos issued no such key. Check that it was copied whole.')
+  if (row.revoked_at) throw invalidKey('This API key was revoked. Create a new one.')
+  // Only a first-party key speaks for its visitors; from any other key the headers are ignored.
+  const firstParty = row.client !== null
+  c.set('apiKey', {
+    id: row.id,
+    client: row.client,
+    visitor: firstParty ? visitorHeader(c.req.header(VISITOR_HEADER)) : null,
+    app: firstParty ? appHeader(c.req.header(APP_HEADER)) : null,
+  })
   await next()
 }

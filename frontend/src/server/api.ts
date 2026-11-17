@@ -4,7 +4,14 @@
 //
 // Server-only: server functions call the API and relay the result, so the browser never
 // talks to the API directly.
+//
+// Every API route needs a key. This site is a first-party client: it calls with its own
+// key, ARCOSMOS_API_KEY, a secret (frontend/.dev.vars locally, `wrangler secret put
+// ARCOSMOS_API_KEY` when deployed). `pnpm ingest client-key arcosmos-web` creates it. With
+// each call it names the visitor it is for, so each visitor gets their own rate limit, and
+// the app that made it, which the API records.
 import "@tanstack/react-start/server-only";
+import { getRequestHeader } from "@tanstack/react-start/server";
 import { hc } from "hono/client";
 import type { AppType } from "api/rpc";
 
@@ -12,6 +19,9 @@ import type { AppType } from "api/rpc";
 // another. Once deployed this should be a service binding instead of a URL:
 // hc<AppType>('https://api', { fetch: env.API.fetch.bind(env.API) }).
 const DEFAULT_API_URL = "http://localhost:8787";
+
+/** Which of the site's apps makes a call, sent as X-Arcosmos-App and recorded with the request. */
+export type AppLabel = "lookup" | "system" | "api-keys";
 
 /** Where the API is served, e.g. `http://localhost:8787`. */
 export function apiOrigin() {
@@ -23,7 +33,38 @@ export function identifierParam(identifier: string) {
   return { identifier: encodeURIComponent(identifier) };
 }
 
-/** The client for /api/v1. */
-export function api() {
-  return hc<AppType>(apiOrigin()).api.v1;
+/** The site's own API key. */
+function siteKey(): string {
+  const key = process.env.ARCOSMOS_API_KEY;
+  if (!key) {
+    throw new Error(
+      "ARCOSMOS_API_KEY is not set. Create the site's key with `pnpm ingest client-key arcosmos-web` " +
+        "and put it in frontend/.dev.vars (or `wrangler secret put ARCOSMOS_API_KEY` when deployed).",
+    );
+  }
+  return key;
+}
+
+/**
+ * The client for /api/v1, calling with the site's key for the visitor of the current
+ * request. Call it inside a server function, where that request is known.
+ */
+export function api(app: AppLabel) {
+  const headers: Record<string, string> = {
+    authorization: `Bearer ${siteKey()}`,
+    "x-arcosmos-app": app,
+  };
+  // The visitor's address, as Cloudflare saw it. Absent in local development, where the
+  // API then counts every visitor as one.
+  const visitor = getRequestHeader("cf-connecting-ip");
+  if (visitor) headers["x-arcosmos-visitor"] = visitor;
+  return hc<AppType>(apiOrigin(), { headers }).api.v1;
+}
+
+/**
+ * The client for /api/v1, calling with a visitor's own key and nothing of the site's: for
+ * the routes a key calls on itself (its usage, its revocation).
+ */
+export function apiWithKey(secret: string) {
+  return hc<AppType>(apiOrigin(), { headers: { authorization: `Bearer ${secret}` } }).api.v1;
 }
