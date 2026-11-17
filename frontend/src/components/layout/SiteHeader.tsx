@@ -249,7 +249,8 @@ export function SiteHeader() {
           >
             <a href="#">Sign in</a>
           </Button>
-          <Button asChild size="lg" className="px-3.5">
+          {/* On phones both actions live in the menu, which leaves the header room for it. */}
+          <Button asChild size="lg" className="hidden px-3.5 sm:inline-flex">
             <Link to="/api-keys">
               Get API key
               <ArrowRightIcon data-icon="inline-end" />

@@ -142,8 +142,6 @@ out vec4 outColor;
 ${COMMON}
 const float SPIN = 2.4;    // speed-up of the Keplerian rotation, so the disk visibly turns
 const float CYCLE = 20.0;  // seconds per noise layer; two offset layers keep shear bounded
-const vec3 VOID = vec3(5.0, 6.0, 12.0) / 255.0;  // --color-void in styles.css (#05060c)
-
 float hash(vec3 p) {
   p = fract(p * 0.3183099 + 0.1);
   p *= 17.0;
@@ -228,10 +226,8 @@ void main() {
     + textureLod(uGlow, uv, 7.0 + uBloomLod).rgb * 0.25;
   col += bloom * 0.9;
   col = 1.0 - exp(-col * 1.5);  // filmic exposure: the bright inner disk saturates to warm white
-  // Light film grain, faded out in empty sky so the background stays an even black.
+  // Light film grain, faded out in empty sky so the background stays true black.
   float lit = smoothstep(0.0, 0.08, max(col.r, max(col.g, col.b)));
   col += (hash(vec3(gl_FragCoord.xy, fract(uTime) * 61.0)) - 0.5) * 0.02 * lit;
-  // Empty sky is the page's black, so the hero meets the sections around it without a seam.
-  col = VOID + col * (1.0 - VOID);
   outColor = vec4(col, 1.0);
 }`;
