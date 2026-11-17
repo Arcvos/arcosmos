@@ -9,7 +9,7 @@ import { ApiError } from './envelope.ts'
 import { measurementsFrom, num, readRecord, recordLabel, recordTable, reference, text, type Row } from './measurements.ts'
 import {
   AmbiguousSchema, IdentifierSchema, InvalidRequestSchema, NotFoundSchema, ObjectResponseSchema, json, commonErrors,
-  type Candidate, type CatalogInfo, type Measurement, type ObjectSummary, type Resolution, type Source,
+  type Candidate, type CatalogInfo, type Measurement, type ObjectSummary, type Position, type Resolution, type Source,
 } from './schemas.ts'
 
 export const getObjectRoute = apiRoute({
@@ -179,17 +179,21 @@ export async function resolveObject(sql: Sql, query: string): Promise<{ id: stri
   }
 }
 
-interface ObjectRow {
-  id: string
-  canonical_name: string
-  object_type: string | null
-  object_type_catalog_id: string | null
+/** An object's position columns, and the release its position was read from. */
+interface PositionRow {
   ra_deg: number | null
   dec_deg: number | null
   coord_frame: string | null
   coord_epoch: number | null
   position_catalog_id: string | null
   position_release: string | null
+}
+
+interface ObjectRow extends PositionRow {
+  id: string
+  canonical_name: string
+  object_type: string | null
+  object_type_catalog_id: string | null
 }
 
 interface RecordRow {
@@ -309,7 +313,7 @@ export async function loadObject(sql: Sql, id: string) {
       object_type_source: object.object_type_catalog_id
         ? { catalog: object.object_type_catalog_id, release: releaseOf(object.object_type_catalog_id) }
         : null,
-      position: position(object, read),
+      position: position(object, read.find((r) => r.record.catalog_id === 'simbad' && r.row)?.row ?? null),
       identifiers: groupIdentifiers(identifiers),
       relations: relations.map((r) => ({
         relation: r.relation,
@@ -386,13 +390,44 @@ export async function objectSummary(sql: Sql, id: string): Promise<ObjectSummary
 }
 
 /**
+ * The positions of several objects, keyed by id, each as `GET /objects/{identifier}` gives
+ * it, in one query. An object with no position maps to null.
+ */
+export async function positionsOf(sql: Sql, ids: string[]): Promise<Map<string, Position | null>> {
+  const unique = [...new Set(ids)]
+  if (unique.length === 0) return new Map()
+  // The SIMBAD row is the one loadObject reads: the object's best SIMBAD record that has a
+  // row in the active release. It is only needed when SIMBAD gave the position.
+  const rows = await sql<(PositionRow & { id: string; simbad: Row | null })[]>`
+    select o.id, o.ra_deg, o.dec_deg, o.coord_frame, o.coord_epoch, o.position_catalog_id,
+           p.release_identifier as position_release,
+           case when s.ra is not null then
+             json_build_object('ra', s.ra, 'dec', s.dec, 'coo_err_maj', s.coo_err_maj,
+               'coo_err_min', s.coo_err_min, 'coo_err_angle', s.coo_err_angle,
+               'coo_qual', s.coo_qual, 'coo_bibcode', s.coo_bibcode)
+           end as simbad
+    from astronomical_objects o
+    left join catalog_releases p on p.id = o.position_release_id
+    left join lateral (
+      select b.ra, b.dec, b.coo_err_maj, b.coo_err_min, b.coo_err_angle, b.coo_qual, b.coo_bibcode
+      from object_catalog_records r
+      -- The case keeps the cast away from other catalogs' keys ('host:...').
+      join simbad.basic b on b.oid = case when r.catalog_id = 'simbad' then r.record_key::bigint end
+      where r.object_id = o.id and r.catalog_id = 'simbad' and o.position_catalog_id = 'simbad'
+      order by r.confidence desc, r.record_key
+      limit 1
+    ) s on true
+    where o.id in ${sql(unique)}`
+  return new Map(rows.map((row) => [row.id, position(row, row.simbad)]))
+}
+
+/**
  * The object's position (epoch as a Julian year; null when the source doesn't state it).
  * SIMBAD publishes an error ellipse for its positions, attached when the position is the
- * one read from the object's SIMBAD record.
+ * one read from the object's SIMBAD record, `simbad`.
  */
-function position(object: ObjectRow, read: { record: RecordRow; row: Row | null }[]) {
+function position(object: PositionRow, simbad: Row | null): Position | null {
   if (object.ra_deg === null || object.dec_deg === null) return null
-  const simbad = read.find((r) => r.record.catalog_id === 'simbad' && r.row)?.row
   const fromSimbad = object.position_catalog_id === 'simbad' && simbad
     && num(simbad.ra) === object.ra_deg && num(simbad.dec) === object.dec_deg
   const major = fromSimbad ? num(simbad.coo_err_maj) : null

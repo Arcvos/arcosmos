@@ -4,7 +4,9 @@ import { ArrowUpRightIcon, InfoIcon } from "lucide-react";
 import type { CatalogInfo, Reference, Resolution, Source } from "api/rpc";
 import { cn } from "cn";
 import { Badge } from "#/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "#/components/ui/card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
+import { CopyButton } from "./CopyButton";
 import type { AppRoute } from "./SearchForm";
 import { catalogShortName, formatConfidence, nameMatchLabel, objectTypeLabel } from "./format";
 
@@ -93,16 +95,19 @@ export function TypeBadge({ type, className }: { type: string | null; className?
 
 /**
  * A link to an object in an app, the object lookup unless `to` names another. It passes the
- * object id, so it can't resolve to a namesake.
+ * object id, so it can't resolve to a namesake. `newTab` opens it in a new tab, for pages
+ * whose state a visit away would lose.
  */
 export function ObjectLink({
   object,
   to = "/apps/lookup",
+  newTab = false,
   className,
   children,
 }: {
   object: { id: string; canonical_name: string };
   to?: AppRoute;
+  newTab?: boolean;
   className?: string;
   children?: React.ReactNode;
 }) {
@@ -110,6 +115,7 @@ export function ObjectLink({
     <Link
       to={to}
       search={{ q: object.id }}
+      {...(newTab && { target: "_blank", rel: "noreferrer" })}
       className={cn(
         "font-medium text-foreground underline-offset-3 hover:text-nebula-soft hover:underline",
         className,
@@ -189,6 +195,52 @@ export function ResolutionNote({
         </p>
       )}
     </div>
+  );
+}
+
+/** A catalog a response drew on: its release, its license and how to cite it. */
+export function CatalogCard({ catalog }: { catalog: CatalogInfo }) {
+  return (
+    <Card className="w-full gap-3">
+      <CardHeader>
+        <CardTitle className="flex flex-wrap items-center gap-2">
+          {catalog.name}
+          {catalog.release && (
+            <Badge variant="secondary" className="font-mono text-[11px]">
+              {catalog.release}
+            </Badge>
+          )}
+        </CardTitle>
+        <CardDescription>{catalog.provider}</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        {catalog.license && (
+          <p className="text-[13px]">
+            <span className="text-muted-foreground">License </span>
+            {catalog.license}
+          </p>
+        )}
+        {catalog.citation && (
+          <div className="flex items-start gap-2 rounded-lg border border-border bg-background/40 p-3">
+            <p className="flex-1 text-[13px] leading-relaxed text-foreground/85">
+              {catalog.citation}
+            </p>
+            <CopyButton text={catalog.citation} label="Copy citation" />
+          </div>
+        )}
+        {catalog.homepage_url && (
+          <a
+            href={catalog.homepage_url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex w-fit items-center gap-1 text-[13px] text-nebula-soft underline-offset-3 hover:text-foreground hover:underline"
+          >
+            Catalog homepage
+            <ArrowUpRightIcon className="size-3" />
+          </a>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

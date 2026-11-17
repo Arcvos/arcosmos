@@ -7,9 +7,64 @@ import { Card } from "#/components/ui/card";
 import { Examples, SearchForm, type AppRoute, type Example } from "./SearchForm";
 
 /**
- * A demo app's page: its title and search box, then its results. With no query, the
- * intro and the example queries show under the box; with one, the header shrinks so the
- * results come first.
+ * A demo app's page: its title, its input, then its results. Until there are results, the
+ * intro shows under the title; once there are, the header shrinks so the results come
+ * first. While `pending`, the results dim until new ones arrive.
+ */
+export function AppShell({
+  title,
+  intro,
+  compact,
+  pending,
+  input,
+  children,
+}: {
+  title: string;
+  intro: React.ReactNode;
+  compact: boolean;
+  pending: boolean;
+  input: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <main className="relative isolate pt-(--header-height) pb-24">
+      <div
+        aria-hidden="true"
+        className="absolute inset-x-0 top-0 -z-10 h-128 bg-[radial-gradient(60%_70%_at_50%_0%,color-mix(in_oklab,var(--color-nebula)_24%,transparent),transparent_70%)]"
+      />
+
+      <section
+        className={cn(
+          "gutter mx-auto flex max-w-4xl flex-col items-center gap-5 text-center",
+          compact ? "pt-10 pb-10" : "pt-[clamp(3rem,10svh,6rem)] pb-12",
+        )}
+      >
+        <h1
+          className={cn(
+            "font-display leading-[0.95] font-black text-balance font-stretch-125% uppercase",
+            compact ? "text-[clamp(1.5rem,3vw,2.25rem)]" : "text-[clamp(2rem,5vw,3.75rem)]",
+          )}
+        >
+          {title}
+        </h1>
+        {!compact && (
+          <p className="max-w-[58ch] text-lg leading-relaxed text-foreground/85">{intro}</p>
+        )}
+        {input}
+      </section>
+
+      <section aria-live="polite" className="gutter mx-auto max-w-6xl">
+        <div className={cn("transition-opacity", pending && "pointer-events-none opacity-50")}>
+          {children}
+        </div>
+      </section>
+    </main>
+  );
+}
+
+/**
+ * A demo app that takes one query: its title and search box, then its results. With no
+ * query, the example queries show under the box.
  */
 export function AppLayout({
   to,
@@ -33,45 +88,26 @@ export function AppLayout({
   children: React.ReactNode;
 }) {
   return (
-    <main className="relative isolate pt-(--header-height) pb-24">
-      <div
-        aria-hidden="true"
-        className="absolute inset-x-0 top-0 -z-10 h-128 bg-[radial-gradient(60%_70%_at_50%_0%,color-mix(in_oklab,var(--color-nebula)_24%,transparent),transparent_70%)]"
-      />
-
-      <section
-        className={cn(
-          "gutter mx-auto flex max-w-4xl flex-col items-center gap-5 text-center",
-          query ? "pt-10 pb-10" : "pt-[clamp(3rem,10svh,6rem)] pb-12",
-        )}
-      >
-        <h1
-          className={cn(
-            "font-display leading-[0.95] font-black text-balance font-stretch-125% uppercase",
-            query ? "text-[clamp(1.5rem,3vw,2.25rem)]" : "text-[clamp(2rem,5vw,3.75rem)]",
-          )}
-        >
-          {title}
-        </h1>
-        {!query && (
-          <p className="max-w-[58ch] text-lg leading-relaxed text-foreground/85">{intro}</p>
-        )}
-        <SearchForm
-          to={to}
-          query={query}
-          pending={pending}
-          placeholder={placeholder}
-          submitLabel={submitLabel}
-        />
-        {!query && <Examples to={to} examples={examples} />}
-      </section>
-
-      <section aria-live="polite" className="gutter mx-auto max-w-6xl">
-        <div className={cn("transition-opacity", pending && "pointer-events-none opacity-50")}>
-          {children}
-        </div>
-      </section>
-    </main>
+    <AppShell
+      title={title}
+      intro={intro}
+      compact={Boolean(query)}
+      pending={pending}
+      input={
+        <>
+          <SearchForm
+            to={to}
+            query={query}
+            pending={pending}
+            placeholder={placeholder}
+            submitLabel={submitLabel}
+          />
+          {!query && <Examples to={to} examples={examples} />}
+        </>
+      }
+    >
+      {children}
+    </AppShell>
   );
 }
 

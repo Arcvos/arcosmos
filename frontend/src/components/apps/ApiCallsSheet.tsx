@@ -18,9 +18,14 @@ const V1_BASE = "/api/v1";
 
 /** One API call an app made, to show as a reader could repeat it. */
 export interface ApiCall {
+  /** Unique among the calls a page shows. */
   label: string;
+  /** GET unless given. A POST sends `request` as its JSON body. */
+  method?: "GET" | "POST";
   /** The path and query after /api/v1, already encoded. */
   path: string;
+  /** A POST's JSON body, as sent. */
+  request?: unknown;
   /** The response body, as the API returned it. */
   body: unknown;
 }
@@ -31,6 +36,11 @@ export interface ApiCall {
  */
 export function pathSegment(text: string) {
   return encodeURIComponent(text).replaceAll("'", "%27");
+}
+
+/** Text as one single-quoted shell argument: each `'` closes the quote, escapes and reopens. */
+function shellQuote(text: string) {
+  return `'${text.replaceAll("'", `'\\''`)}'`;
 }
 
 /**
@@ -90,21 +100,39 @@ export function ApiCallsSheet({ origin, calls }: { origin: string; calls: ApiCal
 }
 
 function CallDetail({ origin, call }: { origin: string; call: ApiCall }) {
+  const method = call.method ?? "GET";
   const url = `${origin}${V1_BASE}${call.path}`;
   // Every route needs a key: the reader repeats the call with their own.
-  const curl = `curl -H "Authorization: Bearer $ARCOSMOS_API_KEY" '${url}'`;
+  const auth = `-H "Authorization: Bearer $ARCOSMOS_API_KEY"`;
+  const curl =
+    method === "POST"
+      ? [
+          `curl -X POST ${shellQuote(url)}`,
+          auth,
+          `-H 'Content-Type: application/json'`,
+          `-d ${shellQuote(JSON.stringify(call.request))}`,
+        ].join(" \\\n  ")
+      : `curl ${auth} ${shellQuote(url)}`;
   const json = JSON.stringify(call.body, null, 2);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 px-5 py-4">
       <div className="flex items-start gap-2 rounded-lg border border-border bg-background/50 p-2.5">
-        <Badge className="mt-px h-5 shrink-0 font-mono text-[10px]">GET</Badge>
+        <Badge className="mt-px h-5 shrink-0 font-mono text-[10px]">{method}</Badge>
         <code className="flex-1 font-mono text-xs leading-5 break-all text-foreground/90">
           {V1_BASE}
           {call.path}
         </code>
         <CopyButton text={curl} label="Copy as curl" />
       </div>
+      {call.request !== undefined && (
+        <div className="flex flex-col gap-1.5">
+          <p className="text-xs text-muted-foreground">Request body</p>
+          <pre className="max-h-32 overflow-auto rounded-lg border border-border bg-void p-3 font-mono text-[11.5px] leading-relaxed break-all whitespace-pre-wrap text-foreground/85">
+            {JSON.stringify(call.request)}
+          </pre>
+        </div>
+      )}
       <div className="relative min-h-0 flex-1">
         <div className="absolute top-2 right-2 z-10">
           <CopyButton text={json} label="Copy JSON" />

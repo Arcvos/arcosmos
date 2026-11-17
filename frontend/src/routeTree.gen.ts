@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiKeysRouteImport } from './routes/api-keys'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as AppsLookupRouteImport } from './routes/apps/lookup'
+import { Route as AppsResolveRouteImport } from './routes/apps/resolve'
 import { Route as AppsSystemRouteImport } from './routes/apps/system'
 import { Route as DocsApiRouteImport } from './routes/docs/api'
 import { Route as SourcesGaiaRouteImport } from './routes/sources/gaia'
@@ -39,6 +40,11 @@ const PricingRoute = PricingRouteImport.update({
 const AppsLookupRoute = AppsLookupRouteImport.update({
   id: '/apps/lookup',
   path: '/apps/lookup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppsResolveRoute = AppsResolveRouteImport.update({
+  id: '/apps/resolve',
+  path: '/apps/resolve',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppsSystemRoute = AppsSystemRouteImport.update({
@@ -83,6 +89,7 @@ export interface FileRoutesByFullPath {
   '/api-keys': typeof ApiKeysRoute
   '/pricing': typeof PricingRoute
   '/apps/lookup': typeof AppsLookupRoute
+  '/apps/resolve': typeof AppsResolveRoute
   '/apps/system': typeof AppsSystemRoute
   '/docs/api': typeof DocsApiRouteWithChildren
   '/sources/gaia': typeof SourcesGaiaRoute
@@ -96,6 +103,7 @@ export interface FileRoutesByTo {
   '/api-keys': typeof ApiKeysRoute
   '/pricing': typeof PricingRoute
   '/apps/lookup': typeof AppsLookupRoute
+  '/apps/resolve': typeof AppsResolveRoute
   '/apps/system': typeof AppsSystemRoute
   '/docs/api': typeof DocsApiRouteWithChildren
   '/sources/gaia': typeof SourcesGaiaRoute
@@ -110,6 +118,7 @@ export interface FileRoutesById {
   '/api-keys': typeof ApiKeysRoute
   '/pricing': typeof PricingRoute
   '/apps/lookup': typeof AppsLookupRoute
+  '/apps/resolve': typeof AppsResolveRoute
   '/apps/system': typeof AppsSystemRoute
   '/docs/api': typeof DocsApiRouteWithChildren
   '/sources/gaia': typeof SourcesGaiaRoute
@@ -125,6 +134,7 @@ export interface FileRouteTypes {
     | '/api-keys'
     | '/pricing'
     | '/apps/lookup'
+    | '/apps/resolve'
     | '/apps/system'
     | '/docs/api'
     | '/sources/gaia'
@@ -138,6 +148,7 @@ export interface FileRouteTypes {
     | '/api-keys'
     | '/pricing'
     | '/apps/lookup'
+    | '/apps/resolve'
     | '/apps/system'
     | '/docs/api'
     | '/sources/gaia'
@@ -151,6 +162,7 @@ export interface FileRouteTypes {
     | '/api-keys'
     | '/pricing'
     | '/apps/lookup'
+    | '/apps/resolve'
     | '/apps/system'
     | '/docs/api'
     | '/sources/gaia'
@@ -165,6 +177,7 @@ export interface RootRouteChildren {
   ApiKeysRoute: typeof ApiKeysRoute
   PricingRoute: typeof PricingRoute
   AppsLookupRoute: typeof AppsLookupRoute
+  AppsResolveRoute: typeof AppsResolveRoute
   AppsSystemRoute: typeof AppsSystemRoute
   DocsApiRoute: typeof DocsApiRouteWithChildren
   SourcesGaiaRoute: typeof SourcesGaiaRoute
@@ -201,6 +214,13 @@ declare module '@tanstack/react-router' {
       path: '/apps/lookup'
       fullPath: '/apps/lookup'
       preLoaderRoute: typeof AppsLookupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/apps/resolve': {
+      id: '/apps/resolve'
+      path: '/apps/resolve'
+      fullPath: '/apps/resolve'
+      preLoaderRoute: typeof AppsResolveRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/apps/system': {
@@ -271,6 +291,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiKeysRoute: ApiKeysRoute,
   PricingRoute: PricingRoute,
   AppsLookupRoute: AppsLookupRoute,
+  AppsResolveRoute: AppsResolveRoute,
   AppsSystemRoute: AppsSystemRoute,
   DocsApiRoute: DocsApiRouteWithChildren,
   SourcesGaiaRoute: SourcesGaiaRoute,

@@ -240,7 +240,8 @@ and the frontend shows the same reference inside the site at `/docs/api`.
   identifiers, relations and per-source measurements, with units, uncertainties, references and
   catalog releases.
 - `POST /objects/resolve` resolves up to 100 identifiers. Each gets its own status: `resolved`,
-  `ambiguous`, `not_found` or `invalid`.
+  `ambiguous`, `not_found` or `invalid`. A resolved entry carries the object's position as
+  `GET /objects/{identifier}` gives it (`positionsOf` in `objects.ts`, one query per batch).
 - `GET /objects/{identifier}/planets` lists the planets that orbit the object (`object_relations`).
 - `GET /objects/{identifier}/members` and `/parents` follow SIMBAD's hierarchy (`simbad.h_link`),
   with membership and reference.
@@ -444,7 +445,7 @@ the shared component allows null wherever it is used.
   - locally, from `frontend/.dev.vars`;
   - when deployed, set with `wrangler secret put ARCOSMOS_API_KEY`.
 - With each call, `api(app)` also sends the visitor's `cf-connecting-ip`, and the app label
-  (`lookup`, `system`, `api-keys`).
+  (`lookup`, `system`, `resolve`, `api-keys`).
 - Requests travel over the `API` service binding (`apiFetch` in `server/api.ts`), never a
   plain `fetch` to the API's URL. A Worker can't fetch another Worker on the same
   workers.dev subdomain or zone: it gets error 1042. `API_URL` is only the public address
@@ -482,6 +483,16 @@ Shared pieces (layout, search box, error states, formatting) sit at the top of
   publishes neither where a planet is on its orbit nor which way the orbit points, so the
   diagram labels both as illustrative. `compare` names the body whose parameter sets are
   compared; changing it doesn't reload the data (`shouldReload: false`).
+- **Batch resolver** (`/apps/resolve`). Its state lives in the page, not the URL, since a list
+  doesn't fit in one:
+  - It sends a pasted list of up to 500 lines as batches of 100, one `POST /objects/resolve`
+    call each, and shows rows as each batch returns.
+  - Blank lines are skipped, and each row keeps its line number.
+  - An ambiguous line lists its candidates. Choosing one resolves that candidate's id.
+  - Its exports (CSV, JSON, a table to paste) hold every line. Number cells are written in full,
+    and text cells that a spreadsheet would read as a formula start with an apostrophe.
+  - Its object links open in a new tab, so the results survive.
+  - It is built on `AppShell` (`AppLayout.tsx`), the page frame without the one-line search box.
 
 `frontend/AGENTS.md` has Vite+ toolchain instructions. Read it before working in `frontend/`.
 

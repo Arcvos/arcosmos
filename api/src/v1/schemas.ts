@@ -12,7 +12,7 @@ import { z } from '@hono/zod-openapi'
  * `.openapi('Name')`: zod-to-openapi gives the nullable wrapper the schema's name, and the
  * shared component would then allow null wherever it is used.
  */
-function orNull<T extends z.ZodType>(schema: T) {
+export function orNull<T extends z.ZodType>(schema: T) {
   return z.union([schema, z.null()])
 }
 
@@ -138,7 +138,7 @@ export const ObjectSummarySchema = z.object({
   object_type: z.string().nullable().openapi({ example: 'planet' }),
 }).openapi('ObjectSummary')
 
-const PositionSchema = z.object({
+export const PositionSchema = z.object({
   ra: z.number().openapi({ example: 217.39232147200883 }),
   dec: z.number().openapi({ example: -62.67607511676666 }),
   unit: z.literal('deg'),
@@ -476,6 +476,7 @@ export type Resolution = z.infer<typeof ResolutionSchema>
 export type Candidate = z.infer<typeof CandidateSchema>
 export type ObjectResponse = z.infer<typeof ObjectResponseSchema>
 export type ObjectSummary = z.infer<typeof ObjectSummarySchema>
+export type Position = z.infer<typeof PositionSchema>
 export type Planet = z.infer<typeof PlanetSchema>
 export type NearbyStar = z.infer<typeof NearbyStarSchema>
 export type NearbyResponse = z.infer<typeof NearbyResponseSchema>

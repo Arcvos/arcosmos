@@ -2,7 +2,7 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { ResolveResponseSchema } from '../../src/v1/resolve.ts'
 import { AmbiguousSchema, NotFoundSchema, ObjectResponseSchema } from '../../src/v1/schemas.ts'
-import { api, closeDatabase, describeWithDatabase, expectSchema, postJson } from '../helpers.ts'
+import { api, closeDatabase, database, describeWithDatabase, expectSchema, postJson } from '../helpers.ts'
 
 const enc = encodeURIComponent
 
@@ -79,6 +79,39 @@ describeWithDatabase('POST /objects/resolve', () => {
     expect(body.data.map((d: any) => d.query)).toEqual(identifiers)
     expect(body.data[0].object.id).toBe(body.data[5].object.id)
     expect(body.metadata.counts).toEqual({ resolved: 3, ambiguous: 1, not_found: 1, invalid: 1 })
+  })
+
+  it('gives each resolved entry the position GET /objects gives, and cites its catalog', async () => {
+    // An object SIMBAD places with an error ellipse, then stars, planets, a Gaia id and a galaxy.
+    const [simbadPlaced] = await database()<{ id: string }[]>`
+      select o.id from astronomical_objects o
+      join object_catalog_records r on r.object_id = o.id and r.catalog_id = 'simbad'
+      join simbad.basic b on b.oid = case when r.catalog_id = 'simbad' then r.record_key::bigint end
+      where o.position_catalog_id = 'simbad' and o.merged_into is null and b.coo_err_maj is not null
+      limit 1`
+    const identifiers = [
+      simbadPlaced.id, 'Proxima Centauri', 'TRAPPIST-1 e', 'Gaia DR3 5853498713190525696', 'M 31', 'HD 209458 b',
+    ]
+    const { status, body } = await postJson('/api/v1/objects/resolve', { identifiers })
+    expect(status).toBe(200)
+    expectSchema(ResolveResponseSchema, body)
+    const cited = body.metadata.catalogs.map((c: any) => c.id)
+    for (const entry of body.data) {
+      expect(entry.status, entry.query).toBe('resolved')
+      const { body: object } = await api(`/api/v1/objects/${entry.object.id}`)
+      expect(entry.position, entry.query).toEqual(object.data.position)
+      if (entry.position?.source) expect(cited, entry.query).toContain(entry.position.source.catalog)
+    }
+    expect(body.data[0].position.uncertainty?.kind).toBe('error_ellipse')
+  })
+
+  it('gives a null position to an object no hosted catalog places', async () => {
+    const [row] = await database()<{ id: string }[]>`
+      select id from astronomical_objects where ra_deg is null and merged_into is null limit 1`
+    if (!row) return
+    const { body } = await postJson('/api/v1/objects/resolve', { identifiers: [row.id] })
+    expect(body.data[0].status).toBe('resolved')
+    expect(body.data[0].position).toBeNull()
   })
 
   it('resolves 100 identifiers in one request', async () => {

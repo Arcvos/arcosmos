@@ -1,8 +1,5 @@
-import { ArrowUpRightIcon } from "lucide-react";
 import type { CatalogInfo } from "api/rpc";
-import { CopyButton } from "#/components/apps/CopyButton";
-import { Badge } from "#/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "#/components/ui/card";
+import { Card } from "#/components/ui/card";
 import {
   Table,
   TableBody,
@@ -12,7 +9,7 @@ import {
   TableRow,
 } from "#/components/ui/table";
 import { catalogShortName, formatConfidence, methodLabel } from "#/components/apps/format";
-import { PanelHeading, PanelNote } from "#/components/apps/parts";
+import { CatalogCard, PanelHeading, PanelNote } from "#/components/apps/parts";
 import type { ObjectData } from "./types";
 
 export function SourcesPanel({
@@ -79,50 +76,5 @@ export function SourcesPanel({
         </ul>
       </section>
     </div>
-  );
-}
-
-function CatalogCard({ catalog }: { catalog: CatalogInfo }) {
-  return (
-    <Card className="w-full gap-3">
-      <CardHeader>
-        <CardTitle className="flex flex-wrap items-center gap-2">
-          {catalog.name}
-          {catalog.release && (
-            <Badge variant="secondary" className="font-mono text-[11px]">
-              {catalog.release}
-            </Badge>
-          )}
-        </CardTitle>
-        <CardDescription>{catalog.provider}</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        {catalog.license && (
-          <p className="text-[13px]">
-            <span className="text-muted-foreground">License </span>
-            {catalog.license}
-          </p>
-        )}
-        {catalog.citation && (
-          <div className="flex items-start gap-2 rounded-lg border border-border bg-background/40 p-3">
-            <p className="flex-1 text-[13px] leading-relaxed text-foreground/85">
-              {catalog.citation}
-            </p>
-            <CopyButton text={catalog.citation} label="Copy citation" />
-          </div>
-        )}
-        {catalog.homepage_url && (
-          <a
-            href={catalog.homepage_url}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex w-fit items-center gap-1 text-[13px] text-nebula-soft underline-offset-3 hover:text-foreground hover:underline"
-          >
-            Catalog homepage
-            <ArrowUpRightIcon className="size-3" />
-          </a>
-        )}
-      </CardContent>
-    </Card>
   );
 }

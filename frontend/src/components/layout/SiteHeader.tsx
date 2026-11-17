@@ -123,10 +123,9 @@ const APPS: NavEntry[] = [
   },
   {
     title: "Batch resolver",
-    href: "#",
+    to: "/apps/resolve",
     description: "Paste a list of names and get canonical objects and positions back.",
     icon: ListChecksIcon,
-    badge: "Soon",
   },
 ];
 
