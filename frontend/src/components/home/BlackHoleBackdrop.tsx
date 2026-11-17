@@ -4,12 +4,12 @@ import { createBlackHoleRenderer, type BlackHoleView } from "./blackHoleRenderer
 
 /**
  * Render at 70% of the screen's resolution and let the browser upscale. The scene is soft
- * glow, so this halves the pixels shaded per frame with little visible difference. Pixel
- * ratios above MAX_PIXEL_RATIO count as that ratio, which keeps a phone's 3x screen sharp
- * without shading every one of its pixels.
+ * glow, so this halves the pixels shaded per frame with little visible difference. Phones'
+ * 2x and 3x screens get the same 70%, so they look as sharp as a desktop; pixel ratios above
+ * MAX_PIXEL_RATIO (some phones report 3.5 or 4) count as that ratio.
  */
 const RENDER_SCALE = 0.7;
-const MAX_PIXEL_RATIO = 2;
+const MAX_PIXEL_RATIO = 3;
 
 /** The disk turns slowly, so 30 frames per second looks smooth and costs far less on fast displays. */
 const MAX_FPS = 30;

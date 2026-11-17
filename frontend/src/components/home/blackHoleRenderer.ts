@@ -14,10 +14,13 @@ export interface BlackHoleView {
 const DOPPLER = 0.35;
 
 /**
- * Canvas pixels per CSS pixel the bloom was tuned at. At other resolutions its mip levels
- * shift, so the glow keeps the same size on screen.
+ * The bloom was tuned on a 1080p desktop: 0.7 canvas pixels per CSS pixel, with a shadow
+ * radius of about 63 canvas pixels. Its mip levels shift so the glow keeps that size on
+ * screen at any resolution, but never grows wider relative to the hole than it is there.
+ * On a phone the hole is half as big, and a glow of the desktop's size blurs the disk.
  */
 const BLOOM_PIXEL_RATIO = 0.7;
+const BLOOM_SHADOW_PIXELS = 63;
 
 function compile(gl: WebGL2RenderingContext, type: number, source: string) {
   const shader = gl.createShader(type);
@@ -113,7 +116,10 @@ export function createBlackHoleRenderer(gl: WebGL2RenderingContext) {
     trace(w: number, h: number, view: BlackHoleView, pixelRatio: number) {
       if (w !== width || h !== height) allocate(w, h);
       current = view;
-      bloomLod = Math.log2(pixelRatio / BLOOM_PIXEL_RATIO);
+      bloomLod = Math.min(
+        Math.log2(pixelRatio / BLOOM_PIXEL_RATIO),
+        Math.log2((view.shadowRadius * h) / BLOOM_SHADOW_PIXELS),
+      );
       gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
       gl.viewport(0, 0, w, h);
       gl.useProgram(trace.program);

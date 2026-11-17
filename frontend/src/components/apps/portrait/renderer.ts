@@ -300,7 +300,7 @@ export async function startPortrait(
 
   // The black hole is soft glow and renders at 70% of the screen's resolution, as on the
   // landing page; star surfaces keep more detail.
-  const [maxRatio, fraction] = portrait.kind === "black_hole" ? [2, 0.7] : [1.25, 1];
+  const [maxRatio, fraction] = portrait.kind === "black_hole" ? [3, 0.7] : [1.25, 1];
   const measure = () => {
     const pixelRatio = fitCanvas(canvas, maxRatio, fraction);
     scene.resize(canvas.width, canvas.height, pixelRatio);
