@@ -18,6 +18,8 @@ export interface StarSpec {
   size: SizeClass;
   flares: boolean;
   spots: boolean;
+  /** A strong stellar wind, as a Wolf-Rayet star or luminous blue variable blows. */
+  outflow: boolean;
   /** Linear sRGB, brightest channel 1. */
   color: [number, number, number];
 }
@@ -86,6 +88,7 @@ function describe(c: SpectralComponent | null, size: SizeClass | null) {
   if (size === "white_dwarf") return "white dwarf";
   if (size === "wolf_rayet") return "Wolf-Rayet star";
   const letter = c?.letter;
+  if (letter === "LBV") return "luminous blue variable";
   if (size === "brown_dwarf") {
     return letter && "LTY".includes(letter) ? `${letter}-type brown dwarf` : "brown dwarf";
   }
@@ -133,17 +136,23 @@ export function portraitOf(
   // sit under `*` in its hierarchy, and some galaxies (M31) carry a stray `*` too.
   if (objectType !== null && objectType !== "black_hole" && !STELLAR.has(objectType)) return null;
 
-  // Every SIMBAD type the object has, with the types above it, so `Psr` also counts as
-  // `N*`. Candidate types (`BH?`) count separately, under the type they're a candidate for.
+  // SIMBAD's types, each with the types above it, so `Psr` also counts as `N*`. What the
+  // object is comes from its main type only: secondary types are often one paper's claim
+  // (eta Car carries a `Psr` from a 2019 paper). Secondary types add detail, such as flares.
+  // A candidate type (`BH?`) counts under the type it's a candidate for, only when main.
+  const main = new Map<string, Classification>();
   const confirmed = new Map<string, Classification>();
-  const candidates = new Map<string, Classification>();
+  let mainCandidateFor: Classification | null = null;
   for (const c of classifications) {
     const definition = c.definition;
     if (definition?.candidate) {
-      if (definition.candidate_for) candidates.set(definition.candidate_for, c);
+      if (c.main && definition.candidate_for === "BH") mainCandidateFor = c;
       continue;
     }
-    for (const t of definition?.path ?? [c.otype]) if (!confirmed.has(t)) confirmed.set(t, c);
+    for (const t of definition?.path ?? [c.otype]) {
+      if (!confirmed.has(t)) confirmed.set(t, c);
+      if (c.main && !main.has(t)) main.set(t, c);
+    }
   }
   const typeBasis = (c: Classification): Basis => ({
     label: "SIMBAD type",
@@ -151,9 +160,9 @@ export function portraitOf(
     catalog: catalogName(c.source.catalog),
   });
 
-  const hole = confirmed.get("BH") ?? candidates.get("BH");
+  const hole = main.get("BH") ?? mainCandidateFor;
   if (hole || objectType === "black_hole") {
-    const candidate = !confirmed.has("BH") && objectType !== "black_hole";
+    const candidate = !main.has("BH") && objectType !== "black_hole";
     return {
       kind: "black_hole",
       candidate,
@@ -161,9 +170,9 @@ export function portraitOf(
       basis: hole ? [typeBasis(hole)] : [],
     };
   }
-  const neutron = confirmed.get("N*");
+  const neutron = main.get("N*");
   if (neutron) {
-    const pulsar = confirmed.get("Psr");
+    const pulsar = main.get("Psr");
     return {
       kind: "neutron_star",
       pulsar: !!pulsar,
@@ -182,7 +191,9 @@ export function portraitOf(
     )[0];
   const components = spectral ? parseSpectralType(String(spectral.value)) : [];
 
-  const first = <T>(list: [string, T][]) => list.find(([t]) => confirmed.has(t));
+  // Size and temperature fall back on the main type, then on a secondary type.
+  const first = <T>(list: [string, T][]) =>
+    list.find(([t]) => main.has(t)) ?? list.find(([t]) => confirmed.has(t));
   const sizeType = first(SIZE_BY_TYPE);
   const temperatureType = first(TEMPERATURE_BY_TYPE);
   const flaring = confirmed.get("Er*") ?? confirmed.get("Fl*");
@@ -213,6 +224,7 @@ export function portraitOf(
       size: size ?? "dwarf",
       flares: i === 0 && (!!flaring || (!!c?.emission && coolDwarf)),
       spots: i === 0 && !!spotted,
+      outflow: c?.letter === "LBV" || size === "wolf_rayet",
       // With nothing to set its temperature, the star is drawn white.
       color: temperature === null ? [1, 1, 1] : blackbodyColor(temperature),
     };

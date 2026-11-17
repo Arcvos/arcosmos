@@ -12,21 +12,28 @@
 // the app that made it, which the API records.
 import "@tanstack/react-start/server-only";
 import { getRequestHeader } from "@tanstack/react-start/server";
+import { env } from "cloudflare:workers";
 import { hc } from "hono/client";
 import type { AppType } from "api/rpc";
 
-// Locally the API is `pnpm dev:api`, on port 8787; set API_URL in .dev.vars to use
-// another. Once deployed this should be a service binding instead of a URL:
-// hc<AppType>('https://api', { fetch: env.API.fetch.bind(env.API) }).
+// API_URL is where readers reach the API: the apps' curl examples and the reference's
+// servers name it. Requests from this site go over the API service binding instead
+// (wrangler.jsonc), because a Worker can't fetch another Worker on the same workers.dev
+// subdomain or zone (error 1042). Locally `pnpm dev` connects the binding to the API's
+// `wrangler dev` session; without the binding, requests fall back to API_URL.
 const DEFAULT_API_URL = "http://localhost:8787";
 
 /** Which of the site's apps makes a call, sent as X-Arcosmos-App and recorded with the request. */
 export type AppLabel = "lookup" | "system" | "api-keys";
 
-/** Where the API is served, e.g. `http://localhost:8787`. */
+/** Where readers reach the API, e.g. `http://localhost:8787`. */
 export function apiOrigin() {
   return process.env.API_URL ?? DEFAULT_API_URL;
 }
+
+/** A request to the API: over the service binding when there is one, else to its URL. */
+export const apiFetch: typeof fetch = (input, init) =>
+  env.API ? env.API.fetch(input, init) : fetch(input, init);
 
 /** An identifier as a path parameter. hc doesn't encode them, and names can hold '/', '#' or '?'. */
 export function identifierParam(identifier: string) {
@@ -58,7 +65,7 @@ export function api(app: AppLabel) {
   // API then counts every visitor as one.
   const visitor = getRequestHeader("cf-connecting-ip");
   if (visitor) headers["x-arcosmos-visitor"] = visitor;
-  return hc<AppType>(apiOrigin(), { headers }).api.v1;
+  return hc<AppType>(apiOrigin(), { headers, fetch: apiFetch }).api.v1;
 }
 
 /**
@@ -66,5 +73,8 @@ export function api(app: AppLabel) {
  * the routes a key calls on itself (its usage, its revocation).
  */
 export function apiWithKey(secret: string) {
-  return hc<AppType>(apiOrigin(), { headers: { authorization: `Bearer ${secret}` } }).api.v1;
+  return hc<AppType>(apiOrigin(), {
+    headers: { authorization: `Bearer ${secret}` },
+    fetch: apiFetch,
+  }).api.v1;
 }

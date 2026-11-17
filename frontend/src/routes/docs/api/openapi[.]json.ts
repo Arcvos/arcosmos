@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { apiOrigin } from "#/server/api";
+import { apiFetch, apiOrigin } from "#/server/api";
 
 /** Where the API mounts v1 (V1_BASE in api/src/v1/index.ts). */
 const V1_BASE = "/api/v1";
@@ -12,7 +12,7 @@ export const Route = createFileRoute("/docs/api/openapi.json")({
       GET: async () => {
         let document: { servers?: { url: string }[] };
         try {
-          const res = await fetch(new URL(`${V1_BASE}/openapi.json`, apiOrigin()));
+          const res = await apiFetch(new URL(`${V1_BASE}/openapi.json`, apiOrigin()));
           if (!res.ok) throw new Error(`the API answered ${res.status}`);
           document = await res.json();
         } catch (err) {

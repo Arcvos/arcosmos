@@ -53,19 +53,26 @@ function heat(kelvin: number) {
   return Math.min(Math.max(t, 0), 1);
 }
 
-/** Radius in canvas heights. A supergiant overflows the frame, which is the point. */
+/**
+ * Radius in canvas heights. The frame is 1 tall, so the largest, a hypergiant, still fits
+ * with a margin; supergiants also read as giant by their few huge convection cells and wide
+ * glow.
+ */
 const RADIUS: Record<SizeClass, number> = {
   white_dwarf: 0.05,
-  brown_dwarf: 0.21,
-  subdwarf: 0.2,
-  dwarf: 0.26,
-  subgiant: 0.31,
-  giant: 0.38,
-  bright_giant: 0.46,
-  supergiant: 0.62,
-  hypergiant: 0.74,
-  wolf_rayet: 0.16,
+  brown_dwarf: 0.17,
+  subdwarf: 0.16,
+  dwarf: 0.22,
+  subgiant: 0.25,
+  giant: 0.31,
+  bright_giant: 0.36,
+  supergiant: 0.41,
+  hypergiant: 0.445,
+  wolf_rayet: 0.14,
 };
+
+/** Clear space kept between a star's edge and the frame's, in canvas heights. */
+const MARGIN = 0.045;
 /** Granulation cells: fine on a dwarf, a few huge ones on a supergiant; 0 draws cloud bands. */
 const GRANULATION: Record<SizeClass, number> = {
   white_dwarf: 12,
@@ -95,7 +102,7 @@ const SPIN: Record<SizeClass, number> = {
 
 function radiusOf(star: StarSpec) {
   // Hotter main-sequence stars are larger.
-  if (star.size === "dwarf") return 0.22 + 0.12 * heat(star.temperature);
+  if (star.size === "dwarf") return 0.18 + 0.08 * heat(star.temperature);
   return RADIUS[star.size];
 }
 
@@ -103,21 +110,35 @@ function glowOf(star: StarSpec) {
   if (star.size === "white_dwarf") return 1.7;
   if (star.size === "wolf_rayet") return 2.1;
   if (star.size === "brown_dwarf") return 0.25;
-  return 0.7 + 0.55 * heat(star.temperature);
+  return 0.7 + 0.55 * heat(star.temperature) + (star.outflow ? 0.3 : 0);
 }
 
 function starScene(gl: WebGL2RenderingContext, stars: StarSpec[], seed: number): Scene {
   const { uniform } = fullscreen(gl, STAR_FRAGMENT);
   const pair = stars.length === 2;
   // In a pair, both are smaller, and they orbit their middle on a tilted orbit, passing in
-  // front of each other twice a turn.
-  const radii = stars.map((s) => (pair ? Math.min(radiusOf(s) * 0.75, 0.4) : radiusOf(s)));
-  const separation = pair ? radii[0] + radii[1] + 0.6 : 0;
+  // front of each other twice a turn. Each star's distance from the middle is in proportion
+  // to the other's size.
+  const radii = stars.map((s) => radiusOf(s) * (pair ? 0.8 : 1));
+  const separation = pair ? radii[0] + radii[1] + 0.5 : 0;
+  const share = pair ? radii[1] / (radii[0] + radii[1]) : 0;
+  const offsets = pair ? [-share * separation, (1 - share) * separation] : [0];
+  /** How far the orbit is squashed vertically, seen at a tilt. */
+  const TILT = 0.3;
   const per = (f: (s: StarSpec, i: number) => number) =>
     new Float32Array([0, 1].map((i) => (stars[i] ? f(stars[i], i) : 0)));
 
+  // Scales the scene down, if needed, so every star stays inside the frame with a margin:
+  // a pair at its widest apart on a narrow screen, or the largest star in a short frame.
+  let fit = 1;
+  const fitTo = (aspect: number) => {
+    const extentX = Math.max(...offsets.map((o, i) => Math.abs(o) + radii[i]));
+    const extentY = Math.max(...offsets.map((o, i) => Math.abs(o) * TILT + radii[i]));
+    fit = Math.min(1, (aspect / 2 - MARGIN) / extentX, (0.5 - MARGIN) / extentY);
+    gl.uniform1fv(uniform("uRadius"), new Float32Array([0, 1].map((i) => (radii[i] ?? 0) * fit)));
+  };
+
   gl.uniform1i(uniform("uCount"), stars.length);
-  gl.uniform1fv(uniform("uRadius"), new Float32Array([radii[0], radii[1] ?? 0]));
   gl.uniform3fv(
     uniform("uColor"),
     new Float32Array([0, 1].flatMap((i) => (stars[i] ? displayColor(stars[i].color) : [0, 0, 0]))),
@@ -133,9 +154,7 @@ function starScene(gl: WebGL2RenderingContext, stars: StarSpec[], seed: number):
   gl.uniform1fv(uniform("uGlow"), per(glowOf));
   gl.uniform1fv(
     uniform("uWind"),
-    per((s) =>
-      s.size === "wolf_rayet" ? 1 : s.size === "supergiant" || s.size === "hypergiant" ? 0.35 : 0,
-    ),
+    per((s) => (s.outflow ? 1 : s.size === "supergiant" || s.size === "hypergiant" ? 0.35 : 0)),
   );
   gl.uniform1fv(
     uniform("uFlares"),
@@ -157,17 +176,18 @@ function starScene(gl: WebGL2RenderingContext, stars: StarSpec[], seed: number):
       width = w;
       height = h;
       gl.uniform2f(uniform("uRes"), w, h);
+      fitTo(w / h);
     },
     draw(time) {
       if (!width) return;
       gl.viewport(0, 0, width, height);
       if (pair) {
-        // Each star's distance from the middle is in proportion to the other's size. They
-        // start near their widest apart, side by side, and meet about 12 seconds in.
+        // They start near their widest apart, side by side, and meet about 12 seconds in.
         const angle = (2 * Math.PI * time) / 48 + (seed - 0.5) * 0.8;
-        const share = radii[1] / (radii[0] + radii[1]);
-        const offsets = [-share, 1 - share].map((k) => k * separation);
-        const centers = offsets.flatMap((o) => [o * Math.cos(angle), o * Math.sin(angle) * 0.3]);
+        const centers = offsets.flatMap((o) => [
+          o * fit * Math.cos(angle),
+          o * fit * Math.sin(angle) * TILT,
+        ]);
         gl.uniform2fv(uniform("uCenter"), new Float32Array(centers));
         // The star with the larger depth toward the viewer is in front.
         gl.uniform1i(

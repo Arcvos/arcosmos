@@ -17,7 +17,10 @@ export type SizeClass =
 
 /** One star read from a spectral type: `G2V`, `M5.5Ve`, `DA1.9`. */
 export interface SpectralComponent {
-  /** The temperature class: O to M, L, T, Y; `D` for a white dwarf, `W` Wolf-Rayet, `C` carbon or S star. */
+  /**
+   * The temperature class: O to M, L, T, Y; `D` for a white dwarf, `W` Wolf-Rayet, `C` carbon
+   * or S star, `LBV` a luminous blue variable.
+   */
   letter: string;
   subclass: number | null;
   size: SizeClass | null;
@@ -52,8 +55,24 @@ function luminosity(rest: string): SizeClass | null {
 /** One component of a spectral type, or null when it isn't a stellar type (`SNIa`, `?`). */
 function parseComponent(raw: string): SpectralComponent | null {
   let text = raw.replace(/\s+/g, "");
-  // A supernova's type (SNIa, SNIIP) isn't a star's.
-  if (!text || text.startsWith("SN")) return null;
+  // Transients' types aren't a star's: supernovae (SNIa, SLSN-I), tidal disruption events,
+  // luminous red novae.
+  if (!text || /^(?:SN|SLSN|TDE|LRN)/.test(text)) return null;
+
+  // Labels SIMBAD uses in place of an MK type. LBV must come before the L class: it is a
+  // luminous blue variable, not an L dwarf. O-rich is an oxygen-rich cool giant, not an O star.
+  if (text.includes("LBV")) {
+    return {
+      letter: "LBV",
+      subclass: null,
+      size: "hypergiant",
+      emission: true,
+      temperatureIndex: null,
+    };
+  }
+  if (text.startsWith("O-rich")) {
+    return { letter: "M", subclass: null, size: "giant", emission: false, temperatureIndex: null };
+  }
 
   // White dwarfs: D, then the spectral features (A, B, O, Q, Z, C, X), then the index.
   const dwarf = new RegExp(`^D[ABOQZCX]*(${NUMBER})?`).exec(text);
@@ -101,16 +120,17 @@ function parseComponent(raw: string): SpectralComponent | null {
 
   const letter = main[1];
   const subclass = main[2] ? Number(main[2]) : null;
+  const brownDwarf = letter === "L" || letter === "T" || letter === "Y";
+  // A brown dwarf's class stands alone or with a number, as in L, L7.5, T: or L/T. Followed by
+  // other letters it is some other label, so nothing is read from it.
+  if (brownDwarf && subclass === null && !/^[LTY](?:$|[:?/+(]|pec)/.test(text)) return null;
   const rest = text
     .slice(am ? text.indexOf(am[0]) + am[0].length : main[0].length)
     // Ranges and alternatives (G8/K0V, M1-M2Ia), Am notation and metal indices.
     .replace(new RegExp(`[-/][${LETTERS}]?${NUMBER}`, "g"), "")
     .replace(new RegExp(`[khm][OBAFGKM]${NUMBER}`, "g"), "")
     .replace(new RegExp(`Fe[-+]?${NUMBER}`, "g"), "");
-  const size =
-    luminosity(rest) ??
-    prefix ??
-    (letter === "L" || letter === "T" || letter === "Y" ? "brown_dwarf" : null);
+  const size = brownDwarf ? "brown_dwarf" : (luminosity(rest) ?? prefix);
   const flags = rest.replace(/var/g, "").replace(/[^a-z]/g, "");
   return { letter, subclass, size, emission: flags.includes("e"), temperatureIndex: null };
 }
@@ -168,6 +188,8 @@ const ANCHORS: [number, number][] = [
 export function typicalTemperature(c: SpectralComponent): number {
   if (c.letter === "D") return c.temperatureIndex ? 50400 / c.temperatureIndex : 12000;
   if (c.letter === "W") return 70000;
+  // LBVs swing between about 30,000 K at rest and 8,000 K in outburst.
+  if (c.letter === "LBV") return 15000;
   if (c.letter === "C") return 3000;
   const position = LETTERS.indexOf(c.letter) * 10 + (c.subclass ?? 5);
   if (position <= ANCHORS[0][0]) return ANCHORS[0][1];

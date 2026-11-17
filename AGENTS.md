@@ -440,6 +440,11 @@ the shared component allows null wherever it is used.
   - when deployed, set with `wrangler secret put ARCOSMOS_API_KEY`.
 - With each call, `api(app)` also sends the visitor's `cf-connecting-ip`, and the app label
   (`lookup`, `system`, `api-keys`).
+- Requests travel over the `API` service binding (`apiFetch` in `server/api.ts`), never a
+  plain `fetch` to the API's URL. A Worker can't fetch another Worker on the same
+  workers.dev subdomain or zone: it gets error 1042. `API_URL` is only the public address
+  that curl examples and the reference's servers show. Locally, `pnpm dev` connects the
+  binding to the API's `wrangler dev` session.
 
 - `AppType` comes from declarations the API emits to `api/dist/types` (the `api/rpc` package
   export), not from its source.

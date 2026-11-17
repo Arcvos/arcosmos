@@ -174,7 +174,9 @@ Star shade(vec2 p, vec2 c, float R, vec3 col, float gran, float spin, float glow
   float e = max(length(p - c) - R, 0.0);
   float angle = atan(q.y, q.x);
   vec3 around = vec3(cos(angle) * 1.7, sin(angle) * 1.7, uTime * 0.05 + seed * 7.0);
-  float streamers = 0.55 + (0.7 + wind) * fbm(around + vec3(e * (2.0 + 4.0 * wind), 0.0, 0.0));
+  // A wind streams outward; its pattern stays coarse, as fine rings far out read as stripes.
+  float flow = e * (2.0 + wind) - uTime * 0.12 * wind;
+  float streamers = 0.55 + (0.7 + 0.6 * wind) * fbm(around + vec3(flow, 0.0, 0.0));
   float g = 0.85 * exp(-e / (0.018 + 0.08 * R))
     + 0.35 * streamers * exp(-e / (0.07 + 0.28 * R + 0.15 * wind))
     + 0.05 * exp(-e / 0.5);
