@@ -16,7 +16,7 @@ import { objectConeRoute, searchObjectCone, searchSkyCone, skyConeRoute } from '
 import { ApiError } from './envelope.ts'
 import { exoplanets } from './exoplanets.ts'
 import { listMembersRoute, listParentsRoute, loadHierarchy } from './hierarchy.ts'
-import { authenticate } from './keys.ts'
+import { API_KEYS_PAGE, authenticate } from './keys.ts'
 import { distanceBetween, distanceRoute, listNearbyRoute, nearPointRoute, searchNearby, searchNearPoint } from './nearby.ts'
 import { catalogInfo, getObjectRoute, loadObject, objectSummary, resolveObject } from './objects.ts'
 import { listPlanetsRoute, loadPlanets } from './planets.ts'
@@ -270,7 +270,7 @@ export const routes = v1
 v1.openAPIRegistry.registerComponent('securitySchemes', 'apiKey', {
   type: 'http',
   scheme: 'bearer',
-  description: 'An Arcosmos API key (`arc_…`), created on the Arcosmos website. Every route needs one.',
+  description: `An Arcosmos API key (\`arc_…\`), created at [arcosmos.space](${API_KEYS_PAGE}). Every route needs one.`,
 })
 
 v1.doc31('/openapi.json', {
@@ -291,11 +291,11 @@ v1.doc31('/openapi.json', {
         + '`metadata.catalogs` lists each catalog a response draws on, with its license and citation. SIMBAD '
         + 'data is under the ODbL 1.0 and needs attribution.',
       '**API keys.** Every route needs a key, sent as `Authorization: Bearer <key>`, and each request is '
-        + 'recorded against it. Create a key on the Arcosmos website\'s API keys page. A request without a key '
+        + `recorded against it. Create a key at [arcosmos.space/api-keys](${API_KEYS_PAGE}). A request without a key `
         + 'is a 401 `api_key_required`; one with a malformed, unknown or revoked key is a 401 `invalid_api_key`.',
       `**Rate limits.** A key may make about ${KEY_RATE_LIMIT} requests every ${RATE_WINDOW_SECONDS} seconds. Past that, `
         + 'requests are a 429 `rate_limited` with a `Retry-After` header, until the window has passed.',
-      '**Status.** In development and running locally. Endpoints and shapes may still change.',
+      '**Status.** In development. Endpoints and shapes may still change.',
     ].join('\n\n'),
   },
   servers: [{ url: V1_BASE }],

@@ -3,6 +3,8 @@
 	"name": "api",
 	"main": "src/index.ts",
 	"compatibility_date": "2026-11-11",
+	// Production. The workers.dev address still answers, but isn't the official one.
+	"routes": [{ "pattern": "api.arcosmos.space", "custom_domain": true }],
 	"r2_buckets": [
 		{
 			// Catalog tiles (Gaia subset) and retained raw files.

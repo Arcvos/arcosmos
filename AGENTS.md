@@ -225,6 +225,11 @@ pnpm workspace (`pnpm@12`) with two Workers packages, plus a Python ingestion pr
 | `db/`       | PostgreSQL migrations, applied by `pnpm ingest migrate`               |
 | `brand/`    | Logo master (`arcosmos-logo.png`). Favicons in `frontend/public/` are rendered from it by `uv run frontend/scripts/render-favicons.py` |
 
+**Production** is `https://arcosmos.space` (the frontend) and `https://api.arcosmos.space` (the API),
+each a Custom Domain declared in its package's `wrangler.jsonc` (`routes`). The workers.dev addresses
+still answer but aren't official: don't name them in code, docs or examples. The API names the keys
+page as `API_KEYS_PAGE` (`api/src/v1/keys.ts`).
+
 The public API so far, under `/api/v1`. The Scalar docs at `/api/v1/docs` are the full reference,
 and the frontend shows the same reference inside the site at `/docs/api`.
 
@@ -443,8 +448,9 @@ the shared component allows null wherever it is used.
 - Requests travel over the `API` service binding (`apiFetch` in `server/api.ts`), never a
   plain `fetch` to the API's URL. A Worker can't fetch another Worker on the same
   workers.dev subdomain or zone: it gets error 1042. `API_URL` is only the public address
-  that curl examples and the reference's servers show. Locally, `pnpm dev` connects the
-  binding to the API's `wrangler dev` session.
+  that curl examples and the reference's servers ("Try it") show: `https://api.arcosmos.space`
+  in `wrangler.jsonc`, and `http://localhost:8787` from `frontend/.dev.vars` locally. Locally,
+  `pnpm dev` connects the binding to the API's `wrangler dev` session.
 
 - `AppType` comes from declarations the API emits to `api/dist/types` (the `api/rpc` package
   export), not from its source.

@@ -14,7 +14,7 @@ import {
   type ApiKey, type ApiKeyUsage, type ApiRequest,
 } from './api-keys-schemas.ts'
 import { ApiError } from './envelope.ts'
-import { generateKey, keyDigest, keyPrefix } from './keys.ts'
+import { API_KEYS_PAGE, generateKey, keyDigest, keyPrefix } from './keys.ts'
 import { apiRoute, createRouter, cursorParam, type V1Env } from './router.ts'
 import {
   ForbiddenSchema, InvalidRequestSchema, UnsupportedMediaTypeSchema, commonErrors, json,
@@ -44,7 +44,7 @@ const ownKeyErrors = {
 const firstPartyOnly: MiddlewareHandler<V1Env> = async (c, next) => {
   if (!c.var.apiKey?.client) {
     throw new ApiError(403, 'forbidden',
-      'Create API keys on the Arcosmos website. Until accounts arrive, only Arcosmos\'s own apps may create keys.')
+      `Create API keys at ${API_KEYS_PAGE}. Until accounts arrive, only Arcosmos's own apps may create keys.`)
   }
   await next()
 }
@@ -60,7 +60,7 @@ const createApiKeyRoute = apiRoute({
     + 'and each request is recorded against it. `GET /api-keys/{id}` then shows what the key has been used for.\n\n'
     + '**The key is shown once.** Arcosmos stores only a hash of it. Keep it somewhere safe, and create '
     + 'another if it is lost.\n\n'
-    + '**Create keys on the Arcosmos website.** Until accounts arrive, only Arcosmos\'s own apps may call '
+    + `**Create keys at [arcosmos.space](${API_KEYS_PAGE}).** Until accounts arrive, only Arcosmos's own apps may call `
     + 'this route; any other key gets a 403. A key manages only itself.',
   request: {
     body: {
@@ -82,7 +82,7 @@ const createApiKeyRoute = apiRoute({
   responses: {
     201: json(NewApiKeyResponseSchema, 'The new key. `secret` is the key itself, shown only this once.'),
     400: json(InvalidRequestSchema, 'The name is blank, too long or has control characters, or the body has other fields.'),
-    403: json(ForbiddenSchema, 'The key is not one of Arcosmos\'s own apps. Create keys on the Arcosmos website.'),
+    403: json(ForbiddenSchema, `The key is not one of Arcosmos's own apps. Create keys at [arcosmos.space](${API_KEYS_PAGE}).`),
     415: json(UnsupportedMediaTypeSchema, 'A body was sent, but not as JSON.'),
     ...commonErrors,
   },

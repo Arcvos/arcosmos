@@ -22,6 +22,9 @@ const KEY_LENGTH = 32
 const ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
 export const KEY_PATTERN = /^arc_[0-9A-Za-z]{32}$/
 
+/** Where people create keys, as errors and the reference name it. */
+export const API_KEYS_PAGE = 'https://arcosmos.space/api-keys'
+
 /** The key a request was made with, once authenticated. */
 export interface RequestKey {
   id: string
@@ -83,7 +86,7 @@ export const authenticate: MiddlewareHandler<V1Env> = async (c, next) => {
   const key = presentedKey(c.req.header('authorization'))
   if (key === null) {
     throw new ApiError(401, 'api_key_required',
-      'Every request needs an API key, sent as `Authorization: Bearer <key>`. Create one on the Arcosmos website.')
+      `Every request needs an API key, sent as \`Authorization: Bearer <key>\`. Create one at ${API_KEYS_PAGE}.`)
   }
   const row = await findKey(c.var.dbFresh, await keyDigest(key))
   if (!row) throw invalidKey('Arcosmos issued no such key. Check that it was copied whole.')
