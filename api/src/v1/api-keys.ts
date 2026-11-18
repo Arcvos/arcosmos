@@ -12,17 +12,14 @@ import { z } from '@hono/zod-openapi'
 import type { Context } from 'hono'
 import {
   ApiKeyResponseSchema, ApiKeysResponseSchema, ApiRequestsResponseSchema, KeyLimitReachedSchema,
-  NewApiKeyResponseSchema, RevokedApiKeyResponseSchema, SignInRequiredSchema,
+  NewApiKeyResponseSchema, RevokedApiKeyResponseSchema,
   type ApiKey, type ApiKeyUsage, type ApiRequest,
 } from './api-keys-schemas.ts'
 import { ApiError } from './envelope.ts'
 import { API_KEYS_PAGE, generateKey, keyDigest, keyPrefix } from './keys.ts'
 import { apiRoute, createRouter, cursorParam, type V1Env } from './router.ts'
-import {
-  ApiKeyRequiredSchema, ForbiddenSchema, InvalidApiKeySchema, InvalidRequestSchema, UnsupportedMediaTypeSchema,
-  commonErrors, json,
-} from './schemas.ts'
-import { requireViewer, signedInOnly } from './session.ts'
+import { ForbiddenSchema, InvalidRequestSchema, UnsupportedMediaTypeSchema, json } from './schemas.ts'
+import { requireViewer, signedInErrors, signedInOnly } from './session.ts'
 
 const TAG = 'API keys'
 const MAX_LIMIT = 100
@@ -44,14 +41,6 @@ const keyIdParams = z.object({
 const limitParam = (fallback: number) =>
   z.coerce.number<string>({ error: LIMIT_MESSAGE }).int(LIMIT_MESSAGE).min(1, LIMIT_MESSAGE)
     .max(MAX_LIMIT, LIMIT_MESSAGE).default(fallback)
-
-/** 401 on a route that may act for a signed-in person: no key, a bad key, or no live session. */
-const signedInErrors = {
-  ...commonErrors,
-  401: json(z.union([ApiKeyRequiredSchema, InvalidApiKeySchema, SignInRequiredSchema]),
-    'The request sent no API key, or one that is malformed, unknown or revoked; or, from Arcosmos\'s '
-    + 'website, no signed-in session.'),
-}
 
 /** The errors of a route that a key calls on itself, or that a member calls on their account's key. */
 const ownKeyErrors = {

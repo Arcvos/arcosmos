@@ -4,8 +4,8 @@
 //
 // Every request to a documented data route is recorded once its key is accepted,
 // including those refused afterwards (400, 404, 429). The reference pages aren't API
-// calls, and the key routes (/api-keys/...) are left out so that checking a key's usage
-// doesn't add to it. A request refused for its key (401) has no key to record it against.
+// calls, and the account routes (/api-keys/..., /account) are left out so that checking
+// usage doesn't add to it. A request refused for its key (401) has no key to record it against.
 import type { Context } from 'hono'
 import { matchedRoutes } from 'hono/route'
 import { databaseUnavailable, type Sql } from '../db.ts'
@@ -26,9 +26,9 @@ export interface RequestRecord {
 /** Paths are cut to this length, so a very long query can't bloat the log. */
 const MAX_PATH = 2000
 
-/** Whether a documented route manages keys rather than reading data. */
-export function isKeyRoute(route: string): boolean {
-  return route === '/api-keys' || route.startsWith('/api-keys/')
+/** Whether a documented route manages an account or its keys rather than reading data. */
+export function isAccountRoute(route: string): boolean {
+  return route === '/account' || route === '/api-keys' || route.startsWith('/api-keys/')
 }
 
 /**
@@ -47,7 +47,7 @@ export function requestRecord(c: Context<V1Env>, base: string, documented: Set<s
   if (!handler?.path.startsWith(base)) return null
   const route = handler.path.slice(base.length).replace(/:(\w+)/g, '{$1}')
   const method = handler.method.toUpperCase()
-  if (!documented.has(`${method} ${route}`) || isKeyRoute(route)) return null
+  if (!documented.has(`${method} ${route}`) || isAccountRoute(route)) return null
 
   const url = new URL(c.req.url)
   return {

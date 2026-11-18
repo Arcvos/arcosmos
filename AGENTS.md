@@ -373,14 +373,24 @@ and the frontend shows the same reference inside the site at `/docs/api`.
 - **Every request to a documented data route** goes into `api_requests`, once its key is
   accepted, including those refused afterwards (400, 404, 429). It records the route, the path
   with its query, the status, the duration and `client_app`. It is written after the response
-  (`waitUntil`), so it never delays or fails a request. The `/api-keys` routes and the docs
-  aren't recorded.
-- The frontend's `/api-keys` page is the key console. Signed out, it offers sign-in.
-  Signed in, it lists the account's keys and shows a new key's secret once, in the page only.
+  (`waitUntil`), so it never delays or fails a request. The account routes (`/api-keys`,
+  `/account`) and the docs aren't recorded, so checking usage doesn't add to it.
+- **`GET /account`** (`account.ts`) is the signed-in person's account and its usage over the
+  last `USAGE_DAYS` (30) days, today included, in UTC days. It gives totals, counts by status
+  class, every day (zeros included), routes, and keys. Like listing keys, only the website may
+  call it, for someone signed in. A key reading its own account's quota comes with plans.
+- The frontend's `/api-keys` page is the key console, for someone signed in only. Its loader
+  sends anyone else to `/sign-in?redirect=/api-keys`, so the header's "Get API key" leads
+  there too. It lists the account's keys, each with its totals, and shows a new key's secret
+  once, in the page only. Usage in detail is on `/account`.
   - Its server functions (`server/api-keys.ts`) send the session cookie with `api(app, { session })`.
   - The ones that change something are POSTs, which a cross-site page can't send with the
     SameSite=Lax cookie.
   - It clears the localStorage copies the page kept before accounts.
+- The frontend's `/account` page shows `GET /account`: the requests total, errors, keys in use,
+  a bar chart of requests per day (`components/account/`), and tables by route and by key.
+  - It is rendered on the server, so its numbers and dates use a fixed locale and UTC
+    (`components/account/format.ts`). That way the server's render and the browser's match.
 
 **Accounts and sign-in** (`api/src/auth.ts`, `v1/session.ts`; `db/migrations/0011`)
 
@@ -501,7 +511,7 @@ the shared component allows null wherever it is used.
   - locally, from `frontend/.dev.vars`;
   - when deployed, set with `wrangler secret put ARCOSMOS_API_KEY`.
 - With each call, `api(app)` also sends the visitor's `cf-connecting-ip`, and the app label
-  (`lookup`, `system`, `resolve`, `neighborhood`, `api-keys`).
+  (`lookup`, `system`, `resolve`, `neighborhood`, `api-keys`, `account`).
 - Requests travel over the `API` service binding (`apiFetch` in `server/api.ts`), never a
   plain `fetch` to the API's URL. A Worker can't fetch another Worker on the same
   workers.dev subdomain or zone: it gets error 1042. `API_URL` is only the public address

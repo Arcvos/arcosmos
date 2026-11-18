@@ -65,23 +65,6 @@ export const getApiKey = createServerFn({ method: "POST" })
     return res.json();
   });
 
-/** GET /api/v1/api-keys/{id}/requests: one page of the key's requests, newest first. */
-export const listApiKeyRequests = createServerFn({ method: "POST" })
-  .validator((input: { id: string; cursor?: string }) => ({
-    id: keyId(input),
-    cursor: optionalString(input?.cursor, "cursor"),
-  }))
-  .handler(async ({ data: { id, cursor } }) => {
-    const client = asVisitor();
-    if (!client) return SIGNED_OUT;
-    const query = { limit: "20", ...(cursor && { cursor }) };
-    const res = await client["api-keys"][":id"].requests.$get({
-      param: { id: encodeURIComponent(id) },
-      query,
-    });
-    return res.json();
-  });
-
 /** DELETE /api/v1/api-keys/{id}: revokes the key for good. */
 export const revokeApiKey = createServerFn({ method: "POST" })
   .validator((input: { id: string }) => ({ id: keyId(input) }))

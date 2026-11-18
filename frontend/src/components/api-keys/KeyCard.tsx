@@ -1,27 +1,12 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import {
-  ChevronDownIcon,
-  CircleAlertIcon,
-  KeyRoundIcon,
-  LoaderCircleIcon,
-  RotateCwIcon,
-  TrashIcon,
-} from "lucide-react";
-import type { ApiKey, ApiKeyUsage, ApiRequest } from "api/rpc";
+import { CircleAlertIcon, KeyRoundIcon, RotateCwIcon, TrashIcon } from "lucide-react";
+import type { ApiKey, ApiKeyUsage } from "api/rpc";
 import { cn } from "cn";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "#/components/ui/table";
-import { getApiKey, listApiKeyRequests, revokeApiKey } from "#/server/api-keys";
+import { getApiKey, revokeApiKey } from "#/server/api-keys";
 
 type Usage =
   | { state: "loading" }
@@ -31,8 +16,9 @@ type Usage =
 const UNREACHABLE = "The Arcosmos API couldn't be reached. It may be restarting.";
 
 /**
- * One of the account's keys: its name and prefix, what it has been used for, and revoking
- * it. The key itself isn't here: the API shows it once, when it is created.
+ * One of the account's keys: its name and prefix, how much it has been used, and revoking
+ * it. Usage by day, route and key is on the account page. The key itself isn't here: the
+ * API shows it once, when it is created.
  */
 export function KeyCard({
   apiKey,
@@ -123,57 +109,27 @@ export function KeyCard({
       ) : (
         <UsageView usage={usage.state === "ready" ? usage.usage : null} />
       )}
-
-      {usage.state === "ready" && usage.usage.requests > 0 && (
-        <RequestLog id={id} total={usage.usage.requests} />
-      )}
     </Card>
   );
 }
 
 function UsageView({ usage }: { usage: ApiKeyUsage | null }) {
   return (
-    <div className="flex flex-col gap-4">
-      <dl className="grid grid-cols-3 gap-2 rounded-lg border border-border bg-background/40 p-3 text-[13px]">
-        <Stat label="Requests" value={usage ? usage.requests.toLocaleString() : "…"} mono />
-        <Stat
-          label="Last request"
-          value={usage ? (usage.last_request_at ? formatAgo(usage.last_request_at) : "Never") : "…"}
-          title={usage?.last_request_at ? formatDateTime(usage.last_request_at) : undefined}
-        />
-        <Stat
-          label="First request"
-          value={
-            usage ? (usage.first_request_at ? formatDate(usage.first_request_at) : "Never") : "…"
-          }
-          title={usage?.first_request_at ? formatDateTime(usage.first_request_at) : undefined}
-        />
-      </dl>
-
-      {usage && usage.routes.length > 0 && (
-        <div className="flex flex-col gap-1.5">
-          <h4 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            By route
-          </h4>
-          <ul className="flex flex-col">
-            {usage.routes.map((r) => (
-              <li
-                key={`${r.method} ${r.route}`}
-                className="flex items-center gap-3 border-b border-border/50 py-1.5 last:border-b-0"
-              >
-                <Method method={r.method} />
-                <code className="flex-1 truncate font-mono text-xs text-foreground/90">
-                  {r.route}
-                </code>
-                <span className="font-mono text-xs tabular-nums">
-                  {r.requests.toLocaleString()}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </div>
+    <dl className="grid grid-cols-3 gap-2 rounded-lg border border-border bg-background/40 p-3 text-[13px]">
+      <Stat label="Requests" value={usage ? usage.requests.toLocaleString() : "…"} mono />
+      <Stat
+        label="Last request"
+        value={usage ? (usage.last_request_at ? formatAgo(usage.last_request_at) : "Never") : "…"}
+        title={usage?.last_request_at ? formatDateTime(usage.last_request_at) : undefined}
+      />
+      <Stat
+        label="First request"
+        value={
+          usage ? (usage.first_request_at ? formatDate(usage.first_request_at) : "Never") : "…"
+        }
+        title={usage?.first_request_at ? formatDateTime(usage.first_request_at) : undefined}
+      />
+    </dl>
   );
 }
 
@@ -194,133 +150,6 @@ function Stat({
       <dd className={cn("truncate font-medium", mono && "font-mono")} title={title}>
         {value}
       </dd>
-    </div>
-  );
-}
-
-interface Log {
-  state: "loading" | "ready" | "error";
-  requests: ApiRequest[];
-  next: string | null;
-  message?: string;
-}
-
-/** A page of the key's requests, after the ones already shown. */
-async function fetchPage(id: string, kept: ApiRequest[], cursor?: string): Promise<Log> {
-  try {
-    const body = await listApiKeyRequests({ data: { id, cursor } });
-    if ("error" in body)
-      return { state: "error", requests: kept, next: null, message: body.error.message };
-    return {
-      state: "ready",
-      requests: [...kept, ...body.data],
-      next: body.metadata.page.next_cursor,
-    };
-  } catch {
-    return { state: "error", requests: kept, next: null, message: UNREACHABLE };
-  }
-}
-
-/**
- * The key's requests, newest first, loaded when opened and a page at a time. A refresh
- * that changes the total reloads it from the first page.
- */
-function RequestLog({ id, total }: { id: string; total: number }) {
-  const [open, setOpen] = useState(false);
-  const [log, setLog] = useState<Log>({ state: "loading", requests: [], next: null });
-
-  useEffect(() => {
-    if (!open) return;
-    let current = true;
-    setLog({ state: "loading", requests: [], next: null });
-    void fetchPage(id, []).then((page) => current && setLog(page));
-    return () => {
-      current = false;
-    };
-  }, [open, total, id]);
-
-  async function more(cursor: string) {
-    setLog({ ...log, state: "loading" });
-    setLog(await fetchPage(id, log.requests, cursor));
-  }
-
-  return (
-    <div className="flex flex-col gap-2">
-      <Button
-        variant="ghost"
-        size="sm"
-        className="-ml-2 self-start text-nebula-soft"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-      >
-        <ChevronDownIcon
-          data-icon="inline-start"
-          className={cn("transition-transform", !open && "-rotate-90")}
-        />
-        Requests made with this key
-      </Button>
-
-      {open && (
-        <div className="flex flex-col gap-2">
-          {log.requests.length > 0 && (
-            <div className="overflow-x-auto rounded-lg border border-border">
-              <Table className="text-xs">
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead className="px-3">When</TableHead>
-                    <TableHead className="px-3">Request</TableHead>
-                    <TableHead className="px-3 text-right">Status</TableHead>
-                    <TableHead className="px-3 text-right">Time</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {log.requests.map((r, i) => (
-                    <TableRow key={`${r.requested_at} ${i}`}>
-                      <TableCell
-                        className="px-3 whitespace-nowrap text-muted-foreground"
-                        title={formatDateTime(r.requested_at)}
-                      >
-                        {formatTime(r.requested_at)}
-                      </TableCell>
-                      <TableCell className="max-w-0 px-3">
-                        <span className="flex min-w-0 items-center gap-2">
-                          <Method method={r.method} />
-                          <code className="truncate font-mono text-foreground/90" title={r.path}>
-                            {r.path}
-                          </code>
-                        </span>
-                      </TableCell>
-                      <TableCell className="px-3 text-right">
-                        <StatusCode status={r.status} />
-                      </TableCell>
-                      <TableCell className="px-3 text-right font-mono whitespace-nowrap text-muted-foreground tabular-nums">
-                        {r.duration_ms} ms
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-          {log.state === "loading" && (
-            <p className="flex items-center gap-2 text-xs text-muted-foreground">
-              <LoaderCircleIcon className="size-3.5 animate-spin" />
-              Loading requests…
-            </p>
-          )}
-          {log.state === "error" && <p className="text-xs text-destructive">{log.message}</p>}
-          {log.state === "ready" && log.next && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="self-start"
-              onClick={() => log.next && more(log.next)}
-            >
-              Load more
-            </Button>
-          )}
-        </div>
-      )}
     </div>
   );
 }
@@ -379,23 +208,10 @@ function RevokeButton({ id, onRevoked }: { id: string; onRevoked: () => void }) 
   );
 }
 
-function Method({ method }: { method: string }) {
-  return (
-    <Badge variant="outline" className="h-4.5 shrink-0 px-1.5 font-mono text-[10px]">
-      {method}
-    </Badge>
-  );
-}
-
-function StatusCode({ status }: { status: number }) {
-  const tone = status >= 500 ? "text-destructive" : status >= 400 ? "text-warm" : "text-cool";
-  return <span className={cn("font-mono font-medium tabular-nums", tone)}>{status}</span>;
-}
-
 // Keys are rendered on the server too, which knows neither the reader's locale nor their
 // time zone. Dates rendered then (LocalTime) show in UTC, and switch to local time once
-// the page has hydrated, so the two renders match. Usage and requests load in the
-// browser only, so they use local time straight away.
+// the page has hydrated, so the two renders match. Usage loads in the browser only, so
+// it uses local time straight away.
 
 const noSubscription = () => () => {};
 
@@ -428,13 +244,6 @@ const dateTimeFormat = new Intl.DateTimeFormat(undefined, {
   timeStyle: "short",
 });
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
-const timeFormat = new Intl.DateTimeFormat(undefined, {
-  month: "short",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-  second: "2-digit",
-});
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
 
 function formatDateTime(iso: string) {
@@ -443,10 +252,6 @@ function formatDateTime(iso: string) {
 
 function formatDate(iso: string) {
   return dateFormat.format(new Date(iso));
-}
-
-function formatTime(iso: string) {
-  return timeFormat.format(new Date(iso));
 }
 
 function formatAgo(iso: string) {

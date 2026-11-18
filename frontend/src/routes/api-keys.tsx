@@ -1,30 +1,31 @@
 import { useEffect, useState } from "react";
-import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
+import { Link, createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { ArrowRightIcon, CircleAlertIcon, KeyRoundIcon, PlusIcon, XIcon } from "lucide-react";
 import type { ApiKey } from "api/rpc";
 import { KeyCard } from "#/components/api-keys/KeyCard";
-import { SignInButtons } from "#/components/auth/SignInButtons";
 import { CopyButton } from "#/components/apps/CopyButton";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
-import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
 import { Input } from "#/components/ui/input";
 import { createApiKey, getApiOrigin, listApiKeys } from "#/server/api-keys";
 
 export const Route = createFileRoute("/api-keys")({
+  // Only for someone signed in. Anyone else, whether by the header's "Get API key" or the
+  // URL, goes to sign in, and comes back here once they have. Signing out here reloads
+  // this loader (AccountMenu), which sends them off too.
   loader: async () => {
     const [origin, keys] = await Promise.all([getApiOrigin(), listApiKeys()]);
+    if ("error" in keys && keys.error.code === "sign_in_required") {
+      throw redirect({ to: "/sign-in", search: { redirect: "/api-keys" } });
+    }
     return { origin, keys };
   },
   head: () => ({
     meta: [
       { title: "API keys | Arcosmos" },
-      {
-        name: "description",
-        content:
-          "Create an Arcosmos API key, send it with every request, and see which calls each key has made.",
-      },
+      { name: "description", content: "Create and revoke your Arcosmos API keys." },
+      { name: "robots", content: "noindex" },
     ],
   }),
   component: ApiKeysPage,
@@ -52,15 +53,12 @@ function ApiKeysPage() {
       />
 
       <section className="gutter mx-auto flex max-w-3xl flex-col items-center gap-5 pt-[clamp(3rem,10svh,6rem)] pb-12 text-center">
-        <Badge variant="outline" className="border-nebula/50 bg-background/40">
-          Free while in development
-        </Badge>
         <h1 className="font-display text-[clamp(2rem,5vw,3.75rem)] leading-[0.95] font-black text-balance font-stretch-125% uppercase">
           API Keys
         </h1>
         <p className="max-w-[56ch] text-lg leading-relaxed text-foreground/85">
-          Create a key, send it with every request, and see each call it has made: the route, the
-          status and how long the API took.
+          Create a key and send it with every request. Your account page shows what each key has
+          been used for.
         </p>
       </section>
 
@@ -73,8 +71,6 @@ function ApiKeysPage() {
             max={keys.metadata.max_active_keys}
             more={keys.metadata.page.next_cursor !== null}
           />
-        ) : keys.error.code === "sign_in_required" ? (
-          <SignedOut />
         ) : (
           <Alert variant="destructive">
             <CircleAlertIcon />
@@ -86,23 +82,6 @@ function ApiKeysPage() {
         <UsingAKey origin={origin} />
       </div>
     </main>
-  );
-}
-
-function SignedOut() {
-  return (
-    <Card className="gap-5 px-5 py-6">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-base font-medium">Sign in to create a key</h2>
-        <p className="text-sm text-muted-foreground">
-          Keys belong to your Arcosmos account, so you can see and revoke them from any browser.
-          Signing in the first time makes the account.
-        </p>
-      </div>
-      <div className="max-w-sm">
-        <SignInButtons callbackURL="/api-keys" />
-      </div>
-    </Card>
   );
 }
 
@@ -135,7 +114,10 @@ function Console({
   return (
     <>
       <p className="text-sm text-muted-foreground">
-        <span className="text-foreground">{account}</span> · {active} of {max} keys in use
+        <span className="text-foreground">{account}</span> · {active} of {max} keys in use ·{" "}
+        <Link to="/account" className="text-nebula-soft underline-offset-4 hover:underline">
+          Usage by day, route and key
+        </Link>
       </p>
 
       {created && <NewKey created={created} onDismiss={() => setCreated(null)} />}

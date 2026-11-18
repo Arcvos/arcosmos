@@ -9,6 +9,7 @@
 import { Scalar } from '@scalar/hono-api-reference'
 import { HTTPException } from 'hono/http-exception'
 import { connectionString, databaseUnavailable, freshConnectionString, openDatabase, type Sql } from '../db.ts'
+import { account } from './account.ts'
 import { apiKeys } from './api-keys.ts'
 import { catalogs } from './catalogs.ts'
 import { classifications } from './classifications.ts'
@@ -268,6 +269,7 @@ export const routes = v1
   .route('/', classifications)
   .route('/', stars)
   .route('/', apiKeys)
+  .route('/', account)
 
 // The OpenAPI document and its reference page. Not chained, so they stay out of AppType.
 v1.openAPIRegistry.registerComponent('securitySchemes', 'apiKey', {
@@ -316,6 +318,7 @@ v1.doc31('/openapi.json', {
       description: 'Seeing what a key has been used for, and revoking it. Keys belong to accounts, and are '
         + `created and listed at [arcosmos.space](${API_KEYS_PAGE}), signed in; a key can read and revoke itself.`,
     },
+    { name: 'Account', description: 'An account and what its keys have been used for.' },
   ],
 })
 

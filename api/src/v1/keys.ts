@@ -27,6 +27,9 @@ export const KEY_PATTERN = /^arc_[0-9A-Za-z]{32}$/
 /** Where people create keys, as errors and the reference name it. */
 export const API_KEYS_PAGE = 'https://arcosmos.space/api-keys'
 
+/** Where people see their account and its usage. */
+export const ACCOUNT_PAGE = 'https://arcosmos.space/account'
+
 /** The key a request was made with, once authenticated. */
 export interface RequestKey {
   id: string

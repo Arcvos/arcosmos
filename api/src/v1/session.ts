@@ -5,11 +5,22 @@
 // session cookie in X-Arcosmos-Session (first-party.ts). The routes that need a person
 // check that session here, on the uncached database, so a signed-out session is refused
 // at once. In phase 2 a person acts for their personal account; team accounts come later.
+import { z } from '@hono/zod-openapi'
 import type { Context, MiddlewareHandler } from 'hono'
 import { personalAccount, sessionUser, sessionsConfigured, type MemberAccount, type SessionUser } from '../auth.ts'
+import { SignInRequiredSchema } from './api-keys-schemas.ts'
 import { ApiError } from './envelope.ts'
 import { API_KEYS_PAGE } from './keys.ts'
 import type { V1Env } from './router.ts'
+import { ApiKeyRequiredSchema, InvalidApiKeySchema, commonErrors, json } from './schemas.ts'
+
+/** The common errors of a route that may act for a signed-in person: its 401 adds a missing session. */
+export const signedInErrors = {
+  ...commonErrors,
+  401: json(z.union([ApiKeyRequiredSchema, InvalidApiKeySchema, SignInRequiredSchema]),
+    'The request sent no API key, or one that is malformed, unknown or revoked; or, from Arcosmos\'s '
+    + 'website, no signed-in session.'),
+}
 
 /** A signed-in person, and the account they act for. */
 export interface Viewer {

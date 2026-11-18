@@ -14,6 +14,9 @@ import { api, apiWithBindings, apiWithoutKey, expectSchema, fakeLimiter, postJso
 /** A path that matches no route: answered 404 once the key and its rate limit have passed. */
 const NO_ROUTE = '/api/v1/no-such-route'
 
+/** The routes only the website may call, for someone signed in. */
+const SIGNED_IN_ROUTES = [['GET', '/api-keys'], ['POST', '/api-keys'], ['GET', '/account']]
+
 describe('a request without a key', () => {
   let operations: { method: string; path: string }[]
 
@@ -78,20 +81,20 @@ describe('creating a key', () => {
 
   it('is refused to an ordinary key with 403 even when it names a session, which only first-party keys may', async () => {
     const init = { headers: { 'x-arcosmos-session': 'abc.def' } }
-    for (const method of ['GET', 'POST']) {
-      const { status, body } = await api('/api/v1/api-keys', { ...init, method })
-      expect(status, method).toBe(403)
+    for (const [method, path] of SIGNED_IN_ROUTES) {
+      const { status, body } = await api(`/api/v1${path}`, { ...init, method })
+      expect(status, `${method} ${path}`).toBe(403)
       expectSchema(ForbiddenSchema, body)
     }
   })
 })
 
-describe('the website managing keys', () => {
+describe('the website managing an account', () => {
   it('is refused with 401 sign_in_required, and no Bearer challenge, for a visitor who isn\'t signed in', async () => {
-    for (const method of ['GET', 'POST']) {
-      const response = await exports.default.fetch(new Request('https://api.test/api/v1/api-keys', withKey(CLIENT_KEY, { method })))
-      expect(response.status, method).toBe(401)
-      expect(response.headers.get('www-authenticate'), method).toBeNull()
+    for (const [method, path] of SIGNED_IN_ROUTES) {
+      const response = await exports.default.fetch(new Request(`https://api.test/api/v1${path}`, withKey(CLIENT_KEY, { method })))
+      expect(response.status, `${method} ${path}`).toBe(401)
+      expect(response.headers.get('www-authenticate'), `${method} ${path}`).toBeNull()
       expectSchema(SignInRequiredSchema, await response.json())
     }
   })

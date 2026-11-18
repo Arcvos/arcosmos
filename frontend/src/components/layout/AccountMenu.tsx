@@ -1,5 +1,5 @@
 import { Link, useRouter } from "@tanstack/react-router";
-import { KeyRoundIcon, LogOutIcon } from "lucide-react";
+import { ChartColumnIcon, KeyRoundIcon, LogOutIcon } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
 import {
@@ -78,6 +78,12 @@ export function AccountMenu() {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
+          <Link to="/account">
+            <ChartColumnIcon />
+            Account and usage
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
           <Link to="/api-keys">
             <KeyRoundIcon />
             API keys
@@ -93,7 +99,7 @@ export function AccountMenu() {
   );
 }
 
-/** The same, for the phone menu's footer: a full-width button that also closes the menu. */
+/** The same, for the phone menu's footer: full-width buttons that also close the menu. */
 export function MobileAccountButton() {
   const { data: session, isPending } = authClient.useSession();
   const signOut = useSignOut();
@@ -109,11 +115,21 @@ export function MobileAccountButton() {
     );
   }
   return (
-    <SheetClose asChild>
-      <Button variant="outline" size="lg" className="h-11" onClick={() => void signOut()}>
-        <LogOutIcon data-icon="inline-start" />
-        <span className="truncate">Sign out of {session.user.name || session.user.email}</span>
-      </Button>
-    </SheetClose>
+    <>
+      <SheetClose asChild>
+        <Button asChild variant="outline" size="lg" className="h-11">
+          <Link to="/account">
+            <ChartColumnIcon data-icon="inline-start" />
+            Account and usage
+          </Link>
+        </Button>
+      </SheetClose>
+      <SheetClose asChild>
+        <Button variant="ghost" size="lg" className="h-11" onClick={() => void signOut()}>
+          <LogOutIcon data-icon="inline-start" />
+          <span className="truncate">Sign out of {session.user.name || session.user.email}</span>
+        </Button>
+      </SheetClose>
+    </>
   );
 }
