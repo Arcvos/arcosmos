@@ -204,9 +204,6 @@ function Pricing() {
       />
 
       <section className="gutter mx-auto flex max-w-3xl flex-col items-center gap-5 pt-[clamp(3rem,10svh,6rem)] pb-14 text-center">
-        <Badge variant="outline" className="border-nebula/50 bg-background/40">
-          Pricing
-        </Badge>
         <h1 className="font-display text-[clamp(2rem,5vw,3.75rem)] leading-[0.95] font-black text-balance font-stretch-125% uppercase">
           Pay for Scale, Not for Data
         </h1>

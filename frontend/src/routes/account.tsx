@@ -90,9 +90,6 @@ function AccountView({ account }: { account: Account }) {
     <>
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1.5">
-          <p className="text-xs font-medium tracking-[0.18em] text-nebula-soft uppercase">
-            Account
-          </p>
           <h1 className="truncate font-display text-[clamp(1.75rem,4vw,2.75rem)] leading-none font-black font-stretch-125% uppercase">
             {account.name}
           </h1>

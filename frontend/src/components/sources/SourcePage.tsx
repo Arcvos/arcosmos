@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRightIcon, ArrowUpRightIcon } from "lucide-react";
-import { Badge } from "#/components/ui/badge";
 import { Card } from "#/components/ui/card";
 import { DATA_SOURCES } from "./sources";
 
@@ -36,9 +35,6 @@ export function SourcePage({
 
       <div className="gutter mx-auto max-w-3xl">
         <header className="flex flex-col items-start gap-5 pt-[clamp(3rem,10svh,6rem)] pb-10">
-          <Badge variant="outline" className="border-nebula/50 bg-background/40">
-            Data source
-          </Badge>
           <h1 className="font-display text-[clamp(2rem,5vw,3.5rem)] leading-[0.95] font-black text-balance font-stretch-125% uppercase">
             {name}
           </h1>
