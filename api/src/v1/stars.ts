@@ -13,8 +13,8 @@ import { z } from '@hono/zod-openapi'
 import type { Fragment } from 'postgres'
 import type { Sql } from '../db.ts'
 import {
-  STAR_COLUMNS, bestObjectJoin, distanceFromSun, hostStarsCte, invalidQuery, matchedBy, pageParams, position, source,
-  symmetric, type StarRow,
+  ABSOLUTE_G_MAG, BP_RP, PHOTOMETRY_COLUMNS, STAR_COLUMNS, bestObjectJoin, distanceFromSun, hostStarsCte,
+  invalidQuery, matchedBy, pageParams, photometry, position, source, symmetric, type PhotometryRow, type StarRow,
 } from './nearby.ts'
 import { catalogInfo } from './objects.ts'
 import {
@@ -22,14 +22,9 @@ import {
 } from './quantities.ts'
 import { apiRoute, createRouter, cursorParam, hasPlanetsParam } from './router.ts'
 import { InvalidRequestSchema, json, commonErrors } from './schemas.ts'
-import {
-  SORT_KEYS, StarSearchResponseSchema, type SortKey, type Star, type StarPhotometry, type StarQuery,
-} from './stars-schemas.ts'
+import { SORT_KEYS, StarSearchResponseSchema, type SortKey, type Star, type StarQuery } from './stars-schemas.ts'
 
 const POE_MESSAGE = 'parallax_over_error_min must be a plain number, zero or more, such as "10".'
-
-/** 5 / ln 10: d(5 log10 p) / dp = 5 / (p ln 10). */
-const FIVE_OVER_LN10 = 5 / Math.LN10
 
 function bound(name: string, dim: Dimension, example: string, description: string) {
   const units = dim === MAGNITUDE ? 'a number, which may be negative, and the unit `mag`' : `a number and a unit: ${unitList(dim, true)}`
@@ -159,13 +154,7 @@ interface Search {
   order: 'asc' | 'desc'
 }
 
-interface PageRow extends StarRow {
-  g_mag: number | null
-  g_mag_error: number | null
-  bp_mag: number | null
-  rp_mag: number | null
-  bp_rp: number | null
-  absolute_g_mag: number | null
+interface PageRow extends StarRow, PhotometryRow {
   sort_value: number | null
   planet_count: number
   object_id: string | null
@@ -197,8 +186,7 @@ export async function searchStars(sql: Sql, query: SearchQuery) {
     sql<PageRow[]>`
       with ${hostStarsCte(sql)},
       page as (
-        select ${STAR_COLUMNS(sql)}, n.source_release_id, n.g_mag, n.g_mag_error, n.bp_mag, n.rp_mag,
-               ${valueOf(sql, 'bp_rp')} as bp_rp, ${valueOf(sql, 'absolute_g_mag')} as absolute_g_mag,
+        select ${STAR_COLUMNS(sql)}, ${PHOTOMETRY_COLUMNS(sql)}, n.source_release_id,
                ${key} as sort_value
                ${search.hasPlanets ? sql`, hs.planets as planet_count` : sql``}
         from nearby.stars n
@@ -278,42 +266,15 @@ export const stars = createRouter()
 
 /**
  * Each sortable and bounded value, as a float8 expression on nearby.stars `n`, so a
- * result shows exactly the value its bounds and order compared.
- *
- * Postgres's log() of a float8 is base 10. The Sun has no parallax, so no absolute
- * magnitude. BP - RP is rounded to 1e-9 mag: the magnitudes are published to at most 7
- * decimals, so this is their exact decimal difference (checked on every row of the
- * current release), 1.4789 rather than float8's 1.4788999999999999, at no cost, where
- * numeric arithmetic would triple the scan.
+ * result shows exactly the value its bounds and order compared. The derived ones are
+ * nearby.ts's, which every route's photometry shows.
  */
 function valueOf(sql: Sql, key: SortKey): Fragment {
   switch (key) {
     case 'distance': return sql`n.distance_pc`
     case 'g_mag': return sql`n.g_mag`
-    case 'absolute_g_mag': return sql`(case when n.parallax_mas > 0 then n.g_mag + 5 * log(n.parallax_mas) - 10 end)`
-    case 'bp_rp': return sql`(round((n.bp_mag - n.rp_mag) * 1e9) / 1e9)`
-  }
-}
-
-/** Published G, BP and RP, and the color and absolute magnitude derived from them. */
-function photometry(row: PageRow): StarPhotometry {
-  const published = (value: number | null, error: number | null) =>
-    value === null ? null : { value, unit: 'mag' as const, uncertainty: symmetric(error) }
-  // valueOf gives an absolute magnitude only with a positive parallax.
-  const parallaxTerm = row.absolute_g_mag !== null && row.parallax_mas !== null && row.parallax_error_mas !== null
-    ? FIVE_OVER_LN10 * row.parallax_error_mas / row.parallax_mas
-    : null
-  return {
-    g_mag: published(row.g_mag, row.g_mag_error),
-    bp_mag: published(row.bp_mag, null),
-    rp_mag: published(row.rp_mag, null),
-    bp_rp: row.bp_rp === null ? null : { value: row.bp_rp, unit: 'mag', uncertainty: null },
-    absolute_g_mag: row.absolute_g_mag === null ? null : {
-      value: row.absolute_g_mag,
-      unit: 'mag',
-      uncertainty: symmetric(parallaxTerm !== null && row.g_mag_error !== null ? Math.hypot(row.g_mag_error, parallaxTerm) : null),
-      parallax_uncertainty: symmetric(parallaxTerm),
-    },
+    case 'absolute_g_mag': return ABSOLUTE_G_MAG(sql)
+    case 'bp_rp': return BP_RP(sql)
   }
 }
 

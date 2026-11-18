@@ -270,6 +270,9 @@ and the frontend shows the same reference inside the site at `/docs/api`.
 - `GET /objects/{identifier}/nearby?radius=10 ly` lists stars within a 3D radius, nearest first,
   and takes `has_planets=true`.
 - `GET /sky/nearby?ra&dec&distance&radius` does the same around a point.
+- Each star found carries its `photometry` exactly as `GET /stars` gives it. The two share
+  `photometry()` and its SQL (`PHOTOMETRY_COLUMNS`) in `nearby.ts`, and the schemas in
+  `schemas.ts`.
 - `GET /objects/{identifier}/distance/{other}` gives the distance between two stars.
 - A planet is replaced by its host star. An object outside the table returns 422
   `outside_coverage`.

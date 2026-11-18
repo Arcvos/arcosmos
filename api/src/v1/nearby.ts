@@ -15,7 +15,7 @@ import { distanceParam, parseDistance } from './quantities.ts'
 import {
   AmbiguousSchema, DistanceBetweenResponseSchema, IdentifierSchema, InvalidRequestSchema, NearbyResponseSchema,
   NotFoundSchema, OutsideCoverageSchema, PointNearbyResponseSchema, json, commonErrors,
-  type NearbyResponse, type NearbyStar, type ObjectSummary,
+  type NearbyResponse, type NearbyStar, type ObjectSummary, type StarPhotometry,
 } from './schemas.ts'
 
 /** GCNS's volume: the table holds stars to about this distance from the Sun. */
@@ -40,6 +40,9 @@ const COVERAGE_NOTE =
   '**Coverage.** Stars beyond about 100 pc from the Sun are missing, so a sphere reaching past that is '
   + 'incomplete, and `metadata.coverage.sphere_inside_volume` is false. Neither catalog is complete for the '
   + 'faintest objects, such as cool brown dwarfs.'
+const PHOTOMETRY_NOTE =
+  '**Photometry.** Each star carries its Gaia G, BP and RP as published, with the color and absolute magnitude '
+  + 'derived from them, exactly as `GET /stars` gives them. Its description explains them.'
 
 /** A decimal number of degrees, checked by `range`. Blank or anything else non-numeric is rejected. */
 export function degreesParam(message: string, range: z.ZodNumber) {
@@ -83,7 +86,7 @@ export const listNearbyRoute = apiRoute({
     'Resolves the identifier as `GET /objects/{identifier}` does, and returns the stars within `radius` of it '
     + 'in 3D, nearest first. The target must be in the nearby-stars table; a planet is replaced by the star it '
     + 'orbits, and anything else is a 422 `outside_coverage`.\n\n'
-    + `${DATA_NOTE} Stars are selected by their nominal distance.\n\n${COVERAGE_NOTE}`,
+    + `${DATA_NOTE} Stars are selected by their nominal distance.\n\n${PHOTOMETRY_NOTE}\n\n${COVERAGE_NOTE}`,
   request: {
     params: z.object({
       identifier: IdentifierSchema.openapi({ description: 'The center: a name, designation or object id.', example: 'Proxima Centauri' }),
@@ -106,7 +109,7 @@ export const nearPointRoute = apiRoute({
     'Returns the stars within `radius` of a point given by its ICRS coordinates and its distance from the Sun, '
     + 'nearest first. Coordinates are decimal degrees, as in VO Cone Search.\n\n'
     + `${DATA_NOTE} The point is taken as exact, so only the stars' parallax errors enter the uncertainties.\n\n`
-    + COVERAGE_NOTE,
+    + `${PHOTOMETRY_NOTE}\n\n${COVERAGE_NOTE}`,
   request: {
     query: z.object({
       ra: degreesParam(RA_MESSAGE, z.number().min(0, RA_MESSAGE).lt(360, RA_MESSAGE))
@@ -171,7 +174,19 @@ export interface StarRow {
   link_rank: number | null
 }
 
-interface ResultRow extends StarRow {
+/** The published magnitudes and the values derived from them (PHOTOMETRY_COLUMNS). */
+export interface PhotometryRow {
+  g_mag: number | null
+  g_mag_error: number | null
+  bp_mag: number | null
+  rp_mag: number | null
+  bp_rp: number | null
+  absolute_g_mag: number | null
+  parallax_mas: number | null
+  parallax_error_mas: number | null
+}
+
+interface ResultRow extends StarRow, PhotometryRow {
   separation_pc: number
   planet_count: number
   object_id: string | null
@@ -216,6 +231,49 @@ export const STAR_COLUMNS = (sql: Sql) => sql`
   n.catalog_release_id, n.source_catalog_id, n.source_row, n.cns5_id, n.gj, n.component, n.hip,
   n.gaia_dr3_source_id::text as gaia_dr3, n.ra_deg, n.dec_deg, n.coord_epoch,
   n.parallax_mas, n.parallax_error_mas, n.distance_pc, n.x_pc, n.y_pc, n.z_pc`
+
+/**
+ * The derived photometry as float8 expressions on nearby.stars `n`. GET /stars bounds and
+ * sorts on these very expressions, so every route shows exactly the value it compared.
+ *
+ * Postgres's log() of a float8 is base 10. The Sun has no parallax, so no absolute
+ * magnitude. BP - RP is rounded to 1e-9 mag: the magnitudes are published to at most 7
+ * decimals, so this is their exact decimal difference (checked on every row of the
+ * current release), 1.4789 rather than float8's 1.4788999999999999, at no cost, where
+ * numeric arithmetic would triple a scan.
+ */
+export const ABSOLUTE_G_MAG = (sql: Sql) =>
+  sql`(case when n.parallax_mas > 0 then n.g_mag + 5 * log(n.parallax_mas) - 10 end)`
+export const BP_RP = (sql: Sql) => sql`(round((n.bp_mag - n.rp_mag) * 1e9) / 1e9)`
+
+/** The columns of a PhotometryRow, besides the parallax (STAR_COLUMNS has it). */
+export const PHOTOMETRY_COLUMNS = (sql: Sql) => sql`
+  n.g_mag, n.g_mag_error, n.bp_mag, n.rp_mag, ${BP_RP(sql)} as bp_rp, ${ABSOLUTE_G_MAG(sql)} as absolute_g_mag`
+
+/** 5 / ln 10: d(5 log10 p) / dp = 5 / (p ln 10). */
+const FIVE_OVER_LN10 = 5 / Math.LN10
+
+/** Published G, BP and RP, and the color and absolute magnitude derived from them. */
+export function photometry(row: PhotometryRow): StarPhotometry {
+  const published = (value: number | null, error: number | null) =>
+    value === null ? null : { value, unit: 'mag' as const, uncertainty: symmetric(error) }
+  // ABSOLUTE_G_MAG gives an absolute magnitude only with a positive parallax.
+  const parallaxTerm = row.absolute_g_mag !== null && row.parallax_mas !== null && row.parallax_error_mas !== null
+    ? FIVE_OVER_LN10 * row.parallax_error_mas / row.parallax_mas
+    : null
+  return {
+    g_mag: published(row.g_mag, row.g_mag_error),
+    bp_mag: published(row.bp_mag, null),
+    rp_mag: published(row.rp_mag, null),
+    bp_rp: row.bp_rp === null ? null : { value: row.bp_rp, unit: 'mag', uncertainty: null },
+    absolute_g_mag: row.absolute_g_mag === null ? null : {
+      value: row.absolute_g_mag,
+      unit: 'mag',
+      uncertainty: symmetric(parallaxTerm !== null && row.g_mag_error !== null ? Math.hypot(row.g_mag_error, parallaxTerm) : null),
+      parallax_uncertainty: symmetric(parallaxTerm),
+    },
+  }
+}
 
 /** GET /objects/{identifier}/nearby, after the identifier is resolved. */
 export async function searchNearby(sql: Sql, targetId: string, query: SphereQuery) {
@@ -304,7 +362,8 @@ async function sphereSearch(sql: Sql, center: Center, query: SphereQuery) {
     sql<ResultRow[]>`
       with ${hostStars},
       page as (
-        select ${STAR_COLUMNS(sql)}, n.source_release_id, coalesce(hs.planets, 0) as planet_count,
+        select ${STAR_COLUMNS(sql)}, ${PHOTOMETRY_COLUMNS(sql)}, n.source_release_id,
+               coalesce(hs.planets, 0) as planet_count,
                n.position <-> ${centerCube} as separation_pc
         from nearby.stars n
         ${hostJoin}
@@ -353,6 +412,7 @@ async function sphereSearch(sql: Sql, center: Center, query: SphereQuery) {
     distance: { value: row.separation_pc, unit: 'pc' as const, uncertainty: symmetric(separationError(row, center)) },
     distance_from_sun: distanceFromSun(row),
     planet_count: row.planet_count,
+    photometry: photometry(row),
     source: source(row),
   }))
 

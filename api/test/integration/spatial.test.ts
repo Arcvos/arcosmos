@@ -32,6 +32,18 @@ describeWithDatabase('nearby stars', () => {
     expect(paged.items.length).toBe(single.metadata.page.total)
   })
 
+  it('gives each star the photometry GET /stars gives it', async () => {
+    // Around the Sun, the sphere is the same set of stars as /stars bounded by distance.
+    const near = (await api(`/api/v1/objects/Sun/nearby?radius=${enc('20 ly')}&limit=1000`)).body
+    const stars = (await api(`/api/v1/stars?distance_max=${enc('20 ly')}&limit=1000`)).body
+    const photometryOf = new Map(stars.data.map((s: any) => [starKey(s), s.photometry]))
+    expect(near.data.length).toBeGreaterThan(100)
+    for (const star of near.data) expect(star.photometry, starKey(star)).toEqual(photometryOf.get(starKey(star)))
+    // Both kinds of row: CNS5's G carries its error, and some star has no Gaia G.
+    expect(near.data.some((s: any) => s.photometry.g_mag?.uncertainty)).toBe(true)
+    expect(near.data.some((s: any) => s.photometry.g_mag === null)).toBe(true)
+  })
+
   it('agrees with itself on planets: has_planets=true returns exactly the stars with planet_count > 0', async () => {
     const all = (await api(`/api/v1/objects/Sun/nearby?radius=${enc('20 ly')}&limit=1000`)).body
     const hosts = (await api(`/api/v1/objects/Sun/nearby?radius=${enc('20 ly')}&has_planets=true&limit=1000`)).body
