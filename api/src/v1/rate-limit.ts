@@ -1,13 +1,15 @@
 // Burst rate limits, on Cloudflare's Workers Rate Limiting bindings (wrangler.jsonc).
 //
-// - RL_KEY limits an ordinary key, by its id.
+// - An account's keys share one limit, set by the account's plan (its rate tier,
+//   db/migrations/0013): RL_FREE, RL_STARTER, RL_PRO or RL_TEAM, by account id. A second
+//   key doesn't double an account's rate.
 // - RL_VISITOR limits each visitor of a first-party client (first-party.ts), by the
 //   client's key and the visitor's address. Without a visitor header the client's key
 //   is the bucket.
 //
 // The bindings count per Cloudflare location, approximately, and only over 10 or 60
-// seconds. They stop bursts; they don't account for usage. They report only whether a
-// request is allowed, so a 429 can say when to retry but not how much is left.
+// seconds. They stop bursts; monthly quotas (quota.ts) account for usage. They report only
+// whether a request is allowed, so a 429 can say when to retry but not how much is left.
 //
 // Runs after authentication, so every request it sees has a key.
 import type { MiddlewareHandler } from 'hono'
@@ -20,22 +22,39 @@ export interface Limiter {
 }
 
 export interface RateLimitBindings {
-  RL_KEY: Limiter
+  RL_FREE: Limiter
+  RL_STARTER: Limiter
+  RL_PRO: Limiter
+  RL_TEAM: Limiter
   RL_VISITOR: Limiter
 }
 
-/** The window both bindings count over, in seconds (`simple.period` in wrangler.jsonc). */
+/** A plan's burst limit (plans.rate_tier). */
+export type RateTier = 'free' | 'starter' | 'pro' | 'team'
+
+/** The window every binding counts over, in seconds (`simple.period` in wrangler.jsonc). */
 export const RATE_WINDOW_SECONDS = 10
 
-/** RL_KEY's limit per window (`simple.limit` in wrangler.jsonc), as the reference states it. */
-export const KEY_RATE_LIMIT = 100
+/**
+ * Each tier's binding, and its limit per window as wrangler.jsonc sets it. The limits are
+ * repeated here for the reference and GET /account, so change both together.
+ */
+export const RATE_TIERS: Record<RateTier, { binding: keyof RateLimitBindings; limit: number }> = {
+  free: { binding: 'RL_FREE', limit: 10 },
+  starter: { binding: 'RL_STARTER', limit: 50 },
+  pro: { binding: 'RL_PRO', limit: 200 },
+  team: { binding: 'RL_TEAM', limit: 500 },
+}
 
 export const rateLimit: MiddlewareHandler<V1Env> = async (c, next) => {
   const key = c.var.apiKey
   if (key) {
     const { success } = key.client
       ? await c.env.RL_VISITOR.limit({ key: key.visitor ? `${key.id}:${key.visitor}` : key.id })
-      : await c.env.RL_KEY.limit({ key: key.id })
+      : key.account
+        ? await c.env[RATE_TIERS[key.account.rate_tier].binding].limit({ key: key.account.id })
+        // Every key but a first-party one has an account (a check constraint); this is only a guard.
+        : await c.env.RL_FREE.limit({ key: key.id })
     if (!success) {
       throw new ApiError(429, 'rate_limited',
         `Too many requests in a short time. Wait ${RATE_WINDOW_SECONDS} seconds, then try again more slowly.`,

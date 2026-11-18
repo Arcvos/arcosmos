@@ -25,12 +25,6 @@ const TAG = 'API keys'
 const MAX_LIMIT = 100
 const LIMIT_MESSAGE = `limit must be a whole number from 1 to ${MAX_LIMIT}.`
 
-/**
- * How many unrevoked keys an account may hold: the free plan's allowance. Plans, and their
- * own allowances, come with quotas (phase 3).
- */
-export const MAX_ACTIVE_KEYS = 2
-
 const keyIdParams = z.object({
   id: z.uuid({ error: 'An API key id is a UUID, as POST /api-keys returns it.' }).openapi({
     description: 'The key\'s id, as `POST /api-keys` returns it.',
@@ -64,7 +58,8 @@ const createApiKeyRoute = apiRoute({
     + 'shows what the key has been used for.\n\n'
     + '**The key is shown once.** Arcosmos stores only a hash of it. Keep it somewhere safe, and create '
     + 'another if it is lost.\n\n'
-    + `An account may hold ${MAX_ACTIVE_KEYS} unrevoked keys at once; past that, revoke one first.\n\n`
+    + 'An account may hold as many unrevoked keys at once as its plan allows (2 on Free); past that, revoke '
+    + 'one first.\n\n'
     + notSignedInSite,
   request: {
     body: {
@@ -87,7 +82,7 @@ const createApiKeyRoute = apiRoute({
     201: json(NewApiKeyResponseSchema, 'The new key. `secret` is the key itself, shown only this once.'),
     400: json(InvalidRequestSchema, 'The name is blank, too long or has control characters, or the body has other fields.'),
     403: json(ForbiddenSchema, `The key is not Arcosmos's website. Create keys at [arcosmos.space](${API_KEYS_PAGE}).`),
-    409: json(KeyLimitReachedSchema, `The account already holds ${MAX_ACTIVE_KEYS} unrevoked keys.`),
+    409: json(KeyLimitReachedSchema, 'The account already holds as many unrevoked keys as its plan allows.'),
     415: json(UnsupportedMediaTypeSchema, 'A body was sent, but not as JSON.'),
     ...signedInErrors,
   },
@@ -288,12 +283,17 @@ export const apiKeys = createRouter()
     const [prefix, digest] = [keyPrefix(secret), await keyDigest(secret)]
     const row = await c.var.dbFresh().begin(async (tx) => {
       // Locks the account, so two requests at once can't both pass the limit.
-      await tx`select 1 from accounts where id = ${account.id} for update`
+      const [plan] = await tx<{ name: string; max_active_keys: number }[]>`
+        select p.name, p.max_active_keys
+        from accounts a join plans p on p.id = a.plan_id
+        where a.id = ${account.id}
+        for update of a`
       const [{ active }] = await tx<{ active: number }[]>`
         select count(*)::int as active from api_keys where account_id = ${account.id} and revoked_at is null`
-      if (active >= MAX_ACTIVE_KEYS) {
+      if (active >= plan.max_active_keys) {
         throw new ApiError(409, 'key_limit_reached',
-          `The account already has ${MAX_ACTIVE_KEYS} keys that aren't revoked. Revoke one to create another.`)
+          `The account's ${plan.name} plan allows ${plan.max_active_keys} keys that aren't revoked. `
+          + 'Revoke one to create another.')
       }
       const [created] = await tx<KeyRow[]>`
         insert into api_keys (name, prefix, secret_sha256, account_id, created_by)
@@ -319,9 +319,13 @@ export const apiKeys = createRouter()
           ${after === null ? sql`` : sql`and (created_at, id) < (select created_at, id from api_keys where id = ${after})`}
         order by created_at desc, id desc
         limit ${limit + 1}`,
-      sql<{ total: number; active: number }[]>`
-        select count(*)::int as total, (count(*) filter (where revoked_at is null))::int as active
-        from api_keys where account_id = ${account.id}`,
+      sql<{ total: number; active: number; max_active_keys: number }[]>`
+        select
+          (select count(*)::int from api_keys where account_id = a.id) as total,
+          (select count(*)::int from api_keys where account_id = a.id and revoked_at is null) as active,
+          p.max_active_keys
+        from accounts a join plans p on p.id = a.plan_id
+        where a.id = ${account.id}`,
     ])
     const page = rows.slice(0, limit)
     const last = page.at(-1)
@@ -331,7 +335,7 @@ export const apiKeys = createRouter()
         ...metadata(),
         account: { id: account.id, name: account.name },
         active_keys: counts.active,
-        max_active_keys: MAX_ACTIVE_KEYS,
+        max_active_keys: counts.max_active_keys,
         page: {
           limit,
           total: counts.total,

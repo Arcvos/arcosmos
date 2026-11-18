@@ -19,15 +19,39 @@
 		}
 	],
 	// Burst limits (src/v1/rate-limit.ts). Counted per Cloudflare location, approximately;
-	// the period can only be 10 or 60 seconds. src/v1/rate-limit.ts states RL_KEY's limit
-	// in the API reference, so change both together.
+	// the period can only be 10 or 60 seconds. RATE_TIERS in src/v1/rate-limit.ts repeats
+	// each plan tier's limit for the reference and GET /account, so change both together.
 	"ratelimits": [
 		{
-			// Each ordinary key, by key id.
-			"name": "RL_KEY",
-			"namespace_id": "1001",
+			// The keys of an account whose plan has this rate tier (plans.rate_tier), by account id.
+			"name": "RL_FREE",
+			"namespace_id": "1003",
 			"simple": {
-				"limit": 100,
+				"limit": 10,
+				"period": 10
+			}
+		},
+		{
+			"name": "RL_STARTER",
+			"namespace_id": "1004",
+			"simple": {
+				"limit": 50,
+				"period": 10
+			}
+		},
+		{
+			"name": "RL_PRO",
+			"namespace_id": "1005",
+			"simple": {
+				"limit": 200,
+				"period": 10
+			}
+		},
+		{
+			"name": "RL_TEAM",
+			"namespace_id": "1006",
+			"simple": {
+				"limit": 500,
 				"period": 10
 			}
 		},

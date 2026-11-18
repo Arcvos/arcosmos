@@ -1,19 +1,20 @@
-// GET /api/v1/account: the signed-in person's account, its keys, and what they were used
-// for over the last USAGE_DAYS days.
+// GET /api/v1/account: an account, its plan and this month's quota, its keys, and what they
+// were used for over the last USAGE_DAYS days.
 //
-// Like listing keys, it is for Arcosmos's website acting for someone signed in
-// (session.ts): any other key gets a 403. Quotas, and a key reading its own account's, come
-// with plans (phase 3).
+// Called with one of the account's keys, it describes that key's account, so a script can
+// check its own quota. Arcosmos's website calls it with its own key for someone signed in
+// (session.ts). A first-party key without a session gets a 401.
 //
-// Usage is read from api_requests, on the uncached client, so a request shows as soon as it
-// is recorded (after its response: usage.ts). Requests to this route and the key routes
-// aren't recorded, so looking at usage doesn't add to it.
+// Everything is read on the uncached client, so a request shows as soon as it is recorded
+// (after its response: usage.ts). Requests to this route and the key routes aren't counted
+// or recorded, so looking at usage doesn't add to it.
 import { AccountResponseSchema, type AccountUsage } from './account-schemas.ts'
-import { MAX_ACTIVE_KEYS } from './api-keys.ts'
 import { ACCOUNT_PAGE } from './keys.ts'
+import { periodEnd, periodOf } from './period.ts'
+import { RATE_TIERS, RATE_WINDOW_SECONDS, type RateTier } from './rate-limit.ts'
 import { apiRoute, createRouter } from './router.ts'
-import { ForbiddenSchema, json } from './schemas.ts'
-import { requireViewer, signedInErrors, signedInOnly } from './session.ts'
+import { json } from './schemas.ts'
+import { ownKeyOrSignedIn, requireViewer, signedInErrors } from './session.ts'
 
 /** The period the usage covers: today and the days before it, in UTC. */
 export const USAGE_DAYS = 30
@@ -25,18 +26,29 @@ const getAccountRoute = apiRoute({
   path: '/account',
   operationId: 'getAccount',
   tags: ['Account'],
-  summary: 'Get the account and its usage',
+  summary: 'Get the account, its quota and its usage',
   description:
-    `The signed-in person's account: its keys, and the requests they made over the last ${USAGE_DAYS} days `
-    + '(today included, in UTC), in total, by status, by day, by route and by key.\n\n'
-    + 'Only Arcosmos\'s website, for someone signed in, may call this route; any other key gets a 403. '
+    'The account the key belongs to: its plan, this month\'s quota (used and remaining), its keys, and the '
+    + `requests they made over the last ${USAGE_DAYS} days (today included, in UTC), in total, by status, by day, `
+    + 'by route and by key. Calling it doesn\'t count toward the quota.\n\n'
     + `See your account at [arcosmos.space](${ACCOUNT_PAGE}).`,
   responses: {
-    200: json(AccountResponseSchema, 'The account and its usage.'),
-    403: json(ForbiddenSchema, 'The key is not Arcosmos\'s website.'),
+    200: json(AccountResponseSchema, 'The account, its quota and its usage.'),
     ...signedInErrors,
   },
-}, signedInOnly)
+}, ownKeyOrSignedIn)
+
+interface AccountRow {
+  name: string
+  created_at: Date
+  plan_id: string
+  plan_name: string
+  monthly_requests: number
+  max_active_keys: number
+  rate_tier: RateTier
+  active: number
+  used: number
+}
 
 interface KeyUsageRow {
   id: string
@@ -49,26 +61,37 @@ interface KeyUsageRow {
 
 export const account = createRouter()
   .openapi(getAccountRoute, async (c) => {
-    const { account } = await requireViewer(c)
+    // ownKeyOrSignedIn has let through only an account's key or the website with a session.
+    const key = c.var.apiKey!
+    const { id, role } = key.client
+      ? (await requireViewer(c)).account
+      : { id: key.account!.id, role: null }
+
     const now = new Date()
     const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
     const from = new Date(today - (USAGE_DAYS - 1) * DAY_MS)
     // The period's first and last days, as UTC dates. Passed as text, so the database
     // session's time zone can't shift them.
     const [firstDay, lastDay] = [from, new Date(today)].map((d) => d.toISOString().slice(0, 10))
+    const month = periodOf(now)
     const sql = c.var.dbFresh()
     // The account's requests in the period, read through the (api_key_id, requested_at)
     // index one key at a time. A new fragment for each query that uses it.
     const requests = () => sql`
       select r.* from api_requests r
       join api_keys k on k.id = r.api_key_id
-      where k.account_id = ${account.id} and r.requested_at >= ${from}`
+      where k.account_id = ${id} and r.requested_at >= ${from}`
 
     const [[row], [totals], byDay, byRoute, byKey] = await Promise.all([
-      sql<{ created_at: Date; active: number }[]>`
-        select a.created_at,
-          (select count(*)::int from api_keys k where k.account_id = a.id and k.revoked_at is null) as active
-        from accounts a where a.id = ${account.id}`,
+      sql<AccountRow[]>`
+        select a.name, a.created_at,
+          p.id as plan_id, p.name as plan_name, p.monthly_requests::float8 as monthly_requests,
+          p.max_active_keys, p.rate_tier,
+          (select count(*)::int from api_keys k where k.account_id = a.id and k.revoked_at is null) as active,
+          coalesce((select u.requests::float8 from account_usage u
+                    where u.account_id = a.id and u.period = ${month}), 0) as used
+        from accounts a join plans p on p.id = a.plan_id
+        where a.id = ${id}`,
       sql<{ requests: number; success: number; client_error: number; server_error: number }[]>`
         select count(*)::int as requests,
           (count(*) filter (where status < 400))::int as success,
@@ -95,7 +118,7 @@ export const account = createRouter()
           count(r.id)::int as requests, max(r.requested_at) as last_request_at
         from api_keys k
         left join api_requests r on r.api_key_id = k.id and r.requested_at >= ${from}
-        where k.account_id = ${account.id}
+        where k.account_id = ${id}
         group by k.id
         having k.revoked_at is null or count(r.id) > 0
         order by requests desc, k.created_at desc, k.id`,
@@ -117,11 +140,25 @@ export const account = createRouter()
     }
     return c.json({
       data: {
-        id: account.id,
-        name: account.name,
+        id,
+        name: row.name,
         created_at: row.created_at.toISOString(),
-        role: account.role,
-        keys: { active: row.active, max_active: MAX_ACTIVE_KEYS },
+        role,
+        plan: {
+          id: row.plan_id,
+          name: row.plan_name,
+          monthly_requests: row.monthly_requests,
+          max_active_keys: row.max_active_keys,
+          rate_limit: { requests: RATE_TIERS[row.rate_tier].limit, seconds: RATE_WINDOW_SECONDS },
+        },
+        quota: {
+          period_start: month,
+          resets_at: periodEnd(now).toISOString(),
+          limit: row.monthly_requests,
+          used: row.used,
+          remaining: Math.max(0, row.monthly_requests - row.used),
+        },
+        keys: { active: row.active, max_active: row.max_active_keys },
         usage,
       },
       metadata: { api_version: 'v1' as const, generated_at: now.toISOString() },

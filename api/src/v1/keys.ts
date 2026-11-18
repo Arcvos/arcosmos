@@ -16,7 +16,8 @@ import { ApiError } from './envelope.ts'
 import {
   APP_HEADER, SESSION_HEADER, VISITOR_HEADER, appHeader, sessionHeader, visitorHeader,
 } from './first-party.ts'
-import { findKey } from './key-lookup.ts'
+import { findKey, type AccountQuota } from './key-lookup.ts'
+import { periodOf } from './period.ts'
 import type { V1Env } from './router.ts'
 
 const KEY_PREFIX = 'arc_'
@@ -29,6 +30,9 @@ export const API_KEYS_PAGE = 'https://arcosmos.space/api-keys'
 
 /** Where people see their account and its usage. */
 export const ACCOUNT_PAGE = 'https://arcosmos.space/account'
+
+/** Where the plans are described. */
+export const PRICING_PAGE = 'https://arcosmos.space/pricing'
 
 /** The key a request was made with, once authenticated. */
 export interface RequestKey {
@@ -44,6 +48,11 @@ export interface RequestKey {
    * Unchecked until a route needs the person it names (session.ts).
    */
   session: string | null
+  /**
+   * The key's account, with its plan and this month's usage (quota.ts, rate-limit.ts).
+   * Null for a first-party key, which belongs to no account.
+   */
+  account: AccountQuota | null
 }
 
 /** A new random key. */
@@ -98,7 +107,7 @@ export const authenticate: MiddlewareHandler<V1Env> = async (c, next) => {
     throw new ApiError(401, 'api_key_required',
       `Every request needs an API key, sent as \`Authorization: Bearer <key>\`. Create one at ${API_KEYS_PAGE}.`)
   }
-  const row = await findKey(c.var.dbFresh, await keyDigest(key))
+  const row = await findKey(c.var.dbFresh, await keyDigest(key), periodOf(new Date()))
   if (!row) throw invalidKey('Arcosmos issued no such key. Check that it was copied whole.')
   if (row.revoked_at) throw invalidKey('This API key was revoked. Create a new one.')
   // Only a first-party key speaks for its visitors; from any other key the headers are ignored.
@@ -109,6 +118,7 @@ export const authenticate: MiddlewareHandler<V1Env> = async (c, next) => {
     visitor: firstParty ? visitorHeader(c.req.header(VISITOR_HEADER)) : null,
     app: firstParty ? appHeader(c.req.header(APP_HEADER)) : null,
     session: firstParty ? sessionHeader(c.req.header(SESSION_HEADER)) : null,
+    account: row.account,
   })
   await next()
 }

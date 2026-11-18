@@ -507,6 +507,19 @@ export const ApiKeyRequiredSchema = z.object({ error: errorBody('api_key_require
 export const RateLimitedSchema = z.object({ error: errorBody('rate_limited') }).openapi('RateLimitedError', {
   description: 'The key made too many requests in a short time. Retry after the seconds `Retry-After` gives.',
 })
+export const QuotaExceededSchema = z.object({
+  error: errorBody('quota_exceeded').extend({
+    details: z.object({
+      plan: z.string().openapi({ description: 'The account\'s plan.', example: 'free' }),
+      limit: z.number().int().openapi({ description: 'Requests the plan allows a month.', example: 10000 }),
+      used: z.number().int().openapi({ description: 'Requests counted this month.', example: 10000 }),
+      resets_at: z.iso.datetime().openapi({ description: 'When the next month starts, in UTC.' }),
+    }),
+  }),
+}).openapi('QuotaExceededError', {
+  description: 'The account has used the requests its plan allows this month. `Retry-After` gives the seconds '
+    + 'until the next month starts.',
+})
 export const ForbiddenSchema = z.object({ error: errorBody('forbidden') }).openapi('ForbiddenError')
 const InternalErrorSchema = z.object({ error: errorBody('internal_error') }).openapi('InternalError')
 const UnavailableSchema = z.object({ error: errorBody('unavailable') }).openapi('UnavailableError')
@@ -525,17 +538,26 @@ export function json<T extends z.ZodType>(schema: T, description: string) {
 }
 
 /** The errors any route can return. */
+const retryAfter = {
+  'Retry-After': {
+    description: 'Seconds to wait before trying again.',
+    schema: { type: 'integer' as const, example: 10 },
+  },
+}
+
+/** The 429 of a route that counts toward no quota: the account routes (quota.ts). */
+export const rateLimitedResponse = {
+  ...json(RateLimitedSchema, 'Too many requests from this account\'s keys in a short time.'),
+  headers: retryAfter,
+}
+
 export const commonErrors = {
   401: json(z.union([ApiKeyRequiredSchema, InvalidApiKeySchema]),
     'The request sent no API key, or one that is malformed, unknown or revoked.'),
   429: {
-    ...json(RateLimitedSchema, 'Too many requests with this key in a short time.'),
-    headers: {
-      'Retry-After': {
-        description: 'Seconds to wait before trying again.',
-        schema: { type: 'integer' as const, example: 10 },
-      },
-    },
+    ...json(z.union([RateLimitedSchema, QuotaExceededSchema]),
+      'Too many requests from this account\'s keys in a short time, or the account has used its monthly quota.'),
+    headers: retryAfter,
   },
   500: json(InternalErrorSchema, 'The request failed on our side.'),
   503: json(UnavailableSchema, 'The database is not configured or cannot be reached.'),

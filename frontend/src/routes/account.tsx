@@ -107,21 +107,16 @@ function AccountView({ account }: { account: Account }) {
       </header>
 
       <section aria-label="Totals" className="grid gap-3 sm:grid-cols-[1.4fr_1fr_1fr]">
-        <Card className="justify-between gap-2 px-5 py-4">
-          <p className="text-sm text-muted-foreground">Requests, last {usage.days} days</p>
-          <p className="text-5xl leading-none font-semibold text-foreground">
-            {formatCount(usage.requests)}
-          </p>
-        </Card>
+        <QuotaTile account={account} />
         <StatTile
-          label="Errors"
+          label={`Errors, last ${usage.days} days`}
           value={formatCount(usage.by_status.client_error + usage.by_status.server_error)}
           detail={`${formatCount(usage.by_status.client_error)} 4xx · ${formatCount(usage.by_status.server_error)} 5xx`}
         />
         <StatTile
           label="Keys in use"
           value={`${account.keys.active} of ${account.keys.max_active}`}
-          detail="Unrevoked keys, out of the free plan's"
+          detail={`Unrevoked keys the ${account.plan.name} plan allows`}
         />
       </section>
 
@@ -129,7 +124,8 @@ function AccountView({ account }: { account: Account }) {
         <div className="flex flex-col gap-0.5">
           <h2 className="text-base font-medium">Requests per day</h2>
           <p className="text-xs text-muted-foreground">
-            Every key of the account, last {usage.days} days, in UTC
+            {formatCount(usage.requests)} in the last {usage.days} days, from every key of the
+            account, in UTC
           </p>
         </div>
         {usage.requests === 0 && <NoRequests />}
@@ -141,6 +137,54 @@ function AccountView({ account }: { account: Account }) {
         <ByKey usage={usage} />
       </div>
     </>
+  );
+}
+
+/**
+ * This month's quota: the one figure the page leads with, how much of the plan's monthly
+ * requests is used, as a number and a thin bar, and when it resets.
+ */
+function QuotaTile({ account }: { account: Account }) {
+  const { quota, plan } = account;
+  const share = Math.min(1, quota.used / quota.limit);
+  const full = quota.remaining === 0;
+
+  return (
+    <Card className="justify-between gap-3 px-5 py-4">
+      <p className="text-sm text-muted-foreground">
+        This month on the <span className="text-foreground">{plan.name}</span> plan
+      </p>
+      <div className="flex flex-col gap-2">
+        <p className="flex flex-wrap items-baseline gap-x-2">
+          <span className="text-5xl leading-none font-semibold text-foreground">
+            {formatCount(quota.used)}
+          </span>
+          <span className="text-sm text-muted-foreground">
+            of {formatCount(quota.limit)} requests
+          </span>
+        </p>
+        <div
+          role="meter"
+          aria-label="Monthly quota used"
+          aria-valuemin={0}
+          aria-valuemax={quota.limit}
+          aria-valuenow={Math.min(quota.used, quota.limit)}
+          className="h-2 overflow-hidden rounded-full bg-muted"
+        >
+          <div
+            className={
+              full ? "h-full rounded-full bg-destructive" : "h-full rounded-full bg-nebula"
+            }
+            style={{ width: `${share * 100}%` }}
+          />
+        </div>
+        <p className={full ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
+          {full
+            ? `Used up: requests are refused until ${formatDate(quota.resets_at)} (UTC).`
+            : `${formatCount(quota.remaining)} left · resets ${formatDate(quota.resets_at)} (UTC)`}
+        </p>
+      </div>
+    </Card>
   );
 }
 

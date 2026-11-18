@@ -49,7 +49,7 @@ describeWithDatabase('the request log', () => {
   it('records a request refused by its rate limit, with status 429', async () => {
     const path = '/catalogs'
     const before = (await recorded(TEST_KEY, path)).length
-    const { response } = await apiWithBindings(`/api/v1${path}`, withKey(TEST_KEY), { RL_KEY: fakeLimiter(false) })
+    const { response } = await apiWithBindings(`/api/v1${path}`, withKey(TEST_KEY), { RL_FREE: fakeLimiter(false) })
     expect(response.status).toBe(429)
     // apiWithBindings waits for the work done after the response, so the record is in.
     const rows = await recorded(TEST_KEY, path)

@@ -86,6 +86,8 @@ export type V1Env = {
      * their session (session.ts). Unset otherwise.
      */
     viewer: Viewer | undefined
+    /** What the request costs against the monthly quota, when not 1 (quota.ts). Set by its route. */
+    requestCost: number | undefined
   }
 }
 

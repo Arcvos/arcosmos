@@ -3,7 +3,6 @@
 import { afterAll, expect, it, vi } from 'vitest'
 import { AccountResponseSchema } from '../../src/v1/account-schemas.ts'
 import { USAGE_DAYS } from '../../src/v1/account.ts'
-import { MAX_ACTIVE_KEYS } from '../../src/v1/api-keys.ts'
 import { api, closeDatabase, database, describeWithDatabase, expectSchema, postJson, withKey } from '../helpers.ts'
 import { asSignedIn, deleteTestUsers, signIn, type TestSession } from '../sessions.ts'
 
@@ -50,7 +49,14 @@ describeWithDatabase('an account', () => {
   it('starts with no keys and no usage, over every day of the period', async () => {
     const session = await signIn('Vera Rubin')
     const account = await getAccount(session)
-    expect(account).toMatchObject({ name: 'Vera Rubin', role: 'owner', keys: { active: 0, max_active: MAX_ACTIVE_KEYS } })
+    const [free] = await database()`select * from plans where id = 'free'`
+    expect(account).toMatchObject({
+      name: 'Vera Rubin', role: 'owner',
+      plan: { id: 'free', name: free.name, monthly_requests: Number(free.monthly_requests), max_active_keys: free.max_active_keys },
+      quota: { limit: Number(free.monthly_requests), used: 0, remaining: Number(free.monthly_requests) },
+      keys: { active: 0, max_active: free.max_active_keys },
+    })
+    expect(account.quota.period_start).toBe(`${todayUtc().slice(0, 7)}-01`)
     const { usage } = account
     expect(usage).toMatchObject({
       days: USAGE_DAYS, requests: 0, by_status: { success: 0, client_error: 0, server_error: 0 }, by_route: [], by_key: [],

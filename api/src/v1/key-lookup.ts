@@ -1,17 +1,64 @@
-// Finding the key a request presents, by its hash. A module of its own so the tests can
-// stand in for the database when there is none (test/setup.ts).
+// Finding the key a request presents, by its hash, with what the request needs to know of
+// its account: the plan's quota and rate tier, and how many requests the account has made
+// this month. One query, so a request's key, quota and rate limit cost a single round trip.
+// A module of its own so the tests can stand in for the database when there is none
+// (test/setup.ts).
 import type { Sql } from '../db.ts'
+import type { RateTier } from './rate-limit.ts'
+
+/** The account a key belongs to, as the quota and the rate limit need it. */
+export interface AccountQuota {
+  id: string
+  /** The plan's id, such as `free`, and its name. */
+  plan: string
+  plan_name: string
+  monthly_requests: number
+  rate_tier: RateTier
+  /** Requests counted this month before this one (account_usage). */
+  used: number
+}
 
 export interface KeyRecord {
   id: string
   /** The first-party client the key belongs to, such as `arcosmos-web`; null for most keys. */
   client: string | null
   revoked_at: Date | null
+  /** The key's account; null for a first-party key, which belongs to none. */
+  account: AccountQuota | null
 }
 
-/** The key whose SHA-256 is `digest`, revoked or not, or undefined when there is none. */
-export async function findKey(db: () => Sql, digest: string): Promise<KeyRecord | undefined> {
-  const [row] = await db()<KeyRecord[]>`
-    select id, client, revoked_at from api_keys where secret_sha256 = ${digest}`
-  return row
+interface Row {
+  id: string
+  client: string | null
+  revoked_at: Date | null
+  account_id: string | null
+  plan: string | null
+  plan_name: string | null
+  monthly_requests: number | null
+  rate_tier: RateTier | null
+  used: number
+}
+
+/**
+ * The key whose SHA-256 is `digest`, revoked or not, or undefined when there is none.
+ * `period` is the month to read usage for, as `YYYY-MM-01` (period.ts).
+ */
+export async function findKey(db: () => Sql, digest: string, period: string): Promise<KeyRecord | undefined> {
+  const [row] = await db()<Row[]>`
+    select k.id, k.client, k.revoked_at, k.account_id,
+      p.id as plan, p.name as plan_name, p.monthly_requests::float8 as monthly_requests, p.rate_tier,
+      coalesce(u.requests, 0)::float8 as used
+    from api_keys k
+    left join accounts a on a.id = k.account_id
+    left join plans p on p.id = a.plan_id
+    left join account_usage u on u.account_id = k.account_id and u.period = ${period}
+    where k.secret_sha256 = ${digest}`
+  if (!row) return undefined
+  const { account_id, plan, plan_name, monthly_requests, rate_tier, used, ...key } = row
+  return {
+    ...key,
+    account: account_id === null ? null : {
+      id: account_id, plan: plan!, plan_name: plan_name!, monthly_requests: monthly_requests!, rate_tier: rate_tier!, used,
+    },
+  }
 }

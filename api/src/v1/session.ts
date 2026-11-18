@@ -12,14 +12,19 @@ import { SignInRequiredSchema } from './api-keys-schemas.ts'
 import { ApiError } from './envelope.ts'
 import { API_KEYS_PAGE } from './keys.ts'
 import type { V1Env } from './router.ts'
-import { ApiKeyRequiredSchema, InvalidApiKeySchema, commonErrors, json } from './schemas.ts'
+import { ApiKeyRequiredSchema, InvalidApiKeySchema, commonErrors, json, rateLimitedResponse } from './schemas.ts'
 
-/** The common errors of a route that may act for a signed-in person: its 401 adds a missing session. */
+/**
+ * The common errors of a route that may act for a signed-in person: its 401 adds a missing
+ * session. These routes manage an account, and count toward no quota (quota.ts), so their
+ * only 429 is the rate limit.
+ */
 export const signedInErrors = {
   ...commonErrors,
   401: json(z.union([ApiKeyRequiredSchema, InvalidApiKeySchema, SignInRequiredSchema]),
     'The request sent no API key, or one that is malformed, unknown or revoked; or, from Arcosmos\'s '
     + 'website, no signed-in session.'),
+  429: rateLimitedResponse,
 }
 
 /** A signed-in person, and the account they act for. */
@@ -49,6 +54,17 @@ export async function requireViewer(c: Context<V1Env>): Promise<Viewer> {
   const viewer = { user, account: await personalAccount(sql, user) }
   c.set('viewer', viewer)
   return viewer
+}
+
+/**
+ * Lets through an account's own key, or Arcosmos's website acting for someone signed in.
+ * The website without a session gets a 401, before the body is read. Which account the
+ * request is for: the key's, or the signed-in person's (requireViewer).
+ */
+export const ownKeyOrSignedIn: MiddlewareHandler<V1Env> = async (c, next) => {
+  const key = c.var.apiKey
+  if (key?.client && !key.session) throw signInRequired(`Sign in at ${API_KEYS_PAGE} to see your account.`)
+  await next()
 }
 
 /**

@@ -27,9 +27,12 @@ export default defineConfig({
       wrangler: { configPath: './wrangler.jsonc' },
       miniflare: {
         bindings: { ...AUTH, ...(process.env.ARCOSMOS_TEST_NO_DB ? { DATABASE_URL: '' } : {}) },
-        // An integration test makes far more requests a second than RL_KEY allows one key.
+        // An integration test makes far more requests a second than any plan allows an account.
         ratelimits: {
-          RL_KEY: { namespace_id: '1001', ...UNLIMITED },
+          RL_FREE: { namespace_id: '1003', ...UNLIMITED },
+          RL_STARTER: { namespace_id: '1004', ...UNLIMITED },
+          RL_PRO: { namespace_id: '1005', ...UNLIMITED },
+          RL_TEAM: { namespace_id: '1006', ...UNLIMITED },
           RL_VISITOR: { namespace_id: '1002', ...UNLIMITED },
         },
       },

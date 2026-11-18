@@ -5,6 +5,7 @@ import type { DatabaseBindings } from './db.ts'
 import { GaiaCatalog } from './gaia/catalog.ts'
 import { r2Store } from './gaia/store.ts'
 import { routes as v1, V1_BASE } from './v1/index.ts'
+import { QUOTA_HEADERS } from './v1/quota.ts'
 import type { RateLimitBindings } from './v1/rate-limit.ts'
 
 type Bindings = DatabaseBindings & RateLimitBindings & AuthBindings & {
@@ -19,8 +20,9 @@ app.get('/', (c) => c.text(`Arcosmos API. Documentation: ${V1_BASE}/docs`))
 
 // Any site may call the public API from a browser: it serves public data and uses no cookies.
 // The frontend's API reference (/docs/api) sends its "Try it" requests this way. Registered
-// before the routes so it answers preflight requests.
-app.use(`${V1_BASE}/*`, cors())
+// before the routes so it answers preflight requests. The quota headers and Retry-After are
+// exposed, so a browser client can read where its account stands.
+app.use(`${V1_BASE}/*`, cors({ exposeHeaders: [...QUOTA_HEADERS, 'Retry-After'] }))
 
 // Sign-in (auth.ts). The website relays its own /auth/* requests here over the service
 // binding; this Worker answers them only for the site's origin, never as the API's.

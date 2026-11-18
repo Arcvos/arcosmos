@@ -8,14 +8,17 @@ import { SignInRequiredSchema } from '../../src/v1/api-keys-schemas.ts'
 import {
   ApiKeyRequiredSchema, ForbiddenSchema, InvalidRequestSchema, RateLimitedSchema,
 } from '../../src/v1/schemas.ts'
-import { CLIENT_KEY, TEST_KEY } from '../fixture-keys.ts'
+import { CLIENT_KEY, TEST_ACCOUNT_ID, TEST_KEY } from '../fixture-keys.ts'
 import { api, apiWithBindings, apiWithoutKey, expectSchema, fakeLimiter, postJson, withKey } from '../helpers.ts'
 
 /** A path that matches no route: answered 404 once the key and its rate limit have passed. */
 const NO_ROUTE = '/api/v1/no-such-route'
 
 /** The routes only the website may call, for someone signed in. */
-const SIGNED_IN_ROUTES = [['GET', '/api-keys'], ['POST', '/api-keys'], ['GET', '/account']]
+const SIGNED_IN_ROUTES = [['GET', '/api-keys'], ['POST', '/api-keys']]
+
+/** The routes that act for an account: the website calls them for someone signed in. */
+const ACCOUNT_ROUTES = [...SIGNED_IN_ROUTES, ['GET', '/account']]
 
 describe('a request without a key', () => {
   let operations: { method: string; path: string }[]
@@ -62,6 +65,14 @@ describe('a request without a key', () => {
     expect(response.headers.get('access-control-allow-origin')).toBe('*')
     expect(response.headers.get('access-control-allow-headers')?.toLowerCase()).toContain('authorization')
   })
+
+  it('lets browsers read the quota headers and Retry-After', async () => {
+    const response = await exports.default.fetch(new Request('https://api.test/api/v1/openapi.json', {
+      headers: { origin: 'https://example.org' },
+    }))
+    const exposed = response.headers.get('access-control-expose-headers')?.toLowerCase().split(/\s*,\s*/) ?? []
+    expect(exposed).toEqual(expect.arrayContaining(['x-quota-limit', 'x-quota-remaining', 'x-quota-reset', 'retry-after']))
+  })
 })
 
 describe('creating a key', () => {
@@ -91,7 +102,7 @@ describe('creating a key', () => {
 
 describe('the website managing an account', () => {
   it('is refused with 401 sign_in_required, and no Bearer challenge, for a visitor who isn\'t signed in', async () => {
-    for (const [method, path] of SIGNED_IN_ROUTES) {
+    for (const [method, path] of ACCOUNT_ROUTES) {
       const response = await exports.default.fetch(new Request(`https://api.test/api/v1${path}`, withKey(CLIENT_KEY, { method })))
       expect(response.status, `${method} ${path}`).toBe(401)
       expect(response.headers.get('www-authenticate'), `${method} ${path}`).toBeNull()
@@ -117,21 +128,21 @@ describe('sign-in', () => {
 })
 
 describe('rate limits', () => {
-  it('answer 429 rate_limited with Retry-After once a key is over its limit', async () => {
+  it('answer 429 rate_limited with Retry-After once an account is over its limit', async () => {
     const limiter = fakeLimiter(false)
-    const { response, body } = await apiWithBindings(NO_ROUTE, withKey(TEST_KEY), { RL_KEY: limiter })
+    const { response, body } = await apiWithBindings(NO_ROUTE, withKey(TEST_KEY), { RL_FREE: limiter })
     expect(response.status).toBe(429)
     expect(response.headers.get('retry-after')).toBe('10')
     expectSchema(RateLimitedSchema, body)
-    expect(limiter.keys).toEqual([TEST_KEY.id])
+    expect(limiter.keys).toEqual([TEST_ACCOUNT_ID])
   })
 
-  it('count an ordinary key by its id, ignoring the headers only first-party keys may send', async () => {
+  it('count an ordinary key by its account, on its plan\'s tier, ignoring the headers only first-party keys may send', async () => {
     const [key, visitor] = [fakeLimiter(true), fakeLimiter(true)]
     const init = withKey(TEST_KEY, { headers: { 'x-arcosmos-visitor': 'not an address', 'x-arcosmos-app': 'NOT A LABEL' } })
-    const { response } = await apiWithBindings(NO_ROUTE, init, { RL_KEY: key, RL_VISITOR: visitor })
+    const { response } = await apiWithBindings(NO_ROUTE, init, { RL_FREE: key, RL_VISITOR: visitor })
     expect(response.status).toBe(404)
-    expect(key.keys).toEqual([TEST_KEY.id])
+    expect(key.keys).toEqual([TEST_ACCOUNT_ID])
     expect(visitor.keys).toEqual([])
   })
 
@@ -145,7 +156,7 @@ describe('rate limits', () => {
     for (const [address, bucket] of cases) {
       const [key, visitor] = [fakeLimiter(true), fakeLimiter(true)]
       const headers: Record<string, string> = address ? { 'x-arcosmos-visitor': address } : {}
-      const { response } = await apiWithBindings(NO_ROUTE, withKey(CLIENT_KEY, { headers }), { RL_KEY: key, RL_VISITOR: visitor })
+      const { response } = await apiWithBindings(NO_ROUTE, withKey(CLIENT_KEY, { headers }), { RL_FREE: key, RL_VISITOR: visitor })
       expect(response.status, address).toBe(404)
       expect(visitor.keys, address).toEqual([bucket])
       expect(key.keys, address).toEqual([])

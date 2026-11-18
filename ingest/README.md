@@ -21,7 +21,25 @@ pnpm ingest identity       # canonical objects and identifiers from the above
 pnpm ingest resolve "Proxima Centauri b"
 pnpm ingest status         # releases and recent runs
 pnpm ingest client-key arcosmos-web   # API key of a first-party client (see below)
+pnpm ingest plan ada@example.org starter   # move an account to a plan (see below)
 ```
+
+## Plans
+
+Until billing exists, paid plans (`db/migrations/0013`) are assigned by hand.
+
+```sh
+pnpm ingest plan ada@example.org           # show the account's plan and this month's usage
+pnpm ingest plan ada@example.org starter   # move it to Starter
+pnpm ingest plan 0b5e6c1e-… pilot          # or name the account by its id
+```
+
+- The account is named by its id, or by the email address of the person whose personal
+  account it is.
+- An unknown plan lists the plans there are: `free`, `starter`, `pilot`, `pro`, `team`.
+- The API reads the plan with the key on every request, so a move applies to the account's
+  next request.
+- The command uses `DATABASE_URL`, so check which database it points at first.
 
 ## First-party client keys
 

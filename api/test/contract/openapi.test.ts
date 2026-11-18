@@ -59,12 +59,18 @@ describe('OpenAPI document', () => {
     }
   })
 
-  it('documents the rate limit as the 429 of every route, with Retry-After', () => {
+  it('documents the rate limit as the 429 of every route, and the monthly quota as the 429 of every counted one, with Retry-After', () => {
     for (const { path, method, op } of operations()) {
+      const where = `${method.toUpperCase()} ${path}`
       const response = op.responses['429']
-      expect(response.content['application/json'].schema.$ref, `${method.toUpperCase()} ${path}`)
-        .toBe('#/components/schemas/RateLimitedError')
-      expect(response.headers['Retry-After'].schema.type).toBe('integer')
+      const schema = response.content['application/json'].schema
+      const refs = (schema.anyOf ?? schema.oneOf ?? [schema]).map((s: any) => s.$ref).sort()
+      // The account routes count toward no quota (quota.ts), so they can't be refused for it.
+      const counted = !(path.startsWith('/api-keys') || path === '/account')
+      expect(refs, where).toEqual(counted
+        ? ['#/components/schemas/QuotaExceededError', '#/components/schemas/RateLimitedError']
+        : ['#/components/schemas/RateLimitedError'])
+      expect(response.headers['Retry-After'].schema.type, where).toBe('integer')
     }
   })
 

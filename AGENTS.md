@@ -356,29 +356,32 @@ and the frontend shows the same reference inside the site at `/docs/api`.
   - a session that is unknown, expired or signed out gets the same 401.
   - The presence checks run before the body is validated. The session itself is checked in the
     handler (`requireViewer`), so a malformed body is a 400 without a database read.
-- An account may hold `MAX_ACTIVE_KEYS` (2, the free plan's) unrevoked keys. The next is a 409
-  `key_limit_reached`. Creating locks the account row, so two requests can't both take the last
-  place.
+- An account may hold as many unrevoked keys as its plan's `max_active_keys` (2 on Free). The
+  next is a 409 `key_limit_reached`. Creating locks the account row, so two requests can't both
+  take the last place.
 - `GET /api-keys/{id}` (with usage by route), `GET /api-keys/{id}/requests` (paged log, newest
   first) and `DELETE /api-keys/{id}` accept either the key itself, or the website for a member
   of the key's account. Anyone else gets the same 403 whether or not the id exists.
 - **Rate limits** use the Workers Rate Limiting bindings in `wrangler.jsonc`.
-  - `RL_KEY` allows 100 requests per 10 s for each ordinary key.
+  - An account's keys share one bucket, keyed by account id, on its plan's rate tier:
+    `RL_FREE` (10 per 10 s), `RL_STARTER` (50), `RL_PRO` (200), `RL_TEAM` (500). A second key
+    doesn't double an account's rate.
   - `RL_VISITOR` allows 60 per 10 s for each visitor of a first-party client. Without a
     visitor header, the client's key is the bucket.
   - Past the limit, a request is a 429 `rate_limited` with `Retry-After: 10`.
-  - The limits are counted per Cloudflare location and are approximate, so they stop bursts
-    but don't account for usage. `rate-limit.ts` states `RL_KEY`'s limit in the reference, so
-    change it there too.
+  - The limits are counted per Cloudflare location and are approximate, so they stop bursts.
+    Monthly quotas (below) account for usage. `RATE_TIERS` in `rate-limit.ts` repeats each
+    tier's limit for the reference and `GET /account`, so change both together.
 - **Every request to a documented data route** goes into `api_requests`, once its key is
   accepted, including those refused afterwards (400, 404, 429). It records the route, the path
   with its query, the status, the duration and `client_app`. It is written after the response
   (`waitUntil`), so it never delays or fails a request. The account routes (`/api-keys`,
   `/account`) and the docs aren't recorded, so checking usage doesn't add to it.
-- **`GET /account`** (`account.ts`) is the signed-in person's account and its usage over the
-  last `USAGE_DAYS` (30) days, today included, in UTC days. It gives totals, counts by status
-  class, every day (zeros included), routes, and keys. Like listing keys, only the website may
-  call it, for someone signed in. A key reading its own account's quota comes with plans.
+- **`GET /account`** (`account.ts`) is an account: its plan, this month's quota, its keys, and
+  its usage over the last `USAGE_DAYS` (30) days, today included, in UTC days. Usage gives
+  totals, counts by status class, every day (zeros included), routes, and keys.
+  - Called with one of the account's keys, it describes that key's account, with `role` null.
+  - The website calls it for someone signed in. The site's key without a session gets a 401.
 - The frontend's `/api-keys` page is the key console, for someone signed in only. Its loader
   sends anyone else to `/sign-in?redirect=/api-keys`, so the header's "Get API key" leads
   there too. It lists the account's keys, each with its totals, and shows a new key's secret
@@ -387,10 +390,63 @@ and the frontend shows the same reference inside the site at `/docs/api`.
   - The ones that change something are POSTs, which a cross-site page can't send with the
     SameSite=Lax cookie.
   - It clears the localStorage copies the page kept before accounts.
-- The frontend's `/account` page shows `GET /account`: the requests total, errors, keys in use,
-  a bar chart of requests per day (`components/account/`), and tables by route and by key.
+- The frontend's `/account` page shows `GET /account`: this month's quota (the lead figure, with
+  a meter), errors, keys in use, a bar chart of requests per day (`components/account/`), and
+  tables by route and by key.
   - It is rendered on the server, so its numbers and dates use a fixed locale and UTC
     (`components/account/format.ts`). That way the server's render and the browser's match.
+
+**Plans and quotas** (`quota.ts`, `period.ts`, `key-lookup.ts`, `rate-limit.ts`;
+`db/migrations/0013`)
+
+- **Every account has a plan** (`accounts.plan_id`, default `free`). The `plans` table sets
+  monthly requests, the rate tier and the key limit. Prices aren't in the database: billing
+  comes later.
+
+  | Plan | Price | Requests / month | Burst | Keys |
+  | --- | --- | --- | --- | --- |
+  | `free` | $0 | 10,000 | 10 per 10 s | 2 |
+  | `starter` | $19 / mo | 250,000 | 50 per 10 s | 5 |
+  | `pro` | $49 / mo | 2,000,000 | 200 per 10 s | 10 |
+  | `team` | not offered yet | 10,000,000 | 500 per 10 s | 25 |
+  | `pilot` | $0, by hand | as Pro | as Pro | 10 |
+
+  The free plan is a sandbox, and production use belongs on Starter or above. The pricing
+  page (`frontend/src/routes/pricing.tsx`) repeats the numbers, so change them together. Team
+  waits for accounts with several members.
+- **Paid plans are assigned by hand** until billing exists: `pnpm ingest plan <account> [<plan>]`
+  shows an account, or moves it to a plan. The account is named by its id or its owner's email.
+  The move applies from the account's next request.
+- **The quota is per calendar month in UTC** (`account_usage`, one row per account per month,
+  so a month starts at zero with no reset job).
+  - The key lookup reads the plan and the month's count with the key, one query per request.
+  - Once the count reaches the quota, a counted request is a 429 `quota_exceeded`, with details
+    and a `Retry-After` until the month ends. A request that starts under it completes, so the
+    count can pass the quota by what was in flight.
+- **What counts:** exactly the requests the log records (documented data routes), except
+  answers with a 429 or 5xx status. The count goes up in the same statement as the log entry,
+  after the response.
+  - A batch resolve costs one per 10 identifiers, rounded up (`requestCost`, set by the route).
+  - The account routes (`/account`, `/api-keys`) are neither counted nor refused, so an
+    account over its quota can still see its usage and manage its keys.
+  - First-party keys have no account and no quota.
+- **Quota headers:** every counted response carries `X-Quota-Limit`, `X-Quota-Remaining` (after
+  this request, approximate while others are in flight) and `X-Quota-Reset`. CORS exposes them.
+- **The data routes' 429** documents both `rate_limited` and `quota_exceeded` (`commonErrors`).
+  The account routes' 429 is `rate_limited` alone (`signedInErrors`).
+
+**Grants for the API's database role** (`db/migrations/0012`)
+
+- Migrations run as an admin role. The API's role reads everything (`pg_read_all_data` on
+  PlanetScale) and writes only what is granted to the group role `arcosmos_api_writer`.
+- **A migration that adds a table the API writes, or a new kind of write, grants it in the same
+  file:** `select grant_api_writes('insert, update', 'my_table');`. Without that, production
+  fails with "permission denied" (42501) while local development, which connects as the owner,
+  works.
+- The group is created where the migrating role may create roles, as PlanetScale's default role
+  may. A local owner usually may not, and then `grant_api_writes` does nothing.
+- The API's PlanetScale role joins the group once, by hand:
+  `grant arcosmos_api_writer to "pscale_api_<id>";`.
 
 **Accounts and sign-in** (`api/src/auth.ts`, `v1/session.ts`; `db/migrations/0011`)
 
@@ -472,7 +528,8 @@ The API opens two PostgreSQL clients per request, each only when first used (`db
   license and citation reach the client.
 - **Every route documents the common errors** by spreading `commonErrors` from `schemas.ts`:
   - 401, either `api_key_required` or `invalid_api_key`;
-  - 429 `rate_limited`, with `Retry-After`;
+  - 429 `rate_limited` or `quota_exceeded`, with `Retry-After` (the account routes use
+    `signedInErrors`, whose 429 is `rate_limited` alone);
   - 500 and 503.
 - **A check on who may call a route** goes in `apiRoute(config, ...middleware)`. That
   middleware runs before validation, as `POST /api-keys` does with its first-party check.
@@ -658,16 +715,19 @@ production runtime. The plugin's bundled workerd must support the compatibility 
 - `api()` sends `TEST_KEY` unless the request sets its own `Authorization`.
 - `apiWithoutKey()` sends no key.
 - `test/setup.ts` (a `setupFiles` entry) inserts the pair before the file's tests, with an
-  account for `TEST_KEY`. Afterwards it deletes them, their requests and the account.
+  account for `TEST_KEY` on a plan of its own (`TEST_PLAN`). That plan's quota is out of reach,
+  so suites that page through results never meet it, and its rate tier is `free`. Afterwards
+  it deletes them, their requests, the account and the plan.
 - **Signed-in people** come from `test/sessions.ts`, without a provider:
   - `signIn()` writes a user and a session and returns the cookie, signed as Better Auth signs it.
   - `asSignedIn()` sends that cookie with `CLIENT_KEY`, as the website does.
-  - `deleteTestUsers()` removes them with their accounts and keys.
-  - Each test signs in its own person, so key limits never collide.
+  - `deleteTestUsers()` removes them with their accounts, keys and usage.
+  - Each test signs in its own person, so key limits and quotas never collide. Their accounts
+    start on `free`; a test moves one to another plan with SQL.
   - `vitest.config.ts` fixes `AUTH_URL` (`https://arcosmos.test`) and `BETTER_AUTH_SECRET`.
 - Without a database, `test/setup.ts` replaces the key lookup (`src/v1/key-lookup.ts`) with
   `vi.mock`, so the contract tests still get past authentication.
-- `vitest.config.ts` raises both rate limits out of reach. A test of the limits swaps a binding
+- `vitest.config.ts` raises every rate limit out of reach. A test of the limits swaps a binding
   for `fakeLimiter()` through `apiWithBindings()`.
 
 - **`unit/`** tests pure logic: quantities and units, HEALPix cone coverage, references,

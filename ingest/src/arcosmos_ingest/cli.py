@@ -8,8 +8,9 @@ from datetime import UTC, datetime
 
 from psycopg.rows import dict_row
 
-from . import client_keys, gaia_tiles, identity, pipeline, sky_index
+from . import client_keys, gaia_tiles, identity, pipeline, plans, sky_index
 from .client_keys import ClientKeyError
+from .plans import PlanError
 from .config import ConfigError, load_config
 from .db import MigrationError, connect, migrate
 from .rawstore import RawStoreError
@@ -90,6 +91,20 @@ def _client_key(database_url: str, name: str) -> None:
     print(key.secret)
 
 
+def _plan(database_url: str, account: str, plan: str | None) -> None:
+    with connect(database_url) as conn:
+        if plan is None:
+            current = plans.find_account(conn, account)
+        else:
+            before, current = plans.set_plan(conn, account, plan)
+            moved = ("already on" if before.plan == current.plan
+                     else f"moved from {before.plan_name} to")
+            print(f"{current.name} ({current.id}) {moved} {current.plan_name}.", file=sys.stderr)
+    print(f"{current.name} ({current.id}): {current.plan_name} ({current.plan}), "
+          f"{current.used:,} of {current.monthly_requests:,} requests used this month (UTC), "
+          f"up to {current.max_active_keys} keys.")
+
+
 def _oid_range(text: str) -> tuple[int, int]:
     lo, sep, hi = text.partition("-")
     if not sep or not lo.isdigit() or not hi.isdigit():
@@ -115,6 +130,12 @@ def main(argv: list[str] | None = None) -> int:
         "client-key", help="create the API key of a first-party client (one of Arcosmos's own "
                            "apps), revoking its previous key; prints the key once")
     client_key.add_argument("name", help="the client's name, e.g. arcosmos-web")
+    plan = commands.add_parser(
+        "plan", help="show an account's plan and this month's usage, or move it to another "
+                     "plan (paid plans are assigned by hand until billing exists)")
+    plan.add_argument("account", help="the account's id, or the email address its owner "
+                                      "signed in with")
+    plan.add_argument("plan", nargs="?", help="the plan to move it to, e.g. starter or pilot")
     gaia = commands.add_parser("gaia-tiles", help="prototype: write a few Gaia DR3 subset "
                                                   "tiles to R2 for the Worker read test")
     gaia.add_argument("--tile", action="append", metavar="ORDER:NPIX",
@@ -171,6 +192,8 @@ def main(argv: list[str] | None = None) -> int:
             _resolve(cfg.database_url, " ".join(args.name))
         elif args.command == "client-key":
             _client_key(cfg.database_url, args.name)
+        elif args.command == "plan":
+            _plan(cfg.database_url, args.account, args.plan)
         elif args.command == "gaia-tiles":
             tiles = ([gaia_tiles.Tile(*map(int, t.split(":"))) for t in args.tile] if args.tile
                      else [gaia_tiles.Tile(*t) for t in gaia_tiles.DEFAULT_TILES.values()])
@@ -187,7 +210,7 @@ def main(argv: list[str] | None = None) -> int:
             pipeline.run(cfg, job, release=args.release, refresh=args.refresh,
                          allow_shrink=args.allow_shrink)
     except (ConfigError, MigrationError, IngestError, RawStoreError, TapError,
-            ClientKeyError) as exc:
+            ClientKeyError, PlanError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     return 0

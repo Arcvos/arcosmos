@@ -17,17 +17,22 @@ import { objectConeRoute, searchObjectCone, searchSkyCone, skyConeRoute } from '
 import { ApiError } from './envelope.ts'
 import { exoplanets } from './exoplanets.ts'
 import { listMembersRoute, listParentsRoute, loadHierarchy } from './hierarchy.ts'
-import { API_KEYS_PAGE, authenticate } from './keys.ts'
+import { API_KEYS_PAGE, PRICING_PAGE, authenticate } from './keys.ts'
 import { distanceBetween, distanceRoute, listNearbyRoute, nearPointRoute, searchNearby, searchNearPoint } from './nearby.ts'
 import { catalogInfo, getObjectRoute, loadObject, objectSummary, resolveObject } from './objects.ts'
 import { listPlanetsRoute, loadPlanets } from './planets.ts'
-import { KEY_RATE_LIMIT, RATE_WINDOW_SECONDS, rateLimit } from './rate-limit.ts'
+import { periodOf } from './period.ts'
+import {
+  IDENTIFIERS_PER_REQUEST, QUOTA_LIMIT_HEADER, QUOTA_REMAINING_HEADER, QUOTA_RESET_HEADER,
+  batchCost, countsToward, quota, requestCost,
+} from './quota.ts'
+import { RATE_TIERS, RATE_WINDOW_SECONDS, rateLimit } from './rate-limit.ts'
 import { resolveBatch, resolveBatchRoute } from './resolve.ts'
 import { createRouter, resolutionCatalogs } from './router.ts'
 import { listSolutionsRoute, loadSolutions } from './solutions.ts'
 import { stars } from './stars.ts'
 import { getSystemRoute, loadSystem } from './system.ts'
-import { requestRecord, saveRequest } from './usage.ts'
+import { meteredRoute, requestRecord, saveRequest } from './usage.ts'
 
 /** The metadata every response starts with. */
 const stamp = () => ({ api_version: 'v1' as const, generated_at: new Date().toISOString() })
@@ -53,7 +58,8 @@ const PUBLIC_PATHS = new Set([`${V1_BASE}/docs`, `${V1_BASE}/openapi.json`])
 // Two database clients per request, each opened only if the request needs it (the docs
 // need neither): `db` for catalog reads, which Hyperdrive may cache, and `dbFresh` for
 // keys and usage, which it must not (db.ts). Both are closed after the response. The
-// request is recorded after the response too (usage.ts).
+// request is recorded after the response too (usage.ts), and counted toward its account's
+// monthly quota (quota.ts) in the same statement.
 v1.use('*', async (c, next) => {
   const started = Date.now()
   const opened: Sql[] = []
@@ -74,7 +80,11 @@ v1.use('*', async (c, next) => {
     await next()
   } finally {
     const record = fresh ? requestRecord(c, V1_BASE, documentedRoutes(), started) : null
-    const saved = record ? saveRequest(dbFresh(), record) : null
+    const account = c.var.apiKey?.account
+    const usage = record && account && countsToward(record.status)
+      ? { account_id: account.id, period: periodOf(new Date(started)), requests: requestCost(c) }
+      : null
+    const saved = record ? saveRequest(dbFresh(), record, usage) : null
     if (saved || opened.length) {
       c.executionCtx.waitUntil((async () => {
         await saved
@@ -84,10 +94,12 @@ v1.use('*', async (c, next) => {
   }
 })
 
-// Every other route needs a good key (keys.ts), and then passes the key's rate limit
-// (rate-limit.ts). The middleware above has set apiKey to null; authenticate sets it.
+// Every other route needs a good key (keys.ts), and then passes its account's rate limit
+// (rate-limit.ts) and monthly quota (quota.ts). The middleware above has set apiKey to
+// null; authenticate sets it.
 v1.use('*', (c, next) => PUBLIC_PATHS.has(c.req.path) ? next() : authenticate(c, next))
 v1.use('*', rateLimit)
+v1.use('*', quota((c) => meteredRoute(c, V1_BASE, documentedRoutes()) !== null))
 
 v1.onError((err, c) => {
   // A 401 names the scheme a client should authenticate with (RFC 9110). A missing
@@ -190,7 +202,9 @@ export const routes = v1
   })
   .openapi(resolveBatchRoute, async (c) => {
     const sql = c.var.db()
-    const result = await resolveBatch(sql, c.req.valid('json').identifiers)
+    const { identifiers } = c.req.valid('json')
+    c.set('requestCost', batchCost(identifiers.length))
+    const result = await resolveBatch(sql, identifiers)
     return c.json({
       data: result.data,
       metadata: { ...stamp(), counts: result.counts, catalogs: await catalogInfo(sql, result.catalogs) },
@@ -298,8 +312,17 @@ v1.doc31('/openapi.json', {
       '**API keys.** Every route needs a key, sent as `Authorization: Bearer <key>`, and each request is '
         + `recorded against it. Create a key at [arcosmos.space/api-keys](${API_KEYS_PAGE}). A request without a key `
         + 'is a 401 `api_key_required`; one with a malformed, unknown or revoked key is a 401 `invalid_api_key`.',
-      `**Rate limits.** A key may make about ${KEY_RATE_LIMIT} requests every ${RATE_WINDOW_SECONDS} seconds. Past that, `
-        + 'requests are a 429 `rate_limited` with a `Retry-After` header, until the window has passed.',
+      `**Monthly quotas.** An account's plan sets how many requests its keys may make each calendar month, in UTC `
+        + `(see [pricing](${PRICING_PAGE})). Each call is one request, except \`POST /objects/resolve\`, which counts `
+        + `one per ${IDENTIFIERS_PER_REQUEST} identifiers. Answers with a 429 or 5xx status don't count, and neither do `
+        + 'the `/account` and `/api-keys` routes. Every counted response carries '
+        + `\`${QUOTA_LIMIT_HEADER}\`, \`${QUOTA_REMAINING_HEADER}\` and \`${QUOTA_RESET_HEADER}\` (when the next month `
+        + 'starts). Once the quota is used up, requests are a 429 `quota_exceeded`, with a `Retry-After` until the month '
+        + 'ends. `GET /account` shows where the account stands.',
+      `**Rate limits.** An account's keys share a burst limit, set by its plan: about ${RATE_TIERS.free.limit} requests `
+        + `every ${RATE_WINDOW_SECONDS} seconds on Free, ${RATE_TIERS.starter.limit} on Starter and `
+        + `${RATE_TIERS.pro.limit} on Pro. Past that, requests are a 429 \`rate_limited\` with a \`Retry-After\` header, `
+        + 'until the window has passed.',
       '**Status.** In development. Endpoints and shapes may still change.',
     ].join('\n\n'),
   },

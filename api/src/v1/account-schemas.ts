@@ -1,4 +1,5 @@
-// The shape of GET /api/v1/account: the account, its keys, and what they were used for.
+// The shape of GET /api/v1/account: the account, its plan and quota, its keys, and what they
+// were used for.
 import { z } from '@hono/zod-openapi'
 
 const RequestCount = z.number().int()
@@ -40,12 +41,35 @@ export const AccountUsageSchema = z.object({
   }),
 }).openapi('AccountUsage')
 
+export const PlanSchema = z.object({
+  id: z.string().openapi({ example: 'free' }),
+  name: z.string().openapi({ example: 'Free' }),
+  monthly_requests: z.number().int().openapi({ description: 'Requests the account\'s keys may make a month, together.' }),
+  max_active_keys: z.number().int().openapi({ description: 'How many unrevoked keys the account may hold at once.' }),
+  rate_limit: z.object({
+    requests: z.number().int().openapi({ example: 10 }),
+    seconds: z.number().int().openapi({ example: 10 }),
+  }).openapi({ description: 'The burst limit the account\'s keys share: about `requests` every `seconds`.' }),
+}).openapi('Plan')
+
+export const QuotaSchema = z.object({
+  period_start: z.iso.date().openapi({ description: 'The month\'s first day, in UTC.', example: '2026-11-01' }),
+  resets_at: z.iso.datetime().openapi({ description: 'When the next month starts, in UTC.' }),
+  limit: z.number().int().openapi({ description: 'The plan\'s monthly requests.' }),
+  used: z.number().int().openapi({ description: 'Requests counted this month. It can pass `limit` by what was in flight.' }),
+  remaining: z.number().int().openapi({ description: 'Requests left this month, never below 0.' }),
+}).openapi('Quota')
+
 export const AccountResponseSchema = z.object({
   data: z.object({
     id: z.uuid(),
     name: z.string().openapi({ example: 'Ada Lovelace' }),
     created_at: z.iso.datetime(),
-    role: z.enum(['owner', 'member']).openapi({ description: 'The signed-in person\'s role in the account.' }),
+    role: z.enum(['owner', 'member']).nullable().openapi({
+      description: 'The signed-in person\'s role in the account; null when the request is made with one of its keys.',
+    }),
+    plan: PlanSchema,
+    quota: QuotaSchema,
     keys: z.object({
       active: z.number().int().openapi({ description: 'Keys that aren\'t revoked.' }),
       max_active: z.number().int().openapi({ description: 'How many unrevoked keys the account may hold at once.' }),

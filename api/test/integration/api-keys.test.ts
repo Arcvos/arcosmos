@@ -10,7 +10,6 @@ import {
   ApiKeyResponseSchema, ApiKeysResponseSchema, ApiRequestsResponseSchema, KeyLimitReachedSchema,
   NewApiKeyResponseSchema, RevokedApiKeyResponseSchema, SignInRequiredSchema,
 } from '../../src/v1/api-keys-schemas.ts'
-import { MAX_ACTIVE_KEYS } from '../../src/v1/api-keys.ts'
 import { KEY_PATTERN, generateKey, keyDigest } from '../../src/v1/keys.ts'
 import { ForbiddenSchema, InvalidApiKeySchema, InvalidRequestSchema } from '../../src/v1/schemas.ts'
 import {
@@ -21,6 +20,12 @@ import { asSignedIn, deleteTestUsers, signIn, type TestSession } from '../sessio
 interface Key {
   id: string
   secret: string
+}
+
+/** How many unrevoked keys a new account's plan (Free) allows, as plans holds it. */
+async function freeKeyLimit(): Promise<number> {
+  const [{ max_active_keys }] = await database()<{ max_active_keys: number }[]>`select max_active_keys from plans where id = 'free'`
+  return max_active_keys
 }
 
 afterAll(async () => {
@@ -101,7 +106,8 @@ describeWithDatabase('creating a key', () => {
     expect(body.data.usage).toEqual({ requests: 0, first_request_at: null, last_request_at: null, routes: [] })
   })
 
-  it(`allows ${MAX_ACTIVE_KEYS} unrevoked keys per account, and another once one is revoked`, async () => {
+  it('allows as many unrevoked keys as the account\'s plan does, and another once one is revoked', async () => {
+    const MAX_ACTIVE_KEYS = await freeKeyLimit()
     const session = await signIn()
     const keys = []
     for (let i = 0; i < MAX_ACTIVE_KEYS; i++) keys.push(await createKey(`key ${i}`, session))
@@ -117,6 +123,7 @@ describeWithDatabase('creating a key', () => {
   })
 
   it('lets only one of two requests at once take the last place', async () => {
+    const MAX_ACTIVE_KEYS = await freeKeyLimit()
     const session = await signIn()
     for (let i = 0; i < MAX_ACTIVE_KEYS - 1; i++) await createKey(`key ${i}`, session)
     const results = await Promise.all([1, 2].map(() => postJson('/api/v1/api-keys', {}, asSignedIn(session))))
@@ -139,7 +146,7 @@ describeWithDatabase('an account\'s keys', () => {
       [second.id, 'second', true],
       [first.id, 'first', false],
     ])
-    expect(body.metadata).toMatchObject({ active_keys: 1, max_active_keys: MAX_ACTIVE_KEYS, page: { total: 2, next_cursor: null } })
+    expect(body.metadata).toMatchObject({ active_keys: 1, max_active_keys: await freeKeyLimit(), page: { total: 2, next_cursor: null } })
     expect(body.metadata.account.name).toBe('Test User')
     expect(JSON.stringify(body)).not.toContain(second.secret)
   })

@@ -33,7 +33,7 @@ export const Route = createFileRoute("/pricing")({
       {
         name: "description",
         content:
-          "Arcosmos API pricing. A free plan of 100,000 requests a month, with every endpoint, uncertainty and citation on every plan. Paid plans add volume, speed and support.",
+          "Arcosmos API pricing. A free sandbox of 10,000 requests a month, and paid plans from $19 for production apps and research pipelines. Every endpoint, uncertainty and citation on every plan.",
       },
     ],
   }),
@@ -58,15 +58,18 @@ type Plan = {
   featured?: boolean;
 };
 
+// The numbers match the plans table (db/migrations/0013) and the rate tiers (RATE_TIERS in
+// api/src/v1/rate-limit.ts); change them together. A Team plan exists there but isn't
+// offered until accounts can have several members.
 const PLANS: Plan[] = [
   {
     name: "Free",
-    blurb: "For exploring the API, coursework and side projects.",
+    blurb: "For trying the API: tutorials, coursework and prototypes.",
     price: "$0",
     period: "/ month",
     terms: "No card needed. Never billed.",
-    requests: "100,000 / month",
-    rate: "10 / second",
+    requests: "10,000 / month",
+    rate: "1 / second",
     features: [
       { label: "Every endpoint and catalog" },
       { label: "Uncertainties, provenance and citations" },
@@ -74,42 +77,42 @@ const PLANS: Plan[] = [
       { label: "Community support" },
     ],
     cta: "Get a free key",
+    href: "/api-keys",
+  },
+  {
+    name: "Starter",
+    blurb: "For small apps and personal research pipelines.",
+    price: "$19",
+    period: "/ month",
+    terms: "Or $190 a year, two months free.",
+    requests: "250,000 / month",
+    rate: "5 / second",
+    features: [
+      { label: "Everything in Free" },
+      { label: "Five API keys" },
+      { label: "Usage by day, route and key" },
+      { label: "Email support" },
+    ],
+    cta: "Start with Starter",
     href: "#",
   },
   {
     name: "Pro",
-    blurb: "For researchers running their own pipelines.",
+    blurb: "For researchers running pipelines at scale.",
     price: "$49",
     period: "/ month",
     terms: "Or $490 a year, two months free.",
     requests: "2,000,000 / month",
-    rate: "50 / second",
+    rate: "20 / second",
     features: [
-      { label: "Everything in Free" },
-      { label: "Extra requests: 1M for $20, bought ahead" },
+      { label: "Everything in Starter" },
+      { label: "Ten API keys" },
       { label: "Background jobs for bulk queries and exports", soon: true },
-      { label: "Email support" },
+      { label: "Priority email support" },
     ],
     cta: "Start with Pro",
     href: "#",
     featured: true,
-  },
-  {
-    name: "Team",
-    blurb: "For research groups sharing one quota.",
-    price: "$299",
-    period: "/ month",
-    terms: "Or $2,990 a year, two months free.",
-    requests: "20,000,000 / month",
-    rate: "200 / second",
-    features: [
-      { label: "Everything in Pro" },
-      { label: "Up to 10 API keys on one quota" },
-      { label: "Usage broken down by key" },
-      { label: "Priority support" },
-    ],
-    cta: "Start with Team",
-    href: "#",
   },
   {
     name: "Institution",
@@ -121,7 +124,7 @@ const PLANS: Plan[] = [
     requests: "Set by contract",
     rate: "Set by contract",
     features: [
-      { label: "Everything in Team" },
+      { label: "Everything in Pro" },
       { label: "Campus-wide access" },
       { label: "Uptime SLA" },
       { label: "A named contact" },
@@ -144,10 +147,6 @@ const COUNTING: { what: React.ReactNode; counts: React.ReactNode }[] = [
     counts: "1 request per 10 identifiers",
   },
   {
-    what: "Data fetched live from SIMBAD, Gaia or VizieR",
-    counts: "Its own daily allowance: 100 on Free, 5,000 on Pro, 25,000 on Team",
-  },
-  {
     what: (
       <>
         Background jobs: bulk queries, exports, cross-matches{" "}
@@ -159,6 +158,7 @@ const COUNTING: { what: React.ReactNode; counts: React.ReactNode }[] = [
     counts: "A separate meter, priced when jobs launch",
   },
   { what: "Server errors (5xx) and rate-limit replies (429)", counts: "Not counted" },
+  { what: "Checking your account and keys (/account, /api-keys)", counts: "Not counted" },
 ];
 
 const FAQ: { question: string; answer: React.ReactNode }[] = [
@@ -172,16 +172,22 @@ const FAQ: { question: string; answer: React.ReactNode }[] = [
     answer: (
       <>
         Requests return 429 with the error code{" "}
-        <code className="font-mono text-[0.8rem] text-nebula-soft">quota_exceeded</code> until your
-        next billing month starts. We never bill overage automatically. On Pro and Team you can buy
-        extra requests ahead of time, 1 million for $20, or upgrade at any point.
+        <code className="font-mono text-[0.8rem] text-nebula-soft">quota_exceeded</code> until the
+        next month starts (UTC). We never bill overage automatically, so a quota is also a spending
+        cap. Every response says how many requests you have left, and your account page shows where
+        they went. Upgrade at any point.
       </>
     ),
   },
   {
+    question: "Can I use the free plan in production?",
+    answer:
+      "The free plan is a sandbox, for trying every endpoint, following tutorials, coursework and prototypes. Its 10,000 requests a month and one request a second suit a single person, not an app with users. Starter is built for small production apps and personal pipelines.",
+  },
+  {
     question: "Can my university pay by invoice?",
     answer:
-      "Yes. Pro and Team can be paid yearly, and Institution contracts are invoiced and accept purchase orders. Contact us for a quote your grants office can use.",
+      "Yes. Starter and Pro can be paid yearly, and Institution contracts are invoiced and accept purchase orders. Contact us for a quote your grants office can use.",
   },
   {
     question: "Can I change or cancel my plan?",
