@@ -15,6 +15,9 @@ void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
 const COMMON = `#version 300 es
 precision highp float;
 uniform vec2 uRes;
+// The area to center the picture in, in canvas pixels (y up): its center, and its height,
+// the unit of every length here. The canvas less the panels over it, or all of it.
+uniform vec3 uFrame;
 uniform float uTime;
 out vec4 outColor;
 
@@ -121,7 +124,7 @@ struct Star { vec3 surface; float cover; vec3 light; };
 Star shade(vec2 p, vec2 c, float R, vec3 col, float gran, float spin, float glow, float wind,
            float flares, float spots, float seed) {
   Star s;
-  float px = 1.0 / uRes.y;
+  float px = 1.0 / uFrame.z;
   vec2 q = (p - c) / R;
   float d = length(q);
   s.cover = 1.0 - smoothstep(1.0 - 1.5 * px / R, 1.0, d);
@@ -135,7 +138,7 @@ Star shade(vec2 p, vec2 c, float R, vec3 col, float gran, float spin, float glow
   vec3 sp = vec3(n.x * cos(a) + n.z * sin(a), n.y, -n.x * sin(a) + n.z * cos(a));
 
   // Surface detail fades out on a star too small on screen to show it.
-  float detail = smoothstep(18.0, 60.0, R * uRes.y);
+  float detail = smoothstep(18.0, 60.0, R * uFrame.z);
   float b;
   if (gran > 0.0) {
     // Granules: bright upwelling centers and soft dark lanes, with the cells warped by
@@ -147,7 +150,7 @@ Star shade(vec2 p, vec2 c, float R, vec3 col, float gran, float spin, float glow
     float lanes = smoothstep(0.0, 0.32, w.y - w.x);
     float mottle = fbm(sp * gran * 0.2 + vec3(seed * 9.0, 0.0, uTime * 0.02));
     // Cells only a few pixels wide read as cracks, so their edges fade into soft mottling.
-    float crisp = smoothstep(7.0, 24.0, R * uRes.y / gran);
+    float crisp = smoothstep(7.0, 24.0, R * uFrame.z / gran);
     float cellular = 0.72 + 0.22 * granule + 0.14 * lanes;
     float soft = 0.72 + 0.36 * fbm(g * 1.3 + vec3(0.0, 0.0, uTime * 0.06));
     b = mix(soft, cellular, crisp) * (0.84 + 0.32 * mottle);
@@ -166,7 +169,7 @@ Star shade(vec2 p, vec2 c, float R, vec3 col, float gran, float spin, float glow
   float limb = 1.0 - 0.6 * (1.0 - z);
   vec3 tint = mix(pow(col, vec3(1.8)), col, smoothstep(0.0, 0.7, z));
   // A star too small to show a disk is drawn as the brightest point in its glow.
-  float point = 1.0 - smoothstep(10.0, 40.0, R * uRes.y);
+  float point = 1.0 - smoothstep(10.0, 40.0, R * uFrame.z);
   s.surface = tint * b * limb * 1.2 * (1.0 + 2.5 * point);
 
   // Corona: a tight glow and a wider one broken into streamers, in canvas heights so a
@@ -222,7 +225,7 @@ Star starAt(int i, vec2 p) {
 }
 
 void main() {
-  vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
+  vec2 p = (gl_FragCoord.xy - uFrame.xy) / uFrame.z;
   vec3 col = space(p, uSeed[0]);
   if (uCount == 1) {
     Star s = starAt(0, p);
@@ -243,8 +246,8 @@ uniform float uPulsar;  // 1 draws the beams
 uniform float uSeed;
 
 void main() {
-  vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
-  float px = 1.0 / uRes.y;
+  vec2 p = (gl_FragCoord.xy - uFrame.xy) / uFrame.z;
+  float px = 1.0 / uFrame.z;
   vec3 col = space(p, uSeed);
   vec3 hot = vec3(0.72, 0.84, 1.0);
   const float R = 0.028;

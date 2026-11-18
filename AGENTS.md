@@ -448,7 +448,7 @@ the shared component allows null wherever it is used.
   - locally, from `frontend/.dev.vars`;
   - when deployed, set with `wrangler secret put ARCOSMOS_API_KEY`.
 - With each call, `api(app)` also sends the visitor's `cf-connecting-ip`, and the app label
-  (`lookup`, `system`, `resolve`, `api-keys`).
+  (`lookup`, `system`, `resolve`, `neighborhood`, `api-keys`).
 - Requests travel over the `API` service binding (`apiFetch` in `server/api.ts`), never a
   plain `fetch` to the API's URL. A Worker can't fetch another Worker on the same
   workers.dev subdomain or zone: it gets error 1042. `API_URL` is only the public address
@@ -486,17 +486,56 @@ API client:
 Shared pieces (layout, search box, error states, formatting) sit at the top of
 `frontend/src/components/apps/`, and each app's own components in a folder named for it.
 
+**An app that draws something gives the drawing most of the screen.** It uses the shared
+viewport (`components/apps/viewport/`), and every new app with a visual should too:
+
+- **`Viewport`** is the frame.
+  - It takes 80% of the viewport height, or on a phone the whole screen below the site header.
+  - The app's `ViewportPanel` sits over its top left, and what's picked over its bottom left.
+  - Its control column holds the full-screen button. A visual adds its own buttons with
+    `ViewportControls`.
+- **`ViewportPanel`** holds the search box, the result's title, badge and one-line summary, the
+  API calls, notices, the app's own controls (`children`) and examples. It hides to a pill.
+- **The free area.** `useViewport().insets` is the part of the frame the panels leave free
+  (`insets.ts`).
+  - A panel spanning the width (on a phone) takes a band off the top or bottom. A narrower one
+    (on a desktop) takes a column off the left.
+  - Put the visual in a `Stage`, which is that area, or draw across the whole frame and center
+    in it. The portrait draws across it, so its background runs edge to edge.
+  - A visual may ignore the insets and center on the whole frame, the panels floating over it.
+    The neighborhood map does: it is a space to turn and zoom, not a picture to frame.
+- **Full screen.** It uses the Fullscreen API, or on iPhone, which allows that only for video, a
+  top-layer popover over the window. A z-index can't rise above the fixed site header there.
+  The frame stays mounted across searches, so a new search stays full screen.
+- **The rest of the page.** Everything else the app shows follows below the frame, in `PageBody`.
+  A result with nothing to draw uses `PanelPage` instead: the panel, `inline`, at the top of an
+  ordinary page.
+  - That covers a query that didn't resolve, an object with no portrait, and a system with no
+    planets.
+- **Default result.** Without `q`, each visual app shows a default result and offers examples in
+  the panel: the Sun for lookup and the neighborhood, TRAPPIST-1 for the system viewer.
+
 - **Object lookup** (`/apps/lookup?q=…`). Its links to other objects pass the object id, because
   a canonical name can resolve to a namesake: `Fomalhaut b` finds the star Fomalhaut B. Stars,
   brown dwarfs, neutron stars and black holes get an animated WebGL portrait
-  (`components/apps/portrait/`). It is drawn from the spectral type, SIMBAD types and any
-  published temperature, and its caption names them. Gate it on the canonical type, not
-  SIMBAD's: SIMBAD files planets under `*`, and M31 carries a stray `*`.
+  (`components/apps/portrait/`), which fills the viewport.
+  - The portrait is drawn from the spectral type, SIMBAD types and any published temperature,
+    and its caption, over the frame's bottom, names them.
+  - Gate it on the canonical type, not SIMBAD's: SIMBAD files planets under `*`, and M31 carries
+    a stray `*`.
+  - The shaders center the picture on `uFrame`, the free area, and the renderer caps the pixels
+    it draws (`MAX_PIXELS`).
+  - Other objects get `PanelPage`.
 - **System viewer** (`/apps/system?q=…&compare=…`). It calls `/system`, then `/solutions` for each
-  planet and host star in parallel, and draws the orbits from the composite values. The API
-  publishes neither where a planet is on its orbit nor which way the orbit points, so the
-  diagram labels both as illustrative. `compare` names the body whose parameter sets are
-  compared; changing it doesn't reload the data (`shouldReload: false`).
+  planet and host star in parallel, and draws the orbits from the composite values in the
+  viewport.
+  - The diagram's scale and play controls sit in the panel (`OrbitControls`), with a switcher
+    when several hosts have planets. The selected planet's key values sit over the frame's
+    bottom.
+  - The API publishes neither where a planet is on its orbit nor which way the orbit points, so
+    the diagram labels both as illustrative.
+  - `compare` names the body whose parameter sets are compared; changing it doesn't reload the
+    data (`shouldReload: false`).
 - **Batch resolver** (`/apps/resolve`). Its state lives in the page, not the URL, since a list
   doesn't fit in one:
   - It sends a pasted list of up to 500 lines as batches of 100, one `POST /objects/resolve`
@@ -506,7 +545,22 @@ Shared pieces (layout, search box, error states, formatting) sit at the top of
   - Its exports (CSV, JSON, a table to paste) hold every line. Number cells are written in full,
     and text cells that a spreadsheet would read as a formula start with an apostrophe.
   - Its object links open in a new tab, so the results survive.
-  - It is built on `AppShell` (`AppLayout.tsx`), the page frame without the one-line search box.
+  - It is built on `AppShell` (`AppLayout.tsx`): a list isn't a visual, so it doesn't use the
+    viewport.
+- **Stellar neighborhood** (`/apps/neighborhood?q=…&radius=…&planets=true`) draws its map in the
+  viewport.
+  - Its radius and planet filter (`Filters.tsx`) sit in the panel. The picked star sits over the
+    frame's bottom.
+  - It draws the stars from `GET /objects/{q}/nearby` in 3D, on a 2D canvas (`neighborhood/map.ts`).
+    It loads at most 3 pages of 1,000, nearest first, and says when the sphere holds more.
+  - Each star sits at its published position at the API's `distance_from_sun`, turned to face the
+    galactic plane (`stars.ts`). The center is the origin, drawn at the middle of the frame, with
+    the panels over the map (`projector` in `map.ts`).
+  - Colors (BP − RP as a main-sequence temperature) and sizes (absolute G) are only a picture.
+    The values are printed in full in the panels and the table.
+  - Picking two stars measures between them with `GET /objects/{a}/distance/{b}`, which needs an
+    object for each.
+  - Every star is also listed in a table, the map's readable alternative.
 
 `frontend/AGENTS.md` has Vite+ toolchain instructions. Read it before working in `frontend/`.
 

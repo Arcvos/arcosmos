@@ -103,10 +103,9 @@ const APPS: NavEntry[] = [
   },
   {
     title: "Stellar neighborhood",
-    href: "#",
+    to: "/apps/neighborhood",
     description: "The stars around any nearby star, mapped in 3D.",
     icon: OrbitIcon,
-    badge: "Soon",
   },
   {
     title: "System viewer",

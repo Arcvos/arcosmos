@@ -1,11 +1,11 @@
 import { createFileRoute, useRouterState, type ErrorComponentProps } from "@tanstack/react-router";
-import { BookMarkedIcon, LayersIcon, SplitIcon } from "lucide-react";
 import { pathSegment } from "#/components/apps/ApiCallsSheet";
-import { AppLayout, AppUnreachable, FeatureCards, type Feature } from "#/components/apps/AppLayout";
+import { AppUnreachable } from "#/components/apps/AppLayout";
 import { QueryProblem } from "#/components/apps/QueryProblem";
 import type { Example } from "#/components/apps/SearchForm";
 import { ObjectView } from "#/components/apps/lookup/ObjectView";
-import type { Lookup } from "#/components/apps/lookup/types";
+import { PanelPage } from "#/components/apps/viewport/Viewport";
+import { ViewportPanel } from "#/components/apps/viewport/ViewportPanel";
 import { lookupObject } from "#/server/objects";
 
 interface LookupSearch {
@@ -24,23 +24,8 @@ const EXAMPLES: Example[] = [
   { query: "Fomalhaut b", shows: "A name two objects share" },
 ];
 
-const FEATURES: Feature[] = [
-  {
-    icon: SplitIcon,
-    title: "Any name, one object",
-    text: "Common names, Bayer letters, HD, HIP, 2MASS and Gaia designations, and their spelling variants all resolve to the same object.",
-  },
-  {
-    icon: LayersIcon,
-    title: "Every catalog side by side",
-    text: "Each catalog's value is shown as published, with its own uncertainty. Nothing is averaged, rounded or converted.",
-  },
-  {
-    icon: BookMarkedIcon,
-    title: "Traced to the source",
-    text: "Every value names its catalog, release and paper, and each catalog comes with its license and citation.",
-  },
-];
+/** The object a visit without a query opens on. */
+const DEFAULT_OBJECT = "Sun";
 
 export const Route = createFileRoute("/apps/lookup")({
   validateSearch: (search: Record<string, unknown>): LookupSearch => {
@@ -50,10 +35,10 @@ export const Route = createFileRoute("/apps/lookup")({
     return q ? { q } : {};
   },
   loaderDeps: ({ search }) => ({ q: search.q }),
-  loader: ({ deps }) => (deps.q ? lookupObject({ data: deps.q }) : null),
-  head: ({ loaderData }) => {
+  loader: ({ deps }) => lookupObject({ data: deps.q ?? DEFAULT_OBJECT }),
+  head: ({ loaderData, match }) => {
     const body = loaderData?.object;
-    const name = body && "data" in body ? body.data.canonical_name : null;
+    const name = match.search.q && body && "data" in body ? body.data.canonical_name : null;
     return {
       meta: [
         { title: name ? `${name} | Object lookup | Arcosmos` : "Object lookup | Arcosmos" },
@@ -70,68 +55,65 @@ export const Route = createFileRoute("/apps/lookup")({
   errorComponent: LookupError,
 });
 
-function LookupLayout({
-  query,
-  pending,
-  children,
-}: {
-  query: string | undefined;
-  pending: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <AppLayout
-      to="/apps/lookup"
-      title="Object Lookup"
-      intro="Type any name or catalog designation. Arcosmos resolves it to one object, then shows what SIMBAD, the NASA Exoplanet Archive and the nearby-star catalogs each publish about it."
-      query={query}
-      pending={pending}
-      placeholder="A name, designation or Gaia source id"
-      submitLabel="Look up"
-      examples={EXAMPLES}
-    >
-      {children}
-    </AppLayout>
-  );
-}
-
 function LookupPage() {
   const { q } = Route.useSearch();
   const result = Route.useLoaderData();
   // True while a new query loads; the previous result stays up, dimmed, until it arrives.
   const pending = useRouterState({ select: (s) => s.status === "pending" });
+  const query = q ?? DEFAULT_OBJECT;
+  const { origin, object, related } = result;
 
+  if ("error" in object || !related) {
+    return (
+      <PanelPage pending={pending} panel={<Panel q={q} pending={pending} />}>
+        {"error" in object && (
+          <QueryProblem
+            query={query}
+            origin={origin}
+            error={object.error}
+            calls={[{ label: "Object", path: `/objects/${pathSegment(query)}`, body: object }]}
+            to="/apps/lookup"
+            examples={EXAMPLES}
+          />
+        )}
+      </PanelPage>
+    );
+  }
   return (
-    <LookupLayout query={q} pending={pending}>
-      {q && result ? <Result query={q} result={result} /> : <FeatureCards features={FEATURES} />}
-    </LookupLayout>
+    <ObjectView
+      q={q}
+      query={query}
+      origin={origin}
+      body={object}
+      related={related}
+      pending={pending}
+      examples={q ? undefined : EXAMPLES}
+    />
   );
 }
 
-function Result({ query, result }: { query: string; result: Lookup }) {
-  const { origin, object, related } = result;
-  if ("error" in object) {
-    return (
-      <QueryProblem
-        query={query}
-        origin={origin}
-        error={object.error}
-        calls={[{ label: "Object", path: `/objects/${pathSegment(query)}`, body: object }]}
-        to="/apps/lookup"
-        examples={EXAMPLES}
-      />
-    );
-  }
-  if (!related) return null;
-  return <ObjectView query={query} origin={origin} body={object} related={related} />;
+/** The panel on its own, at the top of the page, for a query that found no object. */
+function Panel({ q, pending }: { q: string | undefined; pending: boolean }) {
+  return (
+    <ViewportPanel
+      inline
+      to="/apps/lookup"
+      q={q}
+      pending={pending}
+      placeholder="A name, designation or Gaia source id"
+      searchLabel="Object name or identifier"
+      submitLabel="Look up"
+      header={null}
+    />
+  );
 }
 
 function LookupError({ error }: ErrorComponentProps) {
   const { q } = Route.useSearch();
   console.error(error);
   return (
-    <LookupLayout query={q} pending={false}>
+    <PanelPage pending={false} panel={<Panel q={q} pending={false} />}>
       <AppUnreachable app="lookup" />
-    </LookupLayout>
+    </PanelPage>
   );
 }

@@ -1,0 +1,423 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { CatalogInfo } from "api/rpc";
+import { cn } from "cn";
+import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
+import { CatalogCard, PanelHeading, ResolutionNote } from "#/components/apps/parts";
+import type { Example } from "#/components/apps/SearchForm";
+import { Card } from "#/components/ui/card";
+import { MAX_PAGES, measureDistance, PAGE_SIZE } from "#/server/neighborhood";
+import { AppPage, PageBody, Viewport } from "#/components/apps/viewport/Viewport";
+import { ViewportPanel, type Notice } from "#/components/apps/viewport/ViewportPanel";
+import { TypeBadge } from "#/components/apps/parts";
+import { Filters } from "./Filters";
+import type { Scene } from "./map";
+import { StarMap } from "./StarMap";
+import {
+  CenterDetails,
+  PickSummary,
+  StarDetails,
+  type MapSearch,
+  type Measurement,
+} from "./StarDetails";
+import { StarTable } from "./StarTable";
+import { ringStep, starKey, starName, toMapStars, type Rgb } from "./stars";
+import type { NearbyBody, NeighborhoodResult, NearbyStar } from "./types";
+
+/** The center isn't among the results, and the API gives no photometry for it: drawn white. */
+const CENTER_COLOR: Rgb = [240, 244, 255];
+
+function mergeCatalogs(lists: CatalogInfo[][]) {
+  const byId = new Map<string, CatalogInfo>();
+  for (const list of lists) for (const c of list) byId.set(c.id, c);
+  return [...byId.values()].sort((a, b) => a.id.localeCompare(b.id));
+}
+
+/** A query string for the nearby route, as the server function sent it. */
+export function nearbyQuery(query: NeighborhoodResult["query"], cursor?: string) {
+  const params = new URLSearchParams({ radius: query.radius, limit: query.limit });
+  if ("has_planets" in query && query.has_planets) params.set("has_planets", query.has_planets);
+  if (cursor) params.set("cursor", cursor);
+  return params.toString().replaceAll("+", "%20");
+}
+
+function Legend({ centerName }: { centerName: string }) {
+  const item = "flex items-center gap-2.5";
+  return (
+    <section className="flex flex-col gap-3 text-xs leading-relaxed text-muted-foreground">
+      <PanelHeading>Reading the map</PanelHeading>
+      <ul className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
+        <li className={item}>
+          <span className="size-2.5 shrink-0 rounded-full bg-[#ffd9b0] shadow-[0_0_6px_2px_rgb(255_190_130/0.5)]" />
+          A star, colored by its BP − RP and sized by its absolute G
+        </li>
+        <li className={item}>
+          <span className="size-2.5 shrink-0 rounded-full border-[1.5px] border-[#d6def0]" />
+          No Gaia G, so no brightness to size it by
+        </li>
+        <li className={item}>
+          <span className="size-3 shrink-0 rounded-full border-[1.5px] border-nebula-soft" />
+          Has planets in the NASA Exoplanet Archive
+        </li>
+        <li className={item}>
+          <span className="size-3 shrink-0 rounded-full border border-dashed border-[#d6def0] opacity-70" />
+          Parallax error over 20%: distance uncertain
+        </li>
+      </ul>
+      <p className="max-w-[80ch]">
+        Each star sits at its published position, at the distance the API derives from its parallax
+        (1000 / parallax), with no proper motion applied. The grid lies parallel to the galactic
+        plane through {centerName}, its rings are light-years from it, and up is galactic north.
+        Each star stands on a line to that plane. Colors are the blackbody color of a main-sequence
+        star with that BP − RP, and sizes follow the absolute magnitude: both are a picture, not a
+        measurement.
+      </p>
+    </section>
+  );
+}
+
+/** Short notes on what the map leaves out: stars past the pages drawn, a failed page, the catalog's edge. */
+function noticesFor(
+  first: NearbyBody,
+  shown: number,
+  failed: { page: number; message: string } | null,
+  radius: string,
+  planets: boolean,
+): Notice[] {
+  const { page, coverage, center } = first.metadata;
+  const notices: Notice[] = [];
+  if (failed) {
+    notices.push({
+      tone: "error",
+      text: `Page ${failed.page} of the stars didn't load: ${failed.message} The map shows the rest.`,
+    });
+  } else if (page.total > shown) {
+    notices.push({
+      tone: "info",
+      text: `Drawing the nearest ${shown.toLocaleString("en-US")} of ${page.total.toLocaleString("en-US")} (at most ${MAX_PAGES} pages of ${PAGE_SIZE.toLocaleString("en-US")}). A smaller radius, or only stars with planets, shows them all.`,
+    });
+  }
+  if (!coverage.sphere_inside_volume) {
+    notices.push({
+      tone: "info",
+      text: `Part of this sphere lies beyond the catalog, about ${coverage.volume_radius_pc} pc from the Sun, so stars there are missing.`,
+    });
+  }
+  if (page.total === 0) {
+    notices.push({
+      tone: "info",
+      text: `No ${planets ? "planet hosts lie" : "stars lie"} within ${radius} of ${center.object.canonical_name}. Try a wider radius.`,
+    });
+  }
+  return notices;
+}
+
+/** The map with its panel, then the picked star, the legend, the table and the catalogs. */
+export function NeighborhoodView({
+  q,
+  search,
+  result,
+  first,
+  pending,
+  examples,
+}: {
+  /** The query in the URL; none for the default center. */
+  q: string | undefined;
+  search: MapSearch;
+  result: NeighborhoodResult;
+  first: NearbyBody;
+  pending: boolean;
+  examples?: Example[];
+}) {
+  const { origin, query, more } = result;
+  const { center, target, resolution, query: echo } = first.metadata;
+  const radius = query.radius;
+
+  const failedIndex = more.findIndex((m) => "error" in m.body);
+  const loaded = useMemo(() => more.flatMap((m) => ("error" in m.body ? [] : [m.body])), [more]);
+  const stars = useMemo(() => [first, ...loaded].flatMap((body) => body.data), [first, loaded]);
+  const failedBody = failedIndex >= 0 ? more[failedIndex].body : null;
+  const failed =
+    failedBody && "error" in failedBody
+      ? { page: failedIndex + 2, message: failedBody.error.message }
+      : null;
+
+  const byKey = useMemo(() => new Map(stars.map((s) => [starKey(s), s])), [stars]);
+  const mapStars = useMemo(() => toMapStars(stars, center), [stars, center]);
+
+  const [selected, setSelected] = useState<string | null>(null);
+  const [measuring, setMeasuring] = useState(false);
+  const [measurement, setMeasurement] = useState<Measurement | null>(null);
+  const [distanceCall, setDistanceCall] = useState<ApiCall | null>(null);
+  const [extraCatalogs, setExtraCatalogs] = useState<CatalogInfo[]>([]);
+  const measureRun = useRef(0);
+  const mapRef = useRef<HTMLDivElement>(null);
+
+  // A new search keeps the map (and full screen) but starts the picks over.
+  const [shown, setShown] = useState(result);
+  if (shown !== result) {
+    setShown(result);
+    setSelected(null);
+    setMeasuring(false);
+    setMeasurement(null);
+    setDistanceCall(null);
+    setExtraCatalogs([]);
+  }
+  useEffect(() => {
+    measureRun.current++;
+  }, [result]);
+
+  const picked = selected ? (byKey.get(selected) ?? null) : null;
+
+  async function measure(from: NearbyStar, to: NearbyStar) {
+    const run = ++measureRun.current;
+    if (!from.object || !to.object) {
+      setMeasurement({
+        to,
+        status: "error",
+        message: `${starName(to)} has no Arcosmos object, so the API can't name it to measure to.`,
+      });
+      return;
+    }
+    setMeasurement({ to, status: "pending" });
+    try {
+      const { body } = await measureDistance({ data: { from: from.object.id, to: to.object.id } });
+      if (run !== measureRun.current) return;
+      setDistanceCall({
+        label: "Distance",
+        path: `/objects/${from.object.id}/distance/${to.object.id}`,
+        body,
+      });
+      if ("error" in body) {
+        setMeasurement({ to, status: "error", message: body.error.message });
+      } else {
+        setMeasurement({ to, status: "done", body });
+        setExtraCatalogs((prev) => mergeCatalogs([prev, body.metadata.catalogs]));
+      }
+    } catch (error) {
+      console.error(error);
+      if (run === measureRun.current) {
+        setMeasurement({
+          to,
+          status: "error",
+          message: "The app couldn't reach the Arcosmos API.",
+        });
+      }
+    }
+  }
+
+  function pick(key: string | null, from: "map" | "table") {
+    if (measuring && picked && key && key !== selected) {
+      const to = byKey.get(key);
+      if (to) void measure(picked, to);
+      return;
+    }
+    if (measuring && !key) return; // a click on empty space doesn't end a measurement
+    setSelected(key);
+    setMeasuring(false);
+    setMeasurement(null);
+    if (from === "table") mapRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }
+
+  function toggleMeasuring(on: boolean) {
+    measureRun.current++;
+    setMeasuring(on);
+    setMeasurement(null);
+  }
+
+  function clear() {
+    toggleMeasuring(false);
+    setSelected(null);
+  }
+
+  const scene: Scene = useMemo(
+    () => ({
+      stars: mapStars,
+      radiusPc: echo.radius.pc,
+      ringStepLy: ringStep(echo.radius.pc),
+      center: { label: center.object.canonical_name, color: CENTER_COLOR },
+      ringHosts: !search.planets,
+      selected,
+      hovered: null,
+      measure:
+        picked && measurement
+          ? {
+              from: starKey(picked),
+              to: starKey(measurement.to),
+              label:
+                measurement.status === "done" ? `${measurement.body.data.distance.value} pc` : null,
+            }
+          : null,
+    }),
+    [
+      mapStars,
+      echo.radius.pc,
+      center.object.canonical_name,
+      search.planets,
+      selected,
+      picked,
+      measurement,
+    ],
+  );
+
+  const catalogs = mergeCatalogs([
+    first.metadata.catalogs,
+    ...loaded.map((b) => b.metadata.catalogs),
+    extraCatalogs,
+  ]);
+  const calls: ApiCall[] = [
+    {
+      label: more.length ? "Page 1" : "Nearby stars",
+      path: `/objects/${pathSegment(q ?? center.object.canonical_name)}/nearby?${nearbyQuery(query)}`,
+      body: first,
+    },
+    ...more.map((m, i) => ({
+      label: `Page ${i + 2}`,
+      path: `/objects/${target.id}/nearby?${nearbyQuery(query, m.cursor)}`,
+      body: m.body,
+    })),
+    ...(distanceCall ? [distanceCall] : []),
+  ];
+
+  const total = first.metadata.page.total;
+  const hosts = stars.filter((s) => s.planet_count > 0).length;
+  const planetCount = stars.reduce((sum, s) => sum + s.planet_count, 0);
+  const nearest = stars[0];
+  const notices = noticesFor(first, stars.length, failed, radius, Boolean(search.planets));
+  const header = {
+    eyebrow: "Stellar neighborhood of",
+    title: center.object.canonical_name,
+    badge: <TypeBadge type={center.object.object_type} />,
+    detail: radius,
+    note:
+      center.via === "host_star"
+        ? `${target.canonical_name} is a planet, so the map is centered on the star it orbits.`
+        : undefined,
+    summary: (
+      <>
+        <span className="font-medium text-foreground">{total.toLocaleString("en-US")}</span>{" "}
+        {search.planets ? "planet hosts" : total === 1 ? "star" : "stars"} within {radius}
+        {search.planets ? (
+          <> · {planetCount.toLocaleString("en-US")} planets</>
+        ) : (
+          <> · {hosts.toLocaleString("en-US")} with planets</>
+        )}
+        {nearest && (
+          <>
+            {" "}
+            · nearest <span className="text-foreground">{starName(nearest)}</span>,{" "}
+            <span className="font-mono text-[11px] whitespace-nowrap">
+              {nearest.distance.value} pc
+            </span>
+          </>
+        )}
+      </>
+    ),
+    origin,
+    calls,
+  };
+
+  const mapLabel = `A 3D map of ${stars.length} stars within ${radius} of ${center.object.canonical_name}. The table below the map lists them.`;
+
+  return (
+    <AppPage>
+      <Viewport
+        ref={mapRef}
+        pending={pending}
+        panel={
+          <ViewportPanel
+            to="/apps/neighborhood"
+            q={q}
+            keep={{ radius: search.radius, planets: search.planets }}
+            pending={pending}
+            placeholder="A nearby star or planet"
+            searchLabel="Star or planet to center the map on"
+            submitLabel="Map it"
+            header={header}
+            notices={notices}
+            examples={examples}
+          >
+            <Filters q={q} search={search} />
+          </ViewportPanel>
+        }
+        bottom={(fullscreen) =>
+          picked ? (
+            <PickSummary
+              star={picked}
+              center={center}
+              measuring={measuring}
+              measurement={measurement}
+              onMeasure={toggleMeasuring}
+              onClose={clear}
+              fullscreen={fullscreen}
+            />
+          ) : (
+            <p className="text-[11px] text-muted-foreground/80 sm:hidden">
+              Drag to turn · Pinch to zoom · Tap a star
+            </p>
+          )
+        }
+      >
+        <StarMap
+          scene={scene}
+          resetKey={`${center.object.id}:${echo.radius.pc}:${Boolean(search.planets)}`}
+          label={mapLabel}
+          onPick={(key) => pick(key, "map")}
+        />
+      </Viewport>
+
+      <PageBody>
+        <section id="star-details" className="flex scroll-mt-24 flex-col gap-3">
+          <ResolutionNote resolution={resolution} catalogs={catalogs} to="/apps/neighborhood" />
+          <Card className={cn("px-5 py-5 sm:px-6", picked && "ring-1 ring-nebula/40")}>
+            {picked ? (
+              <StarDetails
+                star={picked}
+                center={center}
+                catalogs={catalogs}
+                search={search}
+                measuring={measuring}
+                measurement={measurement}
+                onMeasure={toggleMeasuring}
+                onClose={clear}
+              />
+            ) : (
+              <CenterDetails center={center} catalogs={catalogs} />
+            )}
+          </Card>
+        </section>
+
+        <Legend centerName={center.object.canonical_name} />
+
+        {stars.length > 0 && (
+          <section className="flex flex-col gap-3">
+            <PanelHeading count={stars.length}>Stars on the map</PanelHeading>
+            <p className="max-w-[72ch] text-sm leading-relaxed text-muted-foreground">
+              Nearest {center.object.canonical_name} first, as the API orders them. Distances are
+              derived by the API from parallaxes. Magnitudes are Gaia's, as each star's catalog
+              publishes them, and absolute G is derived from G and the parallax.
+            </p>
+            <Card className="py-0">
+              <StarTable
+                stars={stars}
+                centerName={center.object.canonical_name}
+                selected={selected}
+                onPick={(key) => pick(key, "table")}
+              />
+            </Card>
+          </section>
+        )}
+
+        <section className="flex flex-col gap-3">
+          <PanelHeading count={catalogs.length}>Catalogs and how to cite them</PanelHeading>
+          <ul className="grid gap-3 md:grid-cols-2">
+            {catalogs.map((c) => (
+              <li key={c.id} className="flex">
+                <CatalogCard catalog={c} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      </PageBody>
+    </AppPage>
+  );
+}

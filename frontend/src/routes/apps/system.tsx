@@ -1,11 +1,11 @@
 import { createFileRoute, useRouterState, type ErrorComponentProps } from "@tanstack/react-router";
-import { LibraryIcon, OrbitIcon, SparklesIcon } from "lucide-react";
 import { pathSegment } from "#/components/apps/ApiCallsSheet";
-import { AppLayout, AppUnreachable, FeatureCards, type Feature } from "#/components/apps/AppLayout";
+import { AppUnreachable } from "#/components/apps/AppLayout";
 import { QueryProblem } from "#/components/apps/QueryProblem";
 import type { Example } from "#/components/apps/SearchForm";
 import { SystemView } from "#/components/apps/system/SystemView";
-import type { SystemResult } from "#/components/apps/system/types";
+import { PanelPage } from "#/components/apps/viewport/Viewport";
+import { ViewportPanel } from "#/components/apps/viewport/ViewportPanel";
 import { viewSystem } from "#/server/system";
 
 interface SystemSearch {
@@ -16,7 +16,6 @@ interface SystemSearch {
 
 /** Systems that show what the viewer handles. */
 const EXAMPLES: Example[] = [
-  { query: "TRAPPIST-1", shows: "Seven Earth-sized planets" },
   { query: "TRAPPIST-1 e", shows: "A planet opens its star's system" },
   { query: "Kepler-90", shows: "Eight planets, as many as the Solar System" },
   { query: "55 Cnc", shows: "Orbits from 0.015 to 5.6 AU, on a log scale" },
@@ -26,23 +25,8 @@ const EXAMPLES: Example[] = [
   { query: "alf Cen", shows: "Two stars, no known planets" },
 ];
 
-const FEATURES: Feature[] = [
-  {
-    icon: OrbitIcon,
-    title: "One call, the whole system",
-    text: "Ask for any star or planet. /system returns its stars from SIMBAD's hierarchy and its planets from the NASA Exoplanet Archive.",
-  },
-  {
-    icon: LibraryIcon,
-    title: "Every paper's values",
-    text: "Each planet's published parameter sets sit side by side, with their uncertainties, so you can see where papers agree and where they don't.",
-  },
-  {
-    icon: SparklesIcon,
-    title: "Drawn from what's published",
-    text: "Orbit sizes, shapes, planet sizes and speeds come from published values. What isn't published is labeled as illustrative.",
-  },
-];
+/** The system a visit without a query opens on. */
+const DEFAULT_SYSTEM = "TRAPPIST-1";
 
 /** A search value as a string: the router parses search values as JSON, so ?q=31 is a number. */
 function searchString(raw: unknown) {
@@ -53,17 +37,17 @@ export const Route = createFileRoute("/apps/system")({
   validateSearch: (search: Record<string, unknown>): SystemSearch => {
     const q = searchString(search.q);
     const compare = searchString(search.compare);
-    return { ...(q && { q }), ...(q && compare && { compare }) };
+    return { ...(q && { q }), ...(compare && { compare }) };
   },
   loaderDeps: ({ search }) => ({ q: search.q }),
-  loader: ({ deps }) => (deps.q ? viewSystem({ data: deps.q }) : null),
+  loader: ({ deps }) => viewSystem({ data: deps.q ?? DEFAULT_SYSTEM }),
   // Picking what to compare changes only `compare`, which the page reads; the system and
   // its parameter sets stay as loaded.
   shouldReload: false,
-  head: ({ loaderData }) => {
+  head: ({ loaderData, match }) => {
     const body = loaderData?.system;
     const name =
-      body && "data" in body
+      match.search.q && body && "data" in body
         ? (body.data.system?.object ?? body.data.stars[0]?.object ?? body.metadata.target)
             .canonical_name
         : null;
@@ -83,91 +67,61 @@ export const Route = createFileRoute("/apps/system")({
   errorComponent: SystemError,
 });
 
-function SystemLayout({
-  query,
-  pending,
-  children,
-}: {
-  query: string | undefined;
-  pending: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <AppLayout
-      to="/apps/system"
-      title="System Viewer"
-      intro="Name a star or planet. Arcosmos returns its whole system in one call, draws the orbits from published values, and lines up every paper's parameters for each planet."
-      query={query}
-      pending={pending}
-      placeholder="A star or planet, such as TRAPPIST-1"
-      submitLabel="View system"
-      examples={EXAMPLES}
-    >
-      {children}
-    </AppLayout>
-  );
-}
-
 function SystemPage() {
   const { q, compare } = Route.useSearch();
   const result = Route.useLoaderData();
   const navigate = Route.useNavigate();
   const pending = useRouterState({ select: (s) => s.status === "pending" });
-
-  return (
-    <SystemLayout query={q} pending={pending}>
-      {q && result ? (
-        <Result
-          query={q}
-          result={result}
-          compare={compare}
-          onCompare={(name) =>
-            void navigate({
-              search: (prev) => ({ ...prev, compare: name }),
-              replace: true,
-              resetScroll: false,
-            })
-          }
-        />
-      ) : (
-        <FeatureCards features={FEATURES} />
-      )}
-    </SystemLayout>
-  );
-}
-
-function Result({
-  query,
-  result,
-  compare,
-  onCompare,
-}: {
-  query: string;
-  result: SystemResult;
-  compare: string | undefined;
-  onCompare: (name: string) => void;
-}) {
+  const query = q ?? DEFAULT_SYSTEM;
   const { origin, system, solutions } = result;
+
   if ("error" in system) {
     return (
-      <QueryProblem
-        query={query}
-        origin={origin}
-        error={system.error}
-        calls={[{ label: "System", path: `/objects/${pathSegment(query)}/system`, body: system }]}
-        to="/apps/system"
-        examples={EXAMPLES}
-      />
+      <PanelPage pending={pending} panel={<Panel q={q} pending={pending} />}>
+        <QueryProblem
+          query={query}
+          origin={origin}
+          error={system.error}
+          calls={[{ label: "System", path: `/objects/${pathSegment(query)}/system`, body: system }]}
+          to="/apps/system"
+          examples={EXAMPLES}
+        />
+      </PanelPage>
     );
   }
   return (
     <SystemView
+      q={q}
       query={query}
       origin={origin}
       body={system}
       solutions={solutions}
       compare={compare}
-      onCompare={onCompare}
+      onCompare={(name) =>
+        void navigate({
+          search: (prev) => ({ ...prev, compare: name }),
+          replace: true,
+          resetScroll: false,
+        })
+      }
+      pending={pending}
+      examples={q ? undefined : EXAMPLES}
+    />
+  );
+}
+
+/** The panel on its own, at the top of the page, for a query that found no system. */
+function Panel({ q, pending }: { q: string | undefined; pending: boolean }) {
+  return (
+    <ViewportPanel
+      inline
+      to="/apps/system"
+      q={q}
+      pending={pending}
+      placeholder="A star or planet, such as TRAPPIST-1"
+      searchLabel="Star or planet whose system to show"
+      submitLabel="View system"
+      header={null}
     />
   );
 }
@@ -176,8 +130,8 @@ function SystemError({ error }: ErrorComponentProps) {
   const { q } = Route.useSearch();
   console.error(error);
   return (
-    <SystemLayout query={q} pending={false}>
+    <PanelPage pending={false} panel={<Panel q={q} pending={false} />}>
       <AppUnreachable app="system viewer" />
-    </SystemLayout>
+    </PanelPage>
   );
 }

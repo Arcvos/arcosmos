@@ -1,5 +1,6 @@
 // Draws a portrait into a canvas with WebGL2. Loaded only in the browser, when a portrait
 // mounts, so none of it reaches the server bundle.
+import type { Insets } from "#/components/apps/viewport/insets";
 import { fitCanvas, startRenderLoop } from "#/lib/canvas";
 import type { Portrait, StarSpec } from "./portrait";
 import { displayColor, type SizeClass } from "./spectral";
@@ -7,11 +8,36 @@ import { PULSAR_FRAGMENT, STAR_FRAGMENT, VERTEX } from "./shaders";
 
 /** Stars move slowly, so 30 frames per second looks smooth. */
 const MAX_FPS = 30;
+/** The most canvas pixels a portrait renders, about a 1280 by 900 frame. */
+const MAX_PIXELS = 1_150_000;
+
+/** The part of the canvas to center the picture in, in canvas pixels from its top left. */
+interface Area {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
 interface Scene {
-  /** Canvas size, and canvas pixels per CSS pixel. */
-  resize: (width: number, height: number, pixelRatio: number) => void;
+  /** Canvas size, canvas pixels per CSS pixel, and the area to center in. */
+  resize: (width: number, height: number, pixelRatio: number, area: Area) => void;
   draw: (time: number) => void;
+}
+
+/** Puts the picture's center and unit length (uFrame in shaders.ts) on `area`. */
+function frameUniform(
+  gl: WebGL2RenderingContext,
+  uniform: (name: string) => WebGLUniformLocation | null,
+  height: number,
+  area: Area,
+) {
+  gl.uniform3f(
+    uniform("uFrame"),
+    area.x + area.width / 2,
+    height - area.y - area.height / 2,
+    area.height,
+  );
 }
 
 function compile(gl: WebGL2RenderingContext, type: number, source: string) {
@@ -173,11 +199,12 @@ function starScene(gl: WebGL2RenderingContext, stars: StarSpec[], seed: number):
   let width = 0;
   let height = 0;
   return {
-    resize(w, h) {
+    resize(w, h, _ratio, area) {
       width = w;
       height = h;
       gl.uniform2f(uniform("uRes"), w, h);
-      fitTo(w / h);
+      frameUniform(gl, uniform, h, area);
+      fitTo(area.width / area.height);
     },
     draw(time) {
       if (!width) return;
@@ -222,10 +249,11 @@ function pulsarScene(gl: WebGL2RenderingContext, pulsar: boolean, seed: number):
   let width = 0;
   let height = 0;
   return {
-    resize(w, h) {
+    resize(w, h, _ratio, area) {
       width = w;
       height = h;
       gl.uniform2f(uniform("uRes"), w, h);
+      frameUniform(gl, uniform, h, area);
     },
     draw(time) {
       if (!width) return;
@@ -248,9 +276,18 @@ async function blackHoleScene(gl: WebGL2RenderingContext): Promise<Scene> {
   const { createBlackHoleRenderer } = await import("#/components/home/blackHoleRenderer");
   const renderer = createBlackHoleRenderer(gl);
   return {
-    resize(w, h, pixelRatio) {
-      // The hole's shadow takes a fifth of the frame's height, as on the landing page.
-      renderer.trace(w, h, { centerX: 0, centerY: 0, shadowRadius: 1 / 4.9 }, pixelRatio);
+    resize(w, h, pixelRatio, area) {
+      // The hole's shadow takes a fifth of the area's height, as on the landing page.
+      renderer.trace(
+        w,
+        h,
+        {
+          centerX: (area.x + area.width / 2 - w / 2) / h,
+          centerY: (h / 2 - area.y - area.height / 2) / h,
+          shadowRadius: area.height / h / 4.9,
+        },
+        pixelRatio,
+      );
     },
     draw(time) {
       renderer.draw(time);
@@ -267,16 +304,24 @@ function cross(a: number[], b: number[]): Vec3 {
   return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }
 
+/** A running portrait: stop it, or move it into the space the panels over it leave. */
+export interface PortraitRun {
+  stop: () => void;
+  /** CSS pixels taken off each edge of the canvas by panels: the picture centers in the rest. */
+  setInsets: (insets: Insets) => void;
+}
+
 /**
  * Starts drawing `portrait` into `canvas`, sized to the canvas and paused while it's off
- * screen. Returns a function that stops it, or null when the device can't draw it
- * (no WebGL2, or only a software renderer), in which case the canvas stays blank.
+ * screen. Returns its controls, or null when the device can't draw it (no WebGL2, or only
+ * a software renderer), in which case the canvas stays blank.
  */
 export async function startPortrait(
   canvas: HTMLCanvasElement,
   portrait: Portrait,
   seed: number,
-): Promise<(() => void) | null> {
+  initialInsets: Insets,
+): Promise<PortraitRun | null> {
   const gl = canvas.getContext("webgl2", {
     alpha: false,
     antialias: false,
@@ -301,9 +346,23 @@ export async function startPortrait(
   // The black hole is soft glow and renders at 70% of the screen's resolution, as on the
   // landing page; star surfaces keep more detail.
   const [maxRatio, fraction] = portrait.kind === "black_hole" ? [3, 0.7] : [1.25, 1];
+  let insets = initialInsets;
   const measure = () => {
-    const pixelRatio = fitCanvas(canvas, maxRatio, fraction);
-    scene.resize(canvas.width, canvas.height, pixelRatio);
+    // Filling a large viewport, a full-resolution frame is millions of pixels for a shader
+    // that runs on each: past MAX_PIXELS, render fewer and let the browser scale them up.
+    const box = canvas.getBoundingClientRect();
+    const scale = Math.min(window.devicePixelRatio || 1, maxRatio) * fraction;
+    const pixels = box.width * box.height * scale ** 2;
+    const cap = pixels > MAX_PIXELS ? Math.sqrt(MAX_PIXELS / pixels) : 1;
+    const pixelRatio = fitCanvas(canvas, maxRatio, fraction * cap);
+    const k = canvas.width / Math.max(1, box.width);
+    const area = {
+      x: insets.left * k,
+      y: insets.top * k,
+      width: Math.max(1, canvas.width - (insets.left + insets.right) * k),
+      height: Math.max(1, canvas.height - (insets.top + insets.bottom) * k),
+    };
+    scene.resize(canvas.width, canvas.height, pixelRatio, area);
   };
   measure();
   const loop = startRenderLoop(canvas, (time) => scene.draw(time), {
@@ -317,8 +376,15 @@ export async function startPortrait(
     loop.redraw();
   });
   resize.observe(canvas);
-  return () => {
-    loop.stop();
-    resize.disconnect();
+  return {
+    stop: () => {
+      loop.stop();
+      resize.disconnect();
+    },
+    setInsets: (next) => {
+      insets = next;
+      measure();
+      loop.redraw();
+    },
   };
 }

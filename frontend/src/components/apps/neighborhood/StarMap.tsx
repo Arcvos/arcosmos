@@ -1,0 +1,323 @@
+import { useEffect, useRef, useState } from "react";
+import { MinusIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
+import { useViewport, ViewportControls } from "#/components/apps/viewport/Viewport";
+import { Button } from "#/components/ui/button";
+import { fitCanvas } from "#/lib/canvas";
+import {
+  MAX_PITCH,
+  drawMap,
+  initialCamera,
+  pick,
+  zoomLimits,
+  type Camera,
+  type Scene,
+  type View,
+} from "./map";
+
+/** Radians per second the map turns until it's touched. */
+const AUTO_TURN = 0.05;
+/** Radians per CSS pixel dragged. */
+const DRAG_TURN = 0.0075;
+/** Pointer travel, in CSS pixels, below which a press is a click rather than a drag. */
+const CLICK_SLOP = 5;
+
+/**
+ * The 3D map, filling its Viewport and centered in it, the panels floating over it: drag
+ * to turn it, pinch or Ctrl+scroll (or the buttons) to zoom, click a star to pick it. It
+ * turns slowly on its own until touched, unless the reader prefers reduced motion. A new
+ * `resetKey` (a new center or radius) starts the camera over.
+ */
+export function StarMap({
+  scene,
+  resetKey,
+  onPick,
+  label,
+}: {
+  scene: Scene;
+  resetKey: string;
+  /** A star's key, or null for empty space. */
+  onPick: (key: string | null) => void;
+  /** What the map shows, for screen readers. */
+  label: string;
+}) {
+  const viewport = useViewport();
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const view = useRef<View>({ width: 0, height: 0 });
+  const camera = useRef<Camera>(initialCamera(scene.radiusPc));
+  const sceneRef = useRef(scene);
+  const hovered = useRef<string | null>(null);
+  const redraw = useRef<() => void>(() => {});
+  const stopTurning = useRef<() => void>(() => {});
+  const fullscreenRef = useRef(viewport.fullscreen);
+  fullscreenRef.current = viewport.fullscreen;
+  const [hint, setHint] = useState(false);
+
+  sceneRef.current = scene;
+  // A new pick, measurement or set of stars: draw it.
+  useEffect(() => redraw.current(), [scene]);
+
+  // Filling the screen: focus the map, so its keys work at once.
+  useEffect(() => {
+    if (viewport.fullscreen) canvasRef.current?.focus({ preventScroll: true });
+  }, [viewport.fullscreen]);
+
+  // A new center or radius: frame the new sphere from the starting angle.
+  const lastReset = useRef(resetKey);
+  useEffect(() => {
+    if (lastReset.current === resetKey) return;
+    lastReset.current = resetKey;
+    hovered.current = null;
+    camera.current = initialCamera(sceneRef.current.radiusPc);
+    redraw.current();
+  }, [resetKey]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+
+    let raf = 0;
+    let visible = true;
+    let last = 0;
+    let turning = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const draw = () => {
+      drawMap(ctx, view.current, camera.current, {
+        ...sceneRef.current,
+        hovered: hovered.current,
+      });
+    };
+    const frame = (now: number) => {
+      raf = 0;
+      if (turning && visible) {
+        const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
+        camera.current.yaw += dt * AUTO_TURN;
+        last = now;
+        raf = requestAnimationFrame(frame);
+      }
+      draw();
+    };
+    const request = () => {
+      if (!raf) raf = requestAnimationFrame(frame);
+    };
+    redraw.current = request;
+    stopTurning.current = () => {
+      turning = false;
+    };
+
+    const measure = () => {
+      const scale = fitCanvas(canvas, 2);
+      const box = canvas.getBoundingClientRect();
+      view.current = { width: box.width, height: box.height };
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      request();
+    };
+    measure();
+    const resize = new ResizeObserver(measure);
+    resize.observe(canvas);
+    const seen = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      last = 0;
+      if (visible) request();
+    });
+    seen.observe(canvas);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      resize.disconnect();
+      seen.disconnect();
+      redraw.current = () => {};
+    };
+  }, []);
+
+  // --- Input ----------------------------------------------------------------------------
+
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const gesture = useRef({ travel: 0, pinch: 0, pinchDistance: 0 });
+
+  function local(event: React.PointerEvent) {
+    const box = canvasRef.current!.getBoundingClientRect();
+    return { x: event.clientX - box.left, y: event.clientY - box.top };
+  }
+
+  function zoom(factor: number) {
+    const { min, max } = zoomLimits(sceneRef.current.radiusPc);
+    camera.current.distance = Math.min(max, Math.max(min, camera.current.distance * factor));
+    stopTurning.current();
+    redraw.current();
+  }
+
+  function turn(dx: number, dy: number) {
+    const c = camera.current;
+    c.yaw -= dx * DRAG_TURN;
+    c.pitch = Math.min(MAX_PITCH, Math.max(-MAX_PITCH, c.pitch + dy * DRAG_TURN));
+    redraw.current();
+  }
+
+  function onPointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    stopTurning.current();
+    if (pointers.current.size === 1) gesture.current.travel = 0;
+    if (pointers.current.size === 2) {
+      const [a, b] = [...pointers.current.values()];
+      gesture.current.pinchDistance = Math.hypot(a.x - b.x, a.y - b.y);
+      gesture.current.pinch = camera.current.distance;
+      gesture.current.travel = Infinity; // a pinch never ends in a click
+    }
+  }
+
+  function onPointerMove(event: React.PointerEvent<HTMLCanvasElement>) {
+    const previous = pointers.current.get(event.pointerId);
+    if (!previous) {
+      // Hovering with a mouse: ring the star under it.
+      if (event.pointerType !== "mouse") return;
+      const { x, y } = local(event);
+      const key = pick(camera.current, view.current, sceneRef.current.stars, x, y);
+      if (key !== hovered.current) {
+        hovered.current = key;
+        event.currentTarget.style.cursor = key ? "pointer" : "grab";
+        redraw.current();
+      }
+      return;
+    }
+    const dx = event.clientX - previous.x;
+    const dy = event.clientY - previous.y;
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.current.size === 2) {
+      const [a, b] = [...pointers.current.values()];
+      const distance = Math.hypot(a.x - b.x, a.y - b.y);
+      if (distance > 0 && gesture.current.pinchDistance > 0) {
+        const { min, max } = zoomLimits(sceneRef.current.radiusPc);
+        const target = (gesture.current.pinch * gesture.current.pinchDistance) / distance;
+        camera.current.distance = Math.min(max, Math.max(min, target));
+        redraw.current();
+      }
+      return;
+    }
+    gesture.current.travel += Math.hypot(dx, dy);
+    if (gesture.current.travel > CLICK_SLOP) turn(dx, dy);
+  }
+
+  function onPointerUp(event: React.PointerEvent<HTMLCanvasElement>) {
+    const was = pointers.current.size;
+    pointers.current.delete(event.pointerId);
+    if (was === 1 && gesture.current.travel <= CLICK_SLOP) {
+      const { x, y } = local(event);
+      onPick(pick(camera.current, view.current, sceneRef.current.stars, x, y));
+    }
+  }
+
+  function onPointerCancel(event: React.PointerEvent<HTMLCanvasElement>) {
+    pointers.current.delete(event.pointerId);
+  }
+
+  function onPointerLeave() {
+    if (hovered.current) {
+      hovered.current = null;
+      redraw.current();
+    }
+  }
+
+  // Scrolling the page over the map shouldn't zoom it: Ctrl (or ⌘) + scroll does. Filling
+  // the screen, there's no page to scroll, so scrolling zooms.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    let timer = 0;
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey && !fullscreenRef.current) {
+        setHint(true);
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => setHint(false), 1400);
+        return;
+      }
+      event.preventDefault();
+      zoom(Math.exp(event.deltaY * 0.002));
+    };
+    canvas.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      canvas.removeEventListener("wheel", onWheel);
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  function onKeyDown(event: React.KeyboardEvent<HTMLCanvasElement>) {
+    const step = 18;
+    switch (event.key) {
+      case "ArrowLeft":
+        turn(-step, 0);
+        break;
+      case "ArrowRight":
+        turn(step, 0);
+        break;
+      case "ArrowUp":
+        turn(0, -step);
+        break;
+      case "ArrowDown":
+        turn(0, step);
+        break;
+      case "+":
+      case "=":
+        zoom(1 / 1.15);
+        break;
+      case "-":
+      case "_":
+        zoom(1.15);
+        break;
+      case "Escape":
+        // Browsers usually leave native fullscreen on Escape before the page sees it; if
+        // one passes it on, leave it here. Only outside fullscreen does Escape clear a pick.
+        if (!viewport.exitFullscreen()) onPick(null);
+        break;
+      default:
+        return;
+    }
+    stopTurning.current();
+    event.preventDefault();
+  }
+
+  function reset() {
+    camera.current = initialCamera(sceneRef.current.radiusPc);
+    stopTurning.current();
+    redraw.current();
+  }
+
+  return (
+    <>
+      <canvas
+        ref={canvasRef}
+        role="img"
+        aria-label={label}
+        tabIndex={0}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
+        onPointerLeave={onPointerLeave}
+        onKeyDown={onKeyDown}
+        className="absolute inset-0 block size-full cursor-grab touch-none outline-none focus-visible:ring-2 focus-visible:ring-nebula/60 focus-visible:ring-inset active:cursor-grabbing"
+      />
+      <ViewportControls>
+        <Button variant="outline" size="icon-sm" aria-label="Zoom in" onClick={() => zoom(1 / 1.3)}>
+          <PlusIcon />
+        </Button>
+        <Button variant="outline" size="icon-sm" aria-label="Zoom out" onClick={() => zoom(1.3)}>
+          <MinusIcon />
+        </Button>
+        <Button variant="outline" size="icon-sm" aria-label="Reset the view" onClick={reset}>
+          <RotateCcwIcon />
+        </Button>
+      </ViewportControls>
+      <p className="pointer-events-none absolute right-4 bottom-3 hidden text-right text-[11px] text-muted-foreground/80 sm:block">
+        Drag to turn · {viewport.fullscreen ? "Scroll" : "Ctrl + scroll"} to zoom · Click a star ·
+        Arrow keys work too
+      </p>
+      {hint && (
+        <p className="pointer-events-none absolute inset-x-0 top-1/2 mx-auto w-fit -translate-y-1/2 rounded-md bg-background/80 px-3 py-1.5 text-sm text-foreground/90 backdrop-blur-sm">
+          Hold Ctrl (or ⌘) and scroll to zoom
+        </p>
+      )}
+    </>
+  );
+}

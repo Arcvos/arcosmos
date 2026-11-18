@@ -1,9 +1,12 @@
 import { useMemo } from "react";
 import type { CatalogInfo } from "api/rpc";
-import { ApiCallsSheet, pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
+import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
 import { CopyButton } from "#/components/apps/CopyButton";
-import { ObjectPortrait } from "#/components/apps/portrait/ObjectPortrait";
+import { PortraitCanvas, PortraitCaption } from "#/components/apps/portrait/ObjectPortrait";
 import { portraitOf } from "#/components/apps/portrait/portrait";
+import type { Example } from "#/components/apps/SearchForm";
+import { AppPage, PageBody, PanelPage, Viewport } from "#/components/apps/viewport/Viewport";
+import { ViewportPanel, type PanelHeader } from "#/components/apps/viewport/ViewportPanel";
 import { Card } from "#/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { HIERARCHY_PAGE } from "#/server/objects";
@@ -23,17 +26,29 @@ import {
 } from "#/components/apps/parts";
 import type { ObjectBody, ObjectData, Related } from "./types";
 
-/** A resolved object: how the query was resolved, an overview, and a tab per facet. */
+/**
+ * A resolved object. With a portrait (stars, brown dwarfs, neutron stars, black holes) it
+ * fills a Viewport, the panel over it; without one the panel heads the page. Below come how
+ * the query was resolved, an overview, and a tab per facet.
+ */
 export function ObjectView({
+  q,
   query,
   origin,
   body,
   related,
+  pending,
+  examples,
 }: {
+  /** The query in the URL; none for the default object. */
+  q: string | undefined;
+  /** The query sent, for the API calls. */
   query: string;
   origin: string;
   body: ObjectBody;
   related: Related;
+  pending: boolean;
+  examples?: Example[];
 }) {
   const object = body.data;
   const catalogs = body.metadata.catalogs;
@@ -73,37 +88,54 @@ export function ObjectView({
     },
   ];
 
-  return (
-    <div className="flex flex-col gap-6">
+  const header: PanelHeader = {
+    eyebrow: "Object lookup",
+    title: object.canonical_name,
+    badge: <TypeBadge type={object.object_type} />,
+    note: object.object_type_source
+      ? `Type from ${catalogShortName(object.object_type_source.catalog, catalogs)}`
+      : undefined,
+    summary: (
+      <>
+        {object.position && (
+          <span className="font-mono text-[11px] whitespace-nowrap">
+            {formatRa(object.position.ra)} {formatDec(object.position.dec)}
+          </span>
+        )}
+        {object.position && " · "}
+        {count(object.sources.length, "catalog")} · {count(object.identifiers.length, "identifier")}{" "}
+        · {count(object.measurements.length, "measurement")}
+        {planets > 0 && <> · {count(planets, "planet")}</>}
+      </>
+    ),
+    origin,
+    calls,
+  };
+  const panel = (inline: boolean) => (
+    <ViewportPanel
+      to="/apps/lookup"
+      q={q}
+      pending={pending}
+      placeholder="A name, designation or Gaia source id"
+      searchLabel="Object name or identifier"
+      submitLabel="Look up"
+      header={header}
+      examples={examples}
+      inline={inline}
+    />
+  );
+
+  const details = (
+    <>
       <ResolutionNote resolution={body.metadata.resolution} catalogs={catalogs} />
 
-      <Card className="gap-6 px-5 py-5 sm:px-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex min-w-0 flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <TypeBadge type={object.object_type} />
-              {object.object_type_source && (
-                <span className="text-xs text-muted-foreground">
-                  type from {catalogShortName(object.object_type_source.catalog, catalogs)}
-                </span>
-              )}
-            </div>
-            <h2 className="font-display text-[clamp(1.75rem,4vw,2.75rem)] leading-none font-black font-stretch-125% wrap-break-word">
-              {object.canonical_name}
-            </h2>
-            <p className="flex items-center gap-1 font-mono text-xs text-muted-foreground">
-              <span className="truncate">{object.id}</span>
-              <CopyButton text={object.id} label="Copy object id" />
-            </p>
-          </div>
-          <div className="shrink-0">
-            <ApiCallsSheet origin={origin} calls={calls} />
-          </div>
-        </div>
-
-        {portrait && <ObjectPortrait key={object.id} portrait={portrait} objectId={object.id} />}
-
-        <div className="grid gap-6 border-t border-border/70 pt-5 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+      <Card className="gap-5 px-5 py-5 sm:px-6">
+        <p className="flex items-center gap-1 font-mono text-xs text-muted-foreground">
+          <span className="text-muted-foreground/80">Object id</span>
+          <span className="truncate text-foreground/85">{object.id}</span>
+          <CopyButton text={object.id} label="Copy object id" />
+        </p>
+        <div className="grid gap-6 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <PositionBlock object={object} catalogs={catalogs} />
           <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4 md:grid-cols-2">
             <Stat label="Catalogs" value={object.sources.length} />
@@ -149,8 +181,37 @@ export function ObjectView({
           <SourcesPanel sources={object.sources} catalogs={catalogs} />
         </TabsContent>
       </Tabs>
-    </div>
+    </>
   );
+
+  if (!portrait) {
+    return (
+      <PanelPage pending={pending} panel={panel(true)}>
+        {details}
+      </PanelPage>
+    );
+  }
+  return (
+    <AppPage>
+      <Viewport
+        pending={pending}
+        panel={panel(false)}
+        bottom={() => (
+          <div className="pointer-events-auto w-[min(26rem,100%)] rounded-xl border border-border/60 bg-background/80 px-3.5 py-3 shadow-lg backdrop-blur-md">
+            <PortraitCaption portrait={portrait} />
+          </div>
+        )}
+      >
+        <PortraitCanvas key={object.id} portrait={portrait} objectId={object.id} />
+      </Viewport>
+      <PageBody>{details}</PageBody>
+    </AppPage>
+  );
+}
+
+/** "1 catalog", "4 catalogs". */
+function count(n: number, noun: string) {
+  return `${n.toLocaleString("en-US")} ${noun}${n === 1 ? "" : "s"}`;
 }
 
 function Tab({ value, label, count }: { value: string; label: string; count: number }) {

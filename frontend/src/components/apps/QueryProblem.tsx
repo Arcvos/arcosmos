@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { CircleAlertIcon, OrbitIcon, SearchXIcon, SplitIcon } from "lucide-react";
+import { CircleAlertIcon, OrbitIcon, SearchXIcon, SplitIcon, TelescopeIcon } from "lucide-react";
 import type { Candidate } from "api/rpc";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { Card } from "#/components/ui/card";
@@ -9,10 +9,11 @@ import { formatConfidence, nameMatchLabel } from "./format";
 import { ObjectLink, TypeBadge } from "./parts";
 import { Examples, type AppRoute, type Example } from "./SearchForm";
 
-/** The errors an app's first call can return: any object route's, and /system's own. */
+/** The errors an app's first call can return: any object route's, and /system's and /nearby's own. */
 export type QueryError =
   | ObjectError["error"]
-  | { code: "not_a_system"; message: string; details?: undefined };
+  | { code: "not_a_system"; message: string; details?: undefined }
+  | { code: "outside_coverage"; message: string; details?: undefined };
 
 /**
  * A query that didn't resolve to something the app can show: several candidates, none,
@@ -71,6 +72,32 @@ export function QueryProblem({
           </Alert>
           <div className="flex flex-col items-center gap-3">
             <p className="text-sm text-muted-foreground">Or try one of these systems:</p>
+            <Examples to={to} examples={examples} />
+          </div>
+        </>
+      ) : error.code === "outside_coverage" ? (
+        <>
+          <Alert>
+            <TelescopeIcon />
+            <AlertTitle>“{query}” is beyond the nearby-stars catalog</AlertTitle>
+            <AlertDescription>
+              <p>{error.message}</p>
+              <p>
+                The map draws stars from CNS5 and the Gaia Catalogue of Nearby Stars, which reach
+                about 100 pc (326 light-years) from the Sun. A planet is drawn around the star it
+                orbits.
+              </p>
+              <Link
+                to="/apps/lookup"
+                search={{ q: query }}
+                className="font-medium text-nebula-soft underline-offset-3 hover:underline"
+              >
+                Open it in the object lookup
+              </Link>
+            </AlertDescription>
+          </Alert>
+          <div className="flex flex-col items-center gap-3">
+            <p className="text-sm text-muted-foreground">Or try one of these:</p>
             <Examples to={to} examples={examples} />
           </div>
         </>

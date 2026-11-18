@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "cn";
 import { Hint } from "#/components/apps/parts";
+import type { Insets } from "#/components/apps/viewport/insets";
+import { useViewport } from "#/components/apps/viewport/Viewport";
 import type { Portrait } from "./portrait";
+import type { PortraitRun } from "./renderer";
 import { displayColor } from "./spectral";
 
 /** How each kind of portrait is drawn, and what in it is made up. */
@@ -21,8 +24,11 @@ function seedOf(id: string) {
   return (h >>> 0) / 4294967296;
 }
 
-/** The glow shown before the canvas draws, and kept when the device can't run WebGL. */
-function fallback(portrait: Portrait): React.CSSProperties {
+/**
+ * The glow shown before the canvas draws, and kept when the device can't run WebGL,
+ * centered where the picture will be: in the space the panels leave.
+ */
+function fallback(portrait: Portrait, insets: Insets): React.CSSProperties {
   if (portrait.kind === "black_hole") {
     return {
       backgroundImage: "url(/black-hole-still.webp)",
@@ -34,74 +40,90 @@ function fallback(portrait: Portrait): React.CSSProperties {
     portrait.kind === "stars"
       ? displayColor(portrait.stars[0].color).map((c) => Math.round(255 * c ** (1 / 2.2)))
       : [184, 214, 255];
-  const core = portrait.kind === "stars" ? "18%" : "3%";
+  // The star's radius is a share of the frame's height (renderer.ts), so the glow is too.
+  const core = portrait.kind === "stars" ? "18vmin" : "2vmin";
+  const { top, right, bottom, left } = insets;
+  const at = `calc(${left}px + (100% - ${left + right}px) / 2) calc(${top}px + (100% - ${top + bottom}px) / 2)`;
   return {
-    backgroundImage: `radial-gradient(circle at 50% 50%, rgb(${r} ${g} ${b}) 0 ${core}, rgb(${r} ${g} ${b} / 0.25) calc(${core} + 4%), transparent 45%)`,
+    backgroundImage: `radial-gradient(circle at ${at}, rgb(${r} ${g} ${b}) 0 ${core}, rgb(${r} ${g} ${b} / 0.25) calc(${core} + 4vmin), transparent 45vmin)`,
   };
 }
 
 /**
  * An animated illustration of an object, drawn from its published spectral type and
- * SIMBAD types, with a caption that says what it was drawn from. Key it by object id: a
- * new object needs a new canvas.
+ * SIMBAD types. It fills its Viewport, centered in the space the panels leave.
+ * PortraitCaption says what it was drawn from. Key it by object id: a new object needs a
+ * new canvas.
  */
-export function ObjectPortrait({ portrait, objectId }: { portrait: Portrait; objectId: string }) {
+export function PortraitCanvas({ portrait, objectId }: { portrait: Portrait; objectId: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const run = useRef<PortraitRun | null>(null);
   const [live, setLive] = useState(false);
+  const { insets } = useViewport();
+  const insetsRef = useRef(insets);
+  insetsRef.current = insets;
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    let stop: (() => void) | null = null;
     let cancelled = false;
     void import("./renderer").then(async ({ startPortrait }) => {
       if (cancelled) return;
-      stop = await startPortrait(canvas, portrait, seedOf(objectId));
-      if (cancelled) stop?.();
-      else if (stop) setLive(true);
+      const started = await startPortrait(canvas, portrait, seedOf(objectId), insetsRef.current);
+      if (cancelled) started?.stop();
+      else if (started) {
+        run.current = started;
+        setLive(true);
+      }
     });
     return () => {
       cancelled = true;
-      stop?.();
+      run.current?.stop();
+      run.current = null;
     };
   }, [portrait, objectId]);
 
+  // The panels moved: center the picture in the space they now leave.
+  useEffect(() => run.current?.setInsets(insets), [insets]);
+
   return (
-    <figure className="flex flex-col gap-2.5">
-      <div
-        className="relative h-[clamp(190px,26vw,300px)] overflow-hidden rounded-xl border border-border/70 bg-[#030309]"
-        style={fallback(portrait)}
-      >
-        <canvas
-          ref={canvasRef}
-          aria-hidden="true"
-          className={cn(
-            "absolute inset-0 block h-full w-full transition-opacity duration-700",
-            live ? "opacity-100" : "opacity-0",
-          )}
-        />
-      </div>
-      <figcaption className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        <span className="text-sm text-foreground/90">{portrait.title}</span>
-        <span className="flex items-center gap-1">
-          Illustration, not to scale
-          <Hint label="How this illustration is drawn">{ABOUT[portrait.kind]}</Hint>
+    <div className="absolute inset-0" style={fallback(portrait, insets)}>
+      <canvas
+        ref={canvasRef}
+        role="img"
+        aria-label={`${portrait.title}: an illustration, not to scale`}
+        className={cn(
+          "absolute inset-0 block h-full w-full transition-opacity duration-700",
+          live ? "opacity-100" : "opacity-0",
+        )}
+      />
+    </div>
+  );
+}
+
+/** What a portrait shows and what it was drawn from, for under or over it. */
+export function PortraitCaption({ portrait }: { portrait: Portrait }) {
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-muted-foreground">
+      <span className="text-sm text-foreground/90">{portrait.title}</span>
+      <span className="flex items-center gap-1">
+        Illustration, not to scale
+        <Hint label="How this illustration is drawn">{ABOUT[portrait.kind]}</Hint>
+      </span>
+      {portrait.basis.length > 0 && (
+        <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          <span>Drawn from</span>
+          {portrait.basis.map((b, i) => (
+            <span key={b.label + b.value} className="whitespace-nowrap">
+              {b.label} <span className="font-mono text-foreground/85">{b.value}</span> ({b.catalog}
+              ){i < portrait.basis.length - 1 && ","}
+            </span>
+          ))}
         </span>
-        {portrait.basis.length > 0 && (
-          <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <span>Drawn from</span>
-            {portrait.basis.map((b, i) => (
-              <span key={b.label + b.value} className="whitespace-nowrap">
-                {b.label} <span className="font-mono text-foreground/85">{b.value}</span> (
-                {b.catalog}){i < portrait.basis.length - 1 && ","}
-              </span>
-            ))}
-          </span>
-        )}
-        {portrait.basis.length === 0 && (
-          <span>No spectral type or temperature is published, so it's drawn white.</span>
-        )}
-      </figcaption>
-    </figure>
+      )}
+      {portrait.basis.length === 0 && (
+        <span>No spectral type or temperature is published, so it's drawn white.</span>
+      )}
+    </div>
   );
 }

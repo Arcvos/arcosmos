@@ -4,7 +4,6 @@ import { cn } from "cn";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
-import { Examples, SearchForm, type AppRoute, type Example } from "./SearchForm";
 
 /**
  * A demo app's page: its title, its input, then its results. Until there are results, the
@@ -59,55 +58,6 @@ export function AppShell({
         </div>
       </section>
     </main>
-  );
-}
-
-/**
- * A demo app that takes one query: its title and search box, then its results. With no
- * query, the example queries show under the box.
- */
-export function AppLayout({
-  to,
-  title,
-  intro,
-  query,
-  pending,
-  placeholder,
-  submitLabel,
-  examples,
-  children,
-}: {
-  to: AppRoute;
-  title: string;
-  intro: React.ReactNode;
-  query: string | undefined;
-  pending: boolean;
-  placeholder: string;
-  submitLabel: string;
-  examples: Example[];
-  children: React.ReactNode;
-}) {
-  return (
-    <AppShell
-      title={title}
-      intro={intro}
-      compact={Boolean(query)}
-      pending={pending}
-      input={
-        <>
-          <SearchForm
-            to={to}
-            query={query}
-            pending={pending}
-            placeholder={placeholder}
-            submitLabel={submitLabel}
-          />
-          {!query && <Examples to={to} examples={examples} />}
-        </>
-      }
-    >
-      {children}
-    </AppShell>
   );
 }
 

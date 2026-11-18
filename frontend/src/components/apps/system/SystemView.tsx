@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import type { CatalogInfo, Measurement } from "api/rpc";
-import { ArrowRightIcon } from "lucide-react";
-import { ApiCallsSheet, pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
+import { ArrowDownIcon, ArrowRightIcon } from "lucide-react";
+import { cn } from "cn";
+import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
 import { catalogShortName, formatMeasurement, formatUncertainty } from "#/components/apps/format";
 import {
   Hint,
@@ -11,20 +12,26 @@ import {
   PanelNote,
   ReferenceLink,
   ResolutionNote,
-  Stat,
   TypeBadge,
 } from "#/components/apps/parts";
+import type { Example } from "#/components/apps/SearchForm";
+import { AppPage, PageBody, PanelPage, Stage, Viewport } from "#/components/apps/viewport/Viewport";
+import {
+  ViewportPanel,
+  type Notice,
+  type PanelHeader,
+} from "#/components/apps/viewport/ViewportPanel";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
-import { OrbitDiagram, type DiagramPlanet } from "./OrbitDiagram";
+import { OrbitControls, OrbitDiagram, canPlay, scaleFor, type DiagramPlanet } from "./OrbitDiagram";
 import { PlanetTable } from "./PlanetTable";
 import { SolutionsPanel, type Body } from "./SolutionsPanel";
-import { isCalculated, shortName, valueOf } from "./orbits";
+import { isCalculated, shortName, valueOf, type OrbitScale } from "./orbits";
 import type { ObjectSummary, Planet, SolutionsEntry, SystemBody, SystemStar } from "./types";
 
 const ARCHIVE = "nasa-exoplanet-archive";
 
-/** A star, or a system as a whole, that planets orbit: one orbit card each. */
+/** A star, or a system as a whole, that planets orbit: one orbit diagram each. */
 interface Host {
   object: ObjectSummary;
   measurements: Measurement[];
@@ -54,15 +61,25 @@ function hostsOf(body: SystemBody): Host[] {
   ];
 }
 
-/** A resolved system: an overview, an orbit card per host, its stars, and every published set. */
+/**
+ * A resolved system. With planets to draw, the orbit diagram fills a Viewport, the panel
+ * over it; without, the panel heads the page. Below come the host's facts and planets, the
+ * system's stars, and every published parameter set.
+ */
 export function SystemView({
+  q,
   query,
   origin,
   body,
   solutions,
   compare,
   onCompare,
+  pending,
+  examples,
 }: {
+  /** The query in the URL; none for the default system. */
+  q: string | undefined;
+  /** The query sent, for the API calls. */
   query: string;
   origin: string;
   body: SystemBody;
@@ -70,6 +87,8 @@ export function SystemView({
   /** The canonical name of the planet or star whose sets are compared, from the URL. */
   compare: string | undefined;
   onCompare: (name: string) => void;
+  pending: boolean;
+  examples?: Example[];
 }) {
   const { system, stars } = body.data;
   const { target, found_by: foundBy, catalogs } = body.metadata;
@@ -101,10 +120,36 @@ export function SystemView({
     bodies.find((b) => b.kind === "planet" && b.object.id === target.id) ??
     bodies[0];
 
-  function compareAndScroll(id: string) {
+  // The host drawn: the one the selected planet orbits, unless another was picked.
+  const [hostId, setHostId] = useState<string | null>(null);
+  const selectedHost = hosts.find((h) => h.planets.some((p) => p.id === selected?.object.id));
+  const host = hosts.find((h) => h.object.id === hostId) ?? selectedHost ?? hosts[0];
+  const drawn = host ? host.planets.flatMap((p) => toDiagram(p) ?? []) : [];
+  const undrawn = host ? host.planets.filter((p) => !drawn.some((d) => d.id === p.id)) : [];
+
+  const [scaleChoice, setScaleChoice] = useState<OrbitScale | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  // A new system or host starts at the scale its orbits read best on, not playing.
+  const shownKey = `${body.data.system?.object.id ?? target.id}:${host?.object.id}`;
+  const [shown, setShown] = useState(shownKey);
+  if (shown !== shownKey) {
+    setShown(shownKey);
+    setScaleChoice(null);
+    setPlaying(false);
+  }
+  const scale = scaleChoice ?? scaleFor(drawn);
+
+  function selectBody(id: string) {
     const b = bodies.find((x) => x.object.id === id);
     if (!b) return;
+    // Drawn from now on: the host of the planet picked.
+    setHostId(null);
     onCompare(b.object.canonical_name);
+  }
+
+  function compareAndScroll(id: string) {
+    selectBody(id);
     document.getElementById("solutions")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
@@ -117,42 +162,106 @@ export function SystemView({
     })),
   ];
 
-  return (
-    <div className="flex flex-col gap-6">
-      <ResolutionNote resolution={body.metadata.resolution} catalogs={catalogs} to="/apps/system" />
-
-      <Card className="gap-5 px-5 py-5 sm:px-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex min-w-0 flex-col gap-2">
-            <TypeBadge type={name.object_type} className="self-start" />
-            <h2 className="font-display text-[clamp(1.75rem,4vw,2.75rem)] leading-none font-black font-stretch-125% wrap-break-word">
-              {name.canonical_name}
-            </h2>
-            <FoundBy foundBy={foundBy} target={target} system={system?.object ?? null} />
-          </div>
-          <div className="flex shrink-0 flex-wrap gap-2">
-            <ApiCallsSheet origin={origin} calls={calls} />
-            <Button asChild variant="ghost" size="sm" className="text-nebula-soft">
-              <Link to="/apps/lookup" search={{ q: name.id }}>
-                Object lookup
-                <ArrowRightIcon data-icon="inline-end" />
-              </Link>
-            </Button>
-          </div>
-        </div>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-border/70 pt-5 sm:grid-cols-4">
-          <Stat label={stars.length === 1 ? "Star" : "Stars"} value={stars.length} />
-          <Stat label={planets.length === 1 ? "Planet" : "Planets"} value={planets.length} />
-          <Stat label="Published parameter sets" value={totalSets} />
-          <Stat label="Catalogs" value={catalogs.length} />
-        </dl>
-        {body.metadata.stars_truncated && (
-          <p className="text-xs text-muted-foreground">
-            SIMBAD lists more stars under {name.canonical_name}; only the first {stars.length} are
-            shown.
-          </p>
+  const hostFacts = host ? factsOf(host) : [];
+  const type = host && hostValue(host.measurements, "spectral_type");
+  const distance = host && hostValue(host.measurements, "distance");
+  const header: PanelHeader = {
+    eyebrow: "System viewer",
+    title: name.canonical_name,
+    badge: <TypeBadge type={name.object_type} />,
+    note: <FoundBy foundBy={foundBy} target={target} system={system?.object ?? null} />,
+    summary: (
+      <>
+        {count(planets.length, "planet")} · {count(stars.length, "star")} ·{" "}
+        {count(totalSets, "parameter set")}
+        {type && (
+          <>
+            {" "}
+            · <span className="font-mono text-[11px]">{String(type.value)}</span>
+          </>
         )}
-      </Card>
+        {distance && (
+          <>
+            {" "}
+            · <span className="font-mono text-[11px]">{formatMeasurement(distance)}</span>
+          </>
+        )}
+      </>
+    ),
+    origin,
+    calls,
+  };
+  const notices: Notice[] = [
+    ...(undrawn.length > 0
+      ? [
+          {
+            tone: "info" as const,
+            text: `Not drawn, as no semi-major axis is published: ${undrawn.map((p) => p.canonical_name).join(", ")}.`,
+          },
+        ]
+      : []),
+    ...(body.metadata.stars_truncated
+      ? [
+          {
+            tone: "info" as const,
+            text: `SIMBAD lists more stars under ${name.canonical_name}; only the first ${stars.length} are shown.`,
+          },
+        ]
+      : []),
+  ];
+
+  const panel = (inline: boolean) => (
+    <ViewportPanel
+      to="/apps/system"
+      q={q}
+      pending={pending}
+      placeholder="A star or planet, such as TRAPPIST-1"
+      searchLabel="Star or planet whose system to show"
+      submitLabel="View system"
+      header={header}
+      notices={notices}
+      examples={examples}
+      inline={inline}
+    >
+      {host && drawn.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {hosts.length > 1 && (
+            <div
+              role="group"
+              aria-label="Whose orbits to draw"
+              className="inline-flex flex-wrap rounded-lg border border-border bg-background/40 p-0.5"
+            >
+              {hosts.map((h) => (
+                <Button
+                  key={h.object.id}
+                  variant={h === host ? "secondary" : "ghost"}
+                  size="xs"
+                  aria-pressed={h === host}
+                  onClick={() => setHostId(h.object.id)}
+                  className="px-2.5"
+                >
+                  {h.kind === "system"
+                    ? `${h.object.canonical_name} (system)`
+                    : h.object.canonical_name}
+                </Button>
+              ))}
+            </div>
+          )}
+          <OrbitControls
+            scale={scale}
+            onScale={setScaleChoice}
+            playing={playing}
+            onPlay={setPlaying}
+            playable={canPlay(drawn)}
+          />
+        </div>
+      )}
+    </ViewportPanel>
+  );
+
+  const details = (
+    <>
+      <ResolutionNote resolution={body.metadata.resolution} catalogs={catalogs} to="/apps/system" />
 
       {hosts.length === 0 ? (
         <Card className="px-5 py-5 sm:px-6">
@@ -163,22 +272,23 @@ export function SystemView({
           </PanelNote>
         </Card>
       ) : (
-        hosts.map((host) => (
+        hosts.map((h) => (
           <HostCard
-            key={host.object.id}
-            host={host}
+            key={h.object.id}
+            host={h}
             catalogs={catalogs}
+            facts={h === host ? hostFacts : factsOf(h)}
             setCounts={setCounts}
             selectedId={selected?.object.id ?? null}
-            onSelect={(id) => {
-              const b = bodies.find((x) => x.object.id === id);
-              if (b) onCompare(b.object.canonical_name);
-            }}
+            hoveredId={hoveredId}
+            onHover={setHoveredId}
             onCompare={compareAndScroll}
             hasStars={stars.length > 0}
           />
         ))
       )}
+
+      {hosts.length > 0 && <Legend />}
 
       {system && stars.length > 0 && (
         <StarsSection system={system.object} stars={stars} catalogs={catalogs} />
@@ -190,16 +300,57 @@ export function SystemView({
           <SolutionsPanel
             bodies={bodies}
             selectedId={selected.object.id}
-            onSelect={(id) => {
-              const b = bodies.find((x) => x.object.id === id);
-              if (b) onCompare(b.object.canonical_name);
-            }}
+            onSelect={selectBody}
             catalogs={catalogs}
           />
         </section>
       )}
-    </div>
+    </>
   );
+
+  if (!host || drawn.length === 0) {
+    return (
+      <PanelPage pending={pending} panel={panel(true)}>
+        {details}
+      </PanelPage>
+    );
+  }
+
+  const picked =
+    selected?.kind === "planet" ? planets.find((p) => p.id === selected.object.id) : null;
+  return (
+    <AppPage>
+      <Viewport
+        pending={pending}
+        panel={panel(false)}
+        bottom={(fullscreen) =>
+          picked ? (
+            <PlanetSummary planet={picked} catalogs={catalogs} fullscreen={fullscreen} />
+          ) : null
+        }
+      >
+        <Stage className="p-2 sm:p-6">
+          <OrbitDiagram
+            key={host.object.id}
+            hostName={host.object.canonical_name}
+            planets={drawn}
+            scale={scale}
+            playing={playing}
+            selectedId={selected?.object.id ?? null}
+            hoveredId={hoveredId}
+            onHover={setHoveredId}
+            onSelect={selectBody}
+          />
+        </Stage>
+      </Viewport>
+      <PageBody>{details}</PageBody>
+    </AppPage>
+  );
+}
+
+/** "1 planet", "7 planets". */
+function count(n: number, noun: string) {
+  return `${n.toLocaleString("en-US")} ${noun}${n === 1 ? "" : "s"}`;
 }
 
 /** How the system was reached from the query, when it isn't the object asked for. */
@@ -214,17 +365,17 @@ function FoundBy({
 }) {
   if (foundBy === "host_star") {
     return (
-      <p className="text-sm text-muted-foreground">
+      <>
         <ObjectLink object={target} /> is a planet, so this is the system of the star it orbits.
-      </p>
+      </>
     );
   }
   if (foundBy === "parent" && system) {
     return (
-      <p className="text-sm text-muted-foreground">
+      <>
         SIMBAD files <ObjectLink object={target} /> under {system.canonical_name}, so this is that
         system.
-      </p>
+      </>
     );
   }
   return null;
@@ -252,6 +403,18 @@ const FACT_LABELS: Record<(typeof HOST_FACTS)[number], string> = {
   distance: "Distance",
 };
 
+interface Fact {
+  quantity: (typeof HOST_FACTS)[number];
+  m: Measurement;
+}
+
+function factsOf(host: Host): Fact[] {
+  return HOST_FACTS.flatMap((q) => {
+    const m = hostValue(host.measurements, q);
+    return m ? [{ quantity: q, m }] : [];
+  });
+}
+
 function toDiagram(planet: Planet): DiagramPlanet | null {
   const a = valueOf(planet.measurements, "semi_major_axis");
   if (!a || a.value <= 0) return null;
@@ -271,56 +434,101 @@ function toDiagram(planet: Planet): DiagramPlanet | null {
   };
 }
 
-/** One host and its planets: facts about the host, the orbit diagram, and the planet table. */
+const PLANET_FACTS: [quantity: string, label: string][] = [
+  ["semi_major_axis", "Semi-major axis"],
+  ["orbital_period", "Period"],
+  ["radius", "Radius"],
+  ["mass", "Mass"],
+  ["equilibrium_temperature", "Temperature"],
+];
+
+/** The selected planet over the bottom of the diagram: its key composite values. */
+function PlanetSummary({
+  planet,
+  catalogs,
+  fullscreen,
+}: {
+  planet: Planet;
+  catalogs: CatalogInfo[];
+  fullscreen: boolean;
+}) {
+  const facts = PLANET_FACTS.flatMap(([quantity, label]) => {
+    const m = planet.measurements.find(
+      (x) => x.quantity === quantity && x.source.catalog === ARCHIVE,
+    );
+    return m ? [{ label, m }] : [];
+  });
+  return (
+    <div className="pointer-events-auto flex max-h-full w-[min(24rem,100%)] flex-col gap-2.5 overflow-y-auto rounded-xl border border-border/60 bg-background/80 p-3 shadow-lg backdrop-blur-md sm:p-3.5">
+      <div className="flex flex-col">
+        <span className="text-xs tracking-[0.14em] text-muted-foreground uppercase">
+          Selected planet
+        </span>
+        <span className="font-medium">
+          <ObjectLink object={planet} />
+        </span>
+      </div>
+      {facts.length > 0 ? (
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+          {facts.map(({ label, m }, i) => (
+            <div
+              key={label}
+              className={cn("flex min-w-0 flex-col gap-0.5", i >= 2 && "hidden sm:flex")}
+            >
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd className="font-mono text-xs wrap-anywhere tabular-nums sm:text-sm">
+                {formatMeasurement(m)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          The {catalogShortName(ARCHIVE, catalogs)} publishes no composite orbit or size for it.
+        </p>
+      )}
+      {!fullscreen && (
+        <Button asChild variant="ghost" size="xs" className="self-start text-nebula-soft">
+          <a href="#solutions">
+            Every published parameter set
+            <ArrowDownIcon data-icon="inline-end" />
+          </a>
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** One host's facts and its planets, under the diagram. */
 function HostCard({
   host,
   catalogs,
+  facts,
   setCounts,
   selectedId,
-  onSelect,
+  hoveredId,
+  onHover,
   onCompare,
   hasStars,
 }: {
   host: Host;
   catalogs: CatalogInfo[];
+  facts: Fact[];
   setCounts: Map<string, number>;
   selectedId: string | null;
-  onSelect: (id: string) => void;
+  hoveredId: string | null;
+  onHover: (id: string | null) => void;
   onCompare: (id: string) => void;
   hasStars: boolean;
 }) {
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const drawn = host.planets.flatMap((p) => toDiagram(p) ?? []);
-  const undrawn = host.planets.filter((p) => !drawn.some((d) => d.id === p.id));
-  const facts = HOST_FACTS.flatMap((q) => {
-    const m = hostValue(host.measurements, q);
-    return m ? [{ quantity: q, m }] : [];
-  });
   // Named once when every fact comes from one catalog, else on each fact.
   const factCatalogs = new Set(facts.map((f) => f.m.source.catalog));
   const oneCatalog = factCatalogs.size === 1 ? [...factCatalogs][0] : null;
 
   return (
     <Card className="gap-0 py-0">
-      <div className="grid gap-6 px-5 py-5 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
-        <div className="flex flex-col gap-2">
-          <OrbitDiagram
-            hostName={host.object.canonical_name}
-            planets={drawn}
-            selectedId={selectedId}
-            hoveredId={hoveredId}
-            onHover={setHoveredId}
-            onSelect={onSelect}
-          />
-          {undrawn.length > 0 && (
-            <p className="text-center text-xs text-muted-foreground">
-              Not drawn, as no semi-major axis is published:{" "}
-              {undrawn.map((p) => p.canonical_name).join(", ")}.
-            </p>
-          )}
-        </div>
-
-        <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-5 px-5 py-5 sm:px-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex flex-col gap-1">
             <span className="text-xs tracking-[0.14em] text-muted-foreground uppercase">
               {host.kind === "system" ? "Orbiting the system" : "Host star"}
@@ -336,44 +544,48 @@ function HostCard({
               </p>
             )}
           </div>
-
-          {facts.length > 0 && (
-            <div className="flex flex-col gap-2">
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
-                {facts.map(({ quantity, m }) => {
-                  const uncertainty = formatUncertainty(m.uncertainty);
-                  return (
-                    <div key={quantity} className="flex min-w-0 flex-col gap-0.5">
-                      <dt className="text-xs text-muted-foreground">{FACT_LABELS[quantity]}</dt>
-                      <dd className="flex flex-col">
-                        <span className="font-mono text-sm wrap-break-word tabular-nums">
-                          {formatMeasurement(m)}
-                        </span>
-                        {uncertainty && (
-                          <span className="font-mono text-[11px] wrap-break-word text-muted-foreground tabular-nums">
-                            {uncertainty}
-                          </span>
-                        )}
-                        {!oneCatalog && (
-                          <span className="text-[11px] text-muted-foreground">
-                            {catalogShortName(m.source.catalog, catalogs)}
-                          </span>
-                        )}
-                      </dd>
-                    </div>
-                  );
-                })}
-              </dl>
-              {oneCatalog && (
-                <p className="text-xs text-muted-foreground">
-                  As the {catalogShortName(oneCatalog, catalogs)} publishes them.
-                </p>
-              )}
-            </div>
-          )}
-
-          <Legend />
+          <Button asChild variant="ghost" size="sm" className="text-nebula-soft">
+            <Link to="/apps/lookup" search={{ q: host.object.id }}>
+              Object lookup
+              <ArrowRightIcon data-icon="inline-end" />
+            </Link>
+          </Button>
         </div>
+
+        {facts.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
+              {facts.map(({ quantity, m }) => {
+                const uncertainty = formatUncertainty(m.uncertainty);
+                return (
+                  <div key={quantity} className="flex min-w-0 flex-col gap-0.5">
+                    <dt className="text-xs text-muted-foreground">{FACT_LABELS[quantity]}</dt>
+                    <dd className="flex flex-col">
+                      <span className="font-mono text-sm wrap-break-word tabular-nums">
+                        {formatMeasurement(m)}
+                      </span>
+                      {uncertainty && (
+                        <span className="font-mono text-[11px] wrap-break-word text-muted-foreground tabular-nums">
+                          {uncertainty}
+                        </span>
+                      )}
+                      {!oneCatalog && (
+                        <span className="text-[11px] text-muted-foreground">
+                          {catalogShortName(m.source.catalog, catalogs)}
+                        </span>
+                      )}
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+            {oneCatalog && (
+              <p className="text-xs text-muted-foreground">
+                As the {catalogShortName(oneCatalog, catalogs)} publishes them.
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="border-t border-border/70">
@@ -382,7 +594,7 @@ function HostCard({
           setCounts={setCounts}
           selectedId={selectedId}
           hoveredId={hoveredId}
-          onHover={setHoveredId}
+          onHover={onHover}
           onCompare={onCompare}
         />
         <p className="px-4 py-3 text-xs text-muted-foreground">
@@ -397,7 +609,8 @@ function HostCard({
 /** What the diagram's marks mean, and what in it is published and what isn't. */
 function Legend() {
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-border/70 bg-background/40 p-3.5 text-xs leading-relaxed text-muted-foreground">
+    <section className="flex flex-col gap-3 text-xs leading-relaxed text-muted-foreground">
+      <PanelHeading>Reading the diagram</PanelHeading>
       <ul className="flex flex-col gap-1.5">
         <li className="flex items-center gap-2.5">
           <span className="size-2.5 shrink-0 rounded-full bg-nebula-soft" />
@@ -408,23 +621,23 @@ function Legend() {
           Radius the archive calculated from the mass
         </li>
         <li className="flex items-center gap-2.5">
-          <span className="size-1.5 shrink-0 rounded-full bg-muted-foreground mx-0.5" />
+          <span className="mx-0.5 size-1.5 shrink-0 rounded-full bg-muted-foreground" />
           No radius published
         </li>
       </ul>
-      <p className="flex gap-1.5">
+      <p className="flex max-w-[80ch] gap-1.5">
         <span>
           Orbits are drawn from each planet's semi-major axis and eccentricity. Where each planet
           sits on its orbit, and which way the orbit points, aren't published, so those are
-          illustrative. Playing the orbits moves each planet at its published period.
+          illustrative. Playing the orbits moves each planet at its published period. The star isn't
+          to scale.
         </span>
         <Hint label="About the log scale">
           The log scale spaces orbits by the logarithm of their size, so close-in and far-out
           planets both fit. It draws every orbit as a circle.
         </Hint>
       </p>
-      <p>The star isn't to scale.</p>
-    </div>
+    </section>
   );
 }
 

@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiKeysRouteImport } from './routes/api-keys'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as AppsLookupRouteImport } from './routes/apps/lookup'
+import { Route as AppsNeighborhoodRouteImport } from './routes/apps/neighborhood'
 import { Route as AppsResolveRouteImport } from './routes/apps/resolve'
 import { Route as AppsSystemRouteImport } from './routes/apps/system'
 import { Route as DocsApiRouteImport } from './routes/docs/api'
@@ -40,6 +41,11 @@ const PricingRoute = PricingRouteImport.update({
 const AppsLookupRoute = AppsLookupRouteImport.update({
   id: '/apps/lookup',
   path: '/apps/lookup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppsNeighborhoodRoute = AppsNeighborhoodRouteImport.update({
+  id: '/apps/neighborhood',
+  path: '/apps/neighborhood',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppsResolveRoute = AppsResolveRouteImport.update({
@@ -89,6 +95,7 @@ export interface FileRoutesByFullPath {
   '/api-keys': typeof ApiKeysRoute
   '/pricing': typeof PricingRoute
   '/apps/lookup': typeof AppsLookupRoute
+  '/apps/neighborhood': typeof AppsNeighborhoodRoute
   '/apps/resolve': typeof AppsResolveRoute
   '/apps/system': typeof AppsSystemRoute
   '/docs/api': typeof DocsApiRouteWithChildren
@@ -103,6 +110,7 @@ export interface FileRoutesByTo {
   '/api-keys': typeof ApiKeysRoute
   '/pricing': typeof PricingRoute
   '/apps/lookup': typeof AppsLookupRoute
+  '/apps/neighborhood': typeof AppsNeighborhoodRoute
   '/apps/resolve': typeof AppsResolveRoute
   '/apps/system': typeof AppsSystemRoute
   '/docs/api': typeof DocsApiRouteWithChildren
@@ -118,6 +126,7 @@ export interface FileRoutesById {
   '/api-keys': typeof ApiKeysRoute
   '/pricing': typeof PricingRoute
   '/apps/lookup': typeof AppsLookupRoute
+  '/apps/neighborhood': typeof AppsNeighborhoodRoute
   '/apps/resolve': typeof AppsResolveRoute
   '/apps/system': typeof AppsSystemRoute
   '/docs/api': typeof DocsApiRouteWithChildren
@@ -134,6 +143,7 @@ export interface FileRouteTypes {
     | '/api-keys'
     | '/pricing'
     | '/apps/lookup'
+    | '/apps/neighborhood'
     | '/apps/resolve'
     | '/apps/system'
     | '/docs/api'
@@ -148,6 +158,7 @@ export interface FileRouteTypes {
     | '/api-keys'
     | '/pricing'
     | '/apps/lookup'
+    | '/apps/neighborhood'
     | '/apps/resolve'
     | '/apps/system'
     | '/docs/api'
@@ -162,6 +173,7 @@ export interface FileRouteTypes {
     | '/api-keys'
     | '/pricing'
     | '/apps/lookup'
+    | '/apps/neighborhood'
     | '/apps/resolve'
     | '/apps/system'
     | '/docs/api'
@@ -177,6 +189,7 @@ export interface RootRouteChildren {
   ApiKeysRoute: typeof ApiKeysRoute
   PricingRoute: typeof PricingRoute
   AppsLookupRoute: typeof AppsLookupRoute
+  AppsNeighborhoodRoute: typeof AppsNeighborhoodRoute
   AppsResolveRoute: typeof AppsResolveRoute
   AppsSystemRoute: typeof AppsSystemRoute
   DocsApiRoute: typeof DocsApiRouteWithChildren
@@ -214,6 +227,13 @@ declare module '@tanstack/react-router' {
       path: '/apps/lookup'
       fullPath: '/apps/lookup'
       preLoaderRoute: typeof AppsLookupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/apps/neighborhood': {
+      id: '/apps/neighborhood'
+      path: '/apps/neighborhood'
+      fullPath: '/apps/neighborhood'
+      preLoaderRoute: typeof AppsNeighborhoodRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/apps/resolve': {
@@ -291,6 +311,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiKeysRoute: ApiKeysRoute,
   PricingRoute: PricingRoute,
   AppsLookupRoute: AppsLookupRoute,
+  AppsNeighborhoodRoute: AppsNeighborhoodRoute,
   AppsResolveRoute: AppsResolveRoute,
   AppsSystemRoute: AppsSystemRoute,
   DocsApiRoute: DocsApiRouteWithChildren,
