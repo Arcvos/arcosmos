@@ -13,7 +13,9 @@
 // which visitor and which app a request is for (first-party.ts).
 import type { MiddlewareHandler } from 'hono'
 import { ApiError } from './envelope.ts'
-import { APP_HEADER, VISITOR_HEADER, appHeader, visitorHeader } from './first-party.ts'
+import {
+  APP_HEADER, SESSION_HEADER, VISITOR_HEADER, appHeader, sessionHeader, visitorHeader,
+} from './first-party.ts'
 import { findKey } from './key-lookup.ts'
 import type { V1Env } from './router.ts'
 
@@ -34,6 +36,11 @@ export interface RequestKey {
   visitor: string | null
   /** For a first-party key: the app that made the request, from X-Arcosmos-App. */
   app: string | null
+  /**
+   * For a first-party key: the signed-in visitor's session cookie, from X-Arcosmos-Session.
+   * Unchecked until a route needs the person it names (session.ts).
+   */
+  session: string | null
 }
 
 /** A new random key. */
@@ -98,6 +105,7 @@ export const authenticate: MiddlewareHandler<V1Env> = async (c, next) => {
     client: row.client,
     visitor: firstParty ? visitorHeader(c.req.header(VISITOR_HEADER)) : null,
     app: firstParty ? appHeader(c.req.header(APP_HEADER)) : null,
+    session: firstParty ? sessionHeader(c.req.header(SESSION_HEADER)) : null,
   })
   await next()
 }

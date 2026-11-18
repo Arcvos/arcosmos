@@ -9,7 +9,7 @@ import { env } from 'cloudflare:workers'
 import { afterAll, beforeAll, vi } from 'vitest'
 import { openDatabase } from '../src/db.ts'
 import { keyDigest, keyPrefix } from '../src/v1/keys.ts'
-import { FIXTURE_KEYS } from './fixture-keys.ts'
+import { FIXTURE_KEYS, TEST_ACCOUNT_ID } from './fixture-keys.ts'
 
 vi.mock('../src/v1/key-lookup.ts', async (importOriginal) => {
   const original = await importOriginal<typeof import('../src/v1/key-lookup.ts')>()
@@ -29,10 +29,13 @@ beforeAll(async () => {
   if (!url) return
   const sql = openDatabase(url)
   try {
+    await sql`insert into accounts (id, name) values (${TEST_ACCOUNT_ID}, 'Test suite')`
     for (const key of FIXTURE_KEYS) {
+      // A first-party key belongs to no account; any other key belongs to one.
+      const account = key.client === null ? TEST_ACCOUNT_ID : null
       await sql`
-        insert into api_keys (id, name, prefix, secret_sha256, client)
-        values (${key.id}, 'Test suite', ${keyPrefix(key.secret)}, ${await keyDigest(key.secret)}, ${key.client})`
+        insert into api_keys (id, name, prefix, secret_sha256, client, account_id)
+        values (${key.id}, 'Test suite', ${keyPrefix(key.secret)}, ${await keyDigest(key.secret)}, ${key.client}, ${account})`
     }
   } finally {
     await sql.end()
@@ -51,6 +54,7 @@ afterAll(async () => {
         await sql.begin(async (tx) => {
           await tx`delete from api_requests where api_key_id in ${tx(ids)}`
           await tx`delete from api_keys where id in ${tx(ids)}`
+          await tx`delete from accounts where id = ${TEST_ACCOUNT_ID}`
         })
         break
       } catch (err) {

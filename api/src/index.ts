@@ -1,12 +1,13 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
+import { AUTH_BASE, handleAuth, type AuthBindings } from './auth.ts'
 import type { DatabaseBindings } from './db.ts'
 import { GaiaCatalog } from './gaia/catalog.ts'
 import { r2Store } from './gaia/store.ts'
 import { routes as v1, V1_BASE } from './v1/index.ts'
 import type { RateLimitBindings } from './v1/rate-limit.ts'
 
-type Bindings = DatabaseBindings & RateLimitBindings & {
+type Bindings = DatabaseBindings & RateLimitBindings & AuthBindings & {
   CATALOGS: R2Bucket
   /** Enables /internal routes when set; requests must send it as x-internal-token. */
   INTERNAL_TOKEN?: string
@@ -20,6 +21,10 @@ app.get('/', (c) => c.text(`Arcosmos API. Documentation: ${V1_BASE}/docs`))
 // The frontend's API reference (/docs/api) sends its "Try it" requests this way. Registered
 // before the routes so it answers preflight requests.
 app.use(`${V1_BASE}/*`, cors())
+
+// Sign-in (auth.ts). The website relays its own /auth/* requests here over the service
+// binding; this Worker answers them only for the site's origin, never as the API's.
+app.on(['GET', 'POST'], `${AUTH_BASE}/*`, (c) => handleAuth(c.req.raw, c.env, c.executionCtx))
 
 // --- Internal: Gaia tile read-path benchmark (prototype, not part of the public API) ---
 

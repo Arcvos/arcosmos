@@ -15,12 +15,18 @@ import { defineConfig } from 'vitest/config'
 /** A rate limit the suite never reaches. The limits themselves are tested with fake limiters. */
 const UNLIMITED = { simple: { limit: 1_000_000_000, period: 10 as const } }
 
+/**
+ * Sign-in as the suite sees it, whatever .dev.vars says: an https origin, so session cookies
+ * are named as in production, and a secret test/sessions.ts signs its sessions with.
+ */
+const AUTH = { AUTH_URL: 'https://arcosmos.test', BETTER_AUTH_SECRET: 'test-suite-secret-not-for-production' }
+
 export default defineConfig({
   plugins: [
     cloudflareTest({
       wrangler: { configPath: './wrangler.jsonc' },
       miniflare: {
-        bindings: process.env.ARCOSMOS_TEST_NO_DB ? { DATABASE_URL: '' } : {},
+        bindings: { ...AUTH, ...(process.env.ARCOSMOS_TEST_NO_DB ? { DATABASE_URL: '' } : {}) },
         // An integration test makes far more requests a second than RL_KEY allows one key.
         ratelimits: {
           RL_KEY: { namespace_id: '1001', ...UNLIMITED },

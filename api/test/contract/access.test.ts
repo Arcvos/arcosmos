@@ -4,6 +4,7 @@
 // test/setup.ts lets the fixture keys through.
 import { exports } from 'cloudflare:workers'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { SignInRequiredSchema } from '../../src/v1/api-keys-schemas.ts'
 import {
   ApiKeyRequiredSchema, ForbiddenSchema, InvalidRequestSchema, RateLimitedSchema,
 } from '../../src/v1/schemas.ts'
@@ -73,6 +74,42 @@ describe('creating a key', () => {
       expect(status, JSON.stringify(payload)).toBe(403)
       expectSchema(ForbiddenSchema, body)
     }
+  })
+
+  it('is refused to an ordinary key with 403 even when it names a session, which only first-party keys may', async () => {
+    const init = { headers: { 'x-arcosmos-session': 'abc.def' } }
+    for (const method of ['GET', 'POST']) {
+      const { status, body } = await api('/api/v1/api-keys', { ...init, method })
+      expect(status, method).toBe(403)
+      expectSchema(ForbiddenSchema, body)
+    }
+  })
+})
+
+describe('the website managing keys', () => {
+  it('is refused with 401 sign_in_required, and no Bearer challenge, for a visitor who isn\'t signed in', async () => {
+    for (const method of ['GET', 'POST']) {
+      const response = await exports.default.fetch(new Request('https://api.test/api/v1/api-keys', withKey(CLIENT_KEY, { method })))
+      expect(response.status, method).toBe(401)
+      expect(response.headers.get('www-authenticate'), method).toBeNull()
+      expectSchema(SignInRequiredSchema, await response.json())
+    }
+  })
+
+  it('is refused with 400 when the session it names isn\'t a cookie value', async () => {
+    for (const value of ['a;b=c', 'a b', 'x'.repeat(513)]) {
+      const { status, body } = await api('/api/v1/api-keys', withKey(CLIENT_KEY, { headers: { 'x-arcosmos-session': value } }))
+      expect(status, value).toBe(400)
+      expectSchema(InvalidRequestSchema, body)
+      expect(body.error.details).toMatchObject({ target: 'header', issues: [{ path: 'x-arcosmos-session' }] })
+    }
+  })
+})
+
+describe('sign-in', () => {
+  it('is answered only for the site\'s origin, never as the API', async () => {
+    const response = await exports.default.fetch(new Request('https://api.test/auth/get-session'))
+    expect(response.status).toBe(404)
   })
 })
 

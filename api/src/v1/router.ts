@@ -3,10 +3,12 @@
 // index.ts mounts it; mounting copies the routes' OpenAPI definitions into the document.
 import { OpenAPIHono, createRoute, z, type RouteConfig } from '@hono/zod-openapi'
 import type { MiddlewareHandler } from 'hono'
+import type { AuthBindings } from '../auth.ts'
 import type { DatabaseBindings, Sql } from '../db.ts'
 import type { RequestKey } from './keys.ts'
 import type { RateLimitBindings } from './rate-limit.ts'
 import type { Resolution } from './schemas.ts'
+import type { Viewer } from './session.ts'
 
 /**
  * Rejects query parameters a route doesn't declare, so a typo (`distnce_max`) is a 400
@@ -68,7 +70,7 @@ export function apiRoute<P extends string, R extends Omit<RouteConfig, 'path' | 
 }
 
 export type V1Env = {
-  Bindings: DatabaseBindings & RateLimitBindings
+  Bindings: DatabaseBindings & RateLimitBindings & AuthBindings
   Variables: {
     /** The request's client for catalog reads, which Hyperdrive may cache (index.ts sets it). */
     db: () => Sql
@@ -79,6 +81,11 @@ export type V1Env = {
      * routes that need no key: the reference page and the OpenAPI document.
      */
     apiKey: RequestKey | null
+    /**
+     * The signed-in person a first-party request is made for, once a route has checked
+     * their session (session.ts). Unset otherwise.
+     */
+    viewer: Viewer | undefined
   }
 }
 

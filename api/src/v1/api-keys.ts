@@ -1,28 +1,38 @@
-// POST /api/v1/api-keys, GET and DELETE /api-keys/:id, and GET /api-keys/:id/requests
+// GET and POST /api/v1/api-keys, GET and DELETE /api-keys/:id, and GET /api-keys/:id/requests
 //
-// There are no accounts yet. Keys are created through Arcosmos's own website: only a
-// first-party key (api_keys.client) may call POST /api-keys. A key manages only itself:
-// the routes that read or revoke a key must be called with that key. Once accounts exist,
-// keys will be created by signed-in users, and an account will manage its keys.
+// A key belongs to an account (db/migrations/0011), and people manage their account's keys
+// signed in on Arcosmos's website. The site calls these routes with its own first-party key
+// and the person's session (session.ts), so creating and listing keys is open to nobody
+// else: any other key gets a 403. A key may still read and revoke itself, so a script can
+// check its own usage and a leaked key can be shut off with nothing but the key.
 //
 // Every query here uses the uncached client (dbFresh), so usage and revocation show at once.
 // Usage is read from api_requests, which index.ts fills after each response (usage.ts).
 import { z } from '@hono/zod-openapi'
-import type { Context, MiddlewareHandler } from 'hono'
+import type { Context } from 'hono'
 import {
-  ApiKeyResponseSchema, ApiRequestsResponseSchema, NewApiKeyResponseSchema, RevokedApiKeyResponseSchema,
+  ApiKeyResponseSchema, ApiKeysResponseSchema, ApiRequestsResponseSchema, KeyLimitReachedSchema,
+  NewApiKeyResponseSchema, RevokedApiKeyResponseSchema, SignInRequiredSchema,
   type ApiKey, type ApiKeyUsage, type ApiRequest,
 } from './api-keys-schemas.ts'
 import { ApiError } from './envelope.ts'
 import { API_KEYS_PAGE, generateKey, keyDigest, keyPrefix } from './keys.ts'
 import { apiRoute, createRouter, cursorParam, type V1Env } from './router.ts'
 import {
-  ForbiddenSchema, InvalidRequestSchema, UnsupportedMediaTypeSchema, commonErrors, json,
+  ApiKeyRequiredSchema, ForbiddenSchema, InvalidApiKeySchema, InvalidRequestSchema, UnsupportedMediaTypeSchema,
+  commonErrors, json,
 } from './schemas.ts'
+import { requireViewer, signedInOnly } from './session.ts'
 
 const TAG = 'API keys'
 const MAX_LIMIT = 100
 const LIMIT_MESSAGE = `limit must be a whole number from 1 to ${MAX_LIMIT}.`
+
+/**
+ * How many unrevoked keys an account may hold: the free plan's allowance. Plans, and their
+ * own allowances, come with quotas (phase 3).
+ */
+export const MAX_ACTIVE_KEYS = 2
 
 const keyIdParams = z.object({
   id: z.uuid({ error: 'An API key id is a UUID, as POST /api-keys returns it.' }).openapi({
@@ -31,23 +41,27 @@ const keyIdParams = z.object({
   }),
 })
 
-/** The errors of a route that a key calls on itself. */
-const ownKeyErrors = {
+const limitParam = (fallback: number) =>
+  z.coerce.number<string>({ error: LIMIT_MESSAGE }).int(LIMIT_MESSAGE).min(1, LIMIT_MESSAGE)
+    .max(MAX_LIMIT, LIMIT_MESSAGE).default(fallback)
+
+/** 401 on a route that may act for a signed-in person: no key, a bad key, or no live session. */
+const signedInErrors = {
   ...commonErrors,
-  403: json(ForbiddenSchema, 'The request was made with a different key. A key reads and revokes only itself.'),
+  401: json(z.union([ApiKeyRequiredSchema, InvalidApiKeySchema, SignInRequiredSchema]),
+    'The request sent no API key, or one that is malformed, unknown or revoked; or, from Arcosmos\'s '
+    + 'website, no signed-in session.'),
 }
 
-/**
- * Lets only a first-party key through: until accounts exist, keys are created on the
- * Arcosmos website, which calls the API with its own key. Checked before the body is.
- */
-const firstPartyOnly: MiddlewareHandler<V1Env> = async (c, next) => {
-  if (!c.var.apiKey?.client) {
-    throw new ApiError(403, 'forbidden',
-      `Create API keys at ${API_KEYS_PAGE}. Until accounts arrive, only Arcosmos's own apps may create keys.`)
-  }
-  await next()
+/** The errors of a route that a key calls on itself, or that a member calls on their account's key. */
+const ownKeyErrors = {
+  ...signedInErrors,
+  403: json(ForbiddenSchema,
+    'The key in the path isn\'t the one the request was made with. A key reads and revokes only itself.'),
 }
+
+const notSignedInSite = `Only Arcosmos's website, for someone signed in, may call this route; any other key gets a 403. `
+  + `Create and list keys at [arcosmos.space](${API_KEYS_PAGE}).`
 
 const createApiKeyRoute = apiRoute({
   method: 'post',
@@ -56,12 +70,13 @@ const createApiKeyRoute = apiRoute({
   tags: [TAG],
   summary: 'Create an API key',
   description:
-    'Creates a key and returns it in `secret`. Send it with every request as `Authorization: Bearer <key>`, '
-    + 'and each request is recorded against it. `GET /api-keys/{id}` then shows what the key has been used for.\n\n'
+    'Creates a key for the signed-in person\'s account and returns it in `secret`. Send it with every request '
+    + 'as `Authorization: Bearer <key>`, and each request is recorded against it. `GET /api-keys/{id}` then '
+    + 'shows what the key has been used for.\n\n'
     + '**The key is shown once.** Arcosmos stores only a hash of it. Keep it somewhere safe, and create '
     + 'another if it is lost.\n\n'
-    + `**Create keys at [arcosmos.space](${API_KEYS_PAGE}).** Until accounts arrive, only Arcosmos's own apps may call `
-    + 'this route; any other key gets a 403. A key manages only itself.',
+    + `An account may hold ${MAX_ACTIVE_KEYS} unrevoked keys at once; past that, revoke one first.\n\n`
+    + notSignedInSite,
   request: {
     body: {
       content: {
@@ -82,11 +97,35 @@ const createApiKeyRoute = apiRoute({
   responses: {
     201: json(NewApiKeyResponseSchema, 'The new key. `secret` is the key itself, shown only this once.'),
     400: json(InvalidRequestSchema, 'The name is blank, too long or has control characters, or the body has other fields.'),
-    403: json(ForbiddenSchema, `The key is not one of Arcosmos's own apps. Create keys at [arcosmos.space](${API_KEYS_PAGE}).`),
+    403: json(ForbiddenSchema, `The key is not Arcosmos's website. Create keys at [arcosmos.space](${API_KEYS_PAGE}).`),
+    409: json(KeyLimitReachedSchema, `The account already holds ${MAX_ACTIVE_KEYS} unrevoked keys.`),
     415: json(UnsupportedMediaTypeSchema, 'A body was sent, but not as JSON.'),
-    ...commonErrors,
+    ...signedInErrors,
   },
-}, firstPartyOnly)
+}, signedInOnly)
+
+const listApiKeysRoute = apiRoute({
+  method: 'get',
+  path: '/api-keys',
+  operationId: 'listApiKeys',
+  tags: [TAG],
+  summary: 'List an account\'s API keys',
+  description:
+    'The signed-in person\'s account\'s keys, revoked ones included, newest first. Only each key\'s prefix '
+    + 'is shown: the full key is shown once, when it is created.\n\n' + notSignedInSite,
+  request: {
+    query: z.object({
+      limit: limitParam(50).openapi({ description: 'Keys per page.' }),
+      cursor: cursorParam(),
+    }),
+  },
+  responses: {
+    200: json(ApiKeysResponseSchema, 'The account\'s keys, newest first, possibly none.'),
+    400: json(InvalidRequestSchema, 'A parameter is invalid.'),
+    403: json(ForbiddenSchema, `The key is not Arcosmos's website. List keys at [arcosmos.space](${API_KEYS_PAGE}).`),
+    ...signedInErrors,
+  },
+}, signedInOnly)
 
 const getApiKeyRoute = apiRoute({
   method: 'get',
@@ -118,8 +157,7 @@ const listApiKeyRequestsRoute = apiRoute({
   request: {
     params: keyIdParams,
     query: z.object({
-      limit: z.coerce.number<string>({ error: LIMIT_MESSAGE }).int(LIMIT_MESSAGE).min(1, LIMIT_MESSAGE)
-        .max(MAX_LIMIT, LIMIT_MESSAGE).default(50).openapi({ description: 'Requests per page.' }),
+      limit: limitParam(50).openapi({ description: 'Requests per page.' }),
       cursor: cursorParam(),
     }),
   },
@@ -168,13 +206,19 @@ function metadata() {
 }
 
 /**
- * The id in the path, once the request is known to be made with that key. Until accounts
- * exist, a key is managed only with itself. Any other key gets the same 403 whether or
- * not the id exists, so ids can't be probed.
+ * The id in the path, once the request may manage that key: made with the key itself, or
+ * by Arcosmos's website for a member of the key's account. Anyone else gets the same 403
+ * whether or not the id exists, so ids can't be probed.
  */
-function ownKey(c: Context<V1Env>, id: string): string {
+async function managedKey(c: Context<V1Env>, id: string): Promise<string> {
   // authenticate (keys.ts) has already refused a request without a good key.
   const key = c.var.apiKey!
+  if (key.client && key.session) {
+    const { account } = await requireViewer(c)
+    const [owned] = await c.var.dbFresh()`select 1 from api_keys where id = ${id} and account_id = ${account.id}`
+    if (!owned) throw new ApiError(403, 'forbidden', 'That key isn\'t one of your account\'s keys.')
+    return id
+  }
   if (key.id !== id) {
     throw new ApiError(403, 'forbidden', 'A key reads and revokes only itself. Send the key whose id is in the path.')
   }
@@ -198,39 +242,51 @@ async function keyUsage(c: Context<V1Env>, id: string): Promise<ApiKeyUsage> {
   }
 }
 
-// The request log is keyset-paginated, newest first: on the time a request arrived, then
-// the row id. Rows are written after each response, so ids alone can be out of order.
+// Both lists are keyset-paginated, newest first. A cursor names the list it belongs to (a
+// key's requests, or an account's keys) and the last row of its page.
+//
+// - The request log orders on the time a request arrived, then the row id. Rows are
+//   written after each response, so ids alone can be out of order.
+// - The key list orders on when a key was created, then its id. The cursor holds only the
+//   id, and the query reads that key's created_at, which a cursor can't hold exactly:
+//   Postgres keeps microseconds, JavaScript milliseconds.
 
 type Before = [requestedAt: string, id: string]
 
-interface Cursor {
-  key: string
-  before: Before
+interface Cursor<T> {
+  of: string
+  before: T
 }
 
 function invalidCursor(message: string) {
   return new ApiError(400, 'invalid_request', message, { target: 'query', issues: [{ path: 'cursor', message }] })
 }
 
-function encodeCursor(cursor: Cursor): string {
+function encodeCursor<T>(cursor: Cursor<T>): string {
   return btoa(JSON.stringify(cursor)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
-function decodeCursor(text: string, key: string): Before {
-  let cursor: Cursor
+/** A cursor's position, checked with `valid` to the column types, so an edited cursor is a 400 rather than a SQL error. */
+function decodeCursor<T>(text: string, of: string, valid: (before: unknown) => before is T, otherList: string): T {
+  let cursor: Cursor<unknown>
   try {
     cursor = JSON.parse(atob(text.replace(/-/g, '+').replace(/_/g, '/')))
   } catch {
     throw invalidCursor('The cursor is not one this API issued.')
   }
-  // Checked to the column types, so an edited cursor is a 400 rather than a SQL error.
-  const [requestedAt, id] = Array.isArray(cursor?.before) ? cursor.before : []
-  if (typeof requestedAt !== 'string' || !z.iso.datetime().safeParse(requestedAt).success
-      || typeof id !== 'string' || !/^\d{1,19}$/.test(id) || BigInt(id) > 9_223_372_036_854_775_807n) {
-    throw invalidCursor('The cursor is not one this API issued.')
-  }
-  if (cursor.key !== key) throw invalidCursor('The cursor belongs to a different key\'s requests.')
-  return [requestedAt, id]
+  if (!valid(cursor?.before)) throw invalidCursor('The cursor is not one this API issued.')
+  if (cursor.of !== of) throw invalidCursor(otherList)
+  return cursor.before
+}
+
+function isRequestPosition(before: unknown): before is Before {
+  const [requestedAt, id] = Array.isArray(before) ? before : []
+  return typeof requestedAt === 'string' && z.iso.datetime().safeParse(requestedAt).success
+    && typeof id === 'string' && /^\d{1,19}$/.test(id) && BigInt(id) <= 9_223_372_036_854_775_807n
+}
+
+function isKeyId(before: unknown): before is string {
+  return typeof before === 'string' && z.uuid().safeParse(before).success
 }
 
 // --- Routes ---------------------------------------------------------------------------
@@ -238,18 +294,65 @@ function decodeCursor(text: string, key: string): Before {
 export const apiKeys = createRouter()
   .openapi(createApiKeyRoute, async (c) => {
     const { name } = c.req.valid('json')
+    const { user, account } = await requireViewer(c)
     const secret = generateKey()
-    const sql = c.var.dbFresh()
-    const [row] = await sql<KeyRow[]>`
-      insert into api_keys (name, prefix, secret_sha256)
-      values (${name ?? null}, ${keyPrefix(secret)}, ${await keyDigest(secret)})
-      returning ${sql(KEY_COLUMNS)}`
+    const [prefix, digest] = [keyPrefix(secret), await keyDigest(secret)]
+    const row = await c.var.dbFresh().begin(async (tx) => {
+      // Locks the account, so two requests at once can't both pass the limit.
+      await tx`select 1 from accounts where id = ${account.id} for update`
+      const [{ active }] = await tx<{ active: number }[]>`
+        select count(*)::int as active from api_keys where account_id = ${account.id} and revoked_at is null`
+      if (active >= MAX_ACTIVE_KEYS) {
+        throw new ApiError(409, 'key_limit_reached',
+          `The account already has ${MAX_ACTIVE_KEYS} keys that aren't revoked. Revoke one to create another.`)
+      }
+      const [created] = await tx<KeyRow[]>`
+        insert into api_keys (name, prefix, secret_sha256, account_id, created_by)
+        values (${name ?? null}, ${prefix}, ${digest}, ${account.id}, ${user.id})
+        returning ${tx(KEY_COLUMNS)}`
+      return created
+    })
     // The body holds the key, so nothing along the way may keep a copy.
     c.header('Cache-Control', 'no-store')
     return c.json({ data: { ...apiKey(row), secret }, metadata: metadata() }, 201)
   })
+  .openapi(listApiKeysRoute, async (c) => {
+    const { account } = await requireViewer(c)
+    const { limit, cursor } = c.req.valid('query')
+    const after = cursor
+      ? decodeCursor(cursor, account.id, isKeyId, 'The cursor belongs to a different account\'s keys.')
+      : null
+    const sql = c.var.dbFresh()
+    const [rows, [counts]] = await Promise.all([
+      sql<KeyRow[]>`
+        select ${sql(KEY_COLUMNS)} from api_keys
+        where account_id = ${account.id}
+          ${after === null ? sql`` : sql`and (created_at, id) < (select created_at, id from api_keys where id = ${after})`}
+        order by created_at desc, id desc
+        limit ${limit + 1}`,
+      sql<{ total: number; active: number }[]>`
+        select count(*)::int as total, (count(*) filter (where revoked_at is null))::int as active
+        from api_keys where account_id = ${account.id}`,
+    ])
+    const page = rows.slice(0, limit)
+    const last = page.at(-1)
+    return c.json({
+      data: page.map(apiKey),
+      metadata: {
+        ...metadata(),
+        account: { id: account.id, name: account.name },
+        active_keys: counts.active,
+        max_active_keys: MAX_ACTIVE_KEYS,
+        page: {
+          limit,
+          total: counts.total,
+          next_cursor: rows.length > limit && last ? encodeCursor({ of: account.id, before: last.id }) : null,
+        },
+      },
+    }, 200)
+  })
   .openapi(getApiKeyRoute, async (c) => {
-    const id = ownKey(c, c.req.valid('param').id)
+    const id = await managedKey(c, c.req.valid('param').id)
     const sql = c.var.dbFresh()
     const [[row], usage] = await Promise.all([
       sql<KeyRow[]>`select ${sql(KEY_COLUMNS)} from api_keys where id = ${id}`,
@@ -258,9 +361,11 @@ export const apiKeys = createRouter()
     return c.json({ data: { ...apiKey(row), usage }, metadata: metadata() }, 200)
   })
   .openapi(listApiKeyRequestsRoute, async (c) => {
-    const id = ownKey(c, c.req.valid('param').id)
+    const id = await managedKey(c, c.req.valid('param').id)
     const { limit, cursor } = c.req.valid('query')
-    const before = cursor ? decodeCursor(cursor, id) : null
+    const before = cursor
+      ? decodeCursor(cursor, id, isRequestPosition, 'The cursor belongs to a different key\'s requests.')
+      : null
     const sql = c.var.dbFresh()
     const [rows, [{ total }]] = await Promise.all([
       sql<(Omit<ApiRequest, 'requested_at'> & { id: string; requested_at: Date })[]>`
@@ -282,14 +387,14 @@ export const apiKeys = createRouter()
           limit,
           total,
           next_cursor: rows.length > limit && last
-            ? encodeCursor({ key: id, before: [last.requested_at.toISOString(), last.id] })
+            ? encodeCursor<Before>({ of: id, before: [last.requested_at.toISOString(), last.id] })
             : null,
         },
       },
     }, 200)
   })
   .openapi(revokeApiKeyRoute, async (c) => {
-    const id = ownKey(c, c.req.valid('param').id)
+    const id = await managedKey(c, c.req.valid('param').id)
     const sql = c.var.dbFresh()
     const [row] = await sql<KeyRow[]>`
       update api_keys set revoked_at = coalesce(revoked_at, now())

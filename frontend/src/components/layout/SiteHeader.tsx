@@ -15,6 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Wordmark } from "#/components/brand/Wordmark";
+import { AccountMenu, MobileAccountButton } from "#/components/layout/AccountMenu";
 import { DATA_SOURCES } from "#/components/sources/sources";
 import {
   Accordion,
@@ -239,14 +240,7 @@ export function SiteHeader() {
         </NavigationMenu>
 
         <div className="ml-auto flex items-center gap-2">
-          <Button
-            asChild
-            variant="ghost"
-            size="lg"
-            className="hidden px-3 text-foreground/80 hover:text-foreground sm:inline-flex"
-          >
-            <a href="#">Sign in</a>
-          </Button>
+          <AccountMenu />
           {/* On phones both actions live in the menu, which leaves the header room for it. */}
           <Button asChild size="lg" className="hidden px-3.5 sm:inline-flex">
             <Link to="/api-keys">
@@ -393,9 +387,7 @@ function MobileNav() {
               </Link>
             </Button>
           </SheetClose>
-          <Button asChild variant="outline" size="lg" className="h-11">
-            <a href="#">Sign in</a>
-          </Button>
+          <MobileAccountButton />
         </SheetFooter>
       </SheetContent>
     </Sheet>

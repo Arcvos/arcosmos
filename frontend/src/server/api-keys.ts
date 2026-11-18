@@ -1,78 +1,93 @@
-// Server functions for the API keys page (/api-keys). Each relays the API's body as it is
+// Server functions for the key console (/api-keys). Each relays the API's body as it is
 // returned: `{ data, metadata }`, or `{ error }` (check `'error' in result`).
 //
-// Until accounts exist, a key is created with the site's own first-party key (only such a
-// key may create keys), and kept in the browser that created it. It is then managed with
-// itself: the browser sends the key here, and it goes on to the API as
-// `Authorization: Bearer <key>`, with nothing of the site's. Every function that carries a
-// key is a POST, so the key travels in a request body, never in a URL that logs or
-// history would keep.
+// Keys belong to accounts, and only a signed-in person manages theirs. Each function calls
+// the API with the site's first-party key and the visitor's session cookie
+// (server/session.ts); the API checks the session and acts for its account. Without a
+// session cookie the API isn't called at all, and the answer is the API's own
+// `sign_in_required` error. The functions that change something are POSTs, which a
+// cross-site page can't make with the visitor's cookies (they are SameSite=Lax).
 import { createServerFn } from "@tanstack/react-start";
-import { api, apiOrigin, apiWithKey } from "./api";
+import { api, apiOrigin } from "./api";
+import { sessionCookie } from "./session";
 
-/** A key's id and the key itself, as the browser holds them. */
-export interface KeyCredentials {
-  id: string;
-  secret: string;
+const SIGNED_OUT = {
+  error: { code: "sign_in_required" as const, message: "Sign in to manage your API keys." },
+};
+
+/** The API, as the site acting for the signed-in visitor; null when no one is signed in. */
+function asVisitor() {
+  const session = sessionCookie();
+  return session ? api("api-keys", { session }) : null;
 }
 
-function credentials(input: unknown): KeyCredentials {
-  const { id, secret } = (input ?? {}) as Partial<KeyCredentials>;
-  if (typeof id !== "string" || typeof secret !== "string")
-    throw new Error("Expected { id, secret }.");
-  return { id, secret };
+function keyId(input: unknown): string {
+  const id = (input as { id?: unknown } | null)?.id;
+  if (typeof id !== "string") throw new Error("Expected { id }.");
+  return id;
 }
 
-/** The API's key routes, called with the key itself, and that key's id as the path parameter. */
-function asKey({ id, secret }: KeyCredentials) {
-  // hc doesn't encode path parameters.
-  return { route: apiWithKey(secret)["api-keys"][":id"], param: { id: encodeURIComponent(id) } };
+function optionalString(value: unknown, name: string): string | undefined {
+  if (value !== undefined && typeof value !== "string")
+    throw new Error(`Expected a string ${name}.`);
+  return value;
 }
 
 /** Where the API is served, for the examples the page shows. */
 export const getApiOrigin = createServerFn({ method: "GET" }).handler(() => apiOrigin());
 
-/** POST /api/v1/api-keys, with the site's key. The body holds the new key, shown only this once. */
+/** GET /api/v1/api-keys: the signed-in visitor's account's keys, newest first. */
+export const listApiKeys = createServerFn({ method: "GET" }).handler(async () => {
+  const client = asVisitor();
+  if (!client) return SIGNED_OUT;
+  const res = await client["api-keys"].$get({ query: { limit: "100" } });
+  return res.json();
+});
+
+/** POST /api/v1/api-keys. The body holds the new key, shown only this once. */
 export const createApiKey = createServerFn({ method: "POST" })
-  .validator((input: { name?: string }) => {
-    const name = input?.name;
-    if (name !== undefined && typeof name !== "string") throw new Error("Expected a string name.");
-    return { name };
-  })
+  .validator((input: { name?: string }) => ({ name: optionalString(input?.name, "name") }))
   .handler(async ({ data: { name } }) => {
-    const res = await api("api-keys")["api-keys"].$post({ json: name ? { name } : {} });
+    const client = asVisitor();
+    if (!client) return SIGNED_OUT;
+    const res = await client["api-keys"].$post({ json: name ? { name } : {} });
     return res.json();
   });
 
 /** GET /api/v1/api-keys/{id}: the key and its usage. */
 export const getApiKey = createServerFn({ method: "POST" })
-  .validator(credentials)
-  .handler(async ({ data }) => {
-    const { route, param } = asKey(data);
-    const res = await route.$get({ param });
+  .validator((input: { id: string }) => ({ id: keyId(input) }))
+  .handler(async ({ data: { id } }) => {
+    const client = asVisitor();
+    if (!client) return SIGNED_OUT;
+    // hc doesn't encode path parameters.
+    const res = await client["api-keys"][":id"].$get({ param: { id: encodeURIComponent(id) } });
     return res.json();
   });
 
 /** GET /api/v1/api-keys/{id}/requests: one page of the key's requests, newest first. */
 export const listApiKeyRequests = createServerFn({ method: "POST" })
-  .validator((input: KeyCredentials & { cursor?: string }) => {
-    const cursor = input?.cursor;
-    if (cursor !== undefined && typeof cursor !== "string")
-      throw new Error("Expected a string cursor.");
-    return { ...credentials(input), cursor };
-  })
-  .handler(async ({ data: { cursor, ...key } }) => {
-    const { route, param } = asKey(key);
+  .validator((input: { id: string; cursor?: string }) => ({
+    id: keyId(input),
+    cursor: optionalString(input?.cursor, "cursor"),
+  }))
+  .handler(async ({ data: { id, cursor } }) => {
+    const client = asVisitor();
+    if (!client) return SIGNED_OUT;
     const query = { limit: "20", ...(cursor && { cursor }) };
-    const res = await route.requests.$get({ param, query });
+    const res = await client["api-keys"][":id"].requests.$get({
+      param: { id: encodeURIComponent(id) },
+      query,
+    });
     return res.json();
   });
 
 /** DELETE /api/v1/api-keys/{id}: revokes the key for good. */
 export const revokeApiKey = createServerFn({ method: "POST" })
-  .validator(credentials)
-  .handler(async ({ data }) => {
-    const { route, param } = asKey(data);
-    const res = await route.$delete({ param });
+  .validator((input: { id: string }) => ({ id: keyId(input) }))
+  .handler(async ({ data: { id } }) => {
+    const client = asVisitor();
+    if (!client) return SIGNED_OUT;
+    const res = await client["api-keys"][":id"].$delete({ param: { id: encodeURIComponent(id) } });
     return res.json();
   });

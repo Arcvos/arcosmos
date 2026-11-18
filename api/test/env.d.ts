@@ -3,5 +3,9 @@ declare namespace Cloudflare {
   interface Env {
     DATABASE_URL?: string
     INTERNAL_TOKEN?: string
+    GOOGLE_CLIENT_ID?: string
+    GOOGLE_CLIENT_SECRET?: string
+    GITHUB_CLIENT_ID?: string
+    GITHUB_CLIENT_SECRET?: string
   }
 }

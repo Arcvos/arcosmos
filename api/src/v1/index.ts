@@ -89,8 +89,11 @@ v1.use('*', (c, next) => PUBLIC_PATHS.has(c.req.path) ? next() : authenticate(c,
 v1.use('*', rateLimit)
 
 v1.onError((err, c) => {
-  // A 401 names the scheme a client should authenticate with (RFC 9110).
-  if (err instanceof ApiError && err.status === 401) c.header('WWW-Authenticate', 'Bearer')
+  // A 401 names the scheme a client should authenticate with (RFC 9110). A missing
+  // session isn't the key's fault, and has no scheme to name.
+  if (err instanceof ApiError && err.status === 401 && err.code !== 'sign_in_required') {
+    c.header('WWW-Authenticate', 'Bearer')
+  }
   if (err instanceof ApiError) {
     for (const [name, value] of Object.entries(err.headers ?? {})) c.header(name, value)
     return c.json(err.body(), err.status)
@@ -308,7 +311,11 @@ v1.doc31('/openapi.json', {
     { name: 'Catalogs', description: 'The catalogs Arcosmos hosts, their releases, licenses and columns.' },
     { name: 'Stars', description: 'Searching the nearby-star volume by distance, brightness and color.' },
     { name: 'Types', description: 'Object types: SIMBAD\'s classification vocabulary and Arcosmos\'s canonical types.' },
-    { name: 'API keys', description: 'Seeing what a key has been used for, and revoking it. A key manages only itself until accounts arrive.' },
+    {
+      name: 'API keys',
+      description: 'Seeing what a key has been used for, and revoking it. Keys belong to accounts, and are '
+        + `created and listed at [arcosmos.space](${API_KEYS_PAGE}), signed in; a key can read and revoke itself.`,
+    },
   ],
 })
 

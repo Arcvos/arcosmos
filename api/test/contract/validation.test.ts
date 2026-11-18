@@ -109,7 +109,9 @@ describe('API keys', () => {
     ['a field the route does not take', { nam: 'Thesis' }],
     ['a name that is not a string', { name: 42 }],
   ])('refuses to create a key with %s', async (_, payload) => {
-    const { status, body } = await postJson('/api/v1/api-keys', payload, withKey(CLIENT_KEY))
+    // The website, for someone signed in. The body is checked before the session is.
+    const signedIn = withKey(CLIENT_KEY, { headers: { 'x-arcosmos-session': 'token.signature' } })
+    const { status, body } = await postJson('/api/v1/api-keys', payload, signedIn)
     expect(status, JSON.stringify(body)).toBe(400)
     expectSchema(InvalidRequestSchema, body)
   })

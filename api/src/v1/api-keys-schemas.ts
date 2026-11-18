@@ -1,4 +1,5 @@
-// The shapes of /api/v1/api-keys: a key, its usage, and the requests made with it.
+// The shapes of /api/v1/api-keys: a key, its usage, the requests made with it, and an
+// account's keys.
 import { z } from '@hono/zod-openapi'
 import { PageSchema } from './schemas.ts'
 
@@ -78,6 +79,35 @@ export const ApiRequestsResponseSchema = z.object({
   data: z.array(ApiRequestSchema),
   metadata: z.object({ ...metadata, page: PageSchema }),
 }).openapi('ApiRequestsResponse')
+
+export const ApiKeysResponseSchema = z.object({
+  data: z.array(ApiKeySchema),
+  metadata: z.object({
+    ...metadata,
+    account: z.object({
+      id: z.uuid(),
+      name: z.string().openapi({ example: 'Ada Lovelace' }),
+    }).openapi({ description: 'The account the keys belong to.' }),
+    active_keys: z.number().int().openapi({ description: 'How many of the account\'s keys are not revoked.' }),
+    max_active_keys: z.number().int().openapi({
+      description: 'How many unrevoked keys the account may hold at once. Revoke one to create another.',
+    }),
+    page: PageSchema,
+  }),
+}).openapi('ApiKeysResponse')
+
+export const SignInRequiredSchema = z.object({
+  error: z.object({ code: z.literal('sign_in_required'), message: z.string() }),
+}).openapi('SignInRequiredError', {
+  description: 'The route acts for a signed-in person, and the request named none, or a session that has '
+    + 'expired or signed out. Only Arcosmos\'s website, acting for someone signed in there, gets this far.',
+})
+
+export const KeyLimitReachedSchema = z.object({
+  error: z.object({ code: z.literal('key_limit_reached'), message: z.string() }),
+}).openapi('KeyLimitReachedError', {
+  description: 'The account already holds as many unrevoked keys as it may. Revoke one first.',
+})
 
 export type ApiKey = z.infer<typeof ApiKeySchema>
 export type NewApiKey = z.infer<typeof NewApiKeySchema>

@@ -219,7 +219,7 @@ pnpm workspace (`pnpm@12`) with two Workers packages, plus a Python ingestion pr
 
 | Path        | Stack                                                                 |
 | ----------- | --------------------------------------------------------------------- |
-| `api/`      | Hono on Cloudflare Workers, managed with Wrangler. `src/v1/` is the public API; `src/gaia/` reads Gaia tiles from R2 |
+| `api/`      | Hono on Cloudflare Workers, managed with Wrangler. `src/v1/` is the public API; `src/auth.ts` is sign-in; `src/gaia/` reads Gaia tiles from R2 |
 | `frontend/` | TanStack Start, React 19, Tailwind 4, built with Vite+ (`vp`, not `vite`) |
 | `ingest/`   | Python (uv): catalog loads, SIMBAD harvest, identity sync, Gaia tile builds. See `ingest/README.md` |
 | `db/`       | PostgreSQL migrations, applied by `pnpm ingest migrate`               |
@@ -330,8 +330,8 @@ and the frontend shows the same reference inside the site at `/docs/api`.
   limit `_min`.
 - `calculated=exclude` ignores values the archive calculated itself.
 
-**API keys** (`api-keys.ts`, `keys.ts`, `first-party.ts`, `rate-limit.ts`, `usage.ts`;
-`db/migrations/0009`, `0010`)
+**API keys** (`api-keys.ts`, `keys.ts`, `first-party.ts`, `session.ts`, `rate-limit.ts`,
+`usage.ts`; `db/migrations/0009`, `0010`, `0011`)
 
 - A key is `arc_` and 32 base62 characters, sent as `Authorization: Bearer <key>`. Only its
   SHA-256 is stored, so `POST /api-keys` shows the key once, in `secret`.
@@ -345,11 +345,23 @@ and the frontend shows the same reference inside the site at `/docs/api`.
   - A first-party key may send `X-Arcosmos-Visitor`, the visitor's IP address. An IPv6 address
     counts as its /64.
   - It may also send `X-Arcosmos-App`, an app label recorded in `api_requests.client_app`.
-  - A malformed value in either header is a 400. From any other key, both headers are ignored.
-- **There are no accounts yet.** Only a first-party key may `POST /api-keys`; any other key
-  gets 403. A key manages only itself: `GET /api-keys/{id}` (with usage by route),
-  `GET /api-keys/{id}/requests` (paged log, newest first) and `DELETE /api-keys/{id}` must be
-  called with that key. Another key gets 403.
+  - And `X-Arcosmos-Session`, a signed-in visitor's session cookie, as the browser sent it.
+  - A malformed value in any of these headers is a 400. From any other key, they are ignored.
+- **Keys belong to accounts** (`api_keys.account_id`). A first-party key belongs to none, and
+  every other key to exactly one (a check constraint). Keys from before accounts were deleted.
+- **Only a signed-in person creates and lists keys**, through the website. `POST /api-keys`
+  and `GET /api-keys` take the site's key plus `X-Arcosmos-Session`:
+  - any other key gets a 403;
+  - the site without a session gets a 401 `sign_in_required` (no `WWW-Authenticate`);
+  - a session that is unknown, expired or signed out gets the same 401.
+  - The presence checks run before the body is validated. The session itself is checked in the
+    handler (`requireViewer`), so a malformed body is a 400 without a database read.
+- An account may hold `MAX_ACTIVE_KEYS` (2, the free plan's) unrevoked keys. The next is a 409
+  `key_limit_reached`. Creating locks the account row, so two requests can't both take the last
+  place.
+- `GET /api-keys/{id}` (with usage by route), `GET /api-keys/{id}/requests` (paged log, newest
+  first) and `DELETE /api-keys/{id}` accept either the key itself, or the website for a member
+  of the key's account. Anyone else gets the same 403 whether or not the id exists.
 - **Rate limits** use the Workers Rate Limiting bindings in `wrangler.jsonc`.
   - `RL_KEY` allows 100 requests per 10 s for each ordinary key.
   - `RL_VISITOR` allows 60 per 10 s for each visitor of a first-party client. Without a
@@ -363,10 +375,49 @@ and the frontend shows the same reference inside the site at `/docs/api`.
   with its query, the status, the duration and `client_app`. It is written after the response
   (`waitUntil`), so it never delays or fails a request. The `/api-keys` routes and the docs
   aren't recorded.
-- The frontend's `/api-keys` page keeps the keys it creates in the browser's localStorage
-  (`components/api-keys/store.ts`). Its server functions are POSTs, so a key never goes in a
-  URL. Keys are created with the site's key, and managed with the user's own key, which
-  `apiWithKey()` sends with nothing of the site's.
+- The frontend's `/api-keys` page is the key console. Signed out, it offers sign-in.
+  Signed in, it lists the account's keys and shows a new key's secret once, in the page only.
+  - Its server functions (`server/api-keys.ts`) send the session cookie with `api(app, { session })`.
+  - The ones that change something are POSTs, which a cross-site page can't send with the
+    SameSite=Lax cookie.
+  - It clears the localStorage copies the page kept before accounts.
+
+**Accounts and sign-in** (`api/src/auth.ts`, `v1/session.ts`; `db/migrations/0011`)
+
+- **Sign-in is Better Auth with Google and GitHub, running in the API Worker.** People sign in on
+  the website, not the API:
+  - The site relays its `/auth/*` requests unchanged over the `API` binding
+    (`frontend/src/routes/auth/$.ts`), so the session cookie and the OAuth callbacks
+    (`<site>/auth/callback/<provider>`) belong to the site.
+  - The API answers `/auth/*` only for the origin in `AUTH_URL`: `https://arcosmos.space`, or
+    `http://localhost:3000` from `api/.dev.vars`. Requests naming any other origin, the API's
+    own included, are a 404.
+  - Sign-in traffic is limited per visitor address on `RL_VISITOR`. Better Auth's own limiter
+    is off: it counts in memory, and each request builds a new instance.
+- **Each request builds its own Better Auth instance** around its own connection on
+  `HYPERDRIVE_FRESH`, since a Workers connection belongs to its request. Schema validation is
+  off, or every request would introspect the database.
+- **Its tables are `auth_user`, `auth_session`, `auth_account` and `auth_verification`**, in
+  snake_case (`auth.ts` maps Better Auth's field names). An `auth_account` row is a sign-in
+  method. OAuth tokens are stored encrypted.
+- **An account (`accounts`, `account_members`) is what owns keys.** Each user gets a personal
+  account (`personal_user_id`), with themselves as `owner`, when they first sign in. If that
+  fails, it is made the first time it is needed (`personalAccount` is idempotent). Team
+  accounts come later.
+- **The browser reads the session itself.** It uses Better Auth's client
+  (`frontend/src/lib/auth-client.ts`, `useSession`), and the header's account menu shows it
+  once the page has loaded. Server functions read the cookie instead (`server/session.ts`):
+  `__Secure-arcosmos.session_token`, or `arcosmos.session_token` over http.
+- **The API's check never extends a session.** It calls `getSession` with refresh disabled;
+  only the browser's own `/auth/*` requests can carry a renewed cookie back.
+- **Configuration** needs `nodejs_compat`, which Better Auth requires. Secrets go in
+  `api/.dev.vars` locally, or `wrangler secret put` when deployed:
+  - `BETTER_AUTH_SECRET`;
+  - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`;
+  - `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
+
+  A provider missing either of its secrets is left out. Without `BETTER_AUTH_SECRET`, `/auth/*`
+  and the session routes answer 503.
 
 Responses are `{ data, metadata }`. Errors are `{ error: { code, message, details? } }`, and each
 error declares its exact `details`. A 300 `ambiguous_identifier` lists the candidates.
@@ -442,6 +493,8 @@ the shared component allows null wherever it is used.
   requests go to the API itself. Those requests need the reader's own key, as the document's
   security requirement tells Scalar. `/api/v1/*` allows any origin (CORS) for that, and for
   external browser clients.
+- The other exception is sign-in: the browser calls the site's `/auth/*`, which the site relays
+  to the API Worker's Better Auth (see Accounts and sign-in).
 
 - The site is a first-party client. `api(app)` sends the site's key, which is the secret
   `ARCOSMOS_API_KEY`:
@@ -594,8 +647,14 @@ production runtime. The plugin's bundled workerd must support the compatibility 
 
 - `api()` sends `TEST_KEY` unless the request sets its own `Authorization`.
 - `apiWithoutKey()` sends no key.
-- `test/setup.ts` (a `setupFiles` entry) inserts the pair before the file's tests and deletes
-  it, and its requests, afterwards.
+- `test/setup.ts` (a `setupFiles` entry) inserts the pair before the file's tests, with an
+  account for `TEST_KEY`. Afterwards it deletes them, their requests and the account.
+- **Signed-in people** come from `test/sessions.ts`, without a provider:
+  - `signIn()` writes a user and a session and returns the cookie, signed as Better Auth signs it.
+  - `asSignedIn()` sends that cookie with `CLIENT_KEY`, as the website does.
+  - `deleteTestUsers()` removes them with their accounts and keys.
+  - Each test signs in its own person, so key limits never collide.
+  - `vitest.config.ts` fixes `AUTH_URL` (`https://arcosmos.test`) and `BETTER_AUTH_SECRET`.
 - Without a database, `test/setup.ts` replaces the key lookup (`src/v1/key-lookup.ts`) with
   `vi.mock`, so the contract tests still get past authentication.
 - `vitest.config.ts` raises both rate limits out of reach. A test of the limits swaps a binding

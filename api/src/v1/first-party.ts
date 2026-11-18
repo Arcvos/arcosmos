@@ -2,19 +2,30 @@
 //
 // The website and its demo apps call the API with a key of their own, marked as a
 // first-party client in api_keys.client (db/migrations/0010). Many visitors share that
-// key, so it sends two headers that only a first-party key may use:
+// key, so it sends headers that only a first-party key may use:
 //
 // - X-Arcosmos-Visitor: the visitor's IP address, so each visitor gets their own rate
 //   limit (rate-limit.ts). An IPv6 address counts as its /64, which one household or
 //   one host typically holds whole.
 // - X-Arcosmos-App: which app made the call (`lookup`, `system`), recorded with the
 //   request (api_requests.client_app).
+// - X-Arcosmos-Session: the visitor's session cookie, as the browser sent it to the site,
+//   when the visitor is signed in. The routes that manage an account's keys act for the
+//   person it names (session.ts).
 //
-// From any other key both headers are ignored, so nobody can pose as many visitors.
+// From any other key these headers are ignored, so nobody can pose as many visitors, or
+// as a signed-in person.
 import { ApiError } from './envelope.ts'
 
 export const VISITOR_HEADER = 'x-arcosmos-visitor'
 export const APP_HEADER = 'x-arcosmos-app'
+export const SESSION_HEADER = 'x-arcosmos-session'
+
+/**
+ * A session cookie's value: a signed token, percent-encoded or not. No `;` or `,`, so it
+ * can't carry a second cookie when the API hands it to Better Auth as a Cookie header.
+ */
+const SESSION_PATTERN = /^[A-Za-z0-9%._~+/=-]{1,512}$/
 
 /** An app label: lowercase letters, digits and hyphens, starting with a letter. */
 export const APP_PATTERN = /^[a-z][a-z0-9-]{0,31}$/
@@ -39,6 +50,15 @@ export function appHeader(value: string | undefined): string | null {
   if (value === undefined || value.trim() === '') return null
   if (!APP_PATTERN.test(value.trim())) {
     throw badHeader(APP_HEADER, `${APP_HEADER} must be lowercase letters, digits and hyphens, at most 32.`)
+  }
+  return value.trim()
+}
+
+/** The session a first-party client names, or null when it names none. A malformed value is a 400. */
+export function sessionHeader(value: string | undefined): string | null {
+  if (value === undefined || value.trim() === '') return null
+  if (!SESSION_PATTERN.test(value.trim())) {
+    throw badHeader(SESSION_HEADER, `${SESSION_HEADER} must be the session cookie's value, as the browser sent it.`)
   }
   return value.trim()
 }

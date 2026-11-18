@@ -12,10 +12,12 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiKeysRouteImport } from './routes/api-keys'
 import { Route as PricingRouteImport } from './routes/pricing'
+import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AppsLookupRouteImport } from './routes/apps/lookup'
 import { Route as AppsNeighborhoodRouteImport } from './routes/apps/neighborhood'
 import { Route as AppsResolveRouteImport } from './routes/apps/resolve'
 import { Route as AppsSystemRouteImport } from './routes/apps/system'
+import { Route as AuthSplatRouteImport } from './routes/auth/$'
 import { Route as DocsApiRouteImport } from './routes/docs/api'
 import { Route as SourcesGaiaRouteImport } from './routes/sources/gaia'
 import { Route as SourcesNasaExoplanetArchiveRouteImport } from './routes/sources/nasa-exoplanet-archive'
@@ -38,6 +40,11 @@ const PricingRoute = PricingRouteImport.update({
   path: '/pricing',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SignInRoute = SignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppsLookupRoute = AppsLookupRouteImport.update({
   id: '/apps/lookup',
   path: '/apps/lookup',
@@ -56,6 +63,11 @@ const AppsResolveRoute = AppsResolveRouteImport.update({
 const AppsSystemRoute = AppsSystemRouteImport.update({
   id: '/apps/system',
   path: '/apps/system',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthSplatRoute = AuthSplatRouteImport.update({
+  id: '/auth/$',
+  path: '/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DocsApiRoute = DocsApiRouteImport.update({
@@ -94,10 +106,12 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/api-keys': typeof ApiKeysRoute
   '/pricing': typeof PricingRoute
+  '/sign-in': typeof SignInRoute
   '/apps/lookup': typeof AppsLookupRoute
   '/apps/neighborhood': typeof AppsNeighborhoodRoute
   '/apps/resolve': typeof AppsResolveRoute
   '/apps/system': typeof AppsSystemRoute
+  '/auth/$': typeof AuthSplatRoute
   '/docs/api': typeof DocsApiRouteWithChildren
   '/sources/gaia': typeof SourcesGaiaRoute
   '/sources/nasa-exoplanet-archive': typeof SourcesNasaExoplanetArchiveRoute
@@ -109,10 +123,12 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/api-keys': typeof ApiKeysRoute
   '/pricing': typeof PricingRoute
+  '/sign-in': typeof SignInRoute
   '/apps/lookup': typeof AppsLookupRoute
   '/apps/neighborhood': typeof AppsNeighborhoodRoute
   '/apps/resolve': typeof AppsResolveRoute
   '/apps/system': typeof AppsSystemRoute
+  '/auth/$': typeof AuthSplatRoute
   '/docs/api': typeof DocsApiRouteWithChildren
   '/sources/gaia': typeof SourcesGaiaRoute
   '/sources/nasa-exoplanet-archive': typeof SourcesNasaExoplanetArchiveRoute
@@ -125,10 +141,12 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/api-keys': typeof ApiKeysRoute
   '/pricing': typeof PricingRoute
+  '/sign-in': typeof SignInRoute
   '/apps/lookup': typeof AppsLookupRoute
   '/apps/neighborhood': typeof AppsNeighborhoodRoute
   '/apps/resolve': typeof AppsResolveRoute
   '/apps/system': typeof AppsSystemRoute
+  '/auth/$': typeof AuthSplatRoute
   '/docs/api': typeof DocsApiRouteWithChildren
   '/sources/gaia': typeof SourcesGaiaRoute
   '/sources/nasa-exoplanet-archive': typeof SourcesNasaExoplanetArchiveRoute
@@ -142,10 +160,12 @@ export interface FileRouteTypes {
     | '/'
     | '/api-keys'
     | '/pricing'
+    | '/sign-in'
     | '/apps/lookup'
     | '/apps/neighborhood'
     | '/apps/resolve'
     | '/apps/system'
+    | '/auth/$'
     | '/docs/api'
     | '/sources/gaia'
     | '/sources/nasa-exoplanet-archive'
@@ -157,10 +177,12 @@ export interface FileRouteTypes {
     | '/'
     | '/api-keys'
     | '/pricing'
+    | '/sign-in'
     | '/apps/lookup'
     | '/apps/neighborhood'
     | '/apps/resolve'
     | '/apps/system'
+    | '/auth/$'
     | '/docs/api'
     | '/sources/gaia'
     | '/sources/nasa-exoplanet-archive'
@@ -172,10 +194,12 @@ export interface FileRouteTypes {
     | '/'
     | '/api-keys'
     | '/pricing'
+    | '/sign-in'
     | '/apps/lookup'
     | '/apps/neighborhood'
     | '/apps/resolve'
     | '/apps/system'
+    | '/auth/$'
     | '/docs/api'
     | '/sources/gaia'
     | '/sources/nasa-exoplanet-archive'
@@ -188,10 +212,12 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ApiKeysRoute: typeof ApiKeysRoute
   PricingRoute: typeof PricingRoute
+  SignInRoute: typeof SignInRoute
   AppsLookupRoute: typeof AppsLookupRoute
   AppsNeighborhoodRoute: typeof AppsNeighborhoodRoute
   AppsResolveRoute: typeof AppsResolveRoute
   AppsSystemRoute: typeof AppsSystemRoute
+  AuthSplatRoute: typeof AuthSplatRoute
   DocsApiRoute: typeof DocsApiRouteWithChildren
   SourcesGaiaRoute: typeof SourcesGaiaRoute
   SourcesNasaExoplanetArchiveRoute: typeof SourcesNasaExoplanetArchiveRoute
@@ -222,6 +248,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PricingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sign-in': {
+      id: '/sign-in'
+      path: '/sign-in'
+      fullPath: '/sign-in'
+      preLoaderRoute: typeof SignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/apps/lookup': {
       id: '/apps/lookup'
       path: '/apps/lookup'
@@ -248,6 +281,13 @@ declare module '@tanstack/react-router' {
       path: '/apps/system'
       fullPath: '/apps/system'
       preLoaderRoute: typeof AppsSystemRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/$': {
+      id: '/auth/$'
+      path: '/auth/$'
+      fullPath: '/auth/$'
+      preLoaderRoute: typeof AuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/docs/api': {
@@ -310,10 +350,12 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ApiKeysRoute: ApiKeysRoute,
   PricingRoute: PricingRoute,
+  SignInRoute: SignInRoute,
   AppsLookupRoute: AppsLookupRoute,
   AppsNeighborhoodRoute: AppsNeighborhoodRoute,
   AppsResolveRoute: AppsResolveRoute,
   AppsSystemRoute: AppsSystemRoute,
+  AuthSplatRoute: AuthSplatRoute,
   DocsApiRoute: DocsApiRouteWithChildren,
   SourcesGaiaRoute: SourcesGaiaRoute,
   SourcesNasaExoplanetArchiveRoute: SourcesNasaExoplanetArchiveRoute,

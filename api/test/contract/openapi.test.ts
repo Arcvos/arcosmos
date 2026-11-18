@@ -46,12 +46,14 @@ describe('OpenAPI document', () => {
     }
   })
 
-  it('documents a missing key and a bad key as the 401s of every route', () => {
+  it('documents a missing key and a bad key as the 401s of every route, and a missing session on the key routes', () => {
     for (const { path, method, op } of operations()) {
       const schema = op.responses['401'].content['application/json'].schema
       const refs = (schema.anyOf ?? schema.oneOf ?? []).map((s: any) => s.$ref)
+      // The routes that manage keys may act for someone signed in on the website.
+      const session = path.startsWith('/api-keys') ? ['#/components/schemas/SignInRequiredError'] : []
       expect(refs.sort(), `${method.toUpperCase()} ${path}`).toEqual([
-        '#/components/schemas/ApiKeyRequiredError', '#/components/schemas/InvalidApiKeyError',
+        '#/components/schemas/ApiKeyRequiredError', '#/components/schemas/InvalidApiKeyError', ...session,
       ])
     }
   })

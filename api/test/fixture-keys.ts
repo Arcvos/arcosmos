@@ -16,6 +16,9 @@ export interface FixtureKey {
 
 const suffix = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, '0')).join('')
 
+/** The account TEST_KEY belongs to: every key that isn't first-party belongs to one. No one is a member. */
+export const TEST_ACCOUNT_ID = crypto.randomUUID()
+
 /** An ordinary key. */
 export const TEST_KEY: FixtureKey = { id: crypto.randomUUID(), secret: generateKey(), client: null }
 

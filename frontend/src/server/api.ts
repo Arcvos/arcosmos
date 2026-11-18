@@ -55,8 +55,11 @@ function siteKey(): string {
 /**
  * The client for /api/v1, calling with the site's key for the visitor of the current
  * request. Call it inside a server function, where that request is known.
+ *
+ * `session` is the signed-in visitor's session cookie (server/session.ts), for the routes
+ * that manage their account's keys. The API checks it; it is sent as it came.
  */
-export function api(app: AppLabel) {
+export function api(app: AppLabel, { session }: { session?: string } = {}) {
   const headers: Record<string, string> = {
     authorization: `Bearer ${siteKey()}`,
     "x-arcosmos-app": app,
@@ -65,16 +68,6 @@ export function api(app: AppLabel) {
   // API then counts every visitor as one.
   const visitor = getRequestHeader("cf-connecting-ip");
   if (visitor) headers["x-arcosmos-visitor"] = visitor;
+  if (session) headers["x-arcosmos-session"] = session;
   return hc<AppType>(apiOrigin(), { headers, fetch: apiFetch }).api.v1;
-}
-
-/**
- * The client for /api/v1, calling with a visitor's own key and nothing of the site's: for
- * the routes a key calls on itself (its usage, its revocation).
- */
-export function apiWithKey(secret: string) {
-  return hc<AppType>(apiOrigin(), {
-    headers: { authorization: `Bearer ${secret}` },
-    fetch: apiFetch,
-  }).api.v1;
 }

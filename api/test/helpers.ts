@@ -62,12 +62,13 @@ export function fakeLimiter(success: boolean): Limiter & { keys: string[] } {
 /**
  * Calls the Worker with some of its bindings replaced, such as a rate limiter by a fake.
  * Resolves once the work it left for after the response (recording the request) is done.
+ * `origin` is the origin the request names: the API's, or the site's for /auth/*.
  */
 export async function apiWithBindings(
-  path: string, init: RequestInit, bindings: Partial<Cloudflare.Env>,
+  path: string, init: RequestInit, bindings: Partial<Cloudflare.Env>, origin = 'https://api.test',
 ): Promise<{ response: Response; body: any }> {
   const ctx = createExecutionContext()
-  const response = await app.request(`https://api.test${path}`, init, { ...env, ...bindings }, ctx)
+  const response = await app.request(`${origin}${path}`, init, { ...env, ...bindings }, ctx)
   const text = await response.text()
   await waitOnExecutionContext(ctx)
   return { response, body: text ? JSON.parse(text) : null }

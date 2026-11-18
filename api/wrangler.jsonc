@@ -3,8 +3,14 @@
 	"name": "api",
 	"main": "src/index.ts",
 	"compatibility_date": "2026-11-11",
+	// Better Auth (src/auth.ts) needs node:async_hooks, and its password module, imported
+	// though unused, needs node:crypto.
+	"compatibility_flags": ["nodejs_compat"],
 	// Production. The workers.dev address still answers, but isn't the official one.
 	"routes": [{ "pattern": "api.arcosmos.space", "custom_domain": true }],
+	// The site's origin, where people sign in (src/auth.ts). The site relays its /auth/*
+	// requests here. Locally, .dev.vars sets it to http://localhost:3000.
+	"vars": { "AUTH_URL": "https://arcosmos.space" },
 	"r2_buckets": [
 		{
 			// Catalog tiles (Gaia subset) and retained raw files.
@@ -51,6 +57,10 @@
 	]
 	// INTERNAL_TOKEN (enables /internal routes) is a secret: `.dev.vars` locally,
 	// `wrangler secret put INTERNAL_TOKEN` when deployed.
+	//
+	// Sign-in's secrets, the same way: BETTER_AUTH_SECRET (`openssl rand -base64 32`),
+	// GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET.
+	// Each provider's callback is <AUTH_URL>/auth/callback/<google|github>.
 	//
 	// PostgreSQL: DATABASE_URL in .dev.vars locally. Hosted, two Hyperdrive bindings, both
 	// required (src/db.ts): HYPERDRIVE (cached, catalog reads) and HYPERDRIVE_FRESH (caching

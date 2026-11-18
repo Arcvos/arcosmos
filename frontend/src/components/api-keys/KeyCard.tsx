@@ -1,17 +1,14 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import {
   ChevronDownIcon,
   CircleAlertIcon,
-  EyeIcon,
-  EyeOffIcon,
   KeyRoundIcon,
   LoaderCircleIcon,
   RotateCwIcon,
   TrashIcon,
 } from "lucide-react";
-import type { ApiKeyUsage, ApiRequest } from "api/rpc";
+import type { ApiKey, ApiKeyUsage, ApiRequest } from "api/rpc";
 import { cn } from "cn";
-import { CopyButton } from "#/components/apps/CopyButton";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
@@ -25,39 +22,47 @@ import {
   TableRow,
 } from "#/components/ui/table";
 import { getApiKey, listApiKeyRequests, revokeApiKey } from "#/server/api-keys";
-import { removeStoredKey, type StoredKey } from "./store";
 
 type Usage =
   | { state: "loading" }
   | { state: "ready"; usage: ApiKeyUsage }
-  /** The API refuses the key: revoked elsewhere, or unknown to this database. */
-  | { state: "refused"; message: string }
   | { state: "error"; message: string };
 
 const UNREACHABLE = "The Arcosmos API couldn't be reached. It may be restarting.";
 
-/** One key this browser holds: the key itself, what it has been used for, and revoking it. */
-export function KeyCard({ apiKey, fresh }: { apiKey: StoredKey; fresh: boolean }) {
+/**
+ * One of the account's keys: its name and prefix, what it has been used for, and revoking
+ * it. The key itself isn't here: the API shows it once, when it is created.
+ */
+export function KeyCard({
+  apiKey,
+  fresh,
+  onChange,
+}: {
+  apiKey: ApiKey;
+  fresh: boolean;
+  /** Called once the key is revoked, to reload the list. */
+  onChange: () => void;
+}) {
   const [usage, setUsage] = useState<Usage>({ state: "loading" });
   const [reloads, setReloads] = useState(0);
-  const { id, secret } = apiKey;
+  const { id } = apiKey;
+  const revoked = apiKey.revoked_at !== null;
 
   useEffect(() => {
     let current = true;
     setUsage((u) => (u.state === "ready" ? u : { state: "loading" }));
-    getApiKey({ data: { id, secret } })
+    getApiKey({ data: { id } })
       .then((body) => {
         if (!current) return;
-        if (!("error" in body)) setUsage({ state: "ready", usage: body.data.usage });
-        else if (body.error.code === "invalid_api_key")
-          setUsage({ state: "refused", message: body.error.message });
-        else setUsage({ state: "error", message: body.error.message });
+        if ("error" in body) setUsage({ state: "error", message: body.error.message });
+        else setUsage({ state: "ready", usage: body.data.usage });
       })
       .catch(() => current && setUsage({ state: "error", message: UNREACHABLE }));
     return () => {
       current = false;
     };
-  }, [id, secret, reloads]);
+  }, [id, reloads]);
 
   const refresh = useCallback(() => setReloads((n) => n + 1), []);
 
@@ -65,6 +70,7 @@ export function KeyCard({ apiKey, fresh }: { apiKey: StoredKey; fresh: boolean }
     <Card
       className={cn(
         "gap-5 px-5 py-5",
+        revoked && "opacity-75",
         fresh &&
           "ring-2 ring-nebula bg-[radial-gradient(90%_60%_at_100%_0%,color-mix(in_oklab,var(--color-nebula)_18%,transparent),transparent_70%)]",
       )}
@@ -82,10 +88,17 @@ export function KeyCard({ apiKey, fresh }: { apiKey: StoredKey; fresh: boolean }
                   New
                 </Badge>
               )}
+              {revoked && <Badge variant="outline">Revoked</Badge>}
             </h3>
             <p className="text-xs text-muted-foreground">
-              Created {formatDateTime(apiKey.created_at)} ·{" "}
-              <span className="font-mono">{apiKey.prefix}</span>
+              <span className="font-mono">{apiKey.prefix}…</span> · Created{" "}
+              <LocalTime iso={apiKey.created_at} />
+              {apiKey.revoked_at && (
+                <>
+                  {" "}
+                  · Revoked <LocalTime iso={apiKey.revoked_at} />
+                </>
+              )}
             </p>
           </div>
         </div>
@@ -97,25 +110,11 @@ export function KeyCard({ apiKey, fresh }: { apiKey: StoredKey; fresh: boolean }
             />
             Refresh
           </Button>
-          {usage.state !== "refused" && <RevokeButton apiKey={apiKey} />}
+          {!revoked && <RevokeButton id={id} onRevoked={onChange} />}
         </div>
       </header>
 
-      <SecretField secret={secret} revealed={fresh} />
-
-      {usage.state === "refused" ? (
-        <Alert variant="destructive">
-          <CircleAlertIcon />
-          <AlertTitle>The API no longer accepts this key</AlertTitle>
-          <AlertDescription>
-            <p>{usage.message}</p>
-            <Button variant="outline" size="sm" onClick={() => removeStoredKey(id)}>
-              <TrashIcon data-icon="inline-start" />
-              Remove from this browser
-            </Button>
-          </AlertDescription>
-        </Alert>
-      ) : usage.state === "error" ? (
+      {usage.state === "error" ? (
         <Alert variant="destructive">
           <CircleAlertIcon />
           <AlertTitle>Usage couldn't be loaded</AlertTitle>
@@ -126,39 +125,9 @@ export function KeyCard({ apiKey, fresh }: { apiKey: StoredKey; fresh: boolean }
       )}
 
       {usage.state === "ready" && usage.usage.requests > 0 && (
-        <RequestLog apiKey={apiKey} total={usage.usage.requests} />
+        <RequestLog id={id} total={usage.usage.requests} />
       )}
     </Card>
-  );
-}
-
-/** The key, masked until revealed, with a copy button. */
-function SecretField({ secret, revealed: initial }: { secret: string; revealed: boolean }) {
-  const [revealed, setRevealed] = useState(initial);
-  const shown = revealed ? secret : `${secret.slice(0, 10)}${"•".repeat(secret.length - 10)}`;
-
-  return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-center gap-2 rounded-lg border border-border bg-background/50 py-1.5 pr-1.5 pl-3">
-        <code className="flex-1 font-mono text-[13px] break-all text-foreground/90">{shown}</code>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          onClick={() => setRevealed((r) => !r)}
-          aria-label={revealed ? "Hide key" : "Show key"}
-          className="text-muted-foreground hover:text-foreground"
-        >
-          {revealed ? <EyeOffIcon /> : <EyeIcon />}
-        </Button>
-        <CopyButton text={secret} label="Copy key" />
-      </div>
-      {initial && (
-        <p className="text-xs text-muted-foreground">
-          Saved in this browser. Copy it now to use it anywhere else: the API won't show it again.
-        </p>
-      )}
-    </div>
   );
 }
 
@@ -237,11 +206,9 @@ interface Log {
 }
 
 /** A page of the key's requests, after the ones already shown. */
-async function fetchPage(apiKey: StoredKey, kept: ApiRequest[], cursor?: string): Promise<Log> {
+async function fetchPage(id: string, kept: ApiRequest[], cursor?: string): Promise<Log> {
   try {
-    const body = await listApiKeyRequests({
-      data: { id: apiKey.id, secret: apiKey.secret, cursor },
-    });
+    const body = await listApiKeyRequests({ data: { id, cursor } });
     if ("error" in body)
       return { state: "error", requests: kept, next: null, message: body.error.message };
     return {
@@ -258,7 +225,7 @@ async function fetchPage(apiKey: StoredKey, kept: ApiRequest[], cursor?: string)
  * The key's requests, newest first, loaded when opened and a page at a time. A refresh
  * that changes the total reloads it from the first page.
  */
-function RequestLog({ apiKey, total }: { apiKey: StoredKey; total: number }) {
+function RequestLog({ id, total }: { id: string; total: number }) {
   const [open, setOpen] = useState(false);
   const [log, setLog] = useState<Log>({ state: "loading", requests: [], next: null });
 
@@ -266,15 +233,15 @@ function RequestLog({ apiKey, total }: { apiKey: StoredKey; total: number }) {
     if (!open) return;
     let current = true;
     setLog({ state: "loading", requests: [], next: null });
-    void fetchPage(apiKey, []).then((page) => current && setLog(page));
+    void fetchPage(id, []).then((page) => current && setLog(page));
     return () => {
       current = false;
     };
-  }, [open, total, apiKey]);
+  }, [open, total, id]);
 
   async function more(cursor: string) {
     setLog({ ...log, state: "loading" });
-    setLog(await fetchPage(apiKey, log.requests, cursor));
+    setLog(await fetchPage(id, log.requests, cursor));
   }
 
   return (
@@ -358,8 +325,8 @@ function RequestLog({ apiKey, total }: { apiKey: StoredKey; total: number }) {
   );
 }
 
-/** Revokes the key after a second click, then forgets it in this browser. */
-function RevokeButton({ apiKey }: { apiKey: StoredKey }) {
+/** Revokes the key after a second click. */
+function RevokeButton({ id, onRevoked }: { id: string; onRevoked: () => void }) {
   const [step, setStep] = useState<"idle" | "confirm" | "revoking">("idle");
   const [error, setError] = useState<string | null>(null);
 
@@ -367,10 +334,9 @@ function RevokeButton({ apiKey }: { apiKey: StoredKey }) {
     setStep("revoking");
     setError(null);
     try {
-      const body = await revokeApiKey({ data: { id: apiKey.id, secret: apiKey.secret } });
-      // Already refused (revoked elsewhere): there is nothing left to revoke.
-      if (!("error" in body) || body.error.code === "invalid_api_key") {
-        removeStoredKey(apiKey.id);
+      const body = await revokeApiKey({ data: { id } });
+      if (!("error" in body)) {
+        onRevoked();
         return;
       }
       setError(body.error.message);
@@ -426,7 +392,36 @@ function StatusCode({ status }: { status: number }) {
   return <span className={cn("font-mono font-medium tabular-nums", tone)}>{status}</span>;
 }
 
-// Keys render only in the browser (the server has none), so local time formats are safe.
+// Keys are rendered on the server too, which knows neither the reader's locale nor their
+// time zone. Dates rendered then (LocalTime) show in UTC, and switch to local time once
+// the page has hydrated, so the two renders match. Usage and requests load in the
+// browser only, so they use local time straight away.
+
+const noSubscription = () => () => {};
+
+/** False on the server and while hydrating, true from then on. */
+function useHydrated() {
+  return useSyncExternalStore(
+    noSubscription,
+    () => true,
+    () => false,
+  );
+}
+
+const utcFormat = new Intl.DateTimeFormat("en-US", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "UTC",
+});
+
+function LocalTime({ iso }: { iso: string }) {
+  const hydrated = useHydrated();
+  return (
+    <time dateTime={iso}>
+      {hydrated ? formatDateTime(iso) : `${utcFormat.format(new Date(iso))} UTC`}
+    </time>
+  );
+}
 
 const dateTimeFormat = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
