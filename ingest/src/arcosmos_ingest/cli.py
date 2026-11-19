@@ -25,6 +25,7 @@ JOBS = {
     "gcns": (cds_catalogs.GCNS, "load GCNS, the Gaia Catalogue of Nearby Stars (100 pc)"),
     "nearby-stars": (nearby_stars.JOB,
                      "build the 3D nearby-stars table from the active CNS5 and GCNS releases"),
+    "jmdc": (cds_catalogs.JMDC, "load JMDC, the JMMC Measured Stellar Diameters Catalogue"),
 }
 
 
@@ -120,7 +121,8 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("migrate", help="apply pending database migrations from db/migrations")
     commands.add_parser("status", help="list catalog releases and recent ingestion runs")
     commands.add_parser("identity", help="sync canonical objects and identifiers from the "
-                                         "active nearby-stars and Exoplanet Archive releases")
+                                         "active nearby-stars and Exoplanet Archive releases, "
+                                         "and SIMBAD and JMDC when loaded")
     commands.add_parser("sky-index", help="rebuild the cone-search pixels for positions "
                                           "SIMBAD's own HEALPix index misses (identity "
                                           "sync also does this)")

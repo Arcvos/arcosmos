@@ -93,7 +93,8 @@ const getCatalogRowRoute = apiRoute({
     + '**Keys.** SIMBAD: the oid. CNS5: the CNS5 number. GCNS: the Gaia EDR3 source id. NASA Exoplanet '
     + 'Archive: a planet name (`pl_name`), giving its row in the composite parameters table, or a host '
     + 'name (`hostname`), giving the row its stellar parameters are read from (its first planet in the '
-    + "archive's order).\n\n"
+    + "archive's order). JMDC: the star's name as the catalog writes it (`ID1`, such as `HD39801`), "
+    + 'giving every measurement of the star, one row each, in `rows`.\n\n'
     + '`nearby-stars` has no records of its own: its rows are CNS5 and GCNS records, which `source` names '
     + 'in nearby-search results.',
   request: {
@@ -339,22 +340,26 @@ export const catalogs = createRouter()
       if (!keyColumn || record === null) continue
 
       const order = spec.order ? sql`order by ${sql(spec.order)}` : sql``
-      const [row] = await sql<Record<string, unknown>[]>`
+      const limit = spec.rows === 'all' ? sql`` : sql`limit 1`
+      const rows = await sql<Record<string, unknown>[]>`
         select ${sql(docs.map((col) => col.column_name))} from ${sql(spec.table)}
-        where ${sql(spec.key)} = ${record} ${order} limit 1`
+        where ${sql(spec.key)} = ${record} ${order} ${limit}`
+      const [row] = rows
       if (!row) continue
 
+      const values = (r: Record<string, unknown>) => docs.map((col) => ({
+        name: col.column_name,
+        value: jsonValue(r[col.column_name]),
+        unit: col.unit,
+        description: col.description,
+      }))
       return c.json({
         data: {
           source: { catalog: catalog.id, release: catalog.release, record },
           table: keyColumn.table_name,
           key_column: keyColumn.column_name,
-          columns: docs.map((col) => ({
-            name: col.column_name,
-            value: jsonValue(row[col.column_name]),
-            unit: col.unit,
-            description: col.description,
-          })),
+          columns: values(row),
+          ...(spec.rows === 'all' && { rows: rows.map(values) }),
         },
         metadata: { ...metadata(), catalogs: [catalog] },
       }, 200)

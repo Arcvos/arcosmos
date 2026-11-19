@@ -35,6 +35,12 @@ describe('references', () => {
     expect(bibcodeReference('  ')).toBeUndefined()
   })
 
+  it('reads a bibcode of dots, or a year and dots, as JMDC writes for old publications, as none', () => {
+    expect(bibcodeReference('...................')).toBeUndefined()
+    expect(bibcodeReference('1931...............')).toBeUndefined()
+    expect(bibcodeReference('2020yCat.1350....0G')?.bibcode).toBe('2020yCat.1350....0G')
+  })
+
   it('decodes HTML entities in citations', () => {
     expect(decodeEntities('Su&aacute;rez &amp; &#233;&#x00E9; &uuml;')).toBe('Suárez & éé ü')
     expect(decodeEntities('&unknown;')).toBe('&unknown;')

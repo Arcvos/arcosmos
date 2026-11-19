@@ -17,6 +17,7 @@ pnpm ingest cns5           # CNS5, all known objects within 25 pc        -> cns5
 pnpm ingest gcns           # GCNS, Gaia objects within about 100 pc      -> gcns.selected
 pnpm ingest nearby-stars   # 3D table built from the active CNS5 + GCNS -> nearby.stars
 pnpm ingest simbad         # SIMBAD: full the first time, then what changed -> simbad.*
+pnpm ingest jmdc           # JMDC, measured star diameters (VizieR II/345) -> jmdc.diameters
 pnpm ingest identity       # canonical objects and identifiers from the above
 pnpm ingest resolve "Proxima Centauri b"
 pnpm ingest status         # releases and recent runs
@@ -92,9 +93,15 @@ The normalizer's tests need a database with the migrations applied (use a scratc
 TEST_DATABASE_URL=postgresql://... uv run pytest
 ```
 
-CDS catalogs (CNS5, GCNS) keep the CDS labels as column names, so they match their
+CDS catalogs (CNS5, GCNS, JMDC) keep the CDS labels as column names, so they match their
 VizieR documentation exactly. Mixed-case labels need quotes in SQL (`select "Plx" from
 gcns.selected`). If CDS's main archive is down, the files come from the NAOJ mirror.
+
+JMDC has one row per published measurement and no row id, so a JMDC record is a star:
+its `ID1` and every row with it. Identity sync links each star to the one object with an
+identifier that normalizes like its `ID1`, or else like the name a publication used
+(`ID2`), and leaves it unlinked when no object, or several, match. JMDC creates no objects.
+Run `pnpm ingest identity` after loading it.
 
 `nearby.stars` has clean column names, positions in parsecs (`x_pc`, `y_pc`, `z_pc`,
 ICRS-aligned, Sun at the origin) and a GiST-indexed `position` cube. Stars within 10

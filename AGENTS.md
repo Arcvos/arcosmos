@@ -239,6 +239,10 @@ and the frontend shows the same reference inside the site at `/docs/api`.
 - `GET /objects/{identifier}` resolves a name, designation or object id. It returns the object's
   identifiers, relations and per-source measurements, with units, uncertainties, references and
   catalog releases.
+  - A star's measured angular diameters come from JMDC (`jmdc.diameters`, VizieR II/345, the
+    2021 copy). A JMDC record is a star (`ID1`) with a row per published measurement, so a
+    record table can read every row (`rows: 'all'` in `measurements.ts`). Each diameter
+    carries its method and band (`basis`) and the catalog's `note`.
 - `POST /objects/resolve` resolves up to 100 identifiers. Each gets its own status: `resolved`,
   `ambiguous`, `not_found` or `invalid`. A resolved entry carries the object's position as
   `GET /objects/{identifier}` gives it (`positionsOf` in `objects.ts`, one query per batch).
@@ -318,7 +322,8 @@ and the frontend shows the same reference inside the site at `/docs/api`.
 
 - `GET /catalogs` and `/catalogs/{id}` cover releases, licenses, citations and column
   documentation.
-- `GET /catalogs/{id}/records/{key}` returns one row as published.
+- `GET /catalogs/{id}/records/{key}` returns one row as published. A JMDC record returns all
+  of its rows, in `rows`.
 
 **Exoplanets** (`exoplanets.ts`)
 

@@ -28,7 +28,7 @@ export const SourceSchema = z.object({
     example: '2026-10-14',
   }),
   record: z.string().optional().openapi({
-    description: "The record's key in the catalog: a SIMBAD oid, a planet or host name, a source id.",
+    description: "The record's key in the catalog: a SIMBAD oid, a planet or host name, a source id, a JMDC star name.",
     example: '3379714',
   }),
 }).openapi('Source', { description: 'Where a value comes from.' })
@@ -100,7 +100,10 @@ export const MeasurementSchema = z.object({
       + 'log_luminosity, log_surface_gravity, age, orbital_period, semi_major_axis, eccentricity, '
       + 'inclination, equilibrium_temperature, insolation_flux, spectral_type, morphological_type, object_type, '
       + 'angular_size_major_axis, angular_size_minor_axis, angular_size_position_angle, '
-      + 'magnitude_<system>_<band>, and others. `proper_motion_ra` is mu_alpha* = mu_alpha cos(dec).',
+      + 'angular_diameter_limb_darkened, angular_diameter_uniform_disk, '
+      + 'magnitude_<system>_<band>, and others. `proper_motion_ra` is mu_alpha* = mu_alpha cos(dec). '
+      + "A star's angular diameter is limb-darkened when corrected for its darker edge, the diameter of the "
+      + 'star itself; a uniform disk fitted to the data is a few percent smaller, depending on the wavelength.',
     example: 'parallax',
   }),
   value: z.union([z.number(), z.string()]).openapi({ description: 'The value as published.', example: 768.0665 }),
@@ -121,6 +124,11 @@ export const MeasurementSchema = z.object({
   quality: z.string().optional().openapi({
     description: "The catalog's quality grade for the value (SIMBAD: A best to E worst).",
     example: 'A',
+  }),
+  note: z.string().optional().openapi({
+    description: "The catalog's note on the value or the object, as published. JMDC's say how a diameter was "
+      + 'derived and flag doubtful values, pulsating stars and binaries.',
+    example: 'Time serie of pulsating Cepheid.',
   }),
   reference: ReferenceSchema.optional(),
   source: SourceSchema,

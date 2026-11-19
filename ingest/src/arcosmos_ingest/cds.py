@@ -4,6 +4,8 @@ A CDS ReadMe declares each data file's record length and row count (File Summary
 each column's byte range, Fortran-style format, unit, label and explanation
 (Byte-by-byte Description). An explanation can start with value limits ("[0/90]") and a
 null marker: "?" means a blank field is null, and "?=-" means the text "-" is null too.
+A numeric field whose marker is a dash is also null when it holds several dashes: JMDC
+(II/345) declares "?=-" and writes "---".
 """
 
 from __future__ import annotations
@@ -202,6 +204,10 @@ def to_csv(data_path: Path, fields: list[CdsField], out_path: Path) -> Conversio
     """
     slices = [(f.start - 1, f.end) for f in fields]
     nulls = [f.null_value if f.nullable else None for f in fields]
+    # A run of dashes can't be a number, so where the marker is a dash it means null too.
+    # Text fields keep the value: there a run of dashes may be what the catalog wrote.
+    dashes = [null is not None and null.strip("-") == "" and f.kind != "A"
+              for f, null in zip(fields, nulls)]
     d_format = [f.kind == "D" for f in fields]
     checked = [i for i, f in enumerate(fields)
                if f.kind in "FED" and f.width >= EXACTNESS_CHECK_WIDTH]
@@ -221,9 +227,10 @@ def to_csv(data_path: Path, fields: list[CdsField], out_path: Path) -> Conversio
             result.rows += 1
             result.max_line_length = max(result.max_line_length, len(line))
             values: list[str | None] = []
-            for (a, b), null, is_d in zip(slices, nulls, d_format):
+            for (a, b), null, dash, is_d in zip(slices, nulls, dashes, d_format):
                 value = line[a:b].strip()
-                if not value or (null is not None and value == null):
+                if not value or (null is not None and value == null) \
+                        or (dash and value.strip("-") == ""):
                     values.append(None)
                 else:
                     values.append(value.replace("D", "E").replace("d", "e") if is_d else value)

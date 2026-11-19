@@ -22,8 +22,11 @@ interface QuantitySpec {
   uncertainty?: UncertaintySpec
   /** Limit flag column: 1 means an upper limit, -1 a lower limit. */
   limit?: string
-  basis?: string
+  /** The column saying what the value is of or how it was obtained, or the columns it's written from. */
+  basis?: string | { columns: string[]; text: (row: Row) => string | null }
   quality?: string
+  /** Column holding the catalog's free-text note on the value. */
+  note?: string
   reference?: { column: string; format: 'bibcode' | 'html_link' }
   /** Read the quantity only when this column's value is (or isn't) one of these. */
   when?: { column: string; in?: string[]; notIn?: string[] }
@@ -34,8 +37,13 @@ export interface RecordTable {
   table: string
   /** Column holding the record key. */
   key: string
-  /** When several rows share a key, the first by this column is read. */
+  /** When several rows share a key, the first by this column is read, or all in this order. */
   order?: string
+  /**
+   * 'all' when a record is every row with its key, as JMDC's are (a star, with one row
+   * per published measurement). Otherwise a record is one row.
+   */
+  rows?: 'all'
   /** Further columns the caller reads from the row. */
   extra?: string[]
   quantities: QuantitySpec[]
@@ -184,6 +192,40 @@ const GCNS: RecordTable = {
   ],
 }
 
+// JMDC: angular diameters measured directly. A record is a star, keyed by the catalog's
+// normalised name for it (ID1), and holds one row per published measurement, in the
+// catalog's order. e_LDdiam is the error of both diameters. Method is a code (the ReadMe's
+// note 4), written out in the basis with the band. The band is written loosely, and a bare
+// number is a wavelength in microns (note 3). The 1930s rows have no bibcode, only dots.
+const JMDC_METHODS: Record<number, string> = {
+  1: 'optical interferometry',
+  2: 'lunar occultation',
+  3: 'intensity interferometry',
+}
+
+/** How a JMDC diameter was measured: 'optical interferometry, K', 'lunar occultation, 2.2 µm'. */
+export function jmdcBasis(row: Row): string | null {
+  const method = JMDC_METHODS[num(row.Method) ?? 0] ?? null
+  const band = text(row.Band)
+  const microns = band !== null && /^\d+(\.\d+)?(\s*-\s*\d+(\.\d+)?)?$/.test(band)
+  return [method, microns ? `${band} µm` : band].filter((s) => s !== null).join(', ') || null
+}
+
+const JMDC: RecordTable = {
+  table: 'jmdc.diameters',
+  key: 'ID1',
+  order: 'source_row',
+  rows: 'all',
+  quantities: ([
+    ['angular_diameter_limb_darkened', 'LDdiam'],
+    ['angular_diameter_uniform_disk', 'UDdiam'],
+  ] as const).map(([quantity, value]): QuantitySpec => ({
+    quantity, value, unit: 'mas', uncertainty: symmetric('e_LDdiam'),
+    basis: { columns: ['Method', 'Band'], text: jmdcBasis }, note: 'Notes',
+    reference: { column: 'BibCode', format: 'bibcode' },
+  })),
+}
+
 const ARCHIVE_ID = 'nasa-exoplanet-archive'
 
 /** The table and key to read a catalog record from, if its catalog has measurements. */
@@ -192,6 +234,7 @@ export function recordTable(catalog: string, recordKey: string): { spec: RecordT
     case 'simbad': return { spec: SIMBAD, key: recordKey }
     case 'cns5': return { spec: CNS5, key: recordKey }
     case 'gcns': return { spec: GCNS, key: recordKey }
+    case 'jmdc': return { spec: JMDC, key: recordKey }
     case ARCHIVE_ID:
       if (recordKey.startsWith('planet:')) return { spec: ARCHIVE_PLANET, key: recordKey.slice(7) }
       if (recordKey.startsWith('host:')) return { spec: ARCHIVE_HOST, key: recordKey.slice(5) }
@@ -214,17 +257,19 @@ export function columnsOf(spec: RecordTable): string[] {
     if (u?.kind === 'asymmetric') { columns.add(u.plus); columns.add(u.minus) }
     if (u?.kind === 'error_ellipse') { columns.add(u.major); columns.add(u.minor); columns.add(u.angle) }
     if (u?.kind === 'percentiles') { columns.add(u.p16); columns.add(u.p84) }
-    for (const c of [q.limit, q.basis, q.quality, q.reference?.column, q.when?.column]) if (c) columns.add(c)
+    const basis = typeof q.basis === 'string' ? [q.basis] : q.basis?.columns ?? []
+    for (const c of [q.limit, ...basis, q.quality, q.note, q.reference?.column, q.when?.column]) if (c) columns.add(c)
   }
   return [...columns]
 }
 
-export async function readRecord(sql: Sql, spec: RecordTable, key: string): Promise<Row | null> {
+/** A record's rows: its one row, or every row when the catalog keeps several per record. */
+export async function readRecord(sql: Sql, spec: RecordTable, key: string): Promise<Row[]> {
   const order = spec.order ? sql`order by ${sql(spec.order)}` : sql``
-  const [row] = await sql<Row[]>`
+  const limit = spec.rows === 'all' ? sql`` : sql`limit 1`
+  return sql<Row[]>`
     select ${sql(columnsOf(spec))} from ${sql(spec.table)}
-    where ${sql(spec.key)} = ${key} ${order} limit 1`
-  return row ?? null
+    where ${sql(spec.key)} = ${key} ${order} ${limit}`
 }
 
 export function num(value: unknown): number | null {
@@ -288,8 +333,9 @@ export function measurementsFrom(spec: RecordTable, row: Row, source: Source): M
     const value = typeof raw === 'string' ? text(raw) : num(raw)
     if (value === null) continue
     const flag = q.limit ? num(row[q.limit]) : null
-    const basis = q.basis ? text(row[q.basis]) : null
+    const basis = typeof q.basis === 'string' ? text(row[q.basis]) : q.basis ? q.basis.text(row) : null
     const quality = q.quality ? text(row[q.quality]) : null
+    const note = q.note ? text(row[q.note]) : null
     const ref = reference(row, q.reference)
     result.push({
       quantity: q.quantity,
@@ -300,6 +346,7 @@ export function measurementsFrom(spec: RecordTable, row: Row, source: Source): M
       ...(flag === -1 && { limit: 'lower' as const }),
       ...(basis && { basis }),
       ...(quality && { quality }),
+      ...(note && { note }),
       ...(ref && { reference: ref }),
       source,
     })

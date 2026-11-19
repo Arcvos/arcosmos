@@ -234,3 +234,27 @@ GCNS = CdsCatalog(
     pg_schema="gcns",
     tables=(CdsTable("selected", "table1c.dat", unique=("GaiaEDR3",)),),
 )
+
+# One row per published measurement, so a star (ID1, the catalog's normalised star name)
+# has as many rows as it has measurements. No column, or set of columns, identifies a row.
+# JMMC keeps a newer version at jmdc.jmmc.fr; this is the copy CDS holds (2021).
+JMDC = CdsCatalog(
+    catalog=CatalogInfo(
+        id="jmdc",
+        name="JMMC Measured Stellar Diameters Catalogue (JMDC)",
+        provider="Duvert 2016, JMMC, via CDS VizieR",
+        hosting_tier="hosted",
+        description=(
+            "Angular diameters of stars measured directly, by optical interferometry, "
+            "intensity interferometry and lunar occultation, as published since Michelson's "
+            "first measurements. One row per published measurement."
+        ),
+        homepage_url="https://cdsarc.cds.unistra.fr/viz-bin/cat/II/345",
+        citation=f"Duvert G. 2016, VizieR Online Data Catalog II/345 (2016yCat.2345....0D), "
+                 f"introduced in Chelli A., Duvert G. et al. 2016, A&A 589, A112 "
+                 f"(2016A&A...589A.112C). {VIZIER_ACKNOWLEDGEMENT}",
+    ),
+    vizier_id="II/345",
+    pg_schema="jmdc",
+    tables=(CdsTable("diameters", "jmdc.dat", indexed=("ID1",)),),
+)

@@ -341,13 +341,21 @@ interface RecordRef {
   release: string | null
 }
 
-/** Each catalog record's row, read from the catalog's active release, with its measurements. */
+/**
+ * Each catalog record's row, read from the catalog's active release, with its measurements.
+ * A JMDC record has a row per measurement: `row` is its first, and the measurements are all of them.
+ */
 export function readRecords<R extends RecordRef>(sql: Sql, records: R[]) {
   return Promise.all(records.map(async (r) => {
     const target = recordTable(r.catalog_id, r.record_key)
-    const row = target ? await readRecord(sql, target.spec, target.key) : null
+    const rows = target ? await readRecord(sql, target.spec, target.key) : []
     const source: Source = { catalog: r.catalog_id, release: r.release, record: recordLabel(r.catalog_id, r.record_key) }
-    return { record: r, row, source, measurements: target && row ? measurementsFrom(target.spec, row, source) : [] }
+    return {
+      record: r,
+      row: rows[0] ?? null,
+      source,
+      measurements: target ? rows.flatMap((row) => measurementsFrom(target.spec, row, source)) : [],
+    }
   }))
 }
 

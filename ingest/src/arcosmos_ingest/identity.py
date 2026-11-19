@@ -17,7 +17,9 @@ Runs as one transaction over the active releases and is safe to repeat:
      c. every other SIMBAD object gets an object of its own;
      d. SIMBAD's positions and coarse types fill in what other sources didn't set.
      SIMBAD's identifiers stay in simbad.ident; resolution and matching read them there.
-  6. Canonical names are recomputed from the best identifier each object has, SIMBAD's
+  6. JMDC stars, when a release is active, are linked to the one object that carries
+     their name (see _link_jmdc). JMDC creates no objects.
+  7. Canonical names are recomputed from the best identifier each object has, SIMBAD's
      proper names included, with SIMBAD's main identifier as the fallback.
 
 Objects are never deleted or re-keyed. A record maps to the same object in every
@@ -41,7 +43,7 @@ from .config import Config, ingest_version
 from .db import connect, require_migrated
 from .pgload import table_suffix
 from .releases import IngestError
-from .sources.cds_catalogs import CNS5, GCNS
+from .sources.cds_catalogs import CNS5, GCNS, JMDC
 from .sources.nasa_exoplanet_archive import JOB as NEA
 from .sources.nearby_stars import JOB as NEARBY
 from .sources.simbad import JOB as SIMBAD
@@ -69,6 +71,13 @@ MIN_SIMBAD_LINK = 0.9
 # A shared identifier with positions further apart than this is a false match. Generous,
 # because positions can be decades apart in epoch and the fastest stars move arcminutes.
 MAX_LINK_SEPARATION_ARCMIN = 10.0
+JMDC_ID = JMDC.catalog.id
+# A JMDC star matched by the name its publication used (ID2) rather than the catalog's
+# own normalised name (ID1).
+JMDC_PUBLICATION_NAME_FACTOR = 0.95
+# A JMDC star with a measurement flagged SINPE: the catalog says its SIMBAD identifier
+# isn't precise enough, usually because the star is a component of a close double.
+JMDC_IMPRECISE_FACTOR = 0.9
 
 
 def sync(cfg: Config) -> dict[str, Any]:
@@ -86,6 +95,8 @@ def sync(cfg: Config) -> dict[str, Any]:
                 _link_gcns(conn, inputs, stats)
                 if "simbad" in inputs:
                     _sync_simbad(conn, inputs, stats)
+                if JMDC_ID in inputs:
+                    _link_jmdc(conn, inputs, stats)
                 _set_canonical_names(conn, inputs, stats)
                 stats["totals"] = _totals(conn)
             # A sync can add millions of rows (one object per SIMBAD object). Until the
@@ -148,6 +159,12 @@ def _inputs(conn: psycopg.Connection) -> dict[str, dict[str, Any]]:
             "release_id": simbad["id"],
             **{t: physical(SIMBAD.pg_schema, t, simbad["release_identifier"])
                for t in ("basic", "ident", "otypedef", "merges")},
+        }
+    # JMDC is optional too. Its stars are found by name, so it links best with SIMBAD.
+    if jmdc := releases.active_release(conn, JMDC_ID):
+        inputs[JMDC_ID] = {
+            "release_id": jmdc["id"],
+            "table": physical(JMDC.pg_schema, JMDC.tables[0].name, jmdc["release_identifier"]),
         }
     return inputs
 
@@ -860,7 +877,113 @@ def _apply_simbad_properties(conn: psycopg.Connection, s: dict, params: dict
     return {"positions_set": positions, "types_set": types}
 
 
-# --- 6. Canonical names ---------------------------------------------------------------
+# --- 6. JMDC --------------------------------------------------------------------------
+
+def _link_jmdc(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
+    """Link each JMDC star to the one object that carries its name.
+
+    A JMDC record is a star: ID1, the catalog's normalised name for it (preferably HD),
+    and every row with that name, one per published measurement. The star links to the
+    objects with an identifier that normalizes like ID1 or, when none does, like one of
+    its ID2s (the names its publications used). It links only when exactly one object
+    matches. Records are links and nothing else depends on them, so each sync rebuilds
+    them from the current release: a star that no longer matches loses its link.
+    """
+    j = inputs[JMDC_ID]
+    params = {"jmdc": JMDC_ID, "release": j["release_id"], "min": MIN_SIMBAD_LINK,
+              "publication": JMDC_PUBLICATION_NAME_FACTOR, "imprecise": JMDC_IMPRECISE_FACTOR}
+    conn.execute(sql.SQL("""
+        create temp table jmdc_stars on commit drop as
+        select "ID1" as star, min(source_row) as source_row,
+               coalesce(bool_or("SINPE" = 1), false) as imprecise,
+               array_agg(distinct "ID2") filter (where "ID2" is not null) as publication_names
+        from {table} group by "ID1"
+    """).format(table=j["table"]))
+    conn.execute("""
+        create temp table jmdc_names on commit drop as
+        select * from (
+            select star, 1 as pass, normalize_identifier(star) as key from jmdc_stars
+            union
+            select star, 2, normalize_identifier(n) from jmdc_stars, unnest(publication_names) n
+        ) names
+        where key <> ''
+    """)
+    conn.execute("analyze jmdc_names")
+    # About 2,000 names, looked up in each source's identifier index. Through the
+    # known_identifiers view the planner joins all ~70 million identifiers instead (minutes,
+    # not a second), so the view's two sources are written out here.
+    simbad_hits = sql.SQL("")
+    if s := inputs.get("simbad"):
+        simbad_hits = sql.SQL("""
+            union all
+            select n.star, n.pass, r.object_id, r.confidence
+            from jmdc_names n
+            join {ident} i on i.normalized = n.key
+            join object_catalog_records r on r.catalog_id = {simbad}
+                                         and r.record_key = i.oidref::text
+            where r.confidence >= %(min)s
+        """).format(ident=s["ident"], simbad=sql.Literal(SIMBAD_ID))
+    conn.execute(sql.SQL("""
+        create temp table jmdc_candidates on commit drop as
+        with hits as (
+            select n.star, n.pass, i.object_id, i.confidence
+            from jmdc_names n
+            join object_identifiers i on i.normalized = n.key
+            where i.confidence >= %(min)s
+            {simbad_hits}
+        ),
+        objects as (
+            select h.star, h.pass, coalesce(o.merged_into, o.id) as object_id,
+                   max(h.confidence) as confidence
+            from hits h
+            join astronomical_objects o on o.id = h.object_id
+            group by 1, 2, 3
+        ),
+        ranked as (
+            select x.*, min(x.pass) over (partition by x.star) as best_pass from objects x
+        )
+        select star, pass, object_id, confidence from ranked where pass = best_pass
+    """).format(simbad_hits=simbad_hits), params)
+    conn.execute("""
+        create temp table jmdc_links on commit drop as
+        select c.star, c.object_id, s.source_row,
+               case when c.pass = 1 then 'catalog_name' else 'publication_name' end as method,
+               c.confidence * case when c.pass = 1 then 1 else %(publication)s end
+                            * case when s.imprecise then %(imprecise)s else 1 end as confidence
+        from jmdc_candidates c
+        join jmdc_stars s on s.star = c.star
+        where (select count(*) from jmdc_candidates x where x.star = c.star) = 1
+    """, params)
+    removed = conn.execute("""
+        delete from object_catalog_records r
+        where r.catalog_id = %(jmdc)s
+          and not exists (select 1 from jmdc_links l
+                          where l.star = r.record_key and l.object_id = r.object_id)
+    """, params).rowcount
+    linked = conn.execute("""
+        insert into object_catalog_records
+            (catalog_id, record_key, object_id, release_id, source_row, match_method, confidence)
+        select %(jmdc)s, star, object_id, %(release)s, source_row, method, confidence
+        from jmdc_links
+        on conflict (catalog_id, record_key) do update set
+            release_id = excluded.release_id, source_row = excluded.source_row,
+            match_method = excluded.match_method, confidence = excluded.confidence,
+            last_seen_at = now()
+    """, params).rowcount
+    (stars,) = conn.execute("select count(*) from jmdc_stars").fetchone()
+    unmatched = [r[0] for r in conn.execute("""
+        select star from jmdc_stars s
+        where not exists (select 1 from jmdc_candidates c where c.star = s.star)
+        order by star limit 50""")]
+    ambiguous = [r[0] for r in conn.execute("""
+        select star from jmdc_candidates group by star having count(*) > 1
+        order by star limit 50""")]
+    stats["jmdc"] = {"stars": stars, "records_linked_or_refreshed": linked,
+                     "links_removed": removed, "unmatched": unmatched, "ambiguous": ambiguous}
+    log.info("jmdc: %s", stats["jmdc"])
+
+
+# --- 7. Canonical names ---------------------------------------------------------------
 
 def _set_canonical_names(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
     simbad_candidates = sql.SQL("")

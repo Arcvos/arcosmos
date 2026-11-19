@@ -2,7 +2,7 @@
 // the measurement says it came from.
 import { afterAll, expect, it } from 'vitest'
 import { CatalogResponseSchema, CatalogRowResponseSchema, CatalogsResponseSchema } from '../../src/v1/catalogs-schemas.ts'
-import { api, closeDatabase, describeWithDatabase, expectSchema } from '../helpers.ts'
+import { api, closeDatabase, database, describeWithDatabase, expectSchema } from '../helpers.ts'
 
 const enc = encodeURIComponent
 
@@ -38,6 +38,30 @@ describeWithDatabase('catalogs', () => {
         expect(row.body.data.source.release).toBe(source.release)
       }
     })
+
+  it('gives every JMDC measurement of a star, in its object and in its record\'s rows', async () => {
+    const [star] = await database()<{ object_id: string; record_key: string; rows: number; values: number }[]>`
+      select r.object_id, r.record_key, count(*)::int as rows,
+             (count(d."LDdiam") + count(d."UDdiam"))::int as values
+      from object_catalog_records r
+      join jmdc.diameters d on d."ID1" = r.record_key
+      where r.catalog_id = 'jmdc'
+      group by 1, 2 having count(*) > 3
+      order by r.record_key limit 1`
+    if (!star) return // JMDC isn't loaded
+
+    const { body } = await api(`/api/v1/objects/${star.object_id}`)
+    const diameters = body.data.measurements.filter((m: any) => m.source.catalog === 'jmdc')
+    expect(diameters).toHaveLength(star.values)
+    expect(diameters.every((m: any) => m.unit === 'mas' && m.source.record === star.record_key)).toBe(true)
+    expect(body.metadata.catalogs.map((c: any) => c.id)).toContain('jmdc')
+
+    const record = await api(`/api/v1/catalogs/jmdc/records/${enc(star.record_key)}`)
+    expect(record.status).toBe(200)
+    expectSchema(CatalogRowResponseSchema, record.body)
+    expect(record.body.data.rows).toHaveLength(star.rows)
+    expect(record.body.data.columns).toEqual(record.body.data.rows[0])
+  })
 
   it('answers 404 for the derived nearby-stars catalog, which has no records of its own', async () => {
     const { status } = await api('/api/v1/catalogs/nearby-stars/records/1')

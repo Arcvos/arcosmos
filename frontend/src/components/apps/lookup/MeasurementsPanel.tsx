@@ -158,6 +158,7 @@ function ValueCell({ measurement: m }: { measurement: Measurement }) {
         )}
       </span>
       {m.basis && <span className="text-xs text-muted-foreground">{m.basis}</span>}
+      {m.note && <span className="text-xs text-muted-foreground/80 italic">{m.note}</span>}
     </span>
   );
 }

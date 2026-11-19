@@ -19,7 +19,7 @@ export const Route = createFileRoute("/sources/vizier")({
       {
         name: "description",
         content:
-          "How Arcosmos uses VizieR, the CDS library of published astronomical catalogs: popular catalogs hosted in full, starting with CNS5 and GCNS, which map the stars around the Sun.",
+          "How Arcosmos uses VizieR, the CDS library of published astronomical catalogs: popular catalogs hosted in full, starting with CNS5 and GCNS, which map the stars around the Sun, and JMDC's measured star diameters.",
       },
     ],
   }),
@@ -29,7 +29,7 @@ export const Route = createFileRoute("/sources/vizier")({
 const FACTS: Fact[] = [
   { label: "Operated by", value: "CDS, the Strasbourg Astronomical Data Center" },
   { label: "Covers", value: "More than 20,000 catalogs and tables from journals and surveys" },
-  { label: "In Arcosmos", value: "Popular catalogs hosted in full: CNS5 and GCNS so far" },
+  { label: "In Arcosmos", value: "Popular catalogs hosted in full: CNS5, GCNS and JMDC so far" },
   { label: "Credit", value: "Each catalog's paper, plus VizieR" },
 ];
 
@@ -58,6 +58,14 @@ const HOSTED: HostedCatalog[] = [
     covers:
       "Gaia EDR3 sources likely within 100 parsecs of the Sun, cleaned of spurious astrometric solutions.",
   },
+  {
+    name: "JMMC Measured Stellar Diameters Catalogue",
+    short: "JMDC",
+    vizierId: "II/345",
+    paper: "Duvert 2016; Chelli et al. 2016",
+    covers:
+      "About 2,000 angular diameters of about 1,000 stars, each measured directly by interferometry or lunar occultation, as published since the 1930s.",
+  },
 ];
 
 const ENDPOINTS: Endpoint[] = [
@@ -72,8 +80,12 @@ const ENDPOINTS: Endpoint[] = [
   { path: "/sky/nearby", does: "The same, around any point in space." },
   { path: "/objects/{identifier}/distance/{other}", does: "The distance between two stars." },
   {
+    path: "/objects/{identifier}",
+    does: "A star's measured angular diameters from JMDC, each with its method, band and paper.",
+  },
+  {
     path: "/catalogs/{id}/records/{key}",
-    does: "One CNS5 or GCNS row, exactly as published.",
+    does: "One CNS5 or GCNS row, or every JMDC measurement of a star, exactly as published.",
   },
 ];
 
@@ -81,7 +93,7 @@ function VizierPage() {
   return (
     <SourcePage
       name="VizieR"
-      summary="VizieR is CDS's library of published astronomical catalogs. Arcosmos hosts popular catalogs from it in full, starting with the two that map the stars around the Sun."
+      summary="VizieR is CDS's library of published astronomical catalogs. Arcosmos hosts popular catalogs from it in full, starting with the two that map the stars around the Sun and a compilation of measured star diameters."
       homepage={{ href: "https://vizier.cds.unistra.fr/", label: "VizieR at CDS" }}
       facts={FACTS}
     >

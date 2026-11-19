@@ -23,7 +23,9 @@ export class ApiError extends Error {
 
 export function bibcodeReference(bibcode: string | null | undefined): Reference | undefined {
   const code = bibcode?.trim()
-  if (!code) return undefined
+  // A bibcode starts with its year and a journal abbreviation. JMDC writes dots for
+  // publications without one ('...................', '1931...............'): those are none.
+  if (!code || !/^\d{4}[^.\s]/.test(code)) return undefined
   return { bibcode: code, url: `https://ui.adsabs.harvard.edu/abs/${encodeURIComponent(code)}` }
 }
 

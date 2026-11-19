@@ -120,6 +120,16 @@ const QUANTITIES: Record<string, QuantityInfo> = {
     hint: "Flux received, relative to Earth's.",
   },
   equilibrium_temperature: { label: "Equilibrium temperature", group: "Orbit" },
+  angular_diameter_limb_darkened: {
+    label: "Limb-darkened diameter",
+    group: "Apparent size",
+    hint: "The star's angular diameter, corrected for its darker edge: the diameter of the star itself.",
+  },
+  angular_diameter_uniform_disk: {
+    label: "Uniform-disk diameter",
+    group: "Apparent size",
+    hint: "The diameter of an evenly bright disk fitted to the data. A few percent smaller than the limb-darkened diameter, depending on the wavelength.",
+  },
   angular_size_major_axis: { label: "Major axis", group: "Apparent size" },
   angular_size_minor_axis: { label: "Minor axis", group: "Apparent size" },
   angular_size_position_angle: {

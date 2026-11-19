@@ -132,7 +132,13 @@ export const CatalogRowSchema = z.object({
   }),
   key_column: z.string().openapi({ description: 'The column the record key matched.', example: 'pl_name' }),
   columns: z.array(RowValueSchema).openapi({
-    description: "Every column of the record, in the catalog's order, empty values included.",
+    description: "Every column of the record, in the catalog's order, empty values included. For a record "
+      + 'with several rows, its first row.',
+  }),
+  rows: z.array(z.array(RowValueSchema)).optional().openapi({
+    description: 'Set for catalogs whose records span several rows: JMDC, where a record is a star with one '
+      + "row per published measurement. Every row of the record, in the catalog's order, each written like "
+      + '`columns`.',
   }),
 }).openapi('CatalogRow', { description: 'One record of a catalog, exactly as the active release holds it.' })
 
