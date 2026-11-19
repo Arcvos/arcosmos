@@ -138,6 +138,26 @@ export const MeasurementSchema = z.object({
     + 'A value the catalog leaves empty is omitted, never zeroed.',
 })
 
+export const DerivedValueSchema = z.object({
+  quantity: z.string().openapi({ description: 'What the value is: so far only `radius`.', example: 'radius' }),
+  value: z.number().openapi({ description: 'The value as computed, in full.', example: 46.35 }),
+  unit: z.string().openapi({ description: 'Written as for measurements.', example: 'R_sun' }),
+  uncertainty: orNull(SymmetricUncertaintySchema).openapi({
+    description: 'One sigma, propagated to first order from the published errors of the inputs. Null when an '
+      + 'input has no error.',
+  }),
+  method: z.enum(['angular_diameter_and_parallax']).openapi({
+    description: 'How the value was computed. The field that holds it describes each method.',
+  }),
+  inputs: z.array(MeasurementSchema).openapi({
+    description: 'The published measurements the value was computed from, exactly as `measurements` lists them, '
+      + 'with their sources and references.',
+  }),
+}).openapi('DerivedValue', {
+  description: 'A value the API computes from published measurements, not one a catalog publishes. It names its '
+    + 'method and its inputs, so it can be checked and recomputed.',
+})
+
 // --- Objects --------------------------------------------------------------------------
 
 export const ObjectSummarySchema = z.object({
@@ -193,6 +213,26 @@ export const ObjectSchema = z.object({
   identifiers: z.array(IdentifierEntrySchema),
   relations: z.array(RelationSchema),
   measurements: z.array(MeasurementSchema),
+  derived: z.array(DerivedValueSchema).openapi({
+    description: 'Values the API computes from `measurements`, each with its method and inputs. Empty when the '
+      + 'inputs a method needs are missing.\n\n'
+      + '- `radius` by `angular_diameter_and_parallax`: a star\'s radius from its measured angular diameter and '
+      + 'its parallax, `R = (theta / 2) * (1 / parallax)`. In solar radii that is '
+      + '`theta / parallax * au / (2 R_sun)`, about `107.516 * theta / parallax` for both in mas, with '
+      + '`au = 149,597,870.7 km` and the IAU nominal `R_sun = 695,700 km`. One sigma, to first order: '
+      + '`sigma_R / R = sqrt((sigma_theta / theta)^2 + (sigma_parallax / parallax)^2)`.\n'
+      + '  - The diameter is the most precise limb-darkened diameter (smallest relative error) among those that '
+      + 'have a published error and lie between 1 and 1.2 times the uniform-disk diameter of the same '
+      + 'measurement, when it gives one. A limb-darkening correction is never below 1 and stays under about 1.12 '
+      + 'even for a fully darkened disk, so a value outside that range is not a diameter: JMDC has rows whose '
+      + 'limb-darkened column holds the ratio of the two. A value whose note says its authors revised it in a '
+      + 'later publication (`See values Updated in ...`, `... with markedly different values`) is skipped too.\n'
+      + '  - The parallax is SIMBAD\'s, the one it adopts for the star, or else the most precise other one. It '
+      + 'must be positive and at least 5 times its error, beyond which `1 / parallax` is a poor distance.\n'
+      + '  - A star whose surface is extended or pulsates (Mira variables, Cepheids, red supergiants) has '
+      + 'no single size: its diameter depends on the wavelength and the date. The diameter\'s `basis` gives the '
+      + 'band and its `note` the catalog\'s caveats.',
+  }),
   sources: z.array(CatalogRecordSchema),
 }).openapi('Object')
 
@@ -578,6 +618,7 @@ export type Reference = z.infer<typeof ReferenceSchema>
 export type CatalogInfo = z.infer<typeof CatalogSchema>
 export type Uncertainty = z.infer<typeof UncertaintySchema>
 export type Measurement = z.infer<typeof MeasurementSchema>
+export type DerivedValue = z.infer<typeof DerivedValueSchema>
 export type Resolution = z.infer<typeof ResolutionSchema>
 export type Candidate = z.infer<typeof CandidateSchema>
 export type ObjectResponse = z.infer<typeof ObjectResponseSchema>

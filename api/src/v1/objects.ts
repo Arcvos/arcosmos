@@ -5,6 +5,7 @@
 import { z } from '@hono/zod-openapi'
 import { apiRoute } from './router.ts'
 import type { Sql } from '../db.ts'
+import { derivedValues } from './derived.ts'
 import { ApiError } from './envelope.ts'
 import { measurementsFrom, num, readRecord, recordLabel, recordTable, reference, text, type Row } from './measurements.ts'
 import {
@@ -21,7 +22,9 @@ export const getObjectRoute = apiRoute({
   description:
     'Resolves a name, a designation in any hosted catalog, or an Arcosmos object id to one object, '
     + 'and returns its position, identifiers, relations, and every measurement the hosted catalogs '
-    + 'publish for it, each with its unit, uncertainty, reference and source.\n\n'
+    + 'publish for it, each with its unit, uncertainty, reference and source. `derived` adds values the API '
+    + 'computes from those measurements, such as a star\'s radius from its measured angular diameter and its '
+    + 'parallax, each with its method and inputs.\n\n'
     + 'Names are matched ignoring case, spacing and common spelling variants (`alpha Cen A` finds '
     + '`alf Cen A`). When a name fits several objects equally well the response is a 300 listing them; '
     + 'request one by its id.',
@@ -296,6 +299,7 @@ export async function loadObject(sql: Sql, id: string) {
 
   const read = await readRecords(sql, records)
   const measurements: Measurement[] = read.flatMap((r) => r.measurements)
+  const derived = derivedValues(read.flatMap((r) => r.byRow))
 
   const catalogs = await catalogInfo(sql, [
     ...records.map((r) => r.catalog_id),
@@ -323,6 +327,7 @@ export async function loadObject(sql: Sql, id: string) {
         source: { catalog: r.catalog, release: r.release },
       })),
       measurements,
+      derived,
       sources: records.map((r) => ({
         catalog: r.catalog_id,
         release: r.release,
@@ -343,19 +348,16 @@ interface RecordRef {
 
 /**
  * Each catalog record's row, read from the catalog's active release, with its measurements.
- * A JMDC record has a row per measurement: `row` is its first, and the measurements are all of them.
+ * A JMDC record has a row per measurement: `row` is its first, and the measurements are all
+ * of them. `byRow` keeps them by row, so a row's values can be read together.
  */
 export function readRecords<R extends RecordRef>(sql: Sql, records: R[]) {
   return Promise.all(records.map(async (r) => {
     const target = recordTable(r.catalog_id, r.record_key)
     const rows = target ? await readRecord(sql, target.spec, target.key) : []
     const source: Source = { catalog: r.catalog_id, release: r.release, record: recordLabel(r.catalog_id, r.record_key) }
-    return {
-      record: r,
-      row: rows[0] ?? null,
-      source,
-      measurements: target ? rows.flatMap((row) => measurementsFrom(target.spec, row, source)) : [],
-    }
+    const byRow = target ? rows.map((row) => measurementsFrom(target.spec, row, source)) : []
+    return { record: r, row: rows[0] ?? null, source, byRow, measurements: byRow.flat() }
   }))
 }
 

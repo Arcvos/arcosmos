@@ -67,6 +67,60 @@ describeWithDatabase('GET /objects/{identifier}', () => {
     expect(bibcodes.length).toBeGreaterThan(0)
     for (const bibcode of bibcodes) expect(bibcode).not.toContain('%')
   })
+
+  it('derives a star\'s radius from its best angular diameter and SIMBAD\'s parallax', async () => {
+    const { body } = await api('/api/v1/objects/Aldebaran')
+    const id = body.data.id
+    // The rules, in SQL: the most precise limb-darkened diameter with an error, within 1 to
+    // 1.2 times its row's uniform disk and not revised later, and SIMBAD's parallax at 5 sigma
+    // or better.
+    // Read as the API reads them: real columns as their text, not widened to float8.
+    const [row] = await database()<Record<'ld' | 'e' | 'plx' | 'plx_err', number | string>[]>`
+      with diameter as (
+        select d."LDdiam" as ld, d."e_LDdiam" as e
+        from object_catalog_records r
+        join jmdc.diameters d on d."ID1" = r.record_key
+        where r.object_id = ${id} and r.catalog_id = 'jmdc' and d."LDdiam" > 0 and d."e_LDdiam" > 0
+          and (d."UDdiam" is null or d."LDdiam" between d."UDdiam" and 1.2 * d."UDdiam")
+          and coalesce(d."Notes", '') !~* '(updated in|different values)'
+        order by d."e_LDdiam" / d."LDdiam", r.record_key, d.source_row
+        limit 1
+      ), parallax as (
+        select b.plx_value as plx, b.plx_err
+        from object_catalog_records r
+        join simbad.basic b on b.oid = case when r.catalog_id = 'simbad' then r.record_key::bigint end
+        where r.object_id = ${id} and r.catalog_id = 'simbad' and b.plx_err > 0 and b.plx_value >= 5 * b.plx_err
+        order by r.confidence desc, r.record_key
+        limit 1
+      )
+      select * from diameter, parallax`
+    if (!row) return // JMDC isn't loaded
+    const expected = { ld: Number(row.ld), e: Number(row.e), plx: Number(row.plx), plx_err: Number(row.plx_err) }
+
+    expectSchema(ObjectResponseSchema, body)
+    const [radius, ...others] = body.data.derived
+    expect(others).toEqual([])
+    expect(radius.quantity).toBe('radius')
+    expect(radius.method).toBe('angular_diameter_and_parallax')
+    expect(radius.unit).toBe('R_sun')
+    const value = (expected.ld / expected.plx) * 149_597_870.7 / (2 * 695_700)
+    expect(radius.value).toBeCloseTo(value, 9)
+    expect(radius.uncertainty.value).toBeCloseTo(value * Math.hypot(expected.e / expected.ld, expected.plx_err / expected.plx), 9)
+
+    // The inputs are two of the object's own measurements, as listed.
+    const [diameter, parallax] = radius.inputs
+    expect(body.data.measurements).toContainEqual(diameter)
+    expect(body.data.measurements).toContainEqual(parallax)
+    expect(diameter).toMatchObject({ quantity: 'angular_diameter_limb_darkened', value: expected.ld, source: { catalog: 'jmdc' } })
+    expect(parallax).toMatchObject({ quantity: 'parallax', value: expected.plx, source: { catalog: 'simbad' } })
+  })
+
+  it('derives nothing for an object without the inputs', async () => {
+    for (const name of ['M 31', 'TRAPPIST-1 e']) {
+      const { body } = await api(`/api/v1/objects/${enc(name)}`)
+      expect(body.data.derived).toEqual([])
+    }
+  })
 })
 
 describeWithDatabase('POST /objects/resolve', () => {

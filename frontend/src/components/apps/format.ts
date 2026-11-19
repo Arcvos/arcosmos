@@ -1,7 +1,9 @@
-// Display helpers for the object lookup app. Values are printed exactly as the API returns
-// them, never rounded: a reader comparing two catalogs' parallaxes needs every digit each
-// one published. Units are only typeset. The one conversion is sexagesimal coordinates,
-// shown beside the decimal degrees they come from.
+// Display helpers for the object lookup app. Published values are printed exactly as the API
+// returns them, never rounded: a reader comparing two catalogs' parallaxes needs every digit
+// each one published. Units are only typeset. The one conversion is sexagesimal coordinates,
+// shown beside the decimal degrees they come from. A value the API computes is rounded to
+// its uncertainty (roundToUncertainty), since its further digits mean nothing; the page
+// shows the full value on hover.
 import type { CatalogInfo, Measurement, Uncertainty } from "api/rpc";
 
 /** A published value, in full. */
@@ -38,6 +40,25 @@ export function formatMeasurement(m: Pick<Measurement, "value" | "unit" | "limit
   const value = `${sign}${formatValue(m.value)}`;
   if (!unit) return value;
   return unit.attached ? `${value}${unit.text}` : `${value} ${unit.text}`;
+}
+
+/**
+ * A computed value and its one-sigma error, rounded as results are usually quoted: the error
+ * to two significant digits and the value to the same place. 46.3523 ± 0.8641 becomes
+ * "46.35" and "0.86", 694.01 ± 88.20 becomes "694" and "88", 1234.5 ± 156 becomes "1230"
+ * and "160". Null when the error isn't a positive finite number, for the caller to print
+ * the value in full.
+ */
+export function roundToUncertainty(value: number, error: number) {
+  if (!Number.isFinite(value) || !Number.isFinite(error) || !(error > 0)) return null;
+  // The place of the error's second significant digit: 0.86 -> 2 decimals, 88 -> 0, 156 -> -1.
+  const decimals = 1 - Math.floor(Math.log10(error));
+  const round = (x: number) => {
+    if (decimals >= 0) return x.toFixed(decimals);
+    const step = 10 ** -decimals;
+    return String(Math.round(x / step) * step);
+  };
+  return { value: round(value), error: round(error) };
 }
 
 /** An uncertainty in the form its catalog publishes it, or null when none is given. */

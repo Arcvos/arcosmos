@@ -243,6 +243,14 @@ and the frontend shows the same reference inside the site at `/docs/api`.
     2021 copy). A JMDC record is a star (`ID1`) with a row per published measurement, so a
     record table can read every row (`rows: 'all'` in `measurements.ts`). Each diameter
     carries its method and band (`basis`) and the catalog's `note`.
+  - `derived` holds values the API computes from those measurements, each with its `method`
+    and its `inputs` (the measurements used, as listed). So far a star's radius from its
+    angular diameter and parallax (`derived.ts`, rules in the `derived` field's description):
+    - the diameter is the most precise limb-darkened one with an error;
+    - it must lie within 1 to 1.2 times its row's uniform disk, which catches about 70 JMDC
+      rows that hold the LD/UD ratio instead;
+    - it can't be one JMDC notes as revised later;
+    - the parallax is SIMBAD's, else the most precise, at 5 sigma or better.
 - `POST /objects/resolve` resolves up to 100 identifiers. Each gets its own status: `resolved`,
   `ambiguous`, `not_found` or `invalid`. A resolved entry carries the object's position as
   `GET /objects/{identifier}` gives it (`positionsOf` in `objects.ts`, one query per batch).
@@ -606,7 +614,9 @@ API client:
 - Its server functions relay API bodies unchanged. Each calls `api(app)` with its own label.
 - It shows the calls it made, as curl and JSON (`ApiCallsSheet`). The curl command sends
   `$ARCOSMOS_API_KEY`, never the site's key.
-- It prints values as published, never rounded.
+- It prints values as published, never rounded. A value the API computes (in `derived`) is
+  rounded to its uncertainty, with the value as computed on hover (`roundToUncertainty` in
+  `format.ts`). The API itself returns it in full.
 
 Shared pieces (layout, search box, error states, formatting) sit at the top of
 `frontend/src/components/apps/`, and each app's own components in a folder named for it.
@@ -644,6 +654,9 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
   a canonical name can resolve to a namesake: `Fomalhaut b` finds the star Fomalhaut B. Stars,
   brown dwarfs, neutron stars and black holes get an animated WebGL portrait
   (`components/apps/portrait/`), which fills the viewport.
+  - The overview shows a radius under the position (`RadiusBlock.tsx`): the derived one
+    (rounded) with its two inputs, or else a published one, with any other published radius
+    below it.
   - The portrait is drawn from the spectral type, SIMBAD types and any published temperature,
     and its caption, over the frame's bottom, names them.
   - The Sun is in no catalog the API reads a spectral type or temperature from, so it is drawn

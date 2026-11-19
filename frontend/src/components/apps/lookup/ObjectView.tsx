@@ -13,6 +13,7 @@ import { HIERARCHY_PAGE } from "#/server/objects";
 import { ClassificationsPanel } from "./ClassificationsPanel";
 import { IdentifiersPanel } from "./IdentifiersPanel";
 import { MeasurementsPanel } from "./MeasurementsPanel";
+import { RadiusBlock } from "./RadiusBlock";
 import { RelationsPanel } from "./RelationsPanel";
 import { SourcesPanel } from "./SourcesPanel";
 import { catalogShortName, formatDec, formatRa } from "#/components/apps/format";
@@ -133,7 +134,10 @@ export function ObjectView({
           <CopyButton text={object.id} label="Copy object id" />
         </p>
         <div className="grid gap-6 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-          <PositionBlock object={object} catalogs={catalogs} />
+          <div className="flex min-w-0 flex-col gap-6">
+            <PositionBlock object={object} catalogs={catalogs} />
+            <RadiusBlock object={object} catalogs={catalogs} />
+          </div>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4 md:grid-cols-2">
             <Stat label="Catalogs" value={object.sources.length} />
             <Stat label="Identifiers" value={object.identifiers.length} />
