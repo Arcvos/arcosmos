@@ -20,7 +20,9 @@ Runs as one transaction over the active releases and is safe to repeat:
   6. JMDC stars, when a release is active, are linked to the one object that carries
      their name (see _link_jmdc). JMDC creates no objects.
   7. Canonical names are recomputed from the best identifier each object has, SIMBAD's
-     proper names included, with SIMBAD's main identifier as the fallback.
+     proper names included, with SIMBAD's main identifier as the fallback. A traditional
+     name ('Aldebaran') beats another source's designation ('alf Tau'): see
+     _set_canonical_names.
 
 Objects are never deleted or re-keyed. A record maps to the same object in every
 release, and a source that stops asserting an identifier has it removed. When two
@@ -61,9 +63,12 @@ SECONDARY_ID_FACTOR = 0.95
 DERIVED_PLANET_NAME_CONFIDENCE = 0.9
 # Preference for canonical names, best first. Among equals: confidence, then shortest.
 # SIMBAD's main identifier is its editors' choice, so it leads when it's a proper name
-# ('NAME Proxima Centauri' over 'NAME Proxima'); other SIMBAD proper names follow the
-# other sources' names, and a main identifier that is a designation comes last.
-CANONICAL_NAME_ORDER = ["simbad_main_name", "name", "simbad_name", "gj", "hd", "hip", "cns5",
+# ('NAME Proxima Centauri' over 'NAME Proxima'). A traditional name ('Aldebaran') beats
+# another source's name that is really a designation ('alf Tau', the Exoplanet Archive's
+# host name), which beats SIMBAD's other proper names ('Bergfors-6' for WASP-12). A main
+# identifier that is a designation comes last. _set_canonical_names defines the kinds.
+CANONICAL_NAME_ORDER = ["simbad_main_name", "name", "simbad_traditional_name",
+                        "name_designation", "simbad_name", "gj", "hd", "hip", "cns5",
                         "gaia_dr3", "tic", "gaia_dr2", "simbad_main"]
 # Linking an object to a SIMBAD object by a shared identifier: identifiers below this
 # confidence don't count, and the best match must reach it.
@@ -986,15 +991,50 @@ def _link_jmdc(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
 # --- 7. Canonical names ---------------------------------------------------------------
 
 def _set_canonical_names(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
+    """Name every object by its best name (CANONICAL_NAME_ORDER).
+
+    Two kinds of name are told apart here. Another source's name ('name') that SIMBAD
+    lists as one of the object's designations, such as the Exoplanet Archive's host names
+    'alf Tau' and 'HD 62509', is a 'name_designation'. Against one, a SIMBAD proper name
+    without digits, for anything but a planet, is a 'simbad_traditional_name' ('Aldebaran',
+    'Pollux') and wins. Names with digits ('Bergfors-6', 'TrES-1 Parent Star') aren't
+    traditional names, and planets keep their designations ('51 Peg b', not 'Dimidium').
+    Objects without such a designation keep SIMBAD's names in SIMBAD's order: digits
+    there don't make a name worse ('M 87*' is better than 'Vir A').
+    """
+    own_candidates = sql.SQL("""
+        select object_id, namespace, identifier, confidence from object_identifiers
+        where confidence >= 0.9
+    """)
     simbad_candidates = sql.SQL("")
     if s := inputs.get("simbad"):
+        own_candidates = sql.SQL("""
+            select i.object_id,
+                   case when i.namespace = 'name' and exists (
+                            select 1 from object_catalog_records r
+                            join {ident} d on d.oidref = r.record_key::bigint
+                            where r.object_id = i.object_id and r.catalog_id = {simbad}
+                              and d.normalized = i.normalized and d.namespace <> 'name')
+                        then 'name_designation' else i.namespace end,
+                   i.identifier, i.confidence
+            from object_identifiers i
+            where i.confidence >= 0.9
+        """).format(ident=s["ident"], simbad=sql.Literal(SIMBAD_ID))
         # SIMBAD's proper names ('NAME Proxima Centauri') compete with other names; its
         # main identifier is the fallback for objects with nothing else.
         simbad_candidates = sql.SQL("""
             union all
-            select r.object_id, 'simbad_name', simbad_display_name(i.id), r.confidence
+            select r.object_id,
+                   case when simbad_display_name(i.id) !~ '[0-9]'
+                             and o.object_type is distinct from 'planet'
+                             and exists (select 1 from own_names d
+                                         where d.object_id = r.object_id
+                                           and d.namespace = 'name_designation')
+                        then 'simbad_traditional_name' else 'simbad_name' end,
+                   simbad_display_name(i.id), r.confidence
             from object_catalog_records r
             join {ident} i on i.oidref = r.record_key::bigint and i.namespace = 'name'
+            join astronomical_objects o on o.id = r.object_id
             where r.catalog_id = {simbad} and r.confidence >= 0.9
             union all
             select r.object_id,
@@ -1005,21 +1045,29 @@ def _set_canonical_names(conn: psycopg.Connection, inputs: dict, stats: dict) ->
             join {basic} b on b.oid = r.record_key::bigint
             where r.catalog_id = {simbad} and r.confidence >= 0.9
         """).format(ident=s["ident"], basic=s["basic"], simbad=sql.Literal(SIMBAD_ID))
-    renamed = conn.execute(sql.SQL("""
+    # The other sources' names (some 40,000) first, so SIMBAD's can be weighed against them.
+    conn.execute(sql.SQL("""
+        create temp table own_names (object_id, namespace, identifier, confidence)
+        on commit drop as {own}
+    """).format(own=own_candidates))
+    conn.execute("analyze own_names")
+    # The best names go into a table of their own, with statistics, before the update.
+    # Inline, the planner expects a couple of hundred rows instead of ~22 million and looks
+    # each object up by index: fine on a local disk, hours on network storage.
+    conn.execute(sql.SQL("""
+        create temp table best_names on commit drop as
+        select distinct on (object_id) object_id, identifier
+        from (select * from own_names {simbad}) candidates
+        order by object_id, array_position(%(order)s::text[], namespace),
+                 confidence desc, length(identifier), identifier
+    """).format(simbad=simbad_candidates), {"order": CANONICAL_NAME_ORDER})
+    conn.execute("analyze best_names")
+    renamed = conn.execute("""
         update astronomical_objects o
-        set canonical_name = best.identifier, updated_at = now()
-        from (
-            select distinct on (object_id) object_id, identifier
-            from (
-                select object_id, namespace, identifier, confidence from object_identifiers
-                where confidence >= 0.9
-                {simbad}
-            ) candidates
-            order by object_id, array_position(%(order)s::text[], namespace),
-                     confidence desc, length(identifier), identifier
-        ) best
-        where o.id = best.object_id and o.canonical_name is distinct from best.identifier
-    """).format(simbad=simbad_candidates), {"order": CANONICAL_NAME_ORDER}).rowcount
+        set canonical_name = b.identifier, updated_at = now()
+        from best_names b
+        where o.id = b.object_id and o.canonical_name is distinct from b.identifier
+    """).rowcount
     stats["canonical_names_changed"] = renamed
 
 
