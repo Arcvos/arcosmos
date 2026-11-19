@@ -117,6 +117,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="arcosmos-ingest", description="Load astronomical catalogs into Arcosmos storage."
     )
+    parser.add_argument("--prod", action="store_true",
+                        help="use production's database, from ingest/.env.production "
+                             "(`pnpm ingest:prod` passes this)")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("migrate", help="apply pending database migrations from db/migrations")
     commands.add_parser("status", help="list catalog releases and recent ingestion runs")
@@ -177,7 +180,9 @@ def main(argv: list[str] | None = None) -> int:
     logging.getLogger("botocore").setLevel(logging.WARNING)
 
     try:
-        cfg = load_config()
+        cfg = load_config(production=args.prod)
+        if cfg.production:
+            print(f"Production database ({cfg.database_host})", file=sys.stderr)
         if args.command == "migrate":
             with connect(cfg.database_url) as conn:
                 applied = migrate(conn, cfg.migrations_dir)

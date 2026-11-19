@@ -9,7 +9,7 @@ from importlib.metadata import version
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values, load_dotenv
 
 # config.py -> arcosmos_ingest -> src -> ingest -> repo root
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -63,17 +63,40 @@ class Config:
     data_dir: Path
     migrations_dir: Path
     r2: R2Config | None
+    production: bool = False
+
+    @property
+    def database_host(self) -> str:
+        return urlsplit(self.database_url).hostname or "?"
 
 
-def load_config() -> Config:
-    # Real environment variables win over ingest/.env.
+def load_config(*, production: bool = False) -> Config:
+    """Settings from the environment, ingest/.env and, for production, ingest/.env.production.
+
+    Real environment variables win over the files, except that production's database is
+    always the one ingest/.env.production names: a DATABASE_URL left in the shell can't
+    redirect it, and a file without one doesn't fall back to the local database. Other
+    settings (R2) come from ingest/.env.production first, then ingest/.env.
+    """
+    if production:
+        path = INGEST_ROOT / ".env.production"
+        if not path.is_file():
+            raise ConfigError(
+                "ingest/.env.production doesn't exist. Copy ingest/.env.production.example "
+                "to it and fill in production's DATABASE_URL."
+            )
+        database_url = (dotenv_values(path).get("DATABASE_URL") or "").strip()
+        if not database_url:
+            raise ConfigError("ingest/.env.production doesn't set DATABASE_URL.")
+        load_dotenv(path)
     load_dotenv(INGEST_ROOT / ".env")
 
-    database_url = os.environ.get("DATABASE_URL")
-    if not database_url:
-        raise ConfigError(
-            "DATABASE_URL is not set. Copy ingest/.env.example to ingest/.env and fill it in."
-        )
+    if not production:
+        database_url = os.environ.get("DATABASE_URL", "")
+        if not database_url:
+            raise ConfigError(
+                "DATABASE_URL is not set. Copy ingest/.env.example to ingest/.env and fill it in."
+            )
 
     r2_values = {name: os.environ.get(name, "").strip() for name in R2_VARS}
     missing = [name for name, value in r2_values.items() if not value]
@@ -94,6 +117,7 @@ def load_config() -> Config:
         data_dir=Path(os.environ.get("ARCOSMOS_DATA_DIR", REPO_ROOT / "data")),
         migrations_dir=REPO_ROOT / "db" / "migrations",
         r2=r2,
+        production=production,
     )
 
 

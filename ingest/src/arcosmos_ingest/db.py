@@ -13,9 +13,23 @@ class MigrationError(RuntimeError):
     pass
 
 
+# While a statement runs, the server checks this often that the ingest is still connected,
+# and cancels the statement if it isn't. Without it, an ingest killed mid-statement (Ctrl+C
+# through pnpm on Windows ends Python before it can cancel) keeps running on the server
+# until the statement ends, holding its locks: an hour, for one identity sync.
+CLIENT_CHECK_INTERVAL = "5s"
+
+
 def connect(database_url: str) -> psycopg.Connection:
     # Autocommit, with explicit `conn.transaction()` blocks wherever atomicity matters.
-    return psycopg.connect(database_url, autocommit=True, application_name="arcosmos-ingest")
+    conn = psycopg.connect(database_url, autocommit=True, application_name="arcosmos-ingest")
+    try:
+        conn.execute("select set_config('client_connection_check_interval', %s, false)",
+                     (CLIENT_CHECK_INTERVAL,))
+    except psycopg.Error:
+        # Only some platforms support it (Linux and macOS do; Windows doesn't).
+        log.debug("client_connection_check_interval isn't available on this server")
+    return conn
 
 
 def _migration_files(migrations_dir: Path) -> list[tuple[str, str, str]]:

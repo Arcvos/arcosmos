@@ -709,6 +709,7 @@ pnpm build
 pnpm deploy
 pnpm test           # the API's test suite (pnpm --filter api test:watch to rerun on change)
 pnpm ingest <command>   # catalog ingestion; `pnpm ingest --help` lists commands
+pnpm ingest:prod <command>   # the same against production, from ingest/.env.production
 ```
 
 In `api/`, run `pnpm cf-typegen` after changing `wrangler.jsonc` to regenerate `CloudflareBindings`,

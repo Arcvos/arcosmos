@@ -9,6 +9,7 @@
     "build": "pnpm -r --if-present run build",
     "deploy": "pnpm -r --if-present run deploy",
     "ingest": "uv run --project ingest arcosmos-ingest",
+    "ingest:prod": "uv run --project ingest arcosmos-ingest --prod",
     "test": "pnpm -r --if-present run test"
   }
 }

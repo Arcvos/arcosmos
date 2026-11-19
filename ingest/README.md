@@ -25,6 +25,25 @@ pnpm ingest client-key arcosmos-web   # API key of a first-party client (see bel
 pnpm ingest plan ada@example.org starter   # move an account to a plan (see below)
 ```
 
+## Production
+
+`pnpm ingest:prod <command>` runs any command against production's database instead of
+the local one:
+
+```sh
+pnpm ingest:prod status
+pnpm ingest:prod jmdc && pnpm ingest:prod identity
+```
+
+- Production's connection string lives in `ingest/.env.production` (gitignored). Copy
+  `.env.production.example` to it once and fill in `DATABASE_URL`, as the admin role
+  migrations run as.
+- That file alone sets production's database. A `DATABASE_URL` in the shell doesn't
+  override it, and without the file the command stops instead of using the local database.
+- Everything else, such as R2, comes from `ingest/.env` unless the production file sets it.
+- Every production command starts by naming the database host on stderr.
+- `pnpm ingest <command>` never reads the production file.
+
 ## Plans
 
 Until billing exists, paid plans (`db/migrations/0013`) are assigned by hand.
@@ -40,7 +59,7 @@ pnpm ingest plan 0b5e6c1e-… pilot          # or name the account by its id
 - An unknown plan lists the plans there are: `free`, `starter`, `pilot`, `pro`, `team`.
 - The API reads the plan with the key on every request, so a move applies to the account's
   next request.
-- The command uses `DATABASE_URL`, so check which database it points at first.
+- `pnpm ingest plan` changes the local database. Use `pnpm ingest:prod plan` for production.
 
 ## First-party client keys
 
@@ -61,7 +80,8 @@ pnpm ingest client-key arcosmos-web
 - The website reads its key as the secret `ARCOSMOS_API_KEY`:
   - locally, put `ARCOSMOS_API_KEY=arc_…` in `frontend/.dev.vars`;
   - when deployed, run `wrangler secret put ARCOSMOS_API_KEY` in `frontend/`.
-- The command uses `DATABASE_URL`, so check which database it points at first.
+- `pnpm ingest client-key` makes a local key. Production's key comes from
+  `pnpm ingest:prod client-key arcosmos-web`, which revokes the site's live key at once.
 
 ## Object identity
 
