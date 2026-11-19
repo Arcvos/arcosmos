@@ -24,7 +24,14 @@ import type { AppType } from "api/rpc";
 const DEFAULT_API_URL = "http://localhost:8787";
 
 /** Which of the site's apps makes a call, sent as X-Arcosmos-App and recorded with the request. */
-export type AppLabel = "lookup" | "system" | "resolve" | "neighborhood" | "api-keys" | "account";
+export type AppLabel =
+  | "lookup"
+  | "system"
+  | "resolve"
+  | "neighborhood"
+  | "sizes"
+  | "api-keys"
+  | "account";
 
 /** Where readers reach the API, e.g. `http://localhost:8787`. */
 export function apiOrigin() {

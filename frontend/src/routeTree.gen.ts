@@ -17,6 +17,7 @@ import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AppsLookupRouteImport } from './routes/apps/lookup'
 import { Route as AppsNeighborhoodRouteImport } from './routes/apps/neighborhood'
 import { Route as AppsResolveRouteImport } from './routes/apps/resolve'
+import { Route as AppsSizesRouteImport } from './routes/apps/sizes'
 import { Route as AppsSystemRouteImport } from './routes/apps/system'
 import { Route as AuthSplatRouteImport } from './routes/auth/$'
 import { Route as DocsApiRouteImport } from './routes/docs/api'
@@ -64,6 +65,11 @@ const AppsNeighborhoodRoute = AppsNeighborhoodRouteImport.update({
 const AppsResolveRoute = AppsResolveRouteImport.update({
   id: '/apps/resolve',
   path: '/apps/resolve',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppsSizesRoute = AppsSizesRouteImport.update({
+  id: '/apps/sizes',
+  path: '/apps/sizes',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppsSystemRoute = AppsSystemRouteImport.update({
@@ -117,6 +123,7 @@ export interface FileRoutesByFullPath {
   '/apps/lookup': typeof AppsLookupRoute
   '/apps/neighborhood': typeof AppsNeighborhoodRoute
   '/apps/resolve': typeof AppsResolveRoute
+  '/apps/sizes': typeof AppsSizesRoute
   '/apps/system': typeof AppsSystemRoute
   '/auth/$': typeof AuthSplatRoute
   '/docs/api': typeof DocsApiRouteWithChildren
@@ -135,6 +142,7 @@ export interface FileRoutesByTo {
   '/apps/lookup': typeof AppsLookupRoute
   '/apps/neighborhood': typeof AppsNeighborhoodRoute
   '/apps/resolve': typeof AppsResolveRoute
+  '/apps/sizes': typeof AppsSizesRoute
   '/apps/system': typeof AppsSystemRoute
   '/auth/$': typeof AuthSplatRoute
   '/docs/api': typeof DocsApiRouteWithChildren
@@ -154,6 +162,7 @@ export interface FileRoutesById {
   '/apps/lookup': typeof AppsLookupRoute
   '/apps/neighborhood': typeof AppsNeighborhoodRoute
   '/apps/resolve': typeof AppsResolveRoute
+  '/apps/sizes': typeof AppsSizesRoute
   '/apps/system': typeof AppsSystemRoute
   '/auth/$': typeof AuthSplatRoute
   '/docs/api': typeof DocsApiRouteWithChildren
@@ -174,6 +183,7 @@ export interface FileRouteTypes {
     | '/apps/lookup'
     | '/apps/neighborhood'
     | '/apps/resolve'
+    | '/apps/sizes'
     | '/apps/system'
     | '/auth/$'
     | '/docs/api'
@@ -192,6 +202,7 @@ export interface FileRouteTypes {
     | '/apps/lookup'
     | '/apps/neighborhood'
     | '/apps/resolve'
+    | '/apps/sizes'
     | '/apps/system'
     | '/auth/$'
     | '/docs/api'
@@ -210,6 +221,7 @@ export interface FileRouteTypes {
     | '/apps/lookup'
     | '/apps/neighborhood'
     | '/apps/resolve'
+    | '/apps/sizes'
     | '/apps/system'
     | '/auth/$'
     | '/docs/api'
@@ -229,6 +241,7 @@ export interface RootRouteChildren {
   AppsLookupRoute: typeof AppsLookupRoute
   AppsNeighborhoodRoute: typeof AppsNeighborhoodRoute
   AppsResolveRoute: typeof AppsResolveRoute
+  AppsSizesRoute: typeof AppsSizesRoute
   AppsSystemRoute: typeof AppsSystemRoute
   AuthSplatRoute: typeof AuthSplatRoute
   DocsApiRoute: typeof DocsApiRouteWithChildren
@@ -294,6 +307,13 @@ declare module '@tanstack/react-router' {
       path: '/apps/resolve'
       fullPath: '/apps/resolve'
       preLoaderRoute: typeof AppsResolveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/apps/sizes': {
+      id: '/apps/sizes'
+      path: '/apps/sizes'
+      fullPath: '/apps/sizes'
+      preLoaderRoute: typeof AppsSizesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/apps/system': {
@@ -375,6 +395,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppsLookupRoute: AppsLookupRoute,
   AppsNeighborhoodRoute: AppsNeighborhoodRoute,
   AppsResolveRoute: AppsResolveRoute,
+  AppsSizesRoute: AppsSizesRoute,
   AppsSystemRoute: AppsSystemRoute,
   AuthSplatRoute: AuthSplatRoute,
   DocsApiRoute: DocsApiRouteWithChildren,

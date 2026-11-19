@@ -105,6 +105,7 @@ uniform float uWind[2];   // turbulence in the corona: a Wolf-Rayet star's wind
 uniform float uFlares[2];
 uniform float uSpots[2];
 uniform float uSeed[2];
+uniform float uSpike;     // how far a point-like star's diffraction spikes reach, in frame heights
 
 // The photosphere's heat at a point of the turning sphere, about 1 on average: large
 // convection cells, brighter where hot gas wells up, under granulation in tangled threads,
@@ -155,6 +156,10 @@ Star shade(vec2 p, vec2 c, float R, vec3 col, vec3 lanes, float gran, float grai
   s.surface = vec3(0.0);
   float px = 1.0 / uFrame.z;
   float Rpx = R * uFrame.z;
+  // A star far larger than the frame, as when the size comparison zooms in on a smaller
+  // star beside it, keeps its rim, glow and flames the size they'd be at a radius of half
+  // the frame, so they don't flood the view. No portrait is that large: they're unchanged.
+  float lim = min(1.0, 0.5 / R);
   vec2 q = (p - c) / R;
   float d = length(q);
   s.cover = 1.0 - smoothstep(1.0 - 1.5 * px / R, 1.0, d);
@@ -188,7 +193,7 @@ Star shade(vec2 p, vec2 c, float R, vec3 col, vec3 lanes, float gran, float grai
     }
     // The limb: the surface is seen through cooler gas toward it, then a hot rim at the
     // very edge, where the glow of the corona overlaps the disk.
-    float rim = exp(-(1.0 - d) / max(0.04, 2.5 * px / R));
+    float rim = exp(-(1.0 - d) / max(0.04 * lim, 2.5 * px / R));
     heat *= 1.0 - 0.3 * (1.0 - z);
     heat += (0.3 * pow(1.0 - z, 2.0) + 1.1 * rim) * (gran > 0.0 ? 1.0 : 0.3);
     s.surface = ramp(col, lanes, heat) * 1.35 * (1.0 + 2.5 * point);
@@ -197,28 +202,29 @@ Star shade(vec2 p, vec2 c, float R, vec3 col, vec3 lanes, float gran, float grai
   // Corona: a tight halo and a wider one broken into streamers, in canvas heights so a
   // tiny white dwarf still glows.
   float e = max(length(p - c) - R, 0.0);
+  float Rg = R * lim;
   float angle = atan(q.y, q.x);
   vec3 around = vec3(cos(angle) * 1.7, sin(angle) * 1.7, uTime * 0.05 + seed * 7.0);
   // A wind streams outward; its pattern stays coarse, as fine rings far out read as stripes.
   float flow = e * (2.0 + wind) - uTime * 0.12 * wind;
   float streamers = 0.55 + (0.7 + 0.6 * wind) * fbm(around + vec3(flow, 0.0, 0.0));
-  float g = 0.9 * exp(-e / (0.006 + 0.035 * R))
-    + 0.3 * streamers * exp(-e / (0.025 + 0.1 * R + 0.12 * wind))
+  float g = 0.9 * exp(-e / (0.006 + 0.035 * Rg))
+    + 0.3 * streamers * exp(-e / (0.025 + 0.1 * Rg + 0.12 * wind))
     + 0.02 * exp(-e / 0.3);
   vec3 hot = mix(col, vec3(1.0), 0.35);
-  vec3 light = mix(col, hot, exp(-e / (0.02 * R + px))) * g * glow;
+  vec3 light = mix(col, hot, exp(-e / (0.02 * Rg + px))) * g * glow;
 
   // Flames: thin tongues of gas licking up from the limb and streaming outward, taller
   // where the limb is busiest, bending as they rise. The angle is read as a direction, so
-  // the pattern has no seam.
-  float h = max(d - 1.0, 0.0);
+  // the pattern has no seam. Heights are in radii, scaled by lim for a huge star.
+  float h = max(d - 1.0, 0.0) / lim;
   if (gran > 0.0 && h < 0.2) {
     vec2 dir = q / max(d, 1e-5);
     float busy = noise(vec3(dir * 2.5, uTime * 0.04 + seed * 3.0));
-    float reach = 0.012 + 0.05 * busy * busy + 1.5 * px / R;
+    float reach = 0.012 + 0.05 * busy * busy + 1.5 * px / Rg;
     float bend = noise(vec3(dir * 6.0, h * 12.0 - uTime * 0.2)) - 0.5;
     vec2 sway = vec2(-dir.y, dir.x) * bend * h * 3.0;
-    vec3 fp = vec3((dir + sway) * 46.0, h * 14.0 - uTime * 0.45 + seed * 13.0);
+    vec3 fp = vec3((dir + sway) * 46.0 / lim, h * 14.0 - uTime * 0.45 + seed * 13.0);
     float tongue = 0.6 * noise(fp) + 0.4 * noise(TURN * fp * 2.3 + 4.0);
     float flame = smoothstep(0.45, 0.85, tongue + 0.2 - 0.5 * h / reach) * exp(-h / reach);
     light += hot * flame * 1.1 * glow * detail;
@@ -227,8 +233,8 @@ Star shade(vec2 p, vec2 c, float R, vec3 col, vec3 lanes, float gran, float grai
   // Spikes from the telescope's optics, on a star too small to show a disk.
   if (point > 0.0) {
     vec2 r = p - c;
-    float spikes = exp(-abs(r.x) / (1.6 * px)) * exp(-abs(r.y) / 0.16)
-      + exp(-abs(r.y) / (1.6 * px)) * exp(-abs(r.x) / 0.16);
+    float spikes = exp(-abs(r.x) / (1.6 * px)) * exp(-abs(r.y) / uSpike)
+      + exp(-abs(r.y) / (1.6 * px)) * exp(-abs(r.x) / uSpike);
     light += col * spikes * 0.6 * point * glow;
   }
 

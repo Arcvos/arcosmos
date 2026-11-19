@@ -10,6 +10,7 @@ import {
   ListChecksIcon,
   MenuIcon,
   OrbitIcon,
+  ScalingIcon,
   SearchIcon,
   SunIcon,
   type LucideIcon,
@@ -113,6 +114,12 @@ const APPS: NavEntry[] = [
     to: "/apps/system",
     description: "A star's planets and companions, with every paper's parameters side by side.",
     icon: SunIcon,
+  },
+  {
+    title: "Size comparison",
+    to: "/apps/sizes",
+    description: "Any two stars side by side at their true relative size.",
+    icon: ScalingIcon,
   },
   {
     title: "Exoplanet explorer",

@@ -48,44 +48,53 @@ export type KeptSearch = Record<string, string | boolean | undefined>;
 
 const SURFACE = "rounded-xl border border-border/60 bg-background/80 shadow-lg backdrop-blur-md";
 
-/**
- * A visual app's panel: its search box, what the result is, the app's own controls
- * (`children`), notices and examples. Over a Viewport it hides to a pill; `inline`, at the
- * top of a page without a visual, it stays open.
- */
-export function ViewportPanel({
-  to,
-  q,
-  keep = {},
-  pending,
-  placeholder,
-  searchLabel,
-  submitLabel,
-  header,
-  notices = [],
-  examples,
-  inline = false,
-  children,
-}: {
+/** The panel's search: a box that sets `q` on the app's route, with examples for it. */
+interface QuerySearch {
   /** The app, where a search goes. */
   to: AppRoute;
   /** The query in the URL, if any. */
   q: string | undefined;
   keep?: KeptSearch;
-  pending: boolean;
   placeholder: string;
   /** What the search box asks for, for screen readers. */
   searchLabel: string;
   submitLabel: string;
-  header: PanelHeader | null;
-  notices?: Notice[];
   /** Offered while the app shows its default result, to suggest others. */
   examples?: Example[];
-  inline?: boolean;
-  children?: React.ReactNode;
-}) {
+  search?: undefined;
+}
+
+/** Or the app's own search form, for an app that takes more than one query. */
+interface OwnSearch {
+  search: React.ReactElement;
+  to?: undefined;
+  q?: undefined;
+  keep?: undefined;
+  placeholder?: undefined;
+  searchLabel?: undefined;
+  submitLabel?: undefined;
+  examples?: undefined;
+}
+
+/**
+ * A visual app's panel: its search box, what the result is, the app's own controls
+ * (`children`), notices and examples. Over a Viewport it hides to a pill; `inline`, at the
+ * top of a page without a visual, it stays open.
+ */
+export function ViewportPanel(
+  props: (QuerySearch | OwnSearch) & {
+    pending: boolean;
+    header: PanelHeader | null;
+    notices?: Notice[];
+    inline?: boolean;
+    children?: React.ReactNode;
+  },
+) {
+  const { pending, header, notices = [], inline = false, children, to, q, examples } = props;
   const [open, setOpen] = useState(true);
-  const kept = Object.fromEntries(Object.entries(keep).filter(([, v]) => v !== undefined));
+  const kept = Object.fromEntries(
+    Object.entries(props.keep ?? {}).filter(([, v]) => v !== undefined),
+  );
 
   if (!open && !inline) {
     return (
@@ -117,15 +126,19 @@ export function ViewportPanel({
       )}
     >
       <div className="flex items-center gap-2">
-        <PanelSearch
-          to={to}
-          q={q}
-          kept={kept}
-          pending={pending}
-          placeholder={placeholder}
-          label={searchLabel}
-          submitLabel={submitLabel}
-        />
+        {props.search !== undefined ? (
+          <div className="min-w-0 flex-1">{props.search}</div>
+        ) : (
+          <PanelSearch
+            to={props.to}
+            q={q}
+            kept={kept}
+            pending={pending}
+            placeholder={props.placeholder}
+            label={props.searchLabel}
+            submitLabel={props.submitLabel}
+          />
+        )}
         {!inline && (
           <Button
             variant="ghost"
@@ -183,7 +196,7 @@ export function ViewportPanel({
         </p>
       ))}
 
-      {examples && (
+      {examples && to && (
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs text-muted-foreground">Try</span>
           {examples.map((e) => (

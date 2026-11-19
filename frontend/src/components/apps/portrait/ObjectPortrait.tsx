@@ -18,7 +18,7 @@ const ABOUT: Record<Portrait["kind"], string> = {
 };
 
 /** A stable number in [0, 1) from an object id, so each object's portrait looks the same every time. */
-function seedOf(id: string) {
+export function seedOf(id: string) {
   let h = 2166136261;
   for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
   return (h >>> 0) / 4294967296;

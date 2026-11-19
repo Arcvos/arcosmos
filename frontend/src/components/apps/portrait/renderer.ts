@@ -1,5 +1,6 @@
 // Draws a portrait into a canvas with WebGL2. Loaded only in the browser, when a portrait
 // mounts, so none of it reaches the server bundle.
+import { closeRadii, layoutAt } from "#/components/apps/sizes/layout";
 import type { Insets } from "#/components/apps/viewport/insets";
 import { fitCanvas, startRenderLoop } from "#/lib/canvas";
 import type { Portrait, StarSpec } from "./portrait";
@@ -184,32 +185,30 @@ function glowOf(star: StarSpec) {
   return 0.7 + 0.55 * heat(star.temperature) + (star.outflow ? 0.3 : 0);
 }
 
-function starScene(gl: WebGL2RenderingContext, stars: StarSpec[], seed: number): Scene {
-  const { uniform } = fullscreen(gl, STAR_FRAGMENT);
-  const pair = stars.length === 2;
-  // In a pair, both are smaller, and they orbit their middle on a tilted orbit, passing in
-  // front of each other twice a turn. Each star's distance from the middle is in proportion
-  // to the other's size.
-  const radii = stars.map((s) => radiusOf(s) * (pair ? 0.8 : 1));
-  const separation = pair ? radii[0] + radii[1] + 0.5 : 0;
-  const share = pair ? radii[1] / (radii[0] + radii[1]) : 0;
-  const offsets = pair ? [-share * separation, (1 - share) * separation] : [0];
-  /** How far the orbit is squashed vertically, seen at a tilt. */
-  const TILT = 0.3;
+type Uniform = (name: string) => WebGLUniformLocation | null;
+
+/**
+ * What each star looks like, one or two of them: everything but where it is and how large
+ * it's drawn. `grain` is each star's granules per unit of its sphere, `spin` its turn in
+ * radians per second, `spike` how far a point-like star's diffraction spikes reach, in frame
+ * heights.
+ */
+function starUniforms(
+  gl: WebGL2RenderingContext,
+  uniform: Uniform,
+  stars: StarSpec[],
+  seed: number,
+  {
+    grain,
+    spin,
+    flares,
+    spike,
+  }: { grain: number[]; spin: number[]; flares: boolean; spike: number },
+) {
   const per = (f: (s: StarSpec, i: number) => number) =>
     new Float32Array([0, 1].map((i) => (stars[i] ? f(stars[i], i) : 0)));
-
-  // Scales the scene down, if needed, so every star stays inside the frame with a margin:
-  // a pair at its widest apart on a narrow screen, or the largest star in a short frame.
-  let fit = 1;
-  const fitTo = (aspect: number) => {
-    const extentX = Math.max(...offsets.map((o, i) => Math.abs(o) + radii[i]));
-    const extentY = Math.max(...offsets.map((o, i) => Math.abs(o) * TILT + radii[i]));
-    fit = Math.min(1, (aspect / 2 - MARGIN) / extentX, (0.5 - MARGIN) / extentY);
-    gl.uniform1fv(uniform("uRadius"), new Float32Array([0, 1].map((i) => (radii[i] ?? 0) * fit)));
-  };
-
   gl.uniform1i(uniform("uCount"), stars.length);
+  gl.uniform1f(uniform("uSpike"), spike);
   gl.uniform3fv(
     uniform("uColor"),
     new Float32Array([0, 1].flatMap((i) => (stars[i] ? displayColor(stars[i].color) : [0, 0, 0]))),
@@ -224,11 +223,11 @@ function starScene(gl: WebGL2RenderingContext, stars: StarSpec[], seed: number):
   );
   gl.uniform1fv(
     uniform("uGrain"),
-    per((_, i) => GRAIN_PER_RADIUS * radii[i]),
+    per((_, i) => grain[i]),
   );
   gl.uniform1fv(
     uniform("uSpin"),
-    per((s) => SPIN[s.size]),
+    per((_, i) => spin[i]),
   );
   gl.uniform1fv(uniform("uGlow"), per(glowOf));
   gl.uniform1fv(
@@ -237,7 +236,7 @@ function starScene(gl: WebGL2RenderingContext, stars: StarSpec[], seed: number):
   );
   gl.uniform1fv(
     uniform("uFlares"),
-    per((s) => (s.flares ? 1 : 0)),
+    per((s) => (flares && s.flares ? 1 : 0)),
   );
   gl.uniform1fv(
     uniform("uSpots"),
@@ -247,6 +246,37 @@ function starScene(gl: WebGL2RenderingContext, stars: StarSpec[], seed: number):
     uniform("uSeed"),
     per((_, i) => (seed * (i + 1) * 0.618) % 1),
   );
+}
+
+function starScene(gl: WebGL2RenderingContext, stars: StarSpec[], seed: number): Scene {
+  const { uniform } = fullscreen(gl, STAR_FRAGMENT);
+  const pair = stars.length === 2;
+  // In a pair, both are smaller, and they orbit their middle on a tilted orbit, passing in
+  // front of each other twice a turn. Each star's distance from the middle is in proportion
+  // to the other's size.
+  const radii = stars.map((s) => radiusOf(s) * (pair ? 0.8 : 1));
+  const separation = pair ? radii[0] + radii[1] + 0.5 : 0;
+  const share = pair ? radii[1] / (radii[0] + radii[1]) : 0;
+  const offsets = pair ? [-share * separation, (1 - share) * separation] : [0];
+  /** How far the orbit is squashed vertically, seen at a tilt. */
+  const TILT = 0.3;
+
+  // Scales the scene down, if needed, so every star stays inside the frame with a margin:
+  // a pair at its widest apart on a narrow screen, or the largest star in a short frame.
+  let fit = 1;
+  const fitTo = (aspect: number) => {
+    const extentX = Math.max(...offsets.map((o, i) => Math.abs(o) + radii[i]));
+    const extentY = Math.max(...offsets.map((o, i) => Math.abs(o) * TILT + radii[i]));
+    fit = Math.min(1, (aspect / 2 - MARGIN) / extentX, (0.5 - MARGIN) / extentY);
+    gl.uniform1fv(uniform("uRadius"), new Float32Array([0, 1].map((i) => (radii[i] ?? 0) * fit)));
+  };
+
+  starUniforms(gl, uniform, stars, seed, {
+    grain: radii.map((r) => GRAIN_PER_RADIUS * r),
+    spin: stars.map((s) => SPIN[s.size]),
+    flares: true,
+    spike: 0.16,
+  });
 
   let width = 0;
   let height = 0;
@@ -280,6 +310,67 @@ function starScene(gl: WebGL2RenderingContext, stars: StarSpec[], seed: number):
       }
       gl.uniform1f(uniform("uTime"), time % 3600);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+    },
+  };
+}
+
+/** A scene the size comparison zooms: 0 shows both stars, 1 the smaller one up close. */
+interface ZoomScene extends Scene {
+  setZoom: (t: number) => void;
+}
+
+/**
+ * Two stars side by side at their true relative size (sizes/layout.ts). Each star's surface
+ * detail is sized as for a portrait at the largest it's drawn, up to a hypergiant's
+ * portrait: the smaller star up close, the larger with both in view. Closer in, the larger
+ * star's granules grow into a smooth wall. It turns only as fast as a star half the frame
+ * tall, so its surface doesn't stream past up close. No flares: they'd be out of scale. A
+ * star too small to show a disk gets short spikes, which don't cross the frame.
+ */
+function comparisonScene(
+  gl: WebGL2RenderingContext,
+  stars: [StarSpec, StarSpec],
+  radii: [number, number],
+  seed: number,
+): ZoomScene {
+  const { uniform } = fullscreen(gl, STAR_FRAGMENT);
+  const close = closeRadii(radii);
+  starUniforms(gl, uniform, stars, seed, {
+    grain: close.map((r) => GRAIN_PER_RADIUS * Math.min(r, RADIUS.hypergiant)),
+    spin: stars.map((s, i) => SPIN[s.size] * Math.min(1, 0.5 / close[i])),
+    flares: false,
+    spike: 0.05,
+  });
+
+  let aspect = 1;
+  let zoom = 0;
+  let width = 0;
+  let height = 0;
+  const place = () => {
+    const layout = layoutAt(radii, aspect, zoom);
+    gl.uniform2fv(uniform("uCenter"), new Float32Array(layout.centers.flat()));
+    gl.uniform1fv(uniform("uRadius"), new Float32Array(layout.radii));
+    // The smaller star in front, so the larger's glow doesn't wash over its disk.
+    gl.uniform1i(uniform("uFront"), layout.smaller);
+  };
+  return {
+    resize(w, h, _ratio, area) {
+      width = w;
+      height = h;
+      gl.uniform2f(uniform("uRes"), w, h);
+      frameUniform(gl, uniform, h, area);
+      aspect = area.width / area.height;
+      place();
+    },
+    draw(time) {
+      if (!width) return;
+      gl.viewport(0, 0, width, height);
+      gl.uniform1f(uniform("uTime"), time % 3600);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    },
+    setZoom(t) {
+      zoom = t;
+      place();
     },
   };
 }
@@ -363,6 +454,17 @@ export interface PortraitRun {
   setInsets: (insets: Insets) => void;
 }
 
+/** A WebGL2 context for a portrait, or null on a device that can't draw one quickly. */
+function context(canvas: HTMLCanvasElement) {
+  const gl = canvas.getContext("webgl2", {
+    alpha: false,
+    antialias: false,
+    depth: false,
+    failIfMajorPerformanceCaveat: true,
+  });
+  return !gl || gl.isContextLost() ? null : gl;
+}
+
 /**
  * Starts drawing `portrait` into `canvas`, sized to the canvas and paused while it's off
  * screen. Returns its controls, or null when the device can't draw it (no WebGL2, or only
@@ -374,13 +476,8 @@ export async function startPortrait(
   seed: number,
   initialInsets: Insets,
 ): Promise<PortraitRun | null> {
-  const gl = canvas.getContext("webgl2", {
-    alpha: false,
-    antialias: false,
-    depth: false,
-    failIfMajorPerformanceCaveat: true,
-  });
-  if (!gl || gl.isContextLost()) return null;
+  const gl = context(canvas);
+  if (!gl) return null;
 
   let scene: Scene;
   try {
@@ -398,6 +495,60 @@ export async function startPortrait(
   // The black hole is soft glow and renders at 70% of the screen's resolution, as on the
   // landing page; star surfaces keep more detail.
   const [maxRatio, fraction] = portrait.kind === "black_hole" ? [3, 0.7] : [1.25, 1];
+  return runScene(canvas, scene, initialInsets, maxRatio, fraction);
+}
+
+/** A running size comparison: a portrait whose zoom can also be set. */
+export interface ComparisonRun extends PortraitRun {
+  /** 0 shows both stars, 1 the smaller one up close (sizes/layout.ts). */
+  setZoom: (t: number) => void;
+}
+
+/**
+ * Starts drawing two stars at their true relative size, `radii` in solar radii, the first
+ * on the left, at zoom `initialZoom`. Returns its controls, or null when the device can't
+ * draw it, as startPortrait does.
+ */
+export function startComparison(
+  canvas: HTMLCanvasElement,
+  stars: [StarSpec, StarSpec],
+  radii: [number, number],
+  seed: number,
+  initialInsets: Insets,
+  initialZoom: number,
+): ComparisonRun | null {
+  const gl = context(canvas);
+  if (!gl) return null;
+  let scene: ZoomScene;
+  try {
+    scene = comparisonScene(gl, stars, radii, seed);
+  } catch (error) {
+    console.error("Size comparison drawing disabled:", error);
+    return null;
+  }
+  scene.setZoom(initialZoom);
+  const { redraw, ...run } = runScene(canvas, scene, initialInsets, 1.25, 1);
+  return {
+    ...run,
+    setZoom: (t) => {
+      scene.setZoom(t);
+      redraw();
+    },
+  };
+}
+
+/**
+ * Draws `scene` into `canvas` until stopped: sized to the canvas, centered in the space the
+ * insets leave, paused while off screen. `maxRatio` and `fraction` set its resolution
+ * (fitCanvas).
+ */
+function runScene(
+  canvas: HTMLCanvasElement,
+  scene: Scene,
+  initialInsets: Insets,
+  maxRatio: number,
+  fraction: number,
+): PortraitRun & { redraw: () => void } {
   let insets = initialInsets;
   const measure = () => {
     // Filling a large viewport, a full-resolution frame is millions of pixels for a shader
@@ -438,5 +589,6 @@ export async function startPortrait(
       measure();
       loop.redraw();
     },
+    redraw: () => loop.redraw(),
   };
 }

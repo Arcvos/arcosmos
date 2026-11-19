@@ -581,7 +581,7 @@ the shared component allows null wherever it is used.
   - locally, from `frontend/.dev.vars`;
   - when deployed, set with `wrangler secret put ARCOSMOS_API_KEY`.
 - With each call, `api(app)` also sends the visitor's `cf-connecting-ip`, and the app label
-  (`lookup`, `system`, `resolve`, `neighborhood`, `api-keys`, `account`).
+  (`lookup`, `system`, `resolve`, `neighborhood`, `sizes`, `api-keys`, `account`).
 - Requests travel over the `API` service binding (`apiFetch` in `server/api.ts`), never a
   plain `fetch` to the API's URL. A Worker can't fetch another Worker on the same
   workers.dev subdomain or zone: it gets error 1042. `API_URL` is only the public address
@@ -631,6 +631,8 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
     `ViewportControls`.
 - **`ViewportPanel`** holds the search box, the result's title, badge and one-line summary, the
   API calls, notices, the app's own controls (`children`) and examples. It hides to a pill.
+  An app that takes more than one query passes its own form as `search` instead of `to` and
+  `q`, and its own examples as children.
 - **The free area.** `useViewport().insets` is the part of the frame the panels leave free
   (`insets.ts`).
   - A panel spanning the width (on a phone) takes a band off the top or bottom. A narrower one
@@ -706,6 +708,33 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
   - Picking two stars measures between them with `GET /objects/{a}/distance/{b}`, which needs an
     object for each.
   - Every star is also listed in a table, the map's readable alternative.
+- **Size comparison** (`/apps/sizes?a=…&b=…`) draws two stars side by side at their true
+  relative size, `a` on the left. Without a query it shows the Sun and Betelgeuse.
+  - It calls `GET /objects/{q}` for each star, then its `/classifications` by id
+    (`server/sizes.ts`). The star is drawn with the portrait's look (`portraitOf`, its first
+    star), at the radius the lookup shows (`sizes/radius.ts`):
+    - the derived radius, else a published one in R☉;
+    - for the Sun, 1 R☉, the IAU's nominal radius.
+  - An untyped object with a radius counts as a star. SIMBAD files some stars under a
+    candidate type that maps to no canonical type: Aldebaran is `LP?`.
+  - A query that gives no star with a radius (not found, a planet, VY CMa) heads a
+    `PanelPage` saying why.
+  - **Zoom** runs from both stars in view to the smaller one at half the frame's shorter
+    side (`sizes/layout.ts`, a log scale).
+    - The smaller star moves to the middle as the view closes in. The larger stays a fixed
+      gap away, as a wall of its surface.
+    - Zoom with the bar under the frame, the + and − buttons, Ctrl + scroll and pinch.
+  - **Drawing.** `startComparison` in `portrait/renderer.ts` runs the portrait's star shader
+    with both stars at their layout positions.
+    - A star larger than half the frame keeps the rim, glow and flames it would have at that
+      size (`lim` in `shaders.ts`), so no portrait changes.
+    - Surface detail is sized for the largest the star is drawn, up to a hypergiant
+      portrait's.
+    - A star under 6 px is ringed. A label whose star's center is off screen points to it
+      from the top of the view.
+  - Radii the API derives are rounded to their uncertainty, published ones printed as
+    published. The ratio is rounded to the two radii's combined uncertainty.
+  - Below the frame, each star's card shows where its radius comes from (`RadiusBlock`).
 
 `frontend/AGENTS.md` has Vite+ toolchain instructions. Read it before working in `frontend/`.
 

@@ -77,7 +77,7 @@ const SUN = {
   temperature: { value: 5772, source: "IAU 2015 Resolution B3" },
 };
 
-function isSun(object: Pick<ObjectData, "sources">) {
+export function isSun(object: Pick<ObjectData, "sources">) {
   return object.sources.some((s) => s.catalog === "cns5" && s.record === "0");
 }
 

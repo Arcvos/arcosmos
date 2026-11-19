@@ -1,0 +1,509 @@
+import { useMemo, useState } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import type { Candidate, CatalogInfo } from "api/rpc";
+import { ArrowLeftRightIcon, CircleAlertIcon, LoaderCircleIcon } from "lucide-react";
+import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
+import { catalogShortName, objectTypeLabel } from "#/components/apps/format";
+import { RadiusBlock } from "#/components/apps/lookup/RadiusBlock";
+import type { ObjectData } from "#/components/apps/lookup/types";
+import { seedOf } from "#/components/apps/portrait/ObjectPortrait";
+import { isSun, portraitOf, type StarSpec } from "#/components/apps/portrait/portrait";
+import { Hint, ObjectLink, PanelHeading, TypeBadge } from "#/components/apps/parts";
+import { AppPage, PageBody, PanelPage, Viewport } from "#/components/apps/viewport/Viewport";
+import { ViewportPanel, type PanelHeader } from "#/components/apps/viewport/ViewportPanel";
+import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
+import { Button } from "#/components/ui/button";
+import { Card } from "#/components/ui/card";
+import { Input } from "#/components/ui/input";
+import type { compareSizes } from "#/server/sizes";
+import { canZoom, magnification } from "./layout";
+import { SizeCanvas, type ComparedStar } from "./SizeCanvas";
+import { SOLAR_RADIUS_KM, radiusText, ratioText, starRadius, type StarRadius } from "./radius";
+
+export type Comparison = Awaited<ReturnType<typeof compareSizes>>;
+type Side = Comparison["stars"][number];
+
+/** A pair the panel offers while it shows the default comparison. */
+export interface PairExample {
+  a: string;
+  b: string;
+  shows: string;
+}
+
+/** What one side of the comparison came to: a star with a radius, or why not. */
+type Outcome =
+  | {
+      kind: "star";
+      object: ObjectData;
+      catalogs: CatalogInfo[];
+      radius: StarRadius;
+      spec: StarSpec;
+    }
+  | { kind: "problem"; query: string; title: string; text?: string; candidates?: Candidate[] };
+
+function outcomeOf(side: Side): Outcome {
+  const { query, object: body } = side;
+  if ("error" in body) {
+    const error = body.error;
+    if (error.code === "ambiguous_identifier") {
+      return {
+        kind: "problem",
+        query,
+        title: `“${query}” names several objects`,
+        text: "Pick the one you mean:",
+        candidates: error.details.candidates,
+      };
+    }
+    if (error.code === "not_found") {
+      return {
+        kind: "problem",
+        query,
+        title: `No object is known by “${query}”`,
+        text: "Names are matched ignoring case, spacing and common spelling variants. Designations need their catalog prefix, such as HD 10700.",
+      };
+    }
+    return {
+      kind: "problem",
+      query,
+      title: `“${query}” couldn't be looked up`,
+      text: error.message,
+    };
+  }
+  const object = body.data;
+  const catalogs = body.metadata.catalogs;
+  const classifications =
+    side.classifications && "data" in side.classifications ? side.classifications.data : [];
+  const radius = starRadius(object, isSun(object));
+  // SIMBAD files some stars under a candidate type that maps to no canonical one: Aldebaran
+  // is `LP?`, a candidate long-period variable. A radius in solar radii says it's a star.
+  const typed = object.object_type === null && radius ? { ...object, object_type: "star" } : object;
+  const portrait = portraitOf(typed, classifications, (id) => catalogShortName(id, catalogs));
+  const name = object.canonical_name;
+  if (portrait?.kind !== "stars") {
+    const type = objectTypeLabel(object.object_type).toLowerCase();
+    return {
+      kind: "problem",
+      query,
+      title: `${name} isn't a star`,
+      text:
+        object.object_type === null
+          ? "No catalog classifies it, and no radius is known for it. The comparison draws stars."
+          : `It's ${withArticle(type)}. The comparison draws stars.`,
+    };
+  }
+  if (!radius) {
+    return {
+      kind: "problem",
+      query,
+      title: `No radius is known for ${name}`,
+      text: "Radii come from measured angular diameters (JMDC) with a parallax, and from the NASA Exoplanet Archive for stars with planets. Neither covers this star yet.",
+    };
+  }
+  return { kind: "star", object, catalogs, radius, spec: portrait.stars[0] };
+}
+
+function withArticle(text: string) {
+  return `${/^[aeiou]/i.test(text) ? "an" : "a"} ${text}`;
+}
+
+/** A star's name in a sentence: "the Sun", else its name. */
+function prose(name: string, start = false) {
+  if (name !== "Sun") return name;
+  return start ? "The Sun" : "the Sun";
+}
+
+/** The radius as one string: "694 ± 88 R☉". */
+function radiusLine(r: StarRadius) {
+  const { value, uncertainty } = radiusText(r);
+  return uncertainty ? `${value} ${uncertainty}` : value;
+}
+
+/**
+ * Two stars side by side at their true relative size, in a Viewport, the panel over it,
+ * a zoom bar under it; below, where each radius comes from. If either query doesn't give a
+ * star with a radius, the panel heads the page with what went wrong.
+ */
+export function SizesView({
+  a,
+  b,
+  comparison,
+  pending,
+  examples,
+}: {
+  /** The queries compared, the first drawn on the left. */
+  a: string;
+  b: string;
+  comparison: Comparison;
+  pending: boolean;
+  examples?: PairExample[];
+}) {
+  const { origin, stars: sides } = comparison;
+  const outcomes = useMemo(() => sides.map(outcomeOf), [sides]);
+  const [zoom, setZoom] = useState(0);
+  const [aspect, setAspect] = useState(1.6);
+  // A new pair starts with both in view.
+  const pairKey = outcomes.map((o) => (o.kind === "star" ? o.object.id : o.query)).join("|");
+  const [lastPair, setLastPair] = useState(pairKey);
+  if (lastPair !== pairKey) {
+    setLastPair(pairKey);
+    setZoom(0);
+  }
+
+  const calls: ApiCall[] = sides.flatMap((side, i) => {
+    const which = i === 0 ? "First star" : "Second star";
+    const object: ApiCall = {
+      label: which,
+      path: `/objects/${pathSegment(side.query)}`,
+      body: side.object,
+    };
+    if (!side.classifications || "error" in side.object) return [object];
+    return [
+      object,
+      {
+        label: `${which}'s classifications`,
+        path: `/objects/${side.object.data.id}/classifications`,
+        body: side.classifications,
+      },
+    ];
+  });
+
+  // Memoized with the loader's data: the drawing restarts only for a new pair.
+  const pair = useMemo(() => {
+    const [first, second] = outcomes;
+    if (first.kind !== "star" || second.kind !== "star") return null;
+    const label = (o: typeof first): ComparedStar => ({
+      name: o.object.canonical_name,
+      radius: radiusLine(o.radius),
+      spec: o.spec,
+    });
+    return {
+      drawn: [first, second] as const,
+      radii: [first.radius.value, second.radius.value] as [number, number],
+      compared: [label(first), label(second)] as [ComparedStar, ComparedStar],
+    };
+  }, [outcomes]);
+
+  const search = <SizesSearch key={`${a}|${b}`} a={a} b={b} pending={pending} />;
+
+  if (!pair) {
+    return (
+      <PanelPage pending={pending} panel={<InlinePanel a={a} b={b} pending={pending} />}>
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+          {outcomes.map((o, i) =>
+            o.kind === "problem" ? <Problem key={i} problem={o} side={i} a={a} b={b} /> : null,
+          )}
+          <ExampleLinks examples={EXAMPLES_ON_PROBLEM} className="justify-center" />
+        </div>
+      </PanelPage>
+    );
+  }
+
+  const { drawn, radii, compared } = pair;
+  const [larger, smaller] =
+    drawn[0].radius.value >= drawn[1].radius.value ? [drawn[0], drawn[1]] : [drawn[1], drawn[0]];
+  const ratio = ratioText(larger.radius, smaller.radius);
+  const ratioLine = ratio.uncertainty ? `${ratio.value} ± ${ratio.uncertainty}` : ratio.value;
+  const largerName = larger.object.canonical_name;
+  const smallerName = smaller.object.canonical_name;
+  const same = larger.radius.value === smaller.radius.value;
+
+  const header: PanelHeader = {
+    eyebrow: "Size comparison",
+    title: `${drawn[0].object.canonical_name} vs ${drawn[1].object.canonical_name}`,
+    detail: same ? "same size" : `${ratio.value}×`,
+    summary: same ? (
+      <>Both have a radius of {radiusLine(larger.radius)}.</>
+    ) : (
+      <>
+        {prose(largerName, true)}'s radius is <span className="font-mono">{ratioLine}</span> times{" "}
+        {prose(smallerName)}'s.
+      </>
+    ),
+    origin,
+    calls,
+  };
+
+  const zoomable = canZoom(radii, aspect);
+  const shown = magnification(radii, aspect, zoom);
+
+  return (
+    <AppPage>
+      <Viewport
+        pending={pending}
+        panel={
+          <ViewportPanel search={search} pending={pending} header={header}>
+            {examples && <ExampleLinks examples={examples} />}
+          </ViewportPanel>
+        }
+        bottom={() => (
+          <ZoomBar
+            zoom={zoom}
+            onZoom={setZoom}
+            zoomable={zoomable}
+            magnification={shown}
+            smallerName={smallerName}
+          />
+        )}
+      >
+        <SizeCanvas
+          key={pairKey}
+          stars={compared}
+          radii={radii}
+          seed={seedOf(pairKey)}
+          zoom={zoom}
+          onZoom={setZoom}
+          onAspect={setAspect}
+        />
+      </Viewport>
+      <PageBody>
+        <section className="flex flex-col gap-3">
+          <PanelHeading>Where these sizes come from</PanelHeading>
+          <div className="grid gap-4 md:grid-cols-2">
+            {drawn.map((star) => (
+              <SourceCard key={star.object.id} star={star} />
+            ))}
+          </div>
+        </section>
+      </PageBody>
+    </AppPage>
+  );
+}
+
+/** The panel on its own, at the top of a page with nothing to draw. */
+export function InlinePanel({ a, b, pending }: { a: string; b: string; pending: boolean }) {
+  return (
+    <ViewportPanel
+      inline
+      search={<SizesSearch key={`${a}|${b}`} a={a} b={b} pending={pending} />}
+      pending={pending}
+      header={null}
+    />
+  );
+}
+
+/** Pairs offered when a query didn't give a star with a radius. */
+const EXAMPLES_ON_PROBLEM: PairExample[] = [
+  { a: "Sun", b: "Betelgeuse", shows: "A red supergiant" },
+  { a: "Proxima Centauri", b: "Sun", shows: "A red dwarf" },
+  { a: "Sirius", b: "Sun", shows: "The brightest star in the night sky" },
+];
+
+function ExampleLinks({ examples, className }: { examples: PairExample[]; className?: string }) {
+  return (
+    <div className={`flex flex-wrap items-center gap-1.5 ${className ?? ""}`}>
+      <span className="text-xs text-muted-foreground">Try</span>
+      {examples.map((e) => (
+        <Link
+          key={`${e.a}|${e.b}`}
+          to="/apps/sizes"
+          search={{ a: e.a, b: e.b }}
+          title={e.shows}
+          className="inline-flex h-6 items-center rounded-full border border-border bg-background/40 px-2.5 text-xs text-foreground/80 transition-colors hover:border-nebula/60 hover:text-foreground"
+        >
+          {e.a} vs {e.b}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The two stars to compare. A plain GET form, so it works before the page hydrates; after
+ * that the router navigates. Swapping puts each on the other side at once.
+ */
+function SizesSearch({ a, b, pending }: { a: string; b: string; pending: boolean }) {
+  const navigate = useNavigate();
+  const [first, setFirst] = useState(a);
+  const [second, setSecond] = useState(b);
+
+  function go(x: string, y: string) {
+    if (x.trim() && y.trim()) {
+      void navigate({ to: "/apps/sizes", search: { a: x.trim(), b: y.trim() } });
+    }
+  }
+
+  const field = "h-9 min-w-0 flex-1 basis-28 bg-card/80 text-sm dark:bg-card/80";
+  return (
+    <form
+      role="search"
+      action="/apps/sizes"
+      method="get"
+      onSubmit={(event) => {
+        event.preventDefault();
+        go(first, second);
+      }}
+      className="flex flex-wrap items-center gap-1.5"
+    >
+      <Input
+        name="a"
+        value={first}
+        onChange={(event) => setFirst(event.target.value)}
+        placeholder="A star"
+        aria-label="First star, drawn on the left"
+        autoComplete="off"
+        spellCheck={false}
+        maxLength={200}
+        required
+        className={field}
+      />
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label="Swap the two stars"
+        title="Swap"
+        onClick={() => {
+          setFirst(second);
+          setSecond(first);
+          go(second, first);
+        }}
+      >
+        <ArrowLeftRightIcon />
+      </Button>
+      <Input
+        name="b"
+        value={second}
+        onChange={(event) => setSecond(event.target.value)}
+        placeholder="Another star"
+        aria-label="Second star, drawn on the right"
+        autoComplete="off"
+        spellCheck={false}
+        maxLength={200}
+        required
+        className={field}
+      />
+      <Button type="submit" size="sm" disabled={pending} className="h-9 px-3">
+        {pending && <LoaderCircleIcon className="animate-spin" />}
+        Compare
+      </Button>
+    </form>
+  );
+}
+
+/** The zoom, from both stars in view to the smaller up close, and what's to scale. */
+function ZoomBar({
+  zoom,
+  onZoom,
+  zoomable,
+  magnification: times,
+  smallerName,
+}: {
+  zoom: number;
+  onZoom: (t: number) => void;
+  zoomable: boolean;
+  magnification: number;
+  smallerName: string;
+}) {
+  return (
+    <div className="pointer-events-auto flex w-[min(24rem,100%)] flex-col gap-1.5 rounded-xl border border-border/60 bg-background/80 px-3.5 py-2.5 shadow-lg backdrop-blur-md">
+      <div className="flex items-center gap-3">
+        <span className="text-xs text-muted-foreground">Both</span>
+        <input
+          type="range"
+          min={0}
+          max={1000}
+          step={1}
+          value={Math.round(zoom * 1000)}
+          onChange={(event) => onZoom(Number(event.target.value) / 1000)}
+          disabled={!zoomable}
+          aria-label={`Zoom, from both stars to ${smallerName} up close`}
+          aria-valuetext={`${formatTimes(times)} times`}
+          className="h-1.5 min-w-0 flex-1 cursor-pointer accent-nebula disabled:cursor-default disabled:opacity-40"
+        />
+        <span className="max-w-28 truncate text-xs text-muted-foreground">{smallerName}</span>
+        <span className="w-14 text-right font-mono text-xs text-foreground/85 tabular-nums">
+          ×{formatTimes(times)}
+        </span>
+      </div>
+      <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+        {zoomable ? "Sizes to scale" : "Sizes to scale; both fit, so there's nothing to zoom"}
+        <Hint label="What the drawing shows">
+          Each star is drawn at its radius, so their sizes compare truly, at any zoom. The colors
+          follow each star's spectral type or temperature, as in the object lookup. The surface
+          pattern, rim and glow are illustrative, not to scale.
+        </Hint>
+      </p>
+    </div>
+  );
+}
+
+/** A magnification as the zoom bar shows it: 1.6, 24, 3200. */
+function formatTimes(times: number) {
+  if (times < 10) return times.toFixed(1);
+  return String(Number(times.toPrecision(2)));
+}
+
+/** Where a star's radius comes from: the lookup's radius block, or for the Sun, the unit. */
+function SourceCard({ star }: { star: Extract<Outcome, { kind: "star" }> }) {
+  const { object, catalogs, radius } = star;
+  return (
+    <Card className="gap-4 px-5 py-5">
+      <div className="flex items-center justify-between gap-3">
+        <ObjectLink object={object} className="text-base" />
+        <TypeBadge type={object.object_type} />
+      </div>
+      {radius.kind === "sun" ? (
+        <div className="flex flex-col gap-2">
+          <span className="text-xs text-muted-foreground">Radius</span>
+          <span className="font-mono text-lg">1 R☉</span>
+          <p className="text-xs text-muted-foreground">
+            The unit the other radius is given in: the IAU's nominal solar radius,{" "}
+            {SOLAR_RADIUS_KM.toLocaleString("en-US")} km (IAU 2015 Resolution B3).
+          </p>
+        </div>
+      ) : (
+        <RadiusBlock object={object} catalogs={catalogs} />
+      )}
+    </Card>
+  );
+}
+
+/** A query that gave no star to draw, and what to do about it. */
+function Problem({
+  problem,
+  side,
+  a,
+  b,
+}: {
+  problem: Extract<Outcome, { kind: "problem" }>;
+  side: number;
+  a: string;
+  b: string;
+}) {
+  return (
+    <Alert>
+      <CircleAlertIcon />
+      <AlertTitle>{problem.title}</AlertTitle>
+      <AlertDescription>
+        {problem.text && <p>{problem.text}</p>}
+        {problem.candidates && (
+          <ul className="flex flex-wrap gap-1.5 pt-1">
+            {problem.candidates.map((c) => (
+              <li key={c.id}>
+                <Link
+                  to="/apps/sizes"
+                  search={side === 0 ? { a: c.id, b } : { a, b: c.id }}
+                  className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-background/40 px-3 text-[13px] text-foreground/85 hover:border-nebula/60 hover:text-foreground"
+                >
+                  {c.canonical_name}
+                  <span className="text-[11px] text-muted-foreground">
+                    {objectTypeLabel(c.object_type)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        {!problem.candidates && (
+          <Link
+            to="/apps/lookup"
+            search={{ q: problem.query }}
+            className="font-medium text-nebula-soft underline-offset-3 hover:underline"
+          >
+            Open “{problem.query}” in the object lookup
+          </Link>
+        )}
+      </AlertDescription>
+    </Alert>
+  );
+}
