@@ -4,7 +4,7 @@ import type { Insets } from "#/components/apps/viewport/insets";
 import { fitCanvas, startRenderLoop } from "#/lib/canvas";
 import type { Portrait, StarSpec } from "./portrait";
 import { displayColor, type SizeClass } from "./spectral";
-import { PULSAR_FRAGMENT, STAR_FRAGMENT, VERTEX } from "./shaders";
+import { NOISE_SIZE, PULSAR_FRAGMENT, STAR_FRAGMENT, VERTEX } from "./shaders";
 
 /** Stars move slowly, so 30 frames per second looks smooth. */
 const MAX_FPS = 30;
@@ -51,6 +51,41 @@ function compile(gl: WebGL2RenderingContext, type: number, source: string) {
   return shader;
 }
 
+/**
+ * The shaders' noise: random bytes in four channels, filtered and repeating, bound to
+ * texture unit 0. A fixed seed, so a star looks the same on every visit. 128 KB.
+ */
+function noiseTexture(gl: WebGL2RenderingContext) {
+  const data = new Uint8Array(NOISE_SIZE ** 3 * 4);
+  let state = 0x2545f491;
+  for (let i = 0; i < data.length; i++) {
+    // xorshift32
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    data[i] = state >>> 24;
+  }
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_3D, gl.createTexture());
+  gl.texImage3D(
+    gl.TEXTURE_3D,
+    0,
+    gl.RGBA8,
+    NOISE_SIZE,
+    NOISE_SIZE,
+    NOISE_SIZE,
+    0,
+    gl.RGBA,
+    gl.UNSIGNED_BYTE,
+    data,
+  );
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  for (const wrap of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) {
+    gl.texParameteri(gl.TEXTURE_3D, wrap, gl.REPEAT);
+  }
+}
+
 /** A program drawing one oversized triangle over the viewport, and its uniform lookup. */
 function fullscreen(gl: WebGL2RenderingContext, fragment: string) {
   const program = gl.createProgram();
@@ -71,6 +106,8 @@ function fullscreen(gl: WebGL2RenderingContext, fragment: string) {
     if (!cache.has(name)) cache.set(name, gl.getUniformLocation(program, name));
     return cache.get(name) ?? null;
   };
+  noiseTexture(gl);
+  gl.uniform1i(uniform("uNoise"), 0);
   return { uniform };
 }
 
@@ -113,6 +150,13 @@ const GRANULATION: Record<SizeClass, number> = {
   hypergiant: 2.3,
   wolf_rayet: 6,
 };
+/**
+ * Granules per unit of the sphere for each canvas height of radius: about 110 makes a
+ * granule some 8 pixels across in a 900-pixel frame, whatever the star's size, so a larger
+ * star shows more of them. Set from the star's radius before it is fitted to the frame,
+ * so resizing never changes the pattern.
+ */
+const GRAIN_PER_RADIUS = 110;
 /** Spin, radians per second: brown dwarfs turn fast, supergiants barely. */
 const SPIN: Record<SizeClass, number> = {
   white_dwarf: 0.3,
@@ -170,9 +214,17 @@ function starScene(gl: WebGL2RenderingContext, stars: StarSpec[], seed: number):
     uniform("uColor"),
     new Float32Array([0, 1].flatMap((i) => (stars[i] ? displayColor(stars[i].color) : [0, 0, 0]))),
   );
+  gl.uniform3fv(
+    uniform("uLanes"),
+    new Float32Array([0, 1].flatMap((i) => (stars[i] ? displayColor(stars[i].lanes) : [0, 0, 0]))),
+  );
   gl.uniform1fv(
     uniform("uGran"),
     per((s) => GRANULATION[s.size]),
+  );
+  gl.uniform1fv(
+    uniform("uGrain"),
+    per((_, i) => GRAIN_PER_RADIUS * radii[i]),
   );
   gl.uniform1fv(
     uniform("uSpin"),

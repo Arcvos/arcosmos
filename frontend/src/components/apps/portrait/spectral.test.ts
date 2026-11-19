@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { blackbodyColor, parseSpectralType, typicalTemperature } from "./spectral";
+import { blackbodyColor, laneColor, parseSpectralType, typicalTemperature } from "./spectral";
 
 /** The first component's class, size and typical temperature, rounded to 100 K. */
 function read(text: string) {
@@ -78,5 +78,23 @@ describe("blackbodyColor", () => {
     expect(b3).toBeLessThan(0.3);
     expect(b10).toBe(1);
     expect(r10).toBeLessThan(0.8);
+  });
+});
+
+describe("laneColor", () => {
+  it("is redder than a cool star's own color, and a deeper blue than a hot star's", () => {
+    for (const kelvin of [3000, 4500, 5772]) {
+      const [, g, b] = blackbodyColor(kelvin);
+      const [, laneG, laneB] = laneColor(kelvin);
+      expect(laneG).toBeLessThan(g);
+      expect(laneB).toBeLessThan(b);
+    }
+    for (const kelvin of [10000, 30000]) {
+      const [r, g, b] = blackbodyColor(kelvin);
+      const [laneR, laneG, laneB] = laneColor(kelvin);
+      expect(laneB).toBe(b);
+      expect(laneR).toBeLessThan(r);
+      expect(laneG).toBeLessThan(g);
+    }
   });
 });

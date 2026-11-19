@@ -237,6 +237,20 @@ export function blackbodyColor(kelvin: number): [number, number, number] {
 }
 
 /**
+ * The color of the dark lanes between a star's convection cells, where cooler gas sinks,
+ * as linear sRGB with the brightest channel 1. A cool star's are a blackbody's at two
+ * thirds of its temperature, so redder. Above about 9,000 K a blackbody's color barely
+ * changes, and two thirds of the temperature would be paler, not deeper, so a hot star's
+ * lanes are a deeper shade of its own color instead.
+ */
+export function laneColor(kelvin: number): [number, number, number] {
+  const cooler = blackbodyColor(kelvin * (2 / 3));
+  const deeper = blackbodyColor(kelvin).map((c) => c ** 3) as [number, number, number];
+  const t = Math.min(Math.max((kelvin - 6000) / 3000, 0), 1);
+  return mix(cooler, deeper, t * t * (3 - 2 * t));
+}
+
+/**
  * A color as the portrait draws it: the blackbody color deepened a little, since a pale
  * orange on a screen doesn't read as the red dwarf it is. The hue order is unchanged.
  */

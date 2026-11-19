@@ -1,10 +1,10 @@
 // What an object's portrait shows, read from its published data: its spectral type, its
 // SIMBAD types and, for a single star, a published temperature. The portrait is an
 // illustration; `basis` lists what it was drawn from, so the page can say so.
-import type { Measurement } from "api/rpc";
-import type { Classification } from "#/components/apps/lookup/types";
+import type { Classification, ObjectData } from "#/components/apps/lookup/types";
 import {
   blackbodyColor,
+  laneColor,
   parseSpectralType,
   typicalTemperature,
   type SizeClass,
@@ -22,9 +22,11 @@ export interface StarSpec {
   outflow: boolean;
   /** Linear sRGB, brightest channel 1. */
   color: [number, number, number];
+  /** The dark lanes between convection cells, likewise. */
+  lanes: [number, number, number];
 }
 
-/** A value a portrait was drawn from, and the catalog that publishes it. */
+/** A value a portrait was drawn from, and the catalog (or, for the Sun, reference) giving it. */
 export interface Basis {
   label: string;
   value: string;
@@ -65,6 +67,19 @@ const TEMPERATURE_BY_TYPE: [string, number][] = [
 ];
 
 const STELLAR = new Set(["star", "brown_dwarf", "multiple_star"]);
+
+/**
+ * The Sun is CNS5's row 0, and no catalog the API reads publishes its spectral type or
+ * temperature. Its portrait uses reference values instead, each cited in the caption.
+ */
+const SUN = {
+  spectralType: { value: "G2V", source: "NASA Sun Fact Sheet" },
+  temperature: { value: 5772, source: "IAU 2015 Resolution B3" },
+};
+
+function isSun(object: Pick<ObjectData, "sources">) {
+  return object.sources.some((s) => s.catalog === "cns5" && s.record === "0");
+}
 
 /** Classes whose letter is read with a leading vowel sound: an M dwarf, an F giant. */
 const AN_LETTERS = new Set(["A", "E", "F", "H", "I", "L", "M", "N", "O", "R", "S", "X"]);
@@ -127,11 +142,11 @@ function withArticle(text: string) {
  * and anything else not stellar). `catalogName` names a catalog id for the caption.
  */
 export function portraitOf(
-  objectType: string | null,
-  measurements: Measurement[],
+  object: Pick<ObjectData, "object_type" | "measurements" | "sources">,
   classifications: Classification[],
   catalogName: (id: string) => string,
 ): Portrait | null {
+  const { object_type: objectType, measurements } = object;
   // The canonical type decides what can have a portrait. SIMBAD's own types can't: planets
   // sit under `*` in its hierarchy, and some galaxies (M31) carry a stray `*` too.
   if (objectType !== null && objectType !== "black_hole" && !STELLAR.has(objectType)) return null;
@@ -184,12 +199,19 @@ export function portraitOf(
   if (objectType === null) return null;
 
   // SIMBAD's spectral type first: most stars have one, and it keeps its flags (the e in M5.5Ve).
-  const spectral = measurements
+  // The Sun's reference values stand in only for what no catalog publishes.
+  const sun = isSun(object);
+  const measuredType = measurements
     .filter((m) => m.quantity === "spectral_type" && typeof m.value === "string")
     .sort(
       (a, b) => Number(b.source.catalog === "simbad") - Number(a.source.catalog === "simbad"),
     )[0];
-  const components = spectral ? parseSpectralType(String(spectral.value)) : [];
+  const spectral = measuredType
+    ? { value: String(measuredType.value), source: catalogName(measuredType.source.catalog) }
+    : sun
+      ? SUN.spectralType
+      : null;
+  const components = spectral ? parseSpectralType(spectral.value) : [];
 
   // Size and temperature fall back on the main type, then on a secondary type.
   const first = <T>(list: [string, T][]) =>
@@ -199,17 +221,25 @@ export function portraitOf(
   const flaring = confirmed.get("Er*") ?? confirmed.get("Fl*");
   const spotted = confirmed.get("BY*") ?? confirmed.get("RS*") ?? confirmed.get("Ro*");
   // A published temperature sets a single star's color; a pair's belongs to neither star.
+  const measuredTemperature = measurements.find(
+    (m) => m.quantity === "effective_temperature" && typeof m.value === "number",
+  );
   const published =
-    components.length <= 1
-      ? measurements.find(
-          (m) => m.quantity === "effective_temperature" && typeof m.value === "number",
-        )
-      : undefined;
+    components.length > 1
+      ? null
+      : measuredTemperature
+        ? {
+            value: Number(measuredTemperature.value),
+            source: catalogName(measuredTemperature.source.catalog),
+          }
+        : sun
+          ? SUN.temperature
+          : null;
 
   const stars = (components.length > 0 ? components : [null]).map((c, i) => {
     const temperature =
       i === 0 && published
-        ? Number(published.value)
+        ? published.value
         : c
           ? typicalTemperature(c)
           : (temperatureType?.[1] ?? null);
@@ -227,23 +257,20 @@ export function portraitOf(
       outflow: c?.letter === "LBV" || size === "wolf_rayet",
       // With nothing to set its temperature, the star is drawn white.
       color: temperature === null ? [1, 1, 1] : blackbodyColor(temperature),
+      lanes: temperature === null ? [1, 1, 1] : laneColor(temperature),
     };
     return { spec, word: describe(c, size) };
   });
 
   const basis: Basis[] = [];
   if (spectral && components.length > 0) {
-    basis.push({
-      label: "spectral type",
-      value: String(spectral.value),
-      catalog: catalogName(spectral.source.catalog),
-    });
+    basis.push({ label: "spectral type", value: spectral.value, catalog: spectral.source });
   }
   if (published) {
     basis.push({
       label: "effective temperature",
       value: `${published.value} K`,
-      catalog: catalogName(published.source.catalog),
+      catalog: published.source,
     });
   }
   const types = [

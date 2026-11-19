@@ -62,10 +62,7 @@ export function ObjectView({
   const classifications = classificationList?.length ?? 0;
   // Memoized: a new portrait object would restart its WebGL scene.
   const portrait = useMemo(
-    () =>
-      portraitOf(object.object_type, object.measurements, classificationList ?? [], (id) =>
-        catalogShortName(id, catalogs),
-      ),
+    () => portraitOf(object, classificationList ?? [], (id) => catalogShortName(id, catalogs)),
     [object, classificationList, catalogs],
   );
 

@@ -1,6 +1,6 @@
 import type { Measurement } from "api/rpc";
 import { describe, expect, it } from "vite-plus/test";
-import type { Classification } from "#/components/apps/lookup/types";
+import type { Classification, ObjectData } from "#/components/apps/lookup/types";
 import { portraitOf } from "./portrait";
 
 /** A SIMBAD type as /classifications returns it, with only the fields the portrait reads. */
@@ -23,14 +23,34 @@ function type(
   } as unknown as Classification;
 }
 
-function spectralType(value: string) {
+function measurement(quantity: string, value: string | number, catalog = "simbad") {
   return {
-    quantity: "spectral_type",
+    quantity,
     value,
-    unit: null,
+    unit: typeof value === "number" ? "K" : null,
     uncertainty: null,
-    source: { catalog: "simbad", release: "test", record: "1" },
+    source: { catalog, release: "test", record: "1" },
   } as Measurement;
+}
+
+const spectralType = (value: string) => measurement("spectral_type", value);
+
+/** An object as GET /objects/{identifier} returns it, with only the fields the portrait reads. */
+function object(
+  objectType: string | null,
+  measurements: Measurement[] = [],
+  records: [string, string][] = [],
+) {
+  return {
+    object_type: objectType,
+    measurements,
+    sources: records.map(([catalog, record]) => ({
+      catalog,
+      release: "test",
+      record,
+      match: { method: "catalog_record", confidence: 1 },
+    })),
+  } as Pick<ObjectData, "object_type" | "measurements" | "sources">;
 }
 
 const name = (id: string) => id;
@@ -38,8 +58,7 @@ const name = (id: string) => id;
 describe("portraitOf", () => {
   it("draws an LBV blue, from its spectral type (the Pistol Star)", () => {
     const portrait = portraitOf(
-      "star",
-      [spectralType("LBV")],
+      object("star", [spectralType("LBV")]),
       [type("s*b", ["*", "Ma*", "sg*", "s*b"], { main: true })],
       name,
     );
@@ -51,8 +70,7 @@ describe("portraitOf", () => {
 
   it("decides what an object is from its main type, not a secondary one (eta Car)", () => {
     const portrait = portraitOf(
-      "star",
-      [spectralType("LBV")],
+      object("star", [spectralType("LBV")]),
       [
         type("s*b", ["*", "Ma*", "sg*", "s*b"], { main: true }),
         // One paper's claim, as eta Car carries.
@@ -65,8 +83,7 @@ describe("portraitOf", () => {
 
   it("draws a pulsar when that is the main type", () => {
     const portrait = portraitOf(
-      "star",
-      [],
+      object("star"),
       [type("Psr", ["*", "Ma*", "N*", "Psr"], { main: true })],
       name,
     );
@@ -74,10 +91,9 @@ describe("portraitOf", () => {
   });
 
   it("draws a black hole from its canonical type or main SIMBAD type", () => {
-    expect(portraitOf("black_hole", [], [], name)?.kind).toBe("black_hole");
+    expect(portraitOf(object("black_hole"), [], name)?.kind).toBe("black_hole");
     const candidate = portraitOf(
-      null,
-      [],
+      object(null),
       [type("BH?", ["grv", "BH"], { main: true, candidateFor: "BH" })],
       name,
     );
@@ -86,19 +102,53 @@ describe("portraitOf", () => {
 
   it("draws nothing for an object whose canonical type isn't stellar", () => {
     // SIMBAD files planets under `*`, and M31 carries a stray `*`.
-    expect(portraitOf("planet", [], [type("Pl", ["*", "Pl"], { main: true })], name)).toBeNull();
     expect(
-      portraitOf("galaxy", [], [type("*", ["*"]), type("G", ["G"], { main: true })], name),
+      portraitOf(object("planet"), [type("Pl", ["*", "Pl"], { main: true })], name),
+    ).toBeNull();
+    expect(
+      portraitOf(object("galaxy"), [type("*", ["*"]), type("G", ["G"], { main: true })], name),
     ).toBeNull();
   });
 
   it("adds flares from a secondary type (Proxima Centauri)", () => {
     const portrait = portraitOf(
-      "star",
-      [spectralType("M5.5Ve")],
+      object("star", [spectralType("M5.5Ve")]),
       [type("PM*", ["*", "PM*"], { main: true }), type("Er*", ["*", "V*", "Er*"])],
       name,
     );
     expect(portrait).toMatchObject({ kind: "stars", title: "A red dwarf with flares" });
+  });
+
+  it("draws the Sun from reference values, which no catalog publishes for it", () => {
+    const portrait = portraitOf(object("star", [], [["cns5", "0"]]), [], name);
+    expect(portrait).toMatchObject({
+      kind: "stars",
+      title: "A yellow dwarf",
+      basis: [
+        { label: "spectral type", value: "G2V", catalog: "NASA Sun Fact Sheet" },
+        { label: "effective temperature", value: "5772 K", catalog: "IAU 2015 Resolution B3" },
+      ],
+    });
+    if (portrait?.kind !== "stars") throw new Error("expected stars");
+    expect(portrait.stars[0]).toMatchObject({ temperature: 5772, size: "dwarf" });
+  });
+
+  it("prefers a catalog's own values for the Sun, and uses the Sun's only for the Sun", () => {
+    const sun = portraitOf(
+      object("star", [measurement("effective_temperature", 5780, "other")], [["cns5", "0"]]),
+      [],
+      name,
+    );
+    expect(sun).toMatchObject({
+      basis: [
+        { label: "spectral type", catalog: "NASA Sun Fact Sheet" },
+        { label: "effective temperature", value: "5780 K", catalog: "other" },
+      ],
+    });
+    // Another CNS5 star with nothing published is still drawn white.
+    const other = portraitOf(object("star", [], [["cns5", "1"]]), [], name);
+    expect(other).toMatchObject({ basis: [] });
+    if (other?.kind !== "stars") throw new Error("expected stars");
+    expect(other.stars[0].color).toEqual([1, 1, 1]);
   });
 });

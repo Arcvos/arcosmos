@@ -641,10 +641,17 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
   (`components/apps/portrait/`), which fills the viewport.
   - The portrait is drawn from the spectral type, SIMBAD types and any published temperature,
     and its caption, over the frame's bottom, names them.
+  - The Sun is in no catalog the API reads a spectral type or temperature from, so it is drawn
+    from reference values (`SUN` in `portrait.ts`: NASA's G2V, the IAU's 5772 K), which its
+    caption cites. A catalog's own value, should one appear, takes precedence.
   - Gate it on the canonical type, not SIMBAD's: SIMBAD files planets under `*`, and M31 carries
     a stray `*`.
   - The shaders center the picture on `uFrame`, the free area, and the renderer caps the pixels
     it draws (`MAX_PIXELS`).
+  - Their noise is read from a small 3D texture (`noiseTexture` in `renderer.ts`), one fetch
+    per octave rather than hashing each lattice point. Each octave fades out by its size on
+    screen, so fine detail never shimmers, and granules are sized to the star's drawn radius
+    (`GRAIN_PER_RADIUS`) so resizing never changes the pattern.
   - Other objects get `PanelPage`.
 - **System viewer** (`/apps/system?q=…&compare=…`). It calls `/system`, then `/solutions` for each
   planet and host star in parallel, and draws the orbits from the composite values in the

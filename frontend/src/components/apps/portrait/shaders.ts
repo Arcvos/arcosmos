@@ -2,23 +2,34 @@
  * Shaders for object portraits (WebGL2). Positions are in canvas heights, with the origin
  * at the canvas center and y up. Colors are linear until the final tone map.
  *
- * STAR draws one star or a pair: a rotating sphere with boiling granulation (cellular
- * noise), limb darkening and a corona; cloud bands instead for a brown dwarf; starspots
- * and flares with a rising loop for an active star. PULSAR draws a neutron star with its
- * dipole field lines and, for a pulsar, two beams that flash as they sweep past.
+ * STAR draws one star or a pair: a rotating sphere whose surface churns with convection
+ * cells and fine filaments, shaded from deep to white-hot in the star's own color, with a
+ * hot rim, flames licking up from the limb and a corona; cloud bands instead for a brown
+ * dwarf; starspots and flares with a rising loop for an active star. PULSAR draws a neutron
+ * star with its dipole field lines and, for a pulsar, two beams that flash as they sweep
+ * past.
+ *
+ * Noise comes from a small texture of random values (renderer.ts), one fetch per octave,
+ * so the detail costs far less than hashing every lattice point would.
  */
 
 export const VERTEX = `#version 300 es
 layout(location = 0) in vec2 p;
 void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
 
+/** Texels along each side of the noise texture: the noise repeats every this many units. */
+export const NOISE_SIZE = 32;
+
 const COMMON = `#version 300 es
 precision highp float;
+precision highp sampler3D;
 uniform vec2 uRes;
 // The area to center the picture in, in canvas pixels (y up): its center, and its height,
 // the unit of every length here. The canvas less the panels over it, or all of it.
 uniform vec3 uFrame;
 uniform float uTime;
+// Random values, four independent channels, repeating (renderer.ts).
+uniform sampler3D uNoise;
 out vec4 outColor;
 
 float hash11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
@@ -27,33 +38,23 @@ float hash12(vec2 p) {
   q += dot(q, q.yzx + 33.33);
   return fract((q.x + q.y) * q.z);
 }
-float hash13(vec3 p) {
-  p = fract(p * 0.1031);
-  p += dot(p, p.zyx + 31.32);
-  return fract((p.x + p.y) * p.z);
-}
-vec3 hash33(vec3 p) {
-  p = fract(p * vec3(0.1031, 0.1030, 0.0973));
-  p += dot(p, p.yxz + 33.33);
-  return fract((p.xxy + p.yxx) * p.zyx);
-}
 
-float noise(vec3 p) {
+// Value noise in [0, 1], four independent channels in one fetch. Easing the position
+// between texels hides the texture's linear filtering, which would show as creases.
+vec4 noise4(vec3 p) {
   vec3 i = floor(p), f = fract(p);
-  vec3 u = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(mix(hash13(i), hash13(i + vec3(1, 0, 0)), u.x),
-        mix(hash13(i + vec3(0, 1, 0)), hash13(i + vec3(1, 1, 0)), u.x), u.y),
-    mix(mix(hash13(i + vec3(0, 0, 1)), hash13(i + vec3(1, 0, 1)), u.x),
-        mix(hash13(i + vec3(0, 1, 1)), hash13(i + vec3(1, 1, 1)), u.x), u.y),
-    u.z);
+  return texture(uNoise, (i + f * f * (3.0 - 2.0 * f) + 0.5) / ${NOISE_SIZE.toFixed(1)});
 }
+float noise(vec3 p) { return noise4(p).x; }
+
+// A rotation applied between octaves, so the texture's grid never lines up across them.
+const mat3 TURN = mat3(0.0, 0.8, 0.6, -0.8, 0.36, -0.48, -0.6, -0.48, 0.64);
 
 float fbm(vec3 p) {
   float sum = 0.0, amp = 0.5;
   for (int i = 0; i < 4; i++) {
     sum += amp * noise(p);
-    p = p * 2.03 + 17.1;
+    p = TURN * p * 2.03 + 17.1;
     amp *= 0.5;
   }
   return sum;
@@ -95,7 +96,9 @@ uniform int uFront;
 uniform vec2 uCenter[2];
 uniform float uRadius[2];
 uniform vec3 uColor[2];
-uniform float uGran[2];   // granulation cells per unit of sphere; 0 for cloud bands
+uniform vec3 uLanes[2];   // the color of the dark lanes between convection cells
+uniform float uGran[2];   // convection cells per unit of sphere; 0 for cloud bands
+uniform float uGrain[2];  // granules per unit of sphere, so each is a few pixels across
 uniform float uSpin[2];   // radians per second
 uniform float uGlow[2];
 uniform float uWind[2];   // turbulence in the corona: a Wolf-Rayet star's wind
@@ -103,76 +106,95 @@ uniform float uFlares[2];
 uniform float uSpots[2];
 uniform float uSeed[2];
 
-// Cellular noise with drifting feature points: distances to the nearest two.
-vec2 cells(vec3 p, float t) {
-  vec3 i = floor(p), f = fract(p);
-  float d1 = 9.0, d2 = 9.0;
-  for (int z = -1; z <= 1; z++)
-  for (int y = -1; y <= 1; y++)
-  for (int x = -1; x <= 1; x++) {
-    vec3 g = vec3(float(x), float(y), float(z));
-    vec3 h = hash33(i + g);
-    vec3 o = 0.5 + 0.42 * sin(t + 6.2831 * h);
-    float d = length(g + o - f);
-    if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
+// The photosphere's heat at a point of the turning sphere, about 1 on average: large
+// convection cells, brighter where hot gas wells up, under granulation in tangled threads,
+// all carried by a slow flow so the surface churns. \`px\` is screen pixels per unit of the
+// sphere here; an octave fades to its average before its features shrink to a pixel or
+// two, so the surface never shimmers.
+float photosphere(vec3 sp, float gran, float grain, float seed, float px) {
+  float t = uTime;
+  // A few huge cells on a supergiant, many on a dwarf.
+  vec3 g = sp * gran + seed * 17.0;
+  g += (noise4(g * 0.5 + vec3(0.0, 0.0, t * 0.03)).xyz - 0.5) * 0.8;
+  float large = 0.6 * noise(g) + 0.4 * noise(TURN * g * 2.1 + 5.0);
+  large = smoothstep(0.2, 0.8, large);
+
+  // Granulation: several octaves summed, then pulled apart around their middle into hot
+  // threads and cool pores.
+  vec3 f = sp * grain + seed * 31.0;
+  f += (noise4(f * 0.22 + vec3(t * 0.04, 0.0, 0.0)).xyz - 0.5) * 2.4;
+  float sum = 0.0, amp = 0.5, total = 0.0, size = px / grain;
+  for (int i = 0; i < 4; i++) {
+    sum += amp * mix(0.5, noise(f + vec3(0.0, 0.0, t * 0.1)), smoothstep(1.5, 4.0, size));
+    total += amp;
+    f = TURN * f * 2.1 + 7.0;
+    size /= 2.1;
+    amp *= 0.6;
   }
-  return vec2(d1, d2);
+  // Granules only a few pixels wide would turn to blocks at a hard edge, so theirs is soft.
+  float edge = mix(0.4, 0.2, smoothstep(4.0, 10.0, px / grain));
+  float threads = smoothstep(0.5 - edge, 0.5 + edge, sum / total);
+  return (0.45 + 0.9 * large) * (0.35 + 1.3 * threads);
+}
+
+// The surface's color at a heat: toward the lanes' deeper color below 1, as cooler gas
+// looks, and nearer white above. The shading is more in saturation than in brightness, so
+// even the lanes glow.
+vec3 ramp(vec3 col, vec3 lanes, float heat) {
+  vec3 deep = lanes * 0.42;
+  vec3 mid = pow(col, vec3(1.6));
+  vec3 hot = mix(col, vec3(1.0), 0.55) * 2.0;
+  return mix(mix(deep, mid, smoothstep(0.15, 1.1, heat)), hot, clamp(heat - 1.1, 0.0, 1.0));
 }
 
 struct Star { vec3 surface; float cover; vec3 light; };
 
-Star shade(vec2 p, vec2 c, float R, vec3 col, float gran, float spin, float glow, float wind,
-           float flares, float spots, float seed) {
+Star shade(vec2 p, vec2 c, float R, vec3 col, vec3 lanes, float gran, float grain, float spin,
+           float glow, float wind, float flares, float spots, float seed) {
   Star s;
+  s.surface = vec3(0.0);
   float px = 1.0 / uFrame.z;
+  float Rpx = R * uFrame.z;
   vec2 q = (p - c) / R;
   float d = length(q);
   s.cover = 1.0 - smoothstep(1.0 - 1.5 * px / R, 1.0, d);
-
-  // The sphere, its spin axis tipped toward the viewer, turning.
-  float z = sqrt(max(1.0 - d * d, 0.0));
-  vec3 n = vec3(q, z);
-  float tilt = 0.3 + 0.25 * seed;
-  n = vec3(n.x, n.y * cos(tilt) - n.z * sin(tilt), n.y * sin(tilt) + n.z * cos(tilt));
-  float a = uTime * spin + seed * 6.2831;
-  vec3 sp = vec3(n.x * cos(a) + n.z * sin(a), n.y, -n.x * sin(a) + n.z * cos(a));
-
   // Surface detail fades out on a star too small on screen to show it.
-  float detail = smoothstep(18.0, 60.0, R * uFrame.z);
-  float b;
-  if (gran > 0.0) {
-    // Granules: bright upwelling centers and soft dark lanes, with the cells warped by
-    // noise so they read as boiling plasma rather than a mosaic.
-    vec3 g = sp * gran + seed * 17.0;
-    vec3 warp = vec3(fbm(g * 0.5 + 3.1), fbm(g * 0.5 + 7.7), fbm(g * 0.5 + 1.3)) - 0.5;
-    vec2 w = cells(g + warp * 1.1, uTime * 0.3);
-    float granule = 1.0 - smoothstep(0.0, 0.95, w.x);
-    float lanes = smoothstep(0.0, 0.32, w.y - w.x);
-    float mottle = fbm(sp * gran * 0.2 + vec3(seed * 9.0, 0.0, uTime * 0.02));
-    // Cells only a few pixels wide read as cracks, so their edges fade into soft mottling.
-    float crisp = smoothstep(7.0, 24.0, R * uFrame.z / gran);
-    float cellular = 0.72 + 0.22 * granule + 0.14 * lanes;
-    float soft = 0.72 + 0.36 * fbm(g * 1.3 + vec3(0.0, 0.0, uTime * 0.06));
-    b = mix(soft, cellular, crisp) * (0.84 + 0.32 * mottle);
-  } else {
-    // Cloud bands, bent by turbulence, as on a brown dwarf.
-    float turb = fbm(sp * 3.0 + vec3(seed * 5.0, 0.0, uTime * 0.03));
-    float band = sin((sp.y + 0.14 * turb) * 15.0 + seed * 4.0);
-    b = 0.8 + 0.14 * band + 0.3 * (turb - 0.5);
-  }
-  b = mix(1.0, b, detail);
-  if (spots > 0.0) {
-    float f = fbm(sp * 2.6 + vec3(seed * 11.0, 3.0, 0.0));
-    b *= 1.0 - spots * (0.22 * smoothstep(0.56, 0.6, f) + 0.3 * smoothstep(0.62, 0.66, f));
-  }
-  // Limb darkening; the cooler limb is a deeper shade of the star's own color.
-  float limb = 1.0 - 0.6 * (1.0 - z);
-  vec3 tint = mix(pow(col, vec3(1.8)), col, smoothstep(0.0, 0.7, z));
+  float detail = smoothstep(18.0, 60.0, Rpx);
   // A star too small to show a disk is drawn as the brightest point in its glow.
-  float point = 1.0 - smoothstep(10.0, 40.0, R * uFrame.z);
-  s.surface = tint * b * limb * 1.2 * (1.0 + 2.5 * point);
+  float point = 1.0 - smoothstep(10.0, 40.0, Rpx);
 
-  // Corona: a tight glow and a wider one broken into streamers, in canvas heights so a
+  if (s.cover > 0.0) {
+    // The sphere, its spin axis tipped toward the viewer, turning.
+    float z = sqrt(max(1.0 - d * d, 0.0));
+    vec3 n = vec3(q, z);
+    float tilt = 0.3 + 0.25 * seed;
+    n = vec3(n.x, n.y * cos(tilt) - n.z * sin(tilt), n.y * sin(tilt) + n.z * cos(tilt));
+    float a = uTime * spin + seed * 6.2831;
+    vec3 sp = vec3(n.x * cos(a) + n.z * sin(a), n.y, -n.x * sin(a) + n.z * cos(a));
+
+    float heat;
+    if (gran > 0.0) {
+      heat = photosphere(sp, gran, grain, seed, Rpx * max(z, 0.3));
+    } else {
+      // Cloud bands, bent by turbulence, as on a brown dwarf.
+      float turb = fbm(sp * 3.0 + vec3(seed * 5.0, 0.0, uTime * 0.03));
+      float band = sin((sp.y + 0.14 * turb) * 15.0 + seed * 4.0);
+      heat = 0.85 + 0.2 * band + 0.45 * (turb - 0.5);
+    }
+    heat = mix(1.0, heat, detail);
+    if (spots > 0.0) {
+      float f = fbm(sp * 2.6 + vec3(seed * 11.0, 3.0, 0.0));
+      heat *= 1.0 - spots * (0.3 * smoothstep(0.56, 0.6, f) + 0.4 * smoothstep(0.62, 0.66, f));
+    }
+    // The limb: the surface is seen through cooler gas toward it, then a hot rim at the
+    // very edge, where the glow of the corona overlaps the disk.
+    float rim = exp(-(1.0 - d) / max(0.04, 2.5 * px / R));
+    heat *= 1.0 - 0.3 * (1.0 - z);
+    heat += (0.3 * pow(1.0 - z, 2.0) + 1.1 * rim) * (gran > 0.0 ? 1.0 : 0.3);
+    s.surface = ramp(col, lanes, heat) * 1.35 * (1.0 + 2.5 * point);
+  }
+
+  // Corona: a tight halo and a wider one broken into streamers, in canvas heights so a
   // tiny white dwarf still glows.
   float e = max(length(p - c) - R, 0.0);
   float angle = atan(q.y, q.x);
@@ -180,10 +202,27 @@ Star shade(vec2 p, vec2 c, float R, vec3 col, float gran, float spin, float glow
   // A wind streams outward; its pattern stays coarse, as fine rings far out read as stripes.
   float flow = e * (2.0 + wind) - uTime * 0.12 * wind;
   float streamers = 0.55 + (0.7 + 0.6 * wind) * fbm(around + vec3(flow, 0.0, 0.0));
-  float g = 0.85 * exp(-e / (0.018 + 0.08 * R))
-    + 0.35 * streamers * exp(-e / (0.07 + 0.28 * R + 0.15 * wind))
-    + 0.05 * exp(-e / 0.5);
-  vec3 light = col * g * glow;
+  float g = 0.9 * exp(-e / (0.006 + 0.035 * R))
+    + 0.3 * streamers * exp(-e / (0.025 + 0.1 * R + 0.12 * wind))
+    + 0.02 * exp(-e / 0.3);
+  vec3 hot = mix(col, vec3(1.0), 0.35);
+  vec3 light = mix(col, hot, exp(-e / (0.02 * R + px))) * g * glow;
+
+  // Flames: thin tongues of gas licking up from the limb and streaming outward, taller
+  // where the limb is busiest, bending as they rise. The angle is read as a direction, so
+  // the pattern has no seam.
+  float h = max(d - 1.0, 0.0);
+  if (gran > 0.0 && h < 0.2) {
+    vec2 dir = q / max(d, 1e-5);
+    float busy = noise(vec3(dir * 2.5, uTime * 0.04 + seed * 3.0));
+    float reach = 0.012 + 0.05 * busy * busy + 1.5 * px / R;
+    float bend = noise(vec3(dir * 6.0, h * 12.0 - uTime * 0.2)) - 0.5;
+    vec2 sway = vec2(-dir.y, dir.x) * bend * h * 3.0;
+    vec3 fp = vec3((dir + sway) * 46.0, h * 14.0 - uTime * 0.45 + seed * 13.0);
+    float tongue = 0.6 * noise(fp) + 0.4 * noise(TURN * fp * 2.3 + 4.0);
+    float flame = smoothstep(0.45, 0.85, tongue + 0.2 - 0.5 * h / reach) * exp(-h / reach);
+    light += hot * flame * 1.1 * glow * detail;
+  }
 
   // Spikes from the telescope's optics, on a star too small to show a disk.
   if (point > 0.0) {
@@ -204,14 +243,14 @@ Star shade(vec2 p, vec2 c, float R, vec3 col, float gran, float spin, float glow
     vec2 dir = vec2(cos(side), sin(side));
     vec2 foot = c + dir * R * 0.94;
     float burst = smoothstep(0.0, 0.02, phase) * exp(-max(phase - 0.02, 0.0) * 8.0);
-    vec3 hot = mix(col, vec3(0.92, 0.9, 1.0), 0.75);
-    s.surface += hot * burst * 3.0 * exp(-length(p - foot) / (R * 0.06)) * flares;
+    vec3 white = mix(col, vec3(0.92, 0.9, 1.0), 0.75);
+    s.surface += white * burst * 3.0 * exp(-length(p - foot) / (R * 0.06)) * flares;
     vec2 loopCenter = c + dir * R;
     float loopRadius = R * (0.08 + 0.08 * phase);
     float ring = abs(length(p - loopCenter) - loopRadius);
     float above = smoothstep(1.0, 1.03, length(p - c) / R);
     float loop = exp(-ring / (R * 0.012 + px)) * above;
-    light += hot * flares * ((burst * 1.8 + 0.4 * exp(-phase * 4.0)) * loop
+    light += white * flares * ((burst * 1.8 + 0.4 * exp(-phase * 4.0)) * loop
       + burst * 0.7 * exp(-length(p - foot) / (R * 0.3)));
     light *= 1.0 + 0.6 * burst * flares;
   }
@@ -220,8 +259,8 @@ Star shade(vec2 p, vec2 c, float R, vec3 col, float gran, float spin, float glow
 }
 
 Star starAt(int i, vec2 p) {
-  return shade(p, uCenter[i], uRadius[i], uColor[i], uGran[i], uSpin[i], uGlow[i], uWind[i],
-               uFlares[i], uSpots[i], uSeed[i]);
+  return shade(p, uCenter[i], uRadius[i], uColor[i], uLanes[i], uGran[i], uGrain[i], uSpin[i],
+               uGlow[i], uWind[i], uFlares[i], uSpots[i], uSeed[i]);
 }
 
 void main() {
