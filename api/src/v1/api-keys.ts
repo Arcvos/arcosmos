@@ -8,6 +8,7 @@
 //
 // Every query here uses the uncached client (dbFresh), so usage and revocation show at once.
 // Usage is read from api_requests, which index.ts fills after each response (usage.ts).
+// A first-party key's requests go to Analytics Engine instead, so its usage here is none.
 import { z } from '@hono/zod-openapi'
 import type { Context } from 'hono'
 import {

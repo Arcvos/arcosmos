@@ -5,10 +5,12 @@ import { OpenAPIHono, createRoute, z, type RouteConfig } from '@hono/zod-openapi
 import type { MiddlewareHandler } from 'hono'
 import type { AuthBindings } from '../auth.ts'
 import type { DatabaseBindings, Sql } from '../db.ts'
+import type { CacheBindings } from './cache.ts'
 import type { RequestKey } from './keys.ts'
 import type { RateLimitBindings } from './rate-limit.ts'
 import type { Resolution } from './schemas.ts'
 import type { Viewer } from './session.ts'
+import type { UsageBindings } from './usage.ts'
 
 /**
  * Rejects query parameters a route doesn't declare, so a typo (`distnce_max`) is a 400
@@ -70,7 +72,7 @@ export function apiRoute<P extends string, R extends Omit<RouteConfig, 'path' | 
 }
 
 export type V1Env = {
-  Bindings: DatabaseBindings & RateLimitBindings & AuthBindings
+  Bindings: DatabaseBindings & RateLimitBindings & AuthBindings & UsageBindings & CacheBindings
   Variables: {
     /** The request's client for catalog reads, which Hyperdrive may cache (index.ts sets it). */
     db: () => Sql

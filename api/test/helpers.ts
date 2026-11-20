@@ -59,6 +59,18 @@ export function fakeLimiter(success: boolean): Limiter & { keys: string[] } {
   return { keys, limit: async ({ key }) => (keys.push(key), { success }) }
 }
 
+/** An Analytics Engine dataset that keeps the data points written to it, or with `fail`, throws on every write. */
+export function fakeDataset(fail = false): AnalyticsEngineDataset & { points: AnalyticsEngineDataPoint[] } {
+  const points: AnalyticsEngineDataPoint[] = []
+  return {
+    points,
+    writeDataPoint(point) {
+      if (fail) throw new Error('the fake dataset fails')
+      if (point) points.push(point)
+    },
+  }
+}
+
 /**
  * Calls the Worker with some of its bindings replaced, such as a rate limiter by a fake.
  * Resolves once the work it left for after the response (recording the request) is done.

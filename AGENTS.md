@@ -142,9 +142,10 @@ Later:       Go services, DuckDB or other analytical engine, Redis / Valkey, adv
   limits, and redistribution conditions.
 - **Long work is asynchronous.** Bulk queries, exports, and cross-matches run as jobs with IDs,
   status, retries, and stored results. They must never block ordinary API requests.
-- **Caching is only an optimization.** Start with the Cache API on rolling 7 to 30-day TTLs, and keep
-  KV for name-to-ID lookups. Correctness cannot depend on it. Keys name the data release (`gaia-dr3`,
-  not `gaia_v1`), and private data never enters shared caches.
+- **Caching is only an optimization.** The API caches its data responses with the Cache API for 7
+  days (see Response cache, below). Keep KV for name-to-ID lookups. Correctness cannot depend on
+  it. Keys name the data release (`gaia-dr3`, not `gaia_v1`), and private data never enters
+  shared caches.
 - **Large results use cursor pagination,** never large OFFSETs.
 
 ### Data model and ingestion
@@ -357,7 +358,8 @@ and the frontend shows the same reference inside the site at `/docs/api`.
     once, so put the new one in place straight away. It prints the key once.
   - A first-party key may send `X-Arcosmos-Visitor`, the visitor's IP address. An IPv6 address
     counts as its /64.
-  - It may also send `X-Arcosmos-App`, an app label recorded in `api_requests.client_app`.
+  - It may also send `X-Arcosmos-App`, an app label recorded with the request (`index1` in the
+    app requests dataset, below).
   - And `X-Arcosmos-Session`, a signed-in visitor's session cookie, as the browser sent it.
   - A malformed value in any of these headers is a 400. From any other key, they are ignored.
 - **Keys belong to accounts** (`api_keys.account_id`). A first-party key belongs to none, and
@@ -385,11 +387,44 @@ and the frontend shows the same reference inside the site at `/docs/api`.
   - The limits are counted per Cloudflare location and are approximate, so they stop bursts.
     Monthly quotas (below) account for usage. `RATE_TIERS` in `rate-limit.ts` repeats each
     tier's limit for the reference and `GET /account`, so change both together.
-- **Every request to a documented data route** goes into `api_requests`, once its key is
-  accepted, including those refused afterwards (400, 404, 429). It records the route, the path
-  with its query, the status, the duration and `client_app`. It is written after the response
-  (`waitUntil`), so it never delays or fails a request. The account routes (`/api-keys`,
-  `/account`) and the docs aren't recorded, so checking usage doesn't add to it.
+- **Every request to a documented data route** is recorded once its key is accepted, including
+  those refused afterwards (400, 404, 429): the route, the path with its query, the status and
+  the duration. It is written after the response (`waitUntil`), so it never delays or fails a
+  request. The account routes (`/api-keys`, `/account`) and the docs aren't recorded, so
+  checking usage doesn't add to it. Where it goes depends on the key (`usage.ts`):
+  - **A customer's key:** a row in `api_requests`, in the same statement as its usage count.
+  - **A first-party key:** a data point in Workers Analytics Engine, with no database write.
+    These requests serve no customer and count toward no quota. So `GET /api-keys/{id}` and
+    `/requests` show no usage for a first-party key. Its rows from before the move, with
+    `client_app`, are still in `api_requests`.
+- **The app requests dataset** is `arcosmos_app_requests` (binding `APP_REQUESTS` in
+  `wrangler.jsonc`). Cloudflare creates it on the first write and keeps three months. A
+  missing or failing dataset is logged, never a failed request.
+  - Its columns are positional (`writeAppRequest` in `usage.ts`), so new ones go at the end:
+
+    | Column | Holds |
+    | --- | --- |
+    | `index1` | the app (`X-Arcosmos-App`, such as `lookup`), or `(none)`; the sampling key |
+    | `blob1` | the method |
+    | `blob2` | the route, as `/objects/{identifier}` |
+    | `blob3` | the path with its query, cut to 2,000 characters |
+    | `blob4` | the response cache's `X-Cache`, `HIT` or `MISS`, or empty when not consulted |
+    | `double1` | the status |
+    | `double2` | the duration in milliseconds |
+    | `timestamp` | when the point was written, just after the response |
+
+  - Read it with Cloudflare's SQL API, using an API token with the account permission
+    **Account Analytics: Read**. Analytics Engine samples heavy traffic, so count with
+    `SUM(_sample_interval)`, never `COUNT()`. Requests per app over the last 7 days:
+
+    ```sh
+    curl "https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/analytics_engine/sql" \
+      --header "Authorization: Bearer <API_TOKEN>" \
+      --data "SELECT index1 AS app, SUM(_sample_interval) AS requests
+              FROM arcosmos_app_requests
+              WHERE timestamp > NOW() - INTERVAL '7' DAY
+              GROUP BY app ORDER BY requests DESC"
+    ```
 - **`GET /account`** (`account.ts`) is an account: its plan, this month's quota, its keys, and
   its usage over the last `USAGE_DAYS` (30) days, today included, in UTC days. Usage gives
   totals, counts by status class, every day (zeros included), routes, and keys.
@@ -436,7 +471,7 @@ and the frontend shows the same reference inside the site at `/docs/api`.
   - Once the count reaches the quota, a counted request is a 429 `quota_exceeded`, with details
     and a `Retry-After` until the month ends. A request that starts under it completes, so the
     count can pass the quota by what was in flight.
-- **What counts:** exactly the requests the log records (documented data routes), except
+- **What counts:** exactly the requests `api_requests` records (documented data routes), except
   answers with a 429 or 5xx status. The count goes up in the same statement as the log entry,
   after the response.
   - A batch resolve costs one per 10 identifiers, rounded up (`requestCost`, set by the route).
@@ -509,6 +544,26 @@ The API opens two PostgreSQL clients per request, each only when first used (`db
   binding: through the cache, a revoked key would keep working for about a minute.
 - Both fall back to `DATABASE_URL` from `api/.dev.vars`, which locally is the database
   `pnpm ingest` loads.
+
+**Response cache** (`cache.ts`): a 200 answer to a GET on a data route is kept in the Cache API
+(`caches.default`) for 7 days, so a repeated read skips PostgreSQL.
+
+- It runs after authentication, rate limits and quotas, so a hit is still checked, counted and
+  recorded as its caller's request. Account routes, POSTs and errors are never cached, and no
+  data route's body may depend on the caller.
+- Only the body and its Content-Type are stored. CORS and the quota headers are set per request,
+  hit or not. `X-Cache` says `HIT` or `MISS`; `generated_at` on a hit is when it was cached.
+- The key is the path and the query, parameters sorted, under a version: the deployed Worker's
+  (`CF_VERSION_METADATA`), and when served data last changed. That is the newest finished
+  `ingestion_runs` row (not `skipped`) or `schema_migrations` row, read through `c.var.db()`
+  at most once a minute per isolate.
+- So a deploy, an ingest, an identity sync or a migration retires every entry by itself. For 5
+  minutes after a change nothing is cached, while Hyperdrive's cache may still answer from
+  before it. `pnpm ingest sky-index` alone records no run, so it isn't noticed until the next.
+- The cache is per Cloudflare location, and works only on a Custom Domain, not workers.dev.
+  Cloudflare doesn't document it for a Worker called over a service binding, as the website
+  calls this one. Unconfirmed: check that the website's repeated requests are hits, in
+  `blob4` of the app requests dataset (`GROUP BY blob4`).
 
 `/internal/gaia/*` are prototype benchmark routes, enabled only when `INTERNAL_TOKEN` is set.
 
@@ -783,7 +838,11 @@ production runtime. The plugin's bundled workerd must support the compatibility 
 - Without a database, `test/setup.ts` replaces the key lookup (`src/v1/key-lookup.ts`) with
   `vi.mock`, so the contract tests still get past authentication.
 - `vitest.config.ts` raises every rate limit out of reach. A test of the limits swaps a binding
-  for `fakeLimiter()` through `apiWithBindings()`.
+  for `fakeLimiter()` through `apiWithBindings()`. A test of the app requests dataset swaps
+  `APP_REQUESTS` for `fakeDataset()`, which keeps the data points written to it.
+- The response cache is live in tests and shared by every test file. A test that expects a
+  miss asks for something no other test does, as `integration/cache.test.ts` does with a
+  random cone.
 
 - **`unit/`** tests pure logic: quantities and units, HEALPix cone coverage, references,
   identifiers, visitor addresses. No database.

@@ -66,6 +66,12 @@
 			}
 		}
 	],
+	// First-party requests (the website's apps), one data point each (src/v1/usage.ts). Other
+	// keys' requests go to PostgreSQL. Created on the first write.
+	"analytics_engine_datasets": [{ "binding": "APP_REQUESTS", "dataset": "arcosmos_app_requests" }],
+	// The deployed version's id, part of the response cache's keys (src/v1/cache.ts), so a
+	// deploy never serves bodies an earlier version cached.
+	"version_metadata": { "binding": "CF_VERSION_METADATA" },
 	"observability": {
 		"enabled": true
 	},

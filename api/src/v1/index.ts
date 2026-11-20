@@ -11,6 +11,7 @@ import { HTTPException } from 'hono/http-exception'
 import { connectionString, databaseUnavailable, freshConnectionString, openDatabase, type Sql } from '../db.ts'
 import { account } from './account.ts'
 import { apiKeys } from './api-keys.ts'
+import { responseCache } from './cache.ts'
 import { catalogs } from './catalogs.ts'
 import { classifications } from './classifications.ts'
 import { objectConeRoute, searchObjectCone, searchSkyCone, skyConeRoute } from './cone.ts'
@@ -32,7 +33,7 @@ import { createRouter, resolutionCatalogs } from './router.ts'
 import { listSolutionsRoute, loadSolutions } from './solutions.ts'
 import { stars } from './stars.ts'
 import { getSystemRoute, loadSystem } from './system.ts'
-import { meteredRoute, requestRecord, saveRequest } from './usage.ts'
+import { meteredRoute, recordRequest, requestRecord } from './usage.ts'
 
 /** The metadata every response starts with. */
 const stamp = () => ({ api_version: 'v1' as const, generated_at: new Date().toISOString() })
@@ -58,8 +59,9 @@ const PUBLIC_PATHS = new Set([`${V1_BASE}/docs`, `${V1_BASE}/openapi.json`])
 // Two database clients per request, each opened only if the request needs it (the docs
 // need neither): `db` for catalog reads, which Hyperdrive may cache, and `dbFresh` for
 // keys and usage, which it must not (db.ts). Both are closed after the response. The
-// request is recorded after the response too (usage.ts), and counted toward its account's
-// monthly quota (quota.ts) in the same statement.
+// request is recorded after the response too (usage.ts): a first-party one in Analytics
+// Engine, any other in the database, counted toward its account's monthly quota
+// (quota.ts) in the same statement.
 v1.use('*', async (c, next) => {
   const started = Date.now()
   const opened: Sql[] = []
@@ -79,12 +81,13 @@ v1.use('*', async (c, next) => {
   try {
     await next()
   } finally {
-    const record = fresh ? requestRecord(c, V1_BASE, documentedRoutes(), started) : null
+    const record = requestRecord(c, V1_BASE, documentedRoutes(), started)
     const account = c.var.apiKey?.account
     const usage = record && account && countsToward(record.status)
       ? { account_id: account.id, period: periodOf(new Date(started)), requests: requestCost(c) }
       : null
-    const saved = record ? saveRequest(dbFresh(), record, usage) : null
+    // A first-party request becomes a data point and leaves the database alone (usage.ts).
+    const saved = record ? recordRequest(c, record, usage, fresh ? dbFresh : null) : null
     if (saved || opened.length) {
       c.executionCtx.waitUntil((async () => {
         await saved
@@ -100,6 +103,9 @@ v1.use('*', async (c, next) => {
 v1.use('*', (c, next) => PUBLIC_PATHS.has(c.req.path) ? next() : authenticate(c, next))
 v1.use('*', rateLimit)
 v1.use('*', quota((c) => meteredRoute(c, V1_BASE, documentedRoutes()) !== null))
+// Repeated GET reads of data routes are answered from the Cache API (cache.ts), once the
+// request has been checked and counted above.
+v1.use('*', responseCache((c) => meteredRoute(c, V1_BASE, documentedRoutes()) !== null))
 
 v1.onError((err, c) => {
   // A 401 names the scheme a client should authenticate with (RFC 9110). A missing

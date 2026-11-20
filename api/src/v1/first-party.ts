@@ -8,7 +8,7 @@
 //   limit (rate-limit.ts). An IPv6 address counts as its /64, which one household or
 //   one host typically holds whole.
 // - X-Arcosmos-App: which app made the call (`lookup`, `system`), recorded with the
-//   request (api_requests.client_app).
+//   request in Analytics Engine (usage.ts).
 // - X-Arcosmos-Session: the visitor's session cookie, as the browser sent it to the site,
 //   when the visitor is signed in. The routes that manage an account's keys act for the
 //   person it names (session.ts).

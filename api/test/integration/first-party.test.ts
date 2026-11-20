@@ -1,10 +1,13 @@
-// First-party keys in the request log: the app a first-party key names is recorded, the
-// same header from an ordinary key isn't, and a request refused by its rate limit is still
-// recorded. Reads the loaded database.
-import { afterAll, expect, it, vi } from 'vitest'
-import { CLIENT_KEY, TEST_KEY, type FixtureKey } from '../fixture-keys.ts'
+// The request log against the database: a first-party key's requests go to Analytics
+// Engine and never to api_requests, an ordinary key's go to api_requests with its usage
+// (and the app header only first-party keys may send is ignored), and a request refused by
+// its rate limit is still recorded. Reads the loaded database. The data points themselves
+// are checked in contract/app-requests.test.ts.
+import { afterAll, expect, it } from 'vitest'
+import { periodOf } from '../../src/v1/period.ts'
+import { CLIENT_KEY, TEST_ACCOUNT_ID, TEST_KEY, type FixtureKey } from '../fixture-keys.ts'
 import {
-  api, apiWithBindings, closeDatabase, database, describeWithDatabase, fakeLimiter, withKey,
+  apiWithBindings, closeDatabase, database, describeWithDatabase, fakeDataset, fakeLimiter, withKey,
 } from '../helpers.ts'
 
 afterAll(closeDatabase)
@@ -24,26 +27,41 @@ async function recorded(key: FixtureKey, path: string): Promise<Recorded[]> {
     order by requested_at, id`
 }
 
+/** TEST_KEY's account's count this month (account_usage). */
+async function used(): Promise<number> {
+  const [row] = await database()<{ requests: number }[]>`
+    select requests::float8 as requests from account_usage
+    where account_id = ${TEST_ACCOUNT_ID} and period = ${periodOf(new Date())}`
+  return row?.requests ?? 0
+}
+
 /** A path no other test asks for, so its records are this test's alone. */
 const uniquePath = () => `/catalogs?unique=${crypto.randomUUID()}`
 
+// apiWithBindings waits for the work done after the response, so whatever a request
+// writes is in once it returns.
 describeWithDatabase('the request log', () => {
-  it('records the app a first-party key names', async () => {
+  it('records a first-party request in Analytics Engine, not in api_requests', async () => {
     const path = uniquePath()
+    const dataset = fakeDataset()
     const headers = { 'x-arcosmos-app': 'lookup', 'x-arcosmos-visitor': '198.51.100.4' }
     // The unknown query parameter makes it a 400, which is recorded like any other answer.
-    expect((await api(`/api/v1${path}`, withKey(CLIENT_KEY, { headers }))).status).toBe(400)
-    await vi.waitFor(async () => expect(await recorded(CLIENT_KEY, path)).toEqual([
-      { route: '/catalogs', path, status: 400, client_app: 'lookup' },
-    ]), { timeout: 10_000, interval: 25 })
+    const { response } = await apiWithBindings(`/api/v1${path}`, withKey(CLIENT_KEY, { headers }), { APP_REQUESTS: dataset })
+    expect(response.status).toBe(400)
+    expect(dataset.points).toHaveLength(1)
+    expect(await recorded(CLIENT_KEY, path)).toEqual([])
   })
 
-  it('ignores the app an ordinary key names', async () => {
+  it('records an ordinary key\'s request in api_requests with its usage, ignoring the app it names', async () => {
     const path = uniquePath()
-    expect((await api(`/api/v1${path}`, withKey(TEST_KEY, { headers: { 'x-arcosmos-app': 'lookup' } }))).status).toBe(400)
-    await vi.waitFor(async () => expect(await recorded(TEST_KEY, path)).toEqual([
-      { route: '/catalogs', path, status: 400, client_app: null },
-    ]), { timeout: 10_000, interval: 25 })
+    const dataset = fakeDataset()
+    const before = await used()
+    const init = withKey(TEST_KEY, { headers: { 'x-arcosmos-app': 'lookup' } })
+    const { response } = await apiWithBindings(`/api/v1${path}`, init, { APP_REQUESTS: dataset })
+    expect(response.status).toBe(400)
+    expect(await recorded(TEST_KEY, path)).toEqual([{ route: '/catalogs', path, status: 400, client_app: null }])
+    expect(await used()).toBe(before + 1)
+    expect(dataset.points).toEqual([])
   })
 
   it('records a request refused by its rate limit, with status 429', async () => {
