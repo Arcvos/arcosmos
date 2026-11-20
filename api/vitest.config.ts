@@ -34,6 +34,7 @@ export default defineConfig({
           RL_PRO: { namespace_id: '1005', ...UNLIMITED },
           RL_TEAM: { namespace_id: '1006', ...UNLIMITED },
           RL_VISITOR: { namespace_id: '1002', ...UNLIMITED },
+          RL_SIGN_IN: { namespace_id: '1007', ...UNLIMITED },
         },
       },
     }),

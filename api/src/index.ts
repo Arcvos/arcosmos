@@ -6,9 +6,11 @@ import { GaiaCatalog } from './gaia/catalog.ts'
 import { r2Store } from './gaia/store.ts'
 import { routes as v1, V1_BASE } from './v1/index.ts'
 import { QUOTA_HEADERS } from './v1/quota.ts'
-import type { RateLimitBindings } from './v1/rate-limit.ts'
+import type { Limiter, RateLimitBindings } from './v1/rate-limit.ts'
 
 type Bindings = DatabaseBindings & RateLimitBindings & AuthBindings & {
+  /** Sign-in traffic per visitor address (handleAuth). */
+  RL_SIGN_IN: Limiter
   CATALOGS: R2Bucket
   /** Enables /internal routes when set; requests must send it as x-internal-token. */
   INTERNAL_TOKEN?: string

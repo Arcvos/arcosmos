@@ -5,7 +5,8 @@
 //   key doesn't double an account's rate.
 // - RL_VISITOR limits each visitor of a first-party client (first-party.ts), by the
 //   client's key and the visitor's address. Without a visitor header the client's key
-//   is the bucket.
+//   is the bucket. It is high (600 per 10 s), because a classroom shares one address.
+//   Sign-in has a binding of its own (RL_SIGN_IN, auth.ts).
 //
 // The bindings count per Cloudflare location, approximately, and only over 10 or 60
 // seconds. They stop bursts; monthly quotas (quota.ts) account for usage. They report only

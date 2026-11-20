@@ -36,9 +36,6 @@ export interface AuthBindings {
 /** Where the site serves Better Auth's routes, and where this Worker answers them. */
 export const AUTH_BASE = '/auth'
 
-/** Sign-in attempts per visitor address, per window of RL_VISITOR (10 s). */
-const AUTH_LIMIT_PREFIX = 'auth'
-
 const snake = <const T extends string>(...fields: T[]) =>
   Object.fromEntries(fields.map((f) => [f, f.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)])) as Record<T, string>
 
@@ -128,7 +125,7 @@ function createAuth(env: AuthBindings & { AUTH_URL: string; BETTER_AUTH_SECRET: 
  */
 export async function handleAuth(
   request: Request,
-  env: AuthBindings & DatabaseBindings & { RL_VISITOR: Limiter },
+  env: AuthBindings & DatabaseBindings & { RL_SIGN_IN: Limiter },
   ctx: Pick<ExecutionContext, 'waitUntil'>,
 ): Promise<Response> {
   if (!env.AUTH_URL || new URL(request.url).origin !== new URL(env.AUTH_URL).origin) {
@@ -140,7 +137,8 @@ export async function handleAuth(
   }
   const visitor = request.headers.get('cf-connecting-ip')
   if (visitor) {
-    const { success } = await env.RL_VISITOR.limit({ key: `${AUTH_LIMIT_PREFIX}:${visitor}` })
+    // Sign-in attempts per visitor address, on a binding of their own (wrangler.jsonc).
+    const { success } = await env.RL_SIGN_IN.limit({ key: visitor })
     if (!success) {
       return Response.json({ code: 'TOO_MANY_REQUESTS', message: 'Too many sign-in requests. Wait a few seconds.' },
         { status: 429, headers: { 'Retry-After': '10' } })

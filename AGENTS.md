@@ -382,8 +382,10 @@ and the frontend shows the same reference inside the site at `/docs/api`.
   - An account's keys share one bucket, keyed by account id, on its plan's rate tier:
     `RL_FREE` (10 per 10 s), `RL_STARTER` (50), `RL_PRO` (200), `RL_TEAM` (500). A second key
     doesn't double an account's rate.
-  - `RL_VISITOR` allows 60 per 10 s for each visitor of a first-party client. Without a
-    visitor header, the client's key is the bucket.
+  - `RL_VISITOR` allows 600 per 10 s for each visitor of a first-party client. Without a
+    visitor header, the client's key is the bucket. It is high because a school or campus can
+    put a whole class behind one address. The limit runs before the response cache, but the
+    cache answers most of those requests without the database.
   - Past the limit, a request is a 429 `rate_limited` with `Retry-After: 10`.
   - The limits are counted per Cloudflare location and are approximate, so they stop bursts.
     Monthly quotas (below) account for usage. `RATE_TIERS` in `rate-limit.ts` repeats each
@@ -511,8 +513,9 @@ and the frontend shows the same reference inside the site at `/docs/api`.
   - The API answers `/auth/*` only for the origin in `AUTH_URL`: `https://arcosmos.space`, or
     `http://localhost:3000` from `api/.dev.vars`. Requests naming any other origin, the API's
     own included, are a 404.
-  - Sign-in traffic is limited per visitor address on `RL_VISITOR`. Better Auth's own limiter
-    is off: it counts in memory, and each request builds a new instance.
+  - Sign-in traffic is limited per visitor address on its own binding, `RL_SIGN_IN` (60 per
+    10 s). Better Auth's own limiter is off: it counts in memory, and each request builds a new
+    instance.
 - **Each request builds its own Better Auth instance** around its own connection on
   `HYPERDRIVE_FRESH`, since a Workers connection belongs to its request. Schema validation is
   off, or every request would introspect the database.
@@ -567,8 +570,8 @@ The API opens two PostgreSQL clients per request, each only when first used (`db
   before it. `pnpm ingest sky-index` alone records no run, so it isn't noticed until the next.
 - The cache is per Cloudflare location, and works only on a Custom Domain, not workers.dev.
   Cloudflare doesn't document it for a Worker called over a service binding, as the website
-  calls this one. Unconfirmed: check that the website's repeated requests are hits, in
-  `blob4` of the requests dataset (`GROUP BY blob4`, with `blob5 != ''` for the site's).
+  calls this one, but it works: production showed the site's repeated requests as hits on
+  2026-11-20. The hit rate is `blob4` of the requests dataset (`GROUP BY blob4`).
 
 `/internal/gaia/*` are prototype benchmark routes, enabled only when `INTERNAL_TOKEN` is set.
 
