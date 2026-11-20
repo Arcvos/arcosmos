@@ -1,5 +1,4 @@
-// The shapes of /api/v1/api-keys: a key, its usage, the requests made with it, and an
-// account's keys.
+// The shapes of /api/v1/api-keys: a key, its usage, and an account's keys.
 import { z } from '@hono/zod-openapi'
 import { PageSchema } from './schemas.ts'
 
@@ -48,18 +47,6 @@ export const ApiKeyUsageSchema = z.object({
   routes: z.array(RouteUsageSchema).openapi({ description: 'Requests per route, most used first.' }),
 }).openapi('ApiKeyUsage')
 
-export const ApiRequestSchema = z.object({
-  requested_at: z.iso.datetime(),
-  method: z.string().openapi({ example: 'GET' }),
-  route: z.string().openapi({ description: 'The route, as the reference documents it.', example: '/objects/{identifier}' }),
-  path: z.string().openapi({
-    description: 'The path as requested, after `/api/v1`, with its query string. Cut at 2,000 characters.',
-    example: '/objects/Vega',
-  }),
-  status: z.number().int().openapi({ description: 'The response\'s HTTP status.', example: 200 }),
-  duration_ms: z.number().int().openapi({ description: 'How long the API took to answer, in milliseconds.' }),
-}).openapi('ApiRequest')
-
 export const NewApiKeyResponseSchema = z.object({
   data: NewApiKeySchema,
   metadata: z.object(metadata),
@@ -74,11 +61,6 @@ export const RevokedApiKeyResponseSchema = z.object({
   data: ApiKeySchema,
   metadata: z.object(metadata),
 }).openapi('RevokedApiKeyResponse')
-
-export const ApiRequestsResponseSchema = z.object({
-  data: z.array(ApiRequestSchema),
-  metadata: z.object({ ...metadata, page: PageSchema }),
-}).openapi('ApiRequestsResponse')
 
 export const ApiKeysResponseSchema = z.object({
   data: z.array(ApiKeySchema),
@@ -112,4 +94,3 @@ export const KeyLimitReachedSchema = z.object({
 export type ApiKey = z.infer<typeof ApiKeySchema>
 export type NewApiKey = z.infer<typeof NewApiKeySchema>
 export type ApiKeyUsage = z.infer<typeof ApiKeyUsageSchema>
-export type ApiRequest = z.infer<typeof ApiRequestSchema>

@@ -102,8 +102,9 @@ describeCached('a hit', () => {
     expect(hit.response.headers.get('access-control-allow-origin')).toBe('*')
     expect(hit.response.headers.get('access-control-expose-headers')).toMatch(/X-Quota-Limit/i)
 
-    // apiWithBindings waits for the work after the response, so the record is in.
-    const [{ n }] = await database()<{ n: number }[]>`select count(*)::int as n from api_requests where api_key_id = ${key.id}`
+    // apiWithBindings waits for the work after the response, so the count is in.
+    const [{ n }] = await database()<{ n: number }[]>`
+      select coalesce(sum(requests), 0)::int as n from api_usage_daily where api_key_id = ${key.id}`
     expect(n).toBe(1)
     await vi.waitFor(async () => {
       const [row] = await database()<{ requests: number }[]>`
@@ -118,7 +119,7 @@ describeCached('a hit', () => {
 
     // A first-party key has no quota, so no quota headers. Its data point records the hit.
     const dataset = fakeDataset()
-    const site = await get(path, CLIENT_KEY, { APP_REQUESTS: dataset })
+    const site = await get(path, CLIENT_KEY, { REQUESTS: dataset })
     expect(site.response.headers.get('x-cache')).toBe('HIT')
     expect(site.response.headers.get('x-quota-limit')).toBeNull()
     expect(dataset.points.map((p) => p.blobs?.[3])).toEqual(['HIT'])

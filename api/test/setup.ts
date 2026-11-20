@@ -2,7 +2,7 @@
 // (fixture-keys.ts) work.
 //
 // With the loaded database, the keys are inserted before the file's tests and deleted
-// after them, with every request they made. Without one, the key lookup is replaced so the
+// after them, with the usage they were counted. Without one, the key lookup is replaced so the
 // fixture keys are found anyway: the contract tests then still get past authentication to
 // the checks they make, none of which reads the database.
 import { env } from 'cloudflare:workers'
@@ -48,12 +48,12 @@ afterAll(async () => {
   const sql = openDatabase(url)
   const ids = FIXTURE_KEYS.map((key) => key.id)
   try {
-    // A request's record is written after its response, so the last few may still be on
-    // their way: a write landing between the two deletes fails the second. Try again.
+    // A request is counted after its response, so the last few counts may still be on
+    // their way and collide with the deletes. Try again.
     for (let attempt = 1; ; attempt++) {
       try {
         await sql.begin(async (tx) => {
-          await tx`delete from api_requests where api_key_id in ${tx(ids)}`
+          // The keys' daily counts go with them (on delete cascade).
           await tx`delete from api_keys where id in ${tx(ids)}`
           // The account's usage goes with it (on delete cascade).
           await tx`delete from accounts where id = ${TEST_ACCOUNT_ID}`

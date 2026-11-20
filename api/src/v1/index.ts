@@ -59,9 +59,9 @@ const PUBLIC_PATHS = new Set([`${V1_BASE}/docs`, `${V1_BASE}/openapi.json`])
 // Two database clients per request, each opened only if the request needs it (the docs
 // need neither): `db` for catalog reads, which Hyperdrive may cache, and `dbFresh` for
 // keys and usage, which it must not (db.ts). Both are closed after the response. The
-// request is recorded after the response too (usage.ts): a first-party one in Analytics
-// Engine, any other in the database, counted toward its account's monthly quota
-// (quota.ts) in the same statement.
+// request is recorded after the response too (usage.ts): its detail in Analytics Engine,
+// and a customer's request in the database as well, counted by day and route and toward
+// its account's monthly quota (quota.ts) in one statement.
 v1.use('*', async (c, next) => {
   const started = Date.now()
   const opened: Sql[] = []
@@ -86,7 +86,7 @@ v1.use('*', async (c, next) => {
     const usage = record && account && countsToward(record.status)
       ? { account_id: account.id, period: periodOf(new Date(started)), requests: requestCost(c) }
       : null
-    // A first-party request becomes a data point and leaves the database alone (usage.ts).
+    // A first-party request is only a data point: it leaves the database alone (usage.ts).
     const saved = record ? recordRequest(c, record, usage, fresh ? dbFresh : null) : null
     if (saved || opened.length) {
       c.executionCtx.waitUntil((async () => {

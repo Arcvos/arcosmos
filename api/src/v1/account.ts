@@ -5,9 +5,9 @@
 // check its own quota. Arcosmos's website calls it with its own key for someone signed in
 // (session.ts). A first-party key without a session gets a 401.
 //
-// Everything is read on the uncached client, so a request shows as soon as it is recorded
-// (after its response: usage.ts). Requests to this route and the key routes aren't counted
-// or recorded, so looking at usage doesn't add to it.
+// Usage is read from the daily counts (api_usage_daily, usage.ts), on the uncached client,
+// so a request shows as soon as it is counted, after its response. Requests to this route
+// and the key routes aren't counted, so looking at usage doesn't add to it.
 import { AccountResponseSchema, type AccountUsage } from './account-schemas.ts'
 import { ACCOUNT_PAGE } from './keys.ts'
 import { periodEnd, periodOf } from './period.ts'
@@ -75,12 +75,12 @@ export const account = createRouter()
     const [firstDay, lastDay] = [from, new Date(today)].map((d) => d.toISOString().slice(0, 10))
     const month = periodOf(now)
     const sql = c.var.dbFresh()
-    // The account's requests in the period, read through the (api_key_id, requested_at)
-    // index one key at a time. A new fragment for each query that uses it.
-    const requests = () => sql`
-      select r.* from api_requests r
-      join api_keys k on k.id = r.api_key_id
-      where k.account_id = ${id} and r.requested_at >= ${from}`
+    // The account's daily counts in the period, read through the primary key, (api_key_id,
+    // day, ...), one key at a time. A new fragment for each query that uses it.
+    const counts = () => sql`
+      select u.* from api_usage_daily u
+      join api_keys k on k.id = u.api_key_id
+      where k.account_id = ${id} and u.day >= ${firstDay}::date`
 
     const [[row], [totals], byDay, byRoute, byKey] = await Promise.all([
       sql<AccountRow[]>`
@@ -93,15 +93,15 @@ export const account = createRouter()
         from accounts a join plans p on p.id = a.plan_id
         where a.id = ${id}`,
       sql<{ requests: number; success: number; client_error: number; server_error: number }[]>`
-        select count(*)::int as requests,
-          (count(*) filter (where status < 400))::int as success,
-          (count(*) filter (where status between 400 and 499))::int as client_error,
-          (count(*) filter (where status >= 500))::int as server_error
-        from (${requests()}) r`,
+        select coalesce(sum(requests), 0)::int as requests,
+          coalesce(sum(requests) filter (where status < 400), 0)::int as success,
+          coalesce(sum(requests) filter (where status between 400 and 499), 0)::int as client_error,
+          coalesce(sum(requests) filter (where status >= 500), 0)::int as server_error
+        from (${counts()}) u`,
       sql<{ date: string; requests: number }[]>`
         with daily as (
-          select (requested_at at time zone 'UTC')::date as day, count(*)::int as requests
-          from (${requests()}) r group by 1
+          select day, sum(requests)::int as requests
+          from (${counts()}) u group by 1
         ), days as (
           select generate_series(${firstDay}::date, ${lastDay}::date, interval '1 day')::date as day
         )
@@ -109,18 +109,18 @@ export const account = createRouter()
         from days left join daily on daily.day = days.day
         order by days.day`,
       sql<{ method: string; route: string; requests: number }[]>`
-        select method, route, count(*)::int as requests
-        from (${requests()}) r
+        select method, route, sum(requests)::int as requests
+        from (${counts()}) u
         group by method, route
         order by requests desc, route, method`,
       sql<KeyUsageRow[]>`
         select k.id, k.name, k.prefix, k.revoked_at,
-          count(r.id)::int as requests, max(r.requested_at) as last_request_at
+          coalesce(sum(u.requests), 0)::int as requests, max(u.last_at) as last_request_at
         from api_keys k
-        left join api_requests r on r.api_key_id = k.id and r.requested_at >= ${from}
+        left join api_usage_daily u on u.api_key_id = k.id and u.day >= ${firstDay}::date
         where k.account_id = ${id}
         group by k.id
-        having k.revoked_at is null or count(r.id) > 0
+        having k.revoked_at is null or count(u.api_key_id) > 0
         order by requests desc, k.created_at desc, k.id`,
     ])
 

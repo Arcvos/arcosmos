@@ -7,14 +7,17 @@
 // calls, and the account routes (/api-keys/..., /account) are left out so that checking
 // usage doesn't add to it. A request refused for its key (401) has no key to record it against.
 //
-// Where it goes depends on the key:
+// A request is recorded in up to two places:
 //
-// - A customer's key: a row in api_requests (db/migrations/0009). The same write adds a
-//   counted request to its account's monthly total (account_usage, quota.ts), so the log
-//   and the count never disagree.
-// - A first-party key (api_keys.client, first-party.ts): a data point in Workers Analytics
-//   Engine, the APP_REQUESTS dataset (wrangler.jsonc), and nothing in the database. These
-//   requests serve no customer and count toward no quota, and the website makes most of them.
+// - Its detail, in Workers Analytics Engine: one data point in the REQUESTS dataset
+//   (wrangler.jsonc), for every key, the website's included. Cloudflare keeps three months
+//   and samples heavy traffic. It serves debugging, support and app analytics; nothing a
+//   customer sees reads it.
+// - For a customer's key, its counts, in the database. The request adds to its key's count
+//   for the day, route and status (api_usage_daily, db/migrations/0014), which GET /account
+//   and GET /api-keys/{id} read. The same statement adds it to its account's monthly total
+//   (account_usage, quota.ts), so the two never disagree. A first-party key's requests serve
+//   no customer and count toward no quota, so they write nothing to the database.
 import type { Context } from 'hono'
 import { matchedRoutes } from 'hono/route'
 import { databaseUnavailable, type Sql } from '../db.ts'
@@ -22,8 +25,8 @@ import { CACHE_HEADER } from './cache.ts'
 import type { V1Env } from './router.ts'
 
 export interface UsageBindings {
-  /** Where first-party requests are recorded (wrangler.jsonc). Optional, so that its absence is handled. */
-  APP_REQUESTS?: AnalyticsEngineDataset
+  /** Where every request's detail is recorded (wrangler.jsonc). Optional, so that its absence is handled. */
+  REQUESTS?: AnalyticsEngineDataset
 }
 
 export interface RequestRecord {
@@ -34,14 +37,11 @@ export interface RequestRecord {
   path: string
   status: number
   duration_ms: number
-  /**
-   * For a first-party key: the app that made the request (first-party.ts). Those requests
-   * go to Analytics Engine, so the rows api_requests gets now hold null.
-   */
+  /** For a first-party key: the app that made the request (first-party.ts). */
   client_app: string | null
 }
 
-/** Paths are cut to this length, so a very long query can't bloat the log. */
+/** Paths are cut to this length, so a very long query can't bloat the record. */
 const MAX_PATH = 2000
 
 /** Whether a documented route manages an account or its keys rather than reading data. */
@@ -104,19 +104,37 @@ export interface UsageIncrement {
 }
 
 /**
- * Writes a request record and, when the request counts toward a quota, adds it to its
- * account's month: one statement, so the log and the count never disagree. Failures are
- * logged, not thrown: the response has gone.
+ * Adds a customer's request to its key's count for the day, route and status and, when the
+ * request counts toward a quota, to its account's month: one statement, so the two never
+ * disagree. Failures are logged, not thrown: the response has gone.
  */
-export async function saveRequest(sql: Sql, record: RequestRecord, usage: UsageIncrement | null): Promise<void> {
+export async function saveUsage(sql: Sql, record: RequestRecord, usage: UsageIncrement | null): Promise<void> {
+  const count = {
+    api_key_id: record.api_key_id,
+    // The UTC day, as text, so the database session's time zone can't shift it.
+    day: record.requested_at.toISOString().slice(0, 10),
+    method: record.method,
+    route: record.route,
+    status: record.status,
+    requests: 1,
+    first_at: record.requested_at,
+    last_at: record.requested_at,
+  }
+  // A new fragment for each statement that uses it.
+  const counted = () => sql`
+    insert into api_usage_daily ${sql(count)}
+    on conflict (api_key_id, day, method, route, status) do update set
+      requests = api_usage_daily.requests + 1,
+      first_at = least(api_usage_daily.first_at, excluded.first_at),
+      last_at = greatest(api_usage_daily.last_at, excluded.last_at)`
   try {
     if (usage) {
       await sql`
-        with logged as (insert into api_requests ${sql(record)})
+        with counted as (${counted()})
         insert into account_usage ${sql(usage)}
         on conflict (account_id, period) do update set requests = account_usage.requests + excluded.requests`
     } else {
-      await sql`insert into api_requests ${sql(record)}`
+      await counted()
     }
   } catch (err) {
     // An unreachable database was already reported by the request that needed it.
@@ -124,17 +142,17 @@ export async function saveRequest(sql: Sql, record: RequestRecord, usage: UsageI
   }
 }
 
-/** The index of a first-party request that names no app. App labels start with a letter, so it can't be one. */
-export const NO_APP = '(none)'
-
 /**
- * Writes a first-party request to Analytics Engine as one data point. Its columns are
+ * Writes a request's detail to Analytics Engine as one data point. Its columns are
  * positional, so this is their layout; add new ones at the end.
  *
- * - index1: the app (X-Arcosmos-App, such as `lookup`), or NO_APP. The sampling key.
+ * - index1: the key's id. Analytics Engine samples each index on its own, so the website's
+ *   heavy traffic is sampled without thinning a small customer's.
  * - blob1: the method (`GET`); blob2: the route (`/objects/{identifier}`); blob3: the path
  *   with its query, at most MAX_PATH characters; blob4: the response cache's answer
- *   (X-Cache, `HIT` or `MISS`), empty when the cache wasn't consulted (cache.ts).
+ *   (X-Cache, `HIT` or `MISS`), empty when the cache wasn't consulted (cache.ts); blob5: the
+ *   app a first-party key names (X-Arcosmos-App), else empty; blob6: the key's account,
+ *   empty for a first-party key.
  * - double1: the status; double2: the duration in milliseconds.
  *
  * Analytics Engine stamps `timestamp` itself, as the point is written: after the response.
@@ -143,12 +161,14 @@ export const NO_APP = '(none)'
  * writeDataPoint returns at once and sends the point in the background, so there is
  * nothing to wait for. A missing binding or a throw is logged, never thrown.
  */
-export function writeAppRequest(dataset: AnalyticsEngineDataset | undefined, record: RequestRecord, cache: string | null): void {
+export function writeRequest(
+  dataset: AnalyticsEngineDataset | undefined, record: RequestRecord, cache: string | null, account: string | null,
+): void {
   try {
-    if (!dataset) throw new Error('the APP_REQUESTS dataset is not bound')
+    if (!dataset) throw new Error('the REQUESTS dataset is not bound')
     dataset.writeDataPoint({
-      indexes: [record.client_app ?? NO_APP],
-      blobs: [record.method, record.route, record.path, cache ?? ''],
+      indexes: [record.api_key_id],
+      blobs: [record.method, record.route, record.path, cache ?? '', record.client_app ?? '', account ?? ''],
       doubles: [record.status, record.duration_ms],
     })
   } catch (err) {
@@ -157,17 +177,15 @@ export function writeAppRequest(dataset: AnalyticsEngineDataset | undefined, rec
 }
 
 /**
- * Records a finished request where its key's requests go: a first-party key's in Analytics
- * Engine, with no database write, any other's in api_requests with its usage. `db` is
- * called only for the latter; null when there is no database. Returns the write to wait
- * for, if any.
+ * Records a finished request: its detail in Analytics Engine, and for a customer's key its
+ * counts in the database. `db` is called only for the latter; null when there is no
+ * database. Returns the write to wait for, if any.
  */
 export function recordRequest(
   c: Context<V1Env>, record: RequestRecord, usage: UsageIncrement | null, db: (() => Sql) | null,
 ): Promise<void> | null {
-  if (c.var.apiKey?.client) {
-    writeAppRequest(c.env.APP_REQUESTS, record, c.res.headers.get(CACHE_HEADER))
-    return null
-  }
-  return db ? saveRequest(db(), record, usage) : null
+  const key = c.var.apiKey
+  writeRequest(c.env.REQUESTS, record, c.res.headers.get(CACHE_HEADER), key?.account?.id ?? null)
+  if (key?.client) return null
+  return db ? saveUsage(db(), record, usage) : null
 }

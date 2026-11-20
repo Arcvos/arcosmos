@@ -1,13 +1,13 @@
 // API keys: creating one for an account, using it, reading what it was used for, and
 // revoking it. Writes to the loaded database; every person the tests sign in, and their
-// accounts, keys and requests, is deleted after (test/sessions.ts).
+// accounts, keys and usage, is deleted after (test/sessions.ts).
 //
 // Keys are created as the website creates them: with the test file's first-party key, for
 // someone signed in. Each test signs in its own person, so key limits never collide.
 import { exports } from 'cloudflare:workers'
 import { afterAll, expect, it, vi } from 'vitest'
 import {
-  ApiKeyResponseSchema, ApiKeysResponseSchema, ApiRequestsResponseSchema, KeyLimitReachedSchema,
+  ApiKeyResponseSchema, ApiKeysResponseSchema, KeyLimitReachedSchema,
   NewApiKeyResponseSchema, RevokedApiKeyResponseSchema, SignInRequiredSchema,
 } from '../../src/v1/api-keys-schemas.ts'
 import { KEY_PATTERN, generateKey, keyDigest } from '../../src/v1/keys.ts'
@@ -40,9 +40,10 @@ async function createKey(name = 'Integration test', session?: TestSession): Prom
   return body.data
 }
 
-/** How many requests the database holds for a key. */
+/** How many of a key's requests its daily counts hold. */
 async function recordedCount(key: Pick<Key, 'id'>): Promise<number> {
-  const [{ n }] = await database()<{ n: number }[]>`select count(*)::int as n from api_requests where api_key_id = ${key.id}`
+  const [{ n }] = await database()<{ n: number }[]>`
+    select coalesce(sum(requests), 0)::int as n from api_usage_daily where api_key_id = ${key.id}`
   return n
 }
 
@@ -185,10 +186,8 @@ describeWithDatabase('an account\'s keys', () => {
     expect(usage.status).toBe(200)
     expectSchema(ApiKeyResponseSchema, usage.body)
     expect(usage.body.data.usage.requests).toBe(1)
-    const log = await api(`/api/v1/api-keys/${key.id}/requests`, asSignedIn(owner))
-    expect(log.body.data.map((r: any) => r.path)).toEqual(['/catalogs'])
 
-    for (const [method, path] of [['GET', `/api-keys/${key.id}`], ['GET', `/api-keys/${key.id}/requests`], ['DELETE', `/api-keys/${key.id}`]]) {
+    for (const [method, path] of [['GET', `/api-keys/${key.id}`], ['DELETE', `/api-keys/${key.id}`]]) {
       const { status, body } = await api(`/api/v1${path}`, asSignedIn(stranger, { method }))
       expect(status, `${method} ${path}`).toBe(403)
       expectSchema(ForbiddenSchema, body)
@@ -234,7 +233,7 @@ describeWithDatabase('using a key', () => {
 
     // Reading the key's own usage isn't recorded.
     const { body } = await api(`/api/v1/api-keys/${key.id}`, withKey(key))
-    await api(`/api/v1/api-keys/${key.id}/requests`, withKey(key))
+    await api(`/api/v1/api-keys/${key.id}`, withKey(key))
     expectSchema(ApiKeyResponseSchema, body)
     expect(body.data.usage.requests).toBe(await recordedCount(key))
     expect(body.data.usage.requests).toBe(4)
@@ -244,34 +243,18 @@ describeWithDatabase('using a key', () => {
       ['GET', '/sky/cone', 1],
     ])
 
-    const log = await api(`/api/v1/api-keys/${key.id}/requests`, withKey(key))
-    expectSchema(ApiRequestsResponseSchema, log.body)
-    expect(log.body.data.map((r: any) => [r.path, r.status])).toEqual([
-      ['/catalogs', 200],
-      ['/sky/cone?ra=10&dec=10&radius=1%20arcmin', 200],
-      ['/catalogs/no-such-catalog', 404],
-      ['/catalogs', 200],
-    ])
-    expect(log.body.metadata.page).toEqual({ limit: 50, total: 4, next_cursor: null })
-    expect(body.data.usage.last_request_at).toBe(log.body.data[0].requested_at)
-    expect(body.data.usage.first_request_at).toBe(log.body.data.at(-1).requested_at)
+    const [{ first, last }] = await database()<{ first: Date; last: Date }[]>`
+      select min(first_at) as first, max(last_at) as last from api_usage_daily where api_key_id = ${key.id}`
+    expect(body.data.usage.first_request_at).toBe(first.toISOString())
+    expect(body.data.usage.last_request_at).toBe(last.toISOString())
   })
 
   it('records refused requests too, with their status', async () => {
     const key = await createKey()
     expect(await call(key, '/catalogs?nope=1')).toBe(400)
-    const { body } = await api(`/api/v1/api-keys/${key.id}/requests`, withKey(key))
-    expect(body.data.map((r: any) => [r.route, r.path, r.status])).toEqual([['/catalogs', '/catalogs?nope=1', 400]])
-  })
-
-  it('pages the request log as one large page would', async () => {
-    const key = await createKey()
-    for (let i = 0; i < 5; i++) await call(key, '/catalogs')
-    const all = await api(`/api/v1/api-keys/${key.id}/requests?limit=100`, withKey(key))
-    const paged = await allPages(`/api/v1/api-keys/${key.id}/requests?limit=2`, 10, withKey(key))
-    expect(paged.items).toEqual(all.body.data)
-    expect(paged.pages).toBe(3)
-    expect(new Set(paged.totals)).toEqual(new Set([await recordedCount(key)]))
+    const rows = await database()`
+      select route, status, requests::int as requests from api_usage_daily where api_key_id = ${key.id}`
+    expect(rows).toEqual([{ route: '/catalogs', status: 400, requests: 1 }])
   })
 
   it('refuses a well-formed key that Arcosmos never issued', async () => {
@@ -294,7 +277,7 @@ describeWithDatabase('one key and another', () => {
   it('lets a key read and revoke only itself', async () => {
     const session = await signIn()
     const [a, b] = [await createKey('a', session), await createKey('b', session)]
-    for (const [method, path] of [['GET', `/api-keys/${a.id}`], ['GET', `/api-keys/${a.id}/requests`], ['DELETE', `/api-keys/${a.id}`]]) {
+    for (const [method, path] of [['GET', `/api-keys/${a.id}`], ['DELETE', `/api-keys/${a.id}`]]) {
       const { status, body } = await api(`/api/v1${path}`, withKey(b, { method }))
       expect(status, `${method} ${path}`).toBe(403)
       expectSchema(ForbiddenSchema, body)
@@ -305,23 +288,10 @@ describeWithDatabase('one key and another', () => {
     // A still works.
     expect((await api('/api/v1/catalogs', withKey(a))).status).toBe(200)
   })
-
-  it('refuses one key\'s cursor on another key\'s log', async () => {
-    const session = await signIn()
-    const [a, b] = [await createKey('a', session), await createKey('b', session)]
-    await call(a, '/catalogs')
-    await call(a, '/catalogs')
-    const { body } = await api(`/api/v1/api-keys/${a.id}/requests?limit=1`, withKey(a))
-    const cursor = body.metadata.page.next_cursor
-    expect(cursor).toBeTruthy()
-    const other = await api(`/api/v1/api-keys/${b.id}/requests?cursor=${encodeURIComponent(cursor)}`, withKey(b))
-    expect(other.status).toBe(400)
-    expectSchema(InvalidRequestSchema, other.body)
-  })
 })
 
 describeWithDatabase('revoking a key', () => {
-  it('refuses the key everywhere from then on, and keeps its requests', async () => {
+  it('refuses the key everywhere from then on, and keeps its usage', async () => {
     const key = await createKey()
     await call(key, '/catalogs')
 

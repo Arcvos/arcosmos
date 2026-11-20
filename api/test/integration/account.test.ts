@@ -23,7 +23,8 @@ async function createKey(session: TestSession, name: string): Promise<Key> {
 }
 
 async function recordedCount(key: Key): Promise<number> {
-  const [{ n }] = await database()<{ n: number }[]>`select count(*)::int as n from api_requests where api_key_id = ${key.id}`
+  const [{ n }] = await database()<{ n: number }[]>`
+    select coalesce(sum(requests), 0)::int as n from api_usage_daily where api_key_id = ${key.id}`
   return n
 }
 
@@ -78,7 +79,7 @@ describeWithDatabase('an account', () => {
 
     const account = await getAccount(session)
     const [{ n }] = await database()<{ n: number }[]>`
-      select count(*)::int as n from api_requests where api_key_id in ${database()([a.id, b.id])}`
+      select sum(requests)::int as n from api_usage_daily where api_key_id in ${database()([a.id, b.id])}`
     expect(n).toBe(3)
     const { usage } = account
     expect(usage.requests).toBe(n)

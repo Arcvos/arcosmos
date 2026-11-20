@@ -94,7 +94,6 @@ describe('API keys', () => {
 
   it.each([
     ['GET', `/api-keys/${id}`],
-    ['GET', `/api-keys/${id}/requests`],
     ['DELETE', `/api-keys/${id}`],
   ])('answers %s %s without a key with 401 api_key_required', async (method, path) => {
     const { status, body } = await apiWithoutKey(`/api/v1${path}`, { method })
@@ -117,7 +116,7 @@ describe('API keys', () => {
   })
 
   it('refuses a key id that is not a UUID with 400', async () => {
-    const { status, body } = await api('/api/v1/api-keys/abc/requests')
+    const { status, body } = await api('/api/v1/api-keys/abc')
     expect(status).toBe(400)
     expectSchema(InvalidRequestSchema, body)
   })

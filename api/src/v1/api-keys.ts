@@ -1,4 +1,4 @@
-// GET and POST /api/v1/api-keys, GET and DELETE /api-keys/:id, and GET /api-keys/:id/requests
+// GET and POST /api/v1/api-keys, and GET and DELETE /api-keys/:id
 //
 // A key belongs to an account (db/migrations/0011), and people manage their account's keys
 // signed in on Arcosmos's website. The site calls these routes with its own first-party key
@@ -7,14 +7,14 @@
 // check its own usage and a leaked key can be shut off with nothing but the key.
 //
 // Every query here uses the uncached client (dbFresh), so usage and revocation show at once.
-// Usage is read from api_requests, which index.ts fills after each response (usage.ts).
-// A first-party key's requests go to Analytics Engine instead, so its usage here is none.
+// Usage is read from api_usage_daily, the counts index.ts adds to after each response
+// (usage.ts). A first-party key's requests aren't counted there, so its usage here is none.
 import { z } from '@hono/zod-openapi'
 import type { Context } from 'hono'
 import {
-  ApiKeyResponseSchema, ApiKeysResponseSchema, ApiRequestsResponseSchema, KeyLimitReachedSchema,
+  ApiKeyResponseSchema, ApiKeysResponseSchema, KeyLimitReachedSchema,
   NewApiKeyResponseSchema, RevokedApiKeyResponseSchema,
-  type ApiKey, type ApiKeyUsage, type ApiRequest,
+  type ApiKey, type ApiKeyUsage,
 } from './api-keys-schemas.ts'
 import { ApiError } from './envelope.ts'
 import { API_KEYS_PAGE, generateKey, keyDigest, keyPrefix } from './keys.ts'
@@ -130,29 +130,6 @@ const getApiKeyRoute = apiRoute({
   },
 })
 
-const listApiKeyRequestsRoute = apiRoute({
-  method: 'get',
-  path: '/api-keys/{id}/requests',
-  operationId: 'listApiKeyRequests',
-  tags: [TAG],
-  summary: 'List the requests made with an API key',
-  description:
-    'Every request made with the key to a data route, newest first: the route, the path as requested, '
-    + 'the status and how long the API took. Call it with the key itself.',
-  request: {
-    params: keyIdParams,
-    query: z.object({
-      limit: limitParam(50).openapi({ description: 'Requests per page.' }),
-      cursor: cursorParam(),
-    }),
-  },
-  responses: {
-    200: json(ApiRequestsResponseSchema, 'The requests, newest first, possibly none.'),
-    400: json(InvalidRequestSchema, 'A parameter is invalid.'),
-    ...ownKeyErrors,
-  },
-})
-
 const revokeApiKeyRoute = apiRoute({
   method: 'delete',
   path: '/api-keys/{id}',
@@ -161,7 +138,7 @@ const revokeApiKeyRoute = apiRoute({
   summary: 'Revoke an API key',
   description:
     'Revokes the key at once and for good: every later request that sends it gets a 401. Call it with the '
-    + 'key itself. Its recorded requests are kept.',
+    + 'key itself. Its usage stays on record.',
   request: { params: keyIdParams },
   responses: {
     200: json(RevokedApiKeyResponseSchema, 'The key, now revoked.'),
@@ -212,8 +189,8 @@ async function managedKey(c: Context<V1Env>, id: string): Promise<string> {
 
 async function keyUsage(c: Context<V1Env>, id: string): Promise<ApiKeyUsage> {
   const rows = await c.var.dbFresh()<{ method: string; route: string; requests: number; first: Date; last: Date }[]>`
-    select method, route, count(*)::float8 as requests, min(requested_at) as first, max(requested_at) as last
-    from api_requests
+    select method, route, sum(requests)::float8 as requests, min(first_at) as first, max(last_at) as last
+    from api_usage_daily
     where api_key_id = ${id}
     group by method, route
     order by requests desc, route, method`
@@ -227,16 +204,10 @@ async function keyUsage(c: Context<V1Env>, id: string): Promise<ApiKeyUsage> {
   }
 }
 
-// Both lists are keyset-paginated, newest first. A cursor names the list it belongs to (a
-// key's requests, or an account's keys) and the last row of its page.
-//
-// - The request log orders on the time a request arrived, then the row id. Rows are
-//   written after each response, so ids alone can be out of order.
-// - The key list orders on when a key was created, then its id. The cursor holds only the
-//   id, and the query reads that key's created_at, which a cursor can't hold exactly:
-//   Postgres keeps microseconds, JavaScript milliseconds.
-
-type Before = [requestedAt: string, id: string]
+// The key list is keyset-paginated, newest first. A cursor names the account whose keys it
+// pages through and the last key of its page. The list orders on when a key was created,
+// then its id. The cursor holds only the id, and the query reads that key's created_at,
+// which a cursor can't hold exactly: Postgres keeps microseconds, JavaScript milliseconds.
 
 interface Cursor<T> {
   of: string
@@ -262,12 +233,6 @@ function decodeCursor<T>(text: string, of: string, valid: (before: unknown) => b
   if (!valid(cursor?.before)) throw invalidCursor('The cursor is not one this API issued.')
   if (cursor.of !== of) throw invalidCursor(otherList)
   return cursor.before
-}
-
-function isRequestPosition(before: unknown): before is Before {
-  const [requestedAt, id] = Array.isArray(before) ? before : []
-  return typeof requestedAt === 'string' && z.iso.datetime().safeParse(requestedAt).success
-    && typeof id === 'string' && /^\d{1,19}$/.test(id) && BigInt(id) <= 9_223_372_036_854_775_807n
 }
 
 function isKeyId(before: unknown): before is string {
@@ -353,39 +318,6 @@ export const apiKeys = createRouter()
       keyUsage(c, id),
     ])
     return c.json({ data: { ...apiKey(row), usage }, metadata: metadata() }, 200)
-  })
-  .openapi(listApiKeyRequestsRoute, async (c) => {
-    const id = await managedKey(c, c.req.valid('param').id)
-    const { limit, cursor } = c.req.valid('query')
-    const before = cursor
-      ? decodeCursor(cursor, id, isRequestPosition, 'The cursor belongs to a different key\'s requests.')
-      : null
-    const sql = c.var.dbFresh()
-    const [rows, [{ total }]] = await Promise.all([
-      sql<(Omit<ApiRequest, 'requested_at'> & { id: string; requested_at: Date })[]>`
-        select id::text, requested_at, method, route, path, status, duration_ms
-        from api_requests
-        where api_key_id = ${id}
-          ${before === null ? sql`` : sql`and (requested_at, id) < (${before[0]}::timestamptz, ${before[1]}::bigint)`}
-        order by requested_at desc, id desc
-        limit ${limit + 1}`,
-      sql<{ total: number }[]>`select count(*)::float8 as total from api_requests where api_key_id = ${id}`,
-    ])
-    const page = rows.slice(0, limit)
-    const last = page.at(-1)
-    return c.json({
-      data: page.map(({ id: _, requested_at, ...r }) => ({ ...r, requested_at: requested_at.toISOString() })),
-      metadata: {
-        ...metadata(),
-        page: {
-          limit,
-          total,
-          next_cursor: rows.length > limit && last
-            ? encodeCursor<Before>({ of: id, before: [last.requested_at.toISOString(), last.id] })
-            : null,
-        },
-      },
-    }, 200)
   })
   .openapi(revokeApiKeyRoute, async (c) => {
     const id = await managedKey(c, c.req.valid('param').id)

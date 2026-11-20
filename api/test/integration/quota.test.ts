@@ -50,9 +50,10 @@ async function usedReaches(account: string, expected: number): Promise<void> {
   await vi.waitFor(async () => expect(await used(account)).toBe(expected), { timeout: 10_000, interval: 25 })
 }
 
-/** How many requests the log holds for the key: the log is written with the count. */
+/** How many of the key's requests its daily counts hold: they are written with the month's count. */
 async function logged(key: Key): Promise<number> {
-  const [{ n }] = await database()<{ n: number }[]>`select count(*)::int as n from api_requests where api_key_id = ${key.id}`
+  const [{ n }] = await database()<{ n: number }[]>`
+    select coalesce(sum(requests), 0)::int as n from api_usage_daily where api_key_id = ${key.id}`
   return n
 }
 

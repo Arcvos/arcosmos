@@ -11,7 +11,7 @@ const PATHS = [
   '/objects/{identifier}/classifications', '/objects/{identifier}/nearby', '/sky/nearby',
   '/objects/{identifier}/distance/{other}', '/objects/{identifier}/cone', '/sky/cone', '/stars', '/exoplanets',
   '/catalogs', '/catalogs/{id}', '/catalogs/{id}/records/{key}', '/types', '/types/{otype}',
-  '/api-keys', '/api-keys/{id}', '/api-keys/{id}/requests', '/account',
+  '/api-keys', '/api-keys/{id}', '/account',
 ]
 
 let doc: any

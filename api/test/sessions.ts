@@ -51,19 +51,16 @@ export function asSignedIn(session: Pick<TestSession, 'cookie'>, init: RequestIn
   return withKey(CLIENT_KEY, { ...init, headers })
 }
 
-/** Removes every user signed in by this file, with their accounts, keys and requests. */
+/** Removes every user signed in by this file, with their accounts, keys and usage. */
 export async function deleteTestUsers(): Promise<void> {
   if (!users.length) return
   const sql = database()
-  // A request's record is written after its response, so the last few may still be on
-  // their way: a write landing between the deletes fails the next. Try again (as setup.ts).
+  // A request is counted after its response, so the last few counts may still be on their
+  // way and collide with the deletes. Try again (as setup.ts).
   for (let attempt = 1; ; attempt++) {
     try {
       await sql.begin(async (tx) => {
-        await tx`
-          delete from api_requests where api_key_id in (
-            select k.id from api_keys k join accounts a on a.id = k.account_id
-            where a.personal_user_id in ${tx(users)})`
+        // The keys' daily counts go with them (on delete cascade).
         await tx`
           delete from api_keys where account_id in (
             select id from accounts where personal_user_id in ${tx(users)})`
