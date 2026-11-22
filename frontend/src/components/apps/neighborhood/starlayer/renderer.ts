@@ -28,14 +28,22 @@ export interface StarView {
   width: number;
   height: number;
   focal: number;
-  /** The nearest depth drawn, and the camera's distance from the point it turns around, pc. */
+  /** The nearest depth drawn, and the depth at which a star is drawn at its own size, pc (map.ts, sizeReference). */
   near: number;
-  distance: number;
+  reference: number;
   /** How much to soften each glow as stars crowd the view (map.ts, densityOf). */
   density: number;
-  /** How much of the stars and of their lines to the plane show, 0 to 1 (map.ts, scales). */
+  /** For that crowding: the body and the glow's reach in radii, and the glow's strength (map.ts, starLook). */
+  body: number;
+  reach: number;
+  halo: number;
+  /**
+   * How much of the stars and of their lines to the plane show, 0 to 1 (map.ts, scales; the
+   * lines are 0 when turned off), and of what fades with the grid, the planet hosts' rings.
+   */
   stars: number;
   stems: number;
+  grid: number;
   /** Ring the stars with planets: off when only such stars are shown. */
   ringHosts: boolean;
 }
@@ -149,7 +157,7 @@ export function startStarLayer(canvas: HTMLCanvasElement, onLost: () => void): S
     gl.uniform1f(p.uniform("uFocal"), view.focal);
     gl.uniform2f(p.uniform("uView"), view.width, view.height);
     gl.uniform1f(p.uniform("uNear"), view.near);
-    gl.uniform1f(p.uniform("uDistance"), view.distance);
+    gl.uniform1f(p.uniform("uReference"), view.reference);
   };
 
   const quads = () => gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
@@ -201,7 +209,9 @@ export function startStarLayer(canvas: HTMLCanvasElement, onLost: () => void): S
       const alpha = (0.4 + 0.6 * d) * view.stars;
       gl.blendFunc(gl.ONE, gl.ONE);
       camera(programs.glow, view);
-      gl.uniform1f(programs.glow.uniform("uReach"), 3 * d);
+      gl.uniform1f(programs.glow.uniform("uReach"), view.reach);
+      gl.uniform1f(programs.glow.uniform("uBody"), view.body);
+      gl.uniform1f(programs.glow.uniform("uHalo"), view.halo);
       gl.uniform1f(programs.glow.uniform("uAlpha"), alpha);
       quads();
 
@@ -210,7 +220,7 @@ export function startStarLayer(canvas: HTMLCanvasElement, onLost: () => void): S
       const { marks } = programs;
       camera(marks, view);
       gl.uniform1f(marks.uniform("uAlpha"), alpha);
-      const host = view.ringHosts ? (0.15 + 0.85 * d * d) * view.stems : 0;
+      const host = view.ringHosts ? (0.15 + 0.85 * d * d) * view.grid : 0;
       gl.uniform1f(marks.uniform("uHostAlpha"), host);
       quads();
     },

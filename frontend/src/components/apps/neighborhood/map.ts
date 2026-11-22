@@ -15,6 +15,7 @@
 import { ARM_LABELS, modelToMap, mapToModel } from "./galaxy/model";
 import type { GalaxyView } from "./galaxy/renderer";
 import type { StarView } from "./starlayer/renderer";
+import { RING } from "./starlayer/rings";
 import { LY_PER_PC, type MapStar, type Rgb, type Vec3 } from "./stars";
 
 /** Where the camera is: angles around the point it turns around, and distance from it, in parsecs. */
@@ -35,6 +36,8 @@ export interface Scene {
   sun: Vec3;
   /** Ring the stars with planets: off when only such stars are shown. */
   ringHosts: boolean;
+  /** Draw each star's line down to the plane, and where it meets it. On unless false. */
+  stems?: boolean;
   selected: string | null;
   hovered: string | null;
   /** Two stars' keys and the label of the distance between them. */
@@ -196,10 +199,12 @@ export function starView(camera: Camera, view: View, scene: Scene): StarView {
     height: view.height,
     focal,
     near: camera.distance * NEAR,
-    distance: camera.distance,
+    reference: sizeReference(scene.radiusPc),
     density: densityOf(scene.stars.length),
+    ...starLook(densityOf(scene.stars.length)),
     stars: show.stars,
-    stems: show.grid,
+    stems: scene.stems === false ? 0 : show.grid,
+    grid: show.grid,
     ringHosts: scene.ringHosts,
   };
 }
@@ -208,12 +213,28 @@ export interface Projected {
   x: number;
   y: number;
   depth: number;
-  /** Camera distance over depth: above 1 nearer the camera than the pivot is. */
+  /** The size reference over depth: above 1 nearer the camera than that. */
   scale: number;
 }
 
-/** Projects points in the scene to canvas pixels, for one camera, view and pivot. */
-export function projector(camera: Camera, view: View, pivot: Vec3 = [0, 0, 0]) {
+/**
+ * The depth at which a star is drawn at its own size (stars.ts, starSize): the starting
+ * camera's distance. Nearer, as the camera closes in, it's drawn larger; farther, smaller.
+ */
+export function sizeReference(radiusPc: number) {
+  return initialCamera(radiusPc).distance;
+}
+
+/**
+ * Projects points in the scene to canvas pixels, for one camera, view and pivot; `reference`
+ * sets the scale each point is drawn at (sizeReference).
+ */
+export function projector(
+  camera: Camera,
+  view: View,
+  pivot: Vec3 = [0, 0, 0],
+  reference = camera.distance,
+) {
   const { eye, forward: f, right: r, up: u, focal } = frameOf(camera, view, pivot);
   const midX = view.width / 2;
   const midY = view.height / 2;
@@ -230,14 +251,34 @@ export function projector(camera: Camera, view: View, pivot: Vec3 = [0, 0, 0]) {
       x: midX + (xc / depth) * focal,
       y: midY - (yc / depth) * focal,
       depth,
-      scale: camera.distance / depth,
+      scale: reference / depth,
     };
   };
 }
 
-/** A star's radius on screen: its size, a little larger when nearer the camera. */
+/**
+ * A star's radius on screen: its size at the starting distance, growing as the camera
+ * closes in (up to 3 times) and shrinking as it pulls back (down to half). The star layer's
+ * shaders do the same (starlayer/shaders.ts, radiusOf).
+ */
 function radiusOf(star: MapStar, p: Projected) {
-  return star.size * Math.min(2.2, Math.max(0.55, Math.sqrt(p.scale)));
+  return star.size * Math.min(3, Math.max(0.5, Math.sqrt(p.scale)));
+}
+
+/**
+ * How a star is drawn for how crowded the view is (densityOf): its solid body, in radii,
+ * 0.85 with a hundred or two stars and down to 0.4 among thousands, so a crowd doesn't add
+ * up to a white blot; how far its glow reaches, in radii; and how strong the glow is.
+ */
+export function starLook(density: number) {
+  const sparse = Math.min(1, Math.max(0, (density - 0.35) / 0.65));
+  const body = 0.4 + 0.45 * sparse;
+  return { body, reach: Math.max(body + 0.55, 3 * density), halo: 0.38 * (0.4 + 0.6 * sparse) };
+}
+
+/** A star's glow reaches this many radii (starLook). */
+function glowReach(density: number) {
+  return starLook(density).reach;
 }
 
 /**
@@ -252,7 +293,7 @@ export function pick(
   y: number,
 ): string | null {
   if (scales(camera, scene.radiusPc).stars < 0.5) return null;
-  const project = projector(camera, view, pivotOf(camera, scene));
+  const project = projector(camera, view, pivotOf(camera, scene), sizeReference(scene.radiusPc));
   let best: string | null = null;
   let bestDistance = Infinity;
   for (const star of scene.stars) {
@@ -270,7 +311,11 @@ export function pick(
 
 const sprites = new Map<string, HTMLCanvasElement>();
 
-/** A soft glow in a star's color, drawn scaled: its core fills the middle third. */
+/**
+ * A star in its color, drawn scaled to its glow (glowReach radii): a solid body to 0.85
+ * radii, white-hot at its middle, and a halo fading beyond. As the star layer's GLOW
+ * (starlayer/shaders.ts) draws it when the glow reaches 3 radii; in crowds it's close.
+ */
 function sprite(color: Rgb) {
   const key = color.join(",");
   let canvas = sprites.get(key);
@@ -280,11 +325,14 @@ function sprite(color: Rgb) {
   const ctx = canvas.getContext("2d")!;
   const [r, g, b] = color;
   const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-  const core = color.map((c) => Math.round(c + (255 - c) * 0.55));
-  gradient.addColorStop(0, `rgb(${core[0]} ${core[1]} ${core[2]})`);
-  gradient.addColorStop(0.24, `rgb(${r} ${g} ${b} / 0.95)`);
-  gradient.addColorStop(0.36, `rgb(${r} ${g} ${b} / 0.38)`);
-  gradient.addColorStop(0.62, `rgb(${r} ${g} ${b} / 0.08)`);
+  const hot = color.map((c) => Math.round(c + (255 - c) * 0.6));
+  const mid = color.map((c, i) => Math.round((c + hot[i]) / 2));
+  gradient.addColorStop(0, `rgb(${hot[0]} ${hot[1]} ${hot[2]})`);
+  gradient.addColorStop(0.14, `rgb(${mid[0]} ${mid[1]} ${mid[2]})`);
+  gradient.addColorStop(0.27, `rgb(${r} ${g} ${b})`);
+  gradient.addColorStop(0.3, `rgb(${r} ${g} ${b} / 0.36)`);
+  gradient.addColorStop(0.45, `rgb(${r} ${g} ${b} / 0.2)`);
+  gradient.addColorStop(0.65, `rgb(${r} ${g} ${b} / 0.07)`);
   gradient.addColorStop(1, `rgb(${r} ${g} ${b} / 0)`);
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, 64, 64);
@@ -543,7 +591,7 @@ export function drawMap(
   { gpuStars = false }: DrawOptions = {},
 ) {
   ctx.clearRect(0, 0, view.width, view.height);
-  const project = projector(camera, view, pivotOf(camera, scene));
+  const project = projector(camera, view, pivotOf(camera, scene), sizeReference(scene.radiusPc));
   const show = scales(camera, scene.radiusPc);
   const boxes: Box[] = [];
 
@@ -615,36 +663,36 @@ function drawStars(
 ) {
   const density = densityOf(placed.length);
 
-  // Each star's line to the plane, and where it meets it.
+  // Each star's line to the plane, and where it meets it, unless they're turned off.
+  const lines = scene.stems === false ? 0 : show.grid;
   ctx.lineWidth = 1;
-  for (const { star } of placed) {
+  for (const { star } of lines > 0 ? placed : []) {
     const [x, y, z] = star.position;
     const top = project(star.position);
     const foot = project([x, y, 0]);
     if (!top || !foot) continue;
     const [r, g, b] = star.color;
-    const alpha = (star.uncertain ? 0.12 : 0.26) * density * show.grid;
-    if (alpha <= 0) continue;
+    const alpha = (star.uncertain ? 0.12 : 0.26) * density * lines;
     ctx.strokeStyle = `rgb(${r} ${g} ${b} / ${alpha})`;
     ctx.beginPath();
     ctx.moveTo(top.x, top.y);
     ctx.lineTo(foot.x, foot.y);
     ctx.stroke();
     if (Math.abs(z) > 1e-6) {
-      ctx.fillStyle = `rgb(${r} ${g} ${b} / ${0.35 * density * show.grid})`;
+      ctx.fillStyle = `rgb(${r} ${g} ${b} / ${0.35 * density * lines})`;
       ctx.fillRect(foot.x - 1, foot.y - 1, 2, 2);
     }
   }
 
   // The stars: a glow for those with Gaia G, an open circle for those without.
-  const glow = 3 * density;
+  const glow = glowReach(density);
   for (const { star, p, r } of placed) {
     const [cr, cg, cb] = star.color;
     ctx.globalAlpha = (star.uncertain ? 0.5 : 1) * (0.4 + 0.6 * density) * show.stars;
     if (star.hollow) {
       ctx.globalCompositeOperation = "source-over";
       ctx.strokeStyle = `rgb(${cr} ${cg} ${cb} / 0.95)`;
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.7;
       ctx.beginPath();
       ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
       ctx.stroke();
@@ -658,7 +706,7 @@ function drawStars(
       ctx.lineWidth = 1;
       ctx.setLineDash([2, 2]);
       ctx.beginPath();
-      ctx.arc(p.x, p.y, r + 2.5, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, r + RING.uncertain, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
     }
@@ -668,7 +716,7 @@ function drawStars(
       ctx.lineWidth = 1.3;
       ctx.globalAlpha = (0.15 + 0.85 * density ** 2) * show.grid;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, r + 4, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, r + RING.host, 0, Math.PI * 2);
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
@@ -715,7 +763,7 @@ function drawAnnotations(
     ctx.strokeStyle = `rgb(255 255 255 / ${alpha * show.stars})`;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.arc(hit.p.x, hit.p.y, hit.r + 7, 0, Math.PI * 2);
+    ctx.arc(hit.p.x, hit.p.y, hit.r + RING.picked, 0, Math.PI * 2);
     ctx.stroke();
   }
 

@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { GalaxyIcon, LocateFixedIcon, MinusIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
+import {
+  AlignEndHorizontalIcon,
+  GalaxyIcon,
+  LocateFixedIcon,
+  MinusIcon,
+  PlusIcon,
+  RotateCcwIcon,
+} from "lucide-react";
 import { useViewport, ViewportButton, ViewportControls } from "#/components/apps/viewport/Viewport";
 import { fitCanvas } from "#/lib/canvas";
 import type { Galaxy } from "./galaxy/renderer";
@@ -78,6 +85,14 @@ export function StarMap({
   /** Whether the camera is out at the Galaxy, which turns the Milky Way button around. */
   const [atGalaxy, setAtGalaxy] = useState(false);
   const atGalaxyRef = useRef(false);
+  /**
+   * Whether each star stands on a line down to the plane. Off to start: with thousands of
+   * stars they turn into noise. A reader can turn them on.
+   */
+  const [stems, setStems] = useState(false);
+  const stemsRef = useRef(stems);
+  stemsRef.current = stems;
+  useEffect(() => redraw.current(), [stems]);
 
   sceneRef.current = scene;
   // A new pick, measurement or set of stars: draw it.
@@ -146,7 +161,7 @@ export function StarMap({
     };
 
     const draw = () => {
-      const current = { ...sceneRef.current, hovered: hovered.current };
+      const current = { ...sceneRef.current, hovered: hovered.current, stems: stemsRef.current };
       galaxy?.draw(galaxyView(camera.current, view.current, current));
       if (stars) {
         upload();
@@ -434,6 +449,14 @@ export function StarMap({
           }
         >
           {atGalaxy ? <LocateFixedIcon /> : <GalaxyIcon />}
+        </ViewportButton>
+        <ViewportButton
+          aria-label="Lines to the plane"
+          aria-pressed={stems}
+          title={stems ? "Hide the lines to the plane" : "Show the lines to the plane"}
+          onClick={() => setStems((on) => !on)}
+        >
+          <AlignEndHorizontalIcon className={stems ? undefined : "opacity-40"} />
         </ViewportButton>
         <ViewportButton aria-label="Reset the view" onClick={reset}>
           <RotateCcwIcon />

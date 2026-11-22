@@ -99,12 +99,16 @@ export function starColor(bpRp: number | null): Rgb {
 }
 
 /** Radius in CSS pixels drawn for a star without Gaia G, between a dwarf's and a bright star's. */
-export const UNKNOWN_SIZE = 3.6;
+export const UNKNOWN_SIZE = 4.2;
+
+/** The radii a star is drawn at, CSS pixels, at the map's starting distance (map.ts, radiusOf). */
+export const MIN_SIZE = 1.6;
+export const MAX_SIZE = 6.8;
 
 /** A star's radius in CSS pixels from its absolute G: luminous stars larger, on a log scale like magnitudes. */
 export function starSize(absoluteG: number | null) {
   if (absoluteG === null) return UNKNOWN_SIZE;
-  return Math.min(6, Math.max(1.1, 1.1 + 0.3 * (15.5 - absoluteG)));
+  return Math.min(MAX_SIZE, Math.max(MIN_SIZE, MIN_SIZE + 0.32 * (15.5 - absoluteG)));
 }
 
 /** A star's catalog designation, for a star without an Arcosmos object: GJ, then HIP, Gaia DR3, CNS5. */

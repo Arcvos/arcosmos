@@ -79,10 +79,10 @@ function Legend({ centerName }: { centerName: string }) {
       <p className="max-w-[80ch]">
         Each star sits at its published position, at the distance the API derives from its parallax
         (1000 / parallax), with no proper motion applied. The grid lies parallel to the galactic
-        plane through {centerName}, its rings are light-years from it, and up is galactic north.
-        Each star stands on a line to that plane. Colors are the blackbody color of a main-sequence
-        star with that BP − RP, and sizes follow the absolute magnitude: both are a picture, not a
-        measurement.
+        plane through {centerName}, its rings are light-years from it, and up is galactic north. A
+        button beside the map stands each star on a line down to that plane, to read its height
+        above it. Colors are the blackbody color of a main-sequence star with that BP − RP, and
+        sizes follow the absolute magnitude: both are a picture, not a measurement.
       </p>
       <p className="max-w-[80ch]">
         Behind the stars is the real sky, in the direction each part of it lies:{" "}

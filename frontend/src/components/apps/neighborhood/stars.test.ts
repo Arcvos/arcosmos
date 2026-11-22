@@ -8,6 +8,8 @@ import {
   ringStep,
   starColor,
   starKey,
+  MAX_SIZE,
+  MIN_SIZE,
   starSize,
   toMapStars,
   UNKNOWN_COLOR,
@@ -153,8 +155,8 @@ describe("starColor", () => {
 describe("starSize", () => {
   it("draws luminous stars larger, within bounds", () => {
     expect(starSize(4.67)).toBeGreaterThan(starSize(12));
-    expect(starSize(-5)).toBe(6);
-    expect(starSize(25)).toBe(1.1);
+    expect(starSize(-5)).toBe(MAX_SIZE);
+    expect(starSize(25)).toBe(MIN_SIZE);
     expect(starSize(null)).toBe(UNKNOWN_SIZE);
   });
 });

@@ -14,6 +14,7 @@
  * Lengths on screen are CSS pixels from the view's center, y up. Colors are sRGB, written
  * premultiplied, as the 2D canvas mixes them.
  */
+import { RING } from "./rings";
 
 const HEAD = `#version 300 es
 precision highp float;
@@ -24,8 +25,8 @@ layout(location = 2) in vec4 aColor;
 layout(location = 3) in float aSize;
 
 // The camera (map.ts, frameOf): where it is and its axes, in parsecs from the map's center;
-// its focal length and the view's size, in CSS pixels; the nearest depth drawn and its
-// distance from the point it turns around.
+// its focal length and the view's size, in CSS pixels; the nearest depth drawn, and the
+// depth at which a star is drawn at its own size (map.ts, sizeReference).
 uniform vec3 uEye;
 uniform vec3 uF;
 uniform vec3 uR;
@@ -33,7 +34,7 @@ uniform vec3 uU;
 uniform float uFocal;
 uniform vec2 uView;
 uniform float uNear;
-uniform float uDistance;
+uniform float uReference;
 
 const int HOLLOW = 1;
 const int HOST = 2;
@@ -52,8 +53,8 @@ bool project(vec3 p, out vec2 s, out float depth) {
   return true;
 }
 
-// A star's radius on screen: its size, a little larger when nearer the camera (radiusOf).
-float radiusOf(float depth) { return aSize * clamp(sqrt(uDistance / depth), 0.55, 2.2); }
+// A star's radius on screen: its size, growing as the camera closes in (map.ts, radiusOf).
+float radiusOf(float depth) { return aSize * clamp(sqrt(uReference / depth), 0.5, 3.0); }
 
 vec4 clipOf(vec2 s) { return vec4(s / (0.5 * uView), 0.0, 1.0); }
 `;
@@ -101,11 +102,12 @@ in vec4 vColor;
 out vec4 outColor;
 void main() { outColor = vColor; }`;
 
-/** Each star with Gaia G: a glow reaching uReach radii (3 × density in map.ts). */
+/** Each star with Gaia G: a body and a glow reaching uReach radii (map.ts, glowReach). */
 export const GLOW_VERTEX = `${HEAD}
 uniform float uReach;
 uniform float uAlpha;
 out vec2 vLocal;
+out float vPixels;
 out vec3 vColor;
 out float vAlpha;
 void main() {
@@ -116,35 +118,38 @@ void main() {
     gl_Position = NOWHERE;
     return;
   }
-  gl_Position = clipOf(s + aCorner * radiusOf(depth) * uReach);
+  float r = radiusOf(depth);
+  gl_Position = clipOf(s + aCorner * r * uReach);
   vLocal = aCorner;
+  vPixels = r;
   vColor = aColor.rgb;
   vAlpha = uAlpha * ((flags & UNCERTAIN) != 0 ? 0.5 : 1.0);
 }`;
 
-/** The glow's gradient, as map.ts's sprite: a whitened core, the color, then fading out. */
+/**
+ * A solid body to uBody radii, white-hot at its middle and its edge smoothed over a pixel, and
+ * a halo of strength uHalo in the star's color fading out to the glow's reach (map.ts,
+ * starLook, which shrinks both as stars crowd the view). map.ts's sprite draws the same.
+ */
 export const GLOW_FRAGMENT = `#version 300 es
 precision highp float;
+uniform float uReach;
+uniform float uBody;
+uniform float uHalo;
 in vec2 vLocal;
+in float vPixels;
 in vec3 vColor;
 in float vAlpha;
 out vec4 outColor;
 void main() {
-  float t = length(vLocal);
-  if (t >= 1.0) discard;
-  vec3 color = vColor;
-  float a;
-  if (t < 0.24) {
-    color = mix(vColor + (1.0 - vColor) * 0.55, vColor, t / 0.24);
-    a = mix(1.0, 0.95, t / 0.24);
-  } else if (t < 0.36) {
-    a = mix(0.95, 0.38, (t - 0.24) / 0.12);
-  } else if (t < 0.62) {
-    a = mix(0.38, 0.08, (t - 0.36) / 0.26);
-  } else {
-    a = mix(0.08, 0.0, (t - 0.62) / 0.38);
-  }
-  a *= vAlpha;
+  // Distance from the center, in star radii.
+  float d = length(vLocal) * uReach;
+  if (d >= uReach) discard;
+  float edge = 0.7 / max(vPixels, 0.5);
+  float body = 1.0 - smoothstep(uBody - edge, uBody + edge, d);
+  float halo = uHalo * pow(1.0 - clamp((d - uBody) / (uReach - uBody), 0.0, 1.0), 2.2);
+  vec3 color = mix(vColor + (1.0 - vColor) * 0.6, vColor, smoothstep(0.0, uBody, d));
+  float a = max(body, halo) * vAlpha;
   outColor = vec4(color * a, a);
 }`;
 
@@ -167,7 +172,7 @@ void main() {
     return;
   }
   float r = radiusOf(depth);
-  vPx = aCorner * (r + 6.0);
+  vPx = aCorner * (r + ${(RING.host + 2).toFixed(1)});
   gl_Position = clipOf(s + vPx);
   vRadius = r;
   vColor = aColor.rgb;
@@ -202,18 +207,18 @@ void main() {
   float d = length(vPx);
   vec4 color = vec4(0.0);
   if ((vFlags & HOLLOW) != 0) {
-    float a = stroke(d, vRadius, 1.4) * 0.95 * vAlpha;
+    float a = stroke(d, vRadius, 1.7) * 0.95 * vAlpha;
     color = over(vec4(vColor * a, a), color);
   }
   if ((vFlags & UNCERTAIN) != 0) {
     // Dashed 2 on, 2 off along the ring, as setLineDash([2, 2]).
-    float r = vRadius + 2.5;
+    float r = vRadius + ${RING.uncertain.toFixed(1)};
     float on = step(mod(atan(vPx.y, vPx.x) * r, 4.0), 2.0);
     float a = stroke(d, r, 1.0) * on * 0.9 * vAlpha;
     color = over(vec4(vColor * a, a), color);
   }
   if ((vFlags & HOST) != 0 && uHostAlpha > 0.0) {
-    float a = stroke(d, vRadius + 4.0, 1.3) * 0.9 * uHostAlpha;
+    float a = stroke(d, vRadius + ${RING.host.toFixed(1)}, 1.3) * 0.9 * uHostAlpha;
     color = over(vec4(HOST_COLOR * a, a), color);
   }
   if (color.a <= 0.0) discard;

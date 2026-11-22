@@ -798,6 +798,11 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
       2D path took about 6.6 µs per star.
     - Picking draws each star's index into a one-pixel target under the cursor, the nearest
       center winning, as `pick` in `map.ts`. Hovering picks at most once a frame.
+    - A star is drawn at its size (`starSize`, 1.6 to 6.8 px by absolute G) at the starting
+      camera's distance (`sizeReference`). Nearer, as the camera closes in, it grows, up to
+      3 times; farther, it shrinks, down to half. Each is a solid body with a white-hot middle
+      and a halo (`starLook`). In a crowd of thousands the body shrinks from 0.85 to 0.4
+      radii and the halo dims, so the crowd doesn't add up to a white blot.
     - The shaders reproduce the 2D drawing, which stays as the fallback: where WebGL2 isn't
       available, or once its context is lost, `drawMap` draws the stars and `pick` finds them.
       The layer accepts a software renderer, unlike the Milky Way, since the stars are the map.
@@ -808,6 +813,9 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
     The values are printed in full in the panels and the table.
   - Picking two stars measures between them with `GET /objects/{a}/distance/{b}`, which needs an
     object for each.
+  - Each star's line to the plane and its foot (`stems` in the scene) start off, always: with
+    thousands of stars they turn into noise. A button in the map's controls turns them on. The
+    planet hosts' rings don't depend on it.
   - Every star is also listed in a table, the map's readable alternative.
   - **The Milky Way behind it** (`neighborhood/galaxy/`) is drawn with WebGL2 on a canvas of its
     own, from the map's camera (`galaxyView` in `map.ts`), so the two always agree.
