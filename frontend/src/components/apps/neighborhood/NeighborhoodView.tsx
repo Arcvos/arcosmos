@@ -25,7 +25,15 @@ import {
   type Measurement,
 } from "./StarDetails";
 import { StarTable } from "./StarTable";
-import { ringStep, starKey, starName, toMapStars, type Rgb } from "./stars";
+import {
+  centerPosition,
+  ringStep,
+  starKey,
+  starName,
+  toMapStars,
+  type Rgb,
+  type Vec3,
+} from "./stars";
 import type { NearbyBody, NeighborhoodResult, NearbyStar } from "./types";
 
 /** The center isn't among the results, and the API gives no photometry for it: drawn white. */
@@ -75,6 +83,27 @@ function Legend({ centerName }: { centerName: string }) {
         Each star stands on a line to that plane. Colors are the blackbody color of a main-sequence
         star with that BP − RP, and sizes follow the absolute magnitude: both are a picture, not a
         measurement.
+      </p>
+      <p className="max-w-[80ch]">
+        Behind the stars is the real sky, in the direction each part of it lies:{" "}
+        <a
+          href="https://sci.esa.int/web/gaia/-/the-colour-of-the-sky-from-gaia-s-early-data-release-3-equirectangular-projection"
+          className="underline underline-offset-2 hover:text-foreground"
+        >
+          Gaia&rsquo;s map of the sky
+        </a>{" "}
+        (ESA/Gaia/DPAC,{" "}
+        <a
+          href="https://creativecommons.org/licenses/by-sa/3.0/igo/"
+          className="underline underline-offset-2 hover:text-foreground"
+        >
+          CC BY-SA 3.0 IGO
+        </a>
+        ; acknowledgement A. Moitinho). Zoomed out, the Milky Way is a model, since no picture of it
+        from outside exists. The Sun is 8.15 kpc from its center and 20.8 pc above its plane. The
+        spiral arms are Reid et al. (2019)&rsquo;s fits to maser parallaxes, continued fainter where
+        their data ends. The bar and disk follow Bland-Hawthorn &amp; Gerhard (2016). Only the stars
+        are measured positions.
       </p>
     </section>
   );
@@ -234,12 +263,15 @@ export function NeighborhoodView({
     setSelected(null);
   }
 
+  // The Sun, as the map places it: the center's place from the Sun, reversed.
+  const sun = useMemo(() => centerPosition(center).map((v) => -v) as Vec3, [center]);
   const scene: Scene = useMemo(
     () => ({
       stars: mapStars,
       radiusPc: echo.radius.pc,
       ringStepLy: ringStep(echo.radius.pc),
       center: { label: center.object.canonical_name, color: CENTER_COLOR },
+      sun,
       ringHosts: !search.planets,
       selected,
       hovered: null,
@@ -257,6 +289,7 @@ export function NeighborhoodView({
       mapStars,
       echo.radius.pc,
       center.object.canonical_name,
+      sun,
       search.planets,
       selected,
       picked,

@@ -1,0 +1,10 @@
+The sky behind the stellar neighborhood map, from:
+
+  The colour of the sky from Gaia's Early Data Release 3 - equirectangular projection
+  ESA/Gaia/DPAC; CC BY-SA 3.0 IGO. Acknowledgement: A. Moitinho.
+  https://sci.esa.int/web/gaia/-/the-colour-of-the-sky-from-gaia-s-early-data-release-3-equirectangular-projection
+
+These files adapt it: resampled to 8192 x 4096, luma median-filtered (3 x 3), and split into luma tiles (y-<row>-<column>.jpg)
+and chroma (chroma.jpg, Cb and Cr in red and green) by frontend/scripts/build-sky-map.py.
+They are licensed under the same license, CC BY-SA 3.0 IGO:
+https://creativecommons.org/licenses/by-sa/3.0/igo/

@@ -2,9 +2,17 @@
 // the center, seen by a camera orbiting it. Up is the north galactic pole, and the grid
 // lies in the plane through the center parallel to the galactic plane. Each star stands on
 // a line down (or up) to that plane, so its height above it reads at a glance.
+//
+// The camera can pull back until the whole Milky Way is in view. The Galaxy itself is drawn
+// behind this canvas, from the same camera (galaxy/renderer.ts, galaxyView); this canvas
+// adds its labels and rings. As the camera pulls back it turns around a point that moves
+// from the map's center to the galactic center, the grid and the stars fade, and the
+// center's bracket stays, marking where the neighborhood is.
+import { ARM_LABELS, modelToMap, mapToModel } from "./galaxy/model";
+import type { GalaxyView } from "./galaxy/renderer";
 import { LY_PER_PC, type MapStar, type Rgb, type Vec3 } from "./stars";
 
-/** Where the camera is: angles around the center and distance from it, in parsecs. */
+/** Where the camera is: angles around the point it turns around, and distance from it, in parsecs. */
 export interface Camera {
   /** Around the galactic pole, radians; 0 looks from the galactic center's side. */
   yaw: number;
@@ -18,6 +26,8 @@ export interface Scene {
   radiusPc: number;
   ringStepLy: number;
   center: { label: string; color: Rgb };
+  /** The Sun's place on the map: parsecs from the center, galactic axes. */
+  sun: Vec3;
   /** Ring the stars with planets: off when only such stars are shown. */
   ringHosts: boolean;
   selected: string | null;
@@ -29,22 +39,89 @@ export interface Scene {
 const FOV = (40 * Math.PI) / 180;
 export const MAX_PITCH = (88 * Math.PI) / 180;
 
-/** The camera a map starts with: a little above the plane, the whole sphere in view. */
+/** The farthest the camera goes, parsecs: the whole Galaxy in view, with room around it. */
+const MAX_DISTANCE = 75_000;
+/** Where "the Milky Way" takes the camera: far enough to fit the disk, looking down on it. */
+const GALAXY_DISTANCE = 44_000;
+const GALAXY_PITCH = 0.95;
+/** Past this distance, parsecs, the camera shows the Galaxy more than the neighborhood. */
+const GALAXY_VIEW = 5_000;
+/** Camera distances, parsecs, over which the point it turns around moves to the galactic center. */
+const PIVOT_FROM = 1_500;
+const PIVOT_TO = 30_000;
+/** The camera's distances from the Sun, parsecs, over which the real sky gives way to the model. */
+const SKY_UNTIL = 500;
+const MODEL_FROM = 3_000;
+
+/**
+ * The camera a map starts with: a little above the plane, the whole sphere in view, the
+ * Milky Way along the top. It looks 50° short of the galactic center (toward l = 310°), so
+ * the map's slow turn brings the bulge in from the left.
+ */
 export function initialCamera(radiusPc: number): Camera {
-  return { yaw: -0.9, pitch: 0.42, distance: radiusPc * 3.4 };
+  return { yaw: Math.PI - 0.87, pitch: 0.32, distance: radiusPc * 3.4 };
+}
+
+/** The camera that shows the whole Milky Way, turned as `camera` is. */
+export function galaxyCamera(camera: Camera): Camera {
+  return { yaw: camera.yaw, pitch: GALAXY_PITCH, distance: GALAXY_DISTANCE };
+}
+
+/** Whether the camera is far enough out that the Galaxy, not the neighborhood, is the view. */
+export function showsGalaxy(camera: Camera) {
+  return camera.distance >= GALAXY_VIEW;
+}
+
+/**
+ * The camera a fraction `t` (0 to 1) of the way from `from` to `to`, eased at both ends:
+ * distance on a log scale, so every factor of ten takes as long; yaw the short way round.
+ */
+export function cameraBetween(from: Camera, to: Camera, t: number): Camera {
+  const e = t * t * t * (t * (6 * t - 15) + 10);
+  const turn = 2 * Math.PI;
+  const yaw = from.yaw + ((((to.yaw - from.yaw) % turn) + turn * 1.5) % turn) - turn / 2;
+  return {
+    yaw: from.yaw + (yaw - from.yaw) * e,
+    pitch: from.pitch + (to.pitch - from.pitch) * e,
+    distance: from.distance * (to.distance / from.distance) ** e,
+  };
 }
 
 /** The nearest and farthest the camera may be. */
 export function zoomLimits(radiusPc: number) {
-  return { min: radiusPc * 0.35, max: radiusPc * 9 };
+  return { min: radiusPc * 0.35, max: MAX_DISTANCE };
 }
 
-export interface Projected {
-  x: number;
-  y: number;
-  depth: number;
-  /** Camera distance over depth: above 1 nearer the camera than the center is. */
-  scale: number;
+/** 0 at `from` and below, 1 at `to` and above, smooth between, on a log scale. */
+function logStep(x: number, from: number, to: number) {
+  const t = Math.min(1, Math.max(0, Math.log(x / from) / Math.log(to / from)));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * How much of each layer shows at the camera's distance, 0 to 1: the grid and the stars'
+ * labels while the sphere fills the view, the stars until it shrinks to a speck, the
+ * Galaxy's labels and rings once it's in view.
+ */
+export function scales(camera: Camera, radiusPc: number) {
+  const d = camera.distance;
+  return {
+    grid: 1 - logStep(d, radiusPc * 12, radiusPc * 40),
+    stars: 1 - logStep(d, radiusPc * 40, radiusPc * 160),
+    galaxy: logStep(d, 1_800, 6_000),
+  };
+}
+
+/** The galactic center on the map, parsecs. */
+function galacticCenter(scene: Pick<Scene, "sun">): Vec3 {
+  return modelToMap([0, 0, 0], scene.sun);
+}
+
+/** The point the camera turns around: the map's center, moving to the galactic center as it pulls back. */
+export function pivotOf(camera: Camera, scene: Pick<Scene, "sun">): Vec3 {
+  const s = logStep(camera.distance, PIVOT_FROM, PIVOT_TO);
+  const gc = galacticCenter(scene);
+  return [gc[0] * s, gc[1] * s, gc[2] * s];
 }
 
 /**
@@ -56,20 +133,60 @@ export interface View {
   height: number;
 }
 
-/** Projects points in the scene to canvas pixels, for one camera and view. */
-export function projector(camera: Camera, view: View) {
+/** Where the camera is, the way it looks (forward, right, up), and its focal length in CSS pixels. */
+function frameOf(camera: Camera, view: View, pivot: Vec3) {
   const cp = Math.cos(camera.pitch);
   const sp = Math.sin(camera.pitch);
   const cy = Math.cos(camera.yaw);
   const sy = Math.sin(camera.yaw);
-  const eye: Vec3 = [camera.distance * cp * cy, camera.distance * cp * sy, camera.distance * sp];
-  // Forward, toward the center; right, level with the plane; up, the third axis.
-  const f: Vec3 = [-cp * cy, -cp * sy, -sp];
-  const r: Vec3 = [-sy, cy, 0];
-  const u: Vec3 = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+  const d = camera.distance;
+  const eye: Vec3 = [pivot[0] + d * cp * cy, pivot[1] + d * cp * sy, pivot[2] + d * sp];
+  // Forward, toward the pivot; right, level with the plane; up, the third axis.
+  const forward: Vec3 = [-cp * cy, -cp * sy, -sp];
+  const right: Vec3 = [-sy, cy, 0];
+  const up: Vec3 = [
+    right[1] * forward[2] - right[2] * forward[1],
+    right[2] * forward[0] - right[0] * forward[2],
+    right[0] * forward[1] - right[1] * forward[0],
+  ];
   // The field of view spans the canvas's shorter side, so the sphere fits a portrait phone
   // too.
   const focal = Math.min(view.width, view.height) / 2 / Math.tan(FOV / 2);
+  return { eye, forward, right, up, focal };
+}
+
+/** What the Milky Way behind the map draws for this camera (galaxy/renderer.ts). */
+export function galaxyView(camera: Camera, view: View, scene: Scene): GalaxyView {
+  const { eye, forward, right, up, focal } = frameOf(camera, view, pivotOf(camera, scene));
+  const fromSun = Math.hypot(eye[0] - scene.sun[0], eye[1] - scene.sun[1], eye[2] - scene.sun[2]);
+  return {
+    eye: mapToModel(eye, scene.sun),
+    forward,
+    right,
+    up,
+    width: view.width,
+    height: view.height,
+    focal,
+    sky: 1 - logStep(fromSun, SKY_UNTIL, MODEL_FROM),
+    // Behind the neighborhood the sky is nearly black, only its broad glow showing faintly,
+    // brightest toward the galactic center, so nothing in it competes with the map's stars.
+    // It comes up gradually from when the sphere starts to shrink away, and is at full
+    // brightness once the Galaxy fills the view.
+    quiet: 1 - logStep(camera.distance, Math.min(scene.radiusPc * 30, 3_000), 6_000),
+  };
+}
+
+export interface Projected {
+  x: number;
+  y: number;
+  depth: number;
+  /** Camera distance over depth: above 1 nearer the camera than the pivot is. */
+  scale: number;
+}
+
+/** Projects points in the scene to canvas pixels, for one camera, view and pivot. */
+export function projector(camera: Camera, view: View, pivot: Vec3 = [0, 0, 0]) {
+  const { eye, forward: f, right: r, up: u, focal } = frameOf(camera, view, pivot);
   const midX = view.width / 2;
   const midY = view.height / 2;
   const near = camera.distance * 0.02;
@@ -95,18 +212,22 @@ function radiusOf(star: MapStar, p: Projected) {
   return star.size * Math.min(2.2, Math.max(0.55, Math.sqrt(p.scale)));
 }
 
-/** The star under a point on the canvas, if any: the nearest on screen within reach. */
+/**
+ * The star under a point on the canvas, if any: the nearest on screen within reach. None
+ * once the camera is so far out that the stars run together.
+ */
 export function pick(
   camera: Camera,
   view: View,
-  stars: MapStar[],
+  scene: Scene,
   x: number,
   y: number,
 ): string | null {
-  const project = projector(camera, view);
+  if (scales(camera, scene.radiusPc).stars < 0.5) return null;
+  const project = projector(camera, view, pivotOf(camera, scene));
   let best: string | null = null;
   let bestDistance = Infinity;
-  for (const star of stars) {
+  for (const star of scene.stars) {
     const p = project(star.position);
     if (!p) continue;
     const reach = Math.max(9, radiusOf(star, p) + 5);
@@ -145,21 +266,21 @@ function sprite(color: Rgb) {
 
 const GRID = "rgb(156 128 255 / 0.16)";
 const GRID_EDGE = "rgb(184 160 255 / 0.42)";
+const GRID_TEXT = "rgb(200 186 255 / 0.62)";
 const HOST = "rgb(185 161 255 / 0.9)";
 const LABEL_FONT = "500 12px 'IBM Plex Sans', system-ui, sans-serif";
 const SMALL_FONT = "500 11px 'IBM Plex Sans', system-ui, sans-serif";
 
-/** Draws a circle in the plane, broken where it passes behind the camera. */
+/** Draws a closed curve (a circle in a plane), broken where it passes behind the camera. */
 function ring(
   ctx: CanvasRenderingContext2D,
   project: (p: Vec3) => Projected | null,
-  radius: number,
+  at: (t: number) => Vec3,
 ) {
   ctx.beginPath();
   let open = false;
   for (let i = 0; i <= 120; i++) {
-    const t = (i / 120) * Math.PI * 2;
-    const p = project([radius * Math.cos(t), radius * Math.sin(t), 0]);
+    const p = project(at((i / 120) * Math.PI * 2));
     if (!p) {
       open = false;
       continue;
@@ -170,6 +291,11 @@ function ring(
   }
   ctx.stroke();
 }
+
+/** A circle of `radius` around the map's center, in its plane. */
+const around =
+  (radius: number) =>
+  (t: number): Vec3 => [radius * Math.cos(t), radius * Math.sin(t), 0];
 
 type Box = [left: number, top: number, right: number, bottom: number];
 
@@ -189,7 +315,7 @@ function grid(
   const R = scene.radiusPc;
   ctx.lineWidth = 1;
   ctx.strokeStyle = GRID;
-  for (let k = 1; k * step < R - step * 0.25; k++) ring(ctx, project, k * step);
+  for (let k = 1; k * step < R - step * 0.25; k++) ring(ctx, project, around(k * step));
   // Spokes every 30 degrees, out to the search radius.
   ctx.beginPath();
   for (let i = 0; i < 12; i++) {
@@ -204,24 +330,27 @@ function grid(
   // The search radius.
   ctx.strokeStyle = GRID_EDGE;
   ctx.setLineDash([4, 5]);
-  ring(ctx, project, R);
+  ring(ctx, project, around(R));
   ctx.setLineDash([]);
 
-  // Ring distances, along the spoke toward the galactic center, and that direction.
+  // The direction of the galactic center, past the end of the spoke toward it, with an arrow
+  // the way it lies on screen.
   ctx.font = SMALL_FONT;
-  ctx.fillStyle = "rgb(200 186 255 / 0.62)";
-  ctx.textAlign = "left";
+  ctx.fillStyle = GRID_TEXT;
   ctx.textBaseline = "middle";
-  for (let k = 1; k * step <= R + 1e-9; k++) {
-    const p = project([k * step, 0, 0]);
-    if (!p) continue;
-    const text = `${formatLy(k * scene.ringStepLy)} ly`;
-    ctx.fillText(text, p.x + 4, p.y - 7);
-    boxes.push([p.x + 2, p.y - 14, p.x + 6 + ctx.measureText(text).width, p.y]);
-  }
+  const center = project([0, 0, 0]);
   const edge = project([R * 1.12, 0, 0]);
-  if (edge) {
-    const text = "Galactic center →";
+  if (center && edge) {
+    const dx = edge.x - center.x;
+    const dy = edge.y - center.y;
+    const text =
+      Math.abs(dx) > 0.5 * Math.hypot(dx, dy)
+        ? dx > 0
+          ? "Galactic center →"
+          : "← Galactic center"
+        : dy < 0
+          ? "↑ Galactic center"
+          : "↓ Galactic center";
     const width = ctx.measureText(text).width;
     // Kept inside the canvas: on a narrow one the point can lie past its edge.
     const x = Math.min(Math.max(edge.x, width / 2 + 6), canvasWidth - width / 2 - 6);
@@ -229,12 +358,55 @@ function grid(
     ctx.fillText(text, x, edge.y);
     boxes.push([x - width / 2, edge.y - 7, x + width / 2, edge.y + 7]);
   }
+  // Ring distances along the same spoke, each where it overlaps no label already placed:
+  // looking along the spoke, they crowd together.
   ctx.textAlign = "left";
+  for (let k = 1; k * step <= R + 1e-9; k++) {
+    const p = project([k * step, 0, 0]);
+    if (!p) continue;
+    const text = `${formatLy(k * scene.ringStepLy)} ly`;
+    const box: Box = [p.x + 2, p.y - 14, p.x + 6 + ctx.measureText(text).width, p.y];
+    if (overlaps(box, boxes)) continue;
+    ctx.fillText(text, p.x + 4, p.y - 7);
+    boxes.push(box);
+  }
   return boxes;
 }
 
 function formatLy(ly: number) {
   return Number.isInteger(ly) ? String(ly) : ly.toFixed(1);
+}
+
+/** Light-years per kiloparsec, for the Galaxy's rings. */
+const LY_PER_KPC = LY_PER_PC * 1000;
+
+/** Rings in the galactic plane around its center, every 10,000 light-years, labeled. */
+function galaxyGrid(
+  ctx: CanvasRenderingContext2D,
+  project: (p: Vec3) => Projected | null,
+  scene: Scene,
+  alpha: number,
+  boxes: Box[],
+) {
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = `rgb(184 160 255 / ${0.16 * alpha})`;
+  ctx.font = SMALL_FONT;
+  ctx.fillStyle = `rgb(200 186 255 / ${0.6 * alpha})`;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  for (let k = 1; k <= 5; k++) {
+    const r = (k * 10_000) / LY_PER_KPC;
+    ring(ctx, project, (t) => modelToMap([r * Math.cos(t), r * Math.sin(t), 0], scene.sun));
+    // Labeled on the side the arms' labels leave clear (l = 270°, a quarter turn back).
+    const p = project(modelToMap([0, -r, 0], scene.sun));
+    if (!p) continue;
+    const text = `${(k * 10_000).toLocaleString("en-US")} ly`;
+    const width = ctx.measureText(text).width;
+    const box: Box = [p.x + 2, p.y - 14, p.x + 6 + width, p.y];
+    if (overlaps(box, boxes)) continue;
+    ctx.fillText(text, p.x + 4, p.y - 7);
+    boxes.push(box);
+  }
 }
 
 interface Placed {
@@ -249,6 +421,8 @@ interface LabelStyle {
   strong?: boolean;
   /** On a dark backing, for text over busy parts of the map. */
   backed?: boolean;
+  /** The text's color, for labels of the Galaxy rather than of stars. */
+  color?: string;
 }
 
 /**
@@ -263,7 +437,7 @@ function label(
   x: number,
   y: number,
   r: number,
-  { force = false, strong = false, backed = false }: LabelStyle = {},
+  { force = false, strong = false, backed = false, color }: LabelStyle = {},
 ) {
   ctx.font = strong ? "600 13px 'IBM Plex Sans', system-ui, sans-serif" : LABEL_FONT;
   const width = ctx.measureText(text).width;
@@ -297,7 +471,7 @@ function label(
     ctx.fill();
     ctx.restore();
   }
-  ctx.fillStyle = strong ? "rgb(255 255 255)" : "rgb(255 255 255 / 0.86)";
+  ctx.fillStyle = color ?? (strong ? "rgb(255 255 255)" : "rgb(255 255 255 / 0.86)");
   ctx.fillText(text, spot[0], spot[1]);
 }
 
@@ -312,13 +486,23 @@ function densityOf(count: number) {
 /** Draws one frame. The context is set to CSS pixels, the view's unit. */
 export function drawMap(ctx: CanvasRenderingContext2D, view: View, camera: Camera, scene: Scene) {
   ctx.clearRect(0, 0, view.width, view.height);
-  const project = projector(camera, view);
-  const boxes = grid(ctx, project, scene, view.width);
+  const project = projector(camera, view, pivotOf(camera, scene));
+  const show = scales(camera, scene.radiusPc);
+  const boxes: Box[] = [];
+
+  if (show.galaxy > 0) galaxyGrid(ctx, project, scene, show.galaxy, boxes);
+  if (show.grid > 0) {
+    ctx.globalAlpha = show.grid;
+    boxes.push(...grid(ctx, project, scene, view.width));
+    ctx.globalAlpha = 1;
+  }
 
   const placed: Placed[] = [];
-  for (const star of scene.stars) {
-    const p = project(star.position);
-    if (p) placed.push({ star, p, r: radiusOf(star, p) });
+  if (show.stars > 0) {
+    for (const star of scene.stars) {
+      const p = project(star.position);
+      if (p) placed.push({ star, p, r: radiusOf(star, p) });
+    }
   }
   // Farthest first, so nearer stars draw over them.
   placed.sort((a, b) => b.p.depth - a.p.depth);
@@ -332,14 +516,15 @@ export function drawMap(ctx: CanvasRenderingContext2D, view: View, camera: Camer
     const foot = project([x, y, 0]);
     if (!top || !foot) continue;
     const [r, g, b] = star.color;
-    const alpha = (star.uncertain ? 0.12 : 0.26) * density;
+    const alpha = (star.uncertain ? 0.12 : 0.26) * density * show.grid;
+    if (alpha <= 0) continue;
     ctx.strokeStyle = `rgb(${r} ${g} ${b} / ${alpha})`;
     ctx.beginPath();
     ctx.moveTo(top.x, top.y);
     ctx.lineTo(foot.x, foot.y);
     ctx.stroke();
     if (Math.abs(z) > 1e-6) {
-      ctx.fillStyle = `rgb(${r} ${g} ${b} / ${0.35 * density})`;
+      ctx.fillStyle = `rgb(${r} ${g} ${b} / ${0.35 * density * show.grid})`;
       ctx.fillRect(foot.x - 1, foot.y - 1, 2, 2);
     }
   }
@@ -348,7 +533,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, view: View, camera: Camer
   const glow = 3 * density;
   for (const { star, p, r } of placed) {
     const [cr, cg, cb] = star.color;
-    ctx.globalAlpha = (star.uncertain ? 0.5 : 1) * (0.4 + 0.6 * density);
+    ctx.globalAlpha = (star.uncertain ? 0.5 : 1) * (0.4 + 0.6 * density) * show.stars;
     if (star.hollow) {
       ctx.globalCompositeOperation = "source-over";
       ctx.strokeStyle = `rgb(${cr} ${cg} ${cb} / 0.95)`;
@@ -374,7 +559,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, view: View, camera: Camer
     if (star.host && scene.ringHosts) {
       ctx.strokeStyle = HOST;
       ctx.lineWidth = 1.3;
-      ctx.globalAlpha = 0.15 + 0.85 * density ** 2;
+      ctx.globalAlpha = (0.15 + 0.85 * density ** 2) * show.grid;
       ctx.beginPath();
       ctx.arc(p.x, p.y, r + 4, 0, Math.PI * 2);
       ctx.stroke();
@@ -382,7 +567,8 @@ export function drawMap(ctx: CanvasRenderingContext2D, view: View, camera: Camer
     }
   }
 
-  // The center: a star with corner brackets around it.
+  // The center: a star with corner brackets around it, at every distance, marking where
+  // the neighborhood is once the Galaxy fills the view.
   const c = project([0, 0, 0]);
   if (c) {
     ctx.globalCompositeOperation = "lighter";
@@ -413,7 +599,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, view: View, camera: Camer
   const from = measure && byKey.get(measure.from);
   const to = measure && byKey.get(measure.to);
   if (measure && from && to) {
-    ctx.strokeStyle = "rgb(255 255 255 / 0.8)";
+    ctx.strokeStyle = `rgb(255 255 255 / ${0.8 * show.stars})`;
     ctx.lineWidth = 1.3;
     ctx.setLineDash([5, 4]);
     ctx.beginPath();
@@ -430,34 +616,50 @@ export function drawMap(ctx: CanvasRenderingContext2D, view: View, camera: Camer
   ] as const) {
     const hit = key ? byKey.get(key) : undefined;
     if (!hit) continue;
-    ctx.strokeStyle = `rgb(255 255 255 / ${alpha})`;
+    ctx.strokeStyle = `rgb(255 255 255 / ${alpha * show.stars})`;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.arc(hit.p.x, hit.p.y, hit.r + 7, 0, Math.PI * 2);
     ctx.stroke();
   }
 
-  // Labels: the center, picked, hovered and measured stars always, each where it fits;
-  // the rest while there's room.
+  // Labels: the center always; the picked, hovered and measured stars while the stars
+  // show; the Galaxy's once it's in view; the rest of the stars while there's room.
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   ctx.shadowColor = "rgb(5 6 12 / 0.95)";
   ctx.shadowBlur = 4;
   if (c) label(ctx, boxes, scene.center.label, c.x, c.y, 11, { force: true, strong: true });
   const forced = [...new Set([scene.selected, measure?.to, scene.hovered])];
-  for (const key of forced) {
-    const hit = key ? byKey.get(key) : undefined;
-    if (hit) label(ctx, boxes, hit.star.label, hit.p.x, hit.p.y, hit.r + 2, { force: true });
+  if (show.stars >= 0.5) {
+    for (const key of forced) {
+      const hit = key ? byKey.get(key) : undefined;
+      if (hit) label(ctx, boxes, hit.star.label, hit.p.x, hit.p.y, hit.r + 2, { force: true });
+    }
+    if (measure?.label && from && to) {
+      const mx = (from.p.x + to.p.x) / 2;
+      const my = (from.p.y + to.p.y) / 2;
+      label(ctx, boxes, measure.label, mx, my, 2, { force: true, strong: true, backed: true });
+    }
   }
-  if (measure?.label && from && to) {
-    const mx = (from.p.x + to.p.x) / 2;
-    const my = (from.p.y + to.p.y) / 2;
-    label(ctx, boxes, measure.label, mx, my, 2, { force: true, strong: true, backed: true });
+  if (show.galaxy > 0) {
+    ctx.globalAlpha = show.galaxy;
+    const gc = project(galacticCenter(scene));
+    if (gc) label(ctx, boxes, "Galactic center", gc.x, gc.y, 4, { force: true });
+    for (const arm of ARM_LABELS) {
+      const p = project(modelToMap(arm.at, scene.sun));
+      if (p) label(ctx, boxes, arm.name, p.x, p.y, 0, { color: "rgb(214 204 255 / 0.85)" });
+    }
+    ctx.globalAlpha = 1;
   }
-  // Nearer stars first, so the labels that win the room are the ones in front.
-  for (let i = placed.length - 1; i >= 0; i--) {
-    const { star, p, r } = placed[i];
-    if (star.labeled && !forced.includes(star.key)) label(ctx, boxes, star.label, p.x, p.y, r);
+  if (show.grid > 0) {
+    ctx.globalAlpha = show.grid;
+    // Nearer stars first, so the labels that win the room are the ones in front.
+    for (let i = placed.length - 1; i >= 0; i--) {
+      const { star, p, r } = placed[i];
+      if (star.labeled && !forced.includes(star.key)) label(ctx, boxes, star.label, p.x, p.y, r);
+    }
+    ctx.globalAlpha = 1;
   }
   ctx.shadowBlur = 0;
 }

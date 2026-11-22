@@ -790,6 +790,37 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
   - Picking two stars measures between them with `GET /objects/{a}/distance/{b}`, which needs an
     object for each.
   - Every star is also listed in a table, the map's readable alternative.
+  - **The Milky Way behind it** (`neighborhood/galaxy/`) is drawn with WebGL2 on a canvas of its
+    own, from the map's camera (`galaxyView` in `map.ts`), so the two always agree.
+    - Near the Sun it is the real sky: Gaia's EDR3 colour map (ESA/Gaia/DPAC, CC BY-SA 3.0 IGO,
+      credited on the frame and in the legend), in galactic coordinates like the map.
+      `uv run frontend/scripts/build-sky-map.py <source png>` builds `public/sky/gaia-edr3/`
+      (3.3 MB) from ESA's 16000 × 8000 equirectangular PNG: luma in eight tiles at 8192 × 4096,
+      chroma at a quarter, so it takes about 40 MB of GPU memory.
+    - Behind the neighborhood the sky is quiet (`quiet` in `galaxyView`): read from coarse mip
+      levels, black below a high floor, and faint, so only the band's broad glow shows,
+      brightest toward the galactic center, and nothing in it passes for a star. It brightens
+      gradually from 30 times the search radius to full at 6 kpc.
+    - Farther out it is a model (`galaxy/model.ts`), marched through in the shader. The Sun is
+      8.15 kpc from the center, the R0 that Reid et al. (2019) assume for their arm fits, and
+      20.8 pc above the plane. The arms are their fits, continued fainter past their data, and
+      the bar and disk follow Bland-Hawthorn & Gerhard (2016). Most of the light is the old
+      disk, speckled like unresolved stars; the arms are brighter bands in it (about 2:1),
+      fading outward. `model.test.ts` pins the Sun between the Sagittarius–Carina and Perseus
+      arms, at the Local Arm's inner edge.
+    - The camera pulls back to 75 kpc. Past 1.5 kpc the point it turns around moves to the
+      galactic center, the grid and the stars fade, the Galaxy's labels and rings fade in, and
+      the center's bracket stays. A button flies out to the whole Galaxy and back.
+    - It renders a still frame at up to 3.7 million pixels (a full 1440p screen). While the
+      model moves it draws at most 2.5 million, and fewer on a GPU that can't hold about 40
+      fps. It draws one frame at full resolution once the view stops.
+    - Each ray takes 24 to 96 samples, depending on how much of the disk it crosses.
+    - **In its shaders, sample textures with explicit levels or gradients** (`textureLod`,
+      `textureGrad`), and take `dFdx`/`dFdy` outside branches and loops. On Windows, Chrome
+      and Edge compile WebGL to Direct3D through ANGLE, which flattens a branch holding an
+      implicit-derivative sample. The whole galaxy march then ran at every pixel even where
+      `uModel` was 0, costing 25 ms per frame at 1440p instead of 0.1.
+    - Without WebGL2 (or on a software renderer) the map stays on black.
 - **Size comparison** (`/apps/sizes?a=…&b=…`) draws two stars side by side at their true
   relative size, `a` on the left. Without a query it shows the Sun and Betelgeuse.
   - It calls `GET /objects/{q}` for each star, then its `/classifications` by id

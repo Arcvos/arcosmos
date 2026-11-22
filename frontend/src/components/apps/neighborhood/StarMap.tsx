@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { MinusIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
+import { GalaxyIcon, LocateFixedIcon, MinusIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
 import { useViewport, ViewportButton, ViewportControls } from "#/components/apps/viewport/Viewport";
 import { fitCanvas } from "#/lib/canvas";
+import type { Galaxy } from "./galaxy/renderer";
 import {
   MAX_PITCH,
+  cameraBetween,
   drawMap,
+  galaxyCamera,
+  galaxyView,
   initialCamera,
   pick,
+  showsGalaxy,
   zoomLimits,
   type Camera,
   type Scene,
@@ -19,12 +24,18 @@ const AUTO_TURN = 0.05;
 const DRAG_TURN = 0.0075;
 /** Pointer travel, in CSS pixels, below which a press is a click rather than a drag. */
 const CLICK_SLOP = 5;
+/** How long the camera takes to fly out to the whole Milky Way, or back, in milliseconds. */
+const FLIGHT_MS = 2600;
 
 /**
  * The 3D map, filling its Viewport and centered in it, the panels floating over it: drag
  * to turn it, pinch or Ctrl+scroll (or the buttons) to zoom, click a star to pick it. It
  * turns slowly on its own until touched, unless the reader prefers reduced motion. A new
  * `resetKey` (a new center or radius) starts the camera over.
+ *
+ * Behind it, on a canvas of its own, is the Milky Way (galaxy/), drawn from the same
+ * camera: the real sky around the neighborhood, and the whole Galaxy when the camera pulls
+ * back far enough, which a button does in one flight.
  */
 export function StarMap({
   scene,
@@ -41,8 +52,11 @@ export function StarMap({
 }) {
   const viewport = useViewport();
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const galaxyRef = useRef<HTMLCanvasElement>(null);
   const view = useRef<View>({ width: 0, height: 0 });
   const camera = useRef<Camera>(initialCamera(scene.radiusPc));
+  /** A flight under way: from where, to where, and when it started (performance.now()). */
+  const flight = useRef<{ from: Camera; to: Camera; start: number } | null>(null);
   const sceneRef = useRef(scene);
   const hovered = useRef<string | null>(null);
   const redraw = useRef<() => void>(() => {});
@@ -50,6 +64,9 @@ export function StarMap({
   const fullscreenRef = useRef(viewport.fullscreen);
   fullscreenRef.current = viewport.fullscreen;
   const [hint, setHint] = useState(false);
+  /** Whether the camera is out at the Galaxy, which turns the Milky Way button around. */
+  const [atGalaxy, setAtGalaxy] = useState(false);
+  const atGalaxyRef = useRef(false);
 
   sceneRef.current = scene;
   // A new pick, measurement or set of stars: draw it.
@@ -66,6 +83,7 @@ export function StarMap({
     if (lastReset.current === resetKey) return;
     lastReset.current = resetKey;
     hovered.current = null;
+    flight.current = null;
     camera.current = initialCamera(sceneRef.current.radiusPc);
     redraw.current();
   }, [resetKey]);
@@ -80,15 +98,37 @@ export function StarMap({
     let last = 0;
     let turning = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+    // The Milky Way, once its code has loaded; until then, or where WebGL2 can't draw it,
+    // the map is on black.
+    let galaxy: Galaxy | null = null;
+    let stopped = false;
+    import("./galaxy/renderer")
+      .then(({ startGalaxy }) => {
+        if (stopped || !galaxyRef.current) return;
+        galaxy = startGalaxy(galaxyRef.current, () => request());
+        request();
+      })
+      .catch((error: unknown) => console.error("Milky Way disabled:", error));
+
     const draw = () => {
-      drawMap(ctx, view.current, camera.current, {
-        ...sceneRef.current,
-        hovered: hovered.current,
-      });
+      const current = { ...sceneRef.current, hovered: hovered.current };
+      galaxy?.draw(galaxyView(camera.current, view.current, current));
+      drawMap(ctx, view.current, camera.current, current);
+      const out = showsGalaxy(camera.current);
+      if (out !== atGalaxyRef.current) {
+        atGalaxyRef.current = out;
+        setAtGalaxy(out);
+      }
     };
     const frame = (now: number) => {
       raf = 0;
-      if (turning && visible) {
+      const f = flight.current;
+      if (f && visible) {
+        const t = Math.min(1, Math.max(0, (now - f.start) / FLIGHT_MS));
+        camera.current = cameraBetween(f.from, f.to, t);
+        if (t < 1) raf = requestAnimationFrame(frame);
+        else flight.current = null;
+      } else if (turning && visible) {
         const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
         camera.current.yaw += dt * AUTO_TURN;
         last = now;
@@ -122,6 +162,8 @@ export function StarMap({
     seen.observe(canvas);
 
     return () => {
+      stopped = true;
+      galaxy?.stop();
       cancelAnimationFrame(raf);
       resize.disconnect();
       seen.disconnect();
@@ -140,13 +182,27 @@ export function StarMap({
   }
 
   function zoom(factor: number) {
+    flight.current = null;
     const { min, max } = zoomLimits(sceneRef.current.radiusPc);
     camera.current.distance = Math.min(max, Math.max(min, camera.current.distance * factor));
     stopTurning.current();
     redraw.current();
   }
 
+  /** Flies the camera to `to`, or jumps there for a reader who prefers reduced motion. */
+  function flyTo(to: Camera) {
+    stopTurning.current();
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      flight.current = null;
+      camera.current = to;
+    } else {
+      flight.current = { from: { ...camera.current }, to, start: performance.now() };
+    }
+    redraw.current();
+  }
+
   function turn(dx: number, dy: number) {
+    flight.current = null;
     const c = camera.current;
     c.yaw -= dx * DRAG_TURN;
     c.pitch = Math.min(MAX_PITCH, Math.max(-MAX_PITCH, c.pitch + dy * DRAG_TURN));
@@ -157,6 +213,7 @@ export function StarMap({
     event.currentTarget.setPointerCapture(event.pointerId);
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     stopTurning.current();
+    flight.current = null;
     if (pointers.current.size === 1) gesture.current.travel = 0;
     if (pointers.current.size === 2) {
       const [a, b] = [...pointers.current.values()];
@@ -172,7 +229,7 @@ export function StarMap({
       // Hovering with a mouse: ring the star under it.
       if (event.pointerType !== "mouse") return;
       const { x, y } = local(event);
-      const key = pick(camera.current, view.current, sceneRef.current.stars, x, y);
+      const key = pick(camera.current, view.current, sceneRef.current, x, y);
       if (key !== hovered.current) {
         hovered.current = key;
         event.currentTarget.style.cursor = key ? "pointer" : "grab";
@@ -203,7 +260,7 @@ export function StarMap({
     pointers.current.delete(event.pointerId);
     if (was === 1 && gesture.current.travel <= CLICK_SLOP) {
       const { x, y } = local(event);
-      onPick(pick(camera.current, view.current, sceneRef.current.stars, x, y));
+      onPick(pick(camera.current, view.current, sceneRef.current, x, y));
     }
   }
 
@@ -277,13 +334,16 @@ export function StarMap({
   }
 
   function reset() {
-    camera.current = initialCamera(sceneRef.current.radiusPc);
-    stopTurning.current();
-    redraw.current();
+    flyTo(initialCamera(sceneRef.current.radiusPc));
   }
 
   return (
     <>
+      <canvas
+        ref={galaxyRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 block size-full"
+      />
       <canvas
         ref={canvasRef}
         role="img"
@@ -304,6 +364,17 @@ export function StarMap({
         <ViewportButton aria-label="Zoom out" onClick={() => zoom(1.3)}>
           <MinusIcon />
         </ViewportButton>
+        <ViewportButton
+          aria-label={atGalaxy ? "Back to the neighborhood" : "Zoom out to the Milky Way"}
+          title={atGalaxy ? "Back to the neighborhood" : "Zoom out to the Milky Way"}
+          onClick={() =>
+            flyTo(
+              atGalaxy ? initialCamera(sceneRef.current.radiusPc) : galaxyCamera(camera.current),
+            )
+          }
+        >
+          {atGalaxy ? <LocateFixedIcon /> : <GalaxyIcon />}
+        </ViewportButton>
         <ViewportButton aria-label="Reset the view" onClick={reset}>
           <RotateCcwIcon />
         </ViewportButton>
@@ -311,6 +382,8 @@ export function StarMap({
       <p className="pointer-events-none absolute right-4 bottom-3 hidden text-right text-[11px] text-muted-foreground/80 sm:block">
         Drag to turn · {viewport.fullscreen ? "Scroll" : "Ctrl + scroll"} to zoom · Click a star ·
         Arrow keys work too
+        <br />
+        Sky: ESA/Gaia/DPAC, CC BY-SA 3.0 IGO · The Galaxy from outside is a model
       </p>
       {hint && (
         <p className="pointer-events-none absolute inset-x-0 top-1/2 mx-auto w-fit -translate-y-1/2 rounded-md bg-background/80 px-3 py-1.5 text-sm text-foreground/90 backdrop-blur-sm">
