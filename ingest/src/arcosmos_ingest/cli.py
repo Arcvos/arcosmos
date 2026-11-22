@@ -141,13 +141,21 @@ def main(argv: list[str] | None = None) -> int:
     plan.add_argument("account", help="the account's id, or the email address its owner "
                                       "signed in with")
     plan.add_argument("plan", nargs="?", help="the plan to move it to, e.g. starter or pilot")
-    gaia = commands.add_parser("gaia-tiles", help="prototype: write a few Gaia DR3 subset "
-                                                  "tiles to R2 for the Worker read test")
+    gaia = commands.add_parser(
+        "gaia-tiles", help="build the Gaia DR3 subset on R2: every source, 33 columns, as "
+                           "HATS Parquet tiles (about 300 GB downloaded, 205 GB written)")
+    gaia.add_argument("--build", required=True,
+                      help="build name, under catalogs/gaia/dr3/, e.g. v3. Run the same "
+                           "build again to resume it; a published build is never changed")
+    gaia.add_argument("--reuse", metavar="BUILD",
+                      help="copy this earlier build's tiles inside R2 instead of converting "
+                           "them again, where they were made from the same source file with "
+                           "the same layout and pass the current checks")
     gaia.add_argument("--tile", action="append", metavar="ORDER:NPIX",
-                      help="source partition to convert (default: four test tiles)")
-    gaia.add_argument("--variant", action="append", metavar="ROWS:CODEC",
-                      help="rows per row group and codec (zstd or snappy); repeatable "
-                           "(default: 25000:snappy)")
+                      help="convert only this source partition (repeatable), and publish the "
+                           "build as partial, for testing")
+    gaia.add_argument("--workers", type=int, default=8,
+                      help="tiles converted at once (default: 8)")
     sim = commands.add_parser(
         "simbad", help="harvest SIMBAD into PostgreSQL: everything the first time, then only "
                        "what changed since the active release")
@@ -202,11 +210,10 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "plan":
             _plan(cfg.database_url, args.account, args.plan)
         elif args.command == "gaia-tiles":
-            tiles = ([gaia_tiles.Tile(*map(int, t.split(":"))) for t in args.tile] if args.tile
-                     else [gaia_tiles.Tile(*t) for t in gaia_tiles.DEFAULT_TILES.values()])
-            variants = [gaia_tiles.Variant.parse(v)
-                        for v in args.variant or gaia_tiles.DEFAULT_VARIANTS]
-            summary = gaia_tiles.build(cfg, tiles=tiles, variants=variants)
+            tiles = ([gaia_tiles.Tile(*map(int, t.split(":"))) for t in args.tile]
+                     if args.tile else None)
+            summary = gaia_tiles.build(cfg, name=args.build, tiles=tiles, workers=args.workers,
+                                       reuse=args.reuse)
             print(json.dumps(summary, indent=2))
         elif args.command == "simbad":
             job = simbad.Simbad(full=args.full, host=args.host,

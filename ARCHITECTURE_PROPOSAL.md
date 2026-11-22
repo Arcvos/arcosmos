@@ -10,9 +10,9 @@
 The sections below have been updated to reflect these decisions.
 
 1. **Frontend runtime:** TanStack Start on Cloudflare Workers, chosen for SSR and SEO. Hono remains the real API layer. TanStack Start server functions are thin relays that call Hono via RPC.
-2. **Tiered data hosting:** Storing terabytes at the start is not financially sensible, so data is held in three tiers. Hosted in full in PostgreSQL: the NASA Exoplanet Archive, a nearby-stars table, the alias index, SIMBAD's objects, identifiers, types and hierarchy, and popular small VizieR catalogs. Hosted as a subset on R2: every Gaia row with about 15 columns, as HATS Parquet. Fetched on demand, throttled and cached: other Gaia columns, SIMBAD measurements and bibliography, names newer than the last SIMBAD sync, and long-tail VizieR catalogs.
+2. **Tiered data hosting:** Storing terabytes at the start is not financially sensible, so data is held in three tiers. Hosted in full in PostgreSQL: the NASA Exoplanet Archive, a nearby-stars table, the alias index, SIMBAD's objects, identifiers, types and hierarchy, and popular small VizieR catalogs. Hosted as a subset on R2: every Gaia DR3 row with 33 columns, as HATS Parquet. Fetched on demand, throttled and cached: other Gaia columns, SIMBAD measurements and bibliography, names newer than the last SIMBAD sync, and long-tail VizieR catalogs.
 3. **No Go at the start:** The application is TanStack Start and Hono only. Go is introduced only when CPU intensity becomes a real bottleneck or Go would bring a drastic benefit.
-4. **Gaia DR4 timing:** Gaia DR4 is due on 2 December 2026, its source list is independent of DR3, and the Gaia consortium plans Parquet bulk downloads in a HATS variant. The ingestion pipeline is prototyped on a few DR3 tiles, and the full-sky load waits until the DR4 format has been reviewed.
+4. **Gaia releases:** The DR3 subset is hosted in full now, built from the public HATS copy of DR3 on AWS Open Data. SIMBAD took about 2 months to cross-identify Gaia DR2 and over a year for EDR3, so DR3 identifiers stay the ones in use for a while after DR4. Gaia DR4 is due on 2 December 2026 and its source list is independent of DR3. It goes into its own namespace once a bulk format is published (the release documentation lists only TAP and DataLink so far), and its `dr3_neighbourhood` table links its sources to DR3's, and so to SIMBAD, from release day.
 5. **SIMBAD is harvested, not queried per request:** SIMBAD has no bulk download, and per-request TAP queries would run into its rate limits (about 5 to 10 queries a second, with temporary bans) once traffic grows. Its core is small (about 22 million objects and 70 million identifiers, roughly 20 to 25 GB in PostgreSQL) and published under the ODbL, so it is harvested once in full and then kept current with deltas (Section 10, "SIMBAD sync"). Upstream load then follows SIMBAD's rate of change, not our traffic. In November 2026 a cybersecurity incident at CDS took SIMBAD's main site offline while the Harvard and IDIA mirrors kept serving (with data up to 14 October), which shows why we host SIMBAD ourselves.
 
 ---
@@ -450,9 +450,9 @@ R2 is not a replacement for a query engine.
 
 ### Gaia subset
 
-The Gaia subset keeps every row and 27 columns, with the types Gaia publishes: `source_id`; position, parallax and proper motion, each with its error; the 10 correlation coefficients between those five parameters, without which positions can't be propagated to other epochs correctly; G, BP and RP magnitudes; RUWE; `astrometric_params_solved` (whether a parallax was measured at all); and `_healpix_29`, the position index rows are sorted by.
+The Gaia subset keeps every row and 33 columns, with the types Gaia publishes: `source_id`; position, parallax and proper motion, each with its error; the 10 correlation coefficients between those five parameters, without which positions can't be propagated to other epochs correctly; G, BP and RP magnitudes, each with its flux over error (Gaia publishes no magnitude errors, and the random error is 1.0857 divided by it); the radial velocity and its error, with `grvs_mag`, on which the DR3 correction for faint stars depends; RUWE; `astrometric_params_solved` (whether a parallax was measured at all); and `_healpix_29`, the position index rows are sorted by.
 
-The file layout was settled by a prototype in November 2026: four DR3 tiles of contrasting density (sparse, Galactic plane, Galactic centre), read from a Worker against R2. Each tile has 25,000 rows per row group, with BYTE_STREAM_SPLIT encoding for floating-point columns, DELTA_BINARY_PACKED for `source_id` and `_healpix_29`, and Snappy compression. That is about 101 bytes per source: about 183 GB for DR3 and an estimated 200 GB for DR4, of which the correlations are about 50 GB. Parquet's default encodings were about 40% larger.
+The file layout was settled by a prototype in November 2026: four DR3 tiles of contrasting density (sparse, Galactic plane, Galactic centre), read from a Worker against R2. Each tile has 25,000 rows per row group, with BYTE_STREAM_SPLIT encoding for floating-point columns, DELTA_BINARY_PACKED for `source_id` and `_healpix_29`, and Snappy compression. With the prototype's 27 columns that was about 101 bytes per source. The 6 columns added since (the three flux-over-errors, the radial velocity, its error and `grvs_mag`) bring it to about 114 bytes on random samples of tiles: about 205 GB for DR3 and an estimated 230 GB for DR4's 2.0 billion sources, of which the correlations are about 50 GB. The radial velocity columns cost almost nothing, since only 34 million sources have one. Parquet's default encodings were about 40% larger.
 
 What the prototype measured:
 
@@ -753,7 +753,7 @@ What gets ingested depends on the data tier:
 - **Hosted as a subset:** Gaia is processed one source file at a time, reduced to the chosen columns, and written to R2 as HATS Parquet. The source file is then discarded, so terabytes are never stored.
 - **Fetched on demand:** Other Gaia columns, SIMBAD measurements and bibliography, and long-tail VizieR catalogs are not bulk-ingested.
 
-Prototype the Gaia pipeline on a few DR3 tiles. Hold the full-sky load until the Gaia DR4 bulk format, due with the 2 December 2026 release, has been reviewed. Keep each release in its own namespace, because the DR4 source list is independent of DR3.
+`pnpm ingest gaia-tiles` builds the Gaia DR3 subset from the public HATS copy of DR3 on AWS Open Data. Only the subset's column chunks are downloaded, about 300 GB of the 765 GB source. Each tile is converted, read back and compared, uploaded, then discarded, and a build is published only once every tile is in place and it holds DR3's 1,811,709,771 sources. The HATS copy holds one of ESA's files three times (511,038 sources), so each tile keeps one row per `source_id` after checking the copies are identical. Its doubles were rounded in their last digits when it was imported, far below their uncertainties, and are kept as it holds them. DR4 follows once its bulk format is published. Keep each release in its own namespace, because the DR4 source list is independent of DR3.
 
 ## SIMBAD sync
 
@@ -1184,7 +1184,7 @@ Implement:
 - R2 object storage.
 - Basic object and identifier schema.
 - NASA Exoplanet Archive ingestion.
-- Gaia ingestion prototype on a few DR3 tiles.
+- Gaia DR3 subset on R2.
 - Cloudflare Cache API for public responses.
 - Basic identifier resolution.
 - Standardized API response format.
@@ -1195,7 +1195,7 @@ Goal: Search for an astronomical object and return consolidated information from
 
 Implement:
 
-- Full-sky Gaia subset, once the DR4 bulk format has been reviewed.
+- Gaia DR4 subset, once its bulk format is published.
 - Nearby-stars table.
 - Popular small VizieR catalogs.
 - Catalog release management.

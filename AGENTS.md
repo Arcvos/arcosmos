@@ -87,9 +87,17 @@ clean public API.
   financially sensible.
 - **No Go to start.** Everything is TanStack Start and Hono. Introduce Go only once CPU intensity is a
   real bottleneck or Go would be a drastic benefit.
-- **The full-sky Gaia load waits for DR4.** Gaia DR4 is due December 2, 2026, its source list is
-  independent of DR3, and bulk Parquet in a HATS variant is planned. Prototype on a few DR3 tiles now,
-  review the DR4 format before the full load, and give every release its own namespace.
+- **Gaia DR3 is hosted in full now, and DR4 follows.** SIMBAD took about 2 months to link Gaia DR2
+  identifiers and over a year to link EDR3's, so DR3 IDs stay the ones in use for a while after
+  DR4. `pnpm ingest gaia-tiles` builds the DR3 subset on R2 from the public HATS copy (about
+  205 GB). The current build is `catalogs/gaia/dr3/v2`.
+  - The HATS copy holds 511,038 sources three times, so a build keeps one row per `source_id`
+    and holds DR3's 1,811,709,771 sources. Its doubles were rounded in their last digits on
+    import, and are kept as it holds them (`ingest/README.md`, Gaia DR3 subset).
+  - DR4 (December 2, 2026) has a source list independent of DR3's. It gets its own namespace once
+    a bulk format is published.
+  - DR4's `dr3_neighbourhood` table links its sources to DR3's, and so to SIMBAD, from day one.
+  - Never join on a bare `source_id` across releases: the same number can name different sources.
 - **SIMBAD is harvested, not queried per request.** It has no bulk download, and request-time TAP
   queries would hit its rate limits at scale. `pnpm ingest simbad` harvests its TAP service once in
   full, then only what changed (about 5% of objects a month), into PostgreSQL. SIMBAD is ODbL 1.0, so
@@ -98,7 +106,7 @@ clean public API.
 | Tier               | Data                                                                       | Where                          |
 | ------------------ | -------------------------------------------------------------------------- | ------------------------------ |
 | Hosted in full     | NASA Exoplanet Archive, nearby stars, alias index, SIMBAD (objects, identifiers, types, hierarchy), popular small VizieR catalogs | PostgreSQL |
-| Hosted as a subset | Every Gaia row, 27 columns including errors and correlations               | R2, HATS Parquet               |
+| Hosted as a subset | Every Gaia DR3 row, 33 columns including errors and correlations           | R2, HATS Parquet               |
 | Fetched on demand  | Other Gaia columns, SIMBAD measurements and bibliography, names newer than the last SIMBAD sync, long-tail VizieR catalogs | Upstream, throttled and cached |
 
 ```text
@@ -175,8 +183,8 @@ handles one source file at a time and discards it, so terabytes are never stored
 ### Proposed roadmap
 
 1. **Core:** TanStack Start app, Hono API, PostgreSQL, R2, object and identifier schema, Exoplanet
-   Archive ingestion, Gaia prototype on a few DR3 tiles, basic resolution, standard response format.
-2. **Catalog expansion:** full-sky Gaia subset once DR4's format is reviewed, nearby-stars table,
+   Archive ingestion, Gaia DR3 subset, basic resolution, standard response format.
+2. **Catalog expansion:** Gaia DR4 subset once its bulk format is published, nearby-stars table,
    popular VizieR catalogs, release management, provenance, coordinate lookup, cone search.
 3. **Processing:** dedicated ingestion jobs, cross-matching, async queries, analytical engine if
    justified. Add Go here only if CPU has become a real bottleneck.

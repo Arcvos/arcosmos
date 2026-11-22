@@ -19,6 +19,7 @@ pnpm ingest nearby-stars   # 3D table built from the active CNS5 + GCNS -> nearb
 pnpm ingest simbad         # SIMBAD: full the first time, then what changed -> simbad.*
 pnpm ingest jmdc           # JMDC, measured star diameters (VizieR II/345) -> jmdc.diameters
 pnpm ingest identity       # canonical objects and identifiers from the above
+pnpm ingest gaia-tiles --build v3   # Gaia DR3 subset (see below)    -> R2 catalogs/gaia/dr3/v3
 pnpm ingest resolve "Proxima Centauri b"
 pnpm ingest status         # releases and recent runs
 pnpm ingest client-key arcosmos-web   # API key of a first-party client (see below)
@@ -173,6 +174,51 @@ successors). SIMBAD's column names, units and descriptions are kept as published
 
 SIMBAD is published under the ODbL 1.0. Credit it as `catalogs.citation` says, and note
 that a database derived from it that we make public must be offered under the ODbL too.
+
+## Gaia DR3 subset
+
+`pnpm ingest gaia-tiles --build <name>` writes every Gaia DR3 source, in the 33 columns
+listed in [gaia_tiles.py](src/arcosmos_ingest/gaia_tiles.py), to R2 as HATS Parquet tiles
+under `catalogs/gaia/dr3/<name>/`. The Worker reads them from there. It needs the R2
+settings, since nothing else reads the tiles. The current build is `v2`.
+
+```sh
+pnpm ingest gaia-tiles --build v3               # a new build: all 2,016 tiles
+pnpm ingest gaia-tiles --build v3 --reuse v2    # the same, copying v2's tiles where it can
+pnpm ingest gaia-tiles --build test-1 --tile 2:109 --tile 5:7207
+                                                # only these tiles, published as partial
+```
+
+- **The source** is the public HATS copy of DR3 on AWS Open Data, which is free to read.
+  Only the subset's column chunks are downloaded, about 300 GB of its 765 GB.
+- **The source has two faults,** found by checking build v1 against ESA's archive and bulk
+  files:
+  - It holds every row of ESA's `GaiaSource_029489-029738.csv.gz` three times, 511,038
+    sources in all. Each tile keeps one row per `source_id`, after checking the copies are
+    identical, so a build holds DR3's 1,811,709,771 sources. metadata.json records the rows
+    dropped.
+  - Its doubles (ra, dec, parallax, pmra, pmdec) were rounded when it was imported. About
+    one value in five differs from ESA's in the last digits, at most about 0.002% of its own
+    error. They are kept as the copy holds them. Every other column matches ESA exactly.
+- **Output** is about 205 GB.
+- **Speed:** on a 950 Mbps line a build converts about 28 tiles a minute, roughly 75
+  minutes in all. Adding `--workers` beyond the default 8 didn't make it faster.
+- **Disk:** tiles pass through `data/gaia/` a few at a time and are deleted once
+  uploaded, so a build needs little disk.
+- **Resuming:** run the same command again. Each uploaded tile records its source file's
+  ETag and the layout's fingerprint, and tiles that match are skipped. A tile that fails
+  is logged, and the build isn't published until a rerun completes it.
+- **Reusing a build:** `--reuse` copies an earlier build's tile inside R2 instead of
+  converting it, if both were made from the same source file with the same layout. The
+  tile's `source_id` and `_healpix_29` columns are read first, and it must pass the checks
+  a converted tile passes, one row per source included.
+  - v2 was made this way. It copied 2,010 of v1's tiles and converted the 6 that held
+    duplicates.
+  - A change to the columns or the layout changes every tile, so reuse saves nothing then.
+- **Publishing:** `partition_info.csv` and `metadata.json` are written last, once the build
+  holds DR3's 1,811,709,771 sources from the source's 1,812,731,847 rows. The Worker
+  refuses a build without them, and the job refuses to write to a build that has them, so
+  a published build never changes.
 
 ## How a load works
 

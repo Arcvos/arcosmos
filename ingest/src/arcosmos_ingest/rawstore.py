@@ -85,6 +85,9 @@ class R2RawStore:
                 request_checksum_calculation="when_required",
                 response_checksum_validation="when_required",
                 retries={"max_attempts": 5, "mode": "standard"},
+                # Room for several multipart uploads at once, and for the Gaia build's fetch
+                # pool (up to 64 threads) reading an earlier build's tiles beside its workers.
+                max_pool_connections=128,
             ),
         )
 
@@ -95,7 +98,8 @@ class R2RawStore:
         except (ClientError, BotoCoreError) as exc:
             raise RawStoreError(f"Can't reach R2 bucket {self.bucket!r}: {exc}") from exc
 
-    def _head(self, key: str) -> dict | None:
+    def head(self, key: str) -> dict | None:
+        """The object's HEAD response (size, ETag, user metadata), or None if it's absent."""
         try:
             return self.client.head_object(Bucket=self.bucket, Key=key)
         except ClientError as exc:
@@ -103,9 +107,12 @@ class R2RawStore:
                 return None
             raise
 
-    def put(self, key: str, source: Path, sha256: str, *, compress: bool) -> StoredFile:
+    def put(self, key: str, source: Path, sha256: str, *, compress: bool,
+            metadata: dict[str, str] | None = None) -> StoredFile:
+        """Upload unless the object already holds these bytes. `metadata` is stored with
+        the object as user metadata, alongside its sha256."""
         uri = f"r2://{self.bucket}/{key}"
-        head = self._head(key)
+        head = self.head(key)
         if head and head.get("Metadata", {}).get("sha256") == sha256:
             log.info("raw copy already in %s", uri)
             return StoredFile(uri=uri, stored_bytes=head["ContentLength"])
@@ -125,7 +132,7 @@ class R2RawStore:
                 key,
                 ExtraArgs={
                     "ContentType": "application/gzip" if gzipped else "application/octet-stream",
-                    "Metadata": {"sha256": sha256},
+                    "Metadata": (metadata or {}) | {"sha256": sha256},
                 },
             )
         finally:
