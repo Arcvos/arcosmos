@@ -146,6 +146,11 @@ export function starKey(star: NearbyStar) {
   return `${star.source.catalog}:${star.source.record ?? star.designations.cns5 ?? ""}`;
 }
 
+/** The key of the star a center stands for: starKey of that star's own row. */
+export function centerKey(center: NearbyCenter) {
+  return `${center.source.catalog}:${center.source.record ?? ""}`;
+}
+
 /**
  * Whether 1000 / parallax is biased for this star: its parallax error is over 20% of the
  * parallax, as the API's reference warns.

@@ -5,7 +5,14 @@ import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
 import { CatalogCard, PanelHeading, ResolutionNote } from "#/components/apps/parts";
 import type { Example } from "#/components/apps/SearchForm";
 import { Card } from "#/components/ui/card";
-import { MAX_PAGES, measureDistance, nearbyPage, PAGE_SIZE } from "#/server/neighborhood";
+import {
+  LOCATE_QUERY,
+  locateStar,
+  MAX_PAGES,
+  measureDistance,
+  nearbyPage,
+  PAGE_SIZE,
+} from "#/server/neighborhood";
 import { AppPage, PageBody, Viewport } from "#/components/apps/viewport/Viewport";
 import type { Fact } from "#/components/apps/viewport/overlay";
 import {
@@ -16,6 +23,7 @@ import {
 import { TypeBadge } from "#/components/apps/parts";
 import { Filters } from "./Filters";
 import type { Scene } from "./map";
+import { starDistance } from "./camera";
 import { StarMap } from "./StarMap";
 import {
   CenterDetails,
@@ -27,6 +35,7 @@ import {
 import { StarTable } from "./StarTable";
 import { useExploration, type ExploreStatus } from "./useExploration";
 import {
+  centerKey,
   centerPosition,
   ringStep,
   starKey,
@@ -247,6 +256,14 @@ export function NeighborhoodView({
   const measureRun = useRef(0);
   const mapRef = useRef<HTMLDivElement>(null);
 
+  // A star searched in the box: the map flies to it (goTo) and picks it, at once if it's
+  // drawn, else once the stars loaded around it on arrival hold it (seeking).
+  const [goTo, setGoTo] = useState<{ position: Vec3; n: number } | null>(null);
+  const [seeking, setSeeking] = useState<string | null>(null);
+  const [finding, setFinding] = useState(false);
+  const [found, setFound] = useState<{ call: ApiCall; notice: Notice | null } | null>(null);
+  const findRun = useRef(0);
+
   // A new search keeps the map (and full screen) but starts the picks and pages over.
   const [shown, setShown] = useState(result);
   if (shown !== result) {
@@ -259,9 +276,14 @@ export function NeighborhoodView({
     setMore([]);
     setLoading(Boolean(first.metadata.page.next_cursor));
     setUnreachable(null);
+    setGoTo(null);
+    setSeeking(null);
+    setFinding(false);
+    setFound(null);
   }
   useEffect(() => {
     measureRun.current++;
+    findRun.current++;
   }, [result]);
 
   // The rest of the sphere, a page at a time, up to MAX_PAGES in all. A new search stops it.
@@ -290,6 +312,14 @@ export function NeighborhoodView({
       cancelled = true;
     };
   }, [first, query]);
+
+  // The searched star has loaded: pick it.
+  if (seeking && byKey.has(seeking)) {
+    setSeeking(null);
+    setSelected(seeking);
+    setMeasuring(false);
+    setMeasurement(null);
+  }
 
   const picked = selected ? (byKey.get(selected) ?? null) : null;
 
@@ -331,6 +361,8 @@ export function NeighborhoodView({
   }
 
   function pick(key: string | null, from: "map" | "table") {
+    setSeeking(null);
+    setFound((f) => f && { ...f, notice: null });
     if (measuring && picked && key && key !== selected) {
       const to = byKey.get(key);
       if (to) void measure(picked, to);
@@ -341,6 +373,68 @@ export function NeighborhoodView({
     setMeasuring(false);
     setMeasurement(null);
     if (from === "table") mapRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }
+
+  /**
+   * Flies to a star searched in the box and picks it, as a double-click does. The map keeps
+   * its center, sphere and table: the stars around the searched one load on arrival
+   * (useExploration.ts), as wherever the camera settles.
+   */
+  async function find(query: string) {
+    const run = ++findRun.current;
+    setFinding(true);
+    try {
+      const { body } = await locateStar({ data: { q: query } });
+      if (run !== findRun.current) return;
+      const params = new URLSearchParams(LOCATE_QUERY).toString().replaceAll("+", "%20");
+      const call: ApiCall = {
+        label: `Find ${query}`,
+        path: `/objects/${pathSegment(query)}/nearby?${params}`,
+        body,
+      };
+      if ("error" in body) {
+        setFound({ call, notice: { tone: "error", text: body.error.message } });
+        return;
+      }
+      const { center: star, target: asked } = body.metadata;
+      const here = centerPosition(center);
+      const there = centerPosition(star);
+      const position: Vec3 = [there[0] - here[0], there[1] - here[1], there[2] - here[2]];
+      setGoTo((g) => ({ position, n: (g?.n ?? 0) + 1 }));
+      // Load the stars there while the camera flies, so they're drawn when it arrives. Its
+      // settling there then finds them loaded.
+      exploration.explore(position, starDistance(echo.radius.pc));
+      measureRun.current++;
+      setMeasuring(false);
+      setMeasurement(null);
+      // The map's own center is drawn apart from its stars, and its details show unpicked.
+      const key = star.object.id === center.object.id ? null : centerKey(star);
+      setSelected(key && byKey.has(key) ? key : null);
+      setSeeking(key && !byKey.has(key) ? key : null);
+      setFound({
+        call,
+        notice:
+          star.via === "host_star"
+            ? {
+                tone: "info",
+                text: `${asked.canonical_name} is a planet, so the map flies to the star it orbits, ${star.object.canonical_name}.`,
+              }
+            : null,
+      });
+    } catch (error) {
+      console.error(error);
+      if (run === findRun.current) {
+        setFound(
+          (f) =>
+            f && {
+              ...f,
+              notice: { tone: "error", text: "The app couldn't reach the Arcosmos API." },
+            },
+        );
+      }
+    } finally {
+      if (run === findRun.current) setFinding(false);
+    }
   }
 
   function toggleMeasuring(on: boolean) {
@@ -403,6 +497,7 @@ export function NeighborhoodView({
       body: m.body,
     })),
     ...(distanceCall ? [distanceCall] : []),
+    ...(found ? [found.call] : []),
     ...exploration.calls,
   ];
 
@@ -411,6 +506,7 @@ export function NeighborhoodView({
   const planetCount = stars.reduce((sum, s) => sum + s.planet_count, 0);
   const nearest = stars[0];
   const notices = [
+    ...(found?.notice ? [found.notice] : []),
     ...noticesFor(first, stars.length, loading, failed, radius, Boolean(search.planets)),
     ...explorationNotices(exploration.status, mapped.length - stars.length),
   ];
@@ -461,10 +557,11 @@ export function NeighborhoodView({
             to="/apps/neighborhood"
             q={q}
             keep={{ radius: search.radius, planets: search.planets }}
-            pending={pending}
+            onSearch={(query) => void find(query)}
+            pending={pending || finding}
             placeholder="A nearby star or planet"
-            searchLabel="Star or planet to center the map on"
-            submitLabel="Map it"
+            searchLabel="Star or planet to fly to"
+            submitLabel="Fly to it"
             header={header}
             notices={notices}
             examples={examples}
@@ -497,6 +594,7 @@ export function NeighborhoodView({
           label={mapLabel}
           onPick={(key) => pick(key, "map")}
           onSettle={exploration.explore}
+          goTo={goTo}
         />
       </Viewport>
 

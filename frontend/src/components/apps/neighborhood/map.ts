@@ -17,7 +17,7 @@ import { frameOf, initialCamera, remoteness, type Camera, type View } from "./ca
 import { ARM_LABELS, modelToMap, mapToModel } from "./galaxy/model";
 import type { GalaxyView } from "./galaxy/renderer";
 import type { StarView } from "./starlayer/renderer";
-import { RING } from "./starlayer/rings";
+import { HOLLOW_WIDTH, markRadius, RING } from "./starlayer/rings";
 import { LY_PER_PC, type MapStar, type Rgb, type Vec3 } from "./stars";
 
 export interface Scene {
@@ -386,7 +386,9 @@ function galaxyGrid(
 interface Placed {
   star: MapStar;
   p: Projected;
+  /** Its radius on screen (radiusOf), and the radius its marks hug (rings.ts, markRadius). */
   r: number;
+  m: number;
 }
 
 interface LabelStyle {
@@ -503,6 +505,7 @@ export function drawMap(
   // The stars placed on screen here: every one when this canvas draws them; with the stars
   // on the GPU, only those it labels or rings, so a frame never visits every star.
   const placed: Placed[] = [];
+  const { body } = starLook(densityOf(scene.stars.length));
   if (show.stars > 0) {
     let stars: readonly MapStar[] = scene.stars;
     if (gpuStars) {
@@ -513,7 +516,9 @@ export function drawMap(
     }
     for (const star of stars) {
       const p = project(star.position);
-      if (p) placed.push({ star, p, r: radiusOf(star, p) });
+      if (!p) continue;
+      const r = radiusOf(star, p);
+      placed.push({ star, p, r, m: markRadius(r, body) });
     }
   }
   // Farthest first, so nearer stars draw over them.
@@ -584,15 +589,15 @@ function drawStars(
 
   // The stars: a glow for those with Gaia G, an open circle for those without.
   const glow = glowReach(density);
-  for (const { star, p, r } of placed) {
+  for (const { star, p, r, m } of placed) {
     const [cr, cg, cb] = star.color;
     ctx.globalAlpha = (star.uncertain ? 0.5 : 1) * (0.4 + 0.6 * density) * show.stars;
     if (star.hollow) {
       ctx.globalCompositeOperation = "source-over";
       ctx.strokeStyle = `rgb(${cr} ${cg} ${cb} / 0.95)`;
-      ctx.lineWidth = 1.7;
+      ctx.lineWidth = HOLLOW_WIDTH;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, m, 0, Math.PI * 2);
       ctx.stroke();
     } else {
       ctx.globalCompositeOperation = "lighter";
@@ -604,7 +609,7 @@ function drawStars(
       ctx.lineWidth = 1;
       ctx.setLineDash([2, 2]);
       ctx.beginPath();
-      ctx.arc(p.x, p.y, r + RING.uncertain, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, m + RING.uncertain, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
     }
@@ -614,7 +619,7 @@ function drawStars(
       ctx.lineWidth = 1.3;
       ctx.globalAlpha = (0.15 + 0.85 * density ** 2) * show.grid;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, r + RING.host, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, m + RING.host, 0, Math.PI * 2);
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
@@ -661,7 +666,7 @@ function drawAnnotations(
     ctx.strokeStyle = `rgb(255 255 255 / ${alpha * show.stars})`;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.arc(hit.p.x, hit.p.y, hit.r + RING.picked, 0, Math.PI * 2);
+    ctx.arc(hit.p.x, hit.p.y, hit.m + RING.picked, 0, Math.PI * 2);
     ctx.stroke();
   }
 
@@ -676,7 +681,7 @@ function drawAnnotations(
   if (show.stars >= 0.5) {
     for (const key of forced) {
       const hit = key ? byKey.get(key) : undefined;
-      if (hit) label(ctx, boxes, hit.star.label, hit.p.x, hit.p.y, hit.r + 2, { force: true });
+      if (hit) label(ctx, boxes, hit.star.label, hit.p.x, hit.p.y, hit.m + 2, { force: true });
     }
     if (measure?.label && from && to) {
       const mx = (from.p.x + to.p.x) / 2;
@@ -698,8 +703,8 @@ function drawAnnotations(
     ctx.globalAlpha = show.grid;
     // Nearer stars first, so the labels that win the room are the ones in front.
     for (let i = placed.length - 1; i >= 0; i--) {
-      const { star, p, r } = placed[i];
-      if (star.labeled && !forced.includes(star.key)) label(ctx, boxes, star.label, p.x, p.y, r);
+      const { star, p, m } = placed[i];
+      if (star.labeled && !forced.includes(star.key)) label(ctx, boxes, star.label, p.x, p.y, m);
     }
     ctx.globalAlpha = 1;
   }

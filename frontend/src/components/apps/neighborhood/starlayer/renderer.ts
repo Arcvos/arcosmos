@@ -220,6 +220,7 @@ export function startStarLayer(canvas: HTMLCanvasElement, onLost: () => void): S
       const { marks } = programs;
       camera(marks, view);
       gl.uniform1f(marks.uniform("uAlpha"), alpha);
+      gl.uniform1f(marks.uniform("uBody"), view.body);
       const host = view.ringHosts ? (0.15 + 0.85 * d * d) * view.grid : 0;
       gl.uniform1f(marks.uniform("uHostAlpha"), host);
       quads();

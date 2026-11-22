@@ -82,6 +82,7 @@ export function StarMap({
   resetKey,
   onPick,
   onSettle,
+  goTo,
   label,
 }: {
   scene: Scene;
@@ -93,6 +94,11 @@ export function StarMap({
    * stars in view: where the map can load the stars around (useExploration.ts).
    */
   onSettle?: (focus: Vec3, distance: number) => void;
+  /**
+   * A place to fly to and orbit, as a double-clicked star: a searched star's. Each new value
+   * flies there once; `n` tells a second search for the same place from the first.
+   */
+  goTo?: { position: Vec3; n: number } | null;
   /** What the map shows, for screen readers. */
   label: string;
 }) {
@@ -348,6 +354,14 @@ export function StarMap({
     const star = key ? scene.stars.find((s) => s.key === key) : undefined;
     if (star) flyTo(starCamera(camera.current, star.position, scene.radiusPc));
   }
+
+  // A searched star: fly there as to a double-clicked one.
+  const flyToRef = useRef(flyTo);
+  flyToRef.current = flyTo;
+  useEffect(() => {
+    if (!goTo) return;
+    flyToRef.current(starCamera(camera.current, goTo.position, sceneRef.current.radiusPc));
+  }, [goTo]);
 
   function turn(dx: number, dy: number) {
     const c = camera.current;

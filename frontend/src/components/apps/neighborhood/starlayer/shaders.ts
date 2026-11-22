@@ -14,7 +14,7 @@
  * Lengths on screen are CSS pixels from the view's center, y up. Colors are sRGB, written
  * premultiplied, as the 2D canvas mixes them.
  */
-import { RING } from "./rings";
+import { HOLLOW_WIDTH, MIN_MARK, RING } from "./rings";
 
 const HEAD = `#version 300 es
 precision highp float;
@@ -153,10 +153,14 @@ void main() {
   outColor = vec4(color * a, a);
 }`;
 
-/** Stars with a mark: open, uncertain, or (when shown) a planet host. */
+/**
+ * Stars with a mark: open, uncertain, or (when shown) a planet host. The marks hug the star's
+ * solid body, uBody radii (rings.ts, markRadius).
+ */
 export const MARKS_VERTEX = `${HEAD}
 uniform float uAlpha;
 uniform float uHostAlpha;
+uniform float uBody;
 out vec2 vPx;
 out float vRadius;
 out vec3 vColor;
@@ -171,7 +175,7 @@ void main() {
     gl_Position = NOWHERE;
     return;
   }
-  float r = radiusOf(depth);
+  float r = max(radiusOf(depth) * uBody, ${MIN_MARK.toFixed(2)});
   vPx = aCorner * (r + ${(RING.host + 2).toFixed(1)});
   gl_Position = clipOf(s + vPx);
   vRadius = r;
@@ -207,7 +211,7 @@ void main() {
   float d = length(vPx);
   vec4 color = vec4(0.0);
   if ((vFlags & HOLLOW) != 0) {
-    float a = stroke(d, vRadius, 1.7) * 0.95 * vAlpha;
+    float a = stroke(d, vRadius, ${HOLLOW_WIDTH.toFixed(2)}) * 0.95 * vAlpha;
     color = over(vec4(vColor * a, a), color);
   }
   if ((vFlags & UNCERTAIN) != 0) {

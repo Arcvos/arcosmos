@@ -81,6 +81,11 @@ interface QuerySearch {
   submitLabel: string;
   /** Queries to offer in the examples menu. */
   examples?: Example[];
+  /**
+   * Takes a query in place of navigating to it, once the page has hydrated: the neighborhood
+   * flies its map there. Before then the box navigates, as without it.
+   */
+  onSearch?: (query: string) => void;
   search?: undefined;
 }
 
@@ -92,6 +97,7 @@ interface OwnSearch {
   to?: undefined;
   q?: undefined;
   keep?: undefined;
+  onSearch?: undefined;
   placeholder?: undefined;
   searchLabel?: undefined;
   submitLabel?: undefined;
@@ -167,6 +173,7 @@ export function ViewportPanel(
               to={props.to}
               q={q}
               kept={kept}
+              onSearch={props.onSearch}
               pending={pending}
               placeholder={props.placeholder}
               label={props.searchLabel}
@@ -295,12 +302,14 @@ function ExamplesMenu({ examples }: { examples: ExampleLink[] }) {
 
 /**
  * The search box. A plain GET form, so it works before the page hydrates; after that the
- * router navigates. A new query keeps the app's other search values.
+ * router navigates, or `onSearch` takes the query. A new query keeps the app's other search
+ * values.
  */
 function PanelSearch({
   to,
   q,
   kept,
+  onSearch,
   pending,
   placeholder,
   label,
@@ -309,6 +318,7 @@ function PanelSearch({
   to: AppRoute;
   q: string | undefined;
   kept: Record<string, string | boolean | undefined>;
+  onSearch?: (query: string) => void;
   pending: boolean;
   placeholder: string;
   label: string;
@@ -320,7 +330,9 @@ function PanelSearch({
     event.preventDefault();
     const value = new FormData(event.currentTarget).get("q");
     const query = typeof value === "string" ? value.trim() : "";
-    if (query) void navigate({ to, search: { ...kept, q: query } as { q: string } });
+    if (!query) return;
+    if (onSearch) onSearch(query);
+    else void navigate({ to, search: { ...kept, q: query } as { q: string } });
   }
 
   return (

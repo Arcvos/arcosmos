@@ -58,12 +58,17 @@ export function galaxyCamera(camera: Camera, sun: Vec3): Camera {
   };
 }
 
-/** The camera that orbits a star at `position`, close enough to see it among its neighbors. */
+/** The farthest starCamera orbits a star from: close enough to see it among its neighbors. */
+export function starDistance(radiusPc: number) {
+  return Math.max(1, radiusPc * 0.6);
+}
+
+/** The camera that orbits a star at `position`: no farther than starDistance, nor than now. */
 export function starCamera(camera: Camera, position: Vec3, radiusPc: number): Camera {
   return {
     ...camera,
     focus: [...position],
-    distance: Math.min(camera.distance, Math.max(1, radiusPc * 0.6)),
+    distance: Math.min(camera.distance, starDistance(radiusPc)),
   };
 }
 

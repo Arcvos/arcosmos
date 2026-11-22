@@ -706,7 +706,9 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
   (`header.facts`, up to four, each naming its source on hover), the app's own controls
   (`children`) and notices. Its footer holds the API calls and an examples menu, offered on
   every result. It hides to a pill. An app that takes more than one query passes its own form
-  as `search` instead of `to` and `q`, and its examples as `ExampleLink`s.
+  as `search` instead of `to` and `q`, and its examples as `ExampleLink`s. An app that acts
+  on a query in place, as the neighborhood flies its map there, passes `onSearch`. The box
+  then navigates only before the page hydrates.
 - **One look for every overlay** (`viewport/overlay.tsx`): the surface (`SURFACE`,
   `OverlayCard`), `Eyebrow`, the `Facts` grid (on a phone, one row that scrolls sideways), and
   `SEGMENTS`, `segment` and `toggle` for controls. Style an app's overlays with these, not
@@ -780,6 +782,15 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
   viewport.
   - Its radius and planet filter (`Filters.tsx`) sit in the panel. The picked star sits over the
     frame's bottom.
+  - **Searching a star flies the map there** and picks it, as a double-click does (`find` in
+    `NeighborhoodView.tsx`). The map keeps its center, sphere, table and URL, and the examples
+    still re-center it.
+    - `locateStar` asks `GET /objects/{q}/nearby` for the smallest sphere, and reads where the
+      star is from its `center`. A planet stands for its host, as the notice says. An error
+      (not found, beyond 100 pc) is a notice, and the map stays where it was.
+    - The star is picked by `centerKey`, at once if drawn. Otherwise it's picked as the stars
+      around it load, which starts as the flight does, so they're drawn on arrival.
+    - The map's own center flies home and picks nothing.
   - It draws the stars from `GET /objects/{q}/nearby` in 3D, nearest first, in pages of 1,000
     (the API's most). The page renders with the first (`viewNeighborhood`). It then loads the
     rest itself, a page at a time (`nearbyPage`), drawing each as it arrives with a progress
@@ -803,6 +814,10 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
       3 times; farther, it shrinks, down to half. Each is a solid body with a white-hot middle
       and a halo (`starLook`). In a crowd of thousands the body shrinks from 0.85 to 0.4
       radii and the halo dims, so the crowd doesn't add up to a white blot.
+    - A star's marks hug its body, not its full radius (`markRadius` in
+      `starlayer/rings.ts`): the open circle of a star without Gaia G, and the rings of an
+      uncertain distance, a planet host and the picked star. Labels sit beside the body too.
+      Drawn at the full radius, they outsized the stars in a crowd.
     - The shaders reproduce the 2D drawing, which stays as the fallback: where WebGL2 isn't
       available, or once its context is lost, `drawMap` draws the stars and `pick` finds them.
       The layer accepts a software renderer, unlike the Milky Way, since the stars are the map.

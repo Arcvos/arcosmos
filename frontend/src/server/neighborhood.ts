@@ -66,6 +66,27 @@ export const nearbyPage = createServerFn({ method: "GET" })
     return { cursor, body };
   });
 
+/** The query locateStar sends: the smallest sphere, since only its center is read. */
+export const LOCATE_QUERY = { radius: "1 ly", limit: "1" } as const;
+
+/**
+ * Where a star is, for the map to fly to it when it's searched (NeighborhoodView): the center
+ * GET /objects/{q}/nearby resolves q to, the star in the nearby-stars table that stands for the
+ * object (a planet's host), with its position and distance from the Sun. Its stars aren't
+ * wanted, so it asks for the smallest sphere. Relayed as the API returns it.
+ */
+export const locateStar = createServerFn({ method: "GET" })
+  .validator((input: { q: string }) => input)
+  .handler(async ({ data: { q } }) => {
+    const body = await (
+      await api("neighborhood").objects[":identifier"].nearby.$get({
+        param: identifierParam(q),
+        query: LOCATE_QUERY,
+      })
+    ).json();
+    return { body };
+  });
+
 /** The query string the app sends GET /sky/nearby: a point and a radius, as explore.ts writes them. */
 export interface PointParams {
   ra: string;
