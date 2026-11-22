@@ -8,8 +8,13 @@
 // adds its labels and rings. As the camera pulls back it turns around a point that moves
 // from the map's center to the galactic center, the grid and the stars fade, and the
 // center's bracket stays, marking where the neighborhood is.
+//
+// The stars themselves are drawn on the GPU (starlayer/), on a canvas of their own between
+// the two, from the same camera (starView); this canvas then only labels and rings the few
+// that need it. Without WebGL2 it draws them itself (drawStars).
 import { ARM_LABELS, modelToMap, mapToModel } from "./galaxy/model";
 import type { GalaxyView } from "./galaxy/renderer";
+import type { StarView } from "./starlayer/renderer";
 import { LY_PER_PC, type MapStar, type Rgb, type Vec3 } from "./stars";
 
 /** Where the camera is: angles around the point it turns around, and distance from it, in parsecs. */
@@ -38,6 +43,8 @@ export interface Scene {
 
 const FOV = (40 * Math.PI) / 180;
 export const MAX_PITCH = (88 * Math.PI) / 180;
+/** Nothing nearer the camera than this share of its distance from the pivot is drawn. */
+const NEAR = 0.02;
 
 /** The farthest the camera goes, parsecs: the whole Galaxy in view, with room around it. */
 const MAX_DISTANCE = 75_000;
@@ -176,6 +183,27 @@ export function galaxyView(camera: Camera, view: View, scene: Scene): GalaxyView
   };
 }
 
+/** What the GPU draws of the stars for this camera (starlayer/renderer.ts): as drawStars would. */
+export function starView(camera: Camera, view: View, scene: Scene): StarView {
+  const { eye, forward, right, up, focal } = frameOf(camera, view, pivotOf(camera, scene));
+  const show = scales(camera, scene.radiusPc);
+  return {
+    eye,
+    forward,
+    right,
+    up,
+    width: view.width,
+    height: view.height,
+    focal,
+    near: camera.distance * NEAR,
+    distance: camera.distance,
+    density: densityOf(scene.stars.length),
+    stars: show.stars,
+    stems: show.grid,
+    ringHosts: scene.ringHosts,
+  };
+}
+
 export interface Projected {
   x: number;
   y: number;
@@ -189,7 +217,7 @@ export function projector(camera: Camera, view: View, pivot: Vec3 = [0, 0, 0]) {
   const { eye, forward: f, right: r, up: u, focal } = frameOf(camera, view, pivot);
   const midX = view.width / 2;
   const midY = view.height / 2;
-  const near = camera.distance * 0.02;
+  const near = camera.distance * NEAR;
   return (p: Vec3): Projected | null => {
     const vx = p[0] - eye[0];
     const vy = p[1] - eye[1];
@@ -483,8 +511,37 @@ function densityOf(count: number) {
   return Math.min(1, Math.max(0.35, 1 - 0.42 * Math.log10(Math.max(1, count / 150))));
 }
 
+/** For each set of stars, found once: each star by key, and those labeled on their own. */
+const indexes = new WeakMap<
+  readonly MapStar[],
+  { byKey: Map<string, MapStar>; labeled: MapStar[] }
+>();
+
+function indexOf(stars: readonly MapStar[]) {
+  let index = indexes.get(stars);
+  if (!index) {
+    index = {
+      byKey: new Map(stars.map((s) => [s.key, s])),
+      labeled: stars.filter((s) => s.labeled),
+    };
+    indexes.set(stars, index);
+  }
+  return index;
+}
+
+export interface DrawOptions {
+  /** The stars are drawn on the GPU (starlayer/): this canvas only labels and rings them. */
+  gpuStars?: boolean;
+}
+
 /** Draws one frame. The context is set to CSS pixels, the view's unit. */
-export function drawMap(ctx: CanvasRenderingContext2D, view: View, camera: Camera, scene: Scene) {
+export function drawMap(
+  ctx: CanvasRenderingContext2D,
+  view: View,
+  camera: Camera,
+  scene: Scene,
+  { gpuStars = false }: DrawOptions = {},
+) {
   ctx.clearRect(0, 0, view.width, view.height);
   const project = projector(camera, view, pivotOf(camera, scene));
   const show = scales(camera, scene.radiusPc);
@@ -497,15 +554,65 @@ export function drawMap(ctx: CanvasRenderingContext2D, view: View, camera: Camer
     ctx.globalAlpha = 1;
   }
 
+  // The stars placed on screen here: every one when this canvas draws them; with the stars
+  // on the GPU, only those it labels or rings, so a frame never visits every star.
   const placed: Placed[] = [];
   if (show.stars > 0) {
-    for (const star of scene.stars) {
+    let stars: readonly MapStar[] = scene.stars;
+    if (gpuStars) {
+      const { byKey, labeled } = indexOf(scene.stars);
+      const keys = [scene.selected, scene.hovered, scene.measure?.from, scene.measure?.to];
+      const extra = new Set(keys.flatMap((k) => (k && byKey.get(k)) || []));
+      stars = [...labeled, ...[...extra].filter((s) => !s.labeled)];
+    }
+    for (const star of stars) {
       const p = project(star.position);
       if (p) placed.push({ star, p, r: radiusOf(star, p) });
     }
   }
   // Farthest first, so nearer stars draw over them.
   placed.sort((a, b) => b.p.depth - a.p.depth);
+  if (!gpuStars) drawStars(ctx, project, placed, scene, show);
+
+  // The center: a star with corner brackets around it, at every distance, marking where
+  // the neighborhood is once the Galaxy fills the view.
+  const c = project([0, 0, 0]);
+  if (c) {
+    ctx.globalCompositeOperation = "lighter";
+    ctx.drawImage(sprite(scene.center.color), c.x - 15, c.y - 15, 30, 30);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.strokeStyle = "rgb(255 255 255 / 0.85)";
+    ctx.lineWidth = 1.5;
+    const s = 11;
+    const k = 4;
+    ctx.beginPath();
+    for (const [dx, dy] of [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ]) {
+      ctx.moveTo(c.x + dx * s, c.y + dy * (s - k));
+      ctx.lineTo(c.x + dx * s, c.y + dy * s);
+      ctx.lineTo(c.x + dx * (s - k), c.y + dy * s);
+    }
+    ctx.stroke();
+  }
+
+  drawAnnotations(ctx, project, placed, scene, show, c, boxes);
+}
+
+/**
+ * The stars on this canvas, when the GPU can't draw them (starlayer/ draws the same): each
+ * one's line to the plane, its glow or open circle, and its rings. `placed` is farthest first.
+ */
+function drawStars(
+  ctx: CanvasRenderingContext2D,
+  project: (p: Vec3) => Projected | null,
+  placed: Placed[],
+  scene: Scene,
+  show: ReturnType<typeof scales>,
+) {
   const density = densityOf(placed.length);
 
   // Each star's line to the plane, and where it meets it.
@@ -566,32 +673,21 @@ export function drawMap(ctx: CanvasRenderingContext2D, view: View, camera: Camer
       ctx.globalAlpha = 1;
     }
   }
+}
 
-  // The center: a star with corner brackets around it, at every distance, marking where
-  // the neighborhood is once the Galaxy fills the view.
-  const c = project([0, 0, 0]);
-  if (c) {
-    ctx.globalCompositeOperation = "lighter";
-    ctx.drawImage(sprite(scene.center.color), c.x - 15, c.y - 15, 30, 30);
-    ctx.globalCompositeOperation = "source-over";
-    ctx.strokeStyle = "rgb(255 255 255 / 0.85)";
-    ctx.lineWidth = 1.5;
-    const s = 11;
-    const k = 4;
-    ctx.beginPath();
-    for (const [dx, dy] of [
-      [-1, -1],
-      [1, -1],
-      [1, 1],
-      [-1, 1],
-    ]) {
-      ctx.moveTo(c.x + dx * s, c.y + dy * (s - k));
-      ctx.lineTo(c.x + dx * s, c.y + dy * s);
-      ctx.lineTo(c.x + dx * (s - k), c.y + dy * s);
-    }
-    ctx.stroke();
-  }
-
+/**
+ * Everything drawn over the stars: the measuring line, rings around the picked and hovered
+ * stars, and the labels. `c` is the center on screen, `boxes` where labels already are.
+ */
+function drawAnnotations(
+  ctx: CanvasRenderingContext2D,
+  project: (p: Vec3) => Projected | null,
+  placed: Placed[],
+  scene: Scene,
+  show: ReturnType<typeof scales>,
+  c: Projected | null,
+  boxes: Box[],
+) {
   const byKey = new Map(placed.map((x) => [x.star.key, x]));
 
   // A measurement: a dashed line between the two stars.

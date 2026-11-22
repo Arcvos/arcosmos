@@ -1,0 +1,255 @@
+/*
+ * Shaders for the stellar neighborhood's stars (WebGL2, renderer.ts). Every star is one
+ * instance of a quad, its record (data.ts) read as instance attributes, so each pass draws
+ * every star in one call. They reproduce what map.ts draws on a 2D canvas, the fallback:
+ *
+ * - STEM and FOOT: each star's line down to the plane through the center, and where it
+ *   meets it;
+ * - GLOW: the star, a soft glow in its color, added (as the 2D canvas's "lighter");
+ * - MARKS: the open circle of a star without Gaia G, the dashed ring of one whose distance
+ *   is uncertain, the ring of a planet host;
+ * - PICK: each star's index, in a disc as far as a click reaches it, the nearest center
+ *   winning through the depth test.
+ *
+ * Lengths on screen are CSS pixels from the view's center, y up. Colors are sRGB, written
+ * premultiplied, as the 2D canvas mixes them.
+ */
+
+const HEAD = `#version 300 es
+precision highp float;
+precision highp int;
+layout(location = 0) in vec2 aCorner;
+layout(location = 1) in vec3 aPos;
+layout(location = 2) in vec4 aColor;
+layout(location = 3) in float aSize;
+
+// The camera (map.ts, frameOf): where it is and its axes, in parsecs from the map's center;
+// its focal length and the view's size, in CSS pixels; the nearest depth drawn and its
+// distance from the point it turns around.
+uniform vec3 uEye;
+uniform vec3 uF;
+uniform vec3 uR;
+uniform vec3 uU;
+uniform float uFocal;
+uniform vec2 uView;
+uniform float uNear;
+uniform float uDistance;
+
+const int HOLLOW = 1;
+const int HOST = 2;
+const int UNCERTAIN = 4;
+const vec4 NOWHERE = vec4(2.0, 2.0, 2.0, 1.0);
+
+int flagsOf() { return int(aColor.a * 255.0 + 0.5); }
+
+// p on screen, and its depth; false behind the near plane (map.ts, projector).
+bool project(vec3 p, out vec2 s, out float depth) {
+  vec3 v = p - uEye;
+  depth = dot(v, uF);
+  s = vec2(0.0);
+  if (depth < uNear) return false;
+  s = vec2(dot(v, uR), dot(v, uU)) / depth * uFocal;
+  return true;
+}
+
+// A star's radius on screen: its size, a little larger when nearer the camera (radiusOf).
+float radiusOf(float depth) { return aSize * clamp(sqrt(uDistance / depth), 0.55, 2.2); }
+
+vec4 clipOf(vec2 s) { return vec4(s / (0.5 * uView), 0.0, 1.0); }
+`;
+
+/** Each star's line down to the plane, 1 CSS pixel wide. */
+export const STEM_VERTEX = `${HEAD}
+uniform float uAlpha;
+out vec4 vColor;
+void main() {
+  vec2 a, b;
+  float da, db;
+  bool top = project(aPos, a, da);
+  bool foot = project(vec3(aPos.xy, 0.0), b, db);
+  vec2 along = b - a;
+  float len = length(along);
+  if (uAlpha <= 0.0 || !top || !foot || len < 0.5) {
+    gl_Position = NOWHERE;
+    return;
+  }
+  along /= len;
+  vec2 across = vec2(-along.y, along.x);
+  gl_Position = clipOf(mix(a, b, aCorner.x * 0.5 + 0.5) + across * aCorner.y * 0.5);
+  float alpha = uAlpha * ((flagsOf() & UNCERTAIN) != 0 ? 0.12 : 0.26);
+  vColor = vec4(aColor.rgb * alpha, alpha);
+}`;
+
+/** Where each star's line meets the plane: a 2 CSS pixel square. */
+export const FOOT_VERTEX = `${HEAD}
+uniform float uAlpha;
+out vec4 vColor;
+void main() {
+  vec2 s;
+  float depth;
+  if (uAlpha <= 0.0 || abs(aPos.z) <= 1e-6 || !project(vec3(aPos.xy, 0.0), s, depth)) {
+    gl_Position = NOWHERE;
+    return;
+  }
+  gl_Position = clipOf(s + aCorner);
+  vColor = vec4(aColor.rgb * uAlpha, uAlpha);
+}`;
+
+export const FLAT_FRAGMENT = `#version 300 es
+precision highp float;
+in vec4 vColor;
+out vec4 outColor;
+void main() { outColor = vColor; }`;
+
+/** Each star with Gaia G: a glow reaching uReach radii (3 × density in map.ts). */
+export const GLOW_VERTEX = `${HEAD}
+uniform float uReach;
+uniform float uAlpha;
+out vec2 vLocal;
+out vec3 vColor;
+out float vAlpha;
+void main() {
+  vec2 s;
+  float depth;
+  int flags = flagsOf();
+  if ((flags & HOLLOW) != 0 || !project(aPos, s, depth)) {
+    gl_Position = NOWHERE;
+    return;
+  }
+  gl_Position = clipOf(s + aCorner * radiusOf(depth) * uReach);
+  vLocal = aCorner;
+  vColor = aColor.rgb;
+  vAlpha = uAlpha * ((flags & UNCERTAIN) != 0 ? 0.5 : 1.0);
+}`;
+
+/** The glow's gradient, as map.ts's sprite: a whitened core, the color, then fading out. */
+export const GLOW_FRAGMENT = `#version 300 es
+precision highp float;
+in vec2 vLocal;
+in vec3 vColor;
+in float vAlpha;
+out vec4 outColor;
+void main() {
+  float t = length(vLocal);
+  if (t >= 1.0) discard;
+  vec3 color = vColor;
+  float a;
+  if (t < 0.24) {
+    color = mix(vColor + (1.0 - vColor) * 0.55, vColor, t / 0.24);
+    a = mix(1.0, 0.95, t / 0.24);
+  } else if (t < 0.36) {
+    a = mix(0.95, 0.38, (t - 0.24) / 0.12);
+  } else if (t < 0.62) {
+    a = mix(0.38, 0.08, (t - 0.36) / 0.26);
+  } else {
+    a = mix(0.08, 0.0, (t - 0.62) / 0.38);
+  }
+  a *= vAlpha;
+  outColor = vec4(color * a, a);
+}`;
+
+/** Stars with a mark: open, uncertain, or (when shown) a planet host. */
+export const MARKS_VERTEX = `${HEAD}
+uniform float uAlpha;
+uniform float uHostAlpha;
+out vec2 vPx;
+out float vRadius;
+out vec3 vColor;
+out float vAlpha;
+flat out int vFlags;
+void main() {
+  vec2 s;
+  float depth;
+  int flags = flagsOf();
+  bool marked = (flags & (HOLLOW | UNCERTAIN)) != 0 || ((flags & HOST) != 0 && uHostAlpha > 0.0);
+  if (!marked || !project(aPos, s, depth)) {
+    gl_Position = NOWHERE;
+    return;
+  }
+  float r = radiusOf(depth);
+  vPx = aCorner * (r + 6.0);
+  gl_Position = clipOf(s + vPx);
+  vRadius = r;
+  vColor = aColor.rgb;
+  vAlpha = uAlpha * ((flags & UNCERTAIN) != 0 ? 0.5 : 1.0);
+  vFlags = flags;
+}`;
+
+export const MARKS_FRAGMENT = `#version 300 es
+precision highp float;
+precision highp int;
+in vec2 vPx;
+in float vRadius;
+in vec3 vColor;
+in float vAlpha;
+flat in int vFlags;
+uniform float uHostAlpha;
+out vec4 outColor;
+
+const int HOLLOW = 1;
+const int HOST = 2;
+const int UNCERTAIN = 4;
+const vec3 HOST_COLOR = vec3(185.0, 161.0, 255.0) / 255.0;
+
+// How much of a pixel at distance d a circle of this radius and line width covers.
+float stroke(float d, float radius, float width) {
+  return clamp(width * 0.5 + 0.5 - abs(d - radius), 0.0, 1.0);
+}
+
+vec4 over(vec4 src, vec4 dst) { return src + dst * (1.0 - src.a); }
+
+void main() {
+  float d = length(vPx);
+  vec4 color = vec4(0.0);
+  if ((vFlags & HOLLOW) != 0) {
+    float a = stroke(d, vRadius, 1.4) * 0.95 * vAlpha;
+    color = over(vec4(vColor * a, a), color);
+  }
+  if ((vFlags & UNCERTAIN) != 0) {
+    // Dashed 2 on, 2 off along the ring, as setLineDash([2, 2]).
+    float r = vRadius + 2.5;
+    float on = step(mod(atan(vPx.y, vPx.x) * r, 4.0), 2.0);
+    float a = stroke(d, r, 1.0) * on * 0.9 * vAlpha;
+    color = over(vec4(vColor * a, a), color);
+  }
+  if ((vFlags & HOST) != 0 && uHostAlpha > 0.0) {
+    float a = stroke(d, vRadius + 4.0, 1.3) * 0.9 * uHostAlpha;
+    color = over(vec4(HOST_COLOR * a, a), color);
+  }
+  if (color.a <= 0.0) discard;
+  outColor = color;
+}`;
+
+/** Each star's index + 1, in a disc as far as a click reaches it (pick in map.ts). */
+export const PICK_VERTEX = `${HEAD}
+uniform int uBase;
+out vec2 vPx;
+out float vReach;
+flat out int vId;
+void main() {
+  vec2 s;
+  float depth;
+  if (!project(aPos, s, depth)) {
+    gl_Position = NOWHERE;
+    return;
+  }
+  vReach = max(9.0, radiusOf(depth) + 5.0);
+  vPx = aCorner * vReach;
+  gl_Position = clipOf(s + vPx);
+  vId = uBase + gl_InstanceID + 1;
+}`;
+
+/** The nearest center wins: depth is the distance from it, in pixels. */
+export const PICK_FRAGMENT = `#version 300 es
+precision highp float;
+precision highp int;
+in vec2 vPx;
+in float vReach;
+flat in int vId;
+out vec4 outColor;
+void main() {
+  float d = length(vPx);
+  if (d > vReach) discard;
+  gl_FragDepth = d / 4096.0;
+  outColor = vec4(float(vId & 255), float((vId >> 8) & 255), float((vId >> 16) & 255), 255.0) / 255.0;
+}`;

@@ -5,7 +5,7 @@ import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
 import { CatalogCard, PanelHeading, ResolutionNote } from "#/components/apps/parts";
 import type { Example } from "#/components/apps/SearchForm";
 import { Card } from "#/components/ui/card";
-import { MAX_PAGES, measureDistance, PAGE_SIZE } from "#/server/neighborhood";
+import { MAX_PAGES, measureDistance, nearbyPage, PAGE_SIZE } from "#/server/neighborhood";
 import { AppPage, PageBody, Viewport } from "#/components/apps/viewport/Viewport";
 import type { Fact } from "#/components/apps/viewport/overlay";
 import {
@@ -34,7 +34,7 @@ import {
   type Rgb,
   type Vec3,
 } from "./stars";
-import type { NearbyBody, NeighborhoodResult, NearbyStar } from "./types";
+import type { MorePage, NearbyBody, NeighborhoodResult, NearbyStar } from "./types";
 
 /** The center isn't among the results, and the API gives no photometry for it: drawn white. */
 const CENTER_COLOR: Rgb = [240, 244, 255];
@@ -109,10 +109,14 @@ function Legend({ centerName }: { centerName: string }) {
   );
 }
 
-/** Short notes on what the map leaves out: stars past the pages drawn, a failed page, the catalog's edge. */
+/**
+ * Short notes on what the map leaves out: stars still loading, stars past the pages drawn, a
+ * failed page, the catalog's edge.
+ */
 function noticesFor(
   first: NearbyBody,
   shown: number,
+  loading: boolean,
   failed: { page: number; message: string } | null,
   radius: string,
   planets: boolean,
@@ -123,6 +127,11 @@ function noticesFor(
     notices.push({
       tone: "error",
       text: `Page ${failed.page} of the stars didn't load: ${failed.message} The map shows the rest.`,
+    });
+  } else if (loading) {
+    notices.push({
+      tone: "info",
+      text: `Loading the rest of the stars: ${shown.toLocaleString("en-US")} of ${page.total.toLocaleString("en-US")} so far.`,
     });
   } else if (page.total > shown) {
     notices.push({
@@ -162,9 +171,15 @@ export function NeighborhoodView({
   pending: boolean;
   examples?: Example[];
 }) {
-  const { origin, query, more } = result;
+  const { origin, query } = result;
   const { center, target, resolution, query: echo } = first.metadata;
   const radius = query.radius;
+
+  // The pages after the first, loaded here after the page renders (nearbyPage), each drawn as
+  // it arrives; `unreachable` is the page a request for which failed outright.
+  const [more, setMore] = useState<MorePage[]>([]);
+  const [loading, setLoading] = useState(Boolean(first.metadata.page.next_cursor));
+  const [unreachable, setUnreachable] = useState<number | null>(null);
 
   const failedIndex = more.findIndex((m) => "error" in m.body);
   const loaded = useMemo(() => more.flatMap((m) => ("error" in m.body ? [] : [m.body])), [more]);
@@ -173,7 +188,9 @@ export function NeighborhoodView({
   const failed =
     failedBody && "error" in failedBody
       ? { page: failedIndex + 2, message: failedBody.error.message }
-      : null;
+      : unreachable !== null
+        ? { page: unreachable, message: "The app couldn't reach the Arcosmos API." }
+        : null;
 
   const byKey = useMemo(() => new Map(stars.map((s) => [starKey(s), s])), [stars]);
   const mapStars = useMemo(() => toMapStars(stars, center), [stars, center]);
@@ -186,7 +203,7 @@ export function NeighborhoodView({
   const measureRun = useRef(0);
   const mapRef = useRef<HTMLDivElement>(null);
 
-  // A new search keeps the map (and full screen) but starts the picks over.
+  // A new search keeps the map (and full screen) but starts the picks and pages over.
   const [shown, setShown] = useState(result);
   if (shown !== result) {
     setShown(result);
@@ -195,10 +212,40 @@ export function NeighborhoodView({
     setMeasurement(null);
     setDistanceCall(null);
     setExtraCatalogs([]);
+    setMore([]);
+    setLoading(Boolean(first.metadata.page.next_cursor));
+    setUnreachable(null);
   }
   useEffect(() => {
     measureRun.current++;
   }, [result]);
+
+  // The rest of the sphere, a page at a time, up to MAX_PAGES in all. A new search stops it.
+  useEffect(() => {
+    let cursor: string | null = first.metadata.page.next_cursor;
+    if (!cursor) return;
+    let cancelled = false;
+    const target = first.metadata.target.id;
+    void (async () => {
+      const pages: MorePage[] = [];
+      try {
+        while (cursor && pages.length < MAX_PAGES - 1) {
+          const page: MorePage = await nearbyPage({ data: { target, query, cursor } });
+          if (cancelled) return;
+          pages.push(page);
+          setMore([...pages]);
+          cursor = "error" in page.body ? null : page.body.metadata.page.next_cursor;
+        }
+      } catch (error) {
+        console.error(error);
+        if (!cancelled) setUnreachable(pages.length + 2);
+      }
+      if (!cancelled) setLoading(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [first, query]);
 
   const picked = selected ? (byKey.get(selected) ?? null) : null;
 
@@ -320,7 +367,7 @@ export function NeighborhoodView({
   const hosts = stars.filter((s) => s.planet_count > 0).length;
   const planetCount = stars.reduce((sum, s) => sum + s.planet_count, 0);
   const nearest = stars[0];
-  const notices = noticesFor(first, stars.length, failed, radius, Boolean(search.planets));
+  const notices = noticesFor(first, stars.length, loading, failed, radius, Boolean(search.planets));
   const count = (n: number) => n.toLocaleString("en-US");
   const facts: Fact[] = [
     {

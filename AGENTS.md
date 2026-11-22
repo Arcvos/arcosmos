@@ -780,8 +780,27 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
   viewport.
   - Its radius and planet filter (`Filters.tsx`) sit in the panel. The picked star sits over the
     frame's bottom.
-  - It draws the stars from `GET /objects/{q}/nearby` in 3D, on a 2D canvas (`neighborhood/map.ts`).
-    It loads at most 3 pages of 1,000, nearest first, and says when the sphere holds more.
+  - It draws the stars from `GET /objects/{q}/nearby` in 3D, nearest first, in pages of 1,000
+    (the API's most). The page renders with the first (`viewNeighborhood`). It then loads the
+    rest itself, a page at a time (`nearbyPage`), drawing each as it arrives with a progress
+    notice. It stops at 20 pages (`MAX_PAGES` in `server/neighborhood.ts`) and says when the
+    sphere holds more. The widest radius offered, 100 ly, holds about 10,000 stars.
+  - **The stars are drawn on the GPU** (`neighborhood/starlayer/`), built for millions:
+    - Three canvases share one camera, back to front: the Milky Way, the stars (WebGL2), and
+      a 2D canvas (`drawMap` in `map.ts`) with the grid, labels, brackets, measuring line and
+      the rings around the picked and hovered stars. Only the 2D canvas takes input.
+    - Stars upload once per set, as one buffer of 20-byte records (`data.ts`: position,
+      color, flags, size). Larger sets, such as Gaia tiles, should be written in that layout
+      directly, without a JavaScript object per star.
+    - A frame is a few uniforms and four instanced draws (lines to the plane, their feet,
+      glows, rings), whatever the count. The 2D canvas projects only the stars it labels or
+      rings. On an RTX 3070 a million stars take 12 ms a frame, every glow overlapping; the old
+      2D path took about 6.6 µs per star.
+    - Picking draws each star's index into a one-pixel target under the cursor, the nearest
+      center winning, as `pick` in `map.ts`. Hovering picks at most once a frame.
+    - The shaders reproduce the 2D drawing, which stays as the fallback: where WebGL2 isn't
+      available, or once its context is lost, `drawMap` draws the stars and `pick` finds them.
+      The layer accepts a software renderer, unlike the Milky Way, since the stars are the map.
   - Each star sits at its published position at the API's `distance_from_sun`, turned to face the
     galactic plane (`stars.ts`). The center is the origin, drawn at the middle of the frame, with
     the panels over the map (`projector` in `map.ts`).

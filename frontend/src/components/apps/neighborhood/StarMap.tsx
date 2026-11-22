@@ -11,12 +11,17 @@ import {
   galaxyView,
   initialCamera,
   pick,
+  scales,
   showsGalaxy,
+  starView,
   zoomLimits,
   type Camera,
   type Scene,
   type View,
 } from "./map";
+import { packStars } from "./starlayer/data";
+import { startStarLayer, type StarLayer } from "./starlayer/renderer";
+import type { MapStar } from "./stars";
 
 /** Radians per second the map turns until it's touched. */
 const AUTO_TURN = 0.05;
@@ -33,9 +38,12 @@ const FLIGHT_MS = 2600;
  * turns slowly on its own until touched, unless the reader prefers reduced motion. A new
  * `resetKey` (a new center or radius) starts the camera over.
  *
- * Behind it, on a canvas of its own, is the Milky Way (galaxy/), drawn from the same
- * camera: the real sky around the neighborhood, and the whole Galaxy when the camera pulls
- * back far enough, which a button does in one flight.
+ * Three canvases share one camera, back to front:
+ * - the Milky Way (galaxy/): the real sky around the neighborhood, and the whole Galaxy when
+ *   the camera pulls back far enough, which a button does in one flight;
+ * - the stars, on the GPU (starlayer/), every one in a few calls, picked on the GPU too;
+ * - the grid, labels and brackets, on a 2D canvas (map.ts, drawMap), which takes the input.
+ *   Where WebGL2 can't draw the stars, it draws them too.
  */
 export function StarMap({
   scene,
@@ -53,6 +61,9 @@ export function StarMap({
   const viewport = useViewport();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const galaxyRef = useRef<HTMLCanvasElement>(null);
+  const starsRef = useRef<HTMLCanvasElement>(null);
+  /** The key of the star under a point on the map, CSS pixels from its top left, if any. */
+  const pickAt = useRef<(x: number, y: number) => string | null>(() => null);
   const view = useRef<View>({ width: 0, height: 0 });
   const camera = useRef<Camera>(initialCamera(scene.radiusPc));
   /** A flight under way: from where, to where, and when it started (performance.now()). */
@@ -110,10 +121,38 @@ export function StarMap({
       })
       .catch((error: unknown) => console.error("Milky Way disabled:", error));
 
+    // The stars on the GPU; where WebGL2 can't draw them, or once its context is lost, the
+    // 2D canvas does. They upload once per set of stars, not per frame.
+    let stars: StarLayer | null = starsRef.current
+      ? startStarLayer(starsRef.current, () => {
+          stars = null;
+          request();
+        })
+      : null;
+    let uploaded: readonly MapStar[] | null = null;
+    const upload = () => {
+      if (stars && uploaded !== sceneRef.current.stars) {
+        uploaded = sceneRef.current.stars;
+        stars.setStars(packStars(uploaded));
+      }
+    };
+    pickAt.current = (x, y) => {
+      const scene = sceneRef.current;
+      if (!stars) return pick(camera.current, view.current, scene, x, y);
+      if (scales(camera.current, scene.radiusPc).stars < 0.5) return null;
+      upload();
+      const index = stars.pick(starView(camera.current, view.current, scene), x, y);
+      return index === null ? null : (scene.stars[index]?.key ?? null);
+    };
+
     const draw = () => {
       const current = { ...sceneRef.current, hovered: hovered.current };
       galaxy?.draw(galaxyView(camera.current, view.current, current));
-      drawMap(ctx, view.current, camera.current, current);
+      if (stars) {
+        upload();
+        stars.draw(starView(camera.current, view.current, current));
+      }
+      drawMap(ctx, view.current, camera.current, current, { gpuStars: stars !== null });
       const out = showsGalaxy(camera.current);
       if (out !== atGalaxyRef.current) {
         atGalaxyRef.current = out;
@@ -164,6 +203,8 @@ export function StarMap({
     return () => {
       stopped = true;
       galaxy?.stop();
+      stars?.stop();
+      pickAt.current = () => null;
       cancelAnimationFrame(raf);
       resize.disconnect();
       seen.disconnect();
@@ -223,17 +264,30 @@ export function StarMap({
     }
   }
 
+  /** Where the mouse hovers, picked once per frame however often it moves (a pick draws every star). */
+  const hoverAt = useRef<{ x: number; y: number } | null>(null);
+  const hoverFrame = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(hoverFrame.current), []);
+
   function onPointerMove(event: React.PointerEvent<HTMLCanvasElement>) {
     const previous = pointers.current.get(event.pointerId);
     if (!previous) {
       // Hovering with a mouse: ring the star under it.
       if (event.pointerType !== "mouse") return;
-      const { x, y } = local(event);
-      const key = pick(camera.current, view.current, sceneRef.current, x, y);
-      if (key !== hovered.current) {
-        hovered.current = key;
-        event.currentTarget.style.cursor = key ? "pointer" : "grab";
-        redraw.current();
+      hoverAt.current = local(event);
+      const target = event.currentTarget;
+      if (!hoverFrame.current) {
+        hoverFrame.current = requestAnimationFrame(() => {
+          hoverFrame.current = 0;
+          const at = hoverAt.current;
+          if (!at) return;
+          const key = pickAt.current(at.x, at.y);
+          if (key !== hovered.current) {
+            hovered.current = key;
+            target.style.cursor = key ? "pointer" : "grab";
+            redraw.current();
+          }
+        });
       }
       return;
     }
@@ -260,7 +314,7 @@ export function StarMap({
     pointers.current.delete(event.pointerId);
     if (was === 1 && gesture.current.travel <= CLICK_SLOP) {
       const { x, y } = local(event);
-      onPick(pick(camera.current, view.current, sceneRef.current, x, y));
+      onPick(pickAt.current(x, y));
     }
   }
 
@@ -269,6 +323,7 @@ export function StarMap({
   }
 
   function onPointerLeave() {
+    hoverAt.current = null;
     if (hovered.current) {
       hovered.current = null;
       redraw.current();
@@ -341,6 +396,11 @@ export function StarMap({
     <>
       <canvas
         ref={galaxyRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 block size-full"
+      />
+      <canvas
+        ref={starsRef}
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 block size-full"
       />

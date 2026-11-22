@@ -3,8 +3,12 @@ import { api, apiOrigin, identifierParam } from "./api";
 
 /** Stars per page: the most GET /objects/{identifier}/nearby gives in one. */
 export const PAGE_SIZE = 1000;
-/** Pages the map draws at most, so a wide sphere costs a visitor three requests, not ten. */
-export const MAX_PAGES = 3;
+/**
+ * Pages the map loads at most: every star in the widest sphere the app offers (100 ly, about
+ * 10,000 stars), with room to spare, but not the 330 pages a 100 pc sphere named in the URL
+ * would take. The stars draw on the GPU (starlayer/), so the map isn't what limits this.
+ */
+export const MAX_PAGES = 20;
 
 export interface NeighborhoodQuery {
   q: string;
@@ -14,35 +18,52 @@ export interface NeighborhoodQuery {
   planets: boolean;
 }
 
+/** The query string the app sends GET /objects/{identifier}/nearby, but for the cursor. */
+export interface NearbyParams {
+  radius: string;
+  limit: string;
+  has_planets?: "true";
+}
+
 /**
- * What the stellar neighborhood app shows for one query: the stars within `radius` of the
- * object (GET /objects/{q}/nearby), nearest first, up to MAX_PAGES pages. Later pages are
- * requested by the resolved object's id, so they continue the same search. Every body is
- * relayed as the API returns it.
+ * The first page of what the stellar neighborhood app shows for one query: the stars within
+ * `radius` of the object (GET /objects/{q}/nearby), nearest first. The page renders with it
+ * and loads the rest itself, a page at a time (nearbyPage), drawing each as it arrives. The
+ * body is relayed as the API returns it.
  */
 export const viewNeighborhood = createServerFn({ method: "GET" })
   .validator((input: NeighborhoodQuery) => input)
   .handler(async ({ data: { q, radius, planets } }) => {
-    const objects = api("neighborhood").objects[":identifier"];
-    const query = {
+    const query: NearbyParams = {
       radius,
       limit: String(PAGE_SIZE),
       ...(planets && { has_planets: "true" as const }),
     };
-    const first = await (await objects.nearby.$get({ param: identifierParam(q), query })).json();
+    const first = await (
+      await api("neighborhood").objects[":identifier"].nearby.$get({
+        param: identifierParam(q),
+        query,
+      })
+    ).json();
     // The page shows the calls it made, so a reader can repeat them against the API.
-    const origin = apiOrigin();
-    if ("error" in first) return { origin, query, first, more: [] };
+    return { origin: apiOrigin(), query, first };
+  });
 
-    const param = identifierParam(first.metadata.target.id);
-    const more = [];
-    let cursor = first.metadata.page.next_cursor;
-    while (cursor && more.length < MAX_PAGES - 1) {
-      const page = await (await objects.nearby.$get({ param, query: { ...query, cursor } })).json();
-      more.push({ cursor, body: page });
-      cursor = "error" in page ? null : page.metadata.page.next_cursor;
-    }
-    return { origin, query, first, more };
+/**
+ * The next page of the same search: GET /objects/{target}/nearby with the cursor the last
+ * page gave, by the resolved object's id, so it continues the search the first page began.
+ * Relayed as the API returns it, with the cursor it was asked for.
+ */
+export const nearbyPage = createServerFn({ method: "GET" })
+  .validator((input: { target: string; query: NearbyParams; cursor: string }) => input)
+  .handler(async ({ data: { target, query, cursor } }) => {
+    const body = await (
+      await api("neighborhood").objects[":identifier"].nearby.$get({
+        param: identifierParam(target),
+        query: { ...query, cursor },
+      })
+    ).json();
+    return { cursor, body };
   });
 
 /** GET /objects/{from}/distance/{to}: the distance between two stars, by object id. */
