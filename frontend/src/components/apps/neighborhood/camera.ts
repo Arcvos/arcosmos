@@ -58,9 +58,19 @@ export function galaxyCamera(camera: Camera, sun: Vec3): Camera {
   };
 }
 
+/**
+ * The scale a close view is sized for: the searched radius, but no more than 100 ly. A wider
+ * sphere, such as every star in the table, still lets the camera close in on one star.
+ */
+const CLOSE_SCALE_PC = 30.66;
+
+function closeScale(radiusPc: number) {
+  return Math.min(radiusPc, CLOSE_SCALE_PC);
+}
+
 /** The farthest starCamera orbits a star from: close enough to see it among its neighbors. */
 export function starDistance(radiusPc: number) {
-  return Math.max(1, radiusPc * 0.6);
+  return Math.max(1, closeScale(radiusPc) * 0.6);
 }
 
 /** The camera that orbits a star at `position`: no farther than starDistance, nor than now. */
@@ -74,7 +84,7 @@ export function starCamera(camera: Camera, position: Vec3, radiusPc: number): Ca
 
 /** The nearest and farthest the camera may be from its focus. */
 export function zoomLimits(radiusPc: number) {
-  return { min: radiusPc * 0.35, max: MAX_DISTANCE };
+  return { min: closeScale(radiusPc) * 0.35, max: MAX_DISTANCE };
 }
 
 /** Where the camera is. */

@@ -302,6 +302,10 @@ and the frontend shows the same reference inside the site at `/docs/api`.
   sync rebuilds it with `refresh_star_objects()`, so run `pnpm ingest identity` after loading a
   new nearby-stars release. Until then the stale links match nothing, and results come back
   unnamed.
+- Each link also holds its object's canonical name (`canonical_name`, `db/migrations/0015`),
+  copied when the links are rebuilt, after identity sync names the objects. `GET /stars/all`
+  reads names from there, since looking 270,000 up in `astronomical_objects` (22 million rows,
+  random UUID keys) took 4.5 s warm per request.
 
 **Cone search** (`cone.ts`), angular, on every object with a position
 
@@ -318,7 +322,7 @@ and the frontend shows the same reference inside the site at `/docs/api`.
 - **Positions are as published**, with no proper motion applied. An object cone is drawn on the
   target's SIMBAD position (J2000) when it has one, so the center and the results share an epoch.
 
-**Stars** (`stars.ts`, `stars-schemas.ts`), on the same `nearby.stars` table
+**Stars** (`stars.ts`, `stars-schemas.ts`, `stars-all.ts`), on the same `nearby.stars` table
 
 - `GET /stars` searches the table, sorted, with cursors. It filters on:
   - distance from the Sun;
@@ -334,6 +338,23 @@ and the frontend shows the same reference inside the site at `/docs/api`.
 - No extinction correction is applied.
 - The ingest could carry more errors and photometry: CNS5's BP and RP errors, GCNS's G errors, and
   CNS5's Hipparcos-based G for the bright stars Gaia lacks, such as Sirius A and Vega.
+- `GET /stars/all` (`stars-all.ts`) is every row of the table at once (332,004), as an Apache
+  Arrow IPC stream (`application/vnd.apache.arrow.stream`), about 22 MB (12 MB gzipped). The
+  same table as JSON pages would be 333 pages and about 380 MB.
+  - The columns are those a 3D map or a bulk match needs: catalog and record (the key), ICRS
+    x/y/z, BP−RP, absolute G, parallax over error, planet count, GJ, component, HIP and the
+    object's canonical name. Positions and magnitudes are float32 (documented). Each field's
+    metadata gives its unit and description; the schema's metadata holds `catalogs`, as JSON.
+  - It reads 50,000 rows at a time, each read one record batch, so the Worker never holds
+    every row as an object, in about 1.6 s locally. Planet counts are read once, apart from
+    the rows: joined to a keyset batch, the planner takes the range for one row and rescans
+    the hosts per star (23 s instead of 0.9 s). Names come from `nearby.star_objects`.
+  - **Don't use Arrow's builders** (`vectorFromArray`, `makeBuilder`) in the Worker: they
+    generate code with `new Function`, which Workers forbid ("Code generation from strings
+    disallowed"). The tests don't catch it, since their runtime allows it. Write columns with
+    `makeData` (`utf8` in `stars-all.ts`).
+  - The response cache keeps it like any other answer, so the database answers it once per
+    location per data change. It counts as one request.
 
 **Catalogs** (`catalogs.ts`)
 
@@ -676,7 +697,8 @@ the shared component allows null wherever it is used.
 - `pnpm dev` keeps those declarations current. Otherwise run `pnpm --filter api build:types`
   before type-checking the frontend.
 - Both packages take `hono` from the workspace catalog, because client and server must run the
-  same Hono version.
+  same Hono version. They take `apache-arrow` from it too: the API writes `GET /stars/all`, the
+  neighborhood app reads it.
 
 **Demo apps** live under `/apps` (`frontend/src/routes/apps/`, components in
 `frontend/src/components/apps/`) and are listed in the header's Apps menu. Each is an ordinary
@@ -796,6 +818,43 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
     rest itself, a page at a time (`nearbyPage`), drawing each as it arrives with a progress
     notice. It stops at 20 pages (`MAX_PAGES` in `server/neighborhood.ts`) and says when the
     sphere holds more. The widest radius offered, 100 ly, holds about 10,000 stars.
+  - **"All" draws every star in the table** (332,004, out to about 408 ly from the Sun), around
+    whatever center (`?radius=all`, `ALL_RADIUS`). It loads `GET /stars/all` once per page load
+    (`allStars.ts`, `useAllStars.ts`).
+    - The site relays it at `/apps/neighborhood/stars.arrow`
+      (`routes/apps/neighborhood/stars[.]arrow.ts`), gzipped by the runtime to about 12 MB, since
+      Cloudflare doesn't compress Arrow's media type. `wrangler dev` and the Vite plugin send it
+      uncompressed, renaming the header `mf-content-encoding`.
+    - Arrow's reader is imported only then, a lazy chunk of 39 KB gzipped. The columns stay
+      typed arrays, packed for the GPU without an object per star (`packAll`). The scene holds
+      them as `bulk`, drawn after its own stars; the 2D canvas makes an object (`mapStar`) only
+      for the few it labels or rings.
+    - The first page of `GET /objects/{q}/nearby` at 100 pc (`ALL_REACH`) still fills the
+      table, with the 1,000 nearest the center. Those stars aren't packed twice, nor is the
+      center's own row, which the map draws apart. No more pages load, and nothing loads
+      around the camera.
+    - Names stay in Arrow's column and are read only as labels need them (`labelOfRow`).
+    - A picked star from the bulk set fetches its record (`useBulkRecords`): `GET /sky/nearby`
+      for a 0.001 pc sphere at its place, picked out by key. It shows no distance from the
+      center, as an explored star doesn't.
+    - Close-up zoom and the flight to a star are sized for at most 100 ly (`closeScale` in
+      `camera.ts`), so the wide sphere still lets the camera close in.
+  - **Names** (`labels.ts`, `names.ts`, `drawStarLabels` in `map.ts`) go in three ranks, each
+    placed where it overlaps no name placed before it:
+    1. the picked, measured and hovered stars, placed even where nothing is free;
+    2. **popular stars**, always, where there's room: a proper name (no digits, not a letter
+       designation such as "eps Eri" or "YZ Cet") on a star brighter than G = 4, too bright
+       for Gaia, or within 15 pc. About 140 in the table: Sirius, Vega, Arcturus, the Big
+       Dipper's, Proxima Centauri, Barnard's star;
+    3. the 10 named stars nearest the camera and in view (`nearNamed`), found again every
+       150 ms while it moves. A bare Gaia designation doesn't count as a name here.
+    - A name already showing tries its own spot first and goes before new ones of its rank,
+      so names don't trade places as the view turns. Each fades in and out over 180 ms;
+      `drawMap` returns whether one is still fading, and StarMap keeps drawing until done.
+    - Names are outlined in the night's color rather than shadowed: readable over a crowd,
+      and cheap enough for 150 a frame.
+    - The center's own name and the measurement are drawn first, and the grid's ring labels
+      before those.
   - **The stars are drawn on the GPU** (`neighborhood/starlayer/`), built for millions:
     - Three canvases share one camera, back to front: the Milky Way, the stars (WebGL2), and
       a 2D canvas (`drawMap` in `map.ts`) with the grid, labels, brackets, measuring line and
@@ -814,6 +873,13 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
       3 times; farther, it shrinks, down to half. Each is a solid body with a white-hot middle
       and a halo (`starLook`). In a crowd of thousands the body shrinks from 0.85 to 0.4
       radii and the halo dims, so the crowd doesn't add up to a white blot.
+    - **Past 20,000 stars the look turns to the sky's** (`starlayer/crowd.ts`), all of it by
+      200,000, as with "All". Hundreds of thousands drawn at their absolute size are a white
+      ball. In a crowd, each star takes the size its apparent brightness from the camera gives,
+      on starSize's scale, its own size at 10 pc (`CROWD_REFERENCE_PC`). Fainter than the
+      smallest size, it fades by its flux to a floor (`CROWD_FLOOR`), and its marks with it, so
+      the faint majority is a haze and the luminous and near stand out. A long exploration can
+      pass 20,000 too.
     - A star's marks hug its body, not its full radius (`markRadius` in
       `starlayer/rings.ts`): the open circle of a star without Gaia G, and the rings of an
       uncertain distance, a planet host and the picked star. Labels sit beside the body too.

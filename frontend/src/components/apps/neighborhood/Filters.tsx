@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { cn } from "cn";
 import { segment, SEGMENTS, toggle } from "#/components/apps/viewport/overlay";
+import { ALL_RADIUS } from "#/server/neighborhood";
 import type { MapSearch } from "./StarDetails";
 
-/** The radii offered, and the one used when the URL names none. */
-export const RADII = ["10 ly", "20 ly", "50 ly", "100 ly"];
+/** The radii offered, the last every star in the table, and the one used when the URL names none. */
+export const RADII = ["10 ly", "20 ly", "50 ly", "100 ly", ALL_RADIUS];
 export const DEFAULT_RADIUS = "20 ly";
 
 /** The radius and planet filter, as links: each choice is a new search. */
@@ -22,8 +23,13 @@ export function Filters({ q, search }: { q: string | undefined; search: MapSearc
             search={{ q, radius: r === DEFAULT_RADIUS ? undefined : r, planets: search.planets }}
             aria-current={r === radius ? "true" : undefined}
             className={segment(r === radius)}
+            title={
+              r === ALL_RADIUS
+                ? "Every star in the nearby-stars catalogs, out to about 408 light-years from the Sun"
+                : undefined
+            }
           >
-            {r}
+            {r === ALL_RADIUS ? "All" : r}
           </Link>
         ))}
       </div>

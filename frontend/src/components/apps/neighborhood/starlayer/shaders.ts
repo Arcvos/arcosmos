@@ -14,6 +14,7 @@
  * Lengths on screen are CSS pixels from the view's center, y up. Colors are sRGB, written
  * premultiplied, as the 2D canvas mixes them.
  */
+import { CROWD_GLSL } from "./crowd";
 import { HOLLOW_WIDTH, MIN_MARK, RING } from "./rings";
 
 const HEAD = `#version 300 es
@@ -53,8 +54,10 @@ bool project(vec3 p, out vec2 s, out float depth) {
   return true;
 }
 
-// A star's radius on screen: its size, growing as the camera closes in (map.ts, radiusOf).
-float radiusOf(float depth) { return aSize * clamp(sqrt(uReference / depth), 0.5, 3.0); }
+${CROWD_GLSL}
+// A star's radius on screen: its size, growing as the camera closes in, or in a crowd, for
+// its apparent brightness (crowd.ts, radiusAt; map.ts, radiusOf).
+float radiusOf(float depth) { return radiusAt(aSize, depth, uReference / depth); }
 
 vec4 clipOf(vec2 s) { return vec4(s / (0.5 * uView), 0.0, 1.0); }
 `;
@@ -123,7 +126,7 @@ void main() {
   vLocal = aCorner;
   vPixels = r;
   vColor = aColor.rgb;
-  vAlpha = uAlpha * ((flags & UNCERTAIN) != 0 ? 0.5 : 1.0);
+  vAlpha = uAlpha * ((flags & UNCERTAIN) != 0 ? 0.5 : 1.0) * fadeAt(aSize, depth);
 }`;
 
 /**
@@ -165,6 +168,7 @@ out vec2 vPx;
 out float vRadius;
 out vec3 vColor;
 out float vAlpha;
+out float vFade;
 flat out int vFlags;
 void main() {
   vec2 s;
@@ -180,7 +184,9 @@ void main() {
   gl_Position = clipOf(s + vPx);
   vRadius = r;
   vColor = aColor.rgb;
-  vAlpha = uAlpha * ((flags & UNCERTAIN) != 0 ? 0.5 : 1.0);
+  // In a crowd, a mark fades with its star (crowd.ts, fadeAt).
+  vFade = fadeAt(aSize, depth);
+  vAlpha = uAlpha * ((flags & UNCERTAIN) != 0 ? 0.5 : 1.0) * vFade;
   vFlags = flags;
 }`;
 
@@ -191,6 +197,7 @@ in vec2 vPx;
 in float vRadius;
 in vec3 vColor;
 in float vAlpha;
+in float vFade;
 flat in int vFlags;
 uniform float uHostAlpha;
 out vec4 outColor;
@@ -222,7 +229,7 @@ void main() {
     color = over(vec4(vColor * a, a), color);
   }
   if ((vFlags & HOST) != 0 && uHostAlpha > 0.0) {
-    float a = stroke(d, vRadius + ${RING.host.toFixed(1)}, 1.3) * 0.9 * uHostAlpha;
+    float a = stroke(d, vRadius + ${RING.host.toFixed(1)}, 1.3) * 0.9 * uHostAlpha * vFade;
     color = over(vec4(HOST_COLOR * a, a), color);
   }
   if (color.a <= 0.0) discard;

@@ -13,15 +13,25 @@
 // The stars themselves are drawn on the GPU (starlayer/), on a canvas of their own between
 // the two, from the same camera (starView); this canvas then only labels and rings the few
 // that need it. Without WebGL2 it draws them itself (drawStars).
+//
+// A scene can hold a second, larger set of stars, `bulk` (allStars.ts): every star in the
+// nearby-stars table, packed for the GPU with no object per star. The GPU draws it after the
+// scene's own; this canvas makes an object only for the few of it that it labels or rings.
+import type { BulkStars } from "./allStars";
+import { FADE_MS, labelState, NEAR_EVERY_MS, nearNamed, type LabelState } from "./labels";
 import { frameOf, initialCamera, remoteness, type Camera, type View } from "./camera";
 import { ARM_LABELS, modelToMap, mapToModel } from "./galaxy/model";
 import type { GalaxyView } from "./galaxy/renderer";
 import type { StarView } from "./starlayer/renderer";
+import { crowdOf, fadeAt, radiusAt } from "./starlayer/crowd";
+import { STAR_BYTES } from "./starlayer/data";
 import { HOLLOW_WIDTH, markRadius, RING } from "./starlayer/rings";
 import { LY_PER_PC, type MapStar, type Rgb, type Vec3 } from "./stars";
 
 export interface Scene {
   stars: MapStar[];
+  /** More stars, drawn after `stars`: every star in the table, for the "All" option. */
+  bulk?: BulkStars | null;
   radiusPc: number;
   ringStepLy: number;
   center: { label: string; color: Rgb };
@@ -35,6 +45,19 @@ export interface Scene {
   hovered: string | null;
   /** Two stars' keys and the label of the distance between them. */
   measure: { from: string; to: string; label: string | null } | null;
+}
+
+/** How many stars the scene draws. */
+export function starCount(scene: Pick<Scene, "stars" | "bulk">) {
+  return scene.stars.length + (scene.bulk?.data.count ?? 0);
+}
+
+/** A star of the scene by key, from its own stars or else its bulk set. */
+export function findStar(scene: Pick<Scene, "stars" | "bulk">, key: string): MapStar | undefined {
+  const own = indexOf(scene.stars).byKey.get(key);
+  if (own) return own;
+  const index = scene.bulk?.find(key) ?? -1;
+  return index >= 0 ? scene.bulk!.mapStar(index) : undefined;
 }
 
 /** Nothing nearer the camera than this share of its distance from its focus is drawn. */
@@ -103,8 +126,9 @@ export function starView(camera: Camera, view: View, scene: Scene): StarView {
     focal,
     near: camera.distance * NEAR,
     reference: sizeReference(scene.radiusPc),
-    density: densityOf(scene.stars.length),
-    ...starLook(densityOf(scene.stars.length)),
+    density: densityOf(starCount(scene)),
+    crowd: crowdOf(starCount(scene)),
+    ...starLook(densityOf(starCount(scene))),
     stars: show.stars,
     stems: scene.stems === false ? 0 : show.grid,
     grid: show.grid,
@@ -156,11 +180,12 @@ export function projector(camera: Camera, view: View, reference = camera.distanc
 
 /**
  * A star's radius on screen: its size at the starting distance, growing as the camera
- * closes in (up to 3 times) and shrinking as it pulls back (down to half). The star layer's
- * shaders do the same (starlayer/shaders.ts, radiusOf).
+ * closes in (up to 3 times) and shrinking as it pulls back (down to half); in a crowd, its
+ * size for its apparent brightness (starlayer/crowd.ts). The star layer's shaders do the
+ * same (starlayer/shaders.ts, radiusOf).
  */
-function radiusOf(star: MapStar, p: Projected) {
-  return star.size * Math.min(3, Math.max(0.5, Math.sqrt(p.scale)));
+function radiusOf(star: MapStar, p: Projected, crowd: number) {
+  return radiusAt(star.size, p.depth, p.scale, crowd);
 }
 
 /**
@@ -192,17 +217,36 @@ export function pick(
 ): string | null {
   if (scales(camera, scene.radiusPc).stars < 0.5) return null;
   const project = projector(camera, view, sizeReference(scene.radiusPc));
+  const crowd = crowdOf(starCount(scene));
   let best: string | null = null;
   let bestDistance = Infinity;
   for (const star of scene.stars) {
     const p = project(star.position);
     if (!p) continue;
-    const reach = Math.max(9, radiusOf(star, p) + 5);
+    const reach = Math.max(9, radiusOf(star, p, crowd) + 5);
     const d = Math.hypot(p.x - x, p.y - y);
     if (d <= reach && d < bestDistance) {
       best = star.key;
       bestDistance = d;
     }
+  }
+  // The bulk set, read from its packed records: an object only for the nearest.
+  const bulk = scene.bulk;
+  if (bulk) {
+    const floats = new Float32Array(bulk.data.bytes);
+    let bestIndex = -1;
+    for (let i = 0; i < bulk.data.count; i++) {
+      const f = (i * STAR_BYTES) / 4;
+      const p = project([floats[f], floats[f + 1], floats[f + 2]]);
+      if (!p) continue;
+      const reach = Math.max(9, radiusAt(floats[f + 4], p.depth, p.scale, crowd) + 5);
+      const d = Math.hypot(p.x - x, p.y - y);
+      if (d <= reach && d < bestDistance) {
+        bestIndex = i;
+        bestDistance = d;
+      }
+    }
+    if (bestIndex >= 0) best = bulk.keyAt(bestIndex);
   }
   return best;
 }
@@ -459,10 +503,10 @@ function densityOf(count: number) {
   return Math.min(1, Math.max(0.35, 1 - 0.42 * Math.log10(Math.max(1, count / 150))));
 }
 
-/** For each set of stars, found once: each star by key, and those labeled on their own. */
+/** For each set of stars, found once: each star by key, and the popular ones (names.ts). */
 const indexes = new WeakMap<
   readonly MapStar[],
-  { byKey: Map<string, MapStar>; labeled: MapStar[] }
+  { byKey: Map<string, MapStar>; popular: MapStar[] }
 >();
 
 function indexOf(stars: readonly MapStar[]) {
@@ -470,7 +514,7 @@ function indexOf(stars: readonly MapStar[]) {
   if (!index) {
     index = {
       byKey: new Map(stars.map((s) => [s.key, s])),
-      labeled: stars.filter((s) => s.labeled),
+      popular: stars.filter((s) => s.popular),
     };
     indexes.set(stars, index);
   }
@@ -480,16 +524,23 @@ function indexOf(stars: readonly MapStar[]) {
 export interface DrawOptions {
   /** The stars are drawn on the GPU (starlayer/): this canvas only labels and rings them. */
   gpuStars?: boolean;
+  /** What the names remember between frames (labels.ts); without it, they don't fade. */
+  labels?: LabelState;
+  /** The frame's time, ms (performance.now()), for the names' fades. */
+  now?: number;
 }
 
-/** Draws one frame. The context is set to CSS pixels, the view's unit. */
+/**
+ * Draws one frame. The context is set to CSS pixels, the view's unit. Returns whether
+ * another frame is wanted though nothing moves: a name is still fading in or out.
+ */
 export function drawMap(
   ctx: CanvasRenderingContext2D,
   view: View,
   camera: Camera,
   scene: Scene,
-  { gpuStars = false }: DrawOptions = {},
-) {
+  { gpuStars = false, labels, now = 0 }: DrawOptions = {},
+): boolean {
   ctx.clearRect(0, 0, view.width, view.height);
   const project = projector(camera, view, sizeReference(scene.radiusPc));
   const show = scales(camera, scene.radiusPc);
@@ -505,25 +556,28 @@ export function drawMap(
   // The stars placed on screen here: every one when this canvas draws them; with the stars
   // on the GPU, only those it labels or rings, so a frame never visits every star.
   const placed: Placed[] = [];
-  const { body } = starLook(densityOf(scene.stars.length));
+  const { body } = starLook(densityOf(starCount(scene)));
+  const crowd = crowdOf(starCount(scene));
   if (show.stars > 0) {
     let stars: readonly MapStar[] = scene.stars;
     if (gpuStars) {
-      const { byKey, labeled } = indexOf(scene.stars);
+      // Only those it rings or measures from. drawStarLabels finds the ones it names.
       const keys = [scene.selected, scene.hovered, scene.measure?.from, scene.measure?.to];
-      const extra = new Set(keys.flatMap((k) => (k && byKey.get(k)) || []));
-      stars = [...labeled, ...[...extra].filter((s) => !s.labeled)];
+      stars = [...new Set(keys.flatMap((k) => (k && findStar(scene, k)) || []))];
     }
     for (const star of stars) {
       const p = project(star.position);
       if (!p) continue;
-      const r = radiusOf(star, p);
+      const r = radiusOf(star, p, crowd);
       placed.push({ star, p, r, m: markRadius(r, body) });
     }
   }
   // Farthest first, so nearer stars draw over them.
   placed.sort((a, b) => b.p.depth - a.p.depth);
-  if (!gpuStars) drawStars(ctx, project, placed, scene, show);
+  if (!gpuStars) {
+    if (scene.bulk && show.stars > 0) drawBulk(ctx, project, scene.bulk, show, crowd);
+    drawStars(ctx, project, placed, scene, show, crowd);
+  }
 
   // The center: a star with corner brackets around it, at every distance, marking where
   // the neighborhood is once the Galaxy fills the view.
@@ -551,6 +605,42 @@ export function drawMap(
   }
 
   drawAnnotations(ctx, project, placed, scene, show, c, boxes);
+  const state = labels ?? labelState();
+  const animating = drawStarLabels(ctx, project, view, camera, scene, show, boxes, {
+    state,
+    now,
+    fades: labels !== undefined,
+    crowd,
+    body,
+  });
+  ctx.shadowBlur = 0;
+  return animating;
+}
+
+/**
+ * The bulk set on this canvas, when the GPU can't draw it: a dot per star in its color, with
+ * none of the glows or rings, since a canvas can't draw hundreds of thousands of them a frame.
+ * The labels and rings of the few that need them come with the scene's own (drawMap).
+ */
+function drawBulk(
+  ctx: CanvasRenderingContext2D,
+  project: (p: Vec3) => Projected | null,
+  bulk: BulkStars,
+  show: ReturnType<typeof scales>,
+  crowd: number,
+) {
+  const floats = new Float32Array(bulk.data.bytes);
+  const u8 = new Uint8Array(bulk.data.bytes);
+  for (let i = 0; i < bulk.data.count; i++) {
+    const f = (i * STAR_BYTES) / 4;
+    const p = project([floats[f], floats[f + 1], floats[f + 2]]);
+    if (!p) continue;
+    ctx.globalAlpha = 0.8 * show.stars * fadeAt(floats[f + 4], p.depth, crowd);
+    const b = i * STAR_BYTES + 12;
+    ctx.fillStyle = `rgb(${u8[b]} ${u8[b + 1]} ${u8[b + 2]})`;
+    ctx.fillRect(p.x - 0.75, p.y - 0.75, 1.5, 1.5);
+  }
+  ctx.globalAlpha = 1;
 }
 
 /**
@@ -563,6 +653,7 @@ function drawStars(
   placed: Placed[],
   scene: Scene,
   show: ReturnType<typeof scales>,
+  crowd: number,
 ) {
   const density = densityOf(placed.length);
 
@@ -591,7 +682,11 @@ function drawStars(
   const glow = glowReach(density);
   for (const { star, p, r, m } of placed) {
     const [cr, cg, cb] = star.color;
-    ctx.globalAlpha = (star.uncertain ? 0.5 : 1) * (0.4 + 0.6 * density) * show.stars;
+    ctx.globalAlpha =
+      (star.uncertain ? 0.5 : 1) *
+      (0.4 + 0.6 * density) *
+      show.stars *
+      fadeAt(star.size, p.depth, crowd);
     if (star.hollow) {
       ctx.globalCompositeOperation = "source-over";
       ctx.strokeStyle = `rgb(${cr} ${cg} ${cb} / 0.95)`;
@@ -617,7 +712,8 @@ function drawStars(
     if (star.host && scene.ringHosts) {
       ctx.strokeStyle = HOST;
       ctx.lineWidth = 1.3;
-      ctx.globalAlpha = (0.15 + 0.85 * density ** 2) * show.grid;
+      ctx.globalAlpha =
+        (0.15 + 0.85 * density ** 2) * show.grid * fadeAt(star.size, p.depth, crowd);
       ctx.beginPath();
       ctx.arc(p.x, p.y, m + RING.host, 0, Math.PI * 2);
       ctx.stroke();
@@ -670,19 +766,14 @@ function drawAnnotations(
     ctx.stroke();
   }
 
-  // Labels: the center always; the picked, hovered and measured stars while the stars
-  // show; the Galaxy's once it's in view; the rest of the stars while there's room.
+  // Labels: the center always, the measurement while the stars show, and the Galaxy's once
+  // it's in view. The stars' names come after (drawStarLabels), where these leave room.
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   ctx.shadowColor = "rgb(5 6 12 / 0.95)";
   ctx.shadowBlur = 4;
   if (c) label(ctx, boxes, scene.center.label, c.x, c.y, 11, { force: true, strong: true });
-  const forced = [...new Set([scene.selected, measure?.to, scene.hovered])];
   if (show.stars >= 0.5) {
-    for (const key of forced) {
-      const hit = key ? byKey.get(key) : undefined;
-      if (hit) label(ctx, boxes, hit.star.label, hit.p.x, hit.p.y, hit.m + 2, { force: true });
-    }
     if (measure?.label && from && to) {
       const mx = (from.p.x + to.p.x) / 2;
       const my = (from.p.y + to.p.y) / 2;
@@ -699,14 +790,184 @@ function drawAnnotations(
     }
     ctx.globalAlpha = 1;
   }
-  if (show.grid > 0) {
-    ctx.globalAlpha = show.grid;
-    // Nearer stars first, so the labels that win the room are the ones in front.
-    for (let i = placed.length - 1; i >= 0; i--) {
-      const { star, p, m } = placed[i];
-      if (star.labeled && !forced.includes(star.key)) label(ctx, boxes, star.label, p.x, p.y, m);
-    }
-    ctx.globalAlpha = 1;
+}
+
+/** The spots a star's name can take, by preference: right, left, and for `around`, above and below. */
+function labelSpots(x: number, y: number, r: number, width: number, around: boolean) {
+  const gap = r + 6;
+  const spots: [number, number][] = [
+    [x + gap, y],
+    [x - gap - width, y],
+  ];
+  if (around) {
+    spots.push([x - width / 2, y - gap - 6], [x - width / 2, y + gap + 6]);
   }
+  return spots;
+}
+
+function labelBox([x, y]: [number, number], width: number): Box {
+  return [x - 3, y - 9, x + width + 3, y + 9];
+}
+
+/** Text widths by text: a name is measured once, not every frame. */
+const widths = new Map<string, number>();
+function textWidth(ctx: CanvasRenderingContext2D, text: string) {
+  let width = widths.get(text);
+  if (width === undefined) {
+    width = ctx.measureText(text).width;
+    widths.set(text, width);
+  }
+  return width;
+}
+
+/**
+ * The stars' names (labels.ts says which): placed in order where each overlaps no name
+ * placed before it, a name already shown trying its own spot first, and faded in and out.
+ * Returns whether a name is still fading, or the nearest stars are due to be found again.
+ */
+function drawStarLabels(
+  ctx: CanvasRenderingContext2D,
+  project: (p: Vec3) => Projected | null,
+  view: View,
+  camera: Camera,
+  scene: Scene,
+  show: ReturnType<typeof scales>,
+  boxes: Box[],
+  {
+    state,
+    now,
+    fades,
+    crowd,
+    body,
+  }: { state: LabelState; now: number; fades: boolean; crowd: number; body: number },
+): boolean {
+  const step = fades ? Math.min(100, state.time ? now - state.time : 0) / FADE_MS : 1;
+  state.time = now;
+  ctx.font = LABEL_FONT;
+
+  // The named stars nearest the camera, found again once it has moved and NEAR_EVERY_MS
+  // passed; until then, another frame is due.
+  let due = false;
+  const eye = frameOf(camera, view).eye;
+  const near = state.near;
+  const sameSet = near !== null && near.own === scene.stars && near.bulk === scene.bulk;
+  const moved = !sameSet || near.eye.some((v, i) => v !== eye[i]);
+  if (moved) {
+    if (!sameSet || !fades || now - near.at >= NEAR_EVERY_MS) {
+      state.near = {
+        stars: show.stars > 0 ? nearNamed(scene, camera, view, camera.distance * NEAR) : [],
+        at: now,
+        eye,
+        own: scene.stars,
+        bulk: scene.bulk,
+      };
+    } else {
+      due = true;
+    }
+  }
+
+  // Each candidate, where its star is on screen, by rank: forced, popular, nearest.
+  const margin = 40;
+  const candidates: { star: MapStar; p: Projected; m: number; rank: number; weight: number }[] = [];
+  const add = (star: MapStar | undefined, rank: number, weight: number) => {
+    if (!star) return;
+    const p = project(star.position);
+    if (!p) return;
+    if (p.x < -margin || p.y < -margin || p.x > view.width + margin || p.y > view.height + margin)
+      return;
+    const m = markRadius(radiusOf(star, p, crowd), body);
+    candidates.push({ star, p, m: rank === 0 ? m + 2 : m, rank, weight });
+  };
+  if (show.stars >= 0.5) {
+    for (const key of new Set([scene.selected, scene.measure?.to, scene.hovered])) {
+      if (key) add(findStar(scene, key), 0, 1);
+    }
+  }
+  if (show.grid > 0) {
+    for (const star of indexOf(scene.stars).popular) add(star, 1, show.grid);
+    for (const star of scene.bulk?.popular ?? []) add(star, 1, show.grid);
+    for (const star of state.near?.stars ?? []) add(star, 2, show.grid);
+  }
+  // Within a rank, names already showing first, then the stars nearest the camera.
+  const showing = (key: string) => (state.shown.get(key)?.target ?? 0) === 1;
+  candidates.sort(
+    (a, b) =>
+      a.rank - b.rank ||
+      Number(showing(b.star.key)) - Number(showing(a.star.key)) ||
+      a.p.depth - b.p.depth,
+  );
+
+  const placedKeys = new Set<string>();
+  for (const { star, p, m, rank, weight } of candidates) {
+    if (placedKeys.has(star.key)) continue;
+    placedKeys.add(star.key);
+    const entry = state.shown.get(star.key) ?? {
+      alpha: 0,
+      target: 0,
+      spot: 0,
+      text: star.label,
+      x: 0,
+      y: 0,
+      weight,
+    };
+    const width = textWidth(ctx, star.label);
+    const spots = labelSpots(p.x, p.y, m, width, rank < 2);
+    const order =
+      entry.target === 1 && entry.spot < spots.length
+        ? [entry.spot, ...spots.keys()]
+        : [...spots.keys()];
+    let spot = order.find((i) => !overlaps(labelBox(spots[i], width), boxes)) ?? -1;
+    if (spot < 0 && rank === 0) spot = Math.min(entry.spot, spots.length - 1);
+    if (spot >= 0) {
+      boxes.push(labelBox(spots[spot], width));
+      entry.spot = spot;
+      entry.target = 1;
+    } else {
+      entry.target = 0;
+    }
+    const at = spots[Math.min(entry.spot, spots.length - 1)];
+    Object.assign(entry, { text: star.label, x: at[0], y: at[1], weight });
+    state.shown.set(star.key, entry);
+  }
+
+  // Names no longer wanted fade out beside their stars, where those are still in view.
+  for (const [key, entry] of state.shown) {
+    if (placedKeys.has(key)) continue;
+    entry.target = 0;
+    const star = findStar(scene, key);
+    const p = star && project(star.position);
+    if (!star || !p) {
+      state.shown.delete(key);
+      continue;
+    }
+    const width = textWidth(ctx, entry.text);
+    const spots = labelSpots(p.x, p.y, markRadius(radiusOf(star, p, crowd), body), width, true);
+    const at = spots[Math.min(entry.spot, spots.length - 1)];
+    entry.x = at[0];
+    entry.y = at[1];
+    entry.weight = Math.min(entry.weight, show.grid);
+  }
+
+  // Fade each toward showing or not, draw it, and forget it once gone. Each is outlined
+  // in the night's color, which keeps it readable over a crowd of stars where a soft
+  // shadow doesn't, and costs far less than one.
+  let animating = due;
   ctx.shadowBlur = 0;
+  ctx.fillStyle = "rgb(255 255 255 / 0.88)";
+  ctx.strokeStyle = "rgb(5 6 12 / 0.85)";
+  ctx.lineWidth = 3;
+  ctx.lineJoin = "round";
+  for (const [key, entry] of state.shown) {
+    entry.alpha = entry.target ? Math.min(1, entry.alpha + step) : Math.max(0, entry.alpha - step);
+    if (entry.alpha !== entry.target) animating = true;
+    if (entry.alpha <= 0 && entry.target === 0) {
+      state.shown.delete(key);
+      continue;
+    }
+    ctx.globalAlpha = entry.alpha * entry.weight;
+    ctx.strokeText(entry.text, entry.x, entry.y);
+    ctx.fillText(entry.text, entry.x, entry.y);
+  }
+  ctx.globalAlpha = 1;
+  return animating;
 }

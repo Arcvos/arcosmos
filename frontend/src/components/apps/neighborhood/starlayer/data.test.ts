@@ -12,7 +12,8 @@ function star(fields: Partial<MapStar> = {}): MapStar {
     host: false,
     uncertain: false,
     label: "A star",
-    labeled: false,
+    named: false,
+    popular: false,
     ...fields,
   };
 }

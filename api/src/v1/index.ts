@@ -32,6 +32,7 @@ import { resolveBatch, resolveBatchRoute } from './resolve.ts'
 import { createRouter, resolutionCatalogs } from './router.ts'
 import { listSolutionsRoute, loadSolutions } from './solutions.ts'
 import { stars } from './stars.ts'
+import { allStarsRouter } from './stars-all.ts'
 import { getSystemRoute, loadSystem } from './system.ts'
 import { meteredRoute, recordRequest, requestRecord } from './usage.ts'
 
@@ -288,6 +289,7 @@ export const routes = v1
   .route('/', exoplanets)
   .route('/', classifications)
   .route('/', stars)
+  .route('/', allStarsRouter)
   .route('/', apiKeys)
   .route('/', account)
 

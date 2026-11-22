@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
-  autoLabels,
   colorTemperature,
   designation,
   heliocentric,
   parallaxIsPoor,
   ringStep,
   starColor,
-  starKey,
   MAX_SIZE,
   MIN_SIZE,
   starSize,
@@ -182,21 +180,24 @@ describe("parallaxIsPoor", () => {
   });
 });
 
-describe("autoLabels", () => {
-  it("labels the Sun and the nearest named stars, never unnamed ones", () => {
-    const stars = [
-      star({ cns5: 1, fromSun: 1, distance: 1 }),
-      star({ cns5: 2, name: "Sun", fromSun: 0, distance: 2 }),
-      star({ cns5: 3, name: "Near", fromSun: 3, distance: 3 }),
-      ...Array.from({ length: 30 }, (_, i) =>
-        star({ cns5: 10 + i, name: `Star ${i}`, fromSun: 5, distance: 4 + i }),
-      ),
-    ];
-    const labels = autoLabels(stars);
-    expect(labels.has(starKey(stars[0]))).toBe(false);
-    expect(labels.has(starKey(stars[1]))).toBe(true);
-    expect(labels.has(starKey(stars[2]))).toBe(true);
-    expect(labels.size).toBeLessThanOrEqual(14);
+describe("popular stars", () => {
+  it("are named with a proper name, and bright, too bright for Gaia, or near", () => {
+    const center = { position: null, distance_from_sun: { value: 0 } } as unknown as NearbyCenter;
+    const [vega, sirius, barnard, ogma, epsEri, gj, unnamed] = toMapStars(
+      [
+        star({ cns5: 1, name: "Vega", fromSun: 7.7, g: null }),
+        star({ cns5: 2, name: "Sirius", fromSun: 2.6, g: null }),
+        star({ cns5: 3, name: "Barnard's star", fromSun: 1.8, g: 8.2 }),
+        star({ cns5: 4, name: "Ogma", fromSun: 76.2, g: 8.4 }),
+        star({ cns5: 5, name: "eps Eri", fromSun: 3.2, g: 3.5 }),
+        star({ cns5: 6, name: "GJ 411", fromSun: 2.5, g: 6.3 }),
+        star({ cns5: 7, fromSun: 2, g: 1 }),
+      ],
+      center,
+    );
+    expect([vega, sirius, barnard].map((s) => s.popular)).toEqual([true, true, true]);
+    expect([ogma, epsEri, gj, unnamed].map((s) => s.popular)).toEqual([false, false, false, false]);
+    expect([gj.named, unnamed.named]).toEqual([true, false]);
   });
 });
 

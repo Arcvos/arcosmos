@@ -28,6 +28,11 @@ export interface ApiCall {
   request?: unknown;
   /** The response body, as the API returned it. */
   body: unknown;
+  /**
+   * A response that isn't JSON, such as GET /stars/all's Arrow stream: what it held, shown in
+   * place of the body, and the file the curl command saves it to.
+   */
+  binary?: { summary: string; file: string };
 }
 
 /**
@@ -122,8 +127,8 @@ function CallDetail({ origin, call }: { origin: string; call: ApiCall }) {
           `-H 'Content-Type: application/json'`,
           `-d ${shellQuote(JSON.stringify(call.request))}`,
         ].join(" \\\n  ")
-      : `curl ${auth} ${shellQuote(url)}`;
-  const json = JSON.stringify(call.body, null, 2);
+      : `curl ${auth} ${shellQuote(url)}${call.binary ? ` -o ${shellQuote(call.binary.file)}` : ""}`;
+  const json = call.binary ? "" : JSON.stringify(call.body, null, 2);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 px-5 py-4">
@@ -143,14 +148,20 @@ function CallDetail({ origin, call }: { origin: string; call: ApiCall }) {
           </pre>
         </div>
       )}
-      <div className="relative min-h-0 flex-1">
-        <div className="absolute top-2 right-2 z-10">
-          <CopyButton text={json} label="Copy JSON" />
+      {call.binary ? (
+        <p className="rounded-lg border border-border bg-void p-3 text-xs leading-relaxed text-foreground/85">
+          {call.binary.summary}
+        </p>
+      ) : (
+        <div className="relative min-h-0 flex-1">
+          <div className="absolute top-2 right-2 z-10">
+            <CopyButton text={json} label="Copy JSON" />
+          </div>
+          <pre className="h-full overflow-auto rounded-lg border border-border bg-void p-3 pr-10 font-mono text-[11.5px] leading-relaxed text-foreground/85">
+            {json}
+          </pre>
         </div>
-        <pre className="h-full overflow-auto rounded-lg border border-border bg-void p-3 pr-10 font-mono text-[11.5px] leading-relaxed text-foreground/85">
-          {json}
-        </pre>
-      </div>
+      )}
     </div>
   );
 }

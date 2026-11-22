@@ -4,6 +4,7 @@
 // center is at the origin. Colors and sizes are only a picture of the photometry: the
 // values themselves are printed elsewhere, as the API gives them.
 import { blackbodyColor, displayColor } from "#/components/apps/portrait/spectral";
+import { isPopular } from "./names";
 import type { NearbyCenter, NearbyStar } from "./types";
 
 export type Vec3 = [number, number, number];
@@ -29,16 +30,20 @@ export function heliocentric(
   if (!position) return [0, 0, 0];
   const ra = (position.ra * Math.PI) / 180;
   const dec = (position.dec * Math.PI) / 180;
-  const icrs = [
+  return galactic(
     distancePc * Math.cos(dec) * Math.cos(ra),
     distancePc * Math.cos(dec) * Math.sin(ra),
     distancePc * Math.sin(dec),
-  ];
+  );
+}
+
+/** A heliocentric ICRS cartesian place (x toward RA 0, z toward the pole), on galactic axes. */
+export function galactic(x: number, y: number, z: number): Vec3 {
   const [a, b, c] = ICRS_TO_GALACTIC;
   return [
-    a[0] * icrs[0] + a[1] * icrs[1] + a[2] * icrs[2],
-    b[0] * icrs[0] + b[1] * icrs[1] + b[2] * icrs[2],
-    c[0] * icrs[0] + c[1] * icrs[1] + c[2] * icrs[2],
+    a[0] * x + a[1] * y + a[2] * z,
+    b[0] * x + b[1] * y + b[2] * z,
+    c[0] * x + c[1] * y + c[2] * z,
   ];
 }
 
@@ -177,35 +182,10 @@ export interface MapStar {
   /** Parallax error over 20%: drawn faint, with a dashed outline. */
   uncertain: boolean;
   label: string;
-  /** Labeled without being hovered or picked. */
-  labeled: boolean;
-}
-
-/** How many stars are labeled on their own, at most. */
-const AUTO_LABELS = 14;
-
-/**
- * Which stars get a label without being picked: the Sun, the nearest named stars, the most
- * luminous and the nearest planet hosts, up to AUTO_LABELS.
- */
-export function autoLabels(stars: NearbyStar[]): Set<string> {
-  const named = stars.filter((s) => s.object);
-  // `stars` comes nearest first, as the API orders it.
-  const luminous = named
-    .filter((s) => s.photometry.absolute_g_mag !== null)
-    .sort((a, b) => a.photometry.absolute_g_mag!.value - b.photometry.absolute_g_mag!.value);
-  const picks = [
-    ...named.filter((s) => s.distance_from_sun.value === 0),
-    ...named.slice(0, 8),
-    ...luminous.slice(0, 4),
-    ...named.filter((s) => s.planet_count > 0).slice(0, 4),
-  ];
-  const keys = new Set<string>();
-  for (const s of picks) {
-    if (keys.size >= AUTO_LABELS) break;
-    keys.add(starKey(s));
-  }
-  return keys;
+  /** Has an Arcosmos object, whose name `label` is; else `label` is a designation. */
+  named: boolean;
+  /** A popular star, whose name the map always shows where there's room (names.ts). */
+  popular: boolean;
 }
 
 /** The center's place relative to the Sun. */
@@ -215,7 +195,6 @@ export function centerPosition(center: NearbyCenter): Vec3 {
 
 export function toMapStars(stars: NearbyStar[], center: NearbyCenter): MapStar[] {
   const origin = centerPosition(center);
-  const labels = autoLabels(stars);
   return stars.map((star) => {
     const p = heliocentric(star.position, star.distance_from_sun.value);
     const key = starKey(star);
@@ -228,7 +207,14 @@ export function toMapStars(stars: NearbyStar[], center: NearbyCenter): MapStar[]
       host: star.planet_count > 0,
       uncertain: parallaxIsPoor(star),
       label: starName(star),
-      labeled: labels.has(key),
+      named: star.object !== null,
+      popular:
+        star.object !== null &&
+        isPopular(
+          star.object.canonical_name,
+          star.photometry.g_mag?.value ?? null,
+          star.distance_from_sun.value,
+        ),
     };
   });
 }

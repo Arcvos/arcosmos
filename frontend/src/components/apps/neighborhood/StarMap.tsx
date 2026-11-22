@@ -26,8 +26,9 @@ import {
   type View,
 } from "./camera";
 import type { Galaxy } from "./galaxy/renderer";
-import { drawMap, galaxyView, pick, scales, starView, type Scene } from "./map";
-import { packStars } from "./starlayer/data";
+import { labelState } from "./labels";
+import { drawMap, findStar, galaxyView, pick, scales, starView, type Scene } from "./map";
+import { joinStars, packStars } from "./starlayer/data";
 import { startStarLayer, type StarLayer } from "./starlayer/renderer";
 import type { MapStar, Vec3 } from "./stars";
 
@@ -118,6 +119,8 @@ export function StarMap({
   const held = useRef(new Set<string>());
   const fast = useRef(false);
   const sceneRef = useRef(scene);
+  /** What the names remember between frames, to fade in and out (labels.ts). */
+  const labels = useRef(labelState());
   const hovered = useRef<string | null>(null);
   const redraw = useRef<() => void>(() => {});
   const stopTurning = useRef<() => void>(() => {});
@@ -152,6 +155,7 @@ export function StarMap({
     lastReset.current = resetKey;
     hovered.current = null;
     flight.current = null;
+    labels.current = labelState();
     camera.current = initialCamera(sceneRef.current.radiusPc);
     redraw.current();
   }, [resetKey]);
@@ -186,11 +190,14 @@ export function StarMap({
           request();
         })
       : null;
-    let uploaded: readonly MapStar[] | null = null;
+    // The scene's own stars, then its bulk set (allStars.ts), as one buffer: an index
+    // below the own stars' count is theirs, the rest the bulk set's.
+    let uploaded: { stars: readonly MapStar[]; bulk: Scene["bulk"] } | null = null;
     const upload = () => {
-      if (stars && uploaded !== sceneRef.current.stars) {
-        uploaded = sceneRef.current.stars;
-        stars.setStars(packStars(uploaded));
+      const { stars: own, bulk } = sceneRef.current;
+      if (stars && (uploaded?.stars !== own || uploaded.bulk !== bulk)) {
+        uploaded = { stars: own, bulk };
+        stars.setStars(joinStars(packStars(own), bulk?.data));
       }
     };
     pickAt.current = (x, y) => {
@@ -199,7 +206,11 @@ export function StarMap({
       if (scales(camera.current, scene.radiusPc).stars < 0.5) return null;
       upload();
       const index = stars.pick(starView(camera.current, view.current, scene), x, y);
-      return index === null ? null : (scene.stars[index]?.key ?? null);
+      if (index === null) return null;
+      if (index < scene.stars.length) return scene.stars[index].key;
+      return scene.bulk && index - scene.stars.length < scene.bulk.data.count
+        ? scene.bulk.keyAt(index - scene.stars.length)
+        : null;
     };
 
     // Once the focus and zoom stop changing (turning doesn't count), say where they settled.
@@ -229,12 +240,17 @@ export function StarMap({
         upload();
         stars.draw(starView(camera.current, view.current, current));
       }
-      drawMap(ctx, view.current, camera.current, current, { gpuStars: stars !== null });
+      const animating = drawMap(ctx, view.current, camera.current, current, {
+        gpuStars: stars !== null,
+        labels: labels.current,
+        now: performance.now(),
+      });
       const out = showsGalaxy(camera.current);
       if (out !== atGalaxyRef.current) {
         atGalaxyRef.current = out;
         setAtGalaxy(out);
       }
+      return animating;
     };
     /** Where the held keys move the focus, if anywhere. */
     const keyMove = () => {
@@ -280,7 +296,8 @@ export function StarMap({
       }
       if (again) raf = requestAnimationFrame(frame);
       else last = 0;
-      draw();
+      // A name still fading wants frames of its own, though nothing else moves.
+      if (draw() && !raf) raf = requestAnimationFrame(frame);
     };
     const request = () => {
       if (!raf) raf = requestAnimationFrame(frame);
@@ -351,7 +368,7 @@ export function StarMap({
   /** Flies to orbit a star. */
   function flyToStar(key: string | null) {
     const scene = sceneRef.current;
-    const star = key ? scene.stars.find((s) => s.key === key) : undefined;
+    const star = key ? findStar(scene, key) : undefined;
     if (star) flyTo(starCamera(camera.current, star.position, scene.radiusPc));
   }
 

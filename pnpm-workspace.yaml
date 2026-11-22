@@ -5,6 +5,8 @@ packages:
 # Versions every package shares. Hono must be one version across the API and its RPC
 # clients, or the client types break ("Type instantiation is excessively deep").
 catalog:
+  # Apache Arrow: the API writes GET /stars/all in its format, and the neighborhood app reads it.
+  apache-arrow: ^21.2.0
   hono: ^4.13.17
 
 allowBuilds:

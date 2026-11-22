@@ -33,6 +33,8 @@ export interface StarView {
   reference: number;
   /** How much to soften each glow as stars crowd the view (map.ts, densityOf). */
   density: number;
+  /** How far the set has gone to the sky's look, 0 to 1 (crowd.ts, crowdOf). */
+  crowd: number;
   /** For that crowding: the body and the glow's reach in radii, and the glow's strength (map.ts, starLook). */
   body: number;
   reach: number;
@@ -158,6 +160,7 @@ export function startStarLayer(canvas: HTMLCanvasElement, onLost: () => void): S
     gl.uniform2f(p.uniform("uView"), view.width, view.height);
     gl.uniform1f(p.uniform("uNear"), view.near);
     gl.uniform1f(p.uniform("uReference"), view.reference);
+    gl.uniform1f(p.uniform("uCrowd"), view.crowd);
   };
 
   const quads = () => gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);

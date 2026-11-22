@@ -22,6 +22,7 @@
     "@hono/zod-openapi": "^1.6.3",
     "@hscmap/healpix": "^1.4.12",
     "@scalar/hono-api-reference": "^0.12.17",
+    "apache-arrow": "catalog:",
     "better-auth": "1.7.25",
     "fzstd": "^0.1.1",
     "hono": "catalog:",

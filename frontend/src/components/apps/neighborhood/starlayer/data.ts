@@ -1,7 +1,7 @@
 // The stars the GPU draws (renderer.ts), packed for it: one record of STAR_BYTES per star,
 // interleaved in one ArrayBuffer, so a set of millions is one allocation and one upload, and
 // nothing per star lives in JavaScript. The map's own stars are packed from MapStar here;
-// larger sets (Gaia tiles) can be written in this layout directly.
+// larger sets (allStars.ts, and later Gaia tiles) are written in this layout directly.
 import type { MapStar } from "../stars";
 
 /**
@@ -42,4 +42,14 @@ export function packStars(stars: readonly MapStar[]): StarData {
     floats[f + 4] = star.size;
   });
   return { count: stars.length, bytes };
+}
+
+/** Two packed sets as one, `a`'s stars first: a star of `b` at index i is at a.count + i. */
+export function joinStars(a: StarData, b: StarData | undefined): StarData {
+  if (!b || b.count === 0) return a;
+  if (a.count === 0) return b;
+  const bytes = new Uint8Array((a.count + b.count) * STAR_BYTES);
+  bytes.set(new Uint8Array(a.bytes), 0);
+  bytes.set(new Uint8Array(b.bytes), a.count * STAR_BYTES);
+  return { count: a.count + b.count, bytes: bytes.buffer };
 }

@@ -25,6 +25,7 @@ import { Route as SourcesGaiaRouteImport } from './routes/sources/gaia'
 import { Route as SourcesNasaExoplanetArchiveRouteImport } from './routes/sources/nasa-exoplanet-archive'
 import { Route as SourcesSimbadRouteImport } from './routes/sources/simbad'
 import { Route as SourcesVizierRouteImport } from './routes/sources/vizier'
+import { Route as AppsNeighborhoodStarsDotarrowRouteImport } from './routes/apps/neighborhood/stars[.]arrow'
 import { Route as DocsApiOpenapiDotjsonRouteImport } from './routes/docs/api/openapi[.]json'
 
 const IndexRoute = IndexRouteImport.update({
@@ -108,6 +109,12 @@ const SourcesVizierRoute = SourcesVizierRouteImport.update({
   path: '/sources/vizier',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppsNeighborhoodStarsDotarrowRoute =
+  AppsNeighborhoodStarsDotarrowRouteImport.update({
+    id: '/stars.arrow',
+    path: '/stars.arrow',
+    getParentRoute: () => AppsNeighborhoodRoute,
+  } as any)
 const DocsApiOpenapiDotjsonRoute = DocsApiOpenapiDotjsonRouteImport.update({
   id: '/openapi.json',
   path: '/openapi.json',
@@ -121,7 +128,7 @@ export interface FileRoutesByFullPath {
   '/pricing': typeof PricingRoute
   '/sign-in': typeof SignInRoute
   '/apps/lookup': typeof AppsLookupRoute
-  '/apps/neighborhood': typeof AppsNeighborhoodRoute
+  '/apps/neighborhood': typeof AppsNeighborhoodRouteWithChildren
   '/apps/resolve': typeof AppsResolveRoute
   '/apps/sizes': typeof AppsSizesRoute
   '/apps/system': typeof AppsSystemRoute
@@ -131,6 +138,7 @@ export interface FileRoutesByFullPath {
   '/sources/nasa-exoplanet-archive': typeof SourcesNasaExoplanetArchiveRoute
   '/sources/simbad': typeof SourcesSimbadRoute
   '/sources/vizier': typeof SourcesVizierRoute
+  '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
   '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
 }
 export interface FileRoutesByTo {
@@ -140,7 +148,7 @@ export interface FileRoutesByTo {
   '/pricing': typeof PricingRoute
   '/sign-in': typeof SignInRoute
   '/apps/lookup': typeof AppsLookupRoute
-  '/apps/neighborhood': typeof AppsNeighborhoodRoute
+  '/apps/neighborhood': typeof AppsNeighborhoodRouteWithChildren
   '/apps/resolve': typeof AppsResolveRoute
   '/apps/sizes': typeof AppsSizesRoute
   '/apps/system': typeof AppsSystemRoute
@@ -150,6 +158,7 @@ export interface FileRoutesByTo {
   '/sources/nasa-exoplanet-archive': typeof SourcesNasaExoplanetArchiveRoute
   '/sources/simbad': typeof SourcesSimbadRoute
   '/sources/vizier': typeof SourcesVizierRoute
+  '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
   '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
 }
 export interface FileRoutesById {
@@ -160,7 +169,7 @@ export interface FileRoutesById {
   '/pricing': typeof PricingRoute
   '/sign-in': typeof SignInRoute
   '/apps/lookup': typeof AppsLookupRoute
-  '/apps/neighborhood': typeof AppsNeighborhoodRoute
+  '/apps/neighborhood': typeof AppsNeighborhoodRouteWithChildren
   '/apps/resolve': typeof AppsResolveRoute
   '/apps/sizes': typeof AppsSizesRoute
   '/apps/system': typeof AppsSystemRoute
@@ -170,6 +179,7 @@ export interface FileRoutesById {
   '/sources/nasa-exoplanet-archive': typeof SourcesNasaExoplanetArchiveRoute
   '/sources/simbad': typeof SourcesSimbadRoute
   '/sources/vizier': typeof SourcesVizierRoute
+  '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
   '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
 }
 export interface FileRouteTypes {
@@ -191,6 +201,7 @@ export interface FileRouteTypes {
     | '/sources/nasa-exoplanet-archive'
     | '/sources/simbad'
     | '/sources/vizier'
+    | '/apps/neighborhood/stars.arrow'
     | '/docs/api/openapi.json'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -210,6 +221,7 @@ export interface FileRouteTypes {
     | '/sources/nasa-exoplanet-archive'
     | '/sources/simbad'
     | '/sources/vizier'
+    | '/apps/neighborhood/stars.arrow'
     | '/docs/api/openapi.json'
   id:
     | '__root__'
@@ -229,6 +241,7 @@ export interface FileRouteTypes {
     | '/sources/nasa-exoplanet-archive'
     | '/sources/simbad'
     | '/sources/vizier'
+    | '/apps/neighborhood/stars.arrow'
     | '/docs/api/openapi.json'
   fileRoutesById: FileRoutesById
 }
@@ -239,7 +252,7 @@ export interface RootRouteChildren {
   PricingRoute: typeof PricingRoute
   SignInRoute: typeof SignInRoute
   AppsLookupRoute: typeof AppsLookupRoute
-  AppsNeighborhoodRoute: typeof AppsNeighborhoodRoute
+  AppsNeighborhoodRoute: typeof AppsNeighborhoodRouteWithChildren
   AppsResolveRoute: typeof AppsResolveRoute
   AppsSizesRoute: typeof AppsSizesRoute
   AppsSystemRoute: typeof AppsSystemRoute
@@ -365,6 +378,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SourcesVizierRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/apps/neighborhood/stars.arrow': {
+      id: '/apps/neighborhood/stars.arrow'
+      path: '/stars.arrow'
+      fullPath: '/apps/neighborhood/stars.arrow'
+      preLoaderRoute: typeof AppsNeighborhoodStarsDotarrowRouteImport
+      parentRoute: typeof AppsNeighborhoodRoute
+    }
     '/docs/api/openapi.json': {
       id: '/docs/api/openapi.json'
       path: '/openapi.json'
@@ -374,6 +394,17 @@ declare module '@tanstack/react-router' {
     }
   }
 }
+
+interface AppsNeighborhoodRouteChildren {
+  AppsNeighborhoodStarsDotarrowRoute: typeof AppsNeighborhoodStarsDotarrowRoute
+}
+
+const AppsNeighborhoodRouteChildren: AppsNeighborhoodRouteChildren = {
+  AppsNeighborhoodStarsDotarrowRoute: AppsNeighborhoodStarsDotarrowRoute,
+}
+
+const AppsNeighborhoodRouteWithChildren =
+  AppsNeighborhoodRoute._addFileChildren(AppsNeighborhoodRouteChildren)
 
 interface DocsApiRouteChildren {
   DocsApiOpenapiDotjsonRoute: typeof DocsApiOpenapiDotjsonRoute
@@ -393,7 +424,7 @@ const rootRouteChildren: RootRouteChildren = {
   PricingRoute: PricingRoute,
   SignInRoute: SignInRoute,
   AppsLookupRoute: AppsLookupRoute,
-  AppsNeighborhoodRoute: AppsNeighborhoodRoute,
+  AppsNeighborhoodRoute: AppsNeighborhoodRouteWithChildren,
   AppsResolveRoute: AppsResolveRoute,
   AppsSizesRoute: AppsSizesRoute,
   AppsSystemRoute: AppsSystemRoute,

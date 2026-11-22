@@ -10,9 +10,21 @@ export const PAGE_SIZE = 1000;
  */
 export const MAX_PAGES = 20;
 
+/**
+ * The radius value of the "All" option: every star in the nearby-stars table, drawn from
+ * GET /stars/all (allStars.ts) rather than paged.
+ */
+export const ALL_RADIUS = "all";
+
+/**
+ * The sphere an "All" map's first page is asked for, for its table: the widest the API takes.
+ * The thousand stars nearest any center lie within about 15 pc of it.
+ */
+export const ALL_REACH = "100 pc";
+
 export interface NeighborhoodQuery {
   q: string;
-  /** A distance with its unit, as the API takes it: `20 ly`. */
+  /** A distance with its unit, as the API takes it (`20 ly`), or ALL_RADIUS. */
   radius: string;
   /** Only the stars the NASA Exoplanet Archive lists planets for. */
   planets: boolean;
@@ -35,7 +47,7 @@ export const viewNeighborhood = createServerFn({ method: "GET" })
   .validator((input: NeighborhoodQuery) => input)
   .handler(async ({ data: { q, radius, planets } }) => {
     const query: NearbyParams = {
-      radius,
+      radius: radius === ALL_RADIUS ? ALL_REACH : radius,
       limit: String(PAGE_SIZE),
       ...(planets && { has_planets: "true" as const }),
     };

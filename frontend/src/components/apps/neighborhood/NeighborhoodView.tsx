@@ -6,6 +6,7 @@ import { CatalogCard, PanelHeading, ResolutionNote } from "#/components/apps/par
 import type { Example } from "#/components/apps/SearchForm";
 import { Card } from "#/components/ui/card";
 import {
+  ALL_RADIUS,
   LOCATE_QUERY,
   locateStar,
   MAX_PAGES,
@@ -33,6 +34,7 @@ import {
   type Measurement,
 } from "./StarDetails";
 import { StarTable } from "./StarTable";
+import { useAllStars, useBulkRecords, type AllStarsState } from "./useAllStars";
 import { useExploration, type ExploreStatus } from "./useExploration";
 import {
   centerKey,
@@ -141,6 +143,37 @@ function explorationNotices(status: ExploreStatus, extra: number): Notice[] {
   return [];
 }
 
+/** Short notes on the "All" option's stars (useAllStars.ts): loading, failed, or drawn. */
+function allNotices(
+  state: AllStarsState,
+  recordError: string | null,
+  nearest: number,
+  centerName: string,
+  planets: boolean,
+): Notice[] {
+  const mb = (bytes: number) => `${(bytes / 1e6).toFixed(1)} MB`;
+  const notices: Notice[] = [];
+  if (state.error) {
+    notices.push({
+      tone: "error",
+      text: `Every star didn't load: ${state.error} The map shows the nearest to ${centerName}.`,
+    });
+  } else if (!state.all) {
+    notices.push({
+      tone: "info",
+      text: `Loading every star in the nearby-stars catalogs${state.received ? `: ${mb(state.received)} so far` : ""}.`,
+    });
+  } else {
+    notices.push({
+      tone: "info",
+      text: `Drawing every ${planets ? "planet host" : "star"} in CNS5 and GCNS, out to about 408 ly from the Sun (${mb(state.all.bytes)}). The table lists the ${nearest.toLocaleString("en-US")} nearest the map's center.`,
+    });
+  }
+  if (recordError)
+    notices.push({ tone: "error", text: `The picked star's details didn't load: ${recordError}` });
+  return notices;
+}
+
 /**
  * Short notes on what the map leaves out: stars still loading, stars past the pages drawn, a
  * failed page, the catalog's edge.
@@ -206,11 +239,14 @@ export function NeighborhoodView({
   const { origin, query } = result;
   const { center, target, resolution, query: echo } = first.metadata;
   const radius = query.radius;
+  // The "All" option: every star in the table is drawn from GET /stars/all (useAllStars.ts).
+  // The search's first page, the nearest stars to the center, still fills the table.
+  const everything = search.radius === ALL_RADIUS;
 
   // The pages after the first, loaded here after the page renders (nearbyPage), each drawn as
   // it arrives; `unreachable` is the page a request for which failed outright.
   const [more, setMore] = useState<MorePage[]>([]);
-  const [loading, setLoading] = useState(Boolean(first.metadata.page.next_cursor));
+  const [loading, setLoading] = useState(!everything && Boolean(first.metadata.page.next_cursor));
   const [unreachable, setUnreachable] = useState<number | null>(null);
 
   const failedIndex = more.findIndex((m) => "error" in m.body);
@@ -224,12 +260,17 @@ export function NeighborhoodView({
         ? { page: unreachable, message: "The app couldn't reach the Arcosmos API." }
         : null;
 
-  // The Sun, as the map places it: the center's place from the Sun, reversed.
-  const sun = useMemo(() => centerPosition(center).map((v) => -v) as Vec3, [center]);
+  // The center's place from the Sun, and the Sun as the map places it: that, reversed.
+  const centerFromSun = useMemo(() => centerPosition(center), [center]);
+  const sun = useMemo(() => centerFromSun.map((v) => -v) as Vec3, [centerFromSun]);
 
   // Stars loaded around wherever the camera settles, beyond the search's sphere. The map
   // draws them with the search's; the table, the counts and the notices stay the search's.
-  const searchedKeys = useMemo(() => new Set(stars.map(starKey)), [stars]);
+  // The center's own row too: the center is drawn apart (map.ts), never as one of the stars.
+  const searchedKeys = useMemo(
+    () => new Set([...stars.map(starKey), centerKey(center)]),
+    [stars, center],
+  );
   const exploration = useExploration({
     resetKey: result,
     sun,
@@ -247,6 +288,17 @@ export function NeighborhoodView({
 
   const byKey = useMemo(() => new Map(mapped.map((s) => [starKey(s), s])), [mapped]);
   const mapStars = useMemo(() => toMapStars(mapped, center), [mapped, center]);
+
+  // Every star, for the "All" option, and the records of those picked (useAllStars.ts).
+  const allState = useAllStars({
+    enabled: everything,
+    origin: centerFromSun,
+    skip: searchedKeys,
+    planets: Boolean(search.planets),
+  });
+  const bulk = allState.bulk;
+  const bulkRecords = useBulkRecords({ bulk, sun, resetKey: result });
+  const { fetchRecord } = bulkRecords;
 
   const [selected, setSelected] = useState<string | null>(null);
   const [measuring, setMeasuring] = useState(false);
@@ -274,7 +326,7 @@ export function NeighborhoodView({
     setDistanceCall(null);
     setExtraCatalogs([]);
     setMore([]);
-    setLoading(Boolean(first.metadata.page.next_cursor));
+    setLoading(!everything && Boolean(first.metadata.page.next_cursor));
     setUnreachable(null);
     setGoTo(null);
     setSeeking(null);
@@ -289,7 +341,7 @@ export function NeighborhoodView({
   // The rest of the sphere, a page at a time, up to MAX_PAGES in all. A new search stops it.
   useEffect(() => {
     let cursor: string | null = first.metadata.page.next_cursor;
-    if (!cursor) return;
+    if (!cursor || everything) return;
     let cancelled = false;
     const target = first.metadata.target.id;
     void (async () => {
@@ -311,17 +363,24 @@ export function NeighborhoodView({
     return () => {
       cancelled = true;
     };
-  }, [first, query]);
+  }, [first, query, everything]);
 
   // The searched star has loaded: pick it.
-  if (seeking && byKey.has(seeking)) {
+  if (seeking && (byKey.has(seeking) || (bulk?.find(seeking) ?? -1) >= 0)) {
     setSeeking(null);
     setSelected(seeking);
     setMeasuring(false);
     setMeasurement(null);
   }
 
-  const picked = selected ? (byKey.get(selected) ?? null) : null;
+  const picked = selected
+    ? (byKey.get(selected) ?? bulkRecords.records.get(selected) ?? null)
+    : null;
+
+  // A star of the bulk set picked: fetch its full record.
+  useEffect(() => {
+    if (selected && bulk && !byKey.has(selected)) void fetchRecord(selected);
+  }, [selected, bulk, byKey, fetchRecord]);
 
   async function measure(from: NearbyStar, to: NearbyStar) {
     const run = ++measureRun.current;
@@ -364,8 +423,9 @@ export function NeighborhoodView({
     setSeeking(null);
     setFound((f) => f && { ...f, notice: null });
     if (measuring && picked && key && key !== selected) {
-      const to = byKey.get(key);
+      const to = byKey.get(key) ?? bulkRecords.records.get(key);
       if (to) void measure(picked, to);
+      else void fetchRecord(key).then((star) => star && measure(picked, star));
       return;
     }
     if (measuring && !key) return; // a click on empty space doesn't end a measurement
@@ -402,15 +462,16 @@ export function NeighborhoodView({
       const position: Vec3 = [there[0] - here[0], there[1] - here[1], there[2] - here[2]];
       setGoTo((g) => ({ position, n: (g?.n ?? 0) + 1 }));
       // Load the stars there while the camera flies, so they're drawn when it arrives. Its
-      // settling there then finds them loaded.
-      exploration.explore(position, starDistance(echo.radius.pc));
+      // settling there then finds them loaded. With every star drawn, there's nothing to load.
+      if (!everything) exploration.explore(position, starDistance(echo.radius.pc));
       measureRun.current++;
       setMeasuring(false);
       setMeasurement(null);
       // The map's own center is drawn apart from its stars, and its details show unpicked.
       const key = star.object.id === center.object.id ? null : centerKey(star);
-      setSelected(key && byKey.has(key) ? key : null);
-      setSeeking(key && !byKey.has(key) ? key : null);
+      const drawn = key !== null && (byKey.has(key) || (bulk?.find(key) ?? -1) >= 0);
+      setSelected(drawn ? key : null);
+      setSeeking(key && !drawn ? key : null);
       setFound({
         call,
         notice:
@@ -451,6 +512,7 @@ export function NeighborhoodView({
   const scene: Scene = useMemo(
     () => ({
       stars: mapStars,
+      bulk,
       radiusPc: echo.radius.pc,
       ringStepLy: ringStep(echo.radius.pc),
       center: { label: center.object.canonical_name, color: CENTER_COLOR },
@@ -470,6 +532,7 @@ export function NeighborhoodView({
     }),
     [
       mapStars,
+      bulk,
       echo.radius.pc,
       center.object.canonical_name,
       sun,
@@ -483,6 +546,7 @@ export function NeighborhoodView({
   const catalogs = mergeCatalogs([
     first.metadata.catalogs,
     ...loaded.map((b) => b.metadata.catalogs),
+    allState.all?.catalogs ?? [],
     extraCatalogs,
   ]);
   const calls: ApiCall[] = [
@@ -496,22 +560,58 @@ export function NeighborhoodView({
       path: `/objects/${target.id}/nearby?${nearbyQuery(query, m.cursor)}`,
       body: m.body,
     })),
+    ...(everything
+      ? [
+          {
+            label: "Every star",
+            path: "/stars/all",
+            body: null,
+            binary: {
+              summary: allState.all
+                ? `An Apache Arrow stream of ${allState.all.count.toLocaleString("en-US")} stars, ${(allState.all.bytes / 1e6).toFixed(1)} MB: every row of the nearby-stars table, with its catalog and record, position, color, absolute magnitude, parallax over error, planet count and designations. pyarrow, polars and DuckDB read it directly.`
+                : "An Apache Arrow stream of every star in the nearby-stars table, still loading.",
+              file: "stars.arrow",
+            },
+          },
+        ]
+      : []),
+    ...(bulkRecords.call ? [bulkRecords.call] : []),
     ...(distanceCall ? [distanceCall] : []),
     ...(found ? [found.call] : []),
     ...exploration.calls,
   ];
 
-  const total = first.metadata.page.total;
-  const hosts = stars.filter((s) => s.planet_count > 0).length;
-  const planetCount = stars.reduce((sum, s) => sum + s.planet_count, 0);
+  // With every star, the counts are the table's, once it has loaded.
+  const all = allState.all;
+  const total = everything
+    ? all
+      ? search.planets
+        ? all.hosts
+        : all.count
+      : null
+    : first.metadata.page.total;
+  const hosts = everything ? (all?.hosts ?? null) : stars.filter((s) => s.planet_count > 0).length;
+  const planetCount = everything
+    ? (all?.planetTotal ?? null)
+    : stars.reduce((sum, s) => sum + s.planet_count, 0);
   const nearest = stars[0];
   const notices = [
     ...(found?.notice ? [found.notice] : []),
-    ...noticesFor(first, stars.length, loading, failed, radius, Boolean(search.planets)),
-    ...explorationNotices(exploration.status, mapped.length - stars.length),
+    ...(everything
+      ? allNotices(
+          allState,
+          bulkRecords.error,
+          stars.length,
+          center.object.canonical_name,
+          Boolean(search.planets),
+        )
+      : [
+          ...noticesFor(first, stars.length, loading, failed, radius, Boolean(search.planets)),
+          ...explorationNotices(exploration.status, mapped.length - stars.length),
+        ]),
   ];
   const pickedExplored = picked !== null && !searchedKeys.has(starKey(picked));
-  const count = (n: number) => n.toLocaleString("en-US");
+  const count = (n: number | null) => (n === null ? "Loading…" : n.toLocaleString("en-US"));
   const facts: Fact[] = [
     {
       label: search.planets ? "Planet hosts" : "Stars",
@@ -535,7 +635,7 @@ export function NeighborhoodView({
     eyebrow: "Stellar neighborhood of",
     title: center.object.canonical_name,
     badge: <TypeBadge type={center.object.object_type} />,
-    detail: radius,
+    detail: everything ? "every star" : radius,
     note:
       center.via === "host_star"
         ? `${target.canonical_name} is a planet, so the map is centered on the star it orbits.`
@@ -545,7 +645,9 @@ export function NeighborhoodView({
     calls,
   };
 
-  const mapLabel = `A 3D map of ${stars.length} stars within ${radius} of ${center.object.canonical_name}. The table below the map lists them.`;
+  const mapLabel = everything
+    ? `A 3D map of every star in the nearby-stars catalogs${all ? `, ${count(all.count)}` : ""}, around ${center.object.canonical_name}. The table below the map lists the ${stars.length} nearest.`
+    : `A 3D map of ${stars.length} stars within ${radius} of ${center.object.canonical_name}. The table below the map lists them.`;
 
   return (
     <AppPage>
@@ -593,7 +695,7 @@ export function NeighborhoodView({
           resetKey={`${center.object.id}:${echo.radius.pc}:${Boolean(search.planets)}`}
           label={mapLabel}
           onPick={(key) => pick(key, "map")}
-          onSettle={exploration.explore}
+          onSettle={everything ? undefined : exploration.explore}
           goTo={goTo}
         />
       </Viewport>
@@ -624,8 +726,12 @@ export function NeighborhoodView({
 
         {stars.length > 0 && (
           <section className="flex flex-col gap-3">
-            <PanelHeading count={stars.length}>Stars within {radius}</PanelHeading>
+            <PanelHeading count={stars.length}>
+              {everything ? `The ${count(stars.length)} nearest stars` : `Stars within ${radius}`}
+            </PanelHeading>
             <p className="max-w-[72ch] text-sm leading-relaxed text-muted-foreground">
+              {everything &&
+                "The map draws every star in the catalogs; the table lists the nearest page of them. "}
               Nearest {center.object.canonical_name} first, as the API orders them. Distances are
               derived by the API from parallaxes. Magnitudes are Gaia's, as each star's catalog
               publishes them, and absolute G is derived from G and the parallax.
