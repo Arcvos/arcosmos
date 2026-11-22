@@ -29,7 +29,7 @@ import type { Galaxy } from "./galaxy/renderer";
 import { drawMap, galaxyView, pick, scales, starView, type Scene } from "./map";
 import { packStars } from "./starlayer/data";
 import { startStarLayer, type StarLayer } from "./starlayer/renderer";
-import type { MapStar } from "./stars";
+import type { MapStar, Vec3 } from "./stars";
 
 /** Radians per second the map turns until it's touched. */
 const AUTO_TURN = 0.05;
@@ -37,6 +37,8 @@ const AUTO_TURN = 0.05;
 const DRAG_TURN = 0.0075;
 /** Pointer travel, in CSS pixels, below which a press is a click rather than a drag. */
 const CLICK_SLOP = 5;
+/** How long the focus and zoom must hold still, ms, before the map counts them as settled. */
+const SETTLE_MS = 400;
 /** Two taps this close in time (ms) and space (CSS pixels) are a double tap. */
 const DOUBLE_TAP_MS = 350;
 const DOUBLE_TAP_SLOP = 24;
@@ -79,15 +81,23 @@ export function StarMap({
   scene,
   resetKey,
   onPick,
+  onSettle,
   label,
 }: {
   scene: Scene;
   resetKey: string;
   /** A star's key, or null for empty space. */
   onPick: (key: string | null) => void;
+  /**
+   * The camera's focus and its distance from it, once they've held still (SETTLE_MS) with the
+   * stars in view: where the map can load the stars around (useExploration.ts).
+   */
+  onSettle?: (focus: Vec3, distance: number) => void;
   /** What the map shows, for screen readers. */
   label: string;
 }) {
+  const onSettleRef = useRef(onSettle);
+  onSettleRef.current = onSettle;
   const viewport = useViewport();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const galaxyRef = useRef<HTMLCanvasElement>(null);
@@ -186,7 +196,27 @@ export function StarMap({
       return index === null ? null : (scene.stars[index]?.key ?? null);
     };
 
+    // Once the focus and zoom stop changing (turning doesn't count), say where they settled.
+    let settled: { focus: Vec3; distance: number } | null = null;
+    let settleTimer = 0;
+    const watchSettle = () => {
+      const c = camera.current;
+      const same =
+        settled !== null &&
+        settled.distance === c.distance &&
+        settled.focus.every((v, i) => v === c.focus[i]);
+      if (same) return;
+      settled = { focus: [...c.focus], distance: c.distance };
+      window.clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(() => {
+        const now = camera.current;
+        if (flight.current || scales(now, sceneRef.current.radiusPc).stars < 0.5) return;
+        onSettleRef.current?.([...now.focus], now.distance);
+      }, SETTLE_MS);
+    };
+
     const draw = () => {
+      watchSettle();
       const current = { ...sceneRef.current, hovered: hovered.current, stems: stemsRef.current };
       galaxy?.draw(galaxyView(camera.current, view.current, current));
       if (stars) {
@@ -273,6 +303,7 @@ export function StarMap({
 
     return () => {
       stopped = true;
+      window.clearTimeout(settleTimer);
       galaxy?.stop();
       stars?.stop();
       pickAt.current = () => null;

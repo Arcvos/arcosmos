@@ -827,8 +827,23 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
     - Flights (to a star, reset, the Milky Way) follow van Wijk and Nuij's zoom-and-pan
       path (`flight`), which pulls back to cross a long way. `camera.test.ts` pins the
       zoom, pan and flight geometry.
-    - Only the searched sphere's stars are loaded, so flying beyond it finds them thinning
-      out. Loading stars around the focus is the next step.
+  - **Stars load around wherever the camera settles** (`useExploration.ts`, `explore.ts`), so
+    flying out of the searched sphere finds the stars there.
+    - The map reports a settle (`onSettle`) once the focus and distance have held for 400 ms,
+      while the stars are shown (not from the Galaxy's distance, nor during a flight).
+    - It loads a sphere around the focus about as wide as the camera's distance (4 to 25 pc,
+      `exploreRadius`), from `GET /sky/nearby`, up to 8 pages of 1,000 (`starsAround` in
+      `server/neighborhood.ts`). The point goes as ICRS and a distance from the Sun
+      (`sphereQuery`, `icrsOf` in `stars.ts`).
+    - Nothing loads while the focus is inside the search's sphere (`insideSearch`), so the
+      opening view shows only what was searched. Nor where a loaded sphere holds the new
+      one's middle half (`covered`), nor past the table's reach, about 100 pc from the Sun
+      (`reachable`); there a notice says so.
+    - Stars already drawn aren't added twice. Past 50,000 explored stars the oldest go first.
+      A new search starts over.
+    - Explored stars are drawn and picked like the search's own, and their calls join the API
+      calls. The table lists only the search's own. A picked explored star shows no distance
+      from the map's center, since `distance` in its response is from the explored point.
   - Each star's line to the plane and its foot (`stems` in the scene) start off, always: with
     thousands of stars they turn into noise. A button in the map's controls turns them on. The
     planet hosts' rings don't depend on it.

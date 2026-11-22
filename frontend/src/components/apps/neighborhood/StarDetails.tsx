@@ -118,6 +118,7 @@ export function CenterDetails({
 /** A picked star: what the API gives for it, links, and measuring to another star. */
 export function StarDetails({
   star,
+  explored = false,
   center,
   catalogs,
   search,
@@ -127,6 +128,11 @@ export function StarDetails({
   onClose,
 }: {
   star: NearbyStar;
+  /**
+   * Loaded around where the camera settled rather than by the search: its `distance` is from
+   * that point, not from the center, so only the distance from the Sun is shown.
+   */
+  explored?: boolean;
   center: NearbyCenter;
   catalogs: CatalogInfo[];
   search: MapSearch;
@@ -166,9 +172,11 @@ export function StarDetails({
 
       <div className={FACTS_PLACE}>
         <dl className={FACTS}>
-          <Fact label={`From ${center.object.canonical_name}`}>
-            <QuantityValue q={star.distance} />
-          </Fact>
+          {!explored && (
+            <Fact label={`From ${center.object.canonical_name}`}>
+              <QuantityValue q={star.distance} />
+            </Fact>
+          )}
           <Fact label="From the Sun">
             <QuantityValue q={star.distance_from_sun} />
           </Fact>
@@ -264,6 +272,7 @@ export function StarDetails({
  */
 export function PickSummary({
   star,
+  explored = false,
   center,
   measuring,
   measurement,
@@ -272,6 +281,8 @@ export function PickSummary({
   fullscreen,
 }: {
   star: NearbyStar;
+  /** Loaded around where the camera settled: no distance from the center (StarDetails). */
+  explored?: boolean;
   center: NearbyCenter;
   measuring: boolean;
   measurement: Measurement | null;
@@ -293,10 +304,14 @@ export function PickSummary({
       <Facts
         columns={2}
         facts={[
-          {
-            label: `From ${center.object.canonical_name}`,
-            value: <QuantityValue q={star.distance} />,
-          },
+          ...(explored
+            ? []
+            : [
+                {
+                  label: `From ${center.object.canonical_name}`,
+                  value: <QuantityValue q={star.distance} />,
+                },
+              ]),
           { label: "From the Sun", value: <QuantityValue q={star.distance_from_sun} /> },
           { label: "Absolute G", value: <QuantityValue q={star.photometry.absolute_g_mag} /> },
           { label: "Planets", value: star.planet_count },

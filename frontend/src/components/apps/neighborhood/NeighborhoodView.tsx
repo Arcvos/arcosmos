@@ -25,6 +25,7 @@ import {
   type Measurement,
 } from "./StarDetails";
 import { StarTable } from "./StarTable";
+import { useExploration, type ExploreStatus } from "./useExploration";
 import {
   centerPosition,
   ringStep,
@@ -107,6 +108,28 @@ function Legend({ centerName }: { centerName: string }) {
       </p>
     </section>
   );
+}
+
+/** Short notes on the stars loaded around where the camera settles (useExploration.ts). */
+function explorationNotices(status: ExploreStatus, extra: number): Notice[] {
+  if (status === "beyond") {
+    return [
+      {
+        tone: "info",
+        text: "No stars to load around here: the nearby-stars catalog reaches about 100 pc (326 ly) from the Sun.",
+      },
+    ];
+  }
+  if (status === "loading") return [{ tone: "info", text: "Loading the stars around the view." }];
+  if (extra > 0) {
+    return [
+      {
+        tone: "info",
+        text: `Also drawing ${extra.toLocaleString("en-US")} stars loaded around where you've flown. The table lists the search's own.`,
+      },
+    ];
+  }
+  return [];
 }
 
 /**
@@ -192,8 +215,29 @@ export function NeighborhoodView({
         ? { page: unreachable, message: "The app couldn't reach the Arcosmos API." }
         : null;
 
-  const byKey = useMemo(() => new Map(stars.map((s) => [starKey(s), s])), [stars]);
-  const mapStars = useMemo(() => toMapStars(stars, center), [stars, center]);
+  // The Sun, as the map places it: the center's place from the Sun, reversed.
+  const sun = useMemo(() => centerPosition(center).map((v) => -v) as Vec3, [center]);
+
+  // Stars loaded around wherever the camera settles, beyond the search's sphere. The map
+  // draws them with the search's; the table, the counts and the notices stay the search's.
+  const searchedKeys = useMemo(() => new Set(stars.map(starKey)), [stars]);
+  const exploration = useExploration({
+    resetKey: result,
+    sun,
+    radiusPc: echo.radius.pc,
+    planets: Boolean(search.planets),
+    searchedKeys,
+  });
+  const mapped = useMemo(
+    () =>
+      exploration.explored.length === 0
+        ? stars
+        : [...stars, ...exploration.explored.filter((s) => !searchedKeys.has(starKey(s)))],
+    [stars, exploration.explored, searchedKeys],
+  );
+
+  const byKey = useMemo(() => new Map(mapped.map((s) => [starKey(s), s])), [mapped]);
+  const mapStars = useMemo(() => toMapStars(mapped, center), [mapped, center]);
 
   const [selected, setSelected] = useState<string | null>(null);
   const [measuring, setMeasuring] = useState(false);
@@ -310,8 +354,6 @@ export function NeighborhoodView({
     setSelected(null);
   }
 
-  // The Sun, as the map places it: the center's place from the Sun, reversed.
-  const sun = useMemo(() => centerPosition(center).map((v) => -v) as Vec3, [center]);
   const scene: Scene = useMemo(
     () => ({
       stars: mapStars,
@@ -361,13 +403,18 @@ export function NeighborhoodView({
       body: m.body,
     })),
     ...(distanceCall ? [distanceCall] : []),
+    ...exploration.calls,
   ];
 
   const total = first.metadata.page.total;
   const hosts = stars.filter((s) => s.planet_count > 0).length;
   const planetCount = stars.reduce((sum, s) => sum + s.planet_count, 0);
   const nearest = stars[0];
-  const notices = noticesFor(first, stars.length, loading, failed, radius, Boolean(search.planets));
+  const notices = [
+    ...noticesFor(first, stars.length, loading, failed, radius, Boolean(search.planets)),
+    ...explorationNotices(exploration.status, mapped.length - stars.length),
+  ];
+  const pickedExplored = picked !== null && !searchedKeys.has(starKey(picked));
   const count = (n: number) => n.toLocaleString("en-US");
   const facts: Fact[] = [
     {
@@ -429,6 +476,7 @@ export function NeighborhoodView({
           picked ? (
             <PickSummary
               star={picked}
+              explored={pickedExplored}
               center={center}
               measuring={measuring}
               measurement={measurement}
@@ -448,6 +496,7 @@ export function NeighborhoodView({
           resetKey={`${center.object.id}:${echo.radius.pc}:${Boolean(search.planets)}`}
           label={mapLabel}
           onPick={(key) => pick(key, "map")}
+          onSettle={exploration.explore}
         />
       </Viewport>
 
@@ -458,6 +507,7 @@ export function NeighborhoodView({
             {picked ? (
               <StarDetails
                 star={picked}
+                explored={pickedExplored}
                 center={center}
                 catalogs={catalogs}
                 search={search}
@@ -476,7 +526,7 @@ export function NeighborhoodView({
 
         {stars.length > 0 && (
           <section className="flex flex-col gap-3">
-            <PanelHeading count={stars.length}>Stars on the map</PanelHeading>
+            <PanelHeading count={stars.length}>Stars within {radius}</PanelHeading>
             <p className="max-w-[72ch] text-sm leading-relaxed text-muted-foreground">
               Nearest {center.object.canonical_name} first, as the API orders them. Distances are
               derived by the API from parallaxes. Magnitudes are Gaia's, as each star's catalog

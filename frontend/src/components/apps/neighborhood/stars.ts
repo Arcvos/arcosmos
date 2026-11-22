@@ -43,6 +43,23 @@ export function heliocentric(
 }
 
 /**
+ * A place relative to the Sun, in parsecs on galactic axes, as a position on the sky (ICRS,
+ * degrees, right ascension from 0 up to 360) and a distance from the Sun: heliocentric's
+ * inverse. The rotation's inverse is its transpose.
+ */
+export function icrsOf(p: Vec3): { ra: number; dec: number; distancePc: number } {
+  const [a, b, c] = ICRS_TO_GALACTIC;
+  const x = a[0] * p[0] + b[0] * p[1] + c[0] * p[2];
+  const y = a[1] * p[0] + b[1] * p[1] + c[1] * p[2];
+  const z = a[2] * p[0] + b[2] * p[1] + c[2] * p[2];
+  const distancePc = Math.hypot(x, y, z);
+  if (distancePc === 0) return { ra: 0, dec: 0, distancePc };
+  const ra = ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+  const dec = (Math.asin(Math.min(1, Math.max(-1, z / distancePc))) * 180) / Math.PI;
+  return { ra, dec, distancePc };
+}
+
+/**
  * Gaia BP - RP against effective temperature for main-sequence stars, after Pecaut &
  * Mamajek (2013, updated table). Only colors the dots: a white dwarf or giant of the same
  * color is a different temperature.

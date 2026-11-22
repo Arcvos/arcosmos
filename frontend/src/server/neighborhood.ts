@@ -66,6 +66,32 @@ export const nearbyPage = createServerFn({ method: "GET" })
     return { cursor, body };
   });
 
+/** The query string the app sends GET /sky/nearby: a point and a radius, as explore.ts writes them. */
+export interface PointParams {
+  ra: string;
+  dec: string;
+  distance: string;
+  radius: string;
+}
+
+/**
+ * A page of GET /sky/nearby: the stars around a point in space, as the map loads them around
+ * where its camera settles (useExploration.ts). Relayed as the API returns it, with the query
+ * it was asked, for the page's list of calls.
+ */
+export const starsAround = createServerFn({ method: "GET" })
+  .validator((input: { point: PointParams; planets: boolean; cursor?: string }) => input)
+  .handler(async ({ data: { point, planets, cursor } }) => {
+    const query = {
+      ...point,
+      limit: String(PAGE_SIZE),
+      ...(planets && { has_planets: "true" as const }),
+      ...(cursor && { cursor }),
+    };
+    const body = await (await api("neighborhood").sky.nearby.$get({ query })).json();
+    return { query, body };
+  });
+
 /** GET /objects/{from}/distance/{to}: the distance between two stars, by object id. */
 export const measureDistance = createServerFn({ method: "GET" })
   .validator((input: { from: string; to: string }) => input)
