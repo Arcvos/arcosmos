@@ -438,7 +438,7 @@ export function NeighborhoodView({
             />
           ) : (
             <p className="text-[11px] text-muted-foreground/80 sm:hidden">
-              Drag to turn · Pinch to zoom · Tap a star
+              Drag to turn · Two fingers to pan and zoom · Double-tap a star to fly to it
             </p>
           )
         }

@@ -9,23 +9,24 @@ import {
 } from "lucide-react";
 import { useViewport, ViewportButton, ViewportControls } from "#/components/apps/viewport/Viewport";
 import { fitCanvas } from "#/lib/canvas";
-import type { Galaxy } from "./galaxy/renderer";
 import {
   MAX_PITCH,
-  cameraBetween,
-  drawMap,
+  flight as flightPath,
   galaxyCamera,
-  galaxyView,
   initialCamera,
-  pick,
-  scales,
+  liftBy,
+  moveBy,
+  panBy,
   showsGalaxy,
-  starView,
+  starCamera,
+  zoomAt,
   zoomLimits,
   type Camera,
-  type Scene,
+  type Flight,
   type View,
-} from "./map";
+} from "./camera";
+import type { Galaxy } from "./galaxy/renderer";
+import { drawMap, galaxyView, pick, scales, starView, type Scene } from "./map";
 import { packStars } from "./starlayer/data";
 import { startStarLayer, type StarLayer } from "./starlayer/renderer";
 import type { MapStar } from "./stars";
@@ -36,18 +37,40 @@ const AUTO_TURN = 0.05;
 const DRAG_TURN = 0.0075;
 /** Pointer travel, in CSS pixels, below which a press is a click rather than a drag. */
 const CLICK_SLOP = 5;
-/** How long the camera takes to fly out to the whole Milky Way, or back, in milliseconds. */
-const FLIGHT_MS = 2600;
+/** Two taps this close in time (ms) and space (CSS pixels) are a double tap. */
+const DOUBLE_TAP_MS = 350;
+const DOUBLE_TAP_SLOP = 24;
+/** How fast the keys move the focus, in camera distances per second, and with Shift held. */
+const KEY_SPEED = 0.8;
+const KEY_SPEED_FAST = 2.4;
+/** Keys that move the focus: along the plane the way the camera faces, to its right, and up. */
+const MOVE_KEYS: Record<string, [ahead: number, right: number, up: number]> = {
+  w: [1, 0, 0],
+  s: [-1, 0, 0],
+  d: [0, 1, 0],
+  a: [0, -1, 0],
+  e: [0, 0, 1],
+  q: [0, 0, -1],
+};
 
 /**
- * The 3D map, filling its Viewport and centered in it, the panels floating over it: drag
- * to turn it, pinch or Ctrl+scroll (or the buttons) to zoom, click a star to pick it. It
- * turns slowly on its own until touched, unless the reader prefers reduced motion. A new
+ * The 3D map, filling its Viewport and centered in it, the panels floating over it. Its
+ * camera orbits a focus point (camera.ts) the reader moves anywhere:
+ * - drag to turn; right-drag up and down to raise and lower the focus (as E and Q);
+ *   Shift-drag to pan; on a touch screen, two fingers pan and
+ *   pinch to zoom;
+ * - Ctrl+scroll (scroll, full screen), the buttons or + and − to zoom about the middle of
+ *   the view; a pinch zooms about the fingers;
+ * - W A S D move along the galactic plane, Q and E down and up, Shift faster; the arrow keys
+ *   turn;
+ * - click a star to pick it; double-click (double-tap) it, or press Enter with it picked, to
+ *   fly there;
+ * - the Milky Way button flies out to the whole Galaxy, and back.
+ * It turns slowly on its own until touched, unless the reader prefers reduced motion. A new
  * `resetKey` (a new center or radius) starts the camera over.
  *
- * Three canvases share one camera, back to front:
- * - the Milky Way (galaxy/): the real sky around the neighborhood, and the whole Galaxy when
- *   the camera pulls back far enough, which a button does in one flight;
+ * Three canvases share the camera, back to front:
+ * - the Milky Way (galaxy/): the real sky around the neighborhood, the model Galaxy beyond;
  * - the stars, on the GPU (starlayer/), every one in a few calls, picked on the GPU too;
  * - the grid, labels and brackets, on a 2D canvas (map.ts, drawMap), which takes the input.
  *   Where WebGL2 can't draw the stars, it draws them too.
@@ -73,8 +96,11 @@ export function StarMap({
   const pickAt = useRef<(x: number, y: number) => string | null>(() => null);
   const view = useRef<View>({ width: 0, height: 0 });
   const camera = useRef<Camera>(initialCamera(scene.radiusPc));
-  /** A flight under way: from where, to where, and when it started (performance.now()). */
-  const flight = useRef<{ from: Camera; to: Camera; start: number } | null>(null);
+  /** A flight under way, and when it started (performance.now()). */
+  const flight = useRef<{ path: Flight; start: number } | null>(null);
+  /** The keys held that move the focus, and whether Shift is held with them. */
+  const held = useRef(new Set<string>());
+  const fast = useRef(false);
   const sceneRef = useRef(scene);
   const hovered = useRef<string | null>(null);
   const redraw = useRef<() => void>(() => {});
@@ -174,20 +200,50 @@ export function StarMap({
         setAtGalaxy(out);
       }
     };
+    /** Where the held keys move the focus, if anywhere. */
+    const keyMove = () => {
+      let ahead = 0;
+      let right = 0;
+      let up = 0;
+      for (const key of held.current) {
+        const move = MOVE_KEYS[key];
+        if (!move) continue;
+        ahead += move[0];
+        right += move[1];
+        up += move[2];
+      }
+      return ahead || right || up ? { ahead, right, up } : null;
+    };
     const frame = (now: number) => {
       raf = 0;
+      const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
+      last = now;
+      let again = false;
       const f = flight.current;
       if (f && visible) {
-        const t = Math.min(1, Math.max(0, (now - f.start) / FLIGHT_MS));
-        camera.current = cameraBetween(f.from, f.to, t);
-        if (t < 1) raf = requestAnimationFrame(frame);
+        const t = Math.min(1, Math.max(0, (now - f.start) / f.path.duration));
+        camera.current = f.path.at(t);
+        if (t < 1) again = true;
         else flight.current = null;
-      } else if (turning && visible) {
-        const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
-        camera.current.yaw += dt * AUTO_TURN;
-        last = now;
-        raf = requestAnimationFrame(frame);
+      } else if (visible) {
+        const move = keyMove();
+        if (move) {
+          const step = (fast.current ? KEY_SPEED_FAST : KEY_SPEED) * dt;
+          camera.current = moveBy(
+            camera.current,
+            move.ahead * step,
+            move.right * step,
+            move.up * step,
+          );
+          again = true;
+        }
+        if (turning) {
+          camera.current = { ...camera.current, yaw: camera.current.yaw + dt * AUTO_TURN };
+          again = true;
+        }
       }
+      if (again) raf = requestAnimationFrame(frame);
+      else last = 0;
       draw();
     };
     const request = () => {
@@ -227,22 +283,20 @@ export function StarMap({
     };
   }, []);
 
-  // --- Input ----------------------------------------------------------------------------
+  // --- Camera -----------------------------------------------------------------------------
 
-  const pointers = useRef(new Map<number, { x: number; y: number }>());
-  const gesture = useRef({ travel: 0, pinch: 0, pinchDistance: 0 });
-
-  function local(event: React.PointerEvent) {
-    const box = canvasRef.current!.getBoundingClientRect();
-    return { x: event.clientX - box.left, y: event.clientY - box.top };
+  /** Takes the camera from here: ends a flight and the slow turn, and draws. */
+  function steer(next: Camera) {
+    flight.current = null;
+    stopTurning.current();
+    camera.current = next;
+    redraw.current();
   }
 
-  function zoom(factor: number) {
-    flight.current = null;
-    const { min, max } = zoomLimits(sceneRef.current.radiusPc);
-    camera.current.distance = Math.min(max, Math.max(min, camera.current.distance * factor));
-    stopTurning.current();
-    redraw.current();
+  /** Zooms by `factor` (above 1 out) toward (x, y), or the middle of the view. */
+  function zoom(factor: number, x = view.current.width / 2, y = view.current.height / 2) {
+    const limits = zoomLimits(sceneRef.current.radiusPc);
+    steer(zoomAt(camera.current, view.current, x, y, factor, limits));
   }
 
   /** Flies the camera to `to`, or jumps there for a reader who prefers reduced motion. */
@@ -252,29 +306,68 @@ export function StarMap({
       flight.current = null;
       camera.current = to;
     } else {
-      flight.current = { from: { ...camera.current }, to, start: performance.now() };
+      flight.current = { path: flightPath(camera.current, to), start: performance.now() };
     }
     redraw.current();
   }
 
+  /** Flies to orbit a star. */
+  function flyToStar(key: string | null) {
+    const scene = sceneRef.current;
+    const star = key ? scene.stars.find((s) => s.key === key) : undefined;
+    if (star) flyTo(starCamera(camera.current, star.position, scene.radiusPc));
+  }
+
   function turn(dx: number, dy: number) {
-    flight.current = null;
     const c = camera.current;
-    c.yaw -= dx * DRAG_TURN;
-    c.pitch = Math.min(MAX_PITCH, Math.max(-MAX_PITCH, c.pitch + dy * DRAG_TURN));
-    redraw.current();
+    steer({
+      ...c,
+      yaw: c.yaw - dx * DRAG_TURN,
+      pitch: Math.min(MAX_PITCH, Math.max(-MAX_PITCH, c.pitch + dy * DRAG_TURN)),
+    });
+  }
+
+  // --- Input ----------------------------------------------------------------------------
+
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  /**
+   * A press under way: how far it has moved; whether it turns the camera (a drag), pans it
+   * (Shift-drag) or lifts and lowers its focus (right-drag); and a pinch's middle and spread.
+   */
+  const gesture = useRef({
+    travel: 0,
+    mode: "turn" as "turn" | "pan" | "lift",
+    middle: { x: 0, y: 0 },
+    spread: 0,
+  });
+  const lastTap = useRef<{ time: number; x: number; y: number } | null>(null);
+
+  function local(event: { clientX: number; clientY: number }) {
+    const box = canvasRef.current!.getBoundingClientRect();
+    return { x: event.clientX - box.left, y: event.clientY - box.top };
+  }
+
+  /** The middle of two pointers, CSS pixels on the canvas, and how far apart they are. */
+  function pinchOf() {
+    const [a, b] = [...pointers.current.values()];
+    return {
+      middle: local({ clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 }),
+      spread: Math.hypot(a.x - b.x, a.y - b.y),
+    };
   }
 
   function onPointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
     event.currentTarget.setPointerCapture(event.pointerId);
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    stopTurning.current();
     flight.current = null;
-    if (pointers.current.size === 1) gesture.current.travel = 0;
+    stopTurning.current();
+    if (pointers.current.size === 1) {
+      gesture.current.travel = 0;
+      gesture.current.mode = event.button === 2 ? "lift" : event.shiftKey ? "pan" : "turn";
+      if (event.button === 2) event.currentTarget.style.cursor = "ns-resize";
+    }
     if (pointers.current.size === 2) {
-      const [a, b] = [...pointers.current.values()];
-      gesture.current.pinchDistance = Math.hypot(a.x - b.x, a.y - b.y);
-      gesture.current.pinch = camera.current.distance;
+      Object.assign(gesture.current, pinchOf());
       gesture.current.travel = Infinity; // a pinch never ends in a click
     }
   }
@@ -310,27 +403,55 @@ export function StarMap({
     const dy = event.clientY - previous.y;
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (pointers.current.size === 2) {
-      const [a, b] = [...pointers.current.values()];
-      const distance = Math.hypot(a.x - b.x, a.y - b.y);
-      if (distance > 0 && gesture.current.pinchDistance > 0) {
-        const { min, max } = zoomLimits(sceneRef.current.radiusPc);
-        const target = (gesture.current.pinch * gesture.current.pinchDistance) / distance;
-        camera.current.distance = Math.min(max, Math.max(min, target));
-        redraw.current();
+      // Two fingers: their middle pans, their spread zooms about it.
+      const { middle, spread } = pinchOf();
+      const g = gesture.current;
+      if (g.spread > 0 && spread > 0) {
+        const limits = zoomLimits(sceneRef.current.radiusPc);
+        const panned = panBy(
+          camera.current,
+          view.current,
+          middle.x - g.middle.x,
+          middle.y - g.middle.y,
+        );
+        steer(zoomAt(panned, view.current, middle.x, middle.y, g.spread / spread, limits));
       }
+      g.middle = middle;
+      g.spread = spread;
       return;
     }
     gesture.current.travel += Math.hypot(dx, dy);
-    if (gesture.current.travel > CLICK_SLOP) turn(dx, dy);
+    if (gesture.current.travel <= CLICK_SLOP) return;
+    const mode = gesture.current.mode;
+    // Lifting takes only the drag's up and down: up raises the focus, as E; down, as Q.
+    if (mode === "lift") steer(liftBy(camera.current, view.current, dy));
+    else if (mode === "pan") steer(panBy(camera.current, view.current, dx, dy));
+    else turn(dx, dy);
   }
 
   function onPointerUp(event: React.PointerEvent<HTMLCanvasElement>) {
     const was = pointers.current.size;
     pointers.current.delete(event.pointerId);
-    if (was === 1 && gesture.current.travel <= CLICK_SLOP) {
-      const { x, y } = local(event);
-      onPick(pickAt.current(x, y));
+    if (event.button === 2) event.currentTarget.style.cursor = hovered.current ? "pointer" : "grab";
+    if (was !== 1 || gesture.current.travel > CLICK_SLOP || event.button === 2) return;
+    const { x, y } = local(event);
+    const key = pickAt.current(x, y);
+    // A second tap soon after the first, near it, flies to the star (a mouse double-clicks).
+    if (event.pointerType !== "mouse") {
+      const now = performance.now();
+      const tap = lastTap.current;
+      if (
+        tap &&
+        now - tap.time < DOUBLE_TAP_MS &&
+        Math.hypot(x - tap.x, y - tap.y) < DOUBLE_TAP_SLOP
+      ) {
+        lastTap.current = null;
+        flyToStar(key);
+      } else {
+        lastTap.current = { time: now, x, y };
+      }
     }
+    onPick(key);
   }
 
   function onPointerCancel(event: React.PointerEvent<HTMLCanvasElement>) {
@@ -345,8 +466,14 @@ export function StarMap({
     }
   }
 
+  function onDoubleClick(event: React.MouseEvent<HTMLCanvasElement>) {
+    const { x, y } = local(event);
+    flyToStar(pickAt.current(x, y));
+  }
+
   // Scrolling the page over the map shouldn't zoom it: Ctrl (or ⌘) + scroll does. Filling
-  // the screen, there's no page to scroll, so scrolling zooms.
+  // the screen, there's no page to scroll, so scrolling zooms. It zooms about the middle of
+  // the view, the focus, wherever the cursor is: steadier than toward the cursor.
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -369,6 +496,16 @@ export function StarMap({
   }, []);
 
   function onKeyDown(event: React.KeyboardEvent<HTMLCanvasElement>) {
+    const key = event.key.toLowerCase();
+    if (key in MOVE_KEYS && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      held.current.add(key);
+      fast.current = event.shiftKey;
+      flight.current = null;
+      stopTurning.current();
+      redraw.current();
+      event.preventDefault();
+      return;
+    }
     const step = 18;
     switch (event.key) {
       case "ArrowLeft":
@@ -391,6 +528,9 @@ export function StarMap({
       case "_":
         zoom(1.15);
         break;
+      case "Enter":
+        flyToStar(sceneRef.current.selected);
+        break;
       case "Escape":
         // Browsers usually leave native fullscreen on Escape before the page sees it; if
         // one passes it on, leave it here. Only outside fullscreen does Escape clear a pick.
@@ -401,6 +541,11 @@ export function StarMap({
     }
     stopTurning.current();
     event.preventDefault();
+  }
+
+  function onKeyUp(event: React.KeyboardEvent<HTMLCanvasElement>) {
+    held.current.delete(event.key.toLowerCase());
+    fast.current = event.shiftKey;
   }
 
   function reset() {
@@ -429,7 +574,11 @@ export function StarMap({
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerCancel}
         onPointerLeave={onPointerLeave}
+        onDoubleClick={onDoubleClick}
+        onContextMenu={(event) => event.preventDefault()}
         onKeyDown={onKeyDown}
+        onKeyUp={onKeyUp}
+        onBlur={() => held.current.clear()}
         className="absolute inset-0 block size-full cursor-grab touch-none outline-none focus-visible:ring-2 focus-visible:ring-nebula/60 focus-visible:ring-inset active:cursor-grabbing"
       />
       <ViewportControls>
@@ -444,7 +593,9 @@ export function StarMap({
           title={atGalaxy ? "Back to the neighborhood" : "Zoom out to the Milky Way"}
           onClick={() =>
             flyTo(
-              atGalaxy ? initialCamera(sceneRef.current.radiusPc) : galaxyCamera(camera.current),
+              atGalaxy
+                ? initialCamera(sceneRef.current.radiusPc)
+                : galaxyCamera(camera.current, sceneRef.current.sun),
             )
           }
         >
@@ -463,8 +614,9 @@ export function StarMap({
         </ViewportButton>
       </ViewportControls>
       <p className="pointer-events-none absolute right-4 bottom-3 hidden text-right text-[11px] text-muted-foreground/80 sm:block">
-        Drag to turn · {viewport.fullscreen ? "Scroll" : "Ctrl + scroll"} to zoom · Click a star ·
-        Arrow keys work too
+        Drag to turn · Shift-drag to pan · {viewport.fullscreen ? "Scroll" : "Ctrl + scroll"} to
+        zoom
+        <br />W A S D to move · Q E or right-drag for down and up · Double-click a star to fly to it
         <br />
         Sky: ESA/Gaia/DPAC, CC BY-SA 3.0 IGO · The Galaxy from outside is a model
       </p>

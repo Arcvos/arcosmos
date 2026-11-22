@@ -1,31 +1,24 @@
 // Draws the stellar neighborhood into a 2D canvas: a perspective view of the stars around
-// the center, seen by a camera orbiting it. Up is the north galactic pole, and the grid
-// lies in the plane through the center parallel to the galactic plane. Each star stands on
-// a line down (or up) to that plane, so its height above it reads at a glance.
+// the center, seen by a camera orbiting a focus point the reader can move anywhere
+// (camera.ts). Up is the north galactic pole, and the grid lies in the plane through the
+// center parallel to the galactic plane. Each star can stand on a line down (or up) to that
+// plane, so its height above it reads at a glance.
 //
 // The camera can pull back until the whole Milky Way is in view. The Galaxy itself is drawn
 // behind this canvas, from the same camera (galaxy/renderer.ts, galaxyView); this canvas
-// adds its labels and rings. As the camera pulls back it turns around a point that moves
-// from the map's center to the galactic center, the grid and the stars fade, and the
-// center's bracket stays, marking where the neighborhood is.
+// adds its labels and rings. As the camera gets farther from the map's center, the grid and
+// the stars fade, the Galaxy's labels come in, and the center's bracket stays, marking
+// where the neighborhood is.
 //
 // The stars themselves are drawn on the GPU (starlayer/), on a canvas of their own between
 // the two, from the same camera (starView); this canvas then only labels and rings the few
 // that need it. Without WebGL2 it draws them itself (drawStars).
+import { frameOf, initialCamera, remoteness, type Camera, type View } from "./camera";
 import { ARM_LABELS, modelToMap, mapToModel } from "./galaxy/model";
 import type { GalaxyView } from "./galaxy/renderer";
 import type { StarView } from "./starlayer/renderer";
 import { RING } from "./starlayer/rings";
 import { LY_PER_PC, type MapStar, type Rgb, type Vec3 } from "./stars";
-
-/** Where the camera is: angles around the point it turns around, and distance from it, in parsecs. */
-export interface Camera {
-  /** Around the galactic pole, radians; 0 looks from the galactic center's side. */
-  yaw: number;
-  /** Above the plane, radians. */
-  pitch: number;
-  distance: number;
-}
 
 export interface Scene {
   stars: MapStar[];
@@ -44,63 +37,11 @@ export interface Scene {
   measure: { from: string; to: string; label: string | null } | null;
 }
 
-const FOV = (40 * Math.PI) / 180;
-export const MAX_PITCH = (88 * Math.PI) / 180;
-/** Nothing nearer the camera than this share of its distance from the pivot is drawn. */
+/** Nothing nearer the camera than this share of its distance from its focus is drawn. */
 const NEAR = 0.02;
-
-/** The farthest the camera goes, parsecs: the whole Galaxy in view, with room around it. */
-const MAX_DISTANCE = 75_000;
-/** Where "the Milky Way" takes the camera: far enough to fit the disk, looking down on it. */
-const GALAXY_DISTANCE = 44_000;
-const GALAXY_PITCH = 0.95;
-/** Past this distance, parsecs, the camera shows the Galaxy more than the neighborhood. */
-const GALAXY_VIEW = 5_000;
-/** Camera distances, parsecs, over which the point it turns around moves to the galactic center. */
-const PIVOT_FROM = 1_500;
-const PIVOT_TO = 30_000;
 /** The camera's distances from the Sun, parsecs, over which the real sky gives way to the model. */
 const SKY_UNTIL = 500;
 const MODEL_FROM = 3_000;
-
-/**
- * The camera a map starts with: a little above the plane, the whole sphere in view, the
- * Milky Way along the top. It looks 50° short of the galactic center (toward l = 310°), so
- * the map's slow turn brings the bulge in from the left.
- */
-export function initialCamera(radiusPc: number): Camera {
-  return { yaw: Math.PI - 0.87, pitch: 0.32, distance: radiusPc * 3.4 };
-}
-
-/** The camera that shows the whole Milky Way, turned as `camera` is. */
-export function galaxyCamera(camera: Camera): Camera {
-  return { yaw: camera.yaw, pitch: GALAXY_PITCH, distance: GALAXY_DISTANCE };
-}
-
-/** Whether the camera is far enough out that the Galaxy, not the neighborhood, is the view. */
-export function showsGalaxy(camera: Camera) {
-  return camera.distance >= GALAXY_VIEW;
-}
-
-/**
- * The camera a fraction `t` (0 to 1) of the way from `from` to `to`, eased at both ends:
- * distance on a log scale, so every factor of ten takes as long; yaw the short way round.
- */
-export function cameraBetween(from: Camera, to: Camera, t: number): Camera {
-  const e = t * t * t * (t * (6 * t - 15) + 10);
-  const turn = 2 * Math.PI;
-  const yaw = from.yaw + ((((to.yaw - from.yaw) % turn) + turn * 1.5) % turn) - turn / 2;
-  return {
-    yaw: from.yaw + (yaw - from.yaw) * e,
-    pitch: from.pitch + (to.pitch - from.pitch) * e,
-    distance: from.distance * (to.distance / from.distance) ** e,
-  };
-}
-
-/** The nearest and farthest the camera may be. */
-export function zoomLimits(radiusPc: number) {
-  return { min: radiusPc * 0.35, max: MAX_DISTANCE };
-}
 
 /** 0 at `from` and below, 1 at `to` and above, smooth between, on a log scale. */
 function logStep(x: number, from: number, to: number) {
@@ -109,12 +50,12 @@ function logStep(x: number, from: number, to: number) {
 }
 
 /**
- * How much of each layer shows at the camera's distance, 0 to 1: the grid and the stars'
- * labels while the sphere fills the view, the stars until it shrinks to a speck, the
- * Galaxy's labels and rings once it's in view.
+ * How much of each layer shows, 0 to 1, for how far the camera is from the map's center
+ * (camera.ts, remoteness): the grid and the stars' labels while the sphere fills the view,
+ * the stars until it shrinks to a speck, the Galaxy's labels and rings once it's in view.
  */
 export function scales(camera: Camera, radiusPc: number) {
-  const d = camera.distance;
+  const d = remoteness(camera);
   return {
     grid: 1 - logStep(d, radiusPc * 12, radiusPc * 40),
     stars: 1 - logStep(d, radiusPc * 40, radiusPc * 160),
@@ -127,47 +68,9 @@ function galacticCenter(scene: Pick<Scene, "sun">): Vec3 {
   return modelToMap([0, 0, 0], scene.sun);
 }
 
-/** The point the camera turns around: the map's center, moving to the galactic center as it pulls back. */
-export function pivotOf(camera: Camera, scene: Pick<Scene, "sun">): Vec3 {
-  const s = logStep(camera.distance, PIVOT_FROM, PIVOT_TO);
-  const gc = galacticCenter(scene);
-  return [gc[0] * s, gc[1] * s, gc[2] * s];
-}
-
-/**
- * The canvas, in CSS pixels. The scene is centered on the whole canvas: the viewport's
- * panels float over the map rather than move it.
- */
-export interface View {
-  width: number;
-  height: number;
-}
-
-/** Where the camera is, the way it looks (forward, right, up), and its focal length in CSS pixels. */
-function frameOf(camera: Camera, view: View, pivot: Vec3) {
-  const cp = Math.cos(camera.pitch);
-  const sp = Math.sin(camera.pitch);
-  const cy = Math.cos(camera.yaw);
-  const sy = Math.sin(camera.yaw);
-  const d = camera.distance;
-  const eye: Vec3 = [pivot[0] + d * cp * cy, pivot[1] + d * cp * sy, pivot[2] + d * sp];
-  // Forward, toward the pivot; right, level with the plane; up, the third axis.
-  const forward: Vec3 = [-cp * cy, -cp * sy, -sp];
-  const right: Vec3 = [-sy, cy, 0];
-  const up: Vec3 = [
-    right[1] * forward[2] - right[2] * forward[1],
-    right[2] * forward[0] - right[0] * forward[2],
-    right[0] * forward[1] - right[1] * forward[0],
-  ];
-  // The field of view spans the canvas's shorter side, so the sphere fits a portrait phone
-  // too.
-  const focal = Math.min(view.width, view.height) / 2 / Math.tan(FOV / 2);
-  return { eye, forward, right, up, focal };
-}
-
 /** What the Milky Way behind the map draws for this camera (galaxy/renderer.ts). */
 export function galaxyView(camera: Camera, view: View, scene: Scene): GalaxyView {
-  const { eye, forward, right, up, focal } = frameOf(camera, view, pivotOf(camera, scene));
+  const { eye, forward, right, up, focal } = frameOf(camera, view);
   const fromSun = Math.hypot(eye[0] - scene.sun[0], eye[1] - scene.sun[1], eye[2] - scene.sun[2]);
   return {
     eye: mapToModel(eye, scene.sun),
@@ -180,15 +83,15 @@ export function galaxyView(camera: Camera, view: View, scene: Scene): GalaxyView
     sky: 1 - logStep(fromSun, SKY_UNTIL, MODEL_FROM),
     // Behind the neighborhood the sky is nearly black, only its broad glow showing faintly,
     // brightest toward the galactic center, so nothing in it competes with the map's stars.
-    // It comes up gradually from when the sphere starts to shrink away, and is at full
+    // It comes up gradually as the camera leaves the neighborhood, and is at full
     // brightness once the Galaxy fills the view.
-    quiet: 1 - logStep(camera.distance, Math.min(scene.radiusPc * 30, 3_000), 6_000),
+    quiet: 1 - logStep(remoteness(camera), Math.min(scene.radiusPc * 30, 3_000), 6_000),
   };
 }
 
 /** What the GPU draws of the stars for this camera (starlayer/renderer.ts): as drawStars would. */
 export function starView(camera: Camera, view: View, scene: Scene): StarView {
-  const { eye, forward, right, up, focal } = frameOf(camera, view, pivotOf(camera, scene));
+  const { eye, forward, right, up, focal } = frameOf(camera, view);
   const show = scales(camera, scene.radiusPc);
   return {
     eye,
@@ -226,16 +129,11 @@ export function sizeReference(radiusPc: number) {
 }
 
 /**
- * Projects points in the scene to canvas pixels, for one camera, view and pivot; `reference`
- * sets the scale each point is drawn at (sizeReference).
+ * Projects points in the scene to canvas pixels, for one camera and view; `reference` sets
+ * the scale each point is drawn at (sizeReference).
  */
-export function projector(
-  camera: Camera,
-  view: View,
-  pivot: Vec3 = [0, 0, 0],
-  reference = camera.distance,
-) {
-  const { eye, forward: f, right: r, up: u, focal } = frameOf(camera, view, pivot);
+export function projector(camera: Camera, view: View, reference = camera.distance) {
+  const { eye, forward: f, right: r, up: u, focal } = frameOf(camera, view);
   const midX = view.width / 2;
   const midY = view.height / 2;
   const near = camera.distance * NEAR;
@@ -293,7 +191,7 @@ export function pick(
   y: number,
 ): string | null {
   if (scales(camera, scene.radiusPc).stars < 0.5) return null;
-  const project = projector(camera, view, pivotOf(camera, scene), sizeReference(scene.radiusPc));
+  const project = projector(camera, view, sizeReference(scene.radiusPc));
   let best: string | null = null;
   let bestDistance = Infinity;
   for (const star of scene.stars) {
@@ -591,7 +489,7 @@ export function drawMap(
   { gpuStars = false }: DrawOptions = {},
 ) {
   ctx.clearRect(0, 0, view.width, view.height);
-  const project = projector(camera, view, pivotOf(camera, scene), sizeReference(scene.radiusPc));
+  const project = projector(camera, view, sizeReference(scene.radiusPc));
   const show = scales(camera, scene.radiusPc);
   const boxes: Box[] = [];
 

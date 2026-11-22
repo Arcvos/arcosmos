@@ -813,6 +813,22 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
     The values are printed in full in the panels and the table.
   - Picking two stars measures between them with `GET /objects/{a}/distance/{b}`, which needs an
     object for each.
+  - **The camera** (`neighborhood/camera.ts`) orbits a focus point the reader can move
+    anywhere, with up kept toward the north galactic pole. Every canvas draws from it
+    (`frameOf`).
+    - Drag turns it. Shift-drag pans, and on a touch screen two fingers pan and pinch, zooming
+      about the fingers. Ctrl+scroll (scroll in full screen) zooms about the middle of the
+      view, the focus, wherever the cursor is.
+    - Right-drag lifts and lowers the focus along the galactic pole, up as E, down as Q, at
+      the rate a pan moves (`liftBy`); it ignores sideways motion.
+    - W A S D move the focus along the galactic plane, Q and E down and up, Shift faster.
+      The arrow keys turn.
+    - Double-clicking or double-tapping a star, or Enter with one picked, flies to orbit it.
+    - Flights (to a star, reset, the Milky Way) follow van Wijk and Nuij's zoom-and-pan
+      path (`flight`), which pulls back to cross a long way. `camera.test.ts` pins the
+      zoom, pan and flight geometry.
+    - Only the searched sphere's stars are loaded, so flying beyond it finds them thinning
+      out. Loading stars around the focus is the next step.
   - Each star's line to the plane and its foot (`stems` in the scene) start off, always: with
     thousands of stars they turn into noise. A button in the map's controls turns them on. The
     planet hosts' rings don't depend on it.
@@ -835,9 +851,9 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
       disk, speckled like unresolved stars; the arms are brighter bands in it (about 2:1),
       fading outward. `model.test.ts` pins the Sun between the Sagittarius–Carina and Perseus
       arms, at the Local Arm's inner edge.
-    - The camera pulls back to 75 kpc. Past 1.5 kpc the point it turns around moves to the
-      galactic center, the grid and the stars fade, the Galaxy's labels and rings fade in, and
-      the center's bracket stays. A button flies out to the whole Galaxy and back.
+    - As the camera gets farther from the map's center (`remoteness` in `camera.ts`), the grid
+      and the stars fade, the Galaxy's labels and rings fade in, and the center's bracket
+      stays. The Milky Way button flies the camera's focus to the galactic center and back.
     - It renders a still frame at up to 3.7 million pixels (a full 1440p screen). While the
       model moves it draws at most 2.5 million, and fewer on a GPU that can't hold about 40
       fps. It draws one frame at full resolution once the view stops.
