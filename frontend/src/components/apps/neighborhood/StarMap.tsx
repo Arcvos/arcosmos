@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { MinusIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
-import { useViewport, ViewportControls } from "#/components/apps/viewport/Viewport";
-import { Button } from "#/components/ui/button";
+import { useViewport, ViewportButton, ViewportControls } from "#/components/apps/viewport/Viewport";
 import { fitCanvas } from "#/lib/canvas";
 import {
   MAX_PITCH,
@@ -299,15 +298,15 @@ export function StarMap({
         className="absolute inset-0 block size-full cursor-grab touch-none outline-none focus-visible:ring-2 focus-visible:ring-nebula/60 focus-visible:ring-inset active:cursor-grabbing"
       />
       <ViewportControls>
-        <Button variant="outline" size="icon-sm" aria-label="Zoom in" onClick={() => zoom(1 / 1.3)}>
+        <ViewportButton aria-label="Zoom in" onClick={() => zoom(1 / 1.3)}>
           <PlusIcon />
-        </Button>
-        <Button variant="outline" size="icon-sm" aria-label="Zoom out" onClick={() => zoom(1.3)}>
+        </ViewportButton>
+        <ViewportButton aria-label="Zoom out" onClick={() => zoom(1.3)}>
           <MinusIcon />
-        </Button>
-        <Button variant="outline" size="icon-sm" aria-label="Reset the view" onClick={reset}>
+        </ViewportButton>
+        <ViewportButton aria-label="Reset the view" onClick={reset}>
           <RotateCcwIcon />
-        </Button>
+        </ViewportButton>
       </ViewportControls>
       <p className="pointer-events-none absolute right-4 bottom-3 hidden text-right text-[11px] text-muted-foreground/80 sm:block">
         Drag to turn · {viewport.fullscreen ? "Scroll" : "Ctrl + scroll"} to zoom · Click a star ·

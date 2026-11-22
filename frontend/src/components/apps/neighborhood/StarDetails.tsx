@@ -12,6 +12,7 @@ import {
 import { cn } from "cn";
 import { formatDec, formatRa } from "#/components/apps/format";
 import { Hint, ObjectLink, SourceLabel, TypeBadge } from "#/components/apps/parts";
+import { Eyebrow as OverlayEyebrow, Facts, OverlayCard } from "#/components/apps/viewport/overlay";
 import { Button } from "#/components/ui/button";
 import { designation, parallaxIsPoor, starName } from "./stars";
 import type { DistanceBody, NearbyCenter, NearbyStar } from "./types";
@@ -279,33 +280,30 @@ export function PickSummary({
   fullscreen: boolean;
 }) {
   return (
-    // On a phone it keeps to the two distances, in smaller type, so the map stays in view.
-    <div className="pointer-events-auto flex max-h-full w-[min(24rem,100%)] flex-col gap-2.5 overflow-y-auto rounded-xl border border-border/60 bg-background/80 p-3 shadow-lg backdrop-blur-md sm:gap-3 sm:p-3.5">
+    <OverlayCard className="max-h-full w-[min(24rem,100%)] overflow-y-auto sm:gap-3">
       <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 flex-col">
-          <Eyebrow>Picked star</Eyebrow>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <OverlayEyebrow>Picked star</OverlayEyebrow>
           <p className="font-medium wrap-break-word">{starName(star)}</p>
         </div>
         <Button variant="ghost" size="icon-xs" aria-label="Clear the pick" onClick={onClose}>
           <XIcon />
         </Button>
       </div>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5">
-        <Fact label={`From ${center.object.canonical_name}`}>
-          <QuantityValue q={star.distance} className="text-xs sm:text-sm" />
-        </Fact>
-        <Fact label="From the Sun">
-          <QuantityValue q={star.distance_from_sun} className="text-xs sm:text-sm" />
-        </Fact>
-        <Fact label="Absolute G" className="hidden sm:flex">
-          <QuantityValue q={star.photometry.absolute_g_mag} />
-        </Fact>
-        <Fact label="Planets" className="hidden sm:flex">
-          <span className="font-mono">{star.planet_count}</span>
-        </Fact>
-      </dl>
+      <Facts
+        columns={2}
+        facts={[
+          {
+            label: `From ${center.object.canonical_name}`,
+            value: <QuantityValue q={star.distance} />,
+          },
+          { label: "From the Sun", value: <QuantityValue q={star.distance_from_sun} /> },
+          { label: "Absolute G", value: <QuantityValue q={star.photometry.absolute_g_mag} /> },
+          { label: "Planets", value: star.planet_count },
+        ]}
+      />
       {star.object && (
-        <div className="flex flex-col gap-2 border-t border-border/70 pt-2.5 sm:pt-3">
+        <div className="flex flex-col gap-2 border-t border-border/60 pt-2.5 sm:pt-3">
           {measuring ? (
             <>
               <div className="flex items-start justify-between gap-2">
@@ -340,7 +338,7 @@ export function PickSummary({
         </div>
       )}
       {!star.object && !fullscreen && <AllValuesLink />}
-    </div>
+    </OverlayCard>
   );
 }
 

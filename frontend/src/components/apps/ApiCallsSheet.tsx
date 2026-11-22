@@ -46,16 +46,26 @@ function shellQuote(text: string) {
 /**
  * A button that opens the API calls an app made to draw the page, with each one's URL, a
  * curl command and the JSON it returned. The apps are clients of the public API, and this
- * shows that nothing on the page came from anywhere else.
+ * shows that nothing on the page came from anywhere else. `trigger` replaces the button.
  */
-export function ApiCallsSheet({ origin, calls }: { origin: string; calls: ApiCall[] }) {
+export function ApiCallsSheet({
+  origin,
+  calls,
+  trigger,
+}: {
+  origin: string;
+  calls: ApiCall[];
+  trigger?: React.ReactElement;
+}) {
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button variant="outline" size="sm">
-          <BracesIcon data-icon="inline-start" />
-          API calls
-        </Button>
+        {trigger ?? (
+          <Button variant="outline" size="sm">
+            <BracesIcon data-icon="inline-start" />
+            API calls
+          </Button>
+        )}
       </SheetTrigger>
       <SheetContent
         side="right"

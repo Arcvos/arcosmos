@@ -87,7 +87,7 @@ function LookupPage() {
       body={object}
       related={related}
       pending={pending}
-      examples={q ? undefined : EXAMPLES}
+      examples={EXAMPLES}
     />
   );
 }

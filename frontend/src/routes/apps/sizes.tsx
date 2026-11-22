@@ -65,14 +65,13 @@ function SizesPage() {
   const search = Route.useSearch();
   const comparison = Route.useLoaderData();
   const pending = useRouterState({ select: (s) => s.status === "pending" });
-  const chosen = search.a !== undefined || search.b !== undefined;
   return (
     <SizesView
       a={search.a ?? DEFAULT.a}
       b={search.b ?? DEFAULT.b}
       comparison={comparison}
       pending={pending}
-      examples={chosen ? undefined : EXAMPLES}
+      examples={EXAMPLES}
     />
   );
 }

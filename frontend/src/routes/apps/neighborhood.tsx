@@ -104,7 +104,7 @@ function NeighborhoodPage() {
       result={result}
       first={result.first}
       pending={pending}
-      examples={q ? undefined : EXAMPLES}
+      examples={EXAMPLES}
     />
   );
 }

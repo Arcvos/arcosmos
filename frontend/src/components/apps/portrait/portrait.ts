@@ -72,7 +72,7 @@ const STELLAR = new Set(["star", "brown_dwarf", "multiple_star"]);
  * The Sun is CNS5's row 0, and no catalog the API reads publishes its spectral type or
  * temperature. Its portrait uses reference values instead, each cited in the caption.
  */
-const SUN = {
+export const SUN = {
   spectralType: { value: "G2V", source: "NASA Sun Fact Sheet" },
   temperature: { value: 5772, source: "IAU 2015 Resolution B3" },
 };

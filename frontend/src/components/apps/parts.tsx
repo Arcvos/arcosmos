@@ -1,14 +1,20 @@
 // Small pieces the demo apps share.
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRightIcon, InfoIcon } from "lucide-react";
-import type { CatalogInfo, Reference, Resolution, Source } from "api/rpc";
+import type { CatalogInfo, Reference, Resolution, Source, Uncertainty } from "api/rpc";
 import { cn } from "cn";
 import { Badge } from "#/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "#/components/ui/card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
 import { CopyButton } from "./CopyButton";
 import type { AppRoute } from "./SearchForm";
-import { catalogShortName, formatConfidence, nameMatchLabel, objectTypeLabel } from "./format";
+import {
+  catalogShortName,
+  formatConfidence,
+  formatUncertainty,
+  nameMatchLabel,
+  objectTypeLabel,
+} from "./format";
 
 /** A catalog and release, with the record key on hover. */
 export function SourceLabel({ source, catalogs }: { source: Source; catalogs: CatalogInfo[] }) {
@@ -60,6 +66,22 @@ export function ReferenceLink({ reference }: { reference: Reference | null | und
   );
 }
 
+/**
+ * An uncertainty for a narrow column: an asymmetric one as its two sides, one over the
+ * other, rather than wrapped at the slash. Otherwise as `formatUncertainty` gives it.
+ */
+export function CompactUncertainty({ u }: { u: Uncertainty | null }) {
+  if (u?.kind === "asymmetric" && !(u.plus !== null && u.minus !== null && u.plus === -u.minus)) {
+    return (
+      <span className="flex flex-col leading-tight">
+        <span>+{u.plus ?? "?"}</span>
+        <span>{u.minus ?? "?"}</span>
+      </span>
+    );
+  }
+  return formatUncertainty(u);
+}
+
 /** An info icon that explains a term on hover or focus. */
 export function Hint({ children, label }: { children: React.ReactNode; label: string }) {
   return (
@@ -78,18 +100,36 @@ export function Hint({ children, label }: { children: React.ReactNode; label: st
   );
 }
 
-export function TypeBadge({ type, className }: { type: string | null; className?: string }) {
-  return (
+/** An object's canonical type. `source`, on hover or focus, says where the type comes from. */
+export function TypeBadge({
+  type,
+  source,
+  className,
+}: {
+  type: string | null;
+  source?: string;
+  className?: string;
+}) {
+  const badge = (
     <Badge
       variant="outline"
+      tabIndex={source ? 0 : undefined}
       className={cn(
         "capitalize",
         type === null ? "text-muted-foreground" : "border-nebula/50 text-nebula-soft",
+        source && "cursor-help",
         className,
       )}
     >
       {objectTypeLabel(type)}
     </Badge>
+  );
+  if (!source) return badge;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{badge}</TooltipTrigger>
+      <TooltipContent>{source}</TooltipContent>
+    </Tooltip>
   );
 }
 

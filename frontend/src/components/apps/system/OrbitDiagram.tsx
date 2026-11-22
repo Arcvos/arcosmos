@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { PauseIcon, PlayIcon } from "lucide-react";
 import { cn } from "cn";
-import { Button } from "#/components/ui/button";
+import { segment, SEGMENTS, toggle } from "#/components/apps/viewport/overlay";
 import {
   defaultScale,
   eccentricAnomaly,
@@ -277,34 +277,29 @@ export function OrbitControls({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div
-        role="group"
-        aria-label="Distance scale"
-        className="inline-flex rounded-lg border border-border bg-background/40 p-0.5"
-      >
+      <div role="group" aria-label="Distance scale" className={SEGMENTS}>
         {(["linear", "log"] as const).map((s) => (
-          <Button
+          <button
             key={s}
-            variant={scale === s ? "secondary" : "ghost"}
-            size="xs"
+            type="button"
             aria-pressed={scale === s}
             onClick={() => onScale(s)}
-            className="px-2.5"
+            className={segment(scale === s)}
           >
             {s === "linear" ? "Linear" : "Log scale"}
-          </Button>
+          </button>
         ))}
       </div>
-      <Button
-        variant="outline"
-        size="xs"
+      <button
+        type="button"
         disabled={!playable}
+        aria-pressed={playing}
         onClick={() => onPlay(!playing)}
-        className="px-2.5"
+        className={toggle(playing)}
       >
-        {playing ? <PauseIcon data-icon="inline-start" /> : <PlayIcon data-icon="inline-start" />}
+        {playing ? <PauseIcon /> : <PlayIcon />}
         {playing ? "Pause" : "Play orbits"}
-      </Button>
+      </button>
     </div>
   );
 }

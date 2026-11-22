@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { Candidate, CatalogInfo } from "api/rpc";
-import { ArrowLeftRightIcon, CircleAlertIcon, LoaderCircleIcon } from "lucide-react";
+import { ArrowLeftRightIcon, CircleAlertIcon } from "lucide-react";
 import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
 import { catalogShortName, objectTypeLabel } from "#/components/apps/format";
 import { RadiusBlock } from "#/components/apps/lookup/RadiusBlock";
@@ -10,11 +10,21 @@ import { seedOf } from "#/components/apps/portrait/ObjectPortrait";
 import { isSun, portraitOf, type StarSpec } from "#/components/apps/portrait/portrait";
 import { Hint, ObjectLink, PanelHeading, TypeBadge } from "#/components/apps/parts";
 import { AppPage, PageBody, PanelPage, Viewport } from "#/components/apps/viewport/Viewport";
-import { ViewportPanel, type PanelHeader } from "#/components/apps/viewport/ViewportPanel";
+import { OverlayCard } from "#/components/apps/viewport/overlay";
+import {
+  SubmitButton,
+  ViewportPanel,
+  type ExampleLink,
+  type PanelHeader,
+} from "#/components/apps/viewport/ViewportPanel";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
-import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
-import { Input } from "#/components/ui/input";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "#/components/ui/input-group";
 import type { compareSizes } from "#/server/sizes";
 import { canZoom, magnification } from "./layout";
 import { SizeCanvas, type ComparedStar } from "./SizeCanvas";
@@ -211,14 +221,25 @@ export function SizesView({
     eyebrow: "Size comparison",
     title: `${drawn[0].object.canonical_name} vs ${drawn[1].object.canonical_name}`,
     detail: same ? "same size" : `${ratio.value}×`,
-    summary: same ? (
-      <>Both have a radius of {radiusLine(larger.radius)}.</>
-    ) : (
-      <>
-        {prose(largerName, true)}'s radius is <span className="font-mono">{ratioLine}</span> times{" "}
-        {prose(smallerName)}'s.
-      </>
-    ),
+    facts: [
+      ...drawn.map((star) => {
+        const { value, uncertainty } = radiusText(star.radius);
+        return {
+          label: star.object.canonical_name,
+          value,
+          extra: uncertainty,
+          source: radiusSource(star.radius, star.catalogs),
+        };
+      }),
+      {
+        label: "Size ratio",
+        value: same ? "1×" : `${ratio.value}×`,
+        extra: ratio.uncertainty && `± ${ratio.uncertainty}`,
+        source: same
+          ? "Both radii are the same"
+          : `${prose(largerName, true)}'s radius is ${ratioLine} times ${prose(smallerName)}'s, rounded to the two radii's combined uncertainty.`,
+      },
+    ],
     origin,
     calls,
   };
@@ -231,9 +252,12 @@ export function SizesView({
       <Viewport
         pending={pending}
         panel={
-          <ViewportPanel search={search} pending={pending} header={header}>
-            {examples && <ExampleLinks examples={examples} />}
-          </ViewportPanel>
+          <ViewportPanel
+            search={search}
+            pending={pending}
+            header={header}
+            examples={examples?.map(exampleLink)}
+          />
         }
         bottom={() => (
           <ZoomBar
@@ -281,6 +305,30 @@ export function InlinePanel({ a, b, pending }: { a: string; b: string; pending: 
   );
 }
 
+/** A pair as an example in the panel's menu. */
+function exampleLink(e: PairExample): ExampleLink {
+  return {
+    label: `${e.a} vs ${e.b}`,
+    shows: e.shows,
+    to: "/apps/sizes",
+    search: { a: e.a, b: e.b },
+  };
+}
+
+/** Where a radius the panel shows comes from, for its tooltip. */
+function radiusSource(r: StarRadius, catalogs: CatalogInfo[]) {
+  switch (r.kind) {
+    case "sun":
+      return "The unit: the IAU's nominal solar radius (2015 Resolution B3)";
+    case "derived":
+      return "Computed by Arcosmos from its angular diameter and parallax, and rounded to its uncertainty. The card below shows both.";
+    case "published": {
+      const { catalog, release } = r.measurement.source;
+      return `${catalogShortName(catalog, catalogs)}${release ? ` ${release}` : ""}, as published`;
+    }
+  }
+}
+
 /** Pairs offered when a query didn't give a star with a radius. */
 const EXAMPLES_ON_PROBLEM: PairExample[] = [
   { a: "Sun", b: "Betelgeuse", shows: "A red supergiant" },
@@ -322,7 +370,7 @@ function SizesSearch({ a, b, pending }: { a: string; b: string; pending: boolean
     }
   }
 
-  const field = "h-9 min-w-0 flex-1 basis-28 bg-card/80 text-sm dark:bg-card/80";
+  const field = "min-w-0 basis-0 text-sm";
   return (
     <form
       role="search"
@@ -332,50 +380,50 @@ function SizesSearch({ a, b, pending }: { a: string; b: string; pending: boolean
         event.preventDefault();
         go(first, second);
       }}
-      className="flex flex-wrap items-center gap-1.5"
     >
-      <Input
-        name="a"
-        value={first}
-        onChange={(event) => setFirst(event.target.value)}
-        placeholder="A star"
-        aria-label="First star, drawn on the left"
-        autoComplete="off"
-        spellCheck={false}
-        maxLength={200}
-        required
-        className={field}
-      />
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        aria-label="Swap the two stars"
-        title="Swap"
-        onClick={() => {
-          setFirst(second);
-          setSecond(first);
-          go(second, first);
-        }}
-      >
-        <ArrowLeftRightIcon />
-      </Button>
-      <Input
-        name="b"
-        value={second}
-        onChange={(event) => setSecond(event.target.value)}
-        placeholder="Another star"
-        aria-label="Second star, drawn on the right"
-        autoComplete="off"
-        spellCheck={false}
-        maxLength={200}
-        required
-        className={field}
-      />
-      <Button type="submit" size="sm" disabled={pending} className="h-9 px-3">
-        {pending && <LoaderCircleIcon className="animate-spin" />}
-        Compare
-      </Button>
+      {/* One bar, like the other apps' search: a star, the swap, another star, the submit. */}
+      <InputGroup className="h-9 rounded-lg bg-card/70 pr-1 dark:bg-card/70">
+        <InputGroupInput
+          name="a"
+          value={first}
+          onChange={(event) => setFirst(event.target.value)}
+          placeholder="A star"
+          aria-label="First star, drawn on the left"
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={200}
+          required
+          className={`${field} pl-3`}
+        />
+        <InputGroupButton
+          size="icon-xs"
+          aria-label="Swap the two stars"
+          title="Swap"
+          onClick={() => {
+            setFirst(second);
+            setSecond(first);
+            go(second, first);
+          }}
+          className="shrink-0 text-muted-foreground"
+        >
+          <ArrowLeftRightIcon />
+        </InputGroupButton>
+        <InputGroupInput
+          name="b"
+          value={second}
+          onChange={(event) => setSecond(event.target.value)}
+          placeholder="Another star"
+          aria-label="Second star, drawn on the right"
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={200}
+          required
+          className={field}
+        />
+        <InputGroupAddon align="inline-end">
+          <SubmitButton pending={pending} label="Compare" />
+        </InputGroupAddon>
+      </InputGroup>
     </form>
   );
 }
@@ -395,7 +443,7 @@ function ZoomBar({
   smallerName: string;
 }) {
   return (
-    <div className="pointer-events-auto flex w-[min(24rem,100%)] flex-col gap-1.5 rounded-xl border border-border/60 bg-background/80 px-3.5 py-2.5 shadow-lg backdrop-blur-md">
+    <OverlayCard className="w-[min(24rem,100%)] gap-1.5 py-2.5 sm:py-2.5">
       <div className="flex items-center gap-3">
         <span className="text-xs text-muted-foreground">Both</span>
         <input
@@ -423,7 +471,7 @@ function ZoomBar({
           pattern, rim and glow are illustrative, not to scale.
         </Hint>
       </p>
-    </div>
+    </OverlayCard>
   );
 }
 

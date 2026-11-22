@@ -6,6 +6,7 @@ import { cn } from "cn";
 import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
 import { catalogShortName, formatMeasurement, formatUncertainty } from "#/components/apps/format";
 import {
+  CompactUncertainty,
   Hint,
   ObjectLink,
   PanelHeading,
@@ -15,6 +16,14 @@ import {
   TypeBadge,
 } from "#/components/apps/parts";
 import type { Example } from "#/components/apps/SearchForm";
+import {
+  Eyebrow,
+  Facts,
+  OverlayCard,
+  segment,
+  SEGMENTS,
+  type Fact as KeyFact,
+} from "#/components/apps/viewport/overlay";
 import { AppPage, PageBody, PanelPage, Stage, Viewport } from "#/components/apps/viewport/Viewport";
 import {
   ViewportPanel,
@@ -165,29 +174,36 @@ export function SystemView({
   const hostFacts = host ? factsOf(host) : [];
   const type = host && hostValue(host.measurements, "spectral_type");
   const distance = host && hostValue(host.measurements, "distance");
+  const sourceOf = (m: Measurement) =>
+    `${catalogShortName(m.source.catalog, catalogs)}${m.source.release ? ` ${m.source.release}` : ""}`;
+  const facts: KeyFact[] = [
+    { label: "Planets", value: planets.length },
+    ...(stars.length > 1 ? [{ label: "Stars", value: stars.length }] : []),
+    ...(type
+      ? [{ label: "Spectral type", value: String(type.value), source: sourceOf(type) }]
+      : []),
+    ...(distance
+      ? [
+          {
+            label: "Distance",
+            value: formatMeasurement(distance),
+            extra: <CompactUncertainty u={distance.uncertainty} />,
+            source: sourceOf(distance),
+          },
+        ]
+      : []),
+    {
+      label: "Parameter sets",
+      value: totalSets,
+      source: "Every set the NASA Exoplanet Archive publishes for these planets and stars",
+    },
+  ].slice(0, 4);
   const header: PanelHeader = {
     eyebrow: "System viewer",
     title: name.canonical_name,
     badge: <TypeBadge type={name.object_type} />,
     note: <FoundBy foundBy={foundBy} target={target} system={system?.object ?? null} />,
-    summary: (
-      <>
-        {count(planets.length, "planet")} · {count(stars.length, "star")} ·{" "}
-        {count(totalSets, "parameter set")}
-        {type && (
-          <>
-            {" "}
-            · <span className="font-mono text-[11px]">{String(type.value)}</span>
-          </>
-        )}
-        {distance && (
-          <>
-            {" "}
-            · <span className="font-mono text-[11px]">{formatMeasurement(distance)}</span>
-          </>
-        )}
-      </>
-    ),
+    facts,
     origin,
     calls,
   };
@@ -229,21 +245,20 @@ export function SystemView({
             <div
               role="group"
               aria-label="Whose orbits to draw"
-              className="inline-flex flex-wrap rounded-lg border border-border bg-background/40 p-0.5"
+              className={cn(SEGMENTS, "flex-wrap")}
             >
               {hosts.map((h) => (
-                <Button
+                <button
                   key={h.object.id}
-                  variant={h === host ? "secondary" : "ghost"}
-                  size="xs"
+                  type="button"
                   aria-pressed={h === host}
                   onClick={() => setHostId(h.object.id)}
-                  className="px-2.5"
+                  className={segment(h === host)}
                 >
                   {h.kind === "system"
                     ? `${h.object.canonical_name} (system)`
                     : h.object.canonical_name}
-                </Button>
+                </button>
               ))}
             </div>
           )}
@@ -346,11 +361,6 @@ export function SystemView({
       <PageBody>{details}</PageBody>
     </AppPage>
   );
-}
-
-/** "1 planet", "7 planets". */
-function count(n: number, noun: string) {
-  return `${n.toLocaleString("en-US")} ${noun}${n === 1 ? "" : "s"}`;
 }
 
 /** How the system was reached from the query, when it isn't the object asked for. */
@@ -459,29 +469,22 @@ function PlanetSummary({
     return m ? [{ label, m }] : [];
   });
   return (
-    <div className="pointer-events-auto flex max-h-full w-[min(24rem,100%)] flex-col gap-2.5 overflow-y-auto rounded-xl border border-border/60 bg-background/80 p-3 shadow-lg backdrop-blur-md sm:p-3.5">
-      <div className="flex flex-col">
-        <span className="text-xs tracking-[0.14em] text-muted-foreground uppercase">
-          Selected planet
-        </span>
+    <OverlayCard className="max-h-full w-[min(24rem,100%)] overflow-y-auto">
+      <div className="flex flex-col gap-0.5">
+        <Eyebrow>Selected planet</Eyebrow>
         <span className="font-medium">
           <ObjectLink object={planet} />
         </span>
       </div>
       {facts.length > 0 ? (
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
-          {facts.map(({ label, m }, i) => (
-            <div
-              key={label}
-              className={cn("flex min-w-0 flex-col gap-0.5", i >= 2 && "hidden sm:flex")}
-            >
-              <dt className="text-xs text-muted-foreground">{label}</dt>
-              <dd className="font-mono text-xs wrap-anywhere tabular-nums sm:text-sm">
-                {formatMeasurement(m)}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <Facts
+          columns={3}
+          facts={facts.map(({ label, m }) => ({
+            label,
+            value: formatMeasurement(m),
+            extra: <CompactUncertainty u={m.uncertainty} />,
+          }))}
+        />
       ) : (
         <p className="text-xs text-muted-foreground">
           The {catalogShortName(ARCHIVE, catalogs)} publishes no composite orbit or size for it.
@@ -495,7 +498,7 @@ function PlanetSummary({
           </a>
         </Button>
       )}
-    </div>
+    </OverlayCard>
   );
 }
 

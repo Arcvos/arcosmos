@@ -6,11 +6,13 @@ import { PortraitCanvas, PortraitCaption } from "#/components/apps/portrait/Obje
 import { portraitOf } from "#/components/apps/portrait/portrait";
 import type { Example } from "#/components/apps/SearchForm";
 import { AppPage, PageBody, PanelPage, Viewport } from "#/components/apps/viewport/Viewport";
+import { OverlayCard } from "#/components/apps/viewport/overlay";
 import { ViewportPanel, type PanelHeader } from "#/components/apps/viewport/ViewportPanel";
 import { Card } from "#/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { HIERARCHY_PAGE } from "#/server/objects";
 import { ClassificationsPanel } from "./ClassificationsPanel";
+import { keyFacts } from "./facts";
 import { IdentifiersPanel } from "./IdentifiersPanel";
 import { MeasurementsPanel } from "./MeasurementsPanel";
 import { RadiusBlock } from "./RadiusBlock";
@@ -89,23 +91,22 @@ export function ObjectView({
   const header: PanelHeader = {
     eyebrow: "Object lookup",
     title: object.canonical_name,
-    badge: <TypeBadge type={object.object_type} />,
-    note: object.object_type_source
-      ? `Type from ${catalogShortName(object.object_type_source.catalog, catalogs)}`
-      : undefined,
-    summary: (
-      <>
-        {object.position && (
-          <span className="font-mono text-[11px] whitespace-nowrap">
-            {formatRa(object.position.ra)} {formatDec(object.position.dec)}
-          </span>
-        )}
-        {object.position && " · "}
-        {count(object.sources.length, "catalog")} · {count(object.identifiers.length, "identifier")}{" "}
-        · {count(object.measurements.length, "measurement")}
-        {planets > 0 && <> · {count(planets, "planet")}</>}
-      </>
+    badge: (
+      <TypeBadge
+        type={object.object_type}
+        source={
+          object.object_type_source
+            ? `Type from ${catalogShortName(object.object_type_source.catalog, catalogs)}`
+            : undefined
+        }
+      />
     ),
+    subtitle: object.position && (
+      <span title="Right ascension and declination, as published">
+        {formatRa(object.position.ra)} {formatDec(object.position.dec)}
+      </span>
+    ),
+    facts: keyFacts(object, catalogs),
     origin,
     calls,
   };
@@ -198,9 +199,9 @@ export function ObjectView({
         pending={pending}
         panel={panel(false)}
         bottom={() => (
-          <div className="pointer-events-auto w-[min(26rem,100%)] rounded-xl border border-border/60 bg-background/80 px-3.5 py-3 shadow-lg backdrop-blur-md">
+          <OverlayCard className="w-[min(26rem,100%)] gap-1">
             <PortraitCaption portrait={portrait} />
-          </div>
+          </OverlayCard>
         )}
       >
         <PortraitCanvas key={object.id} portrait={portrait} objectId={object.id} />
@@ -208,11 +209,6 @@ export function ObjectView({
       <PageBody>{details}</PageBody>
     </AppPage>
   );
-}
-
-/** "1 catalog", "4 catalogs". */
-function count(n: number, noun: string) {
-  return `${n.toLocaleString("en-US")} ${noun}${n === 1 ? "" : "s"}`;
 }
 
 function Tab({ value, label, count }: { value: string; label: string; count: number }) {

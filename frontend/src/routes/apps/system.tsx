@@ -105,7 +105,7 @@ function SystemPage() {
         })
       }
       pending={pending}
-      examples={q ? undefined : EXAMPLES}
+      examples={EXAMPLES}
     />
   );
 }

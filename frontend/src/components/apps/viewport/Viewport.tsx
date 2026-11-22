@@ -3,12 +3,14 @@
 // controls at its right, and a button to fill the screen. Apps whose output is a picture
 // (the neighborhood map, the object portrait, the orbit diagram) use it; everything else
 // the app shows follows below it on the page (PageBody).
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Maximize2Icon, Minimize2Icon } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "#/components/ui/button";
+import { PortalContainer } from "#/components/ui/portal-container";
 import { insetsOf, NO_INSETS, type Insets } from "./insets";
+import { SURFACE } from "./overlay";
 
 /**
  * How the frame fills the screen: the Fullscreen API where the browser has it for any
@@ -116,7 +118,13 @@ export function Viewport({
   /** The frame's row on the page, to scroll it into view. */
   ref?: React.Ref<HTMLDivElement>;
 }) {
-  const frameRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  // The frame as state too: while it fills the screen, menus and sheets portal into it.
+  const [frame, setFrame] = useState<HTMLDivElement | null>(null);
+  const attachFrame = useCallback((el: HTMLDivElement | null) => {
+    frameRef.current = el;
+    setFrame(el);
+  }, []);
   const topSlot = useRef<HTMLDivElement>(null);
   const bottomSlot = useRef<HTMLDivElement>(null);
   const controlsColumn = useRef<HTMLDivElement>(null);
@@ -221,10 +229,13 @@ export function Viewport({
     };
   }, [fullscreen]);
 
-  /** F fills the screen, from anywhere in the frame but a text field. */
+  /** F fills the screen, from anywhere in the frame but a text field, a menu or a sheet. */
   function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     if (event.key !== "f" || event.ctrlKey || event.metaKey || event.altKey) return;
-    if ((event.target as HTMLElement).closest("input, textarea, select, [contenteditable]")) return;
+    const target = event.target as HTMLElement;
+    if (target.closest("input, textarea, select, [contenteditable], [role=menu], [role=dialog]")) {
+      return;
+    }
     event.preventDefault();
     void toggleFullscreen();
   }
@@ -243,54 +254,77 @@ export function Viewport({
       className="mx-auto max-w-[1600px] scroll-mt-(--header-height) sm:px-4 sm:pt-3 lg:px-6"
     >
       <ViewportContext.Provider value={state}>
-        <div
-          ref={frameRef}
-          popover={fullscreen === "window" ? "manual" : undefined}
-          onKeyDown={onKeyDown}
-          className={cn(
-            "relative overflow-hidden bg-[radial-gradient(80%_70%_at_50%_45%,#0d0b1f,#030309_70%)]",
-            fullscreen === null && FRAME,
-            // The Fullscreen API sizes the element itself. Covering the window takes this,
-            // over a popover's own styles; the z-index serves browsers without popovers.
-            fullscreen === "window" &&
-              "fixed inset-0 z-100 m-0 h-dvh max-h-none w-full max-w-none border-0 p-0 text-foreground",
-          )}
-        >
-          <div className={cn("absolute inset-0 transition-opacity", pending && "opacity-40")}>
-            {children}
-          </div>
-          {/* The panels leave room on the right for the controls. */}
-          <div className="pointer-events-none absolute inset-0 flex flex-col justify-between gap-3 p-2 pr-12 sm:p-4 sm:pr-16">
-            <div ref={topSlot} className="flex min-h-0 flex-col items-start">
-              {panel}
-            </div>
-            <div ref={bottomSlot} className="flex min-h-0 flex-col items-start">
-              {bottom?.(fullscreen !== null)}
-            </div>
-          </div>
+        <PortalContainer.Provider value={fullscreen !== null ? frame : null}>
           <div
-            ref={controlsColumn}
-            className="absolute top-2 right-2 flex flex-col gap-1.5 sm:top-4 sm:right-4"
+            ref={attachFrame}
+            popover={fullscreen === "window" ? "manual" : undefined}
+            onKeyDown={onKeyDown}
+            className={cn(
+              "relative overflow-hidden bg-[radial-gradient(80%_70%_at_50%_45%,#0d0b1f,#030309_70%)]",
+              fullscreen === null && FRAME,
+              // The Fullscreen API sizes the element itself. Covering the window takes this,
+              // over a popover's own styles; the z-index serves browsers without popovers.
+              fullscreen === "window" &&
+                "fixed inset-0 z-100 m-0 h-dvh max-h-none w-full max-w-none border-0 p-0 text-foreground",
+            )}
           >
-            <Button
-              variant="outline"
-              size="icon-sm"
-              aria-label={fullscreen ? "Exit full screen" : "Full screen"}
-              title={fullscreen ? "Exit full screen (Esc)" : "Full screen (F)"}
-              onClick={() => void toggleFullscreen()}
-              className="mb-1.5"
+            <div className={cn("absolute inset-0 transition-opacity", pending && "opacity-40")}>
+              {children}
+            </div>
+            {/* The panels leave room on the right for the controls. */}
+            <div className="pointer-events-none absolute inset-0 flex flex-col justify-between gap-3 p-2 pr-12 sm:p-4 sm:pr-16">
+              <div ref={topSlot} className="flex min-h-0 flex-col items-start">
+                {panel}
+              </div>
+              <div ref={bottomSlot} className="flex min-h-0 flex-col items-start">
+                {bottom?.(fullscreen !== null)}
+              </div>
+            </div>
+            <div
+              ref={controlsColumn}
+              className="absolute top-2 right-2 flex flex-col gap-2 sm:top-4 sm:right-4"
             >
-              {fullscreen ? <Minimize2Icon /> : <Maximize2Icon />}
-            </Button>
-            <div ref={setControls} className="flex flex-col gap-1.5" />
+              <div className={cn(SURFACE, "flex flex-col overflow-hidden rounded-lg")}>
+                <ViewportButton
+                  aria-label={fullscreen ? "Exit full screen" : "Full screen"}
+                  title={fullscreen ? "Exit full screen (Esc)" : "Full screen (F)"}
+                  onClick={() => void toggleFullscreen()}
+                >
+                  {fullscreen ? <Minimize2Icon /> : <Maximize2Icon />}
+                </ViewportButton>
+              </div>
+              {/* Hidden while no visual puts a button in it. */}
+              <div
+                ref={setControls}
+                className={cn(
+                  SURFACE,
+                  "flex flex-col divide-y divide-border/60 overflow-hidden rounded-lg empty:hidden",
+                )}
+              />
+            </div>
           </div>
-        </div>
+        </PortalContainer.Provider>
       </ViewportContext.Provider>
     </div>
   );
 }
 
-/** Buttons for the visual, in the frame's control column under the full-screen button. */
+/** A button in the frame's control column. Several in ViewportControls join into one group. */
+export function ViewportButton({ className, ...props }: React.ComponentProps<typeof Button>) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      className={cn(
+        "rounded-none text-foreground/85 hover:bg-muted/70 disabled:opacity-35",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/** Buttons for the visual (ViewportButtons), in the frame's control column under the full-screen button. */
 export function ViewportControls({ children }: { children: React.ReactNode }) {
   const { controls } = useViewport();
   return controls ? createPortal(children, controls) : null;

@@ -4,8 +4,7 @@ import { cn } from "cn";
 import type { StarSpec } from "#/components/apps/portrait/portrait";
 import type { ComparisonRun } from "#/components/apps/portrait/renderer";
 import { displayColor } from "#/components/apps/portrait/spectral";
-import { useViewport, ViewportControls } from "#/components/apps/viewport/Viewport";
-import { Button } from "#/components/ui/button";
+import { useViewport, ViewportButton, ViewportControls } from "#/components/apps/viewport/Viewport";
 import { canZoom, layoutAt, zoomBy } from "./layout";
 
 /** One of the stars compared, as the drawing labels it. */
@@ -233,36 +232,30 @@ export function SizeCanvas({
 
       {zoomable && (
         <ViewportControls>
-          <Button
-            variant="outline"
-            size="icon-sm"
+          <ViewportButton
             aria-label="Zoom in"
             title="Zoom in (+)"
             disabled={zoom >= 1}
             onClick={() => zoomStep(BUTTON_STEP)}
           >
             <PlusIcon />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon-sm"
+          </ViewportButton>
+          <ViewportButton
             aria-label="Zoom out"
             title="Zoom out (-)"
             disabled={zoom <= 0}
             onClick={() => zoomStep(1 / BUTTON_STEP)}
           >
             <MinusIcon />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon-sm"
+          </ViewportButton>
+          <ViewportButton
             aria-label="Show both stars"
             title="Show both (0)"
             disabled={zoom <= 0}
             onClick={() => onZoom(0)}
           >
             <RotateCcwIcon />
-          </Button>
+          </ViewportButton>
         </ViewportControls>
       )}
       {zoomable && (

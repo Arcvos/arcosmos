@@ -1,23 +1,34 @@
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
+  ArrowRightIcon,
+  BracesIcon,
   ChevronDownIcon,
   ChevronUpIcon,
   CircleAlertIcon,
   InfoIcon,
   LoaderCircleIcon,
   SearchIcon,
+  SparklesIcon,
 } from "lucide-react";
 import { cn } from "cn";
 import { ApiCallsSheet, type ApiCall } from "#/components/apps/ApiCallsSheet";
 import type { AppRoute, Example } from "#/components/apps/SearchForm";
 import { Button } from "#/components/ui/button";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "#/components/ui/dropdown-menu";
+import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
 } from "#/components/ui/input-group";
+import { Eyebrow, Facts, SURFACE, type Fact } from "./overlay";
 
 /** A short note on what the visual leaves out, or why. */
 export interface Notice {
@@ -34,10 +45,12 @@ export interface PanelHeader {
   badge?: React.ReactNode;
   /** Shown beside the title in the pill the panel hides to: the radius, say. */
   detail?: string;
+  /** Under the title, in mono: the object's position, say. */
+  subtitle?: React.ReactNode;
   /** A line under the title, such as why a planet's star stands in for it. */
   note?: React.ReactNode;
-  /** A line of the result's key facts. */
-  summary?: React.ReactNode;
+  /** The result's key values, each with its source. Four at most read well. */
+  facts?: Fact[];
   /** The calls the page made, for the API calls sheet. */
   origin: string;
   calls: ApiCall[];
@@ -46,7 +59,13 @@ export interface PanelHeader {
 /** Search values a new query keeps, such as the neighborhood's radius. */
 export type KeptSearch = Record<string, string | boolean | undefined>;
 
-const SURFACE = "rounded-xl border border-border/60 bg-background/80 shadow-lg backdrop-blur-md";
+/** An example in the panel's menu: a search on an app, and what it shows. */
+export interface ExampleLink {
+  label: string;
+  shows: string;
+  to: AppRoute | "/apps/sizes";
+  search: KeptSearch;
+}
 
 /** The panel's search: a box that sets `q` on the app's route, with examples for it. */
 interface QuerySearch {
@@ -58,8 +77,9 @@ interface QuerySearch {
   placeholder: string;
   /** What the search box asks for, for screen readers. */
   searchLabel: string;
+  /** What the submit button does, for screen readers and its tooltip. */
   submitLabel: string;
-  /** Offered while the app shows its default result, to suggest others. */
+  /** Queries to offer in the examples menu. */
   examples?: Example[];
   search?: undefined;
 }
@@ -67,19 +87,21 @@ interface QuerySearch {
 /** Or the app's own search form, for an app that takes more than one query. */
 interface OwnSearch {
   search: React.ReactElement;
+  /** Searches to offer in the examples menu. */
+  examples?: ExampleLink[];
   to?: undefined;
   q?: undefined;
   keep?: undefined;
   placeholder?: undefined;
   searchLabel?: undefined;
   submitLabel?: undefined;
-  examples?: undefined;
 }
 
 /**
- * A visual app's panel: its search box, what the result is, the app's own controls
- * (`children`), notices and examples. Over a Viewport it hides to a pill; `inline`, at the
- * top of a page without a visual, it stays open.
+ * A visual app's panel: its search box, what the result is and its key facts, the app's
+ * own controls (`children`) and notices, then a footer with the API calls and examples.
+ * Over a Viewport it hides to a pill; `inline`, at the top of a page without a visual, it
+ * stays open.
  */
 export function ViewportPanel(
   props: (QuerySearch | OwnSearch) & {
@@ -90,11 +112,20 @@ export function ViewportPanel(
     children?: React.ReactNode;
   },
 ) {
-  const { pending, header, notices = [], inline = false, children, to, q, examples } = props;
+  const { pending, header, notices = [], inline = false, children, q } = props;
   const [open, setOpen] = useState(true);
   const kept = Object.fromEntries(
     Object.entries(props.keep ?? {}).filter(([, v]) => v !== undefined),
   );
+  const examples: ExampleLink[] | undefined =
+    props.search !== undefined
+      ? props.examples
+      : props.examples?.map((e) => ({
+          label: e.query,
+          shows: e.shows,
+          to: props.to,
+          search: { ...kept, q: e.query },
+        }));
 
   if (!open && !inline) {
     return (
@@ -104,7 +135,7 @@ export function ViewportPanel(
         aria-label="Show the search and details"
         className={cn(
           SURFACE,
-          "pointer-events-auto inline-flex h-9 max-w-full items-center gap-2 self-start px-3 text-sm hover:border-nebula/60",
+          "pointer-events-auto inline-flex h-9 max-w-full items-center gap-2 self-start px-3 text-sm transition-colors hover:border-nebula/60",
         )}
       >
         <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
@@ -117,103 +148,148 @@ export function ViewportPanel(
     );
   }
 
+  const hasFooter = header !== null || (examples?.length ?? 0) > 0;
+
   return (
     <div
       className={cn(
         SURFACE,
-        "pointer-events-auto flex flex-col gap-2.5 p-3 sm:p-3.5",
-        inline ? "w-full" : "w-full sm:w-[min(34rem,100%)]",
+        "pointer-events-auto flex flex-col",
+        inline ? "w-full" : "w-full sm:w-[min(32rem,100%)]",
       )}
     >
-      <div className="flex items-center gap-2">
-        {props.search !== undefined ? (
-          <div className="min-w-0 flex-1">{props.search}</div>
-        ) : (
-          <PanelSearch
-            to={props.to}
-            q={q}
-            kept={kept}
-            pending={pending}
-            placeholder={props.placeholder}
-            label={props.searchLabel}
-            submitLabel={props.submitLabel}
-          />
-        )}
-        {!inline && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Hide the search and details"
-            title="Hide"
-            onClick={() => setOpen(false)}
-          >
-            <ChevronUpIcon />
-          </Button>
-        )}
-      </div>
-
-      {header && (
-        <div className="flex flex-col gap-1">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 flex-col">
-              <span className="text-[10px] tracking-[0.16em] text-muted-foreground uppercase">
-                {header.eyebrow}
-              </span>
-              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                <h1 className="font-display text-lg leading-tight font-black font-stretch-125% wrap-break-word sm:text-xl">
-                  {header.title}
-                </h1>
-                {header.badge}
-              </div>
-            </div>
-            <div className="shrink-0">
-              <ApiCallsSheet origin={header.origin} calls={header.calls} />
-            </div>
-          </div>
-          {header.note && <div className="text-xs text-muted-foreground">{header.note}</div>}
-          {header.summary && (
-            <div className="text-xs text-foreground/80 sm:text-[13px]">{header.summary}</div>
+      <div className="flex flex-col gap-3 p-3 sm:p-3.5">
+        <div className="flex items-center gap-1.5">
+          {props.search !== undefined ? (
+            <div className="min-w-0 flex-1">{props.search}</div>
+          ) : (
+            <PanelSearch
+              to={props.to}
+              q={q}
+              kept={kept}
+              pending={pending}
+              placeholder={props.placeholder}
+              label={props.searchLabel}
+              submitLabel={props.submitLabel}
+            />
+          )}
+          {!inline && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Hide the search and details"
+              title="Hide"
+              onClick={() => setOpen(false)}
+              className="text-muted-foreground"
+            >
+              <ChevronUpIcon />
+            </Button>
           )}
         </div>
-      )}
 
-      {children}
+        {header && (
+          <div className="flex min-w-0 flex-col gap-1">
+            <Eyebrow>{header.eyebrow}</Eyebrow>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <h1 className="font-display text-xl leading-tight font-black font-stretch-125% wrap-break-word">
+                {header.title}
+              </h1>
+              {header.badge}
+            </div>
+            {header.subtitle && (
+              <div className="font-mono text-xs text-muted-foreground tabular-nums">
+                {header.subtitle}
+              </div>
+            )}
+            {header.note && (
+              <div className="pt-0.5 text-xs leading-relaxed text-muted-foreground">
+                {header.note}
+              </div>
+            )}
+          </div>
+        )}
 
-      {notices.map((n, i) => (
-        <p
-          key={i}
-          className={cn(
-            "flex items-start gap-1.5 text-xs",
-            n.tone === "error" ? "text-destructive" : "text-muted-foreground",
-          )}
-        >
-          {n.tone === "error" ? (
-            <CircleAlertIcon className="mt-px size-3.5 shrink-0" />
+        {header?.facts && header.facts.length > 0 && (
+          // Inline, across a page, the facts keep the width they have over the frame.
+          <Facts facts={header.facts} className={inline ? "sm:max-w-xl" : undefined} />
+        )}
+
+        {children}
+
+        {notices.map((n, i) => (
+          <p
+            key={i}
+            className={cn(
+              "flex items-start gap-1.5 text-xs leading-relaxed",
+              n.tone === "error" ? "text-destructive" : "text-muted-foreground",
+            )}
+          >
+            {n.tone === "error" ? (
+              <CircleAlertIcon className="mt-0.5 size-3.5 shrink-0" />
+            ) : (
+              <InfoIcon className="mt-0.5 size-3.5 shrink-0" />
+            )}
+            <span>{n.text}</span>
+          </p>
+        ))}
+      </div>
+
+      {hasFooter && (
+        <div className="flex items-center justify-between gap-2 border-t border-border/60 px-2 py-1.5 sm:px-2.5">
+          {header ? (
+            <ApiCallsSheet
+              origin={header.origin}
+              calls={header.calls}
+              trigger={
+                <Button variant="ghost" size="xs" className="text-muted-foreground">
+                  <BracesIcon data-icon="inline-start" />
+                  API calls
+                  <span className="font-mono text-[10px] text-muted-foreground/80">
+                    {header.calls.length}
+                  </span>
+                </Button>
+              }
+            />
           ) : (
-            <InfoIcon className="mt-px size-3.5 shrink-0" />
+            <span />
           )}
-          <span>{n.text}</span>
-        </p>
-      ))}
-
-      {examples && to && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs text-muted-foreground">Try</span>
-          {examples.map((e) => (
-            <Link
-              key={e.query}
-              to={to}
-              // Each app's search type differs; `keep` holds only keys its own route declares.
-              search={{ ...kept, q: e.query } as { q: string }}
-              title={e.shows}
-              className="inline-flex h-6 items-center rounded-full border border-border bg-background/40 px-2.5 text-xs text-foreground/80 transition-colors hover:border-nebula/60 hover:text-foreground"
-            >
-              {e.query}
-            </Link>
-          ))}
+          {examples && examples.length > 0 && <ExamplesMenu examples={examples} />}
         </div>
       )}
     </div>
+  );
+}
+
+/** Example searches, each with what it shows. */
+function ExamplesMenu({ examples }: { examples: ExampleLink[] }) {
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="xs" className="text-muted-foreground">
+          <SparklesIcon data-icon="inline-start" />
+          Examples
+          <ChevronDownIcon data-icon="inline-end" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-72">
+        <DropdownMenuLabel className="text-[10px] font-medium tracking-[0.16em] text-muted-foreground uppercase">
+          Try
+        </DropdownMenuLabel>
+        {examples.map((e) => (
+          <DropdownMenuItem key={e.label} asChild>
+            <Link
+              to={e.to}
+              // Each app's search type differs; `search` holds only keys its own route declares.
+              search={e.search as { q: string }}
+              className="flex flex-col items-start gap-0 py-1 leading-snug"
+            >
+              <span className="text-sm text-foreground">{e.label}</span>
+              <span className="text-xs text-muted-foreground">{e.shows}</span>
+            </Link>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -252,7 +328,7 @@ function PanelSearch({
       {Object.entries(kept).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={String(value)} />
       ))}
-      <InputGroup className="h-9 rounded-lg bg-card/80 pr-1 dark:bg-card/80">
+      <InputGroup className="h-9 rounded-lg bg-card/70 pr-1 dark:bg-card/70">
         <InputGroupAddon className="pl-3">
           <SearchIcon className="size-4" />
         </InputGroupAddon>
@@ -270,18 +346,26 @@ function PanelSearch({
           className="text-sm"
         />
         <InputGroupAddon align="inline-end">
-          <InputGroupButton
-            type="submit"
-            variant="default"
-            size="xs"
-            disabled={pending}
-            className="h-7 rounded-md px-3"
-          >
-            {pending && <LoaderCircleIcon className="animate-spin" />}
-            {submitLabel}
-          </InputGroupButton>
+          <SubmitButton pending={pending} label={submitLabel} />
         </InputGroupAddon>
       </InputGroup>
     </form>
+  );
+}
+
+/** A search's submit: an arrow, or a spinner while the result loads. */
+export function SubmitButton({ pending, label }: { pending: boolean; label: string }) {
+  return (
+    <InputGroupButton
+      type="submit"
+      variant="default"
+      size="icon-xs"
+      disabled={pending}
+      aria-label={label}
+      title={label}
+      className="size-7 rounded-md"
+    >
+      {pending ? <LoaderCircleIcon className="animate-spin" /> : <ArrowRightIcon />}
+    </InputGroupButton>
   );
 }

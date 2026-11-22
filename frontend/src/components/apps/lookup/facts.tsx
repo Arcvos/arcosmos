@@ -1,0 +1,159 @@
+// The object lookup's key facts: the few values the panel leads with. Each is one
+// catalog's value as published (a derived radius rounded to its uncertainty), and names
+// its catalog on hover. The Measurements tab lists every value from every catalog.
+import type { CatalogInfo, DerivedValue, Measurement } from "api/rpc";
+import {
+  catalogShortName,
+  formatMeasurement,
+  formatUncertainty,
+  quantityInfo,
+  roundToUncertainty,
+} from "#/components/apps/format";
+import { CompactUncertainty } from "#/components/apps/parts";
+import { isSun, SUN } from "#/components/apps/portrait/portrait";
+import { SOLAR_RADIUS_KM } from "#/components/apps/sizes/radius";
+import type { Fact } from "#/components/apps/viewport/overlay";
+import type { ObjectData } from "./types";
+
+/** At most this many facts: one row across the panel. */
+const MAX_FACTS = 4;
+
+/**
+ * Where several catalogs publish a quantity, the one shown: SIMBAD first, as the reference
+ * compilation (derived radii take its parallax too), and GCNS last, whose distances are in
+ * kpc. Catalogs not listed follow, in the API's order.
+ */
+const CATALOG_ORDER = ["simbad", "nasa-exoplanet-archive", "cns5", "jmdc", "gcns"];
+
+/** The quantities a fact can show, in the order tried; a slot takes the first one present. */
+const FOR_PLANETS: string[][] = [
+  ["radius"],
+  ["mass", "minimum_mass"],
+  ["orbital_period"],
+  ["equilibrium_temperature"],
+  ["semi_major_axis"],
+  ["discovery_year"],
+];
+
+const FOR_OTHERS: string[][] = [
+  ["spectral_type"],
+  ["morphological_type"],
+  ["effective_temperature"],
+  ["radius"],
+  ["distance", "parallax"],
+  ["mass"],
+  ["angular_size_major_axis"],
+  ["radial_velocity"],
+  ["redshift"],
+  ["magnitude_gaia_g", "magnitude_2mass_j"],
+];
+
+/** Labels short enough for a narrow column. Others are the Measurements tab's. */
+const SHORT_LABELS: Record<string, string> = {
+  effective_temperature: "Temperature",
+  equilibrium_temperature: "Equilibrium temp.",
+  morphological_type: "Morphology",
+  orbital_period: "Period",
+  angular_size_major_axis: "Angular size",
+  discovery_year: "Discovered",
+};
+
+function labelOf(quantity: string) {
+  return SHORT_LABELS[quantity] ?? quantityInfo(quantity).label;
+}
+
+function rank(m: Measurement) {
+  const i = CATALOG_ORDER.indexOf(m.source.catalog);
+  return i === -1 ? CATALOG_ORDER.length : i;
+}
+
+/** The key facts for an object: up to four, from the quantities its catalogs publish. */
+export function keyFacts(object: ObjectData, catalogs: CatalogInfo[]): Fact[] {
+  const sun = isSun(object);
+  const slots = object.object_type === "planet" ? FOR_PLANETS : FOR_OTHERS;
+  const facts: Fact[] = [];
+  for (const quantities of slots) {
+    if (facts.length === MAX_FACTS) break;
+    const fact = quantities.reduce<Fact | null>(
+      (found, q) => found ?? factFor(object, q, catalogs, sun),
+      null,
+    );
+    if (fact) facts.push(fact);
+  }
+  return facts;
+}
+
+function factFor(
+  object: ObjectData,
+  quantity: string,
+  catalogs: CatalogInfo[],
+  sun: boolean,
+): Fact | null {
+  const label = labelOf(quantity);
+  const derived = object.derived.find((d) => d.quantity === quantity);
+  if (derived) return derivedFact(label, derived);
+  const published = object.measurements
+    .filter((m) => m.quantity === quantity)
+    // Stable: within a catalog, the API's order.
+    .sort((a, b) => rank(a) - rank(b))[0];
+  if (published) return publishedFact(label, published, catalogs);
+  return sun ? sunFact(quantity, label) : null;
+}
+
+function publishedFact(label: string, m: Measurement, catalogs: CatalogInfo[]): Fact {
+  const u = m.uncertainty;
+  // A plain error fits under the value; percentiles and ellipses wait for the tooltip.
+  const short = u?.kind === "symmetric" || u?.kind === "asymmetric";
+  const full = formatUncertainty(u);
+  const release = m.source.release ? ` ${m.source.release}` : "";
+  return {
+    label,
+    value: formatMeasurement(m),
+    extra: short ? <CompactUncertainty u={u} /> : undefined,
+    source: (
+      <>
+        {catalogShortName(m.source.catalog, catalogs)}
+        {release}
+        {!short && full && <> · {full}</>}
+      </>
+    ),
+  };
+}
+
+/** A value the API computed, rounded to its uncertainty, with the value as computed on hover. */
+function derivedFact(label: string, d: DerivedValue): Fact {
+  const full = `${formatMeasurement(d)} ${formatUncertainty(d.uncertainty) ?? ""}`.trim();
+  const rounded = d.uncertainty ? roundToUncertainty(d.value, d.uncertainty.value) : null;
+  return {
+    label,
+    value: rounded ? formatMeasurement({ value: rounded.value, unit: d.unit }) : full,
+    extra: rounded ? `± ${rounded.error}` : undefined,
+    source: (
+      <>
+        Computed by Arcosmos from its {d.method.replaceAll("_", " ")}, not published by a catalog.
+        As computed: <span className="font-mono">{full}</span>
+      </>
+    ),
+  };
+}
+
+/**
+ * The Sun's reference values, for the quantities no catalog the API reads publishes: the
+ * ones its portrait is drawn from, and the IAU's nominal radius.
+ */
+function sunFact(quantity: string, label: string): Fact | null {
+  switch (quantity) {
+    case "spectral_type":
+      return { label, value: SUN.spectralType.value, source: SUN.spectralType.source };
+    case "effective_temperature":
+      return { label, value: `${SUN.temperature.value} K`, source: SUN.temperature.source };
+    case "radius":
+      return {
+        label,
+        value: `${SOLAR_RADIUS_KM.toLocaleString("en-US")} km`,
+        source: "The nominal solar radius, IAU 2015 Resolution B3",
+      };
+    default:
+      return null;
+  }
+}

@@ -7,7 +7,12 @@ import type { Example } from "#/components/apps/SearchForm";
 import { Card } from "#/components/ui/card";
 import { MAX_PAGES, measureDistance, PAGE_SIZE } from "#/server/neighborhood";
 import { AppPage, PageBody, Viewport } from "#/components/apps/viewport/Viewport";
-import { ViewportPanel, type Notice } from "#/components/apps/viewport/ViewportPanel";
+import type { Fact } from "#/components/apps/viewport/overlay";
+import {
+  ViewportPanel,
+  type Notice,
+  type PanelHeader,
+} from "#/components/apps/viewport/ViewportPanel";
 import { TypeBadge } from "#/components/apps/parts";
 import { Filters } from "./Filters";
 import type { Scene } from "./map";
@@ -283,7 +288,27 @@ export function NeighborhoodView({
   const planetCount = stars.reduce((sum, s) => sum + s.planet_count, 0);
   const nearest = stars[0];
   const notices = noticesFor(first, stars.length, failed, radius, Boolean(search.planets));
-  const header = {
+  const count = (n: number) => n.toLocaleString("en-US");
+  const facts: Fact[] = [
+    {
+      label: search.planets ? "Planet hosts" : "Stars",
+      value: count(total),
+    },
+    search.planets
+      ? { label: "Their planets", value: count(planetCount) }
+      : { label: "With planets", value: count(hosts) },
+    ...(nearest
+      ? [
+          {
+            label: "Nearest",
+            wide: true,
+            value: <span className="font-sans font-medium">{starName(nearest)}</span>,
+            extra: `${nearest.distance.value} ${nearest.distance.unit}`,
+          },
+        ]
+      : []),
+  ];
+  const header: PanelHeader = {
     eyebrow: "Stellar neighborhood of",
     title: center.object.canonical_name,
     badge: <TypeBadge type={center.object.object_type} />,
@@ -292,26 +317,7 @@ export function NeighborhoodView({
       center.via === "host_star"
         ? `${target.canonical_name} is a planet, so the map is centered on the star it orbits.`
         : undefined,
-    summary: (
-      <>
-        <span className="font-medium text-foreground">{total.toLocaleString("en-US")}</span>{" "}
-        {search.planets ? "planet hosts" : total === 1 ? "star" : "stars"} within {radius}
-        {search.planets ? (
-          <> · {planetCount.toLocaleString("en-US")} planets</>
-        ) : (
-          <> · {hosts.toLocaleString("en-US")} with planets</>
-        )}
-        {nearest && (
-          <>
-            {" "}
-            · nearest <span className="text-foreground">{starName(nearest)}</span>,{" "}
-            <span className="font-mono text-[11px] whitespace-nowrap">
-              {nearest.distance.value} pc
-            </span>
-          </>
-        )}
-      </>
-    ),
+    facts,
     origin,
     calls,
   };

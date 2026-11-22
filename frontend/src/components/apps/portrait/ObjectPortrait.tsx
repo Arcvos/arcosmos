@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "cn";
 import { Hint } from "#/components/apps/parts";
 import type { Insets } from "#/components/apps/viewport/insets";
+import { Eyebrow } from "#/components/apps/viewport/overlay";
 import { useViewport } from "#/components/apps/viewport/Viewport";
 import type { Portrait } from "./portrait";
 import type { PortraitRun } from "./renderer";
@@ -104,26 +105,29 @@ export function PortraitCanvas({ portrait, objectId }: { portrait: Portrait; obj
 /** What a portrait shows and what it was drawn from, for under or over it. */
 export function PortraitCaption({ portrait }: { portrait: Portrait }) {
   return (
-    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-muted-foreground">
-      <span className="text-sm text-foreground/90">{portrait.title}</span>
-      <span className="flex items-center gap-1">
+    <>
+      <Eyebrow>
         Illustration, not to scale
         <Hint label="How this illustration is drawn">{ABOUT[portrait.kind]}</Hint>
-      </span>
-      {portrait.basis.length > 0 && (
-        <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-          <span>Drawn from</span>
-          {portrait.basis.map((b, i) => (
-            <span key={b.label + b.value} className="whitespace-nowrap">
-              {b.label} <span className="font-mono text-foreground/85">{b.value}</span> ({b.catalog}
-              ){i < portrait.basis.length - 1 && ","}
-            </span>
-          ))}
-        </span>
-      )}
-      {portrait.basis.length === 0 && (
-        <span>No spectral type or temperature is published, so it's drawn white.</span>
-      )}
-    </div>
+      </Eyebrow>
+      <p className="text-sm font-medium">{portrait.title}</p>
+      {/* On a phone the title alone, so the caption leaves the star in view. */}
+      <p className="hidden text-xs leading-relaxed text-muted-foreground sm:block">
+        {portrait.basis.length > 0 ? (
+          <>
+            Drawn from{" "}
+            {portrait.basis.map((b, i) => (
+              <span key={b.label + b.value}>
+                {b.label}{" "}
+                <span className="font-mono whitespace-nowrap text-foreground/85">{b.value}</span> (
+                {b.catalog}){i < portrait.basis.length - 1 && ", "}
+              </span>
+            ))}
+          </>
+        ) : (
+          "No spectral type or temperature is published, so it's drawn white."
+        )}
+      </p>
+    </>
   );
 }

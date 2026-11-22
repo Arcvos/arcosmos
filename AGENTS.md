@@ -691,11 +691,18 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
   - It takes 80% of the viewport height, or on a phone the whole screen below the site header.
   - The app's `ViewportPanel` sits over its top left, and what's picked over its bottom left.
   - Its control column holds the full-screen button. A visual adds its own buttons with
-    `ViewportControls`.
-- **`ViewportPanel`** holds the search box, the result's title, badge and one-line summary, the
-  API calls, notices, the app's own controls (`children`) and examples. It hides to a pill.
-  An app that takes more than one query passes its own form as `search` instead of `to` and
-  `q`, and its own examples as children.
+    `ViewportControls`, as `ViewportButton`s, which join into one group.
+  - While it fills the screen, menus, tooltips and sheets portal into it
+    (`components/ui/portal-container.tsx`): nothing outside a full-screen element shows.
+- **`ViewportPanel`** holds the search box, the result's title and badge, its key facts
+  (`header.facts`, up to four, each naming its source on hover), the app's own controls
+  (`children`) and notices. Its footer holds the API calls and an examples menu, offered on
+  every result. It hides to a pill. An app that takes more than one query passes its own form
+  as `search` instead of `to` and `q`, and its examples as `ExampleLink`s.
+- **One look for every overlay** (`viewport/overlay.tsx`): the surface (`SURFACE`,
+  `OverlayCard`), `Eyebrow`, the `Facts` grid (on a phone, one row that scrolls sideways), and
+  `SEGMENTS`, `segment` and `toggle` for controls. Style an app's overlays with these, not
+  its own classes.
 - **The free area.** `useViewport().insets` is the part of the frame the panels leave free
   (`insets.ts`).
   - A panel spanning the width (on a phone) takes a band off the top or bottom. A narrower one
@@ -712,13 +719,17 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
   ordinary page.
   - That covers a query that didn't resolve, an object with no portrait, and a system with no
     planets.
-- **Default result.** Without `q`, each visual app shows a default result and offers examples in
-  the panel: the Sun for lookup and the neighborhood, TRAPPIST-1 for the system viewer.
+- **Default result.** Without `q`, each visual app shows a default result: the Sun for lookup
+  and the neighborhood, TRAPPIST-1 for the system viewer.
 
 - **Object lookup** (`/apps/lookup?q=…`). Its links to other objects pass the object id, because
   a canonical name can resolve to a namesake: `Fomalhaut b` finds the star Fomalhaut B. Stars,
   brown dwarfs, neutron stars and black holes get an animated WebGL portrait
   (`components/apps/portrait/`), which fills the viewport.
+  - The panel's key facts (`lookup/facts.tsx`) are the first four of a list of quantities the
+    object has, one list for planets and one for everything else. Where several catalogs
+    publish one, SIMBAD's is shown, then the archive's, CNS5's, JMDC's and GCNS's. A derived
+    value comes first, rounded. The Sun falls back to its reference values.
   - The overview shows a radius under the position (`RadiusBlock.tsx`): the derived one
     (rounded) with its two inputs, or else a published one, with any other published radius
     below it.
