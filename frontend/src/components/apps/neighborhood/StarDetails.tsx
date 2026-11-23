@@ -142,6 +142,8 @@ export function StarDetails({
   onClose: () => void;
 }) {
   const { photometry: ph, object } = star;
+  // No Gaia G, but CNS5's from Hipparcos: shown in Gaia's place, and named as such.
+  const fromHip = ph.g_mag === null && ph.g_mag_from_hip !== null;
   const poor = parallaxIsPoor(star);
   const name = starName(star);
   const otherName = object ? designation(star.designations) : null;
@@ -198,24 +200,57 @@ export function StarDetails({
           <Fact label="Position (ICRS)">
             <Position position={star.position} />
           </Fact>
-          <Fact label="Gaia G">
-            <QuantityValue q={ph.g_mag} />
-          </Fact>
-          <Fact label="BP − RP">
-            <QuantityValue q={ph.bp_rp} />
-          </Fact>
+          {fromHip ? (
+            <>
+              <Fact
+                label={
+                  <>
+                    G from Hipparcos
+                    <Hint label="About G from Hipparcos">
+                      CNS5's estimate: Hipparcos's Hp magnitude converted to the G band. Not a Gaia
+                      measurement.
+                    </Hint>
+                  </>
+                }
+              >
+                <QuantityValue q={ph.g_mag_from_hip} />
+              </Fact>
+              <Fact
+                label={
+                  <>
+                    G − RP from Hipparcos
+                    <Hint label="About G − RP from Hipparcos">
+                      CNS5's color from Hipparcos V and I. It isn't BP − RP: it spans about a third
+                      of BP − RP's range.
+                    </Hint>
+                  </>
+                }
+              >
+                <QuantityValue q={ph.g_rp_from_hip} />
+              </Fact>
+            </>
+          ) : (
+            <>
+              <Fact label="Gaia G">
+                <QuantityValue q={ph.g_mag} />
+              </Fact>
+              <Fact label="BP − RP">
+                <QuantityValue q={ph.bp_rp} />
+              </Fact>
+            </>
+          )}
           <Fact
             label={
               <>
                 Absolute G
                 <Hint label="About absolute G">
-                  Derived by the API: G + 5 log₁₀(parallax / mas) − 10, with no extinction
-                  correction.
+                  Derived by the API: G + 5 log₁₀(parallax / mas) − 10
+                  {fromHip ? ", from the G from Hipparcos" : ""}, with no extinction correction.
                 </Hint>
               </>
             }
           >
-            <QuantityValue q={ph.absolute_g_mag} />
+            <QuantityValue q={fromHip ? ph.absolute_g_mag_from_hip : ph.absolute_g_mag} />
           </Fact>
           <Fact label="Planets">
             <span className="font-mono">{star.planet_count}</span>
@@ -224,11 +259,18 @@ export function StarDetails({
             <SourceLabel source={star.source} catalogs={catalogs} />
           </Fact>
         </dl>
-        {ph.g_mag === null && (
+        {fromHip ? (
           <p className="text-xs text-muted-foreground">
-            No Gaia G: the star is too bright for Gaia, or Gaia didn't measure it. It's drawn as an
-            open circle.
+            No Gaia G: the star is too bright for Gaia. Its G and color are CNS5's estimates from
+            Hipparcos photometry, and the map draws it by them.
           </p>
+        ) : (
+          ph.g_mag === null && (
+            <p className="text-xs text-muted-foreground">
+              No Gaia G: the star is too bright for Gaia, or Gaia didn't measure it. It's drawn as
+              an open circle.
+            </p>
+          )
         )}
       </div>
 
@@ -313,7 +355,15 @@ export function PickSummary({
                 },
               ]),
           { label: "From the Sun", value: <QuantityValue q={star.distance_from_sun} /> },
-          { label: "Absolute G", value: <QuantityValue q={star.photometry.absolute_g_mag} /> },
+          star.photometry.absolute_g_mag === null && star.photometry.absolute_g_mag_from_hip
+            ? {
+                label: "Absolute G (Hipparcos)",
+                value: <QuantityValue q={star.photometry.absolute_g_mag_from_hip} />,
+              }
+            : {
+                label: "Absolute G",
+                value: <QuantityValue q={star.photometry.absolute_g_mag} />,
+              },
           { label: "Planets", value: star.planet_count },
         ]}
       />

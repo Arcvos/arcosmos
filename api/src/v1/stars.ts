@@ -47,6 +47,8 @@ const DESCRIPTION = [
     + 'CNS5\'s corrected G on CNS5 rows, Gaia\'s own on GCNS rows. Only CNS5 rows carry G\'s error; the table holds '
     + 'no BP or RP errors. Stars too bright for Gaia (Sirius A, Vega, Altair) and others Gaia did not measure have no '
     + 'G, so no absolute magnitude either: a bound on either leaves them out, and sorting by either lists them last. '
+    + 'Most of the bright ones carry CNS5\'s G and G - RP estimated from Hipparcos instead (`g_mag_from_hip`, '
+    + '`g_rp_from_hip`, and `absolute_g_mag_from_hip` derived from them), which no bound or sort uses. '
     + '`GET /objects/{identifier}` lists each catalog\'s magnitudes as published, CNS5\'s with their errors.',
   '**Derived values.** The API computes these from published values, and each field states its method:\n'
     + '- `distance_from_sun` is `1000 / parallax` (see Distance), the value `distance_min`, `distance_max` and '
@@ -54,6 +56,7 @@ const DESCRIPTION = [
     + '- `absolute_g_mag` is `M_G = G + 5 log10(parallax / mas) - 10`. Its one sigma is propagated to first order, '
     + '`sqrt(sigma_G^2 + (5 / ln(10) * sigma_parallax / parallax)^2)`, and is null where G\'s error is not available; '
     + '`parallax_uncertainty` gives the parallax term alone.\n'
+    + '- `absolute_g_mag_from_hip` is the same from `g_mag_from_hip`, CNS5\'s G from Hipparcos.\n'
     + '- `bp_rp` is `BP - RP`. Its uncertainty is null, since BP\'s and RP\'s errors are not carried.\n'
     + '- *No extinction or reddening correction.* The Sun lies in the Local Bubble, a cavity in the interstellar '
     + 'medium that is nearly free of dust out to about 100 pc in most directions. Reddening of these stars is '

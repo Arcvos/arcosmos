@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   colorTemperature,
+  colorTemperatureFromGRp,
   designation,
   heliocentric,
   parallaxIsPoor,
@@ -31,6 +32,8 @@ function star(fields: {
   bpRp?: number | null;
   absoluteG?: number | null;
   g?: number | null;
+  /** CNS5's G, G - RP and absolute G from Hipparcos. */
+  hip?: { g: number; gRp: number; absoluteG: number };
   planets?: number;
 }): NearbyStar {
   const mag = (value: number | null | undefined) =>
@@ -83,6 +86,16 @@ function star(fields: {
               uncertainty: null,
               parallax_uncertainty: null,
             },
+      g_mag_from_hip: mag(fields.hip?.g),
+      g_rp_from_hip: mag(fields.hip?.gRp),
+      absolute_g_mag_from_hip: fields.hip
+        ? {
+            value: fields.hip.absoluteG,
+            unit: "mag",
+            uncertainty: null,
+            parallax_uncertainty: null,
+          }
+        : null,
     },
     source: { catalog: "cns5", release: "2023", record: String(fields.cns5 ?? 0) },
   };
@@ -124,6 +137,37 @@ describe("toMapStars", () => {
     const [alfCen] = toMapStars([star({ cns5: 3627, ...ALF_CEN, name: "alf Cen" })], center);
     expect(length(alfCen.position)).toBeCloseTo(0.055267438776783806, 12);
   });
+
+  it("draws a star Gaia has no G for by CNS5's G and G - RP from Hipparcos", () => {
+    const center: NearbyCenter = {
+      object: { id: "sun", canonical_name: "Sun", object_type: "star" },
+      via: "target",
+      position: null,
+      distance_from_sun: { value: 0, unit: "pc", uncertainty: null },
+      source: { catalog: "cns5", release: "2023", record: "0" },
+    };
+    const [sirius, dark] = toMapStars(
+      [
+        star({
+          cns5: 1676,
+          fromSun: 2.64,
+          ra: 101.29,
+          dec: -16.72,
+          g: null,
+          hip: { g: -1.0635, gRp: 0.0066, absoluteG: 1.83 },
+        }),
+        star({ cns5: 2194, fromSun: 2.28, ra: 133.79, dec: -7.24, g: null }),
+      ],
+      center,
+    );
+    expect(sirius.hollow).toBe(false);
+    expect(sirius.size).toBe(starSize(1.83));
+    expect(sirius.color).toEqual(starColor(null, 0.0066));
+    expect(sirius.color).not.toEqual(UNKNOWN_COLOR);
+    // A brown dwarf with neither stays an open circle.
+    expect(dark.hollow).toBe(true);
+    expect(dark.color).toEqual(UNKNOWN_COLOR);
+  });
 });
 
 describe("colorTemperature", () => {
@@ -147,6 +191,25 @@ describe("starColor", () => {
     const [r2, , b2] = starColor(3.3);
     expect(r2 / b2).toBeGreaterThan(r1 / b1);
     expect(starColor(null)).toEqual(UNKNOWN_COLOR);
+  });
+
+  it("falls back to G - RP, the same temperature giving the same color", () => {
+    // G2 V: BP - RP 0.823 (the table's 0.82) and G - RP 0.459, both 5770 K.
+    expect(colorTemperatureFromGRp(0.459)).toBe(5770);
+    expect(starColor(null, 0.459)).toEqual(starColor(0.82));
+    // A0 V, Sirius's neighbor in type: blue-white, bluer than the Sun.
+    const [r, , b] = starColor(null, -0.02);
+    expect(b).toBeGreaterThan(r);
+    // BP - RP wins where both are given.
+    expect(starColor(0.82, 1.2)).toEqual(starColor(0.82));
+  });
+
+  it("gets cooler with G - RP, holding at the table's ends", () => {
+    for (let c = -0.1; c < 1.7; c += 0.02) {
+      expect(colorTemperatureFromGRp(c + 0.02)).toBeLessThanOrEqual(colorTemperatureFromGRp(c));
+    }
+    expect(colorTemperatureFromGRp(-1)).toBe(10700);
+    expect(colorTemperatureFromGRp(3)).toBe(2380);
   });
 });
 

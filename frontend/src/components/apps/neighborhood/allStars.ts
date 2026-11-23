@@ -31,6 +31,12 @@ export interface AllStars {
   position: Float32Array;
   bpRp: Float32Array;
   absoluteG: Float32Array;
+  /**
+   * CNS5's G - RP from Hipparcos, and the absolute G derived from its G from Hipparcos: the
+   * bright stars' that Gaia has no G for, NaN for every other row.
+   */
+  gRpFromHip: Float32Array;
+  absoluteGFromHip: Float32Array;
   parallaxOverError: Float32Array;
   planets: Uint8Array;
   /** Designations, held by only a few thousand rows (CNS5's), by row. */
@@ -118,8 +124,12 @@ export async function readAllStars(stream: Uint8Array): Promise<AllStars> {
       start += data.length;
     }
   };
-  /** A float column as a Float32Array, NaN where null. */
-  const floats = (name: string) => {
+  /**
+   * A float column as a Float32Array, NaN where null. An `optional` column a stream lacks
+   * (one from an API that predates it) is all NaN.
+   */
+  const floats = (name: string, optional = false) => {
+    if (optional && !table.getChild(name)) return new Float32Array(count).fill(NaN);
     const vector = column(name);
     const values = Float32Array.from(vector.toArray() as Float32Array);
     if (vector.nullCount > 0) {
@@ -192,6 +202,8 @@ export async function readAllStars(stream: Uint8Array): Promise<AllStars> {
     position,
     bpRp: floats("bp_rp"),
     absoluteG: floats("absolute_g_mag"),
+    gRpFromHip: floats("g_rp_from_hip", true),
+    absoluteGFromHip: floats("absolute_g_mag_from_hip", true),
     parallaxOverError: floats("parallax_over_error"),
     planets,
     gj: sparse<string>("gj"),
@@ -260,6 +272,25 @@ function colorOf(bpRp: number): Rgb {
   return color;
 }
 
+/**
+ * A row's color: by its BP - RP, else, for the bright stars Gaia lacks, by CNS5's G - RP from
+ * Hipparcos (a hundred or so rows, so worked out each time).
+ */
+function colorOfRow(all: AllStars, row: number): Rgb {
+  const bpRp = all.bpRp[row];
+  const gRp = all.gRpFromHip[row];
+  if (!Number.isNaN(bpRp) || Number.isNaN(gRp)) return colorOf(bpRp);
+  return starColor(null, gRp);
+}
+
+/** A row's absolute G as drawn: Gaia's, else CNS5's from Hipparcos; null without either. */
+function absoluteGOfRow(all: AllStars, row: number) {
+  const gaia = all.absoluteG[row];
+  if (!Number.isNaN(gaia)) return gaia;
+  const hip = all.absoluteGFromHip[row];
+  return Number.isNaN(hip) ? null : hip;
+}
+
 /** The stars of `all` the map draws, packed for the GPU after its own, and how to find each. */
 export interface BulkStars {
   all: AllStars;
@@ -320,14 +351,13 @@ export function packAll(
     floats[f] = all.position[row * 3] - origin[0];
     floats[f + 1] = all.position[row * 3 + 1] - origin[1];
     floats[f + 2] = all.position[row * 3 + 2] - origin[2];
-    const color = colorOf(all.bpRp[row]);
+    const color = colorOfRow(all, row);
     const b = i * STAR_BYTES + 12;
     u8[b] = color[0];
     u8[b + 1] = color[1];
     u8[b + 2] = color[2];
     u8[b + 3] = flagsOf(all, row);
-    const absoluteG = all.absoluteG[row];
-    floats[f + 4] = starSize(Number.isNaN(absoluteG) ? null : absoluteG);
+    floats[f + 4] = starSize(absoluteGOfRow(all, row));
   }
 
   const packed = rows.subarray(0, n);
@@ -349,12 +379,11 @@ export function packAll(
     const row = packed[index];
     const f = (index * STAR_BYTES) / 4;
     const flags = u8[index * STAR_BYTES + 15];
-    const absoluteG = all.absoluteG[row];
     return {
       key: keyAt(index),
       position: [floats[f], floats[f + 1], floats[f + 2]],
-      color: colorOf(all.bpRp[row]),
-      size: starSize(Number.isNaN(absoluteG) ? null : absoluteG),
+      color: colorOfRow(all, row),
+      size: starSize(absoluteGOfRow(all, row)),
       hollow: (flags & HOLLOW) !== 0,
       host: (flags & HOST) !== 0,
       uncertain: (flags & UNCERTAIN) !== 0,
@@ -395,13 +424,14 @@ export function packAll(
 }
 
 /**
- * A row's flags, as toMapStars sets them from a star's full record: no Gaia G, so no
- * absolute magnitude (hollow); planets; a parallax under 5 times its error (uncertain).
+ * A row's flags, as toMapStars sets them from a star's full record: no G, Gaia's or CNS5's
+ * from Hipparcos, so no absolute magnitude (hollow); planets; a parallax under 5 times its
+ * error (uncertain).
  */
 function flagsOf(all: AllStars, row: number) {
   const poe = all.parallaxOverError[row];
   return (
-    (Number.isNaN(all.absoluteG[row]) ? HOLLOW : 0) |
+    (absoluteGOfRow(all, row) === null ? HOLLOW : 0) |
     (all.planets[row] > 0 ? HOST : 0) |
     (poe < 5 ? UNCERTAIN : 0)
   );

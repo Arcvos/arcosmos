@@ -73,6 +73,32 @@ describeWithDatabase('GET /stars', () => {
       .toBeCloseTo(5 / Math.LN10 * proxima.parallax.uncertainty.value / proxima.parallax.value, 12)
   })
 
+  it("gives Sirius A CNS5's G and G - RP from Hipparcos, apart from Gaia's", async () => {
+    const { body } = await api(`/api/v1/stars?distance_max=${enc('2.7 pc')}&limit=20`)
+    const sirius = body.data.find((s: any) => s.designations.hip === 32349)
+    expect(sirius).toBeDefined()
+    const [row] = await database()<{ g: number; e_g: number; g_rp: number; e_g_rp: number }[]>`
+      select "GHIPmag" as g, "e_GHIPmag" as e_g, "G-RPHIP" as g_rp, "e_G-RPHIP" as e_g_rp
+      from cns5.stars where "HIP" = 32349`
+    const ph = sirius.photometry
+    expect(ph.g_mag).toBeNull()
+    expect(ph.bp_rp).toBeNull()
+    expect(ph.absolute_g_mag).toBeNull()
+    expect(ph.g_mag_from_hip).toEqual({ value: row.g, unit: 'mag', uncertainty: { kind: 'symmetric', value: row.e_g } })
+    expect(ph.g_rp_from_hip).toEqual({ value: row.g_rp, unit: 'mag', uncertainty: { kind: 'symmetric', value: row.e_g_rp } })
+    const parallax = sirius.parallax
+    const term = 5 / Math.LN10 * parallax.uncertainty.value / parallax.value
+    expect(ph.absolute_g_mag_from_hip.value).toBeCloseTo(row.g + 5 * Math.log10(parallax.value) - 10, 9)
+    expect(ph.absolute_g_mag_from_hip.parallax_uncertainty.value).toBeCloseTo(term, 12)
+    expect(ph.absolute_g_mag_from_hip.uncertainty.value).toBeCloseTo(Math.hypot(row.e_g, term), 12)
+  })
+
+  it('gives the Hipparcos-based G only where there is no Gaia G', async () => {
+    const [{ both }] = await database()<{ both: number }[]>`
+      select count(*)::int as both from nearby.stars where g_mag is not null and g_mag_from_hip is not null`
+    expect(both).toBe(0)
+  })
+
   it('pages through the same stars as one large page, sorted by magnitude', async () => {
     const query = `/api/v1/stars?distance_max=${enc('20 pc')}&sort=g_mag`
     const paged = await allPages(`${query}&limit=333`)

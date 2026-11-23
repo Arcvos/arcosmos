@@ -388,7 +388,8 @@ export const StarPhotometrySchema = z.object({
       + 'by CNS5 (for a source in both catalogs it differs from GCNS\'s by up to about 0.03 mag, at G near 20), '
       + 'with CNS5\'s error. GCNS rows: Gaia EDR3 `phot_g_mean_mag`, whose error GCNS gives only as a flux over '
       + 'error ratio, which this table does not carry, so `uncertainty` is null. Null when there is no Gaia G: '
-      + 'stars too bright for Gaia (Sirius A, Vega, Altair) and others Gaia did not measure.',
+      + 'stars too bright for Gaia (Sirius A, Vega, Altair), most of which have `g_mag_from_hip` instead, and '
+      + 'others Gaia did not measure.',
   }),
   bp_mag: orNull(MagnitudeSchema).openapi({
     description: 'Gaia EDR3 BP, as the row\'s catalog publishes it. The nearby-stars table does not carry its '
@@ -411,8 +412,26 @@ export const StarPhotometrySchema = z.object({
       + 'come from another source than G: CNS5 adopts one parallax per star (Gaia, Hipparcos or ground-based). '
       + 'No extinction correction (see `GET /stars`). Null unless the star has both G and a parallax.',
   }),
+  g_mag_from_hip: orNull(MagnitudeSchema).openapi({
+    description: 'G estimated from Hipparcos photometry, as CNS5 publishes it (`GHIPmag`: the Hipparcos Hp '
+      + 'magnitude converted to the G band), with CNS5\'s error. Not a Gaia measurement, and not interchangeable '
+      + 'with `g_mag`: CNS5 gives it only for the Hipparcos stars it has no Gaia G for, such as Sirius A, Vega and '
+      + 'Altair, about 140 rows, so a star has one or the other. Null on every other row, GCNS\'s included.',
+  }),
+  g_rp_from_hip: orNull(MagnitudeSchema).openapi({
+    description: 'The color G - RP computed from Hipparcos V and I, as CNS5 publishes it (`G-RPHIP`), with CNS5\'s '
+      + 'error. Given for the same stars as `g_mag_from_hip`, which have no Gaia BP or RP, so no `bp_rp`. Not '
+      + 'the same color as `bp_rp`: G - RP spans about a third of BP - RP\'s range for the same stars.',
+  }),
+  absolute_g_mag_from_hip: orNull(AbsoluteMagnitudeSchema).openapi({
+    description: 'Derived: the absolute G magnitude as `absolute_g_mag` gives it, from `g_mag_from_hip` instead of '
+      + 'Gaia G, `g_mag_from_hip + 5 log10(parallax / mas) - 10`, with the same first-order uncertainty from '
+      + 'CNS5\'s error for `g_mag_from_hip`. `GET /stars` bounds and sorts on `absolute_g_mag` alone. Null unless '
+      + 'the star has `g_mag_from_hip` and a parallax.',
+  }),
 }).openapi('StarPhotometry', {
-  description: 'Gaia G, BP and RP as published, and the color and absolute magnitude derived from them.',
+  description: 'Gaia G, BP and RP as published, CNS5\'s G and G - RP from Hipparcos for the stars Gaia has no G '
+    + 'for, and the color and absolute magnitudes derived from them.',
 })
 
 export const NearbyStarSchema = z.object({

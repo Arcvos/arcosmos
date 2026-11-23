@@ -94,33 +94,87 @@ const COLOR_TEMPERATURE: [bpRp: number, kelvin: number][] = [
   [5.8, 1900],
 ];
 
-/** The temperature a main-sequence star of this BP - RP has, interpolated, for its color. */
-export function colorTemperature(bpRp: number) {
-  const table = COLOR_TEMPERATURE;
-  if (bpRp <= table[0][0]) return table[0][1];
+/**
+ * Gaia G - RP against effective temperature for main-sequence stars, from the same table
+ * (Mamajek's version 2022.04.16, which gives G - RP from B9 V to M9 V), for the stars whose
+ * only color is CNS5's G - RP from Hipparcos: the bright ones Gaia has no BP or RP for. B9.5 V,
+ * whose G - RP is redder than A0 V's, and K1 V, the same as K0 V's, are left out, so it rises.
+ */
+const G_RP_TEMPERATURE: [gRp: number, kelvin: number][] = [
+  [-0.036, 10700],
+  [-0.02, 9700],
+  [0.032, 9300],
+  [0.05, 8800],
+  [0.092, 8600],
+  [0.13, 8100],
+  [0.173, 7760],
+  [0.23, 7220],
+  [0.279, 6820],
+  [0.329, 6550],
+  [0.385, 6180],
+  [0.439, 5930],
+  [0.459, 5770],
+  [0.473, 5660],
+  [0.499, 5480],
+  [0.56, 5270],
+  [0.62, 5100],
+  [0.66, 4830],
+  [0.74, 4440],
+  [0.86, 4100],
+  [0.92, 3850],
+  [1.0, 3660],
+  [1.06, 3560],
+  [1.13, 3430],
+  [1.24, 3210],
+  [1.33, 3060],
+  [1.43, 2810],
+  [1.52, 2680],
+  [1.57, 2570],
+  [1.6, 2380],
+];
+
+/** The temperature for a color, interpolated in a table of colors and temperatures. */
+function interpolate(table: [number, number][], color: number) {
+  if (color <= table[0][0]) return table[0][1];
   for (let i = 1; i < table.length; i++) {
     const [c1, t1] = table[i];
-    if (bpRp <= c1) {
+    if (color <= c1) {
       const [c0, t0] = table[i - 1];
-      return t0 + ((t1 - t0) * (bpRp - c0)) / (c1 - c0);
+      return t0 + ((t1 - t0) * (color - c0)) / (c1 - c0);
     }
   }
   return table[table.length - 1][1];
 }
 
+/** The temperature a main-sequence star of this BP - RP has, interpolated, for its color. */
+export function colorTemperature(bpRp: number) {
+  return interpolate(COLOR_TEMPERATURE, bpRp);
+}
+
+/** The same for a G - RP (G_RP_TEMPERATURE). */
+export function colorTemperatureFromGRp(gRp: number) {
+  return interpolate(G_RP_TEMPERATURE, gRp);
+}
+
 export type Rgb = [number, number, number];
 
-/** Drawn when a star has no BP - RP: a pale neutral. */
+/** Drawn when a star has no color: a pale neutral. */
 export const UNKNOWN_COLOR: Rgb = [214, 222, 240];
 
-/** A star's color on screen, 0-255 sRGB, from its BP - RP, as the object portraits color stars. */
-export function starColor(bpRp: number | null): Rgb {
-  if (bpRp === null) return UNKNOWN_COLOR;
-  const linear = displayColor(blackbodyColor(colorTemperature(bpRp)));
+/**
+ * A star's color on screen, 0-255 sRGB, as the object portraits color stars: from its Gaia
+ * BP - RP, else from CNS5's G - RP from Hipparcos (photometry.g_rp_from_hip).
+ */
+export function starColor(bpRp: number | null, gRpFromHip: number | null = null): Rgb {
+  let kelvin: number;
+  if (bpRp !== null) kelvin = colorTemperature(bpRp);
+  else if (gRpFromHip !== null) kelvin = colorTemperatureFromGRp(gRpFromHip);
+  else return UNKNOWN_COLOR;
+  const linear = displayColor(blackbodyColor(kelvin));
   return linear.map((c) => Math.round(255 * c ** (1 / 2.2))) as Rgb;
 }
 
-/** Radius in CSS pixels drawn for a star without Gaia G, between a dwarf's and a bright star's. */
+/** Radius in CSS pixels drawn for a star without G, between a dwarf's and a bright star's. */
 export const UNKNOWN_SIZE = 4.2;
 
 /** The radii a star is drawn at, CSS pixels, at the map's starting distance (map.ts, radiusOf). */
@@ -175,7 +229,7 @@ export interface MapStar {
   color: Rgb;
   /** Radius in CSS pixels at the camera's own distance. */
   size: number;
-  /** No Gaia G, so its brightness is unknown: drawn as an open circle. */
+  /** No G, Gaia's or CNS5's from Hipparcos, so its brightness is unknown: drawn as an open circle. */
   hollow: boolean;
   /** Has planets in the NASA Exoplanet Archive. */
   host: boolean;
@@ -198,12 +252,14 @@ export function toMapStars(stars: NearbyStar[], center: NearbyCenter): MapStar[]
   return stars.map((star) => {
     const p = heliocentric(star.position, star.distance_from_sun.value);
     const key = starKey(star);
+    const ph = star.photometry;
     return {
       key,
       position: [p[0] - origin[0], p[1] - origin[1], p[2] - origin[2]],
-      color: starColor(star.photometry.bp_rp?.value ?? null),
-      size: starSize(star.photometry.absolute_g_mag?.value ?? null),
-      hollow: star.photometry.g_mag === null,
+      // Gaia's color and brightness, else, for the bright stars Gaia lacks, CNS5's from Hipparcos.
+      color: starColor(ph.bp_rp?.value ?? null, ph.g_rp_from_hip?.value ?? null),
+      size: starSize(ph.absolute_g_mag?.value ?? ph.absolute_g_mag_from_hip?.value ?? null),
+      hollow: ph.g_mag === null && ph.g_mag_from_hip === null,
       host: star.planet_count > 0,
       uncertain: parallaxIsPoor(star),
       label: starName(star),

@@ -3,7 +3,7 @@
 // Every star in the nearby-stars table at once (about 332,000), as an Apache Arrow IPC
 // stream: the values a 3D map or a bulk match needs, one row per star, in compact types.
 // GET /stars and GET /sky/nearby give each star's values in full, a page at a time; the
-// whole table that way is 333 pages and about 380 MB of JSON. This is about 15 MB. The
+// whole table that way is 333 pages and about 380 MB of JSON. This is about 25 MB. The
 // neighborhood app's "All" option draws it.
 //
 // It is read 50,000 rows at a time, each read becoming one record batch of the stream, so
@@ -15,7 +15,7 @@ import {
   makeVector, tableToIPC, type Data, type DataType, type Vector,
 } from 'apache-arrow'
 import type { Sql } from '../db.ts'
-import { ABSOLUTE_G_MAG, BP_RP, hostStarsCte } from './nearby.ts'
+import { ABSOLUTE_G_MAG, ABSOLUTE_G_MAG_FROM_HIP, BP_RP, hostStarsCte } from './nearby.ts'
 import { catalogInfo } from './objects.ts'
 import { apiRoute, createRouter } from './router.ts'
 import { InvalidRequestSchema, commonErrors, json } from './schemas.ts'
@@ -39,7 +39,7 @@ const COLUMNS = [
   ['z', 'Toward the north celestial pole.', 'pc'],
   ['bp_rp', 'Derived BP - RP, as `photometry.bp_rp`. Null without BP or RP.', 'mag'],
   ['absolute_g_mag', 'Derived absolute G, `G + 5 log10(parallax / mas) - 10`, as `photometry.absolute_g_mag`. '
-    + 'Null without G (stars too bright for Gaia, and the Sun).', 'mag'],
+    + 'Null without G (stars too bright for Gaia, which mostly have `absolute_g_mag_from_hip`, and the Sun).', 'mag'],
   ['parallax_over_error', 'Derived parallax / sigma_parallax. Below 5, `1000 / parallax` is biased. Null for the Sun.', null],
   ['planet_count', 'Planets the NASA Exoplanet Archive lists for the star.', null],
   ['gj', 'Gliese-Jahreiss number (CNS5 rows), as `designations.gj`.', null],
@@ -47,6 +47,10 @@ const COLUMNS = [
   ['hip', 'Hipparcos number (CNS5 rows).', null],
   ['name', "The canonical name of the star's Arcosmos object, as `object.canonical_name` in GET /stars: a "
     + "proper name where one is known (SIMBAD's), else a designation. Null where identity sync has linked none.", null],
+  ['g_rp_from_hip', "CNS5's G - RP from Hipparcos, as `photometry.g_rp_from_hip`: the color of the bright stars "
+    + 'that have no Gaia BP or RP. Not interchangeable with `bp_rp`. Null on every other row.', 'mag'],
+  ['absolute_g_mag_from_hip', "Derived absolute G from CNS5's G from Hipparcos, as "
+    + '`photometry.absolute_g_mag_from_hip`, for the stars that have no Gaia G. Null on every other row.', 'mag'],
 ] as const
 
 const DESCRIPTION = [
@@ -100,6 +104,8 @@ interface Row {
   component: string | null
   hip: number | null
   name: string | null
+  g_rp_from_hip: number | null
+  absolute_g_mag_from_hip: number | null
 }
 
 /** A float32 column, nulls in its validity bitmap. */
@@ -167,6 +173,8 @@ function schemaOf(catalogType: Dictionary<Utf8, Int8>, metadata: Map<string, str
     component: [new Utf8(), true],
     hip: [new Int32(), true],
     name: [new Utf8(), true],
+    g_rp_from_hip: [new Float32(), true],
+    absolute_g_mag_from_hip: [new Float32(), true],
   }
   const fields = COLUMNS.map(([name, description, unit]) => {
     const [type, nullable] = types[name]
@@ -206,6 +214,8 @@ function batchOf(
     utf8(rows.map((r) => r.component)),
     makeData({ type: new Int32(), length: n, nullCount: hipNulls, data: hip, nullBitmap: hipNulls ? hipValid : undefined }),
     utf8(rows.map((r) => r.name)),
+    float32(rows, (r) => r.g_rp_from_hip),
+    float32(rows, (r) => r.absolute_g_mag_from_hip),
   ]
   return new RecordBatch(schema, makeData({ type: new Struct(schema.fields), length: n, nullCount: 0, children }))
 }
@@ -232,7 +242,8 @@ function readRows(sql: Sql, after: [string, number]) {
            (case when n.source_catalog_id = 'cns5' then n.cns5_id::bigint else n.gaia_dr3_source_id end)::text as record,
            n.x_pc, n.y_pc, n.z_pc, ${BP_RP(sql)} as bp_rp, ${ABSOLUTE_G_MAG(sql)} as absolute_g_mag,
            n.parallax_mas / nullif(n.parallax_error_mas, 0) as parallax_over_error,
-           n.gj, n.component, n.hip, obj.canonical_name as name
+           n.gj, n.component, n.hip, obj.canonical_name as name,
+           n.g_rp_from_hip, ${ABSOLUTE_G_MAG_FROM_HIP(sql)} as absolute_g_mag_from_hip
     from nearby.stars n
     -- The name identity sync copied beside the star's best link (db/migrations/0015), as
     -- bestObjectJoin in nearby.ts picks the object: here one small index probe per star.

@@ -19,6 +19,10 @@ RA 0 Dec 0, y toward RA 90 deg Dec 0, z toward the north celestial pole. Distanc
 published position: CNS5 mixes epochs from 1991.25 to 2017.97, which moves a star by
 well under 0.01 pc at these distances, so positions aren't propagated.
 
+Photometry is Gaia's G, BP and RP as each catalog publishes them. CNS5 rows also carry
+CNS5's G and G - RP estimated from Hipparcos photometry, kept apart from Gaia's: they are
+what the bright stars Gaia has no G for (Sirius A, Vega, Altair) have instead.
+
 Every row records the catalog, release and raw-file row it came from.
 """
 
@@ -42,7 +46,8 @@ from .cds_catalogs import CNS5, GCNS
 log = logging.getLogger(__name__)
 
 # Bump when the selection rule or the columns change, so the table is rebuilt.
-BUILD_VERSION = 1
+# 2: CNS5's G and G - RP from Hipparcos.
+BUILD_VERSION = 2
 # CNS5's volume: 25 pc, as a parallax.
 CNS5_LIMIT_MAS = 40.0
 # Matching CNS5 objects that lack a Gaia ID against GCNS, at Gaia's epoch.
@@ -77,6 +82,12 @@ COLUMNS: list[tuple[str, str, str | None, str]] = [
     ("g_mag_error", "double precision", "mag", "G magnitude uncertainty (CNS5 rows only)"),
     ("bp_mag", "double precision", "mag", "Gaia BP magnitude"),
     ("rp_mag", "double precision", "mag", "Gaia RP magnitude"),
+    ("g_mag_from_hip", "double precision", "mag",
+     "G estimated from Hipparcos Hp (CNS5 GHIPmag), not a Gaia measurement (CNS5 rows only)"),
+    ("g_mag_from_hip_error", "double precision", "mag", "Uncertainty of g_mag_from_hip"),
+    ("g_rp_from_hip", "double precision", "mag",
+     "G - RP colour computed from Hipparcos V and I (CNS5 G-RPHIP; CNS5 rows only)"),
+    ("g_rp_from_hip_error", "double precision", "mag", "Uncertainty of g_rp_from_hip"),
     ("distance_pc", "double precision not null", "pc", "1000 / parallax_mas; 0 for the Sun"),
     ("x_pc", "double precision not null", "pc", "Toward RA 0, Dec 0"),
     ("y_pc", "double precision not null", "pc", "Toward RA 90 deg, Dec 0"),
@@ -91,6 +102,7 @@ CNS5_ROWS = """
            c."RAdeg", c."DEdeg", c."Epoch", c."plx", c."e_plx",
            c."pmRA", c."e_pmRA", c."pmDE", c."e_pmDE", c."RV", c."e_RV",
            c."Gmag", c."e_Gmag", c."BPmag", c."RPmag",
+           c."GHIPmag", c."e_GHIPmag", c."G-RPHIP", c."e_G-RPHIP",
            p.d,
            case when c."CNS5" = 0 then 0 else p.d * cosd(c."DEdeg") * cosd(c."RAdeg") end,
            case when c."CNS5" = 0 then 0 else p.d * cosd(c."DEdeg") * sind(c."RAdeg") end,
@@ -108,6 +120,7 @@ GCNS_ROWS = """
            g."RAdeg", g."DEdeg", 2016.0, g."Plx", g."e_Plx",
            g."pmRA", g."e_pmRA", g."pmDE", g."e_pmDE", g."RV", g."e_RV",
            g."Gmag", null, g."BPmag", g."RPmag",
+           null, null, null, null,
            1000.0 / g."Plx",
            (1000.0 / g."Plx") * cosd(g."DEdeg") * cosd(g."RAdeg"),
            (1000.0 / g."Plx") * cosd(g."DEdeg") * sind(g."RAdeg"),

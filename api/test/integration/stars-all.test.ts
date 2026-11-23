@@ -24,7 +24,7 @@ describeWithDatabase('GET /stars/all', () => {
     expect(contentType).toBe('application/vnd.apache.arrow.stream')
     expect(table.schema.fields.map((f) => f.name)).toEqual([
       'catalog', 'record', 'x', 'y', 'z', 'bp_rp', 'absolute_g_mag', 'parallax_over_error', 'planet_count',
-      'gj', 'component', 'hip', 'name',
+      'gj', 'component', 'hip', 'name', 'g_rp_from_hip', 'absolute_g_mag_from_hip',
     ])
     const unit = (name: string) => table.schema.fields.find((f) => f.name === name)?.metadata.get('unit')
     expect([unit('x'), unit('bp_rp'), unit('record')]).toEqual(['pc', 'mag', undefined])
@@ -70,6 +70,26 @@ describeWithDatabase('GET /stars/all', () => {
       expect(column('hip').get(i), where).toBe(r.hip)
       if (i === rows.length - 1) break
     }
+  })
+
+  it("gives the Hipparcos-based values on exactly the rows SQL does", async () => {
+    const rows = await database()<{ i: number; g_rp: number | null; absolute_g: number | null }[]>`
+      select i, g_rp_from_hip as g_rp,
+             case when parallax_mas > 0 then g_mag_from_hip + 5 * log(parallax_mas) - 10 end as absolute_g
+      from (select *, (row_number() over (order by source_catalog_id, source_row))::int - 1 as i
+            from nearby.stars) n
+      where g_rp_from_hip is not null or g_mag_from_hip is not null`
+    expect(rows.length).toBeGreaterThan(0)
+    const g_rp = table.getChild('g_rp_from_hip')!
+    const absolute = table.getChild('absolute_g_mag_from_hip')!
+    const close = (actual: number | null, expected: number | null) =>
+      expected === null ? actual === null : actual !== null && Math.abs(actual - expected) <= Math.abs(expected) * 1e-6 + 1e-6
+    for (const r of rows) {
+      expect(close(g_rp.get(r.i), r.g_rp), `row ${r.i} g_rp_from_hip`).toBe(true)
+      expect(close(absolute.get(r.i), r.absolute_g), `row ${r.i} absolute_g_mag_from_hip`).toBe(true)
+    }
+    expect(g_rp.nullCount).toBe(table.numRows - rows.filter((r) => r.g_rp !== null).length)
+    expect(absolute.nullCount).toBe(table.numRows - rows.filter((r) => r.absolute_g !== null).length)
   })
 
   it('names each star as its object is named, as GET /stars does', async () => {

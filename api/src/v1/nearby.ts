@@ -41,8 +41,9 @@ const COVERAGE_NOTE =
   + 'incomplete, and `metadata.coverage.sphere_inside_volume` is false. Neither catalog is complete for the '
   + 'faintest objects, such as cool brown dwarfs.'
 const PHOTOMETRY_NOTE =
-  '**Photometry.** Each star carries its Gaia G, BP and RP as published, with the color and absolute magnitude '
-  + 'derived from them, exactly as `GET /stars` gives them. Its description explains them.'
+  '**Photometry.** Each star carries its Gaia G, BP and RP as published, CNS5\'s G and G - RP from Hipparcos for '
+  + 'the bright stars Gaia has no G for, and the color and absolute magnitudes derived from them, exactly as '
+  + '`GET /stars` gives them. Its description explains them.'
 
 /** A decimal number of degrees, checked by `range`. Blank or anything else non-numeric is rejected. */
 export function degreesParam(message: string, range: z.ZodNumber) {
@@ -182,6 +183,11 @@ export interface PhotometryRow {
   rp_mag: number | null
   bp_rp: number | null
   absolute_g_mag: number | null
+  g_mag_from_hip: number | null
+  g_mag_from_hip_error: number | null
+  g_rp_from_hip: number | null
+  g_rp_from_hip_error: number | null
+  absolute_g_mag_from_hip: number | null
   parallax_mas: number | null
   parallax_error_mas: number | null
 }
@@ -244,34 +250,49 @@ export const STAR_COLUMNS = (sql: Sql) => sql`
  */
 export const ABSOLUTE_G_MAG = (sql: Sql) =>
   sql`(case when n.parallax_mas > 0 then n.g_mag + 5 * log(n.parallax_mas) - 10 end)`
+/** The same from CNS5's G estimated from Hipparcos, for the stars that have no Gaia G. */
+export const ABSOLUTE_G_MAG_FROM_HIP = (sql: Sql) =>
+  sql`(case when n.parallax_mas > 0 then n.g_mag_from_hip + 5 * log(n.parallax_mas) - 10 end)`
 export const BP_RP = (sql: Sql) => sql`(round((n.bp_mag - n.rp_mag) * 1e9) / 1e9)`
 
 /** The columns of a PhotometryRow, besides the parallax (STAR_COLUMNS has it). */
 export const PHOTOMETRY_COLUMNS = (sql: Sql) => sql`
-  n.g_mag, n.g_mag_error, n.bp_mag, n.rp_mag, ${BP_RP(sql)} as bp_rp, ${ABSOLUTE_G_MAG(sql)} as absolute_g_mag`
+  n.g_mag, n.g_mag_error, n.bp_mag, n.rp_mag, ${BP_RP(sql)} as bp_rp, ${ABSOLUTE_G_MAG(sql)} as absolute_g_mag,
+  n.g_mag_from_hip, n.g_mag_from_hip_error, n.g_rp_from_hip, n.g_rp_from_hip_error,
+  ${ABSOLUTE_G_MAG_FROM_HIP(sql)} as absolute_g_mag_from_hip`
 
 /** 5 / ln 10: d(5 log10 p) / dp = 5 / (p ln 10). */
 const FIVE_OVER_LN10 = 5 / Math.LN10
 
-/** Published G, BP and RP, and the color and absolute magnitude derived from them. */
+/**
+ * Published G, BP and RP, CNS5's G and G - RP from Hipparcos, and the color and absolute
+ * magnitudes derived from them.
+ */
 export function photometry(row: PhotometryRow): StarPhotometry {
   const published = (value: number | null, error: number | null) =>
     value === null ? null : { value, unit: 'mag' as const, uncertainty: symmetric(error) }
-  // ABSOLUTE_G_MAG gives an absolute magnitude only with a positive parallax.
-  const parallaxTerm = row.absolute_g_mag !== null && row.parallax_mas !== null && row.parallax_error_mas !== null
-    ? FIVE_OVER_LN10 * row.parallax_error_mas / row.parallax_mas
-    : null
+  // The absolute magnitude of an apparent one, which the SQL gives only with a positive parallax.
+  const absolute = (value: number | null, gError: number | null) => {
+    if (value === null) return null
+    const parallaxTerm = row.parallax_mas !== null && row.parallax_error_mas !== null
+      ? FIVE_OVER_LN10 * row.parallax_error_mas / row.parallax_mas
+      : null
+    return {
+      value,
+      unit: 'mag' as const,
+      uncertainty: symmetric(parallaxTerm !== null && gError !== null ? Math.hypot(gError, parallaxTerm) : null),
+      parallax_uncertainty: symmetric(parallaxTerm),
+    }
+  }
   return {
     g_mag: published(row.g_mag, row.g_mag_error),
     bp_mag: published(row.bp_mag, null),
     rp_mag: published(row.rp_mag, null),
     bp_rp: row.bp_rp === null ? null : { value: row.bp_rp, unit: 'mag', uncertainty: null },
-    absolute_g_mag: row.absolute_g_mag === null ? null : {
-      value: row.absolute_g_mag,
-      unit: 'mag',
-      uncertainty: symmetric(parallaxTerm !== null && row.g_mag_error !== null ? Math.hypot(row.g_mag_error, parallaxTerm) : null),
-      parallax_uncertainty: symmetric(parallaxTerm),
-    },
+    absolute_g_mag: absolute(row.absolute_g_mag, row.g_mag_error),
+    g_mag_from_hip: published(row.g_mag_from_hip, row.g_mag_from_hip_error),
+    g_rp_from_hip: published(row.g_rp_from_hip, row.g_rp_from_hip_error),
+    absolute_g_mag_from_hip: absolute(row.absolute_g_mag_from_hip, row.g_mag_from_hip_error),
   }
 }
 

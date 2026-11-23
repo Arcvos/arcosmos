@@ -336,14 +336,24 @@ and the frontend shows the same reference inside the site at `/docs/api`.
   uncertainty is null where G's error isn't carried, which is every GCNS row; `parallax_uncertainty`
   gives the parallax term.
 - No extinction correction is applied.
-- The ingest could carry more errors and photometry: CNS5's BP and RP errors, GCNS's G errors, and
-  CNS5's Hipparcos-based G for the bright stars Gaia lacks, such as Sirius A and Vega.
+- **The bright stars Gaia has no G for** (137 CNS5 rows: Sirius A, Vega, Altair, Procyon)
+  carry CNS5's G and G − RP from Hipparcos instead (`GHIPmag`, `G-RPHIP`), as
+  `photometry.g_mag_from_hip` and `g_rp_from_hip`, with `absolute_g_mag_from_hip` derived from
+  them (nearby-stars build 2).
+  - They're kept apart from Gaia's `g_mag` and `bp_rp`, and no bound or sort reads them.
+  - CNS5 gives them only where it has no Gaia G, so a star has one or the other.
+  - G − RP isn't BP − RP: it spans about a third of the range. The neighborhood map colors these
+    stars by G − RP's own temperature table (`G_RP_TEMPERATURE` in `stars.ts`).
+  - About 966 rows still have no G of either kind: mostly brown dwarfs (Luhman 16, WISE 0855),
+    faint GCNS companions, and the Sun's own row.
+- The ingest could carry more errors: CNS5's BP and RP errors, and GCNS's G errors.
 - `GET /stars/all` (`stars-all.ts`) is every row of the table at once (332,004), as an Apache
-  Arrow IPC stream (`application/vnd.apache.arrow.stream`), about 22 MB (12 MB gzipped). The
+  Arrow IPC stream (`application/vnd.apache.arrow.stream`), about 25 MB (12 MB gzipped). The
   same table as JSON pages would be 333 pages and about 380 MB.
   - The columns are those a 3D map or a bulk match needs: catalog and record (the key), ICRS
-    x/y/z, BP−RP, absolute G, parallax over error, planet count, GJ, component, HIP and the
-    object's canonical name. Positions and magnitudes are float32 (documented). Each field's
+    x/y/z, BP−RP, absolute G, parallax over error, planet count, GJ, component, HIP, the
+    object's canonical name, and the Hipparcos-based G − RP and absolute G (added last, so the
+    others keep their places). Positions and magnitudes are float32 (documented). Each field's
     metadata gives its unit and description; the schema's metadata holds `catalogs`, as JSON.
   - It reads 50,000 rows at a time, each read one record batch, so the Worker never holds
     every row as an object, in about 1.6 s locally. Planet counts are read once, apart from
@@ -881,7 +891,8 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
       the faint majority is a haze and the luminous and near stand out. A long exploration can
       pass 20,000 too.
     - A star's marks hug its body, not its full radius (`markRadius` in
-      `starlayer/rings.ts`): the open circle of a star without Gaia G, and the rings of an
+      `starlayer/rings.ts`): the open circle of a star with no G (neither Gaia's nor CNS5's
+      from Hipparcos, which sizes and colors the bright stars Gaia lacks), and the rings of an
       uncertain distance, a planet host and the picked star. Labels sit beside the body too.
       Drawn at the full radius, they outsized the stars in a crowd.
     - The shaders reproduce the 2D drawing, which stays as the fallback: where WebGL2 isn't

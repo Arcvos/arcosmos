@@ -13,7 +13,7 @@ import {
 import { describe, expect, it } from "vite-plus/test";
 import { designationOfRow, keyOfRow, packAll, readAllStars } from "./allStars";
 import { HOLLOW, HOST, STAR_BYTES, UNCERTAIN } from "./starlayer/data";
-import { galactic, heliocentric, type Vec3 } from "./stars";
+import { galactic, heliocentric, starColor, starSize, UNKNOWN_COLOR, type Vec3 } from "./stars";
 
 /** A small GET /stars/all stream: the Sun, a CNS5 star with planets, and two GCNS stars. */
 function stream() {
@@ -40,6 +40,28 @@ function stream() {
     component: vectorFromArray([null, "A", null, null], new Utf8()),
     hip: vectorFromArray([null, 32349, null, null], new Int32()),
     name: vectorFromArray(["Sun", "Sirius", "LSPM J0553+1139", null], new Utf8()),
+  });
+  return tableToIPC(table, "stream");
+}
+
+/** A stream with the Hipparcos columns: Sirius A, which has only those, and a brown dwarf with none. */
+function hipStream() {
+  const table = new Table({
+    catalog: vectorFromArray(["cns5", "cns5"], new Dictionary(new Utf8(), new Int8())),
+    record: vectorFromArray([1676n, 2194n], new Int64()),
+    x: vectorFromArray([-0.5, -1.5], new Float32()),
+    y: vectorFromArray([2.5, 1.8], new Float32()),
+    z: vectorFromArray([-0.8, -0.3], new Float32()),
+    bp_rp: vectorFromArray([null, null], new Float32()),
+    absolute_g_mag: vectorFromArray([null, null], new Float32()),
+    parallax_over_error: vectorFromArray([240, 30], new Float32()),
+    planet_count: vectorFromArray([0, 0], new Uint8()),
+    gj: vectorFromArray(["244", null], new Utf8()),
+    component: vectorFromArray(["A", null], new Utf8()),
+    hip: vectorFromArray([32349, null], new Int32()),
+    name: vectorFromArray(["Sirius", null], new Utf8()),
+    g_rp_from_hip: vectorFromArray([0.0066, null], new Float32()),
+    absolute_g_mag_from_hip: vectorFromArray([1.83, null], new Float32()),
   });
   return tableToIPC(table, "stream");
 }
@@ -96,6 +118,25 @@ describe("every star", () => {
       "Gaia DR3 42",
     ]);
     expect(bulk.popular.map((s) => s.label)).toEqual(["Sun"]);
+  });
+
+  it("reads a stream without the Hipparcos columns, from an older API, as all null", async () => {
+    const all = await readAllStars(stream());
+    expect(Array.from(all.gRpFromHip).every(Number.isNaN)).toBe(true);
+    expect(Array.from(all.absoluteGFromHip).every(Number.isNaN)).toBe(true);
+  });
+
+  it("draws a star Gaia has no G for by CNS5's G and G - RP from Hipparcos", async () => {
+    const all = await readAllStars(hipStream());
+    const bulk = packAll(all, [0, 0, 0], new Set(), false);
+    const u8 = new Uint8Array(bulk.data.bytes);
+    const flags = (i: number) => u8[i * STAR_BYTES + 15];
+    // Sirius A by Hipparcos; a brown dwarf with neither, still an open circle.
+    expect([flags(0), flags(1)]).toEqual([0, HOLLOW]);
+    const sirius = bulk.mapStar(0);
+    expect(sirius.size).toBe(starSize(Math.fround(1.83)));
+    expect(sirius.color).toEqual(starColor(null, Math.fround(0.0066)));
+    expect(bulk.mapStar(1)).toMatchObject({ hollow: true, color: UNKNOWN_COLOR });
   });
 
   it("packs only planet hosts when asked", async () => {
