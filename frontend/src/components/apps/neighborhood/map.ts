@@ -25,6 +25,8 @@ import type { GalaxyView } from "./galaxy/renderer";
 import type { StarView } from "./starlayer/renderer";
 import { crowdOf, fadeAt, radiusAt } from "./starlayer/crowd";
 import { STAR_BYTES } from "./starlayer/data";
+import { flareOf, SPIKE_STRENGTH, spikeLength } from "./starlayer/flare";
+import { glowColor, RIM_GLOW } from "./starlayer/palette";
 import { HOLLOW_WIDTH, markRadius, RING } from "./starlayer/rings";
 import { LY_PER_PC, type MapStar, type Rgb, type Vec3 } from "./stars";
 
@@ -191,17 +193,20 @@ function radiusOf(star: MapStar, p: Projected, crowd: number) {
 /**
  * How a star is drawn for how crowded the view is (densityOf): its solid body, in radii,
  * 0.85 with a hundred or two stars and down to 0.4 among thousands, so a crowd doesn't add
- * up to a white blot; how far its glow reaches, in radii; and how strong the glow is.
+ * up to a white blot; how far its glow reaches, in radii; how strong the glow is, in its
+ * vivid color (starlayer/palette.ts, darker than the star's own, so a little stronger); and
+ * how strong its flare is (starlayer/flare.ts), down to about half in a crowd, so a thousand
+ * spikes don't turn into a mesh.
  */
 export function starLook(density: number) {
   const sparse = Math.min(1, Math.max(0, (density - 0.35) / 0.65));
   const body = 0.4 + 0.45 * sparse;
-  return { body, reach: Math.max(body + 0.55, 3 * density), halo: 0.38 * (0.4 + 0.6 * sparse) };
-}
-
-/** A star's glow reaches this many radii (starLook). */
-function glowReach(density: number) {
-  return starLook(density).reach;
+  return {
+    body,
+    reach: Math.max(body + 0.55, 3 * density),
+    halo: 0.5 * (0.4 + 0.6 * sparse),
+    flare: 0.45 + 0.55 * sparse,
+  };
 }
 
 /**
@@ -254,8 +259,9 @@ export function pick(
 const sprites = new Map<string, HTMLCanvasElement>();
 
 /**
- * A star in its color, drawn scaled to its glow (glowReach radii): a solid body to 0.85
- * radii, white-hot at its middle, and a halo fading beyond. As the star layer's GLOW
+ * A star in its color, drawn scaled to its glow (starLook's reach, in radii): a solid body to
+ * 0.85 radii, white-hot at its middle and turning toward the glow's color at its edge, and a
+ * halo in the glow's color (starlayer/palette.ts) fading beyond. As the star layer's GLOW
  * (starlayer/shaders.ts) draws it when the glow reaches 3 radii; in crowds it's close.
  */
 function sprite(color: Rgb) {
@@ -265,20 +271,62 @@ function sprite(color: Rgb) {
   canvas = document.createElement("canvas");
   canvas.width = canvas.height = 64;
   const ctx = canvas.getContext("2d")!;
-  const [r, g, b] = color;
+  const glow = glowColor(color);
+  const [r, g, b] = glow;
   const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
   const hot = color.map((c) => Math.round(c + (255 - c) * 0.6));
+  const rim = color.map((c, i) => Math.round(c + (glow[i] - c) * RIM_GLOW));
   const mid = color.map((c, i) => Math.round((c + hot[i]) / 2));
   gradient.addColorStop(0, `rgb(${hot[0]} ${hot[1]} ${hot[2]})`);
   gradient.addColorStop(0.14, `rgb(${mid[0]} ${mid[1]} ${mid[2]})`);
-  gradient.addColorStop(0.27, `rgb(${r} ${g} ${b})`);
-  gradient.addColorStop(0.3, `rgb(${r} ${g} ${b} / 0.36)`);
-  gradient.addColorStop(0.45, `rgb(${r} ${g} ${b} / 0.2)`);
-  gradient.addColorStop(0.65, `rgb(${r} ${g} ${b} / 0.07)`);
+  gradient.addColorStop(0.27, `rgb(${rim[0]} ${rim[1]} ${rim[2]})`);
+  gradient.addColorStop(0.3, `rgb(${r} ${g} ${b} / 0.47)`);
+  gradient.addColorStop(0.45, `rgb(${r} ${g} ${b} / 0.26)`);
+  gradient.addColorStop(0.65, `rgb(${r} ${g} ${b} / 0.09)`);
   gradient.addColorStop(1, `rgb(${r} ${g} ${b} / 0)`);
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, 64, 64);
   sprites.set(key, canvas);
+  return canvas;
+}
+
+const flareSprites = new Map<string, HTMLCanvasElement>();
+
+/**
+ * A star's flare in its glow's color (starlayer/palette.ts), drawn scaled to its spikes'
+ * length (starlayer/flare.ts): four spikes along the axes, fading and narrowing to a point. As
+ * the star layer's GLOW draws them, though without its halo drawn in between them.
+ */
+function flareSprite(color: Rgb) {
+  const key = color.join(",");
+  let canvas = flareSprites.get(key);
+  if (canvas) return canvas;
+  const size = 96;
+  canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  const image = ctx.createImageData(size, size);
+  const tint = glowColor(color);
+  // One spike at `along` and `across` it, in spike lengths: about 1.5 px wide at a 25 px spike.
+  const spike = (along: number, across: number) => {
+    const t = Math.min(along, 1);
+    const w = 0.06 * (1 - t) + 0.018;
+    return (1 - t) ** 2.4 * Math.exp(-((across / w) ** 2));
+  };
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = Math.abs(((x + 0.5) / size) * 2 - 1);
+      const v = Math.abs(((y + 0.5) / size) * 2 - 1);
+      const a = Math.min(1, spike(u, v) + spike(v, u));
+      const i = (y * size + x) * 4;
+      image.data[i] = tint[0];
+      image.data[i + 1] = tint[1];
+      image.data[i + 2] = tint[2];
+      image.data[i + 3] = Math.round(a * 255);
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  flareSprites.set(key, canvas);
   return canvas;
 }
 
@@ -678,15 +726,17 @@ function drawStars(
     }
   }
 
-  // The stars: a glow for those with Gaia G, an open circle for those without.
-  const glow = glowReach(density);
+  // The stars: a glow and any flare for those with Gaia G, an open circle for those without.
+  const look = starLook(density);
+  const glow = look.reach;
   for (const { star, p, r, m } of placed) {
     const [cr, cg, cb] = star.color;
-    ctx.globalAlpha =
+    const alpha =
       (star.uncertain ? 0.5 : 1) *
       (0.4 + 0.6 * density) *
       show.stars *
       fadeAt(star.size, p.depth, crowd);
+    ctx.globalAlpha = alpha;
     if (star.hollow) {
       ctx.globalCompositeOperation = "source-over";
       ctx.strokeStyle = `rgb(${cr} ${cg} ${cb} / 0.95)`;
@@ -697,6 +747,13 @@ function drawStars(
     } else {
       ctx.globalCompositeOperation = "lighter";
       ctx.drawImage(sprite(star.color), p.x - r * glow, p.y - r * glow, r * glow * 2, r * glow * 2);
+      const flare = flareOf(star.size);
+      const spike = spikeLength(r, flare);
+      if (spike > 0) {
+        ctx.globalAlpha = alpha * flare * look.flare * SPIKE_STRENGTH;
+        ctx.drawImage(flareSprite(star.color), p.x - spike, p.y - spike, spike * 2, spike * 2);
+        ctx.globalAlpha = alpha;
+      }
     }
     ctx.globalCompositeOperation = "source-over";
     if (star.uncertain) {

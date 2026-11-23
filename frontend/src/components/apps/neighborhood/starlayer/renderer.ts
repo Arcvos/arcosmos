@@ -35,10 +35,14 @@ export interface StarView {
   density: number;
   /** How far the set has gone to the sky's look, 0 to 1 (crowd.ts, crowdOf). */
   crowd: number;
-  /** For that crowding: the body and the glow's reach in radii, and the glow's strength (map.ts, starLook). */
+  /**
+   * For that crowding: the body and the glow's reach in radii, the glow's strength, and the
+   * flare's (map.ts, starLook).
+   */
   body: number;
   reach: number;
   halo: number;
+  flare: number;
   /**
    * How much of the stars and of their lines to the plane show, 0 to 1 (map.ts, scales; the
    * lines are 0 when turned off), and of what fades with the grid, the planet hosts' rings.
@@ -215,6 +219,7 @@ export function startStarLayer(canvas: HTMLCanvasElement, onLost: () => void): S
       gl.uniform1f(programs.glow.uniform("uReach"), view.reach);
       gl.uniform1f(programs.glow.uniform("uBody"), view.body);
       gl.uniform1f(programs.glow.uniform("uHalo"), view.halo);
+      gl.uniform1f(programs.glow.uniform("uFlare"), view.flare);
       gl.uniform1f(programs.glow.uniform("uAlpha"), alpha);
       quads();
 

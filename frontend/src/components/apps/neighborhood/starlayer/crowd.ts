@@ -8,7 +8,7 @@
 // the size its *apparent* brightness from the camera gives, on the same scale, so a star
 // ten times farther is five magnitudes fainter. Fainter than the smallest size, it fades by
 // its flux, to a floor, so the faint majority reads as a haze and the bright ones stand out.
-import { MIN_SIZE } from "../stars";
+import { MIN_SIZE, STAR_SCALE } from "../stars";
 
 /** Star counts over which the map's look gives way to the sky's: none below, all above. */
 const CROWD_FROM = 20_000;
@@ -37,13 +37,14 @@ export function apparentSize(size: number, depth: number) {
 /**
  * A star's radius on screen, CSS pixels, at `depth` pc, for a set `crowd` of the way to the
  * sky's look: the map's (its size, times the square root of `scale`, the reference depth
- * over its depth, kept within half and three times) blended toward the sky's.
+ * over its depth, kept within half and three times) blended toward the sky's, both times
+ * STAR_SCALE.
  */
 export function radiusAt(size: number, depth: number, scale: number, crowd: number) {
   const map = size * Math.min(3, Math.max(0.5, Math.sqrt(scale)));
-  if (crowd <= 0) return map;
+  if (crowd <= 0) return map * STAR_SCALE;
   const sky = Math.max(1, apparentSize(size, depth));
-  return map + (sky - map) * crowd;
+  return (map + (sky - map) * crowd) * STAR_SCALE;
 }
 
 /** How much of a star's light shows at `depth`: all of it, unless fainter than the smallest size. */
@@ -64,9 +65,9 @@ float apparentSize(float size, float depth) {
 }
 float radiusAt(float size, float depth, float scale) {
   float map = size * clamp(sqrt(scale), 0.5, 3.0);
-  if (uCrowd <= 0.0) return map;
+  if (uCrowd <= 0.0) return map * ${STAR_SCALE.toFixed(3)};
   float sky = max(1.0, apparentSize(size, depth));
-  return mix(map, sky, uCrowd);
+  return mix(map, sky, uCrowd) * ${STAR_SCALE.toFixed(3)};
 }
 float fadeAt(float size, float depth) {
   if (uCrowd <= 0.0) return 1.0;

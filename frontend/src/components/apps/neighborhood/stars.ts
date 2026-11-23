@@ -181,6 +181,13 @@ export const UNKNOWN_SIZE = 4.2;
 export const MIN_SIZE = 1.6;
 export const MAX_SIZE = 6.8;
 
+/**
+ * Every star's radius on screen is its size times this (starlayer/crowd.ts, radiusAt), so the
+ * map can be drawn larger or smaller without changing which stars are larger than which, or
+ * what a size means to the crowd's fading and the flares.
+ */
+export const STAR_SCALE = 1.5;
+
 /** A star's radius in CSS pixels from its absolute G: luminous stars larger, on a log scale like magnitudes. */
 export function starSize(absoluteG: number | null) {
   if (absoluteG === null) return UNKNOWN_SIZE;

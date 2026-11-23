@@ -5,7 +5,8 @@
  *
  * - STEM and FOOT: each star's line down to the plane through the center, and where it
  *   meets it;
- * - GLOW: the star, a soft glow in its color, added (as the 2D canvas's "lighter");
+ * - GLOW: the star, a soft glow in its color, and its flare's spikes (flare.ts), added (as the
+ *   2D canvas's "lighter");
  * - MARKS: the open circle of a star without Gaia G, the dashed ring of one whose distance
  *   is uncertain, the ring of a planet host;
  * - PICK: each star's index, in a disc as far as a click reaches it, the nearest center
@@ -15,6 +16,8 @@
  * premultiplied, as the 2D canvas mixes them.
  */
 import { CROWD_GLSL } from "./crowd";
+import { FLARE_GLSL, SPIKE_STRENGTH } from "./flare";
+import { PALETTE_GLSL, RIM_GLOW } from "./palette";
 import { HOLLOW_WIDTH, MIN_MARK, RING } from "./rings";
 
 const HEAD = `#version 300 es
@@ -105,14 +108,22 @@ in vec4 vColor;
 out vec4 outColor;
 void main() { outColor = vColor; }`;
 
-/** Each star with Gaia G: a body and a glow reaching uReach radii (map.ts, glowReach). */
+/**
+ * Each star with Gaia G: a body and a glow reaching uReach radii (map.ts, starLook), and its
+ * flare's spikes (flare.ts), whichever reaches farther.
+ */
 export const GLOW_VERTEX = `${HEAD}
+${FLARE_GLSL}
+${PALETTE_GLSL}
 uniform float uReach;
 uniform float uAlpha;
-out vec2 vLocal;
+out vec2 vPx;
 out float vPixels;
 out vec3 vColor;
+out vec3 vGlow;
 out float vAlpha;
+out float vFlare;
+out float vSpike;
 void main() {
   vec2 s;
   float depth;
@@ -122,38 +133,79 @@ void main() {
     return;
   }
   float r = radiusOf(depth);
-  gl_Position = clipOf(s + aCorner * r * uReach);
-  vLocal = aCorner;
+  float flare = flareOf(aSize);
+  float spike = spikeLength(r, flare);
+  vPx = aCorner * max(r * uReach, spike);
+  gl_Position = clipOf(s + vPx);
   vPixels = r;
   vColor = aColor.rgb;
+  vGlow = glowColor(aColor.rgb);
   vAlpha = uAlpha * ((flags & UNCERTAIN) != 0 ? 0.5 : 1.0) * fadeAt(aSize, depth);
+  vFlare = flare;
+  vSpike = spike;
 }`;
 
 /**
- * A solid body to uBody radii, white-hot at its middle and its edge smoothed over a pixel, and
- * a halo of strength uHalo in the star's color fading out to the glow's reach (map.ts,
- * starLook, which shrinks both as stars crowd the view). map.ts's sprite draws the same.
+ * A solid body to uBody radii, white-hot at its middle, turning toward the glow's color at its
+ * edge, smoothed over a pixel; and a halo of strength uHalo in the glow's color (palette.ts),
+ * fading out to the glow's reach (map.ts, starLook, which shrinks both as stars crowd the
+ * view). map.ts's sprite draws the same.
+ *
+ * A star with a flare (flare.ts) also gets four spikes in the glow's color, along the screen's
+ * axes, tapering to a point at vSpike pixels, and its halo drawn in between them, so it reads
+ * as a four-pointed star. uFlare softens both as stars crowd the view (map.ts, starLook).
  */
 export const GLOW_FRAGMENT = `#version 300 es
 precision highp float;
 uniform float uReach;
 uniform float uBody;
 uniform float uHalo;
-in vec2 vLocal;
+uniform float uFlare;
+in vec2 vPx;
 in float vPixels;
 in vec3 vColor;
+in vec3 vGlow;
 in float vAlpha;
+in float vFlare;
+in float vSpike;
 out vec4 outColor;
+
+// One spike, at a point along its length and across it, in CSS pixels: brightest at the star,
+// fading and narrowing to a point at len, from base pixels wide at the star. Never under half
+// a pixel, so it doesn't shimmer as the star moves across pixels.
+float spike(float along, float across, float len, float base) {
+  float t = min(along / len, 1.0);
+  float w = base * (1.0 - t) + 0.45;
+  return pow(1.0 - t, 2.4) * exp(-(across * across) / (w * w));
+}
+
 void main() {
-  // Distance from the center, in star radii.
-  float d = length(vLocal) * uReach;
-  if (d >= uReach) discard;
+  // Where the pixel is, in star radii, and its distance from the center.
+  vec2 p = vPx / vPixels;
+  float d = length(p);
+  float flare = vFlare * uFlare;
+  float spikes = 0.0;
+  if (vSpike > 0.0) {
+    vec2 q = abs(vPx);
+    float base = 0.55 + 0.16 * vPixels;
+    spikes = (spike(q.x, q.y, vSpike, base) + spike(q.y, q.x, vSpike, base)) * ${SPIKE_STRENGTH.toFixed(2)} * flare;
+  }
+  if (d >= uReach && spikes < 0.002) discard;
+
+  // The halo's distance, drawn in between the axes toward (sqrt|x| + sqrt|y|)^2, which is the
+  // same on the axes and 2.8 times as far on a diagonal: never farther out than the circle.
+  vec2 a = abs(p);
+  float pointed = sqrt(a.x) + sqrt(a.y);
+  float dh = mix(d, pointed * pointed, 0.5 * flare);
   float edge = 0.7 / max(vPixels, 0.5);
   float body = 1.0 - smoothstep(uBody - edge, uBody + edge, d);
-  float halo = uHalo * pow(1.0 - clamp((d - uBody) / (uReach - uBody), 0.0, 1.0), 2.2);
-  vec3 color = mix(vColor + (1.0 - vColor) * 0.6, vColor, smoothstep(0.0, uBody, d));
-  float a = max(body, halo) * vAlpha;
-  outColor = vec4(color * a, a);
+  float halo = uHalo * pow(1.0 - clamp((dh - uBody) / (uReach - uBody), 0.0, 1.0), 2.2);
+  vec3 rim = mix(vColor, vGlow, ${RIM_GLOW.toFixed(2)});
+  vec3 color = mix(vColor + (1.0 - vColor) * 0.6, rim, smoothstep(0.0, uBody, d));
+  // The body in its own color, and the halo and the spikes, outside the body, in the glow's.
+  float around = max(halo - body, 0.0) + spikes * (1.0 - body);
+  vec3 light = color * body + vGlow * around;
+  outColor = vec4(light, body + around) * vAlpha;
 }`;
 
 /**

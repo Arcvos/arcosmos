@@ -878,11 +878,22 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
       2D path took about 6.6 µs per star.
     - Picking draws each star's index into a one-pixel target under the cursor, the nearest
       center winning, as `pick` in `map.ts`. Hovering picks at most once a frame.
-    - A star is drawn at its size (`starSize`, 1.6 to 6.8 px by absolute G) at the starting
+    - A star is drawn at its size (`starSize`, 1.6 to 6.8 px by absolute G) times
+      `STAR_SCALE` (1.5, so 2.4 to 10.2 px, a setting being tried out) at the starting
       camera's distance (`sizeReference`). Nearer, as the camera closes in, it grows, up to
       3 times; farther, it shrinks, down to half. Each is a solid body with a white-hot middle
       and a halo (`starLook`). In a crowd of thousands the body shrinks from 0.85 to 0.4
       radii and the halo dims, so the crowd doesn't add up to a white blot.
+    - **A flare by luminosity** (`starlayer/flare.ts`): four spikes along the screen's axes,
+      tapering to a point, with the halo drawn in between them. Red dwarfs get none, K dwarfs
+      a hint, Sun-like stars and brighter all of it (`flareOf`, by `starSize`). The spikes
+      reach up to 5 radii, at most 56 px, and dim to about half in a crowd (`starLook`'s
+      `flare`). The 2D fallback draws the spikes (`flareSprite`), not the pinched halo.
+    - **The halo and spikes are in an exaggerated color** (`glowColor`, `starlayer/palette.ts`):
+      blue for B and A, white for F, yellow for G, orange for K, red-orange for M, picked by
+      where the star's own color lies on the blackbody curve. True star colors are pale, so
+      glows in them all looked white. The body keeps the star's own color at its middle and
+      turns toward the glow's at its edge.
     - **Past 20,000 stars the look turns to the sky's** (`starlayer/crowd.ts`), all of it by
       200,000, as with "All". Hundreds of thousands drawn at their absolute size are a white
       ball. In a crowd, each star takes the size its apparent brightness from the camera gives,
