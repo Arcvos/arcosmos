@@ -756,6 +756,9 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
 - **Full screen.** It uses the Fullscreen API, or on iPhone, which allows that only for video, a
   top-layer popover over the window. A z-index can't rise above the fixed site header there.
   The frame stays mounted across searches, so a new search stays full screen.
+- **Hiding the interface.** A `hideable` Viewport hides its panels and control column on H
+  (`useViewport().bare`), fading them out and making them `inert`, and the visual draws itself
+  alone. H or Escape brings them back. Only the neighborhood map opts in so far.
 - **The rest of the page.** Everything else the app shows follows below the frame, in `PageBody`.
   A result with nothing to draw uses `PanelPage` instead: the panel, `inline`, at the top of an
   ordinary page.
@@ -930,6 +933,24 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
     - Flights (to a star, reset, the Milky Way) follow van Wijk and Nuij's zoom-and-pan
       path (`flight`), which pulls back to cross a long way. `camera.test.ts` pins the
       zoom, pan and flight geometry.
+  - **No interface** (H, or its button): the map draws only the stars and the sky. No grid,
+    names, rings, marks, measurements, brackets, Galaxy labels or help text (the scene's
+    `bare`), nor the focus ring; the center is drawn as a star of the Sun's size. Dragging and
+    the keys still move. A tap or click (rather than a pick), H or Escape brings it back.
+  - **The movie** (M, or its button; `movie.ts`): the camera tours the stars on its own, the
+    interface hidden, the cursor too once still. Any key but F, a press or a scroll stops it
+    where it is, the interface as it was before.
+    - It plays on "All": asked for on another radius, the map switches there and the movie
+      waits for every star (`NeighborhoodView`, `movie` state).
+    - Shots: visits to the center and the popular stars (`movieSetOf`), orbits, glides
+      through the field the way the camera faces, and vistas over it. Each starts and ends
+      at rest (smootherstep), under one slow constant turn, so nothing jolts.
+    - It stays among the stars, at most 4.5 times the nearest zoom from its focus (48 pc on
+      "All"): seen from outside, every star runs together into one bright ball. Its flights
+      cross low (`flight`'s `rho`, 0.6) for the same reason, and are timed by the path's
+      length. Started outside, as from "All"'s opening view, it first dives in to the center.
+    - `movie.test.ts` pins its smoothness (well under a view's width a second), bounds and
+      shot order over ten minutes.
   - **Stars load around wherever the camera settles** (`useExploration.ts`, `explore.ts`), so
     flying out of the searched sphere finds the stars there.
     - The map reports a settle (`onSettle`) once the focus and distance have held for 400 ms,

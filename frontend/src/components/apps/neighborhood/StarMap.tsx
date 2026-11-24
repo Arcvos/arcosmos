@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { cn } from "cn";
 import {
   AlignEndHorizontalIcon,
+  ClapperboardIcon,
+  EyeOffIcon,
   GalaxyIcon,
   LocateFixedIcon,
   MinusIcon,
@@ -28,6 +31,7 @@ import {
 import type { Galaxy } from "./galaxy/renderer";
 import { labelState } from "./labels";
 import { drawMap, findStar, galaxyView, pick, scales, starView, type Scene } from "./map";
+import { movie as playMovie, movieSetOf } from "./movie";
 import { joinStars, packStars } from "./starlayer/data";
 import { startStarLayer, type StarLayer } from "./starlayer/renderer";
 import type { MapStar, Vec3 } from "./stars";
@@ -46,6 +50,10 @@ const DOUBLE_TAP_SLOP = 24;
 /** How fast the keys move the focus, in camera distances per second, and with Shift held. */
 const KEY_SPEED = 0.8;
 const KEY_SPEED_FAST = 2.4;
+/** How long the cursor shows, ms, after it last moved during the movie. */
+const MOVIE_CURSOR_MS = 1500;
+/** Keys that don't stop the movie: full screen, and keys pressed only with others. */
+const MOVIE_KEEPS = new Set(["f", "shift", "control", "alt", "meta"]);
 /** Keys that move the focus: along the plane the way the camera faces, to its right, and up. */
 const MOVE_KEYS: Record<string, [ahead: number, right: number, up: number]> = {
   w: [1, 0, 0],
@@ -68,7 +76,12 @@ const MOVE_KEYS: Record<string, [ahead: number, right: number, up: number]> = {
  *   turn;
  * - click a star to pick it; double-click (double-tap) it, or press Enter with it picked, to
  *   fly there;
- * - the Milky Way button flies out to the whole Galaxy, and back.
+ * - the Milky Way button flies out to the whole Galaxy, and back;
+ * - H, or its button, hides the interface: the map draws the stars and the sky alone. A
+ *   tap or click, Escape or H again brings it back; dragging and the keys still move;
+ * - M, or its button, plays the movie (movie.ts): the camera tours the stars on its own,
+ *   the interface hidden and the cursor too once still. Any key but F, a press or a scroll
+ *   stops it where it is.
  * It turns slowly on its own until touched, unless the reader prefers reduced motion. A new
  * `resetKey` (a new center or radius) starts the camera over.
  *
@@ -84,6 +97,8 @@ export function StarMap({
   onPick,
   onSettle,
   goTo,
+  movie = false,
+  onMovie,
   label,
 }: {
   scene: Scene;
@@ -100,12 +115,27 @@ export function StarMap({
    * flies there once; `n` tells a second search for the same place from the first.
    */
   goTo?: { position: Vec3; n: number } | null;
+  /** The movie plays (movie.ts): the camera tours the stars on its own, the interface hidden. */
+  movie?: boolean;
+  /** Asks for the movie to play or stop: its button, M, or any input while it plays. */
+  onMovie?: (on: boolean) => void;
   /** What the map shows, for screen readers. */
   label: string;
 }) {
   const onSettleRef = useRef(onSettle);
   onSettleRef.current = onSettle;
+  const onMovieRef = useRef(onMovie);
+  onMovieRef.current = onMovie;
   const viewport = useViewport();
+  /** The interface is hidden (Viewport's `bare`): the map draws the stars and sky alone. */
+  const bareRef = useRef(viewport.bare);
+  bareRef.current = viewport.bare;
+  const setBareRef = useRef(viewport.setBare);
+  setBareRef.current = viewport.setBare;
+  /** The movie under way, and how far into it, seconds: it advances only while drawn. */
+  const playing = useRef<{ movie: ReturnType<typeof playMovie>; time: number } | null>(null);
+  /** Whether the interface was hidden before the movie, to leave it so after. */
+  const bareBeforeMovie = useRef(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const galaxyRef = useRef<HTMLCanvasElement>(null);
   const starsRef = useRef<HTMLCanvasElement>(null);
@@ -142,6 +172,66 @@ export function StarMap({
   sceneRef.current = scene;
   // A new pick, measurement or set of stars: draw it.
   useEffect(() => redraw.current(), [scene]);
+
+  // The interface hidden or shown: draw the map with or without its own (no hover ring left).
+  useEffect(() => {
+    if (viewport.bare) hovered.current = null;
+    redraw.current();
+  }, [viewport.bare]);
+
+  // The movie: start it from wherever the camera is, with the interface hidden and the map
+  // focused (so a key stops it); stop it where it is, the interface as it was before.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (movie) {
+      bareBeforeMovie.current = bareRef.current;
+      flight.current = null;
+      stopTurning.current();
+      held.current.clear();
+      hovered.current = null;
+      const seed = Math.floor(Math.random() * 2 ** 31);
+      playing.current = {
+        movie: playMovie(movieSetOf(sceneRef.current), camera.current, seed),
+        time: 0,
+      };
+      setBareRef.current(true);
+      if (canvas) {
+        canvas.focus({ preventScroll: true });
+        canvas.style.cursor = "none";
+      }
+      redraw.current();
+    } else if (playing.current) {
+      playing.current = null;
+      setBareRef.current(bareBeforeMovie.current);
+      if (canvas) canvas.style.cursor = "";
+      redraw.current();
+    }
+  }, [movie]);
+
+  // While it plays, any key but F (and modifiers pressed alone) stops it, wherever focus is.
+  // Not the M that started it: React can add this listener while that key is still on its
+  // way to the window.
+  useEffect(() => {
+    if (!movie) return;
+    const started = performance.now();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.timeStamp <= started) return;
+      if (!MOVIE_KEEPS.has(event.key.toLowerCase())) onMovieRef.current?.(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [movie]);
+
+  /** During the movie the cursor shows while it moves, and hides once still. */
+  const cursorTimer = useRef(0);
+  useEffect(() => () => window.clearTimeout(cursorTimer.current), []);
+  function showCursorAWhile(canvas: HTMLCanvasElement) {
+    canvas.style.cursor = "default";
+    window.clearTimeout(cursorTimer.current);
+    cursorTimer.current = window.setTimeout(() => {
+      if (playing.current) canvas.style.cursor = "none";
+    }, MOVIE_CURSOR_MS);
+  }
 
   // Filling the screen: focus the map, so its keys work at once.
   useEffect(() => {
@@ -227,14 +317,20 @@ export function StarMap({
       window.clearTimeout(settleTimer);
       settleTimer = window.setTimeout(() => {
         const now = camera.current;
-        if (flight.current || scales(now, sceneRef.current.radiusPc).stars < 0.5) return;
+        if (flight.current || playing.current) return;
+        if (scales(now, sceneRef.current.radiusPc).stars < 0.5) return;
         onSettleRef.current?.([...now.focus], now.distance);
       }, SETTLE_MS);
     };
 
     const draw = () => {
       watchSettle();
-      const current = { ...sceneRef.current, hovered: hovered.current, stems: stemsRef.current };
+      const current = {
+        ...sceneRef.current,
+        hovered: hovered.current,
+        stems: stemsRef.current,
+        bare: bareRef.current,
+      };
       galaxy?.draw(galaxyView(camera.current, view.current, current));
       if (stars) {
         upload();
@@ -272,7 +368,13 @@ export function StarMap({
       last = now;
       let again = false;
       const f = flight.current;
-      if (f && visible) {
+      const show = playing.current;
+      if (show && visible) {
+        // The movie, which time moves only while it's drawn, so it waits off screen.
+        show.time += dt;
+        camera.current = show.movie.at(show.time);
+        again = true;
+      } else if (f && visible) {
         const t = Math.min(1, Math.max(0, (now - f.start) / f.path.duration));
         camera.current = f.path.at(t);
         if (t < 1) again = true;
@@ -401,6 +503,11 @@ export function StarMap({
     mode: "turn" as "turn" | "pan" | "lift",
     middle: { x: 0, y: 0 },
     spread: 0,
+    /**
+     * What a click ends in, rather than a pick: stopping the movie (done on the press), or
+     * bringing back the hidden interface.
+     */
+    instead: null as "stopped" | "interface" | null,
   });
   const lastTap = useRef<{ time: number; x: number; y: number } | null>(null);
 
@@ -425,6 +532,8 @@ export function StarMap({
     stopTurning.current();
     if (pointers.current.size === 1) {
       gesture.current.travel = 0;
+      gesture.current.instead = playing.current ? "stopped" : bareRef.current ? "interface" : null;
+      if (playing.current) onMovieRef.current?.(false);
       gesture.current.mode = event.button === 2 ? "lift" : event.shiftKey ? "pan" : "turn";
       if (event.button === 2) event.currentTarget.style.cursor = "ns-resize";
     }
@@ -442,8 +551,11 @@ export function StarMap({
   function onPointerMove(event: React.PointerEvent<HTMLCanvasElement>) {
     const previous = pointers.current.get(event.pointerId);
     if (!previous) {
-      // Hovering with a mouse: ring the star under it.
+      // Hovering with a mouse: ring the star under it; with the interface hidden, nothing,
+      // and during the movie, show the cursor a while.
       if (event.pointerType !== "mouse") return;
+      if (playing.current) showCursorAWhile(event.currentTarget);
+      if (bareRef.current) return;
       hoverAt.current = local(event);
       const target = event.currentTarget;
       if (!hoverFrame.current) {
@@ -496,6 +608,13 @@ export function StarMap({
     pointers.current.delete(event.pointerId);
     if (event.button === 2) event.currentTarget.style.cursor = hovered.current ? "pointer" : "grab";
     if (was !== 1 || gesture.current.travel > CLICK_SLOP || event.button === 2) return;
+    // A click that stopped the movie does only that; one with the interface hidden brings
+    // it back, as a tap on a video shows its controls.
+    if (gesture.current.instead === "stopped") return;
+    if (gesture.current.instead === "interface") {
+      setBareRef.current(false);
+      return;
+    }
     const { x, y } = local(event);
     const key = pickAt.current(x, y);
     // A second tap soon after the first, near it, flies to the star (a mouse double-clicks).
@@ -541,7 +660,10 @@ export function StarMap({
     if (!canvas) return;
     let timer = 0;
     const onWheel = (event: WheelEvent) => {
+      // A scroll stops the movie, and zooms from where it stopped.
+      if (playing.current) onMovieRef.current?.(false);
       if (!event.ctrlKey && !event.metaKey && !fullscreenRef.current) {
+        if (bareRef.current) return;
         setHint(true);
         window.clearTimeout(timer);
         timer = window.setTimeout(() => setHint(false), 1400);
@@ -593,10 +715,17 @@ export function StarMap({
       case "Enter":
         flyToStar(sceneRef.current.selected);
         break;
+      case "m":
+      case "M":
+        // Plays the movie; while it plays, any key stops it (the effect above), M too.
+        if (!playing.current) onMovie?.(true);
+        break;
       case "Escape":
-        // Browsers usually leave native fullscreen on Escape before the page sees it; if
-        // one passes it on, leave it here. Only outside fullscreen does Escape clear a pick.
-        if (!viewport.exitFullscreen()) onPick(null);
+        // A hidden interface comes back first. Browsers usually leave native fullscreen on
+        // Escape before the page sees it; if one passes it on, leave it here. Only outside
+        // fullscreen does Escape clear a pick.
+        if (bareRef.current) setBareRef.current(false);
+        else if (!viewport.exitFullscreen()) onPick(null);
         break;
       default:
         return;
@@ -641,7 +770,12 @@ export function StarMap({
         onKeyDown={onKeyDown}
         onKeyUp={onKeyUp}
         onBlur={() => held.current.clear()}
-        className="absolute inset-0 block size-full cursor-grab touch-none outline-none focus-visible:ring-2 focus-visible:ring-nebula/60 focus-visible:ring-inset active:cursor-grabbing"
+        className={cn(
+          "absolute inset-0 block size-full cursor-grab touch-none outline-none active:cursor-grabbing",
+          // The focus ring is interface too: none while it's hidden.
+          !viewport.bare &&
+            "focus-visible:ring-2 focus-visible:ring-nebula/60 focus-visible:ring-inset",
+        )}
       />
       <ViewportControls>
         <ViewportButton aria-label="Zoom in" onClick={() => zoom(1 / 1.3)}>
@@ -674,15 +808,40 @@ export function StarMap({
         <ViewportButton aria-label="Reset the view" onClick={reset}>
           <RotateCcwIcon />
         </ViewportButton>
+        <ViewportButton
+          aria-label="Hide the interface"
+          title="Hide the interface (H): tap, H or Esc to bring it back"
+          onClick={() => {
+            viewport.setBare(true);
+            // The button goes with the interface: keep the keys working on the map.
+            canvasRef.current?.focus({ preventScroll: true });
+          }}
+        >
+          <EyeOffIcon />
+        </ViewportButton>
+        {onMovie && (
+          <ViewportButton
+            aria-label="Play the movie"
+            title="Movie (M): the camera tours every star on its own. Any key or click stops it."
+            aria-pressed={movie}
+            onClick={() => onMovie(!movie)}
+          >
+            <ClapperboardIcon />
+          </ViewportButton>
+        )}
       </ViewportControls>
-      <p className="pointer-events-none absolute right-4 bottom-3 hidden text-right text-[11px] text-muted-foreground/80 sm:block">
-        Drag to turn · Shift-drag to pan · {viewport.fullscreen ? "Scroll" : "Ctrl + scroll"} to
-        zoom
-        <br />W A S D to move · Q E or right-drag for down and up · Double-click a star to fly to it
-        <br />
-        Sky: ESA/Gaia/DPAC, CC BY-SA 3.0 IGO · The Galaxy from outside is a model
-      </p>
-      {hint && (
+      {!viewport.bare && (
+        <p className="pointer-events-none absolute right-4 bottom-3 hidden text-right text-[11px] text-muted-foreground/80 sm:block">
+          Drag to turn · Shift-drag to pan · {viewport.fullscreen ? "Scroll" : "Ctrl + scroll"} to
+          zoom
+          <br />W A S D to move · Q E or right-drag for down and up · Double-click a star to fly to
+          it
+          <br />H hides the interface · M plays a movie of the stars
+          <br />
+          Sky: ESA/Gaia/DPAC, CC BY-SA 3.0 IGO · The Galaxy from outside is a model
+        </p>
+      )}
+      {hint && !viewport.bare && (
         <p className="pointer-events-none absolute inset-x-0 top-1/2 mx-auto w-fit -translate-y-1/2 rounded-md bg-background/80 px-3 py-1.5 text-sm text-foreground/90 backdrop-blur-sm">
           Hold Ctrl (or ⌘) and scroll to zoom
         </p>

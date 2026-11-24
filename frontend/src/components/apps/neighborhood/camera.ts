@@ -216,7 +216,10 @@ const MAX_FLIGHT_MS = 3000;
 const RHO = Math.SQRT2;
 
 export interface Flight {
+  /** How long the map takes over it, ms. */
   duration: number;
+  /** Its path's length, van Wijk and Nuij's S: what a flight's time should scale with. */
+  length: number;
   /** The camera a fraction `t` (0 to 1) of the way, eased at both ends. */
   at: (t: number) => Camera;
 }
@@ -225,9 +228,10 @@ export interface Flight {
  * A flight from one camera to another, on van Wijk and Nuij's smooth zoom-and-pan path
  * (2003): to move far, it pulls back, crosses high, and comes down, so the view never skims
  * across a crowd of stars close up. Distance plays the part of their view width. Its yaw
- * turns the short way round.
+ * turns the short way round. A lower `rho` pulls back less and crosses lower, faster: the
+ * movie's flights (movie.ts) keep among the stars that way.
  */
-export function flight(from: Camera, to: Camera): Flight {
+export function flight(from: Camera, to: Camera, rho = RHO): Flight {
   const delta: Vec3 = [
     to.focus[0] - from.focus[0],
     to.focus[1] - from.focus[1],
@@ -241,26 +245,27 @@ export function flight(from: Camera, to: Camera): Flight {
   if (d1 < 1e-9 * Math.max(w0, w1)) {
     // Straight in or out.
     const k = Math.log(w1 / w0);
-    S = Math.abs(k) / RHO;
+    S = Math.abs(k) / rho;
     path = (s) => ({ u: 0, w: w0 * Math.exp(S > 0 ? (k * s) / S : 0) });
   } else {
-    const rho2 = RHO * RHO;
+    const rho2 = rho * rho;
     const rho4 = rho2 * rho2;
     const b0 = (w1 * w1 - w0 * w0 + rho4 * d1 * d1) / (2 * w0 * rho2 * d1);
     const b1 = (w1 * w1 - w0 * w0 - rho4 * d1 * d1) / (2 * w1 * rho2 * d1);
     const r0 = Math.log(Math.sqrt(b0 * b0 + 1) - b0);
     const r1 = Math.log(Math.sqrt(b1 * b1 + 1) - b1);
-    S = (r1 - r0) / RHO;
+    S = (r1 - r0) / rho;
     const c = Math.cosh(r0);
     path = (s) => ({
-      u: (w0 / (rho2 * d1)) * (c * Math.tanh(RHO * s + r0) - Math.sinh(r0)),
-      w: (w0 * c) / Math.cosh(RHO * s + r0),
+      u: (w0 / (rho2 * d1)) * (c * Math.tanh(rho * s + r0) - Math.sinh(r0)),
+      w: (w0 * c) / Math.cosh(rho * s + r0),
     });
   }
   const turn = 2 * Math.PI;
   const yaw = ((((to.yaw - from.yaw) % turn) + turn * 1.5) % turn) - turn / 2;
   return {
     duration: Math.min(MAX_FLIGHT_MS, Math.max(MIN_FLIGHT_MS, S * MS_PER_UNIT)),
+    length: S,
     at: (t) => {
       if (t >= 1) return { ...to, focus: [...to.focus], yaw: from.yaw + yaw };
       const e = t * t * t * (t * (6 * t - 15) + 10);

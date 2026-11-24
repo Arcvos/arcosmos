@@ -28,7 +28,7 @@ import { STAR_BYTES } from "./starlayer/data";
 import { flareOf, SPIKE_STRENGTH, spikeLength } from "./starlayer/flare";
 import { glowColor, RIM_GLOW } from "./starlayer/palette";
 import { HOLLOW_WIDTH, markRadius, RING } from "./starlayer/rings";
-import { LY_PER_PC, type MapStar, type Rgb, type Vec3 } from "./stars";
+import { LY_PER_PC, starSize, type MapStar, type Rgb, type Vec3 } from "./stars";
 
 export interface Scene {
   stars: MapStar[];
@@ -43,6 +43,11 @@ export interface Scene {
   ringHosts: boolean;
   /** Draw each star's line down to the plane, and where it meets it. On unless false. */
   stems?: boolean;
+  /**
+   * Draw the stars alone, as the movie does and the interface hidden: no grid, names, rings,
+   * marks, measurements or brackets, nor the Galaxy's labels. The center is drawn as a star.
+   */
+  bare?: boolean;
   selected: string | null;
   hovered: string | null;
   /** Two stars' keys and the label of the distance between them. */
@@ -132,9 +137,10 @@ export function starView(camera: Camera, view: View, scene: Scene): StarView {
     crowd: crowdOf(starCount(scene)),
     ...starLook(densityOf(starCount(scene))),
     stars: show.stars,
-    stems: scene.stems === false ? 0 : show.grid,
+    stems: scene.stems === false || scene.bare ? 0 : show.grid,
     grid: show.grid,
     ringHosts: scene.ringHosts,
+    marks: !scene.bare,
   };
 }
 
@@ -255,6 +261,9 @@ export function pick(
   }
   return best;
 }
+
+/** The size the center is drawn at when bare: a star of the Sun's absolute G (stars.ts, starSize). */
+const CENTER_SIZE = starSize(4.67);
 
 const sprites = new Map<string, HTMLCanvasElement>();
 
@@ -594,8 +603,8 @@ export function drawMap(
   const show = scales(camera, scene.radiusPc);
   const boxes: Box[] = [];
 
-  if (show.galaxy > 0) galaxyGrid(ctx, project, scene, show.galaxy, boxes);
-  if (show.grid > 0) {
+  if (show.galaxy > 0 && !scene.bare) galaxyGrid(ctx, project, scene, show.galaxy, boxes);
+  if (show.grid > 0 && !scene.bare) {
     ctx.globalAlpha = show.grid;
     boxes.push(...grid(ctx, project, scene, view.width));
     ctx.globalAlpha = 1;
@@ -604,13 +613,18 @@ export function drawMap(
   // The stars placed on screen here: every one when this canvas draws them; with the stars
   // on the GPU, only those it labels or rings, so a frame never visits every star.
   const placed: Placed[] = [];
-  const { body } = starLook(densityOf(starCount(scene)));
+  const density = densityOf(starCount(scene));
+  const look = starLook(density);
+  const { body } = look;
   const crowd = crowdOf(starCount(scene));
   if (show.stars > 0) {
     let stars: readonly MapStar[] = scene.stars;
     if (gpuStars) {
-      // Only those it rings or measures from. drawStarLabels finds the ones it names.
-      const keys = [scene.selected, scene.hovered, scene.measure?.from, scene.measure?.to];
+      // Only those it rings or measures from (none when bare). drawStarLabels finds the ones
+      // it names.
+      const keys = scene.bare
+        ? []
+        : [scene.selected, scene.hovered, scene.measure?.from, scene.measure?.to];
       stars = [...new Set(keys.flatMap((k) => (k && findStar(scene, k)) || []))];
     }
     for (const star of stars) {
@@ -628,8 +642,20 @@ export function drawMap(
   }
 
   // The center: a star with corner brackets around it, at every distance, marking where
-  // the neighborhood is once the Galaxy fills the view.
+  // the neighborhood is once the Galaxy fills the view. Drawn bare, it's only a star, sized
+  // as the others are, as one of the Sun's size (the API gives no photometry for it).
   const c = project([0, 0, 0]);
+  if (scene.bare) {
+    if (c && show.stars > 0) {
+      const r = radiusAt(CENTER_SIZE, c.depth, c.scale, crowd) * look.reach;
+      ctx.globalAlpha = (0.4 + 0.6 * density) * show.stars * fadeAt(CENTER_SIZE, c.depth, crowd);
+      ctx.globalCompositeOperation = "lighter";
+      ctx.drawImage(sprite(scene.center.color), c.x - r, c.y - r, r * 2, r * 2);
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = 1;
+    }
+    return false;
+  }
   if (c) {
     ctx.globalCompositeOperation = "lighter";
     ctx.drawImage(sprite(scene.center.color), c.x - 15, c.y - 15, 30, 30);
@@ -705,8 +731,10 @@ function drawStars(
 ) {
   const density = densityOf(placed.length);
 
-  // Each star's line to the plane, and where it meets it, unless they're turned off.
-  const lines = scene.stems === false ? 0 : show.grid;
+  // Each star's line to the plane, and where it meets it, unless they're turned off. Drawn
+  // bare, the stars have no lines, nor marks.
+  const bare = scene.bare === true;
+  const lines = scene.stems === false || bare ? 0 : show.grid;
   ctx.lineWidth = 1;
   for (const { star } of lines > 0 ? placed : []) {
     const [x, y, z] = star.position;
@@ -738,6 +766,10 @@ function drawStars(
       fadeAt(star.size, p.depth, crowd);
     ctx.globalAlpha = alpha;
     if (star.hollow) {
+      if (bare) {
+        ctx.globalAlpha = 1;
+        continue;
+      }
       ctx.globalCompositeOperation = "source-over";
       ctx.strokeStyle = `rgb(${cr} ${cg} ${cb} / 0.95)`;
       ctx.lineWidth = HOLLOW_WIDTH;
@@ -756,6 +788,10 @@ function drawStars(
       }
     }
     ctx.globalCompositeOperation = "source-over";
+    if (bare) {
+      ctx.globalAlpha = 1;
+      continue;
+    }
     if (star.uncertain) {
       ctx.strokeStyle = `rgb(${cr} ${cg} ${cb} / 0.9)`;
       ctx.lineWidth = 1;

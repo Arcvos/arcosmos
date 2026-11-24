@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import type { CatalogInfo } from "api/rpc";
 import { cn } from "cn";
 import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
@@ -299,6 +300,28 @@ export function NeighborhoodView({
   const bulk = allState.bulk;
   const bulkRecords = useBulkRecords({ bulk, sun, resetKey: result });
   const { fetchRecord } = bulkRecords;
+
+  // The movie (movie.ts) tours every star, so it plays on the "All" option: asked for on
+  // another radius, the map switches to "All" and the movie waits for its stars, as it does
+  // while they load. A failed load gives it up.
+  const navigate = useNavigate();
+  const [movie, setMovie] = useState<"off" | "waiting" | "on">("off");
+  function onMovie(on: boolean) {
+    if (!on) setMovie("off");
+    else if (everything) setMovie(bulk ? "on" : "waiting");
+    else {
+      setMovie("waiting");
+      void navigate({
+        to: "/apps/neighborhood",
+        search: { q, radius: ALL_RADIUS, planets: search.planets },
+      });
+    }
+  }
+  useEffect(() => {
+    if (movie !== "waiting") return;
+    if (everything && bulk) setMovie("on");
+    else if (allState.error) setMovie("off");
+  }, [movie, everything, bulk, allState.error]);
 
   const [selected, setSelected] = useState<string | null>(null);
   const [measuring, setMeasuring] = useState(false);
@@ -654,6 +677,7 @@ export function NeighborhoodView({
       <Viewport
         ref={mapRef}
         pending={pending}
+        hideable
         panel={
           <ViewportPanel
             to="/apps/neighborhood"
@@ -697,6 +721,8 @@ export function NeighborhoodView({
           onPick={(key) => pick(key, "map")}
           onSettle={everything ? undefined : exploration.explore}
           goTo={goTo}
+          movie={movie === "on"}
+          onMovie={onMovie}
         />
       </Viewport>
 

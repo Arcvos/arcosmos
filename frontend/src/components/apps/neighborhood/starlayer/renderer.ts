@@ -52,6 +52,11 @@ export interface StarView {
   grid: number;
   /** Ring the stars with planets: off when only such stars are shown. */
   ringHosts: boolean;
+  /**
+   * Draw the marks: open circles, the rings of uncertain distances and planet hosts. Off when
+   * the stars are drawn alone (map.ts, Scene's `bare`).
+   */
+  marks: boolean;
 }
 
 export interface StarLayer {
@@ -224,6 +229,7 @@ export function startStarLayer(canvas: HTMLCanvasElement, onLost: () => void): S
       quads();
 
       // Rings, laid over.
+      if (!view.marks) return;
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       const { marks } = programs;
       camera(marks, view);

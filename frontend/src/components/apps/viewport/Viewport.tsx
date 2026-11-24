@@ -27,6 +27,12 @@ interface ViewportState {
   exitFullscreen: () => boolean;
   /** Where ViewportControls go: the column under the full-screen button. */
   controls: HTMLElement | null;
+  /**
+   * The interface is hidden: no panels or controls, and the visual draws itself alone (a
+   * `hideable` Viewport; H toggles it).
+   */
+  bare: boolean;
+  setBare: (bare: boolean) => void;
 }
 
 const ViewportContext = createContext<ViewportState>({
@@ -35,6 +41,8 @@ const ViewportContext = createContext<ViewportState>({
   toggleFullscreen: () => {},
   exitFullscreen: () => false,
   controls: null,
+  bare: false,
+  setBare: () => {},
 });
 
 /** The viewport a visual is drawn in: whether it fills the screen, and its free area. */
@@ -106,6 +114,7 @@ export function Viewport({
   panel,
   bottom,
   pending = false,
+  hideable = false,
   ref,
 }: {
   children: React.ReactNode;
@@ -115,6 +124,11 @@ export function Viewport({
   bottom?: (fullscreen: boolean) => React.ReactNode;
   /** A new result is loading: the visual dims until it arrives. */
   pending?: boolean;
+  /**
+   * The visual can be shown alone: H hides the panels and controls, and the visual draws
+   * nothing but itself while `useViewport().bare` is set. H or Escape brings them back.
+   */
+  hideable?: boolean;
   /** The frame's row on the page, to scroll it into view. */
   ref?: React.Ref<HTMLDivElement>;
 }) {
@@ -133,6 +147,8 @@ export function Viewport({
   const fullscreenRef = useRef<Fullscreen>(null);
   fullscreenRef.current = fullscreen;
   const [insets, setInsets] = useState<Insets>(NO_INSETS);
+  const [bare, setBareState] = useState(false);
+  const setBare = useCallback((next: boolean) => setBareState(hideable && next), [hideable]);
 
   // The free area: measured whenever the frame or a panel changes size, as when the
   // panel hides, a star is picked, or the screen turns.
@@ -229,15 +245,22 @@ export function Viewport({
     };
   }, [fullscreen]);
 
-  /** F fills the screen, from anywhere in the frame but a text field, a menu or a sheet. */
+  /**
+   * F fills the screen and H hides the interface (when `hideable`), from anywhere in the
+   * frame but a text field, a menu or a sheet. Escape brings a hidden interface back.
+   */
   function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-    if (event.key !== "f" || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
     const target = event.target as HTMLElement;
     if (target.closest("input, textarea, select, [contenteditable], [role=menu], [role=dialog]")) {
       return;
     }
+    const key = event.key.toLowerCase();
+    if (key === "f") void toggleFullscreen();
+    else if (key === "h" && hideable) setBare(!bare);
+    else if (event.key === "Escape" && bare) setBare(false);
+    else return;
     event.preventDefault();
-    void toggleFullscreen();
   }
 
   const state: ViewportState = {
@@ -246,7 +269,11 @@ export function Viewport({
     toggleFullscreen: () => void toggleFullscreen(),
     exitFullscreen,
     controls,
+    bare,
+    setBare,
   };
+  /** The panels and controls fade out while the interface is hidden, and can't be reached. */
+  const hidden = bare && "pointer-events-none opacity-0";
 
   return (
     <div
@@ -272,7 +299,13 @@ export function Viewport({
               {children}
             </div>
             {/* The panels leave room on the right for the controls. */}
-            <div className="pointer-events-none absolute inset-0 flex flex-col justify-between gap-3 p-2 pr-12 sm:p-4 sm:pr-16">
+            <div
+              inert={bare}
+              className={cn(
+                "pointer-events-none absolute inset-0 flex flex-col justify-between gap-3 p-2 pr-12 transition-opacity duration-300 sm:p-4 sm:pr-16",
+                hidden,
+              )}
+            >
               <div ref={topSlot} className="flex min-h-0 flex-col items-start">
                 {panel}
               </div>
@@ -282,7 +315,11 @@ export function Viewport({
             </div>
             <div
               ref={controlsColumn}
-              className="absolute top-2 right-2 flex flex-col gap-2 sm:top-4 sm:right-4"
+              inert={bare}
+              className={cn(
+                "absolute top-2 right-2 flex flex-col gap-2 transition-opacity duration-300 sm:top-4 sm:right-4",
+                hidden,
+              )}
             >
               <div className={cn(SURFACE, "flex flex-col overflow-hidden rounded-lg")}>
                 <ViewportButton
