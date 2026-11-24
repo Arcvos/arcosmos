@@ -293,7 +293,7 @@ export function StarMap({
     pickAt.current = (x, y) => {
       const scene = sceneRef.current;
       if (!stars) return pick(camera.current, view.current, scene, x, y);
-      if (scales(camera.current, scene.radiusPc).stars < 0.5) return null;
+      if (scales(camera.current, scene).stars < 0.5) return null;
       upload();
       const index = stars.pick(starView(camera.current, view.current, scene), x, y);
       if (index === null) return null;
@@ -318,7 +318,7 @@ export function StarMap({
       settleTimer = window.setTimeout(() => {
         const now = camera.current;
         if (flight.current || playing.current) return;
-        if (scales(now, sceneRef.current.radiusPc).stars < 0.5) return;
+        if (scales(now, sceneRef.current).stars < 0.5) return;
         onSettleRef.current?.([...now.focus], now.distance);
       }, SETTLE_MS);
     };

@@ -19,7 +19,7 @@
 // scene's own; this canvas makes an object only for the few of it that it labels or rings.
 import type { BulkStars } from "./allStars";
 import { FADE_MS, labelState, NEAR_EVERY_MS, nearNamed, type LabelState } from "./labels";
-import { frameOf, initialCamera, remoteness, type Camera, type View } from "./camera";
+import { eyeOf, frameOf, initialCamera, remoteness, type Camera, type View } from "./camera";
 import { ARM_LABELS, modelToMap, mapToModel } from "./galaxy/model";
 import type { GalaxyView } from "./galaxy/renderer";
 import type { StarView } from "./starlayer/renderer";
@@ -80,15 +80,46 @@ function logStep(x: number, from: number, to: number) {
 }
 
 /**
+ * For a crowd (starlayer/crowd.ts), the camera's distances from the Sun, parsecs, past which
+ * its light dims and by which it's gone (scales). A crowd is part of the nearby-stars table,
+ * within about 125 pc of the Sun, so it dims as the real sky gives way to the model, and "All"'s
+ * opening view (camera.ts, initialCamera: 340 pc from a center within 100 pc of the Sun)
+ * keeps nearly all of it.
+ */
+export const CROWD_DIM_PC = 500;
+export const CROWD_GONE_PC = 2_000;
+
+/**
  * How much of each layer shows, 0 to 1, for how far the camera is from the map's center
  * (camera.ts, remoteness): the grid and the stars' labels while the sphere fills the view,
  * the stars until it shrinks to a speck, the Galaxy's labels and rings once it's in view.
+ *
+ * A crowd's stars go much sooner. Each keeps at least a pixel and the crowd's floor of light
+ * (crowd.ts, CROWD_FLOOR) however far away it is. Seen from outside, the crowd's light stays
+ * about the same while its disc shrinks, so it gets brighter the farther the camera goes,
+ * until every star in the table is a white ball against the Galaxy. So past CROWD_DIM_PC
+ * its light falls with the square of the camera's distance, as a real cluster's does,
+ * holding the disc at the brightness it had there. It fades out altogether by
+ * CROWD_GONE_PC, before the Galaxy's labels come in. The grid and the names never outlast
+ * the stars.
  */
-export function scales(camera: Camera, radiusPc: number) {
+export function scales(camera: Camera, scene: Pick<Scene, "radiusPc" | "stars" | "bulk" | "sun">) {
   const d = remoteness(camera);
+  const r = scene.radiusPc;
+  let stars = 1 - logStep(d, r * 40, r * 160);
+  const crowd = crowdOf(starCount(scene));
+  if (crowd > 0) {
+    const [x, y, z] = eyeOf(camera);
+    const { sun } = scene;
+    const fromSun = Math.hypot(x - sun[0], y - sun[1], z - sun[2]);
+    const sky =
+      Math.min(1, CROWD_DIM_PC / fromSun) ** 2 *
+      (1 - logStep(fromSun, CROWD_DIM_PC, CROWD_GONE_PC));
+    stars = Math.min(stars, 1 + (sky - 1) * crowd);
+  }
   return {
-    grid: 1 - logStep(d, radiusPc * 12, radiusPc * 40),
-    stars: 1 - logStep(d, radiusPc * 40, radiusPc * 160),
+    grid: Math.min(stars, 1 - logStep(d, r * 12, r * 40)),
+    stars,
     galaxy: logStep(d, 1_800, 6_000),
   };
 }
@@ -122,7 +153,7 @@ export function galaxyView(camera: Camera, view: View, scene: Scene): GalaxyView
 /** What the GPU draws of the stars for this camera (starlayer/renderer.ts): as drawStars would. */
 export function starView(camera: Camera, view: View, scene: Scene): StarView {
   const { eye, forward, right, up, focal } = frameOf(camera, view);
-  const show = scales(camera, scene.radiusPc);
+  const show = scales(camera, scene);
   return {
     eye,
     forward,
@@ -226,7 +257,7 @@ export function pick(
   x: number,
   y: number,
 ): string | null {
-  if (scales(camera, scene.radiusPc).stars < 0.5) return null;
+  if (scales(camera, scene).stars < 0.5) return null;
   const project = projector(camera, view, sizeReference(scene.radiusPc));
   const crowd = crowdOf(starCount(scene));
   let best: string | null = null;
@@ -600,7 +631,7 @@ export function drawMap(
 ): boolean {
   ctx.clearRect(0, 0, view.width, view.height);
   const project = projector(camera, view, sizeReference(scene.radiusPc));
-  const show = scales(camera, scene.radiusPc);
+  const show = scales(camera, scene);
   const boxes: Box[] = [];
 
   if (show.galaxy > 0 && !scene.bare) galaxyGrid(ctx, project, scene, show.galaxy, boxes);

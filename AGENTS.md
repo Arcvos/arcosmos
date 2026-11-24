@@ -904,6 +904,14 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
       smallest size, it fades by its flux to a floor (`CROWD_FLOOR`), and its marks with it, so
       the faint majority is a haze and the luminous and near stand out. A long exploration can
       pass 20,000 too.
+    - **From outside, a crowd fades early** (`scales` in `map.ts`). With every star keeping a
+      pixel and the floor, its light would stay the same as its disc shrank, so pulling back
+      made it brighter, until it was a white ball against the Galaxy. Measured from the Sun,
+      past 500 pc (`CROWD_DIM_PC`) its light falls with the square of the distance, as a
+      real cluster's would. It's gone by 2,000 pc (`CROWD_GONE_PC`), before the Galaxy's
+      labels come in. "All"'s opening view keeps nearly all of it. Smaller sets keep their
+      fade, 40 to 160 radii out from the center. The grid and the names never outlast the
+      stars.
     - A star's marks hug its body, not its full radius (`markRadius` in
       `starlayer/rings.ts`): the open circle of a star with no G (neither Gaia's nor CNS5's
       from Hipparcos, which sizes and colors the bright stars Gaia lacks), and the rings of an
