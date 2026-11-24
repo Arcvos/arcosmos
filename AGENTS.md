@@ -993,11 +993,18 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
       gradually from 30 times the search radius to full at 6 kpc.
     - Farther out it is a model (`galaxy/model.ts`), marched through in the shader. The Sun is
       8.15 kpc from the center, the R0 that Reid et al. (2019) assume for their arm fits, and
-      20.8 pc above the plane. The arms are their fits, continued fainter past their data, and
-      the bar and disk follow Bland-Hawthorn & Gerhard (2016). Most of the light is the old
+      20.8 pc above the plane. The arms are their fits over their data; past it, each of the
+      four runs on nearly as bright at one pitch (`WIND`, 12.5°), in to the bar and out to the
+      disk's edge, so the far side, which nobody has mapped, winds out as the near side does.
+      The bar and disk follow Bland-Hawthorn & Gerhard (2016). Most of the light is the old
       disk, speckled like unresolved stars; the arms are brighter bands in it (about 2:1),
       fading outward. `model.test.ts` pins the Sun between the Sagittarius–Carina and Perseus
-      arms, at the Local Arm's inner edge.
+      arms, at the Local Arm's inner edge, and four arms or more at every azimuth.
+    - **Its colors are exaggerated, as artists' renderings are** (`shaders.ts`), so it isn't
+      only white: the old disk golden toward the center and blue-gray outward, the arms blue
+      with sparse bright stars, HII nebulae a few hundred parsecs across in red-pink, and dust
+      that reddens what it dims, so its lanes read brown. Up close, the HII regions break into
+      clumps within those nebulae.
     - As the camera gets farther from the map's center (`remoteness` in `camera.ts`), the grid
       and the stars fade, the Galaxy's labels and rings fade in, and the center's bracket
       stays. The Milky Way button flies the camera's focus to the galactic center and back.

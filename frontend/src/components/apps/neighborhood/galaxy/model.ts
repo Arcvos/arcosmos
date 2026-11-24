@@ -6,8 +6,9 @@
 //   arms, so the arms sit where their parallaxes put them relative to the Sun. It is 20.8 pc
 //   above the midplane (Bennett & Bovy 2019).
 // - The spiral arms are Reid et al.'s log-periodic fits to maser parallaxes (their Table 2),
-//   over the azimuths their data covers. Past that they continue, fainter, at the fitted
-//   pitch angles, so the far side of the Galaxy has arms; those parts are illustrative.
+//   over the azimuths their data covers. Past that each of the four arms continues, nearly
+//   as bright, at one pitch (WIND), in to the bar and out to the disk's edge, so the far
+//   side of the Galaxy winds out as the near side does; those parts are illustrative.
 // - The bar is 5 kpc in half-length, at 27° to the line from the Sun to the center, its near
 //   end at positive longitudes (Bland-Hawthorn & Gerhard 2016), as is the disk's 2.6 kpc
 //   scale length.
@@ -190,8 +191,22 @@ function betaAtRadius(anchorBeta: number, anchorR: number, pitch: number, radius
   return anchorBeta - Math.log(radius / anchorR) / Math.tan(pitch * RAD) / RAD;
 }
 
-/** How bright a continuation is, against the measured stretch. */
-const CONTINUED = 0.72;
+/**
+ * How bright a continuation is, against the measured stretch: nearly as bright, so the far
+ * side, which nobody has mapped, reads as the same spiral as the near.
+ */
+const CONTINUED = 0.9;
+
+/**
+ * Every arm is continued past its data at one pitch, degrees: inward until it reaches the
+ * bar's reach and outward to the disk's edge, kpc. At one pitch the arms keep their spacing
+ * as they wind round the far side, as a grand-design spiral's do, so it is as full as the
+ * near. It is about the pitch that joins Norma to the Outer arm a turn later
+ * (normaOuterBridge).
+ */
+export const WIND = 12.5;
+export const INNER_END = 3.3;
+export const OUTER_END = 15.8;
 
 /** Where an arm is continued past its data, outward (lower β) or inward (higher β). */
 interface Extension {
@@ -318,29 +333,21 @@ function allPieces(): ArmPiece[] {
     { toBeta: 55, taper: 25 },
     { strength: 0.75 },
   );
+  // Out to the disk's edge, and in to the bar, at WIND. Norma's and Scutum–Centaurus's fits
+  // already wind in at about that pitch or steeper, so they keep their own.
+  const out = { toRadius: OUTER_END, pitch: WIND, taper: 30 };
+  const into = { toRadius: INNER_END, pitch: WIND, taper: 20 };
   return [
     ...nearThree,
     ...farThreeKpc(nearThree),
-    ...stretch("norma", A.norma, null, { toRadius: 3.1, taper: 15 }),
+    ...stretch("norma", A.norma, null, { toRadius: INNER_END, taper: 15 }),
     normaOuterBridge(),
-    ...stretch("outer", A.outer, { toBeta: -60, taper: 35 }, null),
-    ...stretch(
-      "scutumCentaurus",
-      A.scutumCentaurus,
-      { toRadius: 15.5, taper: 50 },
-      { toRadius: 3.3, taper: 15 },
-    ),
-    // The fit above the kink is nearly circular (ψ = 1.0 ± 2.1°): continued inward at a
-    // more usual 12°, it reaches the bar's far end rather than circling the center.
-    ...stretch(
-      "sagittariusCarina",
-      A.sagittariusCarina,
-      { toRadius: 15, taper: 45 },
-      { toRadius: 4.5, pitch: 12, taper: 25 },
-    ),
+    ...stretch("outer", A.outer, out, null),
+    ...stretch("scutumCentaurus", A.scutumCentaurus, out, { toRadius: INNER_END, taper: 15 }),
+    ...stretch("sagittariusCarina", A.sagittariusCarina, out, into),
     // An isolated stretch (Reid et al.), so only a little past its data.
-    ...stretch("local", A.local, { toBeta: -23, taper: 15 }, { toBeta: 49, taper: 15 }),
-    ...stretch("perseus", A.perseus, { toRadius: 15.5, taper: 45 }, { toRadius: 4.6, taper: 30 }),
+    ...stretch("local", A.local, { toBeta: -32, taper: 24 }, { toBeta: 58, taper: 24 }),
+    ...stretch("perseus", A.perseus, out, into),
   ];
 }
 

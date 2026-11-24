@@ -102,7 +102,7 @@ void main() {
   float along = dot(p, uBarU), across = dot(p, uBarV);
   float side = along >= 0.0 ? 1.0 : -1.0;
   float a = along * side, c = across * side;
-  float lane = exp(-0.5 * pow((c - 0.18 - 0.07 * a) / 0.13, 2.0))
+  float lane = exp(-0.5 * pow((c - 0.3 - 0.08 * a) / 0.17, 2.0))
              * smoothstep(0.2, 0.9, a) * (1.0 - smoothstep(3.6, 4.8, a));
   dust += 0.9 * lane;
 
@@ -110,7 +110,10 @@ void main() {
   float large = fbm(vec3(p * 1.15, 0.37));
   float fine = fbm(vec3(p * 4.6, 5.1));
   young *= 0.3 + 1.4 * smoothstep(0.32, 0.74, 0.55 * large + 0.45 * fine);
-  float hii = young * smoothstep(0.58, 0.76, fbm(vec3(p * 10.0, 2.3)));
+  // HII regions: nebulae a few hundred parsecs across strung along the arms, big enough to
+  // show from outside the Galaxy, and smaller knots between them.
+  float nebulae = smoothstep(0.53, 0.8, fbm(vec3(p * 2.2, 2.3)));
+  float hii = young * (2.4 * nebulae * nebulae * nebulae + 0.4 * smoothstep(0.58, 0.76, fbm(vec3(p * 10.0, 4.1))));
   // Faint feathering between the arms.
   float feathers = 0.12 * smoothstep(0.5, 0.75, fbm(vec3(p * 2.2, 7.7)));
   dust = dust * (0.35 + 1.3 * smoothstep(0.3, 0.72, 0.5 * large + 0.5 * fbm(vec3(p * 6.5, 8.9))))
@@ -119,7 +122,7 @@ void main() {
   // The arms fade inside the bar's reach and past the disk's edge.
   float radial = smoothstep(2.6, 3.5, R) * (1.0 - smoothstep(13.5, 16.5, R));
   outColor = vec4(young * radial / 1.6, min(dust, 1.6) / 1.6 * (1.0 - smoothstep(14.0, 17.0, R)),
-                  hii * radial, 1.0);
+                  hii * radial / 1.6, 1.0);
 }`;
 
 export const SKY = `#version 300 es
@@ -154,11 +157,18 @@ out vec4 outColor;
 const float PI = 3.14159265359;
 const float TAU = 6.28318530718;
 
-// Linear colors of each population.
+// Linear colors of each population, a little exaggerated, as artists' renderings are, so
+// the Galaxy isn't only white: the old disk golden toward the center and cooler outward,
+// the arms' stars blue, their brightest bluish white, HII regions red.
 const vec3 OLD = vec3(1.0, 0.8, 0.6);
+const vec3 DISK = vec3(0.55, 0.64, 0.92);
 const vec3 BULGE = vec3(1.0, 0.7, 0.42);
-const vec3 YOUNG = vec3(0.66, 0.78, 1.0);
-const vec3 HII = vec3(1.0, 0.34, 0.52);
+const vec3 ARM = vec3(0.5, 0.65, 1.0);
+const vec3 YOUNG = vec3(0.36, 0.55, 1.0);
+const vec3 BRIGHT = vec3(0.8, 0.88, 1.0);
+const vec3 HII = vec3(1.0, 0.16, 0.42);
+// Dust dims blue light more than red (interstellar reddening), so its lanes read brown.
+const vec3 REDDEN = vec3(0.75, 1.0, 1.3);
 
 // Where direction d falls on Gaia's map, equirectangular in galactic coordinates: l = 0 in
 // the middle, l growing to the left, b = +90 at the top.
@@ -217,7 +227,7 @@ float speckle(vec3 p, float footprint) {
 }
 
 // What the model emits and absorbs at p, per kpc; footprint is a pixel's size there, kpc.
-void medium(vec3 p, float footprint, out vec3 emit, out float kappa) {
+void medium(vec3 p, float footprint, out vec3 emit, out vec3 kappa) {
   float R = length(p.xy);
   float z = abs(p.z);
   // Half a level sharper than the pixel's footprint: the march's jitter hides the aliasing.
@@ -229,29 +239,30 @@ void medium(vec3 p, float footprint, out vec3 emit, out float kappa) {
   // smoothly into the bulge, and a little brighter along the arms, which gather old stars
   // too, so the arms stand out of a disk that glows everywhere. And a thick disk.
   float disk = exp(-R / 2.6) * smoothstep(0.0, 2.4, R) * edge;
-  float thin = disk * exp(-z / 0.3) * (0.45 + 1.5 * f.r);
+  float old = disk * exp(-z / 0.3);
   float thick = 0.15 * exp(-R / 2.2) * exp(-z / 0.9) * edge;
   // The boxy bulge, and the long bar reaching 5 kpc.
   float a = dot(p.xy, uBarU), c = dot(p.xy, uBarV);
   vec3 q = abs(vec3(a / 1.3, c / 0.8, z / 0.5));
   float bulge = exp(-3.2 * pow(q.x * q.x * q.x + q.y * q.y * q.y + q.z * q.z * q.z, 1.0 / 3.0));
-  float bar = exp(-pow(abs(a) / 4.6, 6.0) - c * c / 0.3 - z / 0.14);
+  float bar = exp(-pow(abs(a) / 4.6, 6.0) - c * c / 0.6 - z / 0.14);
   // Young stars, HII regions and dust lie in thinner layers than the old disk. Star
   // formation thins out with radius too (5 kpc scale), so the outer arms are fainter.
   float outward = exp(-(R - 8.15) / 5.0);
   float young = 1.6 * f.r * exp(-z / 0.06) * outward;
-  float hii = f.b * exp(-z / 0.04) * outward;
-  float dust = (1.6 * f.g + 0.5 * disk) * exp(-z / 0.06);
+  float hii = f.b * exp(-z / 0.05) * outward;
+  float dust = (1.6 * f.g + 0.5 * disk) * exp(-z / 0.09);
 
   // Star-forming regions are compact in all three dimensions, tens of parsecs across, not
-  // the face-on pattern drawn up into columns. Up close they break into clumps; as the
-  // clumps shrink below a few pixels they blend back to the face-on average.
+  // the face-on pattern drawn up into columns. Up close they break into clumps, the HII
+  // regions within their nebulae; as the clumps shrink below a few pixels they blend back
+  // to the face-on average.
   float resolved = smoothstep(1.5, 5.0, 0.06 / footprint);
   if (resolved > 0.0) {
     float k = noise(p * 17.0 + 3.1) * 0.65 + noise(p * 41.0 + 8.7) * 0.35;
     float clumps = smoothstep(0.42, 0.78, k);
     young *= mix(1.0, 0.35 + 2.0 * clumps, resolved);
-    hii = mix(hii, 2.2 * f.r * exp(-z / 0.04) * outward * clumps * clumps * clumps, resolved);
+    hii *= mix(1.0, 0.3 + 7.0 * clumps * clumps * clumps, resolved);
   }
   float n = fine(p, footprint);
   dust *= exp(3.2 * n);
@@ -259,10 +270,19 @@ void medium(vec3 p, float footprint, out vec3 emit, out float kappa) {
   // The disk is unresolved stars, its arms too: speckled, not smooth, so an arm reads as a
   // denser, bluer stretch of the same disk.
   float grain = exp(3.0 * (speckle(p, footprint) - 0.5)) * 0.9;
+  // The brightest young stars, scattered through the arms: sparse points about two pixels
+  // across, where a second speckle peaks. Looked up only where there are young stars.
+  float bright = young > 1e-3
+    ? pow(smoothstep(0.6, 0.85, speckle(p * 1.37 + 7.0, footprint)), 3.0)
+    : 0.0;
 
-  emit = ((5.0 * thin + 0.8 * thick) * OLD + 1.8 * young * YOUNG) * grain
-       + (12.0 * bulge + 3.2 * bar) * BULGE + 7.0 * hii * HII;
-  kappa = 11.0 * dust;
+  // The old disk in its color for its radius; the old stars the arms gather, which make
+  // them stand out of a disk that glows everywhere, in the arms' color.
+  vec3 oldColor = mix(OLD, DISK, smoothstep(3.0, 9.0, R));
+  emit = ((2.25 * old + 0.8 * thick) * oldColor + 7.5 * old * f.r * ARM + 1.8 * young * YOUNG) * grain
+       + 16.0 * young * bright * BRIGHT
+       + (12.0 * bulge + 3.2 * bar) * BULGE + 14.0 * hii * HII;
+  kappa = 11.0 * dust * REDDEN;
 }
 
 // The model along one ray: emitted light, dimmed by the dust in front of it.
@@ -308,9 +328,9 @@ vec3 galaxy(vec3 o, vec3 d) {
   float wa = asinh(za / Z0), wb = asinh(zb / Z0);
   bool inside = t0 <= 0.0;
   vec3 light = vec3(0.0);
-  float T = 1.0;
+  vec3 T = vec3(1.0);
   for (int i = 0; i < 256; i++) {
-    if (i >= steps || T < 0.01) break;
+    if (i >= steps || max(T.r, max(T.g, T.b)) < 0.01) break;
     float s = (float(i) + jitter) / n;
     float t, dt;
     if (byHeight) {
@@ -321,11 +341,13 @@ vec3 galaxy(vec3 o, vec3 d) {
       t = inside ? t0 + span * s * s : t0 + span * s;
       dt = inside ? span * (2.0 * s + 1.0 / n) / n : span / n;
     }
-    vec3 e;
-    float k;
+    vec3 e, k;
     medium(o + d * t, max(t, 1e-3) / uFocal, e, k);
-    float att = exp(-k * dt);
-    light += T * e * (k * dt > 1e-5 ? (1.0 - att) / k : dt);
+    vec3 kd = k * dt;
+    vec3 att = exp(-kd);
+    // The light emitted across the step that gets out of it, per channel.
+    vec3 through = mix(vec3(dt), (1.0 - att) / max(k, vec3(1e-9)), step(vec3(1e-5), kd));
+    light += T * e * through;
     T *= att;
   }
   return light;

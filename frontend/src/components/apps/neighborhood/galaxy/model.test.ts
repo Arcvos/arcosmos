@@ -2,9 +2,11 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   ARM_LABELS,
   ARM_PIECES,
+  INNER_END,
   armRadius,
   mapToModel,
   MAX_PIECES,
+  OUTER_END,
   modelToMap,
   pieceRadius,
   planePoint,
@@ -102,6 +104,33 @@ describe("the arms (Reid et al. 2019)", () => {
     expect(pieceRadius(bridge!, bridge!.from)).toBeCloseTo(armRadius(REID_ARMS.outer, end), 9);
     expect(bridge!.pitch).toBeGreaterThan(9);
     expect(bridge!.pitch).toBeLessThan(10.5);
+  });
+
+  /** The four arms, Norma joined to the Outer arm, without the Local spur or the 3-kpc arms. */
+  const MAIN = [["norma", "outer"], ["scutumCentaurus"], ["sagittariusCarina"], ["perseus"]];
+
+  it("runs each of the four arms from the bar to the disk's edge", () => {
+    for (const keys of MAIN) {
+      const pieces = ARM_PIECES.filter((p) => keys.includes(p.arm));
+      const radii = pieces.flatMap((p) => [pieceRadius(p, p.from), pieceRadius(p, p.to)]);
+      expect(Math.min(...radii)).toBeCloseTo(INNER_END, 6);
+      expect(Math.max(...radii)).toBeCloseTo(OUTER_END, 6);
+    }
+  });
+
+  it("winds as many arms round the far side as the near: four or more at every azimuth", () => {
+    const main = ARM_PIECES.filter((p) => MAIN.flat().includes(p.arm));
+    for (let beta = 0; beta < 360; beta += 5) {
+      const crossings = main.filter((p) =>
+        [-720, -360, 0, 360].some((turn) => {
+          const b = beta + turn;
+          if (b < p.from || b >= p.to) return false;
+          const r = pieceRadius(p, b);
+          return r >= INNER_END - 1e-9 && r <= OUTER_END + 1e-9;
+        }),
+      );
+      expect(crossings.length, `β = ${beta}°`).toBeGreaterThanOrEqual(4);
+    }
   });
 
   it("keeps every arm inside the disk", () => {
