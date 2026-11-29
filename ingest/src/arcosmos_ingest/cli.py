@@ -4,11 +4,13 @@ import argparse
 import json
 import logging
 import sys
+from pathlib import Path
 from datetime import UTC, datetime
 
 from psycopg.rows import dict_row
 
-from . import client_keys, gaia_tiles, identity, pipeline, plans, sky_index
+from . import (client_keys, gaia_octree, gaia_slice, gaia_tiles, identity, pipeline, plans,
+               sky_index)
 from .client_keys import ClientKeyError
 from .plans import PlanError
 from .config import ConfigError, load_config
@@ -156,6 +158,32 @@ def main(argv: list[str] | None = None) -> int:
                            "build as partial, for testing")
     gaia.add_argument("--workers", type=int, default=8,
                       help="tiles converted at once (default: 8)")
+    gslice = commands.add_parser(
+        "gaia-slice", help="cut a slice of the Gaia DR3 subset on R2 to local Parquet: the "
+                           "stars within a distance with a well-measured parallax, for the "
+                           "Gaia app's renderer")
+    gslice.add_argument("--out", required=True, type=Path,
+                        help="directory to write it to (a few GB for 1 kpc); run the same "
+                             "command again to resume")
+    gslice.add_argument("--build", default="v2", help="build of the subset to read (default: v2)")
+    gslice.add_argument("--max-distance", type=float, default=1000.0, metavar="PC",
+                        help="keep stars with 1000 / parallax up to this many parsecs "
+                             "(default: 1000)")
+    gslice.add_argument("--min-parallax-over-error", type=float, default=5.0, metavar="N",
+                        help="keep stars whose parallax is at least N times its error "
+                             "(default: 5)")
+    gslice.add_argument("--tile", action="append", metavar="ORDER:NPIX",
+                        help="slice only this tile (repeatable), for testing")
+    gslice.add_argument("--workers", type=int, default=8, help="tiles read at once (default: 8)")
+    octree = commands.add_parser(
+        "gaia-octree", help="build a level-of-detail octree of a Gaia slice (gaia-slice), as "
+                            "static files for the Gaia app")
+    octree.add_argument("--slice", required=True, type=Path, help="the slice's directory")
+    octree.add_argument("--out", required=True, type=Path,
+                        help="a new directory to write the octree to")
+    octree.add_argument("--capacity", type=int, default=gaia_octree.DEFAULT_CAPACITY,
+                        help="stars a node holds at most, the deepest excepted (default: "
+                             f"{gaia_octree.DEFAULT_CAPACITY:,})")
     sim = commands.add_parser(
         "simbad", help="harvest SIMBAD into PostgreSQL: everything the first time, then only "
                        "what changed since the active release")
@@ -214,6 +242,18 @@ def main(argv: list[str] | None = None) -> int:
                      if args.tile else None)
             summary = gaia_tiles.build(cfg, name=args.build, tiles=tiles, workers=args.workers,
                                        reuse=args.reuse)
+            print(json.dumps(summary, indent=2))
+        elif args.command == "gaia-slice":
+            tiles = ([gaia_tiles.Tile(*map(int, t.split(":"))) for t in args.tile]
+                     if args.tile else None)
+            summary = gaia_slice.run(
+                cfg, out=args.out, build=args.build, max_distance_pc=args.max_distance,
+                min_parallax_over_error=args.min_parallax_over_error, tiles=tiles,
+                workers=args.workers)
+            print(json.dumps(summary, indent=2))
+        elif args.command == "gaia-octree":
+            summary = gaia_octree.build(slice_dir=args.slice, out=args.out,
+                                        capacity=args.capacity)
             print(json.dumps(summary, indent=2))
         elif args.command == "simbad":
             job = simbad.Simbad(full=args.full, host=args.host,

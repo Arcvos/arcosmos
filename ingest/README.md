@@ -220,6 +220,44 @@ pnpm ingest gaia-tiles --build test-1 --tile 2:109 --tile 5:7207
   refuses a build without them, and the job refuses to write to a build that has them, so
   a published build never changes.
 
+## Gaia slices and octrees, for the Gaia app
+
+The Gaia app (`/apps/gaia`) is being built to draw the whole catalog in 3D. Its renderer is
+developed against local files first, made by two commands. Neither touches the database.
+
+```sh
+pnpm ingest gaia-slice --out G:/arcosmos-gaia/dr3-1kpc-poe5
+pnpm ingest gaia-octree --slice G:/arcosmos-gaia/dr3-1kpc-poe5 --out G:/arcosmos-gaia/octree-1kpc
+```
+
+- **`gaia-slice`** reads a build of the subset on R2 (`--build`, default v2). It keeps the
+  stars a 3D map can place, in 11 columns.
+  - **The cut:** parallax ≥ 1000 / `--max-distance` (1,000 pc) and parallax ≥
+    `--min-parallax-over-error` (5) times its error. No parallax zero-point correction is
+    applied.
+  - **Output:** one Parquet shard per tile, under `shards/`. A rerun resumes, and other
+    settings need another directory.
+  - **Counts:** every row is counted by parallax and parallax over error, whatever the cut.
+    `summary.json` adds them up for the whole catalog, so the stars any other cut would
+    keep are known.
+  - **Speed:** about 30 minutes at 880 Mbps for all 2,016 tiles. A read that breaks mid-stream
+    is retried, and a rerun picks up any tile that still failed.
+- **`gaia-octree`** builds the octree the app streams ([gaia_octree.py](src/arcosmos_ingest/gaia_octree.py)
+  documents the format).
+  - **Frame:** heliocentric galactic cartesian, in parsecs, the map's own axes.
+  - **Nodes:** each node holds the `--capacity` (32,768) most luminous stars of its cube
+    that no ancestor holds, brightest first. A star is a 20-byte record in `nodes/<key>.bin`,
+    and its source_id is in `ids/<key>.bin`.
+  - **Index:** `index.json` lists every node with its own and its subtree's totals.
+  - **Out of core:** a subtree larger than 20 million stars is split on disk, so memory
+    stays at a few GB whatever the slice's size. `test_gaia_octree.py` checks that this
+    gives exactly the in-memory result.
+  - **The 1 kpc build:** 64,481,316 stars in 7,029 nodes over 8 levels, 1.29 GB of records
+    plus a 478 KB index, in 1.3 minutes.
+- **Drawing it:** put the octree's directory in `frontend/.env.local` as
+  `GAIA_OCTREE_DIR=G:/arcosmos-gaia/octree-1kpc`, and `pnpm dev` serves it to the Gaia app
+  at `/gaia-octree`.
+
 ## How a load works
 
 Each job downloads to `data/downloads/<catalog>/<release>/` and records a sha256 for
