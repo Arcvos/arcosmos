@@ -54,6 +54,11 @@ export interface PanelHeader {
   /** The calls the page made, for the API calls sheet. */
   origin: string;
   calls: ApiCall[];
+  /**
+   * After the calls' count on the sheet's button: requests counted as they go, such as the
+   * Gaia map's octree files. A component of its own, so its count re-renders alone.
+   */
+  callsExtra?: React.ReactNode;
 }
 
 /** Search values a new query keeps, such as the neighborhood's radius. */
@@ -254,6 +259,7 @@ export function ViewportPanel(
                   <span className="font-mono text-[10px] text-muted-foreground/80">
                     {header.calls.length}
                   </span>
+                  {header.callsExtra}
                 </Button>
               }
             />

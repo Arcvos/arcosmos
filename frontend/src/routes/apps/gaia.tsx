@@ -1,0 +1,123 @@
+import { createFileRoute, useRouterState, type ErrorComponentProps } from "@tanstack/react-router";
+import { pathSegment } from "#/components/apps/ApiCallsSheet";
+import { AppUnreachable } from "#/components/apps/AppLayout";
+import { GaiaView, nearbyQuery } from "#/components/apps/gaia/GaiaView";
+import type { GaiaResult } from "#/components/apps/gaia/types";
+import { QueryProblem } from "#/components/apps/QueryProblem";
+import type { Example } from "#/components/apps/SearchForm";
+import { PanelPage } from "#/components/apps/viewport/Viewport";
+import { ViewportPanel } from "#/components/apps/viewport/ViewportPanel";
+import { viewGaia } from "#/server/gaia";
+
+interface GaiaSearch {
+  /** A star to fly to and pick. The map is always around the Sun. */
+  q?: string;
+}
+
+/** The map's origin, whose neighbors the nearby-stars catalogs name. */
+const ORIGIN = "Sun";
+/**
+ * How far from the Sun the map draws the nearby-stars catalogs' stars, named, with their
+ * planets and the bright stars Gaia lacks. The Gaia field draws every other star.
+ */
+const OWN_RADIUS = "20 ly";
+
+/** Stars to fly to, offered on the map. */
+const EXAMPLES: Example[] = [
+  { query: "Proxima Centauri", shows: "The nearest star to the Sun" },
+  { query: "TRAPPIST-1 e", shows: "A planet: the map flies to its star" },
+  { query: "tau Cet", shows: "A Sun-like star 12 light-years away" },
+  { query: "Vega", shows: "A star too bright for Gaia" },
+  { query: "Barnard's Star", shows: "The star that moves fastest across our sky" },
+  { query: "eps Eri", shows: "A young star with a planet and a debris disk" },
+];
+
+/** A search value as a string: the router parses search values as JSON, so ?q=31 is a number. */
+function searchString(raw: unknown) {
+  return typeof raw === "string" ? raw.trim() : typeof raw === "number" ? String(raw) : "";
+}
+
+export const Route = createFileRoute("/apps/gaia")({
+  validateSearch: (search: Record<string, unknown>): GaiaSearch => {
+    const q = searchString(search.q);
+    return q ? { q } : {};
+  },
+  // The same stars whatever the query: a query only flies the map (GaiaView, find).
+  loader: () => viewGaia({ data: { q: ORIGIN, radius: OWN_RADIUS, planets: false } }),
+  head: () => ({
+    meta: [
+      { title: "Gaia | Arcosmos" },
+      {
+        name: "description",
+        content:
+          "Fly through the stars Gaia DR3 measured around the Sun in 3D, streamed as you move, with the nearby stars named from the Arcosmos API.",
+      },
+    ],
+  }),
+  component: GaiaPage,
+  errorComponent: GaiaError,
+});
+
+function GaiaPage() {
+  const { q } = Route.useSearch();
+  const result = Route.useLoaderData();
+  const pending = useRouterState({ select: (s) => s.status === "pending" });
+
+  if ("error" in result.first) {
+    return (
+      <PanelPage pending={pending} panel={<Panel q={q} pending={pending} />}>
+        <Problem result={result} />
+      </PanelPage>
+    );
+  }
+  return (
+    <GaiaView q={q} result={result} first={result.first} pending={pending} examples={EXAMPLES} />
+  );
+}
+
+/** The panel on its own, at the top of the page, when the map can't be drawn. */
+function Panel({ q, pending }: { q: string | undefined; pending: boolean }) {
+  return (
+    <ViewportPanel
+      inline
+      to="/apps/gaia"
+      q={q}
+      pending={pending}
+      placeholder="A star or planet"
+      searchLabel="Star or planet to fly to"
+      submitLabel="Fly to it"
+      header={null}
+    />
+  );
+}
+
+function Problem({ result }: { result: GaiaResult }) {
+  const { origin, first, query } = result;
+  if (!("error" in first)) return null;
+  return (
+    <QueryProblem
+      query={ORIGIN}
+      origin={origin}
+      error={first.error}
+      calls={[
+        {
+          label: "Nearby stars",
+          path: `/objects/${pathSegment(ORIGIN)}/nearby?${nearbyQuery(query)}`,
+          body: first,
+        },
+      ]}
+      to="/apps/gaia"
+      examples={EXAMPLES}
+    />
+  );
+}
+
+function GaiaError({ error }: ErrorComponentProps) {
+  const { q } = Route.useSearch();
+  console.error(error);
+  return (
+    <PanelPage pending={false} panel={<Panel q={q} pending={false} />}>
+      <AppUnreachable app="Gaia map" />
+    </PanelPage>
+  );
+}

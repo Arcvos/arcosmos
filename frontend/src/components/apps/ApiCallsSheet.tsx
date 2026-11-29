@@ -33,6 +33,11 @@ export interface ApiCall {
    * place of the body, and the file the curl command saves it to.
    */
   binary?: { summary: string; file: string };
+  /**
+   * A view of its own, in place of the URL, curl command and body: for requests the page
+   * makes that aren't one API call, such as the Gaia map's octree files, logged as they go.
+   */
+  content?: React.ReactNode;
 }
 
 /**
@@ -96,7 +101,7 @@ export function ApiCallsSheet({
           )}
           {calls.map((call) => (
             <TabsContent key={call.label} value={call.label} className="flex min-h-0 flex-col">
-              <CallDetail origin={origin} call={call} />
+              {call.content ?? <CallDetail origin={origin} call={call} />}
             </TabsContent>
           ))}
         </Tabs>

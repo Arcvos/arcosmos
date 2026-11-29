@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 /** The app routes that take a `q` query. */
-export type AppRoute = "/apps/lookup" | "/apps/system" | "/apps/neighborhood";
+export type AppRoute = "/apps/lookup" | "/apps/system" | "/apps/neighborhood" | "/apps/gaia";
 
 /** An example query, and what it shows (as the link's title). */
 export interface Example {

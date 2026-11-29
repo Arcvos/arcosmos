@@ -12,6 +12,7 @@ import {
   OrbitIcon,
   ScalingIcon,
   SearchIcon,
+  SparklesIcon,
   SunIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -108,6 +109,13 @@ const APPS: NavEntry[] = [
     to: "/apps/neighborhood",
     description: "The stars around any nearby star, mapped in 3D.",
     icon: OrbitIcon,
+  },
+  {
+    title: "Gaia",
+    to: "/apps/gaia",
+    description: "The stars Gaia measured, mapped in 3D.",
+    icon: SparklesIcon,
+    badge: "Preview",
   },
   {
     title: "System viewer",

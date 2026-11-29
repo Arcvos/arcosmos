@@ -683,7 +683,7 @@ the shared component allows null wherever it is used.
   - locally, from `frontend/.dev.vars`;
   - when deployed, set with `wrangler secret put ARCOSMOS_API_KEY`.
 - With each call, `api(app)` also sends the visitor's `cf-connecting-ip`, and the app label
-  (`lookup`, `system`, `resolve`, `neighborhood`, `sizes`, `api-keys`, `account`).
+  (`lookup`, `system`, `resolve`, `neighborhood`, `gaia`, `sizes`, `api-keys`, `account`).
 - Requests travel over the `API` service binding (`apiFetch` in `server/api.ts`), never a
   plain `fetch` to the API's URL. A Worker can't fetch another Worker on the same
   workers.dev subdomain or zone: it gets error 1042. `API_URL` is only the public address
@@ -740,7 +740,9 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
   every result. It hides to a pill. An app that takes more than one query passes its own form
   as `search` instead of `to` and `q`, and its examples as `ExampleLink`s. An app that acts
   on a query in place, as the neighborhood flies its map there, passes `onSearch`. The box
-  then navigates only before the page hydrates.
+  then navigates only before the page hydrates. Requests that aren't API calls can join the
+  calls: a live count after the button's (`header.callsExtra`) and a tab of their own
+  (`ApiCall.content`), as the Gaia app shows its octree files.
 - **One look for every overlay** (`viewport/overlay.tsx`): the surface (`SURFACE`,
   `OverlayCard`), `Eyebrow`, the `Facts` grid (on a phone, one row that scrolls sideways), and
   `SEGMENTS`, `segment` and `toggle` for controls. Style an app's overlays with these, not
@@ -1018,6 +1020,93 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
       implicit-derivative sample. The whole galaxy march then ran at every pixel even where
       `uModel` was 0, costing 25 ms per frame at 1440p instead of 0.1.
     - Without WebGL2 (or on a software renderer) the map stays on black.
+- **Gaia** (`/apps/gaia`, "Preview" in the Apps menu) is to become a 3D viewer of the whole
+  Gaia catalog, streamed in level-of-detail nodes. It began on 2026-11-25 as an exact copy of
+  the stellar neighborhood (`components/apps/gaia/`, `server/gaia.ts`,
+  `routes/apps/gaia.tsx`, with its own `stars.arrow` relay and app label `gaia`).
+  - **The two apps share no code.** Change one without touching the other; the neighborhood
+    must not turn into a Gaia viewer. Where the notes below don't say otherwise, the
+    neighborhood's notes above describe it too (camera, Milky Way, movie).
+  - **Always around the Sun.** No radius, "All" or planet filter, and no grid, lines to the
+    plane or bracket around the center. The map's own stars are the nearby-stars catalogs'
+    within 20 ly (`OWN_RADIUS` in `routes/apps/gaia.tsx`), for their names, planets and the
+    bright stars Gaia lacks. The Gaia field draws every other star.
+    - `?q=` and the search box only fly to a star and pick it (`find` in `GaiaView.tsx`).
+    - A searched star beyond the 20 ly gets its own row: `GET /sky/nearby` with a 0.001 pc
+      sphere at its place. It's then drawn as one of the map's own, so a star Gaia lacks
+      (Vega) shows too.
+  - **The pick shows in the panel**, in place of the origin: its title, type and key facts,
+    with × (or Escape) to clear it. Unpicked, the panel gives the field's totals, and the cut
+    from `index.json` (`source.cut`, `FieldSample`). The card under the map has every value.
+  - **Every star is drawn alike**, as the field draws its stars (points of light, below). The
+    map's own stars and the Sun are one more node of the field's records (`OWN_NODE` in
+    `starlayer/renderer.ts`, `ownRecords` in `field/pick.ts`), drawn and picked with the
+    field's.
+    - A star whose only color is CNS5's G − RP from Hipparcos gets the BP − RP of a
+      main-sequence star at that temperature (`bpRpForTemperature` in `stars.ts`).
+    - A star with no G isn't drawn, as in the field.
+    - The Sun, in no catalog with a G, is drawn by Casagrande & VandenBerg (2018)'s absolute G
+      4.67 and BP − RP 0.82 (`sunStar` in `GaiaView.tsx`). Picking it shows the origin.
+    - Without WebGL2 (or once the context is lost) the 2D canvas draws the map's own stars
+      as glows, and there's no field.
+  - **Only the hovered star is ringed and named.** Among millions of stars, more would clutter
+    the view. So there are no planet-host rings, open circles, dashed rings, or names of
+    popular or nearby stars, and the picked star shows in the panel only.
+  - **Every star can be picked, the field's too** (`field/pick.ts`).
+    - The GPU pick target is RGBA32UI: the kind of star, its node, and its place in the node.
+    - The star nearest the cursor wins, measured in its own reach, so a bright star beats a
+      faint one a pixel nearer.
+    - A field star counts only where its light shows (`FIELD_VISIBLE` in `psf.ts`). Its record
+      is read back from its node's buffer.
+    - Its Gaia DR3 id comes from `ids/<key>.bin` (the loader's `sourceId`, last 24 nodes
+      kept). A hovered star asks for it only once the cursor rests 250 ms.
+    - Picked, it's named by `GET /objects/Gaia DR3 <id>` where the API knows the
+      designation (`objectByDesignation`), else by its designation.
+  - **The field's requests are listed with the API calls** (`field/requests.ts`,
+    `FieldRequests.tsx`). They're octree files, not API calls. The calls button counts them
+    live ("+ 130 Gaia"), and the sheet's "Gaia field" tab gives totals and the latest 120.
+  - **The Gaia field** (`gaia/field/`) draws an octree of static files around the map's own
+    stars. Each node holds its cube's most luminous stars that no ancestor holds, so
+    detail adds as the camera nears. `pnpm ingest gaia-slice` and `gaia-octree` build it
+    (`ingest/README.md`), so far from the 1 kpc sphere of stars with parallax over error ≥ 5.
+  - **Served in development only:** `pnpm dev` serves the directory GAIA_OCTREE_DIR names in
+    `frontend/.env.local` at `/gaia-octree` (`vite.config.ts`). Nothing serves it in
+    production yet, where the app draws no field and loads the nearby-stars catalogs' stars
+    around wherever the camera settles, as the neighborhood does.
+  - **Which nodes** (`lod.ts`): brightest first as seen from the camera, until a budget of 2M
+    stars (600k on touch screens). Where the budget ends sets the cutoff magnitude. The next
+    nodes past it are prefetched.
+  - **The loader's bounds** (`loader.ts`), pinned by a fast fly-through in `loader.test.ts`:
+    - at most 6 fetches in flight, and a fetch no longer wanted is aborted;
+    - the GPU holds at most 1.5 times the budget, least recently drawn evicted first;
+    - uploads take at most 6 MB a frame;
+    - moving fast, the faintest magnitude drawn rises, up to 4 magnitudes.
+  - **Each field star is a point of light** (`starlayer/psf.ts`), not a map star's disc.
+    - Its light follows its apparent magnitude: 1 at `FIELD_FULL` (8, the exposure), and
+      40% of that a magnitude fainter.
+    - The light is spread by a Moffat profile 1.6 canvas pixels wide at half its peak. So a
+      faint star is a sharp point, and a bright one saturates to a white core with a glow in
+      its color.
+    - It's sized in canvas pixels, so a high-density screen draws it sharper.
+    - Each star's quad reaches only as far as its light stays above a floor, so most cost a
+      few pixels.
+    - Drawn as the map's crowd look did (a 3 px disc with a sub-pixel body), the field
+      looked blurred.
+  - **Nothing pops:** a field star fades to nothing at the cutoff, which eases toward the
+    budget's. A new node also fades in over 400 ms. The field's light adds up in a
+    half-float target, laid onto the canvas through 1 − e^−x, so faint stars make a haze
+    and crowds never clip.
+  - **Keep the field off the page's render path.** Its counts and requests reach the page
+    through stores (`field/status.ts`, `field/requests.ts`) that only the lines showing them
+    read. When the counts were the app's state, each update (up to twice a second while
+    loading) re-rendered the whole page, about 45 ms in development, and dropped frames
+    during flight. Each node has its own vertex array, so drawing it binds one object.
+  - **No duplicates:** the field hides the map's own stars by Gaia DR3 id (`FieldHidden`).
+    Only the nodes touching one of its spheres fetch `ids/<key>.bin` to find them: the 20 ly
+    around the Sun, and 1 pc around each star searched beyond it. A drawn twice, a star would
+    be twice as bright. While the field is ready nothing is explored.
+  - **Not built yet:** glows for unloaded nodes, prefetching a flight's destination, and
+    decoding in a worker.
 - **Size comparison** (`/apps/sizes?a=…&b=…`) draws two stars side by side at their true
   relative size, `a` on the left. Without a query it shows the Sun and Betelgeuse.
   - It calls `GET /objects/{q}` for each star, then its `/classifications` by id

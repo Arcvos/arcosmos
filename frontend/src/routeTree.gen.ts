@@ -14,6 +14,7 @@ import { Route as AccountRouteImport } from './routes/account'
 import { Route as ApiKeysRouteImport } from './routes/api-keys'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as AppsGaiaRouteImport } from './routes/apps/gaia'
 import { Route as AppsLookupRouteImport } from './routes/apps/lookup'
 import { Route as AppsNeighborhoodRouteImport } from './routes/apps/neighborhood'
 import { Route as AppsResolveRouteImport } from './routes/apps/resolve'
@@ -25,6 +26,7 @@ import { Route as SourcesGaiaRouteImport } from './routes/sources/gaia'
 import { Route as SourcesNasaExoplanetArchiveRouteImport } from './routes/sources/nasa-exoplanet-archive'
 import { Route as SourcesSimbadRouteImport } from './routes/sources/simbad'
 import { Route as SourcesVizierRouteImport } from './routes/sources/vizier'
+import { Route as AppsGaiaStarsDotarrowRouteImport } from './routes/apps/gaia/stars[.]arrow'
 import { Route as AppsNeighborhoodStarsDotarrowRouteImport } from './routes/apps/neighborhood/stars[.]arrow'
 import { Route as DocsApiOpenapiDotjsonRouteImport } from './routes/docs/api/openapi[.]json'
 
@@ -51,6 +53,11 @@ const PricingRoute = PricingRouteImport.update({
 const SignInRoute = SignInRouteImport.update({
   id: '/sign-in',
   path: '/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppsGaiaRoute = AppsGaiaRouteImport.update({
+  id: '/apps/gaia',
+  path: '/apps/gaia',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppsLookupRoute = AppsLookupRouteImport.update({
@@ -109,6 +116,11 @@ const SourcesVizierRoute = SourcesVizierRouteImport.update({
   path: '/sources/vizier',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppsGaiaStarsDotarrowRoute = AppsGaiaStarsDotarrowRouteImport.update({
+  id: '/stars.arrow',
+  path: '/stars.arrow',
+  getParentRoute: () => AppsGaiaRoute,
+} as any)
 const AppsNeighborhoodStarsDotarrowRoute =
   AppsNeighborhoodStarsDotarrowRouteImport.update({
     id: '/stars.arrow',
@@ -127,6 +139,7 @@ export interface FileRoutesByFullPath {
   '/api-keys': typeof ApiKeysRoute
   '/pricing': typeof PricingRoute
   '/sign-in': typeof SignInRoute
+  '/apps/gaia': typeof AppsGaiaRouteWithChildren
   '/apps/lookup': typeof AppsLookupRoute
   '/apps/neighborhood': typeof AppsNeighborhoodRouteWithChildren
   '/apps/resolve': typeof AppsResolveRoute
@@ -138,6 +151,7 @@ export interface FileRoutesByFullPath {
   '/sources/nasa-exoplanet-archive': typeof SourcesNasaExoplanetArchiveRoute
   '/sources/simbad': typeof SourcesSimbadRoute
   '/sources/vizier': typeof SourcesVizierRoute
+  '/apps/gaia/stars.arrow': typeof AppsGaiaStarsDotarrowRoute
   '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
   '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
 }
@@ -147,6 +161,7 @@ export interface FileRoutesByTo {
   '/api-keys': typeof ApiKeysRoute
   '/pricing': typeof PricingRoute
   '/sign-in': typeof SignInRoute
+  '/apps/gaia': typeof AppsGaiaRouteWithChildren
   '/apps/lookup': typeof AppsLookupRoute
   '/apps/neighborhood': typeof AppsNeighborhoodRouteWithChildren
   '/apps/resolve': typeof AppsResolveRoute
@@ -158,6 +173,7 @@ export interface FileRoutesByTo {
   '/sources/nasa-exoplanet-archive': typeof SourcesNasaExoplanetArchiveRoute
   '/sources/simbad': typeof SourcesSimbadRoute
   '/sources/vizier': typeof SourcesVizierRoute
+  '/apps/gaia/stars.arrow': typeof AppsGaiaStarsDotarrowRoute
   '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
   '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
 }
@@ -168,6 +184,7 @@ export interface FileRoutesById {
   '/api-keys': typeof ApiKeysRoute
   '/pricing': typeof PricingRoute
   '/sign-in': typeof SignInRoute
+  '/apps/gaia': typeof AppsGaiaRouteWithChildren
   '/apps/lookup': typeof AppsLookupRoute
   '/apps/neighborhood': typeof AppsNeighborhoodRouteWithChildren
   '/apps/resolve': typeof AppsResolveRoute
@@ -179,6 +196,7 @@ export interface FileRoutesById {
   '/sources/nasa-exoplanet-archive': typeof SourcesNasaExoplanetArchiveRoute
   '/sources/simbad': typeof SourcesSimbadRoute
   '/sources/vizier': typeof SourcesVizierRoute
+  '/apps/gaia/stars.arrow': typeof AppsGaiaStarsDotarrowRoute
   '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
   '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
 }
@@ -190,6 +208,7 @@ export interface FileRouteTypes {
     | '/api-keys'
     | '/pricing'
     | '/sign-in'
+    | '/apps/gaia'
     | '/apps/lookup'
     | '/apps/neighborhood'
     | '/apps/resolve'
@@ -201,6 +220,7 @@ export interface FileRouteTypes {
     | '/sources/nasa-exoplanet-archive'
     | '/sources/simbad'
     | '/sources/vizier'
+    | '/apps/gaia/stars.arrow'
     | '/apps/neighborhood/stars.arrow'
     | '/docs/api/openapi.json'
   fileRoutesByTo: FileRoutesByTo
@@ -210,6 +230,7 @@ export interface FileRouteTypes {
     | '/api-keys'
     | '/pricing'
     | '/sign-in'
+    | '/apps/gaia'
     | '/apps/lookup'
     | '/apps/neighborhood'
     | '/apps/resolve'
@@ -221,6 +242,7 @@ export interface FileRouteTypes {
     | '/sources/nasa-exoplanet-archive'
     | '/sources/simbad'
     | '/sources/vizier'
+    | '/apps/gaia/stars.arrow'
     | '/apps/neighborhood/stars.arrow'
     | '/docs/api/openapi.json'
   id:
@@ -230,6 +252,7 @@ export interface FileRouteTypes {
     | '/api-keys'
     | '/pricing'
     | '/sign-in'
+    | '/apps/gaia'
     | '/apps/lookup'
     | '/apps/neighborhood'
     | '/apps/resolve'
@@ -241,6 +264,7 @@ export interface FileRouteTypes {
     | '/sources/nasa-exoplanet-archive'
     | '/sources/simbad'
     | '/sources/vizier'
+    | '/apps/gaia/stars.arrow'
     | '/apps/neighborhood/stars.arrow'
     | '/docs/api/openapi.json'
   fileRoutesById: FileRoutesById
@@ -251,6 +275,7 @@ export interface RootRouteChildren {
   ApiKeysRoute: typeof ApiKeysRoute
   PricingRoute: typeof PricingRoute
   SignInRoute: typeof SignInRoute
+  AppsGaiaRoute: typeof AppsGaiaRouteWithChildren
   AppsLookupRoute: typeof AppsLookupRoute
   AppsNeighborhoodRoute: typeof AppsNeighborhoodRouteWithChildren
   AppsResolveRoute: typeof AppsResolveRoute
@@ -299,6 +324,13 @@ declare module '@tanstack/react-router' {
       path: '/sign-in'
       fullPath: '/sign-in'
       preLoaderRoute: typeof SignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/apps/gaia': {
+      id: '/apps/gaia'
+      path: '/apps/gaia'
+      fullPath: '/apps/gaia'
+      preLoaderRoute: typeof AppsGaiaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/apps/lookup': {
@@ -378,6 +410,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SourcesVizierRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/apps/gaia/stars.arrow': {
+      id: '/apps/gaia/stars.arrow'
+      path: '/stars.arrow'
+      fullPath: '/apps/gaia/stars.arrow'
+      preLoaderRoute: typeof AppsGaiaStarsDotarrowRouteImport
+      parentRoute: typeof AppsGaiaRoute
+    }
     '/apps/neighborhood/stars.arrow': {
       id: '/apps/neighborhood/stars.arrow'
       path: '/stars.arrow'
@@ -394,6 +433,18 @@ declare module '@tanstack/react-router' {
     }
   }
 }
+
+interface AppsGaiaRouteChildren {
+  AppsGaiaStarsDotarrowRoute: typeof AppsGaiaStarsDotarrowRoute
+}
+
+const AppsGaiaRouteChildren: AppsGaiaRouteChildren = {
+  AppsGaiaStarsDotarrowRoute: AppsGaiaStarsDotarrowRoute,
+}
+
+const AppsGaiaRouteWithChildren = AppsGaiaRoute._addFileChildren(
+  AppsGaiaRouteChildren,
+)
 
 interface AppsNeighborhoodRouteChildren {
   AppsNeighborhoodStarsDotarrowRoute: typeof AppsNeighborhoodStarsDotarrowRoute
@@ -423,6 +474,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiKeysRoute: ApiKeysRoute,
   PricingRoute: PricingRoute,
   SignInRoute: SignInRoute,
+  AppsGaiaRoute: AppsGaiaRouteWithChildren,
   AppsLookupRoute: AppsLookupRoute,
   AppsNeighborhoodRoute: AppsNeighborhoodRouteWithChildren,
   AppsResolveRoute: AppsResolveRoute,

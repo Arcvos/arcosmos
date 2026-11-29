@@ -29,6 +29,7 @@ export type AppLabel =
   | "system"
   | "resolve"
   | "neighborhood"
+  | "gaia"
   | "sizes"
   | "api-keys"
   | "account";
