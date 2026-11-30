@@ -1,0 +1,375 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
+import { labelOfRow } from "#/components/apps/neighborhood/allStars";
+import { centerKey } from "#/components/apps/neighborhood/stars";
+import { CatalogCard, PanelHeading } from "#/components/apps/parts";
+import { AppPage, PageBody, Viewport } from "#/components/apps/viewport/Viewport";
+import {
+  ViewportPanel,
+  type ExampleLink,
+  type Notice,
+  type PanelHeader,
+} from "#/components/apps/viewport/ViewportPanel";
+import { Card } from "#/components/ui/card";
+import type { viewDiagram } from "#/server/hr";
+import { LOCATE_QUERY } from "#/server/hr";
+import { Controls } from "./Controls";
+import { HrCanvas, type Pick } from "./HrCanvas";
+import { census as countStars, indexOfRow, rowOfKey, visibility, type Plotted } from "./plot";
+import { filtersOf, selectionOf, selectionParam, type HrSearch } from "./search";
+import { PickSummary, SelectionSummary, StarDetails, SunDetails, type Picked } from "./StarCards";
+import { useRecord, useStars } from "./useStars";
+
+export type DiagramResult = Awaited<ReturnType<typeof viewDiagram>>;
+type Located = NonNullable<DiagramResult["located"]>;
+
+/** How long after the last change of a control the URL takes it up, milliseconds. */
+const URL_DELAY = 250;
+
+function megabytes(bytes: number) {
+  return `${(bytes / 1e6).toFixed(1)} MB`;
+}
+
+/** What a searched star comes to on the diagram: a pick, a note about it, or why there's none. */
+function findLocated(located: Located, plotted: Plotted): { pick: Pick | null; notice?: Notice } {
+  const { q, body } = located;
+  if ("error" in body) {
+    return { pick: null, notice: { tone: "error", text: `“${q}”: ${body.error.message}` } };
+  }
+  const { center, target } = body.metadata;
+  const name = center.object.canonical_name;
+  const host: Notice | undefined =
+    target.id !== center.object.id
+      ? {
+          tone: "info",
+          text: `${target.canonical_name} is a planet, so the star it orbits, ${name}, is picked.`,
+        }
+      : undefined;
+  // The Sun has no position: it's the origin, and the diagram marks it by reference values.
+  if (center.position === null) return { pick: { kind: "sun" }, notice: host };
+  const row = rowOfKey(plotted.all, centerKey(center));
+  const index = row < 0 ? -1 : indexOfRow(plotted, row);
+  if (index < 0) {
+    return {
+      pick: null,
+      notice: {
+        tone: "info",
+        text: `${name} has no G magnitude or no color in the nearby-stars catalogs, so the diagram can't place it.`,
+      },
+    };
+  }
+  return { pick: { kind: "star", index }, notice: host };
+}
+
+/**
+ * The H-R diagram of every star in the nearby-stars catalogs, in a Viewport: the panel with
+ * its filters over it, what's picked and selected over its bottom; below, the picked star's
+ * values, how to read the diagram, and the catalogs.
+ */
+export function HrView({
+  search,
+  onSearch,
+  result,
+  pending,
+  examples,
+}: {
+  /** The diagram's state, from the URL. */
+  search: HrSearch;
+  /** Puts changed values in the URL; `undefined` removes one. */
+  onSearch: (patch: Partial<HrSearch>) => void;
+  result: DiagramResult;
+  pending: boolean;
+  examples: ExampleLink[];
+}) {
+  const stars = useStars();
+  const { plotted } = stars;
+
+  // A control answers at once, from `draft`; the URL follows a moment after the last change.
+  const [draft, setDraft] = useState<Partial<HrSearch>>({});
+  const waiting = useRef<{ timer: number; patch: Partial<HrSearch> } | null>(null);
+  const commit = useRef(onSearch);
+  commit.current = onSearch;
+  const change = (patch: Partial<HrSearch>) => {
+    setDraft((d) => ({ ...d, ...patch }));
+    const merged = { ...waiting.current?.patch, ...patch };
+    window.clearTimeout(waiting.current?.timer);
+    waiting.current = {
+      patch: merged,
+      timer: window.setTimeout(() => {
+        waiting.current = null;
+        commit.current(merged);
+      }, URL_DELAY),
+    };
+  };
+  // Once the URL has changed, by a control or by a link, it's the state again.
+  const searchKey = JSON.stringify(search);
+  useEffect(() => {
+    if (!waiting.current) setDraft({});
+  }, [searchKey]);
+  useEffect(() => () => window.clearTimeout(waiting.current?.timer), []);
+  const state: HrSearch = { ...search, ...draft };
+
+  const { d, poe, eye, sel } = state;
+  const filters = useMemo(() => filtersOf({ d, poe, eye }), [d, poe, eye]);
+  const selection = useMemo(() => selectionOf(sel), [sel]);
+  const mask = useMemo(() => (plotted ? visibility(plotted, filters) : null), [plotted, filters]);
+  const census = useMemo(
+    () => (plotted && mask ? countStars(plotted, mask, selection) : null),
+    [plotted, mask, selection],
+  );
+
+  const [pick, setPick] = useState<Pick | null>(null);
+  const [brushing, setBrushing] = useState(false);
+
+  // A searched star is picked once the stars are in, and again for each new search.
+  const { located } = result;
+  const found = useMemo(
+    () => (located && plotted ? findLocated(located, plotted) : null),
+    [located, plotted],
+  );
+  const [lastFound, setLastFound] = useState<typeof found>(null);
+  if (found !== lastFound) {
+    setLastFound(found);
+    if (found) setPick(found.pick);
+  }
+
+  const { record, call: recordCall } = useRecord(
+    plotted,
+    pick?.kind === "star" ? pick.index : null,
+  );
+  const picked: Picked | null = !pick
+    ? null
+    : pick.kind === "sun"
+      ? { kind: "sun" }
+      : plotted
+        ? {
+            kind: "star",
+            label: labelOfRow(plotted.all, plotted.rows[pick.index]),
+            converted: plotted.converted[pick.index] === 1,
+            record,
+          }
+        : null;
+
+  const calls: ApiCall[] = [
+    {
+      label: "Every star",
+      path: "/stars/all",
+      body: null,
+      binary: {
+        summary: plotted
+          ? `An Apache Arrow stream of ${plotted.all.count.toLocaleString("en-US")} stars, ${megabytes(plotted.all.bytes)}: every row of the nearby-stars table, with its catalog and record, position, color, absolute magnitude, parallax over error, planet count and designations. The diagram plots the ${plotted.count.toLocaleString("en-US")} with an absolute G and a color. pyarrow, polars and DuckDB read it directly.`
+          : "An Apache Arrow stream of every star in the nearby-stars table, still loading.",
+        file: "stars.arrow",
+      },
+    },
+    ...(located
+      ? [
+          {
+            label: "Searched star",
+            path: `/objects/${pathSegment(located.q)}/nearby?${new URLSearchParams(LOCATE_QUERY).toString().replaceAll("+", "%20")}`,
+            body: located.body,
+          },
+        ]
+      : []),
+    ...(recordCall ? [recordCall] : []),
+  ];
+
+  const notices: Notice[] = [];
+  if (stars.error) {
+    notices.push({ tone: "error", text: `The stars didn't load: ${stars.error}` });
+  } else if (!plotted) {
+    notices.push({
+      tone: "info",
+      text: `Loading every star in CNS5 and GCNS${stars.received > 0 ? ` (${megabytes(stars.received)} so far)` : ""}…`,
+    });
+  } else {
+    notices.push({
+      tone: "info",
+      text: `${plotted.unplotted.toLocaleString("en-US")} of the catalogs' ${plotted.all.count.toLocaleString("en-US")} rows have no G magnitude or no color, and aren't plotted. ${plotted.convertedCount} bright stars Gaia has no G for are placed by CNS5's values from Hipparcos.`,
+    });
+  }
+  if (found?.notice) notices.push(found.notice);
+
+  const count = (n: number) => n.toLocaleString("en-US");
+  const share = (n: number, of: number) => (of > 0 ? `${((100 * n) / of).toFixed(1)}%` : "—");
+  const header: PanelHeader = {
+    eyebrow: "Hertzsprung–Russell diagram",
+    title: `${eye ? "Naked-eye stars" : "Stars"} ${d ? `within ${d} pc` : "near the Sun"}`,
+    detail: census ? `${count(census.shown)} stars` : undefined,
+    facts: census
+      ? [
+          {
+            label: "Stars plotted",
+            value: count(census.shown),
+            source:
+              "Rows of the nearby-stars catalogs (CNS5 and GCNS) with an absolute G and a color, after the filters. Counted by this page.",
+          },
+          {
+            label: "Fainter than the Sun",
+            value: share(census.fainterThanSun, census.shown),
+            source:
+              "The share of the plotted stars whose absolute G is fainter than the Sun's, 4.67 (Casagrande & VandenBerg 2018). Counted by this page.",
+          },
+          {
+            label: "White dwarfs",
+            value: count(census.whiteDwarfs),
+            source:
+              "Plotted stars bluer than BP − RP 2 and below the line M_G = 10 + 2.6 (BP − RP). A rough count by this page from where the stars lie, not a classification.",
+          },
+          {
+            label: "Giants",
+            value: count(census.giants),
+            source:
+              "Plotted stars redder than BP − RP 0.9 and above the line M_G = 1.6 + 2.2 (BP − RP). A rough count by this page from where the stars lie, not a classification.",
+          },
+        ]
+      : undefined,
+    origin: result.origin,
+    calls,
+  };
+
+  const reach = plotted ? Math.min(d ?? Infinity, plotted.reach) : 100;
+  const doneStar = record?.status === "done" ? record.star : null;
+
+  return (
+    <AppPage>
+      <Viewport
+        pending={pending}
+        panel={
+          <ViewportPanel
+            to="/apps/hr"
+            q={search.q}
+            keep={{
+              d: search.d === undefined ? undefined : String(search.d),
+              poe: search.poe === undefined ? undefined : String(search.poe),
+              eye: search.eye,
+              regions: search.regions === false ? "false" : undefined,
+              radii: search.radii,
+              sel: search.sel,
+            }}
+            pending={pending}
+            placeholder="A nearby star to find"
+            searchLabel="Star to find on the diagram"
+            submitLabel="Find it"
+            header={header}
+            notices={notices}
+            exampleLinks={examples}
+          >
+            <Controls search={state} onChange={change} />
+          </ViewportPanel>
+        }
+        bottom={(fullscreen) =>
+          (picked || (selection && plotted && mask && census)) && (
+            // As wide as its cards, so the diagram takes the frame's height beside it (insets.ts).
+            <div className="flex max-h-full w-[min(24rem,100%)] flex-col gap-2 overflow-y-auto">
+              {selection && plotted && mask && census && (
+                <SelectionSummary
+                  plotted={plotted}
+                  mask={mask}
+                  selection={selection}
+                  census={census}
+                  reach={reach}
+                  onClose={() => change({ sel: undefined })}
+                />
+              )}
+              {picked && (
+                <PickSummary
+                  picked={picked}
+                  fullscreen={fullscreen}
+                  onClose={() => setPick(null)}
+                />
+              )}
+            </div>
+          )
+        }
+      >
+        <HrCanvas
+          plotted={plotted}
+          mask={mask}
+          shown={census?.shown ?? 0}
+          selection={selection}
+          pick={pick}
+          regions={state.regions !== false}
+          radii={Boolean(state.radii)}
+          brushing={brushing}
+          onPick={setPick}
+          onSelect={(box) => change({ sel: box ? selectionParam(box) : undefined })}
+          onBrushing={setBrushing}
+        />
+      </Viewport>
+
+      <PageBody>
+        {pick?.kind === "sun" && (
+          <Card id="star-details" className="scroll-mt-(--header-height) px-5 py-5">
+            <SunDetails onClose={() => setPick(null)} />
+          </Card>
+        )}
+        {pick?.kind === "star" && doneStar && plotted && (
+          <Card id="star-details" className="scroll-mt-(--header-height) px-5 py-5">
+            <StarDetails
+              star={doneStar}
+              converted={plotted.converted[pick.index] === 1}
+              catalogs={plotted.all.catalogs}
+              onClose={() => setPick(null)}
+            />
+          </Card>
+        )}
+
+        <section className="flex flex-col gap-3">
+          <PanelHeading>Reading the diagram</PanelHeading>
+          <div className="grid gap-4 md:grid-cols-2">
+            <Reading title="The two axes">
+              Across is color: Gaia's BP − RP, the star's brightness in blue light against red. Hot,
+              blue stars are on the left and cool, red ones on the right. Down is absolute G
+              magnitude, how bright the star would look from 10 parsecs away. Smaller numbers are
+              more luminous, and five magnitudes is a factor of 100. The API derives it from the
+              star's G magnitude and parallax, with no correction for dust.
+            </Reading>
+            <Reading title="The top and right scales">
+              The spectral class and temperature along the top are those of a main-sequence star of
+              each color (Pecaut &amp; Mamajek 2013). A giant or a white dwarf of the same color
+              differs somewhat. The right-hand scale is luminosity in the G band against the Sun's.
+              It isn't total luminosity: a red dwarf gives most of its light in the infrared,
+              outside the band.
+            </Reading>
+            <Reading title="The groups">
+              Most stars lie along the main sequence, where a star spends most of its life fusing
+              hydrogen: the more massive, the hotter and more luminous. Giants, above it, are stars
+              that have swollen late in life. White dwarfs, below it, are the Earth-sized cores such
+              stars leave behind. The lines of constant radius show why: at one color, a star 100
+              times smaller is 10 magnitudes fainter. They treat each star as a blackbody, so
+              they're good to a few tenths of a magnitude.
+            </Reading>
+            <Reading title="What isn't here">
+              The catalogs reach a little over 100 parsecs, and no supergiant, such as Betelgeuse or
+              Rigel, lies that near, so the top of the diagram is empty. Stars as luminous as those
+              are rare. Selecting only the naked-eye stars shows the opposite bias: the stars we see
+              at night are the luminous few, not the faint majority. Two stars too close to tell
+              apart are plotted as one, up to 0.75 magnitudes above the main sequence.
+            </Reading>
+          </div>
+        </section>
+
+        {plotted && plotted.all.catalogs.length > 0 && (
+          <section className="flex flex-col gap-3">
+            <PanelHeading>Catalogs</PanelHeading>
+            <div className="grid gap-4 md:grid-cols-2">
+              {plotted.all.catalogs.map((catalog) => (
+                <CatalogCard key={catalog.id} catalog={catalog} />
+              ))}
+            </div>
+          </section>
+        )}
+      </PageBody>
+    </AppPage>
+  );
+}
+
+function Reading({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <Card className="gap-2 px-5 py-5">
+      <h3 className="text-sm font-medium">{title}</h3>
+      <p className="text-sm leading-relaxed text-muted-foreground">{children}</p>
+    </Card>
+  );
+}

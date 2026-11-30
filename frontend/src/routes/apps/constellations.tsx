@@ -1,0 +1,97 @@
+import { createFileRoute, useRouterState, type ErrorComponentProps } from "@tanstack/react-router";
+import { AppUnreachable } from "#/components/apps/AppLayout";
+import { ConstellationsView, Picker } from "#/components/apps/constellations/ConstellationsView";
+import { FIGURES } from "#/components/apps/constellations/figures";
+import { PanelPage } from "#/components/apps/viewport/Viewport";
+import { ViewportPanel } from "#/components/apps/viewport/ViewportPanel";
+import { loadConstellation } from "#/components/apps/constellations/data";
+
+interface ConstellationsSearch {
+  /** The constellation shown, by its key (`ursa-major`). Without one, the first. */
+  c?: string;
+  /** The picked star, by its designation (`alf Ori`). */
+  star?: string;
+}
+
+/** The constellation a visit without a query opens on. */
+const DEFAULT = FIGURES[0].key;
+
+/** A figure's place in the carousel, the first for a key that names none. */
+function indexOf(key: string | undefined) {
+  return Math.max(
+    0,
+    FIGURES.findIndex((f) => f.key === key),
+  );
+}
+
+/** How long a constellation's stars are kept, so paging back and forth doesn't ask again. */
+const KEPT_MS = 10 * 60_000;
+
+export const Route = createFileRoute("/apps/constellations")({
+  validateSearch: (search: Record<string, unknown>): ConstellationsSearch => {
+    const c = typeof search.c === "string" && FIGURES.some((f) => f.key === search.c) && search.c;
+    const star = typeof search.star === "string" && search.star.trim().slice(0, 40);
+    return { ...(c && { c }), ...(star && { star }) };
+  },
+  // Only the constellation: picking a star doesn't ask for its stars again.
+  loaderDeps: ({ search }) => ({ c: search.c ?? DEFAULT }),
+  loader: ({ deps }) => loadConstellation(deps.c),
+  staleTime: KEPT_MS,
+  preloadStaleTime: KEPT_MS,
+  head: ({ match }) => {
+    const figure = FIGURES[indexOf(match.search.c)];
+    const chosen = match.search.c !== undefined;
+    return {
+      meta: [
+        {
+          title: chosen
+            ? `${figure.name}, ${figure.meaning} | Constellations | Arcosmos`
+            : "Constellations | Arcosmos",
+        },
+        {
+          name: "description",
+          content: chosen
+            ? `${figure.name}, ${figure.meaning}: its ${figure.stars.length} stars at their positions on the sky, each named and a click away from what's known about it.`
+            : "Page through twenty of the best-known constellations. Every star is named, and a click shows what's known about it.",
+        },
+      ],
+    };
+  },
+  component: ConstellationsPage,
+  errorComponent: ConstellationsError,
+});
+
+function ConstellationsPage() {
+  const search = Route.useSearch();
+  const data = Route.useLoaderData();
+  // Loading, not navigating: picking a star changes the URL without asking for anything.
+  const pending = useRouterState({ select: (s) => s.isLoading });
+  return (
+    <ConstellationsView
+      index={indexOf(search.c)}
+      data={data}
+      pending={pending}
+      star={search.star}
+    />
+  );
+}
+
+function ConstellationsError({ error }: ErrorComponentProps) {
+  const search = Route.useSearch();
+  console.error(error);
+  return (
+    <PanelPage
+      pending={false}
+      panel={
+        <ViewportPanel
+          inline
+          search={<Picker index={indexOf(search.c)} />}
+          pending={false}
+          header={null}
+        />
+      }
+    >
+      <AppUnreachable app="constellation viewer" />
+    </PanelPage>
+  );
+}

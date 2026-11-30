@@ -683,7 +683,8 @@ the shared component allows null wherever it is used.
   - locally, from `frontend/.dev.vars`;
   - when deployed, set with `wrangler secret put ARCOSMOS_API_KEY`.
 - With each call, `api(app)` also sends the visitor's `cf-connecting-ip`, and the app label
-  (`lookup`, `system`, `resolve`, `neighborhood`, `gaia`, `sizes`, `api-keys`, `account`).
+  (`lookup`, `system`, `resolve`, `neighborhood`, `gaia`, `sizes`, `hr`, `constellations`, `api-keys`,
+  `account`).
 - Requests travel over the `API` service binding (`apiFetch` in `server/api.ts`), never a
   plain `fetch` to the API's URL. A Worker can't fetch another Worker on the same
   workers.dev subdomain or zone: it gets error 1042. `API_URL` is only the public address
@@ -738,7 +739,9 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
   (`header.facts`, up to four, each naming its source on hover), the app's own controls
   (`children`) and notices. Its footer holds the API calls and an examples menu, offered on
   every result. It hides to a pill. An app that takes more than one query passes its own form
-  as `search` instead of `to` and `q`, and its examples as `ExampleLink`s. An app that acts
+  as `search` instead of `to` and `q`, and its examples as `ExampleLink`s. An app with one
+  query whose examples set more than it, as the H–R diagram's set filters, adds them as
+  `exampleLinks`. An app that acts
   on a query in place, as the neighborhood flies its map there, passes `onSearch`. The box
   then navigates only before the page hydrates. Requests that aren't API calls can join the
   calls: a live count after the button's (`header.callsExtra`) and a tab of their own
@@ -1134,6 +1137,145 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
   - Radii the API derives are rounded to their uncertainty, published ones printed as
     published. The ratio is rounded to the two radii's combined uncertainty.
   - Below the frame, each star's card shows where its radius comes from (`RadiusBlock`).
+- **H–R diagram** (`/apps/hr?q=…&d=…&poe=…&eye=true&regions=false&radii=true&sel=…`,
+  `components/apps/hr/`) plots every star of the nearby-stars table by BP − RP and absolute
+  G. It is the first app built for teaching: OpenStax *Astronomy 2e* sections 18.4 (the
+  diagram), 18.1 (the census) and 19.2 (parallax).
+  - **Data.** It loads `GET /stars/all` once (`useStars.ts`), through its own relay at
+    `/apps/hr/stars.arrow` and the app label `hr`, and reads it with the neighborhood's
+    `readAllStars`. `placeStars` (`plot.ts`) keeps the 324,464 rows with an absolute G and
+    a color as typed arrays. The 7,540 others aren't plotted, and a notice says so.
+    - The 137 bright stars with CNS5's Hipparcos values are placed at the BP − RP of a
+      main-sequence star at the temperature their G − RP gives (`bpRpForTemperature` in
+      `scales.ts`), flagged `converted`, and their cards say so.
+    - The Sun is always marked, by Casagrande & VandenBerg (2018): absolute G 4.67,
+      BP − RP 0.82 (`SUN` in `scales.ts`).
+  - **The whole state is in the URL** (`search.ts`), so a worksheet can link to an exact
+    diagram. Only `q` reaches the server. A control answers at once and the URL follows
+    250 ms after the last change (`change` in `HrView.tsx`).
+    - `d` is the farthest distance in parsecs, `poe` the least parallax over error, `eye`
+      only stars brighter than apparent G 6.
+    - `regions=false` hides the regions' names, `radii` draws the radius lines, and `sel` is
+      the selected box as `x0,x1,y0,y1`.
+  - **A searched star is picked, not navigated to.** The loader asks
+    `GET /objects/{q}/nearby` for the smallest sphere (`viewDiagram` in `server/hr.ts`), and
+    its center's catalog and record name the row. A planet stands for its host. A star
+    beyond the table, or one with no G or color, is a notice.
+  - **A picked star's values** come from `GET /sky/nearby` for a 0.001 pc sphere at its
+    place (`useRecord`), as the neighborhood's bulk stars do, and are printed as published.
+    A hovered star shows only its name, since the stream's values are float32.
+  - **The stars are drawn on the CPU** (`splat.ts`), into an ImageData: each adds its color
+    to the pixels around it, and the sums are mapped by 1 − e^−m, keeping the color and
+    whitening by the logarithm of the density. A frame takes about 10 ms per million
+    pixels, so it draws at half resolution while the view moves and in full 140 ms after.
+    The axes, guides, rings and names are a 2D canvas over it (`draw.ts`).
+    - A star under 1.3 drawn pixels in radius is a soft Gaussian point, which reads well in a
+      crowd. Closed in, it's a disc placed to a fraction of a pixel, its edge sharpening to
+      one pixel by twice that size (`pointOf`). A Gaussian that large looked blurred.
+    - If a later version plots millions (a cluster from the Gaia tiles), move the stars to
+      WebGL as the neighborhood's are.
+  - **The top and right axes are readings, not data** (`scales.ts`): the spectral class and
+    temperature of a main-sequence star of each color (the neighborhood's color table,
+    inverted), and luminosity in the G band with the Sun as 1.
+  - **Lines of constant radius** treat a star as a blackbody at 622 nm at that temperature,
+    scaled from the Sun. They're good to a few tenths of a magnitude, and the page says so.
+  - **The panel's counts** (`census` in `plot.ts`) are the page's own: stars plotted, the
+    share fainter than the Sun, and rough counts of white dwarfs (bluer than BP − RP 2 and
+    below M_G = 10 + 2.6 (BP − RP)) and giants (redder than 0.9 and above
+    M_G = 1.6 + 2.2 (BP − RP)). Each says how it was counted.
+  - **Selecting a box** (Shift + drag, B, or the button) dims the rest and shows where the
+    selected stars are in space (`SkyInset.tsx`): a sphere around the Sun that turns.
+  - **Controls:** drag pans, Ctrl + scroll (scroll in full screen), pinch, double click and
+    + and − zoom, 0 resets, a click picks, Escape clears the selecting, then the selection,
+    then the pick.
+  - **Not built yet:** supergiants (none lies within the table, so the top of the diagram
+    is empty and searching Betelgeuse gives a notice), cluster diagrams from the Gaia tiles,
+    worksheets with guiding questions, and an instructor key.
+
+- **Constellations** (`/apps/constellations?c=…&star=…`, `components/apps/constellations/`)
+  is a carousel of twenty well-known constellations: the one shown in the middle of the
+  frame, its two neighbors at the sides, smaller and out of focus, each with its name
+  under it, over the sky of the one shown. Each star of the one
+  shown is named and is a button; picking one shows what the API knows about it.
+  It is for fun more than for research.
+  - **The figures are written by hand**, in `frontend/scripts/build-constellations.mjs`:
+    which stars each is drawn from and which are joined. A figure is a convention (the IAU
+    defines only boundaries), so no catalog holds one. Stars are named as SIMBAD writes
+    Bayer and Flamsteed designations (`alf Ori`, `mu. UMa`, `del02 Lyr`, `23 UMa`).
+    - `mu UMa` without the dot is the variable star MU UMa, so keep SIMBAD's spelling.
+    - A system SIMBAD gives no magnitude for is named by its bright component
+      (`zet01 UMa`, `gam01 Leo`, `alf01 Cru`).
+  - **`node frontend/scripts/build-constellations.mjs` writes `figures.ts`.** It asks
+    SIMBAD's TAP service (CDS, then the mirrors) for each star's V and B, and fails if a star
+    isn't found. The API holds no visual magnitude for most bright stars: SIMBAD's fluxes
+    aren't harvested and Gaia has no G for them. So V (Gaia's G for two stars without one)
+    and B − V come with the figure, and only size and tint the stars. The page says so.
+    Hosting a bright-star catalog would let the API give them.
+  - **Everything else is the API's.** The loader sends one `POST /objects/resolve` with
+    the figure's designations (`viewConstellation` in `server/constellations.ts`), and draws
+    from the positions it returns. A picked star's record is `GET /objects/{id}`
+    (`constellationStar`), asked for once per visit, and joins the API calls.
+  - **The carousel** (`Carousel.tsx`) is drawn across the whole frame, not in a `Stage`.
+    - `carouselLayout` (`chart.ts`) puts the focused figure's box in the frame's middle,
+      as wide as the panel's column allows, with the same margin kept on the right. The
+      panel is `narrow` (22rem, facts two to a row; a `ViewportPanel` prop) to leave it room.
+      Where that leaves under 340 px (a tablet), the box takes the free area instead. On a
+      phone the neighbors are slivers at the edges.
+    - Every figure is laid out in the focus box, then moved to its place with a CSS
+      transform, blur and opacity, which transition over 700 ms. So paging slides the old
+      figure down the carousel, shrinking, as the new one comes into focus. Figures two
+      places away are kept too, unseen, so one slides in from beyond the edge.
+    - The figures are rendered in `FIGURES`' order and keyed by constellation, so each
+      keeps its element as it moves. The carousel is its own stacking context (`isolate`),
+      or a neighbor's name would show over the panels.
+    - A neighbor is a link to itself (its whole place, with an arrow at the frame's edge
+      and its name below). The panel's picker (its search row: back, a menu of all twenty,
+      forward), the left and right keys, and a swipe page too.
+    - **Each figure's name sits under it** and moves with it, in a layer of its own that
+      isn't blurred: 28 px with what the name means for the one shown, scaled back up to
+      15 px at the sides (left out on a phone). `fit` keeps a deeper margin under the
+      figure for it (`MARGIN.bottom`), so the figure sits above the box's middle.
+  - **The sky behind** (`sky.ts`, `SkyBackdrop.tsx`) is a canvas across the frame.
+    - **The glow is the real Milky Way.** It reads the neighborhood's Gaia EDR3 map
+      (`public/sky/gaia-edr3/`, luma only), reprojected to the chart of the one shown:
+      each 4 px cell of the frame goes back through the chart's fit and projection
+      (`unproject`) to ICRS, to galactic coordinates, to a map pixel. So Cygnus lies along
+      the band with the Great Rift down its body. The Carousel computes the same center
+      and fit as the chart does (`SkyView`), or the two would drift apart.
+    - Only the tiles a view touches are fetched (one to four of eight, about 400 KB each),
+      shrunk to 512 px a side and kept as one channel, 2 MB for the whole sky.
+    - `glowOf` drops the dark sky away from the band to nothing and caps the glow at
+      0.26, so it never competes with the figure. Tune the backdrop's strength there.
+    - **The points of light are decoration, not stars.** The map has no single stars (they
+      were median-filtered out) and the API has no bright-star catalog to draw the faint
+      ones from. They're scattered by a generator seeded with the constellation, denser
+      where the glow is, far smaller and fainter than a figure's stars, and the panel's
+      hint says what they are. Replace them with real stars once a catalog is hosted.
+    - Two canvases crossfade over 1.1 s as the constellation changes. The frame credits
+      the map (ESA/Gaia/DPAC, CC BY-SA 3.0 IGO), as does the hint.
+  - **Each constellation's stars are asked for once per page load** (`data.ts`). The
+    route's loader and the carousel's neighbors both go through `loadConstellation`, which
+    keeps each answer in the browser (never on the server), so paging to a neighbor already
+    drawn asks for nothing.
+    - `c` is the loader's only dependency, so picking a star (`star`, set with `replace`)
+      asks for nothing either.
+    - `pending` is the router's `isLoading`, not its status, so a pick doesn't dim the chart.
+  - **The chart** (`chart.ts`, `ConstellationChart.tsx`) is an SVG: a stereographic
+    projection about the middle of the figure's stars, north up and east left, fitted to
+    its box and capped at 64 px per degree, with a scale bar.
+    - Names are a star's canonical name when it's a proper name, else its designation with
+      the Greek letter (`names.ts`). `placeLabels` puts each beside its star, brightest
+      first, clear of other names, stars, lines and the edges.
+    - A neighbor is the same chart unfocused: no names, scale bar or buttons, and its
+      stars and lines drawn larger, since it is shown at about a third of the size.
+    - When first drawn, a figure's lines draw themselves and its stars come up, brightest
+      first (CSS in the carousel, off for reduced motion).
+  - **The picked star** shows over the frame's bottom (`StarCard.tsx`): name, type and
+    position at once from the resolve call, then the lookup's `keyFacts` as its record
+    arrives, with links to the lookup and, when it has a radius, the size comparison.
+  - Below the frame, the figure's stars as a table, the chart's readable alternative.
+  - **Not built yet:** turning a figure in 3D by its stars' parallaxes, real faint stars
+    behind it, and other sky cultures' figures.
 
 `frontend/AGENTS.md` has Vite+ toolchain instructions. Read it before working in `frontend/`.
 

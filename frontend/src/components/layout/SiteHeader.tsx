@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, type LinkProps } from "@tanstack/react-router";
 import {
   ArrowRightIcon,
+  ChartScatterIcon,
   CombineIcon,
   CrosshairIcon,
   DatabaseIcon,
@@ -14,6 +15,7 @@ import {
   SearchIcon,
   SparklesIcon,
   SunIcon,
+  WaypointsIcon,
   type LucideIcon,
 } from "lucide-react";
 import { Wordmark } from "#/components/brand/Wordmark";
@@ -116,6 +118,18 @@ const APPS: NavEntry[] = [
     description: "The stars Gaia measured, mapped in 3D.",
     icon: SparklesIcon,
     badge: "Preview",
+  },
+  {
+    title: "H–R diagram",
+    to: "/apps/hr",
+    description: "Every nearby star by color and luminosity, to filter, select and explore.",
+    icon: ChartScatterIcon,
+  },
+  {
+    title: "Constellations",
+    to: "/apps/constellations",
+    description: "Twenty constellations to page through, every star a click away.",
+    icon: WaypointsIcon,
   },
   {
     title: "System viewer",

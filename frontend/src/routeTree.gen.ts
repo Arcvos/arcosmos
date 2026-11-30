@@ -14,7 +14,9 @@ import { Route as AccountRouteImport } from './routes/account'
 import { Route as ApiKeysRouteImport } from './routes/api-keys'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as AppsConstellationsRouteImport } from './routes/apps/constellations'
 import { Route as AppsGaiaRouteImport } from './routes/apps/gaia'
+import { Route as AppsHrRouteImport } from './routes/apps/hr'
 import { Route as AppsLookupRouteImport } from './routes/apps/lookup'
 import { Route as AppsNeighborhoodRouteImport } from './routes/apps/neighborhood'
 import { Route as AppsResolveRouteImport } from './routes/apps/resolve'
@@ -27,6 +29,7 @@ import { Route as SourcesNasaExoplanetArchiveRouteImport } from './routes/source
 import { Route as SourcesSimbadRouteImport } from './routes/sources/simbad'
 import { Route as SourcesVizierRouteImport } from './routes/sources/vizier'
 import { Route as AppsGaiaStarsDotarrowRouteImport } from './routes/apps/gaia/stars[.]arrow'
+import { Route as AppsHrStarsDotarrowRouteImport } from './routes/apps/hr/stars[.]arrow'
 import { Route as AppsNeighborhoodStarsDotarrowRouteImport } from './routes/apps/neighborhood/stars[.]arrow'
 import { Route as DocsApiOpenapiDotjsonRouteImport } from './routes/docs/api/openapi[.]json'
 
@@ -55,9 +58,19 @@ const SignInRoute = SignInRouteImport.update({
   path: '/sign-in',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppsConstellationsRoute = AppsConstellationsRouteImport.update({
+  id: '/apps/constellations',
+  path: '/apps/constellations',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppsGaiaRoute = AppsGaiaRouteImport.update({
   id: '/apps/gaia',
   path: '/apps/gaia',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppsHrRoute = AppsHrRouteImport.update({
+  id: '/apps/hr',
+  path: '/apps/hr',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppsLookupRoute = AppsLookupRouteImport.update({
@@ -121,6 +134,11 @@ const AppsGaiaStarsDotarrowRoute = AppsGaiaStarsDotarrowRouteImport.update({
   path: '/stars.arrow',
   getParentRoute: () => AppsGaiaRoute,
 } as any)
+const AppsHrStarsDotarrowRoute = AppsHrStarsDotarrowRouteImport.update({
+  id: '/stars.arrow',
+  path: '/stars.arrow',
+  getParentRoute: () => AppsHrRoute,
+} as any)
 const AppsNeighborhoodStarsDotarrowRoute =
   AppsNeighborhoodStarsDotarrowRouteImport.update({
     id: '/stars.arrow',
@@ -139,7 +157,9 @@ export interface FileRoutesByFullPath {
   '/api-keys': typeof ApiKeysRoute
   '/pricing': typeof PricingRoute
   '/sign-in': typeof SignInRoute
+  '/apps/constellations': typeof AppsConstellationsRoute
   '/apps/gaia': typeof AppsGaiaRouteWithChildren
+  '/apps/hr': typeof AppsHrRouteWithChildren
   '/apps/lookup': typeof AppsLookupRoute
   '/apps/neighborhood': typeof AppsNeighborhoodRouteWithChildren
   '/apps/resolve': typeof AppsResolveRoute
@@ -152,6 +172,7 @@ export interface FileRoutesByFullPath {
   '/sources/simbad': typeof SourcesSimbadRoute
   '/sources/vizier': typeof SourcesVizierRoute
   '/apps/gaia/stars.arrow': typeof AppsGaiaStarsDotarrowRoute
+  '/apps/hr/stars.arrow': typeof AppsHrStarsDotarrowRoute
   '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
   '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
 }
@@ -161,7 +182,9 @@ export interface FileRoutesByTo {
   '/api-keys': typeof ApiKeysRoute
   '/pricing': typeof PricingRoute
   '/sign-in': typeof SignInRoute
+  '/apps/constellations': typeof AppsConstellationsRoute
   '/apps/gaia': typeof AppsGaiaRouteWithChildren
+  '/apps/hr': typeof AppsHrRouteWithChildren
   '/apps/lookup': typeof AppsLookupRoute
   '/apps/neighborhood': typeof AppsNeighborhoodRouteWithChildren
   '/apps/resolve': typeof AppsResolveRoute
@@ -174,6 +197,7 @@ export interface FileRoutesByTo {
   '/sources/simbad': typeof SourcesSimbadRoute
   '/sources/vizier': typeof SourcesVizierRoute
   '/apps/gaia/stars.arrow': typeof AppsGaiaStarsDotarrowRoute
+  '/apps/hr/stars.arrow': typeof AppsHrStarsDotarrowRoute
   '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
   '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
 }
@@ -184,7 +208,9 @@ export interface FileRoutesById {
   '/api-keys': typeof ApiKeysRoute
   '/pricing': typeof PricingRoute
   '/sign-in': typeof SignInRoute
+  '/apps/constellations': typeof AppsConstellationsRoute
   '/apps/gaia': typeof AppsGaiaRouteWithChildren
+  '/apps/hr': typeof AppsHrRouteWithChildren
   '/apps/lookup': typeof AppsLookupRoute
   '/apps/neighborhood': typeof AppsNeighborhoodRouteWithChildren
   '/apps/resolve': typeof AppsResolveRoute
@@ -197,6 +223,7 @@ export interface FileRoutesById {
   '/sources/simbad': typeof SourcesSimbadRoute
   '/sources/vizier': typeof SourcesVizierRoute
   '/apps/gaia/stars.arrow': typeof AppsGaiaStarsDotarrowRoute
+  '/apps/hr/stars.arrow': typeof AppsHrStarsDotarrowRoute
   '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
   '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
 }
@@ -208,7 +235,9 @@ export interface FileRouteTypes {
     | '/api-keys'
     | '/pricing'
     | '/sign-in'
+    | '/apps/constellations'
     | '/apps/gaia'
+    | '/apps/hr'
     | '/apps/lookup'
     | '/apps/neighborhood'
     | '/apps/resolve'
@@ -221,6 +250,7 @@ export interface FileRouteTypes {
     | '/sources/simbad'
     | '/sources/vizier'
     | '/apps/gaia/stars.arrow'
+    | '/apps/hr/stars.arrow'
     | '/apps/neighborhood/stars.arrow'
     | '/docs/api/openapi.json'
   fileRoutesByTo: FileRoutesByTo
@@ -230,7 +260,9 @@ export interface FileRouteTypes {
     | '/api-keys'
     | '/pricing'
     | '/sign-in'
+    | '/apps/constellations'
     | '/apps/gaia'
+    | '/apps/hr'
     | '/apps/lookup'
     | '/apps/neighborhood'
     | '/apps/resolve'
@@ -243,6 +275,7 @@ export interface FileRouteTypes {
     | '/sources/simbad'
     | '/sources/vizier'
     | '/apps/gaia/stars.arrow'
+    | '/apps/hr/stars.arrow'
     | '/apps/neighborhood/stars.arrow'
     | '/docs/api/openapi.json'
   id:
@@ -252,7 +285,9 @@ export interface FileRouteTypes {
     | '/api-keys'
     | '/pricing'
     | '/sign-in'
+    | '/apps/constellations'
     | '/apps/gaia'
+    | '/apps/hr'
     | '/apps/lookup'
     | '/apps/neighborhood'
     | '/apps/resolve'
@@ -265,6 +300,7 @@ export interface FileRouteTypes {
     | '/sources/simbad'
     | '/sources/vizier'
     | '/apps/gaia/stars.arrow'
+    | '/apps/hr/stars.arrow'
     | '/apps/neighborhood/stars.arrow'
     | '/docs/api/openapi.json'
   fileRoutesById: FileRoutesById
@@ -275,7 +311,9 @@ export interface RootRouteChildren {
   ApiKeysRoute: typeof ApiKeysRoute
   PricingRoute: typeof PricingRoute
   SignInRoute: typeof SignInRoute
+  AppsConstellationsRoute: typeof AppsConstellationsRoute
   AppsGaiaRoute: typeof AppsGaiaRouteWithChildren
+  AppsHrRoute: typeof AppsHrRouteWithChildren
   AppsLookupRoute: typeof AppsLookupRoute
   AppsNeighborhoodRoute: typeof AppsNeighborhoodRouteWithChildren
   AppsResolveRoute: typeof AppsResolveRoute
@@ -326,11 +364,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignInRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/apps/constellations': {
+      id: '/apps/constellations'
+      path: '/apps/constellations'
+      fullPath: '/apps/constellations'
+      preLoaderRoute: typeof AppsConstellationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/apps/gaia': {
       id: '/apps/gaia'
       path: '/apps/gaia'
       fullPath: '/apps/gaia'
       preLoaderRoute: typeof AppsGaiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/apps/hr': {
+      id: '/apps/hr'
+      path: '/apps/hr'
+      fullPath: '/apps/hr'
+      preLoaderRoute: typeof AppsHrRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/apps/lookup': {
@@ -417,6 +469,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppsGaiaStarsDotarrowRouteImport
       parentRoute: typeof AppsGaiaRoute
     }
+    '/apps/hr/stars.arrow': {
+      id: '/apps/hr/stars.arrow'
+      path: '/stars.arrow'
+      fullPath: '/apps/hr/stars.arrow'
+      preLoaderRoute: typeof AppsHrStarsDotarrowRouteImport
+      parentRoute: typeof AppsHrRoute
+    }
     '/apps/neighborhood/stars.arrow': {
       id: '/apps/neighborhood/stars.arrow'
       path: '/stars.arrow'
@@ -446,6 +505,17 @@ const AppsGaiaRouteWithChildren = AppsGaiaRoute._addFileChildren(
   AppsGaiaRouteChildren,
 )
 
+interface AppsHrRouteChildren {
+  AppsHrStarsDotarrowRoute: typeof AppsHrStarsDotarrowRoute
+}
+
+const AppsHrRouteChildren: AppsHrRouteChildren = {
+  AppsHrStarsDotarrowRoute: AppsHrStarsDotarrowRoute,
+}
+
+const AppsHrRouteWithChildren =
+  AppsHrRoute._addFileChildren(AppsHrRouteChildren)
+
 interface AppsNeighborhoodRouteChildren {
   AppsNeighborhoodStarsDotarrowRoute: typeof AppsNeighborhoodStarsDotarrowRoute
 }
@@ -474,7 +544,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiKeysRoute: ApiKeysRoute,
   PricingRoute: PricingRoute,
   SignInRoute: SignInRoute,
+  AppsConstellationsRoute: AppsConstellationsRoute,
   AppsGaiaRoute: AppsGaiaRouteWithChildren,
+  AppsHrRoute: AppsHrRouteWithChildren,
   AppsLookupRoute: AppsLookupRoute,
   AppsNeighborhoodRoute: AppsNeighborhoodRouteWithChildren,
   AppsResolveRoute: AppsResolveRoute,

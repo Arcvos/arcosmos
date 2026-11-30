@@ -31,6 +31,8 @@ export type AppLabel =
   | "neighborhood"
   | "gaia"
   | "sizes"
+  | "hr"
+  | "constellations"
   | "api-keys"
   | "account";
 

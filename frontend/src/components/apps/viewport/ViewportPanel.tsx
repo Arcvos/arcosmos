@@ -87,6 +87,11 @@ interface QuerySearch {
   /** Queries to offer in the examples menu. */
   examples?: Example[];
   /**
+   * Searches to offer after them that set more than the query: the H-R diagram's are
+   * filters and selections as well as stars.
+   */
+  exampleLinks?: ExampleLink[];
+  /**
    * Takes a query in place of navigating to it, once the page has hydrated: the neighborhood
    * flies its map there. Before then the box navigates, as without it.
    */
@@ -99,6 +104,7 @@ interface OwnSearch {
   search: React.ReactElement;
   /** Searches to offer in the examples menu. */
   examples?: ExampleLink[];
+  exampleLinks?: undefined;
   to?: undefined;
   q?: undefined;
   keep?: undefined;
@@ -120,10 +126,15 @@ export function ViewportPanel(
     header: PanelHeader | null;
     notices?: Notice[];
     inline?: boolean;
+    /**
+     * A narrower panel, its facts two to a row, for a visual that needs the frame's middle:
+     * the constellations' carousel.
+     */
+    narrow?: boolean;
     children?: React.ReactNode;
   },
 ) {
-  const { pending, header, notices = [], inline = false, children, q } = props;
+  const { pending, header, notices = [], inline = false, narrow = false, children, q } = props;
   const [open, setOpen] = useState(true);
   const kept = Object.fromEntries(
     Object.entries(props.keep ?? {}).filter(([, v]) => v !== undefined),
@@ -131,12 +142,15 @@ export function ViewportPanel(
   const examples: ExampleLink[] | undefined =
     props.search !== undefined
       ? props.examples
-      : props.examples?.map((e) => ({
-          label: e.query,
-          shows: e.shows,
-          to: props.to,
-          search: { ...kept, q: e.query },
-        }));
+      : [
+          ...(props.examples ?? []).map((e) => ({
+            label: e.query,
+            shows: e.shows,
+            to: props.to,
+            search: { ...kept, q: e.query },
+          })),
+          ...(props.exampleLinks ?? []),
+        ];
 
   if (!open && !inline) {
     return (
@@ -166,7 +180,11 @@ export function ViewportPanel(
       className={cn(
         SURFACE,
         "pointer-events-auto flex flex-col",
-        inline ? "w-full" : "w-full sm:w-[min(32rem,100%)]",
+        inline
+          ? "w-full"
+          : narrow
+            ? "w-full sm:w-[min(22rem,100%)]"
+            : "w-full sm:w-[min(32rem,100%)]",
       )}
     >
       <div className="flex flex-col gap-3 p-3 sm:p-3.5">
@@ -223,7 +241,11 @@ export function ViewportPanel(
 
         {header?.facts && header.facts.length > 0 && (
           // Inline, across a page, the facts keep the width they have over the frame.
-          <Facts facts={header.facts} className={inline ? "sm:max-w-xl" : undefined} />
+          <Facts
+            facts={header.facts}
+            columns={narrow && !inline ? 2 : 4}
+            className={inline ? "sm:max-w-xl" : undefined}
+          />
         )}
 
         {children}
