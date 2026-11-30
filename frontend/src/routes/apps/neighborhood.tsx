@@ -126,7 +126,7 @@ function Panel({
       q={q}
       keep={{ radius: search.radius, planets: search.planets }}
       pending={pending}
-      placeholder="A nearby star or planet"
+      placeholder="Star name or Gaia/HIP ID"
       searchLabel="Star or planet to center the map on"
       submitLabel="Map it"
       header={null}

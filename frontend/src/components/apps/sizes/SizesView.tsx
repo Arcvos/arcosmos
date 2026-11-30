@@ -387,7 +387,7 @@ function SizesSearch({ a, b, pending }: { a: string; b: string; pending: boolean
           name="a"
           value={first}
           onChange={(event) => setFirst(event.target.value)}
-          placeholder="A star"
+          placeholder="Star name or Gaia/HIP ID"
           aria-label="First star, drawn on the left"
           autoComplete="off"
           spellCheck={false}
@@ -412,7 +412,7 @@ function SizesSearch({ a, b, pending }: { a: string; b: string; pending: boolean
           name="b"
           value={second}
           onChange={(event) => setSecond(event.target.value)}
-          placeholder="Another star"
+          placeholder="Star name or Gaia/HIP ID"
           aria-label="Second star, drawn on the right"
           autoComplete="off"
           spellCheck={false}

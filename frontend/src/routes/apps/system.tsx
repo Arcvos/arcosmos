@@ -118,7 +118,7 @@ function Panel({ q, pending }: { q: string | undefined; pending: boolean }) {
       to="/apps/system"
       q={q}
       pending={pending}
-      placeholder="A star or planet, such as TRAPPIST-1"
+      placeholder="Star, planet or Gaia/HIP ID"
       searchLabel="Star or planet whose system to show"
       submitLabel="View system"
       header={null}

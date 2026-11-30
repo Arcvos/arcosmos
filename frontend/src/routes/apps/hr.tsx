@@ -7,6 +7,7 @@ import {
 import { AppUnreachable } from "#/components/apps/AppLayout";
 import { HrView } from "#/components/apps/hr/HrView";
 import { parseSearch, type HrSearch } from "#/components/apps/hr/search";
+import { identifierOf } from "#/lib/identifiers";
 import { PanelPage } from "#/components/apps/viewport/Viewport";
 import { ViewportPanel, type ExampleLink } from "#/components/apps/viewport/ViewportPanel";
 import { viewDiagram } from "#/server/hr";
@@ -74,7 +75,8 @@ export const Route = createFileRoute("/apps/hr")({
   // Only a searched star is loaded on the server. Filters, guides and the selection are
   // applied in the browser, to stars it has already.
   loaderDeps: ({ search }) => ({ q: search.q }),
-  loader: ({ deps }) => viewDiagram({ data: { q: deps.q } }),
+  // A bare number is sent as the HIP or Gaia DR3 designation it stands for.
+  loader: ({ deps }) => viewDiagram({ data: { q: deps.q && identifierOf(deps.q) } }),
   head: ({ loaderData }) => {
     const body = loaderData?.located?.body;
     // A star beyond the nearby-stars table is named by the object the search resolved to.
@@ -136,7 +138,7 @@ function HrError({ error }: ErrorComponentProps) {
           to="/apps/hr"
           q={search.q}
           pending={false}
-          placeholder="A nearby star to find"
+          placeholder="Star name or Gaia/HIP ID"
           searchLabel="Star to find on the diagram"
           submitLabel="Find it"
           header={null}

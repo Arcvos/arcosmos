@@ -15,6 +15,7 @@ import { getRequestHeader } from "@tanstack/react-start/server";
 import { env } from "cloudflare:workers";
 import { hc } from "hono/client";
 import type { AppType } from "api/rpc";
+import { identifierOf } from "#/lib/identifiers";
 
 // API_URL is where readers reach the API: the apps' curl examples and the reference's
 // servers name it. Requests from this site go over the API service binding instead
@@ -45,9 +46,12 @@ export function apiOrigin() {
 export const apiFetch: typeof fetch = (input, init) =>
   env.API ? env.API.fetch(input, init) : fetch(input, init);
 
-/** An identifier as a path parameter. hc doesn't encode them, and names can hold '/', '#' or '?'. */
+/**
+ * An identifier as a path parameter. hc doesn't encode them, and names can hold '/', '#' or
+ * '?'. A bare number goes as the HIP or Gaia DR3 designation it stands for (identifierOf).
+ */
 export function identifierParam(identifier: string) {
-  return { identifier: encodeURIComponent(identifier) };
+  return { identifier: encodeURIComponent(identifierOf(identifier)) };
 }
 
 /** The site's own API key. */

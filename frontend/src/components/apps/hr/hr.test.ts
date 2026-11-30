@@ -40,8 +40,9 @@ import {
   SPECTRAL_BANDS,
   SUN,
 } from "./scales";
-import { filtersOf, parseSearch, selectionOf, selectionParam } from "./search";
+import { gaiaIdOf, filtersOf, parseSearch, selectionOf, selectionParam } from "./search";
 import { accumulate, kernelOf, pointOf, toneMap } from "./splat";
+import { identifierOf } from "#/lib/identifiers";
 import {
   brightOfObject,
   placeBrightest,
@@ -490,5 +491,28 @@ describe("the brightest stars", () => {
     expect(placeName(300, 200, 60, RECT, [{ x0: 200, x1: 400, y0: 150, y1: 250 }])).toBeNull();
     // At the right edge there's no room to the right.
     expect(placeName(RECT.left + RECT.width - 20, 200, 60, RECT, [])?.align).toBe("right");
+  });
+});
+
+describe("a search by catalog number", () => {
+  it("reads a short number as a HIP number and a long one as a Gaia DR3 source id", () => {
+    expect(identifierOf("70890")).toBe("HIP 70890");
+    expect(identifierOf(" 0070890 ")).toBe("HIP 70890");
+    expect(identifierOf("5853498713190525696")).toBe("Gaia DR3 5853498713190525696");
+    // Seven to nine digits is neither.
+    expect(identifierOf("1234567")).toBe("1234567");
+  });
+
+  it("leaves a name or a designation as typed", () => {
+    expect(identifierOf("Proxima Centauri")).toBe("Proxima Centauri");
+    expect(identifierOf("HIP 70890")).toBe("HIP 70890");
+    expect(identifierOf("61 Cyg")).toBe("61 Cyg");
+  });
+
+  it("knows the Gaia source an identifier names", () => {
+    expect(gaiaIdOf("Gaia DR3 5853498713190525696")).toBe("5853498713190525696");
+    expect(gaiaIdOf("gaia edr3 5853498713190525696")).toBe("5853498713190525696");
+    expect(gaiaIdOf("Gaia DR2 5853498713190525696")).toBeNull();
+    expect(gaiaIdOf("HIP 70890")).toBeNull();
   });
 });

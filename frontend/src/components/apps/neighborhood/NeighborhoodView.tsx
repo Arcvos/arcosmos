@@ -685,7 +685,7 @@ export function NeighborhoodView({
             keep={{ radius: search.radius, planets: search.planets }}
             onSearch={(query) => void find(query)}
             pending={pending || finding}
-            placeholder="A nearby star or planet"
+            placeholder="Star name or Gaia/HIP ID"
             searchLabel="Star or planet to fly to"
             submitLabel="Fly to it"
             header={header}

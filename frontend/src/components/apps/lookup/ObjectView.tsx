@@ -115,7 +115,7 @@ export function ObjectView({
       to="/apps/lookup"
       q={q}
       pending={pending}
-      placeholder="A name, designation or Gaia source id"
+      placeholder="Name, designation or Gaia/HIP ID"
       searchLabel="Object name or identifier"
       submitLabel="Look up"
       header={header}

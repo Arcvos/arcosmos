@@ -17,7 +17,7 @@ import { brightOfObject, placeBrightest, shownBrightest, type Brightest } from "
 import { Controls } from "./Controls";
 import { HrCanvas, type Pick } from "./HrCanvas";
 import { census as countStars, indexOfRow, rowOfKey, visibility, type Plotted } from "./plot";
-import { filtersOf, selectionOf, selectionParam, type HrSearch } from "./search";
+import { filtersOf, gaiaIdOf, selectionOf, selectionParam, type HrSearch } from "./search";
 import {
   BrightDetails,
   PickSummary,
@@ -56,6 +56,22 @@ function findLocated(
             ? { kind: "star", index: known.plotted }
             : { kind: "bright", hip: known.hip },
       };
+    }
+    // Most Gaia sources have no object for the API to resolve, but a nearby one is a row of
+    // the table all the same: GCNS keys its rows by Gaia source id.
+    const gaiaId = gaiaIdOf(q);
+    const row = gaiaId ? rowOfKey(plotted.all, `gcns:${gaiaId}`) : -1;
+    if (row >= 0) {
+      const index = indexOfRow(plotted, row);
+      return index >= 0
+        ? { pick: { kind: "star", index } }
+        : {
+            pick: null,
+            notice: {
+              tone: "info",
+              text: `${q} has no G magnitude or no color in the nearby-stars catalogs, so the diagram can't place it.`,
+            },
+          };
     }
     return { pick: null, notice: { tone: "error", text: `“${q}”: ${body.error.message}` } };
   }
@@ -311,7 +327,7 @@ export function HrView({
               sel: search.sel,
             }}
             pending={pending}
-            placeholder="A nearby star to find"
+            placeholder="Star name or Gaia/HIP ID"
             searchLabel="Star to find on the diagram"
             submitLabel="Find it"
             header={header}

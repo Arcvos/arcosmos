@@ -784,7 +784,7 @@ export function GaiaView({
             q={q}
             onSearch={(query) => void find(query)}
             pending={pending || finding}
-            placeholder="A star or planet"
+            placeholder="Star name or Gaia/HIP ID"
             searchLabel="Star or planet to fly to"
             submitLabel="Fly to it"
             header={header}

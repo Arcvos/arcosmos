@@ -21,6 +21,11 @@ export interface HrSearch {
   sel?: string;
 }
 
+/** The Gaia source id an identifier names ("Gaia DR3 5853…", "Gaia EDR3 5853…"), or null. */
+export function gaiaIdOf(identifier: string) {
+  return /^gaia\s+e?dr3\s+(\d{10,19})$/i.exec(identifier.trim())?.[1] ?? null;
+}
+
 /** The distances the slider offers, parsecs, and null for every star. */
 export const DISTANCES: (number | null)[] = [5, 10, 15, 20, 25, 30, 40, 50, 75, 100, null];
 

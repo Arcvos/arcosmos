@@ -83,7 +83,7 @@ function Panel({ q, pending }: { q: string | undefined; pending: boolean }) {
       to="/apps/gaia"
       q={q}
       pending={pending}
-      placeholder="A star or planet"
+      placeholder="Star name or Gaia/HIP ID"
       searchLabel="Star or planet to fly to"
       submitLabel="Fly to it"
       header={null}

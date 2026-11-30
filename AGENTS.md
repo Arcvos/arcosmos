@@ -744,6 +744,18 @@ API client:
   rounded to its uncertainty, with the value as computed on hover (`roundToUncertainty` in
   `format.ts`). The API itself returns it in full.
 
+**A bare number in any app's search is a catalog number** (`identifierOf` in
+`frontend/src/lib/identifiers.ts`): up to six digits is a HIP number (`70890` is sent as
+`HIP 70890`), and 10 to 19 digits a Gaia DR3 source id. Only those two catalogs so far.
+
+- It is applied where every identifier leaves the site, `identifierParam` in
+  `server/api.ts`, and where one is shown in a curl command, `pathSegment` in
+  `ApiCallsSheet.tsx`, so the two agree. The search box keeps what was typed.
+- The batch resolver doesn't: its lines go in a POST body, as written.
+- **The router keeps a whole number of 16 digits or more as text**, for every route
+  (`parseSearchValue` in `router.tsx`). Read as JSON, the router's default, a Gaia id in
+  a link (`?q=5853498713190525696`) was rounded past 2^53 and named no source.
+
 Shared pieces (layout, search box, error states, formatting) sit at the top of
 `frontend/src/components/apps/`, and each app's own components in a folder named for it.
 
@@ -1185,6 +1197,10 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
     its center's catalog and record name the row. A planet stands for its host. For a star
     beyond the table it asks `GET /objects/{q}` which object that is, and picks it if it is
     one of the brightest stars (below). Otherwise, or with no G or color, it is a notice.
+  - **A Gaia id the API can't resolve is still found.** Most Gaia sources have no object,
+    but a nearby one is a row of the table, which GCNS keys by Gaia source id, so the
+    diagram picks it from there (`gaiaIdOf` in `search.ts`, `findLocated`). Only this app
+    does: the others need the API to know the object.
   - **The brightest stars** (`bright.ts`, on unless `bright=false`) fill in the supergiants.
     The loader asks `GET /stars/bright?hp_mag_max=3 mag` (165 stars) with every page load.
     - One the nearby-stars table holds (`nearby_star`, and plotted) keeps its own point and

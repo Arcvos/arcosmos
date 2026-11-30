@@ -3,6 +3,7 @@ import { ArrowRightIcon, BracesIcon } from "lucide-react";
 import { CopyButton } from "#/components/apps/CopyButton";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
+import { identifierOf } from "#/lib/identifiers";
 import {
   Sheet,
   SheetContent,
@@ -41,11 +42,12 @@ export interface ApiCall {
 }
 
 /**
- * A path segment for a URL shown in a shell command. encodeURIComponent leaves `'` alone,
- * which would end a single-quoted curl argument.
+ * An identifier as a path segment of a URL shown in a shell command, written as the site
+ * sent it: a bare number as the HIP or Gaia DR3 designation it stands for (identifierOf).
+ * encodeURIComponent leaves `'` alone, which would end a single-quoted curl argument.
  */
 export function pathSegment(text: string) {
-  return encodeURIComponent(text).replaceAll("'", "%27");
+  return encodeURIComponent(identifierOf(text)).replaceAll("'", "%27");
 }
 
 /** Text as one single-quoted shell argument: each `'` closes the quote, escapes and reopens. */
