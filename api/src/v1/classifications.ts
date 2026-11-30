@@ -14,7 +14,8 @@ import {
   type SimbadTypeRef,
 } from './classifications-schemas.ts'
 import { ApiError, bibcodeReference } from './envelope.ts'
-import { catalogInfo, resolveObject } from './objects.ts'
+import { gaiaSourceOfObjectId } from './gaia-objects.ts'
+import { catalogInfo, objectSummary, resolveObject } from './objects.ts'
 import { apiRoute, createRouter, resolutionCatalogs } from './router.ts'
 import {
   AmbiguousSchema, IdentifierSchema, InvalidRequestSchema, NotFoundSchema, json, commonErrors,
@@ -211,7 +212,7 @@ export async function loadClassifications(sql: Sql, id: string) {
     from object_catalog_records r
     where r.object_id = ${id} and r.catalog_id = 'simbad'`
 
-  const [[object], rows, mains] = await Promise.all([
+  const [[stored], rows, mains] = await Promise.all([
     sql<ObjectRow[]>`
       select id, canonical_name, object_type, object_type_catalog_id
       from astronomical_objects where id = ${id}`,
@@ -260,6 +261,10 @@ export async function loadClassifications(sql: Sql, id: string) {
       where r.object_id = ${id} and r.catalog_id = 'simbad'
       order by r.confidence desc, r.record_key`,
   ])
+  // A Gaia source with no stored object has no SIMBAD record, so no classifications either.
+  const object = stored ?? (gaiaSourceOfObjectId(id) !== null
+    ? { ...(await objectSummary(sql, id)), object_type_catalog_id: null }
+    : undefined)
   if (!object) throw new ApiError(404, 'not_found', `No object has id ${id}.`)
 
   const typeCatalog = object.object_type !== null ? object.object_type_catalog_id : null

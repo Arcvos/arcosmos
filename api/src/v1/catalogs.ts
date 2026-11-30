@@ -12,6 +12,8 @@
 import { z } from '@hono/zod-openapi'
 import type { Sql } from '../db.ts'
 import { ApiError } from './envelope.ts'
+import { GAIA_DR3, gaiaRecord } from './gaia-objects.ts'
+import { gaia } from './gaia-sources.ts'
 import { recordTable, type RecordTable } from './measurements.ts'
 import { catalogInfo } from './objects.ts'
 import {
@@ -94,7 +96,8 @@ const getCatalogRowRoute = apiRoute({
     + 'Archive: a planet name (`pl_name`), giving its row in the composite parameters table, or a host '
     + 'name (`hostname`), giving the row its stellar parameters are read from (its first planet in the '
     + "archive's order). JMDC: the star's name as the catalog writes it (`ID1`, such as `HD39801`), "
-    + 'giving every measurement of the star, one row each, in `rows`. Hipparcos: the HIP number.\n\n'
+    + 'giving every measurement of the star, one row each, in `rows`. Hipparcos: the HIP number. Gaia DR3: '
+    + 'the source id, for any of its 1.81 billion sources.\n\n'
     + '`nearby-stars` has no records of its own: its rows are CNS5 and GCNS records, which `source` names '
     + 'in nearby-search results.',
   request: {
@@ -320,6 +323,29 @@ export const catalogs = createRouter()
     const { id, key } = c.req.valid('param')
     const [[catalog], columns] = await Promise.all([catalogInfo(sql, [id]), activeColumns(sql, id)])
     if (!catalog) throw new ApiError(404, 'not_found', `No hosted catalog has id "${id}". GET /catalogs lists them.`)
+
+    // Gaia's rows are on R2, not in a table: the source is read from its tile.
+    if (id === GAIA_DR3) {
+      const sourceId = /^\d{1,19}$/.test(key) && BigInt(key) < 2n ** 63n ? BigInt(key) : null
+      const row = sourceId === null ? null : await gaia().dr3(sourceId)
+      if (!row) throw new ApiError(404, 'not_found', `${catalog.name} has no source with id "${key}".`)
+      const record = gaiaRecord(row)
+      const docs = columns.filter(publicColumn)
+      return c.json({
+        data: {
+          source: { catalog: catalog.id, release: catalog.release, record: key },
+          table: docs[0]?.table_name ?? 'gaia_source',
+          key_column: 'source_id',
+          columns: docs.map((col) => ({
+            name: col.column_name,
+            value: record[col.column_name] ?? null,
+            unit: col.unit,
+            description: col.description,
+          })),
+        },
+        metadata: { ...metadata(), catalogs: [catalog] },
+      }, 200)
+    }
 
     const specs = recordTables(id, key)
     if (specs.length === 0) {

@@ -5,8 +5,13 @@
 import { z } from '@hono/zod-openapi'
 import { apiRoute } from './router.ts'
 import type { Sql } from '../db.ts'
+import type { Row as GaiaRow } from '../gaia/catalog.ts'
 import { derivedValues } from './derived.ts'
 import { ApiError } from './envelope.ts'
+import {
+  GAIA_DR3, gaiaDesignation, gaiaDesignationId, gaiaMeasurements, gaiaPosition, gaiaSourceOfObjectId, gaiaSummary,
+} from './gaia-objects.ts'
+import { gaia } from './gaia-sources.ts'
 import { measurementsFrom, num, readRecord, recordLabel, recordTable, reference, text, type Row } from './measurements.ts'
 import {
   AmbiguousSchema, IdentifierSchema, InvalidRequestSchema, NotFoundSchema, ObjectResponseSchema, json, commonErrors,
@@ -27,7 +32,14 @@ export const getObjectRoute = apiRoute({
     + 'parallax, each with its method and inputs.\n\n'
     + 'Names are matched ignoring case, spacing and common spelling variants (`alpha Cen A` finds '
     + '`alf Cen A`). When a name fits several objects equally well the response is a 300 listing them; '
-    + 'request one by its id.',
+    + 'request one by its id.\n\n'
+    + '**Any Gaia DR3 source.** `Gaia DR3 <source id>` resolves for every one of Gaia DR3\'s 1.81 billion '
+    + 'sources. Most have never been named or matched to anything, and such a source is answered as an object '
+    + 'of its own: its designation, its position with Gaia\'s error ellipse, and Gaia\'s measurements, with no '
+    + 'type, no other identifiers and no relations. Its `id` is computed from the source id (a version-8 UUID '
+    + 'beginning `67616961-0003`), so it is the same on every request and works wherever an object id does. '
+    + 'Should the source later be matched to an object, that id leads to it. '
+    + '`GET /catalogs/gaia-dr3/records/{source_id}` gives all 32 columns held for a source.',
   request: {
     params: z.object({
       identifier: IdentifierSchema.openapi({
@@ -136,10 +148,52 @@ const ID_ROWS = (sql: Sql, ids: string[]) => sql<IdRow[]>`
   join astronomical_objects o on o.id = coalesce(a.merged_into, a.id)
   where a.id in ${sql(ids)}`
 
+const candidates = (sql: Sql, query: string) => sql<CandidateRow[]>`select * from resolve_identifier(${query})`
+
 /** Resolves an identifier (already validated by IdentifierSchema), without throwing. */
 export async function resolveOutcome(sql: Sql, query: string): Promise<Outcome> {
-  if (UUID.test(query)) return idOutcome(query, (await ID_ROWS(sql, [query]))[0])
-  return nameOutcome(query, await sql<CandidateRow[]>`select * from resolve_identifier(${query})`)
+  const outcome = UUID.test(query)
+    ? idOutcome(query, (await ID_ROWS(sql, [query]))[0])
+    : nameOutcome(query, await candidates(sql, query))
+  return outcome.status === 'not_found' ? (await gaiaOutcome(sql, query)) ?? outcome : outcome
+}
+
+/**
+ * What an identifier no stored object answers to comes to, if it names a Gaia DR3 source:
+ * the source's own designation, or the id computed for it (gaia-objects.ts). The source
+ * is read from the Gaia tiles, and stands as an object of its own. Null when the
+ * identifier is neither, or Gaia DR3 has no such source.
+ */
+async function gaiaOutcome(sql: Sql, query: string): Promise<Outcome | null> {
+  const fromId = UUID.test(query) ? gaiaSourceOfObjectId(query) : null
+  const sourceId = fromId ?? gaiaDesignationId(query)
+  if (sourceId === null) return null
+  if (fromId !== null) {
+    // An id computed before the source was matched to a stored object now leads to that
+    // object, as a merged object's id does.
+    const stored = nameOutcome(gaiaDesignation(sourceId), await candidates(sql, gaiaDesignation(sourceId)))
+    if (stored.status === 'resolved') {
+      return { ...stored, resolution: { query, method: 'object_id', merged_from: query } }
+    }
+  }
+  if (!(await gaia().dr3(sourceId))) return null
+  return {
+    status: 'resolved',
+    object: gaiaSummary(sourceId),
+    resolution: fromId !== null
+      ? { query, method: 'object_id' }
+      : {
+          query,
+          method: 'identifier',
+          matched_identifier: gaiaDesignation(sourceId),
+          namespace: 'gaia_dr3',
+          match: 'name',
+          confidence: 1,
+          matched_by: 'catalog_record',
+          source_catalog: GAIA_DR3,
+          other_candidates: [],
+        },
+  }
 }
 
 /**
@@ -167,9 +221,17 @@ export async function resolveOutcomes(sql: Sql, queries: string[], parallel = 5)
     const rows = chunkRows[c]
     chunk.forEach((name, i) => byName.set(name, rows.filter((r) => r.ord === i + 1)))
   })
-  return queries.map((q) => UUID.test(q)
+  const outcomes = queries.map((q) => UUID.test(q)
     ? idOutcome(q, idRows.find((r) => r.requested.toLowerCase() === q.toLowerCase()))
     : nameOutcome(q, byName.get(q) ?? []))
+  // Those nothing stored answers to may be Gaia sources, read from the tiles a few at a time.
+  const unknown = outcomes.flatMap((o, i) => (o.status === 'not_found' ? [i] : []))
+  for (let at = 0; at < unknown.length; at += parallel) {
+    await Promise.all(unknown.slice(at, at + parallel).map(async (i) => {
+      outcomes[i] = (await gaiaOutcome(sql, queries[i])) ?? outcomes[i]
+    }))
+  }
+  return outcomes
 }
 
 /** Resolves an identifier (already validated by IdentifierSchema) to one object, or throws. */
@@ -250,7 +312,42 @@ function groupIdentifiers(rows: IdentifierRow[]): IdentifierView[] {
     || a.identifier.localeCompare(b.identifier, 'en', { numeric: true }))
 }
 
+/**
+ * A Gaia DR3 source that has no stored object, as an object: its designation, its position
+ * and its measurements, all from its one row of the Gaia tiles. It has no other
+ * identifiers, no relations and no type, since nothing has matched it to anything.
+ */
+async function loadGaiaObject(sql: Sql, sourceId: bigint) {
+  const [row, catalogs] = await Promise.all([gaia().dr3(sourceId), catalogInfo(sql, [GAIA_DR3])])
+  const summary = gaiaSummary(sourceId)
+  if (!row) throw new ApiError(404, 'not_found', `No object has id ${summary.id}.`)
+  const release = catalogs[0]?.release ?? null
+  const source: Source = { catalog: GAIA_DR3, release, record: String(sourceId) }
+  return {
+    data: {
+      ...summary,
+      object_type_source: null,
+      position: gaiaPosition(row, { catalog: GAIA_DR3, release }),
+      identifiers: [{
+        identifier: summary.canonical_name,
+        namespace: 'gaia_dr3',
+        sources: [{ catalog: GAIA_DR3, release, confidence: 1, method: 'catalog_record' }],
+      }],
+      relations: [],
+      measurements: gaiaMeasurements(row, source),
+      derived: [],
+      sources: [{
+        catalog: GAIA_DR3, release, record: String(sourceId),
+        match: { method: 'catalog_record', confidence: 1 },
+      }],
+    },
+    catalogs,
+  }
+}
+
 export async function loadObject(sql: Sql, id: string) {
+  const gaiaSource = gaiaSourceOfObjectId(id)
+  if (gaiaSource !== null) return loadGaiaObject(sql, gaiaSource)
   const [objects, records, identifiers, relations] = await Promise.all([
     sql<ObjectRow[]>`
       select o.id, o.canonical_name, o.object_type, o.object_type_catalog_id, o.ra_deg, o.dec_deg,
@@ -369,6 +466,8 @@ export function readRecords<R extends RecordRef>(sql: Sql, records: R[]) {
 export async function measurementsOf(sql: Sql, objectIds: string[]) {
   const byObject = new Map<string, Measurement[]>(objectIds.map((id) => [id, []]))
   if (objectIds.length === 0) return { byObject, catalogs: [] as string[] }
+  const fromGaia = await gaiaObjects(sql, objectIds)
+  for (const [id, object] of fromGaia) byObject.set(id, gaiaMeasurements(object.row, object.source))
   const records = await sql<(RecordRef & { object_id: string })[]>`
     select r.object_id, r.catalog_id, r.record_key, a.release_identifier as release
     from object_catalog_records r
@@ -376,7 +475,24 @@ export async function measurementsOf(sql: Sql, objectIds: string[]) {
     where r.object_id in ${sql([...new Set(objectIds)])}
     order by r.catalog_id, r.confidence desc, r.record_key`
   for (const r of await readRecords(sql, records)) byObject.get(r.record.object_id)?.push(...r.measurements)
-  return { byObject, catalogs: records.map((r) => r.catalog_id) }
+  return { byObject, catalogs: [...records.map((r) => r.catalog_id), ...(fromGaia.size ? [GAIA_DR3] : [])] }
+}
+
+/** Those of the ids that stand for a Gaia source with no stored object, each with its row and source. */
+async function gaiaObjects(sql: Sql, ids: string[]) {
+  const sources = [...new Set(ids)].flatMap((id) => {
+    const sourceId = gaiaSourceOfObjectId(id)
+    return sourceId === null ? [] : [{ id, sourceId }]
+  })
+  const found = new Map<string, { row: GaiaRow; source: Source }>()
+  if (sources.length === 0) return found
+  const [catalog] = await catalogInfo(sql, [GAIA_DR3])
+  const release = catalog?.release ?? null
+  await Promise.all(sources.map(async ({ id, sourceId }) => {
+    const row = await gaia().dr3(sourceId)
+    if (row) found.set(id, { row, source: { catalog: GAIA_DR3, release, record: String(sourceId) } })
+  }))
+  return found
 }
 
 /** The catalogs a response draws on, with their active release and license. */
@@ -393,6 +509,11 @@ export async function catalogInfo(sql: Sql, ids: Iterable<string>): Promise<Cata
 
 /** An object's id, name and type. */
 export async function objectSummary(sql: Sql, id: string): Promise<ObjectSummary> {
+  const gaiaSource = gaiaSourceOfObjectId(id)
+  if (gaiaSource !== null) {
+    if (!(await gaia().dr3(gaiaSource))) throw new ApiError(404, 'not_found', `No object has id ${id}.`)
+    return gaiaSummary(gaiaSource)
+  }
   const [row] = await sql<ObjectSummary[]>`
     select id, canonical_name, object_type from astronomical_objects where id = ${id}`
   if (!row) throw new ApiError(404, 'not_found', `No object has id ${id}.`)
@@ -428,7 +549,11 @@ export async function positionsOf(sql: Sql, ids: string[]): Promise<Map<string, 
       limit 1
     ) s on true
     where o.id in ${sql(unique)}`
-  return new Map(rows.map((row) => [row.id, position(row, row.simbad)]))
+  const positions = new Map(rows.map((row) => [row.id, position(row, row.simbad)]))
+  for (const [id, object] of await gaiaObjects(sql, unique)) {
+    positions.set(id, gaiaPosition(object.row, { catalog: GAIA_DR3, release: object.source.release }))
+  }
+  return positions
 }
 
 /**

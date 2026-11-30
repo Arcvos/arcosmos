@@ -21,6 +21,7 @@ pnpm ingest jmdc           # JMDC, measured star diameters (VizieR II/345) -> jm
 pnpm ingest hipparcos      # Hipparcos, the new reduction (VizieR I/311)   -> hipparcos.stars
 pnpm ingest identity       # canonical objects and identifiers from the above
 pnpm ingest gaia-tiles --build v3   # Gaia DR3 subset (see below)    -> R2 catalogs/gaia/dr3/v3
+pnpm ingest gaia-release --build v2 # register a published build as the gaia-dr3 catalog
 pnpm ingest resolve "Proxima Centauri b"
 pnpm ingest status         # releases and recent runs
 pnpm ingest client-key arcosmos-web   # API key of a first-party client (see below)
@@ -228,6 +229,11 @@ pnpm ingest gaia-tiles --build test-1 --tile 2:109 --tile 5:7207
   - v2 was made this way. It copied 2,010 of v1's tiles and converted the 6 that held
     duplicates.
   - A change to the columns or the layout changes every tile, so reuse saves nothing then.
+- **Registering:** `pnpm ingest gaia-release --build <name>` records the catalog in
+  PostgreSQL: its name and citation, a release named `dr3-<name>`, and the columns'
+  documentation, read from the build's `metadata.json`. It loads no rows. The API needs it to
+  describe and cite Gaia DR3, and reads the build named in `api/src/v1/gaia-sources.ts`, so
+  change that when registering another build.
 - **Publishing:** `partition_info.csv` and `metadata.json` are written last, once the build
   holds DR3's 1,811,709,771 sources from the source's 1,812,731,847 rows. The Worker
   refuses a build without them, and the job refuses to write to a build that has them, so

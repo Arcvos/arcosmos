@@ -15,7 +15,11 @@
 		{
 			// Catalog tiles (Gaia subset) and retained raw files.
 			"binding": "CATALOGS",
-			"bucket_name": "arcosmos-dev"
+			"bucket_name": "arcosmos-dev",
+			// `wrangler dev` reads the real bucket, not an empty simulated one: the Gaia tiles
+			// are 205 GB and exist only there. The API only reads it. It needs `wrangler login`.
+			// The tests bind their own (vitest.config.ts), so they stay offline.
+			"remote": true
 		}
 	],
 	// Burst limits (src/v1/rate-limit.ts). Counted per Cloudflare location, approximately;

@@ -9,8 +9,8 @@ from datetime import UTC, datetime
 
 from psycopg.rows import dict_row
 
-from . import (client_keys, gaia_octree, gaia_slice, gaia_tiles, identity, pipeline, plans,
-               sky_index)
+from . import (client_keys, gaia_octree, gaia_release, gaia_slice, gaia_tiles, identity,
+               pipeline, plans, sky_index)
 from .client_keys import ClientKeyError
 from .plans import PlanError
 from .config import ConfigError, load_config
@@ -160,6 +160,12 @@ def main(argv: list[str] | None = None) -> int:
                            "build as partial, for testing")
     gaia.add_argument("--workers", type=int, default=8,
                       help="tiles converted at once (default: 8)")
+    grelease = commands.add_parser(
+        "gaia-release", help="register a published build of the Gaia DR3 subset as the "
+                             "catalog's active release, so the API can describe and cite it "
+                             "(loads no rows: they stay on R2)")
+    grelease.add_argument("--build", required=True,
+                          help="the build's name, under catalogs/gaia/dr3/, e.g. v2")
     gslice = commands.add_parser(
         "gaia-slice", help="cut a slice of the Gaia DR3 subset on R2 to local Parquet: the "
                            "stars within a distance with a well-measured parallax, for the "
@@ -245,6 +251,8 @@ def main(argv: list[str] | None = None) -> int:
             summary = gaia_tiles.build(cfg, name=args.build, tiles=tiles, workers=args.workers,
                                        reuse=args.reuse)
             print(json.dumps(summary, indent=2))
+        elif args.command == "gaia-release":
+            print(json.dumps(gaia_release.register(cfg, build=args.build), indent=2))
         elif args.command == "gaia-slice":
             tiles = ([gaia_tiles.Tile(*map(int, t.split(":"))) for t in args.tile]
                      if args.tile else None)

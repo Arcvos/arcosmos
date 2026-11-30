@@ -15,7 +15,9 @@ import type { Sql } from '../db.ts'
 import { discPixels, mergeRanges, queryOrder } from '../gaia/healpix.ts'
 import { ApiError, bibcodeReference } from './envelope.ts'
 import { degreesParam } from './nearby.ts'
-import { objectSummary } from './objects.ts'
+import { GAIA_DR3, gaiaSourceOfObjectId } from './gaia-objects.ts'
+import { catalogInfo, objectSummary } from './objects.ts'
+import { gaia } from './gaia-sources.ts'
 import { ANGLE, parseQuantity } from './quantities.ts'
 import { apiRoute, cursorParam } from './router.ts'
 import {
@@ -385,6 +387,18 @@ interface CenterRow {
   record: string | null
 }
 
+/** The center a Gaia source with no stored object gives: its Gaia position, at J2016. */
+async function gaiaCenter(sql: Sql, targetId: string): Promise<CenterRow | null> {
+  const sourceId = gaiaSourceOfObjectId(targetId)
+  const row = sourceId === null ? null : await gaia().dr3(sourceId)
+  if (!row || typeof row.ra !== 'number' || typeof row.dec !== 'number') return null
+  const [catalog] = await catalogInfo(sql, [GAIA_DR3])
+  return {
+    ra_deg: row.ra, dec_deg: row.dec, coord_frame: 'ICRS', coord_epoch: 2016,
+    position_catalog_id: GAIA_DR3, release: catalog?.release ?? null, record: String(sourceId),
+  }
+}
+
 /**
  * GET /objects/{identifier}/cone, after the identifier is resolved. The cone is drawn on
  * the target's SIMBAD position when it has one: nearly every position searched is
@@ -393,7 +407,7 @@ interface CenterRow {
  * one, the target's own position is the center.
  */
 export async function searchObjectCone(sql: Sql, targetId: string, query: ConeQuery) {
-  const [target, [position]] = await Promise.all([
+  const [target, [stored]] = await Promise.all([
     objectSummary(sql, targetId),
     sql<CenterRow[]>`
       select * from (
@@ -414,6 +428,7 @@ export async function searchObjectCone(sql: Sql, targetId: string, query: ConeQu
       order by rank, record
       limit 1`,
   ])
+  const position = stored ?? await gaiaCenter(sql, targetId)
   if (!position) {
     throw new ApiError(422, 'no_position', `${target.canonical_name} has no position to search around.`)
   }

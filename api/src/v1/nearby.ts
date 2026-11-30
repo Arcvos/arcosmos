@@ -10,6 +10,7 @@ import { z } from '@hono/zod-openapi'
 import { apiRoute, cursorParam, hasPlanetsParam } from './router.ts'
 import type { Sql } from '../db.ts'
 import { ApiError } from './envelope.ts'
+import { gaiaSourceOfObjectId } from './gaia-objects.ts'
 import { objectSummary } from './objects.ts'
 import { distanceParam, parseDistance } from './quantities.ts'
 import {
@@ -517,6 +518,19 @@ async function starFor(sql: Sql, object: ObjectSummary): Promise<StarOf> {
  * results (nearby.star_objects): a CNS5 row first, then the most direct link.
  */
 async function starOf(sql: Sql, objectId: string): Promise<StarRow | null> {
+  // A Gaia source with no stored object has no link, but may still be a row: most of the
+  // table's rows are GCNS's, keyed by Gaia source id.
+  const gaiaSource = gaiaSourceOfObjectId(objectId)
+  if (gaiaSource !== null) {
+    const [own] = await sql<StarRow[]>`
+      select ${STAR_COLUMNS(sql)}, rel.release_identifier as release, 2 as link_rank
+      from nearby.stars n
+      left join catalog_releases rel on rel.id = n.source_release_id
+      where n.gaia_dr3_source_id = ${gaiaSource.toString()}::bigint
+      order by (n.source_catalog_id = 'cns5') desc, n.source_row
+      limit 1`
+    return own ?? null
+  }
   const [row] = await sql<StarRow[]>`
     select ${STAR_COLUMNS(sql)}, rel.release_identifier as release, so.rank as link_rank
     from nearby.star_objects so

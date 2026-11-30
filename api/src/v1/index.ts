@@ -18,6 +18,7 @@ import { classifications } from './classifications.ts'
 import { objectConeRoute, searchObjectCone, searchSkyCone, skyConeRoute } from './cone.ts'
 import { ApiError } from './envelope.ts'
 import { exoplanets } from './exoplanets.ts'
+import { gaiaLookup, withGaia } from './gaia-sources.ts'
 import { listMembersRoute, listParentsRoute, loadHierarchy } from './hierarchy.ts'
 import { API_KEYS_PAGE, PRICING_PAGE, authenticate } from './keys.ts'
 import { distanceBetween, distanceRoute, listNearbyRoute, nearPointRoute, searchNearby, searchNearPoint } from './nearby.ts'
@@ -98,6 +99,10 @@ v1.use('*', async (c, next) => {
     }
   }
 })
+
+// A Gaia source with no stored object is read from the tiles on R2, wherever a route
+// resolves or loads an object (gaia-sources.ts).
+v1.use('*', (c, next) => withGaia(gaiaLookup(c.env.CATALOGS), next))
 
 // Every other route needs a good key (keys.ts), and then passes its account's rate limit
 // (rate-limit.ts) and monthly quota (quota.ts). The middleware above has set apiKey to

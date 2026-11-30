@@ -260,6 +260,41 @@ and the frontend shows the same reference inside the site at `/docs/api`.
       rows that hold the LD/UD ratio instead;
     - it can't be one JMDC notes as revised later;
     - the parallax is SIMBAD's, else the most precise, at 5 sigma or better.
+- **Any Gaia DR3 source is an object, without a stored row** (`gaia-objects.ts`,
+  `gaia-sources.ts`). About 14.5 million Gaia DR3 ids reach a stored object through SIMBAD;
+  the other 1.8 billion sources are read from the Gaia tiles on R2 when asked for.
+  - **When.** An identifier nothing stored answers to, if it is `Gaia DR3 <source id>`, is
+    looked up in the tiles (`gaiaOutcome` in `objects.ts`). PostgreSQL always goes first.
+  - **Its id is computed, not stored**: a version-8 UUID holding the source id,
+    `67616961-0003-8…` ('gaia', DR3). `gaiaObjectId` makes it and `gaiaSourceOfObjectId`
+    reads it back, so the id works in every route and link with no row behind it. Stored
+    objects are all version 4, so the two never collide. A row per lookup would grow without
+    bound: nothing stops a client walking through ids. DR4 gets its own marker.
+  - **If the source is later matched** to a stored object, the computed id resolves to that
+    object, as a merged object's id does (`merged_from`).
+  - **What it has:** its designation, Gaia's position with the error ellipse of `ra_error`,
+    `dec_error` and their correlation, and Gaia's parallax, proper motion, radial velocity,
+    G, BP, RP and RUWE. No type, no other identifiers, no relations.
+    - Gaia's single-precision columns are float32. They're written with the fewest digits
+      that give the same float32 back (`published`): 8.984749, not 8.984748840332031.
+    - The magnitudes carry no uncertainty: Gaia publishes a flux over its error, not a
+      magnitude error. The record has those columns.
+  - **Every object route takes one.** Planets, members, parents, solutions and
+    classifications are empty lists. The cone is drawn on its Gaia position. Nearby search
+    and distance find its row in `nearby.stars` by Gaia source id, which GCNS rows carry.
+  - **The request's lookup lives in an AsyncLocalStorage** (`withGaia` in `index.ts`, `gaia()`
+    where needed), since the resolving and loading functions take only a database client.
+    It remembers what it read, so one request reads a tile once.
+  - **The reader** (`src/gaia/catalog.ts`, `bySourceId`) reads a tile's footer (cached per
+    isolate), then only the ids of the row group the source id points to (about 0.12 MB),
+    then that row group (about 3 MB) if the id is there. Measured on `v2`: 0.48% of sources
+    sit outside the pixel their id encodes, and the search around it found all of a sample.
+  - **The build read is `GAIA_DR3_BUILD`** (`v2`) in `gaia-sources.ts`. The catalog itself is
+    registered in PostgreSQL by `pnpm ingest gaia-release --build v2` (name, citation, the 32
+    columns' documentation; no rows), which `metadata.catalogs` and `GET /catalogs/gaia-dr3`
+    read. Without a build in the bucket, a Gaia-only source is simply not found.
+  - **Not measured yet:** how long a lookup takes in a deployed Worker. Through the dev
+    server it is about 0.6 s warm.
 - `POST /objects/resolve` resolves up to 100 identifiers. Each gets its own status: `resolved`,
   `ambiguous`, `not_found` or `invalid`. A resolved entry carries the object's position as
   `GET /objects/{identifier}` gives it (`positionsOf` in `objects.ts`, one query per batch).
@@ -393,7 +428,7 @@ and the frontend shows the same reference inside the site at `/docs/api`.
 - `GET /catalogs` and `/catalogs/{id}` cover releases, licenses, citations and column
   documentation.
 - `GET /catalogs/{id}/records/{key}` returns one row as published. A JMDC record returns all
-  of its rows, in `rows`.
+  of its rows, in `rows`. A `gaia-dr3` record is read from the Gaia tiles, for any source id.
 
 **Exoplanets** (`exoplanets.ts`)
 
@@ -613,6 +648,11 @@ The API opens two PostgreSQL clients per request, each only when first used (`db
   binding: through the cache, a revoked key would keep working for about a minute.
 - Both fall back to `DATABASE_URL` from `api/.dev.vars`, which locally is the database
   `pnpm ingest` loads.
+
+**The R2 bucket is the real one in development** (`"remote": true` on `CATALOGS` in
+`wrangler.jsonc`): the Gaia tiles are 205 GB and exist only there. `wrangler dev` needs
+`wrangler login` for it. The API only reads the bucket. The tests don't use it
+(`remoteBindings: false` in `vitest.config.ts`).
 
 **Response cache** (`cache.ts`): a 200 answer to a GET on a data route is kept in the Cache API
 (`caches.default`) for 7 days, so a repeated read skips PostgreSQL.
@@ -1387,6 +1427,10 @@ production runtime. The plugin's bundled workerd must support the compatibility 
 - `vitest.config.ts` raises every rate limit out of reach. A test of the limits swaps a binding
   for `fakeLimiter()` through `apiWithBindings()`. A test of the requests dataset swaps
   `REQUESTS` for `fakeDataset()`, which keeps the data points written to it.
+- The Gaia tiles in tests are a fixture: `test/gaia-fixture.ts` gives a tiny build of real
+  rows as the reader's store (`fixtureStore`) or as the Worker's bucket (`fixtureBucket`,
+  bound with `apiWithBindings`). `test/fixtures/gaia-build.ts` is generated; it holds rows
+  around Proxima Centauri and around a nearby star with no stored object.
 - The response cache is live in tests and shared by every test file. A test that expects a
   miss asks for something no other test does, as `integration/cache.test.ts` does with a
   random cone.

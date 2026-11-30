@@ -25,6 +25,10 @@ export default defineConfig({
   plugins: [
     cloudflareTest({
       wrangler: { configPath: './wrangler.jsonc' },
+      // The suite stays offline: the bucket, which `wrangler dev` reads from Cloudflare
+      // (wrangler.jsonc), is a local, empty one here. Tests of the Gaia tiles bind a fixture
+      // build instead (test/gaia-fixture.ts).
+      remoteBindings: false,
       miniflare: {
         bindings: { ...AUTH, ...(process.env.ARCOSMOS_TEST_NO_DB ? { DATABASE_URL: '' } : {}) },
         // An integration test makes far more requests a second than any plan allows an account.

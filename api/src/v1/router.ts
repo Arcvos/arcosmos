@@ -72,7 +72,10 @@ export function apiRoute<P extends string, R extends Omit<RouteConfig, 'path' | 
 }
 
 export type V1Env = {
-  Bindings: DatabaseBindings & RateLimitBindings & AuthBindings & UsageBindings & CacheBindings
+  Bindings: DatabaseBindings & RateLimitBindings & AuthBindings & UsageBindings & CacheBindings & {
+    /** The bucket holding the Gaia tiles (gaia-sources.ts). Tests may bind none. */
+    CATALOGS?: R2Bucket
+  }
   Variables: {
     /** The request's client for catalog reads, which Hyperdrive may cache (index.ts sets it). */
     db: () => Sql

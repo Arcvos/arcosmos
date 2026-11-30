@@ -238,11 +238,14 @@ export class GaiaCatalog {
           if (searched.has(key)) continue
           if (bounds && !ranges.some(([lo, hi]) => lo <= bounds[1] && hi >= bounds[0])) continue
           searched.add(key)
-          const group = await this.openGroup(info, footer, g, dataIo)
+          // The ids alone first, a fifteenth of the group: most lookups of an id that
+          // doesn't exist end here, and one that does reads the rest of its group.
+          const ids = await this.openGroup(info, footer, g, dataIo, [ID_COLUMN])
           stats.rowGroupsRead += 1
-          stats.rowsScanned += group.rows
-          const index = (await group.read(ID_COLUMN) as BigInt64Array).indexOf(sourceId)
+          stats.rowsScanned += ids.rows
+          const index = (await ids.read(ID_COLUMN) as BigInt64Array).indexOf(sourceId)
           if (index >= 0) {
+            const group = await this.openGroup(info, footer, g, dataIo)
             const columns = await Promise.all(this.columns.map((c) => group.read(c)))
             row = {}
             for (const [c, name] of this.columns.entries()) row[name] = toJsonValue(columns[c][index])
@@ -321,12 +324,16 @@ export class GaiaCatalog {
     return typeof min === 'bigint' && typeof max === 'bigint' ? [min, max] : null
   }
 
-  /** Fetch one row group with a single ranged read and decode its columns on demand. */
-  private async openGroup(info: TileInfo, footer: Footer, group: number, io: IoStats) {
+  /**
+   * Fetch one row group with a single ranged read and decode its columns on demand. With
+   * `only`, the read covers just those columns' chunks, and only they can be decoded.
+   */
+  private async openGroup(info: TileInfo, footer: Footer, group: number, io: IoStats, only?: string[]) {
     let start = Infinity
     let end = 0
     for (const chunk of footer.metadata.row_groups[group].columns) {
       const meta = chunk.meta_data!
+      if (only && !only.includes(meta.path_in_schema[0])) continue
       const chunkStart = Number(meta.dictionary_page_offset ?? meta.data_page_offset)
       start = Math.min(start, chunkStart)
       end = Math.max(end, chunkStart + Number(meta.total_compressed_size))
@@ -334,7 +341,7 @@ export class GaiaCatalog {
     const file: AsyncBuffer = fileBuffer(this.store, `${this.prefix}/${info.path}`, info.bytes, io)
     const buffer = await prefetchedBuffer(file, start, end)
     const scan: ParquetScan = await parquetScan({
-      file: buffer, metadata: footer.metadata, columns: this.metadata.columns.map((c) => c.name),
+      file: buffer, metadata: footer.metadata, columns: only ?? this.metadata.columns.map((c) => c.name),
       compressors: COMPRESSORS,
     })
     const rowStart = footer.groupStarts[group]
