@@ -158,6 +158,16 @@ const QUANTITIES: Record<string, QuantityInfo> = {
     group: "Apparent size",
     hint: "Of the major axis, east of north.",
   },
+  color_b_v: {
+    label: "B − V",
+    group: "Photometry",
+    hint: "The star's magnitude in blue light less that in yellow-green: larger for a redder, cooler star.",
+  },
+  color_v_i: {
+    label: "V − I",
+    group: "Photometry",
+    hint: "The star's magnitude in yellow-green light less that in the near infrared: larger for a redder star.",
+  },
   spectral_type: { label: "Spectral type", group: "Classification" },
   morphological_type: { label: "Morphological type", group: "Classification" },
   object_type: {
@@ -172,7 +182,11 @@ const QUANTITIES: Record<string, QuantityInfo> = {
 
 const QUANTITY_ORDER = Object.keys(QUANTITIES);
 
-const PHOTOMETRIC_SYSTEMS: Record<string, string> = { gaia: "Gaia", "2mass": "2MASS" };
+const PHOTOMETRIC_SYSTEMS: Record<string, string> = {
+  gaia: "Gaia",
+  "2mass": "2MASS",
+  hipparcos: "Hipparcos",
+};
 
 /** A quantity's label, group and hint. magnitude_<system>_<band> reads as "Gaia G". */
 export function quantityInfo(quantity: string): QuantityInfo {
@@ -181,7 +195,7 @@ export function quantityInfo(quantity: string): QuantityInfo {
   const magnitude = /^magnitude_([a-z0-9]+)_([a-z0-9]+)$/.exec(quantity);
   if (magnitude) {
     const [, system, band] = magnitude;
-    const bandLabel = band === "ks" ? "Ks" : band.toUpperCase();
+    const bandLabel = band === "ks" ? "Ks" : band === "hp" ? "Hp" : band.toUpperCase();
     return {
       label: `${PHOTOMETRIC_SYSTEMS[system] ?? system.toUpperCase()} ${bandLabel}`,
       group: "Photometry",

@@ -22,13 +22,14 @@ describeWithDatabase('GET /objects/{identifier}', () => {
   it('keeps each catalog\'s parallax as its own measurement, with provenance', async () => {
     const { body } = await api('/api/v1/objects/Proxima%20Centauri')
     const parallaxes = body.data.measurements.filter((m: any) => m.quantity === 'parallax')
-    expect(parallaxes.map((m: any) => m.source.catalog).sort()).toEqual(['cns5', 'gcns', 'simbad'])
+    expect(parallaxes.map((m: any) => m.source.catalog).sort()).toEqual(['cns5', 'gcns', 'hipparcos', 'simbad'])
     for (const m of parallaxes) {
       expect(m.unit).toBe('mas')
       expect(m.uncertainty?.kind).toBe('symmetric')
       expect(m.source.release).toBeTruthy()
+      // Gaia's is 768.07; Hipparcos measured 771.64 +- 2.6.
       expect(m.value).toBeGreaterThan(768)
-      expect(m.value).toBeLessThan(769)
+      expect(m.value).toBeLessThan(772)
     }
     const simbad = body.metadata.catalogs.find((c: any) => c.id === 'simbad')
     expect(simbad.license).toMatch(/ODbL/)

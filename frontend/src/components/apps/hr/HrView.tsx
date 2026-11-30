@@ -12,12 +12,20 @@ import {
 } from "#/components/apps/viewport/ViewportPanel";
 import { Card } from "#/components/ui/card";
 import type { viewDiagram } from "#/server/hr";
-import { LOCATE_QUERY } from "#/server/hr";
+import { BRIGHT_QUERY, LOCATE_QUERY } from "#/server/hr";
+import { brightOfObject, placeBrightest, shownBrightest, type Brightest } from "./bright";
 import { Controls } from "./Controls";
 import { HrCanvas, type Pick } from "./HrCanvas";
 import { census as countStars, indexOfRow, rowOfKey, visibility, type Plotted } from "./plot";
 import { filtersOf, selectionOf, selectionParam, type HrSearch } from "./search";
-import { PickSummary, SelectionSummary, StarDetails, SunDetails, type Picked } from "./StarCards";
+import {
+  BrightDetails,
+  PickSummary,
+  SelectionSummary,
+  StarDetails,
+  SunDetails,
+  type Picked,
+} from "./StarCards";
 import { useRecord, useStars } from "./useStars";
 
 export type DiagramResult = Awaited<ReturnType<typeof viewDiagram>>;
@@ -31,9 +39,24 @@ function megabytes(bytes: number) {
 }
 
 /** What a searched star comes to on the diagram: a pick, a note about it, or why there's none. */
-function findLocated(located: Located, plotted: Plotted): { pick: Pick | null; notice?: Notice } {
-  const { q, body } = located;
+function findLocated(
+  located: Located,
+  plotted: Plotted,
+  brightest: Brightest | null,
+): { pick: Pick | null; notice?: Notice } {
+  const { q, body, object } = located;
   if ("error" in body) {
+    // Beyond the nearby-stars table, it may still be one of the brightest stars.
+    const known =
+      object && "data" in object && brightest ? brightOfObject(brightest, object.data.id) : null;
+    if (known) {
+      return {
+        pick:
+          known.plotted >= 0
+            ? { kind: "star", index: known.plotted }
+            : { kind: "bright", hip: known.hip },
+      };
+    }
     return { pick: null, notice: { tone: "error", text: `“${q}”: ${body.error.message}` } };
   }
   const { center, target } = body.metadata;
@@ -118,14 +141,27 @@ export function HrView({
     [plotted, mask, selection],
   );
 
+  // The brightest stars: placed once the nearby stars are in, since some are among them.
+  const brightBody = "error" in result.bright ? null : result.bright;
+  const brightError = "error" in result.bright ? result.bright.error.message : null;
+  const brightest = useMemo(
+    () => (brightBody && plotted ? placeBrightest(brightBody, plotted) : null),
+    [brightBody, plotted],
+  );
+  const brightOn = state.bright !== false;
+  const shownBright = useMemo(
+    () => (brightest && mask && brightOn ? shownBrightest(brightest, filters, mask) : null),
+    [brightest, mask, brightOn, filters],
+  );
+
   const [pick, setPick] = useState<Pick | null>(null);
   const [brushing, setBrushing] = useState(false);
 
   // A searched star is picked once the stars are in, and again for each new search.
   const { located } = result;
   const found = useMemo(
-    () => (located && plotted ? findLocated(located, plotted) : null),
-    [located, plotted],
+    () => (located && plotted ? findLocated(located, plotted, brightest) : null),
+    [located, plotted, brightest],
   );
   const [lastFound, setLastFound] = useState<typeof found>(null);
   if (found !== lastFound) {
@@ -137,18 +173,22 @@ export function HrView({
     plotted,
     pick?.kind === "star" ? pick.index : null,
   );
+  const pickedBright =
+    pick?.kind === "bright" ? (brightest?.stars.find((s) => s.hip === pick.hip) ?? null) : null;
   const picked: Picked | null = !pick
     ? null
     : pick.kind === "sun"
       ? { kind: "sun" }
-      : plotted
-        ? {
-            kind: "star",
-            label: labelOfRow(plotted.all, plotted.rows[pick.index]),
-            converted: plotted.converted[pick.index] === 1,
-            record,
-          }
-        : null;
+      : pick.kind === "bright"
+        ? pickedBright && { kind: "bright", luminary: pickedBright }
+        : plotted
+          ? {
+              kind: "star",
+              label: labelOfRow(plotted.all, plotted.rows[pick.index]),
+              converted: plotted.converted[pick.index] === 1,
+              record,
+            }
+          : null;
 
   const calls: ApiCall[] = [
     {
@@ -162,6 +202,11 @@ export function HrView({
         file: "stars.arrow",
       },
     },
+    {
+      label: "Brightest stars",
+      path: `/stars/bright?${new URLSearchParams(BRIGHT_QUERY).toString().replaceAll("+", "%20")}`,
+      body: result.bright,
+    },
     ...(located
       ? [
           {
@@ -169,6 +214,15 @@ export function HrView({
             path: `/objects/${pathSegment(located.q)}/nearby?${new URLSearchParams(LOCATE_QUERY).toString().replaceAll("+", "%20")}`,
             body: located.body,
           },
+          ...(located.object
+            ? [
+                {
+                  label: "Searched object",
+                  path: `/objects/${pathSegment(located.q)}`,
+                  body: located.object,
+                },
+              ]
+            : []),
         ]
       : []),
     ...(recordCall ? [recordCall] : []),
@@ -186,6 +240,14 @@ export function HrView({
     notices.push({
       tone: "info",
       text: `${plotted.unplotted.toLocaleString("en-US")} of the catalogs' ${plotted.all.count.toLocaleString("en-US")} rows have no G magnitude or no color, and aren't plotted. ${plotted.convertedCount} bright stars Gaia has no G for are placed by CNS5's values from Hipparcos.`,
+    });
+  }
+  if (brightError) {
+    notices.push({ tone: "info", text: `The brightest stars didn't load: ${brightError}` });
+  } else if (brightest && brightOn) {
+    notices.push({
+      tone: "info",
+      text: `✦ ${brightest.marked} of the sky's ${brightest.stars.length + brightest.unplaced} brightest stars (Hipparcos, Hp ≤ 3) aren't in those catalogs: they lie beyond them, or are too bright for Gaia. Each is marked from its Hipparcos magnitude and color converted to Gaia's, with bars a sigma long, and isn't counted with the nearby stars.`,
     });
   }
   if (found?.notice) notices.push(found.notice);
@@ -245,6 +307,7 @@ export function HrView({
               eye: search.eye,
               regions: search.regions === false ? "false" : undefined,
               radii: search.radii,
+              bright: search.bright === false ? "false" : undefined,
               sel: search.sel,
             }}
             pending={pending}
@@ -289,6 +352,7 @@ export function HrView({
           shown={census?.shown ?? 0}
           selection={selection}
           pick={pick}
+          bright={shownBright}
           regions={state.regions !== false}
           radii={Boolean(state.radii)}
           brushing={brushing}
@@ -302,6 +366,15 @@ export function HrView({
         {pick?.kind === "sun" && (
           <Card id="star-details" className="scroll-mt-(--header-height) px-5 py-5">
             <SunDetails onClose={() => setPick(null)} />
+          </Card>
+        )}
+        {pickedBright && brightBody && (
+          <Card id="star-details" className="scroll-mt-(--header-height) px-5 py-5">
+            <BrightDetails
+              luminary={pickedBright}
+              catalogs={brightBody.metadata.catalogs}
+              onClose={() => setPick(null)}
+            />
           </Card>
         )}
         {pick?.kind === "star" && doneStar && plotted && (
@@ -340,12 +413,15 @@ export function HrView({
               times smaller is 10 magnitudes fainter. They treat each star as a blackbody, so
               they're good to a few tenths of a magnitude.
             </Reading>
-            <Reading title="What isn't here">
-              The catalogs reach a little over 100 parsecs, and no supergiant, such as Betelgeuse or
-              Rigel, lies that near, so the top of the diagram is empty. Stars as luminous as those
-              are rare. Selecting only the naked-eye stars shows the opposite bias: the stars we see
-              at night are the luminous few, not the faint majority. Two stars too close to tell
-              apart are plotted as one, up to 0.75 magnitudes above the main sequence.
+            <Reading title="The brightest stars (✦)">
+              The catalogs reach a little over 100 parsecs, and no supergiant lies that near: stars
+              so luminous are rare. So the diagram also marks the brightest stars in the sky, from
+              Hipparcos, which measured the ones too bright for Gaia. Betelgeuse, Rigel, Antares and
+              Deneb sit along the top, tens of thousands of times more luminous than the Sun. They
+              are chosen for being bright, not for being near, so they aren't counted with the
+              nearby stars. The stars we see at night are the luminous few, not the faint majority.
+              Their places are estimates: Hipparcos magnitudes converted to Gaia's bands, with no
+              correction for dust, at distances known to 10 or 20 percent.
             </Reading>
           </div>
         </section>
@@ -354,7 +430,12 @@ export function HrView({
           <section className="flex flex-col gap-3">
             <PanelHeading>Catalogs</PanelHeading>
             <div className="grid gap-4 md:grid-cols-2">
-              {plotted.all.catalogs.map((catalog) => (
+              {[
+                ...plotted.all.catalogs,
+                ...(brightBody?.metadata.catalogs ?? []).filter(
+                  (c) => !plotted.all.catalogs.some((own) => own.id === c.id),
+                ),
+              ].map((catalog) => (
                 <CatalogCard key={catalog.id} catalog={catalog} />
               ))}
             </div>

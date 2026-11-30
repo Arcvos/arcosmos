@@ -32,6 +32,7 @@ log = logging.getLogger(__name__)
 MIRRORS = (
     "https://cdsarc.cds.unistra.fr/ftp/",  # CDS, Strasbourg
     "http://vizier.nao.ac.jp/ftp/cats/",   # NAOJ, Tokyo (HTTP only)
+    "https://vizier.cfa.harvard.edu/ftp/cats/",  # CfA, Harvard
 )
 README = "ReadMe"
 
@@ -257,4 +258,29 @@ JMDC = CdsCatalog(
     vizier_id="II/345",
     pg_schema="jmdc",
     tables=(CdsTable("diameters", "jmdc.dat", indexed=("ID1",)),),
+)
+
+# The new reduction of the Hipparcos raw data (van Leeuwen 2007): one row per star, keyed by
+# its HIP number. Its astrometry replaces the 1997 catalogue's; its photometry (Hp, B-V,
+# V-I) is the 1997 catalogue's, repeated. Positions are in radians, at epoch J1991.25.
+# It holds what Gaia lacks: parallaxes and magnitudes of the stars too bright for Gaia.
+HIPPARCOS = CdsCatalog(
+    catalog=CatalogInfo(
+        id="hipparcos",
+        name="Hipparcos, the New Reduction",
+        provider="van Leeuwen 2007, A&A 474, 653, via CDS VizieR",
+        hosting_tier="hosted",
+        description=(
+            "Astrometry of the 117,955 Hipparcos stars from the 2007 re-reduction of the "
+            "satellite's raw data, with the mission's Hp magnitudes and B-V and V-I colors: "
+            "parallaxes for nearly every star visible to the naked eye, the brightest "
+            "included, which saturate Gaia."
+        ),
+        homepage_url="https://cdsarc.cds.unistra.fr/viz-bin/cat/I/311",
+        citation=f"van Leeuwen F. 2007, A&A 474, 653 (2007A&A...474..653V). "
+                 f"{VIZIER_ACKNOWLEDGEMENT}",
+    ),
+    vizier_id="I/311",
+    pg_schema="hipparcos",
+    tables=(CdsTable("stars", "hip2.dat", unique=("HIP",), indexed=("Hpmag",)),),
 )

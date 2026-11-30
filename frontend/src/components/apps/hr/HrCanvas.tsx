@@ -3,6 +3,7 @@ import { MinusIcon, PlusIcon, RotateCcwIcon, SquareDashedMousePointerIcon } from
 import { cn } from "cn";
 import { labelOfRow } from "#/components/apps/neighborhood/allStars";
 import { useViewport, ViewportButton, ViewportControls } from "#/components/apps/viewport/Viewport";
+import type { Luminary } from "./bright";
 import { drawOverlay, type Marked } from "./draw";
 import {
   HOME,
@@ -22,8 +23,21 @@ import {
 import { SUN } from "./scales";
 import { accumulate, pointOf, pointRadius, toneMap } from "./splat";
 
-/** What's picked on the diagram: a plotted star, by its index, or the Sun's mark. */
-export type Pick = { kind: "star"; index: number } | { kind: "sun" };
+/**
+ * What's picked on the diagram: a plotted star, by its index, the Sun's mark, or one of the
+ * brightest stars the diagram marks from Hipparcos, by its HIP number.
+ */
+export type Pick =
+  | { kind: "star"; index: number }
+  | { kind: "sun" }
+  | { kind: "bright"; hip: number };
+
+function samePick(a: Pick | null, b: Pick | null) {
+  if (a === null || b === null || a.kind !== b.kind) return a === b;
+  if (a.kind === "star") return a.index === (b as typeof a).index;
+  if (a.kind === "bright") return a.hip === (b as typeof a).hip;
+  return true;
+}
 
 /** The stars are drawn in at most this many pixels, however dense the screen. */
 const MAX_PIXELS = 2_000_000;
@@ -37,6 +51,8 @@ const SETTLE = 140;
 const CLICK_SLOP = 5;
 /** How near the cursor a star must be to be hovered or picked, CSS pixels. */
 const REACH = 12;
+/** One of the brightest stars' marks is taken within this, before any plotted star. */
+const MARK_REACH = 9;
 /** How much one press of a zoom button or key scales the view. */
 const BUTTON_STEP = 1.6;
 /** A dragged box smaller than this, CSS pixels, clears the selection instead of making one. */
@@ -60,6 +76,7 @@ export function HrCanvas({
   shown,
   selection,
   pick,
+  bright,
   regions,
   radii,
   brushing,
@@ -74,6 +91,8 @@ export function HrCanvas({
   shown: number;
   selection: Box | null;
   pick: Pick | null;
+  /** The brightest stars the filters show, brightest first, or null while they're hidden. */
+  bright: Luminary[] | null;
   /** Whether the regions are named, and the lines of constant radius drawn. */
   regions: boolean;
   radii: boolean;
@@ -123,6 +142,7 @@ export function HrCanvas({
     shown,
     selection,
     pick,
+    bright,
     regions,
     radii,
     brushing,
@@ -136,14 +156,22 @@ export function HrCanvas({
   const latest = useRef(now);
   latest.current = now;
 
-  const marked = (p: Plotted, which: Pick | null): Marked | null =>
-    which?.kind === "star"
-      ? {
-          bpRp: p.bpRp[which.index],
-          absoluteG: p.absoluteG[which.index],
-          label: labelOfRow(p.all, p.rows[which.index]),
-        }
+  const luminary = (which: Pick | null) =>
+    which?.kind === "bright"
+      ? (latest.current.bright?.find((s) => s.hip === which.hip) ?? null)
       : null;
+
+  const marked = (p: Plotted | null, which: Pick | null): Marked | null => {
+    if (which?.kind === "bright") return luminary(which);
+    if (which?.kind !== "star" || !p) return null;
+    // One of the brightest stars on its own point goes by the name it's written with.
+    const known = latest.current.bright?.find((s) => s.plotted === which.index);
+    return {
+      bpRp: p.bpRp[which.index],
+      absoluteG: p.absoluteG[which.index],
+      label: known?.label ?? labelOfRow(p.all, p.rows[which.index]),
+    };
+  };
 
   const render = useCallback(() => {
     frame.current = 0;
@@ -210,10 +238,22 @@ export function HrCanvas({
         radii: s.radii,
         selection: s.selection,
         brush: brush.current,
-        hover: s.plotted ? marked(s.plotted, hover.current) : null,
-        pick: s.plotted ? marked(s.plotted, s.pick) : null,
+        // The picked star is ringed and named already, so hovering it adds nothing.
+        hover: samePick(hover.current, s.pick) ? null : marked(s.plotted, hover.current),
+        pick: marked(s.plotted, s.pick),
         sunHovered: hover.current?.kind === "sun",
         sunPicked: s.pick?.kind === "sun",
+        bright:
+          s.bright?.map((star) => {
+            const is = (which: Pick | null) =>
+              (which?.kind === "bright" && which.hip === star.hip) ||
+              (which?.kind === "star" && which.index === star.plotted);
+            return {
+              ...star,
+              marked: star.plotted < 0,
+              emphasized: is(s.pick) || is(hover.current),
+            };
+          }) ?? null,
         fontFamily: fontFamily.current,
       },
       ratio,
@@ -259,16 +299,16 @@ export function HrCanvas({
   // Anything the page changes (the stars, a filter, the selection, the frame's size) redraws.
   useEffect(
     () => redraw(true),
-    [redraw, plotted, mask, shown, selection, pick, regions, radii, size, insets],
+    [redraw, plotted, mask, shown, selection, pick, bright, regions, radii, size, insets],
   );
 
   // A star picked from outside the view, as a search does, brings the whole diagram back.
   useEffect(() => {
-    if (!plotted || pick?.kind !== "star") return;
-    if (!inView(view.current, plotted.bpRp[pick.index], plotted.absoluteG[pick.index])) {
-      setView(HOME);
-    }
-  }, [plotted, pick, setView]);
+    const at = marked(plotted, pick);
+    if (at && !inView(view.current, at.bpRp, at.absoluteG)) setView(HOME);
+    // `marked` reads the latest stars; only a new pick, or the stars arriving, asks again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plotted, pick, bright, setView]);
 
   /** A pointer's place on the canvas, CSS pixels. */
   const placeOf = (event: { clientX: number; clientY: number }) => {
@@ -285,6 +325,19 @@ export function HrCanvas({
     const [sunX, sunY] = toScreen(view.current, s.rect, SUN.bpRp, SUN.absoluteG);
     const sun = Math.hypot(sunX - x, sunY - y);
     if (sun <= 8) return { kind: "sun" };
+    // A mark is drawn over the stars, so it's taken first; among marks, the nearest.
+    let mark: Luminary | null = null;
+    let markAt = MARK_REACH;
+    for (const star of s.bright ?? []) {
+      if (star.plotted >= 0) continue;
+      const [bx, by] = toScreen(view.current, s.rect, star.bpRp, star.absoluteG);
+      const away = Math.hypot(bx - x, by - y);
+      if (away <= markAt) {
+        mark = star;
+        markAt = away;
+      }
+    }
+    if (mark) return { kind: "bright", hip: mark.hip };
     if (s.plotted && s.mask) {
       const index = nearestStar(s.plotted, s.mask, view.current, s.rect, x, y, REACH);
       if (index >= 0) return { kind: "star", index };
@@ -366,11 +419,7 @@ export function HrCanvas({
       hoverFrame.current = requestAnimationFrame(() => {
         hoverFrame.current = 0;
         const next = under(at.x, at.y);
-        const before = hover.current;
-        const same =
-          next?.kind === before?.kind &&
-          (next?.kind !== "star" || (before?.kind === "star" && next.index === before.index));
-        if (same) return;
+        if (samePick(next, hover.current)) return;
         hover.current = next;
         setPointing(next !== null);
         redraw(false);

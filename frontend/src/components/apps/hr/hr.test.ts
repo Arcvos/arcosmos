@@ -42,6 +42,14 @@ import {
 } from "./scales";
 import { filtersOf, parseSearch, selectionOf, selectionParam } from "./search";
 import { accumulate, kernelOf, pointOf, toneMap } from "./splat";
+import {
+  brightOfObject,
+  placeBrightest,
+  shownBrightest,
+  type BrightBody,
+  type BrightStar,
+} from "./bright";
+import { placeName } from "./draw";
 
 /**
  * A small GET /stars/all stream: the Sun's row, Sirius (no Gaia G, Hipparcos values), a red
@@ -352,5 +360,135 @@ describe("drawing the stars", () => {
     expect(pixels[3]).toBe(255);
     expect(pixels[0]).toBe(255);
     expect(pixels[1]).toBeLessThan(255);
+  });
+});
+
+/** A star as GET /stars/bright lists one, with the estimate that places it. */
+function bright(
+  hip: number,
+  name: string | null,
+  more: Partial<BrightStar> & { color?: number | null; magnitude?: number; plx?: [number, number] },
+): BrightStar {
+  const [plx, error] = more.plx ?? [6.55, 0.83];
+  const mag = (value: number, sigma: number | null = null) => ({
+    value,
+    unit: "mag" as const,
+    uncertainty: sigma === null ? null : { kind: "symmetric" as const, value: sigma },
+  });
+  return {
+    object: name
+      ? {
+          id: `00000000-0000-4000-8000-${String(hip).padStart(12, "0")}`,
+          canonical_name: name,
+          object_type: "star",
+        }
+      : null,
+    hip,
+    nearby_star: more.nearby_star ?? null,
+    position: { ra: 88.79, dec: 7.4, unit: "deg", frame: "ICRS", epoch: 1991.25 },
+    parallax: { value: plx, unit: "mas", uncertainty: { kind: "symmetric", value: error } },
+    distance_from_sun: plx > 0 ? { value: 1000 / plx, unit: "pc", uncertainty: null } : null,
+    photometry: {
+      hp_mag: mag(0.5, 0.02),
+      b_v: mag(1.5, 0.5),
+      v_i: mag(2.32),
+      gaia_estimate: {
+        g_mag: { ...mag(-0.58, 0.085), from: "v_i" },
+        bp_rp: more.color === null ? null : mag(more.color ?? 2.5, 0.082),
+        absolute_g_mag: {
+          ...mag(more.magnitude ?? -6.5, 0.29),
+          parallax_uncertainty: { kind: "symmetric", value: 0.28 },
+        },
+      },
+    },
+    source: { catalog: "hipparcos", release: "2026-11-30", record: String(hip) },
+  };
+}
+
+const listed = (data: BrightStar[]) => ({ data, metadata: {} }) as unknown as BrightBody;
+
+describe("the brightest stars", () => {
+  it("marks a star beyond the table from its estimate", async () => {
+    const p = await sample();
+    const { stars, marked, unplaced } = placeBrightest(
+      listed([bright(27989, "Betelgeuse", {})]),
+      p,
+    );
+    expect(marked).toBe(1);
+    expect(unplaced).toBe(0);
+    expect(stars[0]).toMatchObject({
+      label: "Betelgeuse",
+      named: true,
+      plotted: -1,
+      bpRp: 2.5,
+      absoluteG: -6.5,
+      bpRpSigma: 0.082,
+      absoluteGSigma: 0.29,
+    });
+    expect(stars[0].distancePc).toBeCloseTo(1000 / 6.55);
+  });
+
+  it("puts a star the table holds on its own point, not a second one", async () => {
+    const p = await sample();
+    const sirius = bright(32349, "Sirius", { nearby_star: { catalog: "cns5", record: "245" } });
+    const { stars, marked } = placeBrightest(listed([sirius]), p);
+    expect(marked).toBe(0);
+    expect(stars[0].plotted).toBe(0);
+    expect(stars[0].absoluteG).toBeCloseTo(1.83);
+    // A row the diagram can't place (no G, no color) is marked from Hipparcos instead.
+    const dark = bright(5, "Dark", { nearby_star: { catalog: "cns5", record: "2194" } });
+    expect(placeBrightest(listed([dark]), p).stars[0].plotted).toBe(-1);
+  });
+
+  it("leaves out a star with no color to place it by, or a poor parallax", async () => {
+    const p = await sample();
+    const body = listed([
+      bright(1, "No color", { color: null }),
+      bright(2, "Far", { plx: [1, 0.5] }),
+      bright(3, "Negative", { plx: [-0.2, 0.5] }),
+    ]);
+    expect(placeBrightest(body, p)).toMatchObject({ stars: [], marked: 0, unplaced: 3 });
+  });
+
+  it("names by designation a star with no known name, and doesn't write it unasked", async () => {
+    const p = await sample();
+    const { stars } = placeBrightest(listed([bright(7, null, {}), bright(8, "eps CMa", {})]), p);
+    expect(stars.map((s) => [s.label, s.named])).toEqual([
+      ["HIP 7", false],
+      ["eps CMa", false],
+    ]);
+  });
+
+  it("filters a marked star by distance and parallax, and one on its point with that point", async () => {
+    const p = await sample();
+    const brightest = placeBrightest(
+      listed([
+        bright(27989, "Betelgeuse", {}),
+        bright(32349, "Sirius", { nearby_star: { catalog: "cns5", record: "245" } }),
+      ]),
+      p,
+    );
+    const shown = (search: Parameters<typeof filtersOf>[0]) => {
+      const filters = filtersOf(search);
+      return shownBrightest(brightest, filters, visibility(p, filters)).map((s) => s.label);
+    };
+    expect(shown({})).toEqual(["Betelgeuse", "Sirius"]);
+    expect(shown({ d: 100 })).toEqual(["Sirius"]);
+    expect(shown({ d: 200 })).toEqual(["Betelgeuse", "Sirius"]);
+    // Betelgeuse's parallax is 7.9 times its error.
+    expect(shown({ poe: 10 })).toEqual(["Sirius"]);
+    expect(brightOfObject(brightest, brightest.stars[0].star.object!.id)?.hip).toBe(27989);
+    expect(brightOfObject(brightest, "none")).toBeNull();
+  });
+
+  it("writes a name beside its star where there's room, or not at all", () => {
+    const first = placeName(300, 200, 60, RECT, []);
+    expect(first?.align).toBe("left");
+    // The right is taken, so it goes to the left; with every side taken, nowhere.
+    const second = placeName(300, 200, 60, RECT, [first!.box]);
+    expect(second?.align).toBe("right");
+    expect(placeName(300, 200, 60, RECT, [{ x0: 200, x1: 400, y0: 150, y1: 250 }])).toBeNull();
+    // At the right edge there's no room to the right.
+    expect(placeName(RECT.left + RECT.width - 20, 200, 60, RECT, [])?.align).toBe("right");
   });
 });

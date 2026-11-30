@@ -129,3 +129,12 @@ export const REGION_LABELS: { label: string; bpRp: number; absoluteG: number }[]
   { label: "Giants", bpRp: 1.25, absoluteG: -1.9 },
   { label: "White dwarfs", bpRp: -0.05, absoluteG: 16.6 },
 ];
+
+/** A star more luminous than this absolute G counts as a supergiant for the label. A rough line. */
+export const SUPERGIANT_ABSOLUTE_G = -4.5;
+/**
+ * The supergiants' name, written only while some are marked: over the top of the diagram,
+ * above the band they lie along, from Rigel and Deneb at the blue end to Betelgeuse and
+ * Antares at the red.
+ */
+export const SUPERGIANTS_LABEL = { label: "Supergiants", bpRp: 1.6, absoluteG: -8.2 };

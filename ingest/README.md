@@ -18,6 +18,7 @@ pnpm ingest gcns           # GCNS, Gaia objects within about 100 pc      -> gcns
 pnpm ingest nearby-stars   # 3D table built from the active CNS5 + GCNS -> nearby.stars
 pnpm ingest simbad         # SIMBAD: full the first time, then what changed -> simbad.*
 pnpm ingest jmdc           # JMDC, measured star diameters (VizieR II/345) -> jmdc.diameters
+pnpm ingest hipparcos      # Hipparcos, the new reduction (VizieR I/311)   -> hipparcos.stars
 pnpm ingest identity       # canonical objects and identifiers from the above
 pnpm ingest gaia-tiles --build v3   # Gaia DR3 subset (see below)    -> R2 catalogs/gaia/dr3/v3
 pnpm ingest resolve "Proxima Centauri b"
@@ -114,15 +115,27 @@ The normalizer's tests need a database with the migrations applied (use a scratc
 TEST_DATABASE_URL=postgresql://... uv run pytest
 ```
 
-CDS catalogs (CNS5, GCNS, JMDC) keep the CDS labels as column names, so they match their
-VizieR documentation exactly. Mixed-case labels need quotes in SQL (`select "Plx" from
-gcns.selected`). If CDS's main archive is down, the files come from the NAOJ mirror.
+CDS catalogs (CNS5, GCNS, JMDC, Hipparcos) keep the CDS labels as column names, so they
+match their VizieR documentation exactly. Mixed-case labels need quotes in SQL (`select
+"Plx" from gcns.selected`). If CDS's main archive is down, the files come from the NAOJ
+mirror, or else the CfA's.
 
 JMDC has one row per published measurement and no row id, so a JMDC record is a star:
 its `ID1` and every row with it. Identity sync links each star to the one object with an
 identifier that normalizes like its `ID1`, or else like the name a publication used
 (`ID2`), and leaves it unlinked when no object, or several, match. JMDC creates no objects.
 Run `pnpm ingest identity` after loading it.
+
+Hipparcos (`hipparcos.stars`, 117,955 rows) is the 2007 new reduction, `hip2.dat`: its
+astrometry at epoch J1991.25, positions in radians, with the 1997 catalogue's Hp, B-V and
+V-I. It holds what Gaia lacks, the parallaxes and magnitudes of the brightest stars.
+- The file has no null marker. A star with no color has zeros in `B-V`, `e_B-V` and `V-I`
+  together (1,143 rows), and about 4,000 parallaxes are zero or negative. The table keeps
+  them as written; the API tells them apart.
+- The weight matrix (`UW`, 15 values a row) isn't loaded: its format isn't one the ReadMe
+  parser reads.
+- Identity sync links each star to the one object with its HIP number, ours or SIMBAD's,
+  and creates no objects. Run `pnpm ingest identity` after loading it.
 
 `nearby.stars` has clean column names, positions in parsecs (`x_pc`, `y_pc`, `z_pc`,
 ICRS-aligned, Sun at the origin) and a GiST-indexed `position` cube. Stars within 10

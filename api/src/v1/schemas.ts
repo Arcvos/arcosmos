@@ -28,7 +28,7 @@ export const SourceSchema = z.object({
     example: '2026-10-14',
   }),
   record: z.string().optional().openapi({
-    description: "The record's key in the catalog: a SIMBAD oid, a planet or host name, a source id, a JMDC star name.",
+    description: "The record's key in the catalog: a SIMBAD oid, a planet or host name, a source id, a JMDC star name, a HIP number.",
     example: '3379714',
   }),
 }).openapi('Source', { description: 'Where a value comes from.' })
@@ -101,7 +101,7 @@ export const MeasurementSchema = z.object({
       + 'inclination, equilibrium_temperature, insolation_flux, spectral_type, morphological_type, object_type, '
       + 'angular_size_major_axis, angular_size_minor_axis, angular_size_position_angle, '
       + 'angular_diameter_limb_darkened, angular_diameter_uniform_disk, '
-      + 'magnitude_<system>_<band>, and others. `proper_motion_ra` is mu_alpha* = mu_alpha cos(dec). '
+      + 'magnitude_<system>_<band>, color_b_v, color_v_i, and others. `proper_motion_ra` is mu_alpha* = mu_alpha cos(dec). '
       + "A star's angular diameter is limb-darkened when corrected for its darker edge, the diameter of the "
       + 'star itself; a uniform disk fitted to the data is a few percent smaller, depending on the wavelength.',
     example: 'parallax',
@@ -327,7 +327,7 @@ export const DistanceSchema = z.object({
     + 'uncertainty is propagated to first order from the parallax errors; null when an error is missing.',
 })
 
-const StarPositionSchema = z.object({
+export const StarPositionSchema = z.object({
   ra: z.number(),
   dec: z.number(),
   unit: z.literal('deg'),
@@ -335,7 +335,7 @@ const StarPositionSchema = z.object({
   epoch: z.number().nullable().openapi({ description: 'The epoch of the published position, as a Julian year.' }),
 }).openapi('StarPosition')
 
-const ParallaxSchema = z.object({
+export const ParallaxSchema = z.object({
   value: z.number().openapi({ example: 768.0665391873573 }),
   unit: z.literal('mas'),
   uncertainty: orNull(SymmetricUncertaintySchema),
@@ -347,7 +347,7 @@ const ParallaxSchema = z.object({
  */
 const symmetricOrNull = DistanceSchema.shape.uncertainty
 
-const MagnitudeSchema = z.object({
+export const MagnitudeSchema = z.object({
   value: z.number().openapi({ example: 8.984749 }),
   unit: z.literal('mag'),
   uncertainty: symmetricOrNull.openapi({
@@ -359,7 +359,7 @@ const MagnitudeSchema = z.object({
     + 'and record.',
 })
 
-const DerivedMagnitudeSchema = z.object({
+export const DerivedMagnitudeSchema = z.object({
   value: z.number().openapi({ example: 13.4117 }),
   unit: z.literal('mag'),
   uncertainty: symmetricOrNull.openapi({
@@ -371,7 +371,7 @@ const DerivedMagnitudeSchema = z.object({
     + 'field that holds it states the method.',
 })
 
-const AbsoluteMagnitudeSchema = DerivedMagnitudeSchema.extend({
+export const AbsoluteMagnitudeSchema = DerivedMagnitudeSchema.extend({
   parallax_uncertainty: symmetricOrNull.openapi({
     description: 'The parallax\'s share of the uncertainty alone, `5 / ln(10) * sigma_parallax / parallax` '
       + '(about `2.1715 / parallax_over_error`). It is given even when G\'s error is not, and is then usually most '

@@ -28,6 +28,8 @@ JOBS = {
     "nearby-stars": (nearby_stars.JOB,
                      "build the 3D nearby-stars table from the active CNS5 and GCNS releases"),
     "jmdc": (cds_catalogs.JMDC, "load JMDC, the JMMC Measured Stellar Diameters Catalogue"),
+    "hipparcos": (cds_catalogs.HIPPARCOS,
+                  "load Hipparcos, the New Reduction (van Leeuwen 2007): the bright stars"),
 }
 
 

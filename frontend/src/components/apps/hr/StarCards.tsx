@@ -1,13 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import type { CatalogInfo } from "api/rpc";
 import { ArrowDownIcon, ArrowRightIcon, LoaderCircleIcon, XIcon } from "lucide-react";
-import { formatDec, formatRa } from "#/components/apps/format";
+import { formatDec, formatRa, roundToUncertainty } from "#/components/apps/format";
 import { designation, parallaxIsPoor, starName } from "#/components/apps/neighborhood/stars";
 import type { NearbyStar } from "#/components/apps/neighborhood/types";
-import { QuantityValue } from "#/components/apps/neighborhood/values";
+import { QuantityValue, type Quantity } from "#/components/apps/neighborhood/values";
 import { Hint, ObjectLink, SourceLabel, TypeBadge } from "#/components/apps/parts";
 import { Eyebrow, Facts, OverlayCard } from "#/components/apps/viewport/overlay";
 import { Button } from "#/components/ui/button";
+import type { Luminary } from "./bright";
 import type { Box, Census } from "./plot";
 import { SUN } from "./scales";
 import { SkyInset } from "./SkyInset";
@@ -21,6 +22,8 @@ const SUN_SOURCE =
 /** What's picked, as the cards show it. */
 export type Picked =
   | { kind: "sun" }
+  /** One of the brightest stars, marked from Hipparcos. */
+  | { kind: "bright"; luminary: Luminary }
   | {
       kind: "star";
       /** Its name or designation, from the stream: shown while its record loads. */
@@ -29,6 +32,29 @@ export type Picked =
       converted: boolean;
       record: RecordState | null;
     };
+
+/**
+ * A value the API derives, rounded to its uncertainty, since its further digits mean
+ * nothing; the value as computed shows on hover. Published values are printed in full
+ * instead (QuantityValue).
+ */
+function DerivedValue({ q }: { q: Quantity | null | undefined }) {
+  const rounded = q?.uncertainty ? roundToUncertainty(q.value, q.uncertainty.value) : null;
+  if (!q || !rounded) return <QuantityValue q={q} />;
+  const unit = q.unit === "mag" ? "" : ` ${q.unit}`;
+  return (
+    <span
+      className="flex min-w-0 flex-col font-mono tabular-nums"
+      title={`As computed: ${q.value} ± ${q.uncertainty?.value}${unit}`}
+    >
+      <span>
+        {rounded.value}
+        {unit}
+      </span>
+      <span className="text-[11px] text-muted-foreground">± {rounded.error}</span>
+    </span>
+  );
+}
 
 function ClearButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
@@ -68,6 +94,49 @@ export function PickSummary({
             { label: "BP − RP", value: SUN.bpRp, source: SUN_SOURCE },
           ]}
         />
+      </OverlayCard>
+    );
+  }
+  if (picked.kind === "bright") {
+    const { luminary } = picked;
+    const estimate = luminary.star.photometry.gaia_estimate;
+    return (
+      <OverlayCard className="w-full">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <Eyebrow>Picked star · from Hipparcos</Eyebrow>
+            <p className="font-medium wrap-break-word">{luminary.label}</p>
+          </div>
+          <ClearButton label="Clear the pick" onClick={onClose} />
+        </div>
+        <Facts
+          columns={2}
+          facts={[
+            {
+              label: "Absolute G (estimated)",
+              value: <DerivedValue q={estimate?.absolute_g_mag} />,
+              source: ESTIMATE_SOURCE,
+            },
+            {
+              label: "BP − RP (estimated)",
+              value: <DerivedValue q={estimate?.bp_rp} />,
+              source: ESTIMATE_SOURCE,
+            },
+            {
+              label: "From the Sun",
+              value: <DerivedValue q={luminary.star.distance_from_sun} />,
+            },
+            { label: "Hp", value: <QuantityValue q={luminary.star.photometry.hp_mag} /> },
+          ]}
+        />
+        {!fullscreen && (
+          <Button asChild variant="ghost" size="xs" className="self-start text-nebula-soft">
+            <a href="#star-details">
+              All its values
+              <ArrowDownIcon data-icon="inline-end" />
+            </a>
+          </Button>
+        )}
       </OverlayCard>
     );
   }
@@ -232,6 +301,147 @@ export function SunDetails({ onClose }: { onClose: () => void }) {
           given against it.
         </p>
       </div>
+    </div>
+  );
+}
+
+/** Where an estimated G or BP − RP comes from, wherever one is shown. */
+const ESTIMATE_SOURCE =
+  "Estimated by the API from Hipparcos's Hp magnitude and colors, by Gaia EDR3's published relations between the two catalogs (Riello et al. 2021, A&A 649, A3). Not a Gaia measurement.";
+
+/**
+ * The card under the diagram of one of the brightest stars, marked from Hipparcos: its
+ * Hipparcos values as published, and the estimates that place it.
+ */
+export function BrightDetails({
+  luminary,
+  catalogs,
+  onClose,
+}: {
+  luminary: Luminary;
+  catalogs: CatalogInfo[];
+  onClose: () => void;
+}) {
+  const { star } = luminary;
+  const { object, position, photometry: ph } = star;
+  const estimate = ph.gaia_estimate;
+  return (
+    <div className={CARD}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <CardEyebrow>Picked star · from Hipparcos</CardEyebrow>
+          <h3 className="text-xl font-medium wrap-break-word">
+            {object ? <ObjectLink object={object} /> : luminary.label}
+          </h3>
+          <span className="font-mono text-xs text-muted-foreground">HIP {star.hip}</span>
+          {object ? (
+            <TypeBadge type={object.object_type} className="self-start" />
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              No Arcosmos object is linked to this catalog row yet.
+            </p>
+          )}
+        </div>
+        <ClearButton label="Clear the pick" onClick={onClose} />
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-3 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <dl className={FACTS}>
+          <Fact
+            label={
+              <>
+                Absolute G, estimated
+                <Hint label="About the estimated absolute G">
+                  The estimated G + 5 log₁₀(parallax / mas) − 10, with no extinction correction. Its
+                  uncertainty is the estimate's and the parallax's together. It places the star up
+                  and down the diagram.
+                </Hint>
+              </>
+            }
+          >
+            <DerivedValue q={estimate?.absolute_g_mag} />
+          </Fact>
+          <Fact
+            label={
+              <>
+                BP − RP, estimated
+                <Hint label="About the estimated BP − RP">
+                  {ESTIMATE_SOURCE} From V − I; its uncertainty is the relation's scatter.
+                </Hint>
+              </>
+            }
+          >
+            <DerivedValue q={estimate?.bp_rp} />
+          </Fact>
+          <Fact
+            label={
+              <>
+                G, estimated
+                <Hint label="About the estimated G">
+                  {ESTIMATE_SOURCE} Hp plus G − Hp from{" "}
+                  {estimate?.g_mag.from === "b_v" ? "B − V" : "V − I"}, whichever of the two colors
+                  gives the smaller uncertainty.
+                </Hint>
+              </>
+            }
+          >
+            <DerivedValue q={estimate?.g_mag} />
+          </Fact>
+          <Fact label="From the Sun">
+            <DerivedValue q={star.distance_from_sun} />
+          </Fact>
+          <Fact label="Parallax">
+            <QuantityValue q={star.parallax} />
+          </Fact>
+          <Fact label="Hp (Hipparcos)">
+            <QuantityValue q={ph.hp_mag} />
+          </Fact>
+          <Fact label="B − V">
+            <QuantityValue q={ph.b_v} />
+          </Fact>
+          <Fact label="V − I">
+            <QuantityValue q={ph.v_i} />
+          </Fact>
+          <Fact label="Position (ICRS)">
+            <span className="flex min-w-0 flex-col font-mono text-xs tabular-nums wrap-anywhere">
+              <span>
+                {position.ra}°, {position.dec}°
+              </span>
+              <span className="text-muted-foreground">
+                {formatRa(position.ra)} {formatDec(position.dec)}
+                {position.epoch !== null && ` · J${position.epoch}`}
+              </span>
+            </span>
+          </Fact>
+          <Fact label="From">
+            <SourceLabel source={star.source} catalogs={catalogs} />
+          </Fact>
+        </dl>
+        <p className="text-xs text-muted-foreground">
+          The nearby-stars catalogs don't hold this star: it is beyond them, or too bright for Gaia.
+          Its parallax, Hp and colors are Hipparcos's, as published. Its place on the diagram is an
+          estimate of what Gaia would have measured, and the bars through its mark are one sigma.
+          Dust dims and reddens a star this far away, sometimes by several tenths of a magnitude,
+          and nothing here corrects for it.
+        </p>
+      </div>
+
+      {object && (
+        <div className="flex flex-wrap gap-2 lg:col-start-1 lg:row-start-2">
+          <Button asChild variant="outline" size="sm">
+            <Link to="/apps/lookup" search={{ q: object.id }}>
+              Look it up
+              <ArrowRightIcon data-icon="inline-end" />
+            </Link>
+          </Button>
+          <Button asChild variant="ghost" size="sm" className="text-nebula-soft">
+            <Link to="/apps/sizes" search={{ a: "Sun", b: object.id }}>
+              Its size beside the Sun
+              <ArrowRightIcon data-icon="inline-end" />
+            </Link>
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

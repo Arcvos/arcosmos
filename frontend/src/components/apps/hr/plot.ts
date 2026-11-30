@@ -229,7 +229,7 @@ export function census(p: Plotted, mask: Uint8Array, selection: Box | null): Cen
 export type View = Box;
 
 /** The whole diagram, as it opens: every star the catalogs hold fits. */
-export const HOME: View = { x0: -0.9, x1: 5.5, y0: -4.5, y1: 20.5 };
+export const HOME: View = { x0: -0.9, x1: 5.5, y0: -9, y1: 20.5 };
 
 /** The view never leaves these bounds, nor closes in past these spans. */
 const LIMITS: Box = { x0: -2.5, x1: 7.5, y0: -12, y1: 27 };

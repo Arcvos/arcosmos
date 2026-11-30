@@ -94,7 +94,7 @@ const getCatalogRowRoute = apiRoute({
     + 'Archive: a planet name (`pl_name`), giving its row in the composite parameters table, or a host '
     + 'name (`hostname`), giving the row its stellar parameters are read from (its first planet in the '
     + "archive's order). JMDC: the star's name as the catalog writes it (`ID1`, such as `HD39801`), "
-    + 'giving every measurement of the star, one row each, in `rows`.\n\n'
+    + 'giving every measurement of the star, one row each, in `rows`. Hipparcos: the HIP number.\n\n'
     + '`nearby-stars` has no records of its own: its rows are CNS5 and GCNS records, which `source` names '
     + 'in nearby-search results.',
   request: {

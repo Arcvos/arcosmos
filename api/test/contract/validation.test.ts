@@ -30,6 +30,8 @@ describe('request validation', () => {
     ['a declination past the pole', `/sky/cone?ra=10&dec=95&radius=${enc('1 arcmin')}`],
     ['a unit in the wrong case', `/sky/cone?ra=10&dec=10&radius=${enc('1 ARCMIN')}`],
     ['a bare magnitude', '/stars?g_mag_max=6'],
+    ['a bare Hipparcos magnitude', '/stars/bright?hp_mag_max=3'],
+    ['a cursor this API did not issue', '/stars/bright?cursor=abc'],
     ['a bare planet radius', '/exoplanets?radius_max=2'],
     ['a limit of zero', `/sky/cone?ra=10&dec=10&radius=${enc('1 arcmin')}&limit=0`],
   ])('rejects %s with 400 invalid_request', async (_, path) => {

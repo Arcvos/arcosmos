@@ -15,6 +15,8 @@ export interface HrSearch {
   regions?: boolean;
   /** Draws the lines of constant radius. */
   radii?: boolean;
+  /** `false` hides the brightest stars' marks and names, which show otherwise. */
+  bright?: boolean;
   /** The selected box: `x0,x1,y0,y1` in BP - RP and absolute G. */
   sel?: string;
 }
@@ -48,6 +50,7 @@ export function parseSearch(search: Record<string, unknown>): HrSearch {
     ...((search.eye === true || search.eye === "true") && { eye: true }),
     ...((search.regions === false || search.regions === "false") && { regions: false }),
     ...((search.radii === true || search.radii === "true") && { radii: true }),
+    ...((search.bright === false || search.bright === "false") && { bright: false }),
     ...(sel && { sel: selectionParam(sel) }),
   };
 }

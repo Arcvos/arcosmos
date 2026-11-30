@@ -347,6 +347,28 @@ and the frontend shows the same reference inside the site at `/docs/api`.
   - About 966 rows still have no G of either kind: mostly brown dwarfs (Luhman 16, WISE 0855),
     faint GCNS companions, and the Sun's own row.
 - The ingest could carry more errors: CNS5's BP and RP errors, and GCNS's G errors.
+- `GET /stars/bright` (`bright-stars.ts`) lists the Hipparcos stars (`hipparcos.stars`, the
+  2007 new reduction, VizieR I/311), brightest first by Hp, with cursors. `hp_mag_max` keeps
+  the stars at least that bright: `3 mag` gives 165. It is a table of its own, not part of
+  `nearby.stars`: the stars that look brightest are mostly luminous and far (Betelgeuse,
+  Rigel, Antares, Deneb), too bright for Gaia and beyond 100 pc.
+  - Position (converted from radians), parallax, Hp, B−V and V−I are as published.
+  - `photometry.gaia_estimate` is derived (`hipparcos-photometry.ts`): the G, BP − RP and
+    absolute G Gaia would have measured, by Gaia EDR3's own relations (Riello et al. 2021,
+    A&A 649, A3, Table C.2), each used only in the color range of Table C.1.
+    - G is Hp plus G − Hp from B−V (scatter 0.024, plus the color's error through the slope)
+      or from V−I (scatter 0.082, no published error), whichever is the more certain.
+      Betelgeuse's B−V has an error of 0.51, so it takes V−I.
+    - BP − RP is from V−I. Null outside −0.5 to 3.5.
+    - No extinction correction, which matters at these distances.
+  - The file has no null marker: zeros in B−V, its error and V−I together mean no color
+    (`hipparcosColorless` in `measurements.ts`), and an error of zero beside a color means
+    none given. About 4,000 parallaxes are zero or negative, and give no distance.
+  - `nearby_star` names the star's row in `nearby.stars`, through its object and
+    `nearby.star_objects`, so a client joining the two lists doesn't count a star twice.
+  - Identity sync links Hipparcos stars to objects by HIP number (`_link_hipparcos`), so run
+    `pnpm ingest hipparcos` then `pnpm ingest identity`. `GET /objects/{identifier}` then
+    lists Hipparcos's parallax, proper motion, Hp and colors among the measurements.
 - `GET /stars/all` (`stars-all.ts`) is every row of the table at once (332,004), as an Apache
   Arrow IPC stream (`application/vnd.apache.arrow.stream`), about 25 MB (12 MB gzipped). The
   same table as JSON pages would be 333 pages and about 380 MB.
@@ -1137,7 +1159,7 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
   - Radii the API derives are rounded to their uncertainty, published ones printed as
     published. The ratio is rounded to the two radii's combined uncertainty.
   - Below the frame, each star's card shows where its radius comes from (`RadiusBlock`).
-- **H–R diagram** (`/apps/hr?q=…&d=…&poe=…&eye=true&regions=false&radii=true&sel=…`,
+- **H–R diagram** (`/apps/hr?q=…&d=…&poe=…&eye=true&regions=false&radii=true&bright=false&sel=…`,
   `components/apps/hr/`) plots every star of the nearby-stars table by BP − RP and absolute
   G. It is the first app built for teaching: OpenStax *Astronomy 2e* sections 18.4 (the
   diagram), 18.1 (the census) and 19.2 (parallax).
@@ -1155,12 +1177,36 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
     250 ms after the last change (`change` in `HrView.tsx`).
     - `d` is the farthest distance in parsecs, `poe` the least parallax over error, `eye`
       only stars brighter than apparent G 6.
-    - `regions=false` hides the regions' names, `radii` draws the radius lines, and `sel` is
-      the selected box as `x0,x1,y0,y1`.
+    - `regions=false` hides the regions' names, `radii` draws the radius lines,
+      `bright=false` hides the brightest stars, and `sel` is the selected box as
+      `x0,x1,y0,y1`.
   - **A searched star is picked, not navigated to.** The loader asks
     `GET /objects/{q}/nearby` for the smallest sphere (`viewDiagram` in `server/hr.ts`), and
-    its center's catalog and record name the row. A planet stands for its host. A star
-    beyond the table, or one with no G or color, is a notice.
+    its center's catalog and record name the row. A planet stands for its host. For a star
+    beyond the table it asks `GET /objects/{q}` which object that is, and picks it if it is
+    one of the brightest stars (below). Otherwise, or with no G or color, it is a notice.
+  - **The brightest stars** (`bright.ts`, on unless `bright=false`) fill in the supergiants.
+    The loader asks `GET /stars/bright?hp_mag_max=3 mag` (165 stars) with every page load.
+    - One the nearby-stars table holds (`nearby_star`, and plotted) keeps its own point and
+      only gets its name. The others are **marked** (✦) from `gaia_estimate`, with bars one
+      sigma long each way: about 100, among them every supergiant.
+    - A marked star needs an estimated BP − RP and absolute G and a parallax of at least 5
+      sigma (`MIN_PARALLAX_OVER_ERROR`). The rest are counted as unplaced.
+    - They're chosen for being bright, not near, so the census never counts them, the
+      selection box ignores them, and the panel's notice says so. The distance and parallax
+      filters apply to them.
+    - Names (`drawBrightest` in `draw.ts`) go to proper names only, brightest in the sky
+      first, each on the first of right, left, above, below and the corners that's clear of
+      other names and of the marks (`placeName`). A star with its own point reserves no room.
+    - **Names are capped by spacing**, since naming every one crowded the blue giants: a star
+      is named only if no named star is within 64 px (`NAME_SPACING`), so closing in names
+      more. The first-magnitude stars (Hp under 1.5, `prominent`: Rigel, Deneb, Antares,
+      Aldebaran) need only 24 px, and are named over a mark if nothing is clear. The
+      first-magnitude supergiants are always named: Rigel and Deneb lie 20 px apart.
+    - A mark is picked before any plotted star (`MARK_REACH`), as `{ kind: "bright", hip }`.
+      Its card (`BrightDetails`) prints the Hipparcos values as published and the estimates.
+    - `HOME` reaches absolute G −9 for them. "Supergiants" joins the regions' names, over
+      the top of the band, while a marked star is more luminous than absolute G −4.5.
   - **A picked star's values** come from `GET /sky/nearby` for a 0.001 pc sphere at its
     place (`useRecord`), as the neighborhood's bulk stars do, and are printed as published.
     A hovered star shows only its name, since the stream's values are float32.
@@ -1188,9 +1234,8 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
   - **Controls:** drag pans, Ctrl + scroll (scroll in full screen), pinch, double click and
     + and − zoom, 0 resets, a click picks, Escape clears the selecting, then the selection,
     then the pick.
-  - **Not built yet:** supergiants (none lies within the table, so the top of the diagram
-    is empty and searching Betelgeuse gives a notice), cluster diagrams from the Gaia tiles,
-    worksheets with guiding questions, and an instructor key.
+  - **Not built yet:** cluster diagrams from the Gaia tiles, worksheets with guiding
+    questions, and an instructor key. The supergiants' places aren't corrected for dust.
 
 - **Constellations** (`/apps/constellations?c=…&star=…`, `components/apps/constellations/`)
   is a carousel of twenty well-known constellations: the one shown in the middle of the

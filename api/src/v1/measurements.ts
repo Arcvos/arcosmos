@@ -30,6 +30,8 @@ interface QuantitySpec {
   reference?: { column: string; format: 'bibcode' | 'html_link' }
   /** Read the quantity only when this column's value is (or isn't) one of these. */
   when?: { column: string; in?: string[]; notIn?: string[] }
+  /** True of a row where the catalog wrote a placeholder, not a value. Reads `columns`. */
+  placeholder?: { columns: string[]; test: (row: Row) => boolean }
 }
 
 export interface RecordTable {
@@ -226,6 +228,31 @@ const JMDC: RecordTable = {
   })),
 }
 
+// Hipparcos, the new reduction (van Leeuwen 2007): one row per star, keyed by HIP number.
+// The astrometry is the re-reduction's, at epoch J1991.25; Hp, B-V and V-I are the 1997
+// catalogue's, repeated. The file has no null marker: a star with no color has zeros in
+// B-V, its error and V-I together (1,143 rows), which hipparcosColorless tells apart from
+// a measured color of zero. V-I has no error column.
+export function hipparcosColorless(row: Row): boolean {
+  return num(row['B-V']) === 0 && num(row['e_B-V']) === 0 && num(row['V-I']) === 0
+}
+
+const HIPPARCOS_COLORS = { columns: ['B-V', 'e_B-V', 'V-I'], test: hipparcosColorless }
+
+const HIPPARCOS: RecordTable = {
+  table: 'hipparcos.stars',
+  key: 'HIP',
+  quantities: [
+    { quantity: 'parallax', value: 'Plx', unit: 'mas', uncertainty: symmetric('e_Plx') },
+    { quantity: 'proper_motion_ra', value: 'pmRA', unit: 'mas/yr', uncertainty: symmetric('e_pmRA') },
+    { quantity: 'proper_motion_dec', value: 'pmDE', unit: 'mas/yr', uncertainty: symmetric('e_pmDE') },
+    { quantity: 'magnitude_hipparcos_hp', value: 'Hpmag', unit: 'mag', uncertainty: symmetric('e_Hpmag') },
+    { quantity: 'color_b_v', value: 'B-V', unit: 'mag', uncertainty: symmetric('e_B-V'),
+      placeholder: HIPPARCOS_COLORS },
+    { quantity: 'color_v_i', value: 'V-I', unit: 'mag', placeholder: HIPPARCOS_COLORS },
+  ],
+}
+
 const ARCHIVE_ID = 'nasa-exoplanet-archive'
 
 /** The table and key to read a catalog record from, if its catalog has measurements. */
@@ -235,6 +262,7 @@ export function recordTable(catalog: string, recordKey: string): { spec: RecordT
     case 'cns5': return { spec: CNS5, key: recordKey }
     case 'gcns': return { spec: GCNS, key: recordKey }
     case 'jmdc': return { spec: JMDC, key: recordKey }
+    case 'hipparcos': return { spec: HIPPARCOS, key: recordKey }
     case ARCHIVE_ID:
       if (recordKey.startsWith('planet:')) return { spec: ARCHIVE_PLANET, key: recordKey.slice(7) }
       if (recordKey.startsWith('host:')) return { spec: ARCHIVE_HOST, key: recordKey.slice(5) }
@@ -258,7 +286,8 @@ export function columnsOf(spec: RecordTable): string[] {
     if (u?.kind === 'error_ellipse') { columns.add(u.major); columns.add(u.minor); columns.add(u.angle) }
     if (u?.kind === 'percentiles') { columns.add(u.p16); columns.add(u.p84) }
     const basis = typeof q.basis === 'string' ? [q.basis] : q.basis?.columns ?? []
-    for (const c of [q.limit, ...basis, q.quality, q.note, q.reference?.column, q.when?.column]) if (c) columns.add(c)
+    for (const c of [q.limit, ...basis, q.quality, q.note, q.reference?.column, q.when?.column,
+                     ...(q.placeholder?.columns ?? [])]) if (c) columns.add(c)
   }
   return [...columns]
 }
@@ -329,6 +358,7 @@ export function measurementsFrom(spec: RecordTable, row: Row, source: Source): M
       if (q.when.in && (v === null || !q.when.in.includes(v))) continue
       if (q.when.notIn && v !== null && q.when.notIn.includes(v)) continue
     }
+    if (q.placeholder?.test(row)) continue
     const raw = row[q.value]
     const value = typeof raw === 'string' ? text(raw) : num(raw)
     if (value === null) continue

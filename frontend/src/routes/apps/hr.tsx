@@ -32,6 +32,18 @@ const EXAMPLES: ExampleLink[] = [
     search: { sel: "-0.6,1.9,9.5,17.5", radii: true },
   },
   {
+    label: "Betelgeuse",
+    shows: "A red supergiant, far beyond the nearby stars",
+    to: "/apps/hr",
+    search: { q: "Betelgeuse" },
+  },
+  {
+    label: "Rigel",
+    shows: "A blue supergiant, tens of thousands of times the Sun's light",
+    to: "/apps/hr",
+    search: { q: "Rigel" },
+  },
+  {
     label: "Sirius",
     shows: "The brightest star in the night sky, on the main sequence",
     to: "/apps/hr",
@@ -65,7 +77,14 @@ export const Route = createFileRoute("/apps/hr")({
   loader: ({ deps }) => viewDiagram({ data: { q: deps.q } }),
   head: ({ loaderData }) => {
     const body = loaderData?.located?.body;
-    const name = body && "data" in body ? body.metadata.center.object.canonical_name : null;
+    // A star beyond the nearby-stars table is named by the object the search resolved to.
+    const beyond = loaderData?.located?.object;
+    const name =
+      body && "data" in body
+        ? body.metadata.center.object.canonical_name
+        : beyond && "data" in beyond
+          ? beyond.data.canonical_name
+          : null;
     return {
       meta: [
         { title: name ? `${name} | H–R diagram | Arcosmos` : "H–R diagram | Arcosmos" },
@@ -73,7 +92,7 @@ export const Route = createFileRoute("/apps/hr")({
           name: "description",
           content: name
             ? `${name} on the Hertzsprung–Russell diagram of every star within about 100 parsecs of the Sun, by Gaia color and absolute magnitude.`
-            : "An interactive Hertzsprung–Russell diagram of every star within about 100 parsecs of the Sun: filter by distance, find a star, and select a group to see where it lies in space.",
+            : "An interactive Hertzsprung–Russell diagram of every star within about 100 parsecs of the Sun, with the sky's brightest stars and supergiants marked: filter by distance, find a star, and select a group to see where it lies in space.",
         },
       ],
     };

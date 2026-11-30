@@ -79,6 +79,13 @@ export function Controls({
           Regions
         </Toggle>
         <Toggle
+          on={search.bright !== false}
+          onClick={() => onChange({ bright: search.bright === false ? undefined : false })}
+          title="Mark and name the brightest stars in the sky, from Hipparcos: among them the supergiants, which lie beyond the nearby-stars catalogs"
+        >
+          Brightest
+        </Toggle>
+        <Toggle
           on={Boolean(search.radii)}
           onClick={() => onChange({ radii: search.radii ? undefined : true })}
           title="Draw the lines along which stars of one radius lie (approximate)"
