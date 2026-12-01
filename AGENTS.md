@@ -369,8 +369,23 @@ and the frontend shows the same reference inside the site at `/docs/api`.
   is normalized (`normalize_identifier`: case, spacing, punctuation, Greek letters and their
   names, constellation genitives), matched against our identifiers and SIMBAD's, and ranked by
   confidence, then `letter_match`, then `name_match` (how closely the query matches the
-  object's own names). A tie on all three is a 300 `ambiguous_identifier`; otherwise the best
-  wins and the rest are `other_candidates`.
+  object's own names), then `citations`. A tie on the first three is a 300
+  `ambiguous_identifier`, unless citations break it (below); otherwise the best wins and the
+  rest are `other_candidates`, each with its `citations`.
+  - **Citations break ties** (`citations`, SIMBAD's `basic.nbref`, 0017): the first of tied
+    candidates wins when SIMBAD lists at least 10 times as many publications for it as for
+    the next (`CITATION_FACTOR` in `objects.ts`), and `resolution.chosen_by` says
+    `citations`. "M 87" is the galaxy (7,986) over the variable star `SV* M 87` (4). Close
+    pairs stay ambiguous: "tau CMa", the star (443) or the cluster NGC 2362 (434). Of the
+    229 SIMBAD proper names several objects share, the rule decides 70.
+  - **A loose match** (0017) when nothing matches exactly: the query's letters and digits
+    alone (`loose_key`) against `name_lookup`, the loose keys of SIMBAD's proper names and
+    our own names, aliases and display names (about 23,000). "Stephenson 218", "Stephenson 2
+    18" and "Westerlund 126" find Stephenson 2-18 and Westerlund 1-26, with `match: loose`.
+    Designations are left out: their loose keys collide (`BD+12 345`, `BD+1 2345`) and they
+    number 73 million. Identity sync rebuilds the table (`refresh_name_lookup()`).
+  - **Not built yet:** suggestions for typos ("Betelguese"), with `pg_trgm` over the same
+    names, offered rather than resolved, and suggestions as you type in the search boxes.
   - **Mu and nu are Greek letters unless written in capitals** (`letter_match`, 0016).
     Normalizing folds case, so `mu cep` is both μ Cephei and the variable star MU Cep, in 70
     constellations (only mu and nu: XI and PI aren't GCVS names). "Mu Cephei", "mu Cep" and

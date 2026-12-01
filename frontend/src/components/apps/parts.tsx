@@ -222,6 +222,15 @@ export function ResolutionNote({
         {catalogShortName(resolution.source_catalog, catalogs)} lists it. Confidence{" "}
         {formatConfidence(resolution.confidence)}.
       </p>
+      {resolution.chosen_by === "citations" && (
+        <p>
+          Other objects go by this name too. This one was chosen because SIMBAD lists at least ten
+          times as many publications about it
+          {resolution.other_candidates[0]?.citations != null &&
+            ` (${resolution.other_candidates[0].citations} for the next)`}
+          .
+        </p>
+      )}
       {resolution.other_candidates.length > 0 && (
         <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
           <span>It could also name</span>

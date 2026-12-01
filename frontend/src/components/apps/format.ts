@@ -268,7 +268,7 @@ export function methodLabel(method: string) {
 }
 
 /** How a query relates to the object's own names (Resolution and Candidate `match`). */
-export function nameMatchLabel(match: "alias" | "name_variant" | "name") {
+export function nameMatchLabel(match: "alias" | "name_variant" | "name" | "loose") {
   switch (match) {
     case "name":
       return "one of its names";
@@ -276,6 +276,8 @@ export function nameMatchLabel(match: "alias" | "name_variant" | "name") {
       return "a spelling of one of its names";
     case "alias":
       return "one of its identifiers";
+    case "loose":
+      return "one of its names written without its spaces or punctuation";
   }
 }
 

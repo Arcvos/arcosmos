@@ -137,6 +137,10 @@ def sync(cfg: Config) -> dict[str, Any]:
             log.info("nearby-stars links: %s", stats["nearby_star_links"])
             # Cone-search pixels for positions SIMBAD's own index misses (sky_index.py).
             stats["sky_index_fallback"] = sky_index.refresh(conn)
+            # Name-like identifiers by loose key, for resolution's loose match
+            # (db/migrations/0017). They follow the identifiers just synced.
+            (stats["name_lookup"],) = conn.execute("select refresh_name_lookup()").fetchone()
+            log.info("name lookup: %s names", stats["name_lookup"])
             releases.finish_run(conn, run_id, "succeeded", details={
                 "inputs": {k: v["release_id"] for k, v in inputs.items()}, **stats})
             return stats

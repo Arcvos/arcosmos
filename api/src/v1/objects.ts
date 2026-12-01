@@ -64,7 +64,14 @@ const MAX_CANDIDATES = 10
 /** How the query relates to the object's own names (resolve_identifier's name_match). */
 const NAME_MATCH = ['alias', 'name_variant', 'name'] as const
 
-interface CandidateRow {
+/**
+ * A tie between equally good candidates is broken only when SIMBAD lists at least this many
+ * times as many publications for the first as for the next: "M 87" is the galaxy, not the
+ * star SIMBAD also files under that name, while near-equal pairs stay ambiguous.
+ */
+export const CITATION_FACTOR = 10
+
+export interface CandidateRow {
   object_id: string
   canonical_name: string
   object_type: string | null
@@ -79,11 +86,19 @@ interface CandidateRow {
    * letter, or in capitals as a variable-star name ('MU Cep'). See db/migrations/0016.
    */
   letter_match: number
+  /** Publications SIMBAD lists for the object (basic.nbref); null without a SIMBAD record. */
+  citations: number | null
+  /** True when only the loose key matched: letters and digits alike, nothing exactly. */
+  loose: boolean
 }
 
 /** Two candidates the query names equally well: the same confidence and both ranks. */
 function tied(a: CandidateRow, b: CandidateRow): boolean {
   return a.confidence === b.confidence && a.letter_match === b.letter_match && a.name_match === b.name_match
+}
+
+function matchOf(c: CandidateRow) {
+  return c.loose ? 'loose' as const : NAME_MATCH[c.name_match] ?? 'alias'
 }
 
 function candidateView(c: CandidateRow): Candidate {
@@ -92,9 +107,15 @@ function candidateView(c: CandidateRow): Candidate {
     canonical_name: c.canonical_name,
     object_type: c.object_type,
     matched_identifier: c.matched_identifier,
-    match: NAME_MATCH[c.name_match] ?? 'alias',
+    match: matchOf(c),
     confidence: c.confidence,
+    citations: c.citations,
   }
+}
+
+/** Whether the first of two tied candidates is cited enough more to be chosen. */
+function citedFarMore(best: CandidateRow, next: CandidateRow): boolean {
+  return (best.citations ?? 0) >= CITATION_FACTOR * Math.max(next.citations ?? 0, 1)
 }
 
 /** What resolving one identifier came to. */
@@ -123,11 +144,16 @@ function idOutcome(query: string, row: IdRow | undefined): Outcome {
   }
 }
 
-/** The outcome of resolve_identifier's candidates (best first) for a name or designation. */
-function nameOutcome(query: string, candidates: CandidateRow[]): Outcome {
+/**
+ * The outcome of resolve_identifier's candidates (best first, ties ordered by citations) for
+ * a name or designation. A tie is ambiguous unless the first is cited CITATION_FACTOR times
+ * as often as the next.
+ */
+export function nameOutcome(query: string, candidates: CandidateRow[]): Outcome {
   const [best, next] = candidates
   if (!best) return { status: 'not_found', message: `No object is known by "${query}".` }
-  if (next && tied(next, best)) {
+  const chosenByCitations = next !== undefined && tied(next, best)
+  if (chosenByCitations && !citedFarMore(best, next)) {
     const equal = candidates.filter((c) => tied(c, best))
     return {
       status: 'ambiguous',
@@ -143,10 +169,11 @@ function nameOutcome(query: string, candidates: CandidateRow[]): Outcome {
       method: 'identifier',
       matched_identifier: best.matched_identifier,
       namespace: best.namespace,
-      match: NAME_MATCH[best.name_match] ?? 'alias',
+      match: matchOf(best),
       confidence: best.confidence,
       matched_by: best.method,
       source_catalog: best.source_catalog_id,
+      ...(chosenByCitations && { chosen_by: 'citations' as const }),
       other_candidates: candidates.slice(1, MAX_CANDIDATES).map(candidateView),
     },
   }
@@ -223,7 +250,8 @@ export async function resolveOutcomes(sql: Sql, queries: string[], parallel = 5)
       select q.ord::int as ord, r.*
       from json_array_elements_text(${JSON.stringify(chunk)}::text::json) with ordinality as q(query, ord)
       cross join lateral resolve_identifier(q.query) r
-      order by q.ord, r.confidence desc, r.letter_match desc, r.name_match desc, r.canonical_name`),
+      order by q.ord, r.confidence desc, r.letter_match desc, r.name_match desc,
+               r.citations desc nulls last, r.canonical_name`),
   ])
 
   const byName = new Map<string, CandidateRow[]>()

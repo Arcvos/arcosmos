@@ -498,7 +498,12 @@ function ResolvedCells({
 }
 
 /** Short forms of nameMatchLabel, for the table. */
-const MATCH_LABELS = { name: "Name", name_variant: "Spelling", alias: "Identifier" } as const;
+const MATCH_LABELS = {
+  name: "Name",
+  name_variant: "Spelling",
+  alias: "Identifier",
+  loose: "Name without punctuation",
+} as const;
 
 function CandidatesRow({
   row,

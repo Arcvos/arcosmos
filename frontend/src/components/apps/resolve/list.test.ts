@@ -49,6 +49,7 @@ const ambiguous: AmbiguousEntry = {
       matched_identifier: "Fomalhaut B",
       match: "name",
       confidence: 1,
+      citations: 323,
     },
     {
       id: "22222222-2222-4222-8222-222222222222",
@@ -57,6 +58,7 @@ const ambiguous: AmbiguousEntry = {
       matched_identifier: "Fomalhaut b",
       match: "name",
       confidence: 1,
+      citations: 210,
     },
   ],
 };

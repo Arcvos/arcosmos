@@ -270,13 +270,20 @@ export const ObjectSchema = z.object({
   sources: z.array(CatalogRecordSchema),
 }).openapi('Object')
 
+const NameMatchSchema = z.enum(['alias', 'name_variant', 'name', 'loose'])
+
 export const CandidateSchema = z.object({
   id: z.uuid(),
   canonical_name: z.string(),
   object_type: z.string().nullable(),
   matched_identifier: z.string(),
-  match: z.enum(['alias', 'name_variant', 'name']),
+  match: NameMatchSchema,
   confidence: z.number(),
+  citations: z.number().int().nullable().openapi({
+    description: 'How many publications SIMBAD lists for the object, a measure of how studied it is. Null for '
+      + 'an object without a SIMBAD record.',
+    example: 696,
+  }),
 }).openapi('Candidate', { description: 'Another object the query could name.' })
 
 export const ResolutionSchema = z.discriminatedUnion('method', [
@@ -290,14 +297,21 @@ export const ResolutionSchema = z.discriminatedUnion('method', [
     method: z.literal('identifier'),
     matched_identifier: z.string(),
     namespace: z.string(),
-    match: z.enum(['alias', 'name_variant', 'name']).openapi({
+    match: NameMatchSchema.openapi({
       description: "How the query relates to the object's own names: `name` is one of them "
         + 'as written (ignoring case and spaces), `name_variant` another spelling of one, '
-        + '`alias` another of its identifiers.',
+        + '`alias` another of its identifiers. `loose` matched only with spaces and punctuation '
+        + 'ignored (`Stephenson 218` for Stephenson 2-18), which is tried among names, not '
+        + 'designations, and only when nothing matches otherwise.',
     }),
     confidence: z.number(),
     matched_by: z.string(),
     source_catalog: z.string(),
+    chosen_by: z.enum(['citations']).optional().openapi({
+      description: 'Set when other objects match the query as well as this one, and it was chosen because '
+        + 'SIMBAD lists at least 10 times as many publications for it as for the next ("M 87" is the galaxy). '
+        + 'They are in `other_candidates`, with their `citations`. Without such a lead, the query is ambiguous.',
+    }),
     other_candidates: z.array(CandidateSchema),
   }).openapi('ResolutionByIdentifier'),
 ]).openapi('Resolution', { description: 'How the request was resolved to an object.' })

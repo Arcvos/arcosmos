@@ -230,6 +230,45 @@ describeWithDatabase('GET /objects/{identifier}', () => {
     expect(body.metadata.resolution.other_candidates.map((c: any) => c.id)).toContain(cepheid)
   })
 
+  it('matches a name loosely, without its spaces and dashes, only when nothing matches exactly', async () => {
+    // The compilation's display names with punctuation: "Stephenson 2-18", "Westerlund 1-26".
+    const names = await database()<{ identifier: string; object_id: string }[]>`
+      select identifier, object_id from object_identifiers
+      where namespace = 'display_name' and identifier ~ '[0-9]-[0-9]' order by identifier`
+    if (names.length === 0) return // the compilation isn't loaded
+    for (const { identifier, object_id } of names) {
+      const exact = await api(`/api/v1/objects/${enc(identifier)}`)
+      expect(exact.body.metadata.resolution.match, identifier).not.toBe('loose')
+      for (const variant of [identifier.replace(/-/g, ''), identifier.replace(/-/g, ' ')]) {
+        const { status, body } = await api(`/api/v1/objects/${enc(variant)}`)
+        expect(status, variant).toBe(200)
+        expect(body.data.id, variant).toBe(object_id)
+        expect(body.metadata.resolution.match, variant).toBe('loose')
+        expect(body.metadata.resolution.matched_identifier, variant).toBe(identifier)
+      }
+    }
+  })
+
+  it('breaks a tie for the object cited at least 10 times as often, and says so', async () => {
+    // "M 87" names the galaxy (7,986 publications in SIMBAD) and a variable star (SV* M 87).
+    const [galaxy] = await database()<{ id: string; nbref: number }[]>`
+      select coalesce(o.merged_into, o.id) as id, b.nbref
+      from simbad.basic b
+      join object_catalog_records r on r.catalog_id = 'simbad' and r.record_key = b.oid::text
+      join astronomical_objects o on o.id = r.object_id
+      where b.main_id = 'M  87'`
+    if (!galaxy) return // SIMBAD isn't loaded
+    const { status, body } = await api(`/api/v1/objects/${enc('M 87')}`)
+    expect(status).toBe(200)
+    expectSchema(ObjectResponseSchema, body)
+    expect(body.data.id).toBe(galaxy.id)
+    const resolution = body.metadata.resolution
+    if (resolution.chosen_by === 'citations') {
+      const [next] = resolution.other_candidates
+      expect(galaxy.nbref).toBeGreaterThanOrEqual(10 * Math.max(next.citations ?? 0, 1))
+    }
+  })
+
   it('derives nothing for an object without the inputs', async () => {
     for (const name of ['M 31', 'TRAPPIST-1 e']) {
       const { body } = await api(`/api/v1/objects/${enc(name)}`)
