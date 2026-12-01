@@ -4,6 +4,7 @@ import type { Candidate, CatalogInfo, Suggestion } from "api/rpc";
 import { ArrowLeftRightIcon, CircleAlertIcon } from "lucide-react";
 import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
 import { catalogShortName, objectTypeLabel } from "#/components/apps/format";
+import { NameCompletionBox } from "#/components/apps/NameCompletion";
 import { RadiusBlock } from "#/components/apps/lookup/RadiusBlock";
 import type { ObjectData } from "#/components/apps/lookup/types";
 import { seedOf } from "#/components/apps/portrait/ObjectPortrait";
@@ -399,7 +400,7 @@ function SizesSearch({ a, b, pending }: { a: string; b: string; pending: boolean
     }
   }
 
-  const field = "min-w-0 basis-0 text-sm";
+  const field = "w-full min-w-0 text-sm";
   return (
     <form
       role="search"
@@ -412,18 +413,29 @@ function SizesSearch({ a, b, pending }: { a: string; b: string; pending: boolean
     >
       {/* One bar, like the other apps' search: a star, the swap, another star, the submit. */}
       <InputGroup className="h-9 rounded-lg bg-card/70 pr-1 dark:bg-card/70">
-        <InputGroupInput
-          name="a"
+        <NameCompletionBox
+          app="sizes"
           value={first}
-          onChange={(event) => setFirst(event.target.value)}
-          placeholder="Star name or Gaia/HIP ID"
-          aria-label="First star, drawn on the left"
-          autoComplete="off"
-          spellCheck={false}
-          maxLength={200}
-          required
-          className={`${field} pl-3`}
-        />
+          onValueChange={setFirst}
+          onPick={(completion) => {
+            setFirst(completion.query);
+            go(completion.query, second);
+          }}
+        >
+          {(completion) => (
+            <InputGroupInput
+              {...completion}
+              name="a"
+              placeholder="Star name or Gaia/HIP ID"
+              aria-label="First star, drawn on the left"
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={200}
+              required
+              className={`${field} pl-3`}
+            />
+          )}
+        </NameCompletionBox>
         <InputGroupButton
           size="icon-xs"
           aria-label="Swap the two stars"
@@ -437,18 +449,29 @@ function SizesSearch({ a, b, pending }: { a: string; b: string; pending: boolean
         >
           <ArrowLeftRightIcon />
         </InputGroupButton>
-        <InputGroupInput
-          name="b"
+        <NameCompletionBox
+          app="sizes"
           value={second}
-          onChange={(event) => setSecond(event.target.value)}
-          placeholder="Star name or Gaia/HIP ID"
-          aria-label="Second star, drawn on the right"
-          autoComplete="off"
-          spellCheck={false}
-          maxLength={200}
-          required
-          className={field}
-        />
+          onValueChange={setSecond}
+          onPick={(completion) => {
+            setSecond(completion.query);
+            go(first, completion.query);
+          }}
+        >
+          {(completion) => (
+            <InputGroupInput
+              {...completion}
+              name="b"
+              placeholder="Star name or Gaia/HIP ID"
+              aria-label="Second star, drawn on the right"
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={200}
+              required
+              className={field}
+            />
+          )}
+        </NameCompletionBox>
         <InputGroupAddon align="inline-end">
           <SubmitButton pending={pending} label="Compare" />
         </InputGroupAddon>

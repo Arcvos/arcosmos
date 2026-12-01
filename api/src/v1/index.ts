@@ -13,6 +13,7 @@ import { account } from './account.ts'
 import { apiKeys } from './api-keys.ts'
 import { responseCache } from './cache.ts'
 import { brightStars } from './bright-stars.ts'
+import { names } from './names.ts'
 import { catalogs } from './catalogs.ts'
 import { classifications } from './classifications.ts'
 import { objectConeRoute, searchObjectCone, searchSkyCone, skyConeRoute } from './cone.ts'
@@ -297,6 +298,7 @@ export const routes = v1
   .route('/', stars)
   .route('/', allStarsRouter)
   .route('/', brightStars)
+  .route('/', names)
   .route('/', apiKeys)
   .route('/', account)
 

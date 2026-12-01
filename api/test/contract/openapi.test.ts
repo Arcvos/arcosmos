@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { api } from '../helpers.ts'
 
 const PATHS = [
-  '/objects/{identifier}', '/objects/resolve', '/objects/{identifier}/planets', '/objects/{identifier}/members',
+  '/objects/{identifier}', '/objects/resolve', '/names', '/objects/{identifier}/planets', '/objects/{identifier}/members',
   '/objects/{identifier}/parents', '/objects/{identifier}/solutions', '/objects/{identifier}/system',
   '/objects/{identifier}/classifications', '/objects/{identifier}/nearby', '/sky/nearby',
   '/objects/{identifier}/distance/{other}', '/objects/{identifier}/cone', '/sky/cone', '/stars', '/stars/all', '/stars/bright',

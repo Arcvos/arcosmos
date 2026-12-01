@@ -400,7 +400,24 @@ and the frontend shows the same reference inside the site at `/docs/api`.
       as an ambiguous line's candidate is chosen, isn't built.
     - Production needs `pg_trgm`, which PlanetScale lists as supported; the migration
       creates it.
-  - **Not built yet:** suggestions as you type in the search boxes.
+  - **Completion as a name is typed** (`GET /names?q=…&limit=…`, `names.ts`, 0019): for
+    search boxes. `complete_names()` reads `name_lookup`, each object once by its best name,
+    ranked:
+    1. a name starting with the query as typed (spaces and punctuation aside);
+    2. a name with a word starting with it as typed ("Centauri" in Proxima Centauri);
+    3. and 4. the same with both normalized ("alpha Cen" against "alf Cen …");
+    5. names that look like it ("Betelgu"), only when nothing ranks higher.
+
+    As typed comes first because normalizing abbreviates what a person is typing out:
+    "Proxima Cent" is `proxima cent`, which no normalized name (`proxima cen`) starts with.
+    Within a rank, the most cited object first, read from `name_lookup.citations`, which
+    `refresh_name_lookup()` fills. A query needs two letters or digits (one matched thousands
+    of names: 220 ms); from two it takes 8 to 25 ms.
+    - Each completion's `query` is what to request the object by: its name when the name
+      resolves to it (`resolveOutcomes`, so the two always agree), else its id ("Fomalhaut
+      b" the planet, which the name resolves past to the star Fomalhaut B).
+    - Names only, not designations: Bayer designations ("alf Cen") aren't in `name_lookup`,
+      so "alpha Cen" offers only look-alikes.
   - **Mu and nu are Greek letters unless written in capitals** (`letter_match`, 0016).
     Normalizing folds case, so `mu cep` is both μ Cephei and the variable star MU Cep, in 70
     constellations (only mu and nu: XI and PI aren't GCVS names). "Mu Cephei", "mu Cep" and
@@ -895,6 +912,23 @@ API client:
 - It prints values as published, never rounded. A value the API computes (in `derived`) is
   rounded to its uncertainty, with the value as computed on hover (`roundToUncertainty` in
   `format.ts`). The API itself returns it in full.
+
+**The search boxes complete names as they are typed** (`NameCompletionBox` in
+`components/apps/NameCompletion.tsx`, `completeNames` in `server/names.ts`, `GET /names`):
+the panel's box (lookup, system, neighborhood, Gaia, H–R) and both of the size comparison's.
+
+- The box stays a plain input in a GET form, so it works before the page hydrates; the list
+  is an ARIA combobox popup (a Radix popover, portalled into a full-screen frame).
+- Names are asked for once typing pauses for 150 ms, from two letters or digits, with the
+  app's label, and kept per app and query for the page's life.
+- Arrow keys move through the list, Enter picks a name (or submits the text as typed when
+  none is chosen), Escape closes it.
+- A pick requests the object by the completion's `query`: the panel searches at once; the
+  size comparison fills the field, and compares when the other field is filled.
+- The server function returns an empty list on any error: completion is a convenience.
+- Checked in headless Chrome on 2026-12-01: "Betel" offered Betelgeuse, Down and Enter
+  opened `?q=Betelgeuse`; "Steph" in the size comparison offered Stephan's Quintet,
+  Stephenson 2-18 and Steph 545.
 
 **A bare number in any app's search is a catalog number** (`identifierOf` in
 `frontend/src/lib/identifiers.ts`): up to six digits is a HIP number (`70890` is sent as
