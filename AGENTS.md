@@ -365,6 +365,18 @@ and the frontend shows the same reference inside the site at `/docs/api`.
     read. Without a build in the bucket, a Gaia-only source is simply not found.
   - **Not measured yet:** how long a lookup takes in a deployed Worker. Through the dev
     server it is about 0.6 s warm.
+- **Names resolve through `resolve_identifier`** (SQL, `db/migrations/0006`, `0016`): the query
+  is normalized (`normalize_identifier`: case, spacing, punctuation, Greek letters and their
+  names, constellation genitives), matched against our identifiers and SIMBAD's, and ranked by
+  confidence, then `letter_match`, then `name_match` (how closely the query matches the
+  object's own names). A tie on all three is a 300 `ambiguous_identifier`; otherwise the best
+  wins and the rest are `other_candidates`.
+  - **Mu and nu are Greek letters unless written in capitals** (`letter_match`, 0016).
+    Normalizing folds case, so `mu cep` is both μ Cephei and the variable star MU Cep, in 70
+    constellations (only mu and nu: XI and PI aren't GCVS names). "Mu Cephei", "mu Cep" and
+    "μ Cep" resolve to the Greek-letter star; "MU Cep" and "V* MU Cep", in capitals as GCVS
+    writes variable stars, to the variable. The other reading stays in `other_candidates`.
+    An integration test holds both directions.
 - `POST /objects/resolve` resolves up to 100 identifiers. Each gets its own status: `resolved`,
   `ambiguous`, `not_found` or `invalid`. A resolved entry carries the object's position as
   `GET /objects/{identifier}` gives it (`positionsOf` in `objects.ts`, one query per batch).

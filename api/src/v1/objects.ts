@@ -74,6 +74,16 @@ interface CandidateRow {
   method: string
   source_catalog_id: string
   name_match: number
+  /**
+   * 1 when the object is named with mu or nu written as the query writes it: as a Greek
+   * letter, or in capitals as a variable-star name ('MU Cep'). See db/migrations/0016.
+   */
+  letter_match: number
+}
+
+/** Two candidates the query names equally well: the same confidence and both ranks. */
+function tied(a: CandidateRow, b: CandidateRow): boolean {
+  return a.confidence === b.confidence && a.letter_match === b.letter_match && a.name_match === b.name_match
 }
 
 function candidateView(c: CandidateRow): Candidate {
@@ -117,11 +127,11 @@ function idOutcome(query: string, row: IdRow | undefined): Outcome {
 function nameOutcome(query: string, candidates: CandidateRow[]): Outcome {
   const [best, next] = candidates
   if (!best) return { status: 'not_found', message: `No object is known by "${query}".` }
-  if (next && next.confidence === best.confidence && next.name_match === best.name_match) {
-    const tied = candidates.filter((c) => c.confidence === best.confidence && c.name_match === best.name_match)
+  if (next && tied(next, best)) {
+    const equal = candidates.filter((c) => tied(c, best))
     return {
       status: 'ambiguous',
-      message: `"${query}" names ${tied.length} objects equally well. Request one by its id.`,
+      message: `"${query}" names ${equal.length} objects equally well. Request one by its id.`,
       candidates: candidates.slice(0, MAX_CANDIDATES).map(candidateView),
     }
   }
@@ -213,7 +223,7 @@ export async function resolveOutcomes(sql: Sql, queries: string[], parallel = 5)
       select q.ord::int as ord, r.*
       from json_array_elements_text(${JSON.stringify(chunk)}::text::json) with ordinality as q(query, ord)
       cross join lateral resolve_identifier(q.query) r
-      order by q.ord, r.confidence desc, r.name_match desc, r.canonical_name`),
+      order by q.ord, r.confidence desc, r.letter_match desc, r.name_match desc, r.canonical_name`),
   ])
 
   const byName = new Map<string, CandidateRow[]>()

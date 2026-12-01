@@ -205,6 +205,31 @@ describeWithDatabase('GET /objects/{identifier}', () => {
     }
   })
 
+  it('reads mu and nu as Greek letters unless they are written in capitals, as variable stars are', async () => {
+    // mu Cephei, the Garnet Star, and the unrelated Cepheid MU Cep share the key 'mu cep'.
+    const rows = await database()<{ main_id: string; id: string }[]>`
+      select b.main_id, coalesce(o.merged_into, o.id) as id
+      from simbad.basic b
+      join object_catalog_records r on r.catalog_id = 'simbad' and r.record_key = b.oid::text
+      join astronomical_objects o on o.id = r.object_id
+      where b.main_id in ('* mu. Cep', 'V* MU Cep')`
+    if (rows.length < 2) return // SIMBAD isn't loaded
+    const star = rows.find((r) => r.main_id === '* mu. Cep')!.id
+    const cepheid = rows.find((r) => r.main_id === 'V* MU Cep')!.id
+    const expected: [string, string][] = [
+      ['Mu Cephei', star], ['mu Cep', star], ['mu. Cep', star], ['μ Cep', star],
+      ['μ Cephei', star], ['MU Cep', cepheid], ['V* MU Cep', cepheid], ['MU Cephei', cepheid],
+    ]
+    for (const [query, id] of expected) {
+      const { status, body } = await api(`/api/v1/objects/${enc(query)}`)
+      expect(status, query).toBe(200)
+      expect(body.data.id, query).toBe(id)
+    }
+    // The other reading stays offered.
+    const { body } = await api(`/api/v1/objects/${enc('Mu Cephei')}`)
+    expect(body.metadata.resolution.other_candidates.map((c: any) => c.id)).toContain(cepheid)
+  })
+
   it('derives nothing for an object without the inputs', async () => {
     for (const name of ['M 31', 'TRAPPIST-1 e']) {
       const { body } = await api(`/api/v1/objects/${enc(name)}`)
