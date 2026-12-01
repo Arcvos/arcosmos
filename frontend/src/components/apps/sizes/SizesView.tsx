@@ -102,10 +102,7 @@ function outcomeOf(side: Side): Outcome {
   const classifications =
     side.classifications && "data" in side.classifications ? side.classifications.data : [];
   const radius = starRadius(object, isSun(object));
-  // SIMBAD files some stars under a candidate type that maps to no canonical one: Aldebaran
-  // is `LP?`, a candidate long-period variable. A radius in solar radii says it's a star.
-  const typed = object.object_type === null && radius ? { ...object, object_type: "star" } : object;
-  const portrait = portraitOf(typed, classifications, (id) => catalogShortName(id, catalogs));
+  const portrait = portraitOf(object, classifications, (id) => catalogShortName(id, catalogs));
   const name = object.canonical_name;
   if (portrait?.kind !== "stars") {
     const type = objectTypeLabel(object.object_type).toLowerCase();
@@ -115,7 +112,7 @@ function outcomeOf(side: Side): Outcome {
       title: `${name} isn't a star`,
       text:
         object.object_type === null
-          ? "No catalog classifies it, and no radius is known for it. The comparison draws stars."
+          ? "No catalog says what kind of object it is. The comparison draws stars."
           : `It's ${withArticle(type)}. The comparison draws stars.`,
     };
   }

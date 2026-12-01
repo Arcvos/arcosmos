@@ -109,6 +109,30 @@ describeWithDatabase('classifications and types', () => {
     expect(body.data).toHaveLength(n)
   })
 
+  it('types a star whose SIMBAD main type is a candidate by its confirmed types', async () => {
+    // Aldebaran is a candidate long-period variable (LP?), Stephenson 2-18 a candidate red
+    // supergiant (s?r). SIMBAD also types each a star (*), so neither is unclassified.
+    for (const name of ['Aldebaran', 'Stephenson 2-18']) {
+      const object = (await api(`/api/v1/objects/${enc(name)}`)).body.data
+      const { body } = await api(`/api/v1/objects/${object.id}/classifications`)
+      const main = body.data.find((c: any) => c.main)
+      expect(main.definition.candidate, name).toBe(true)
+      const confirmedStar = body.data.some((c: any) => c.definition?.candidate === false && c.definition.canonical_type === 'star')
+      expect(confirmedStar, name).toBe(true)
+      expect(object.object_type, name).toBe('star')
+      expect(body.metadata.current_types.canonical.type, name).toBe('star')
+    }
+  })
+
+  it('doesn\'t type a planet candidate a star, though SIMBAD also types it one', async () => {
+    // HD 169142 b: SIMBAD's main type is Pl?, and it also carries * (2026-12-01).
+    const object = (await api(`/api/v1/objects/${enc('HD 169142 b')}`)).body.data
+    const { body } = await api(`/api/v1/objects/${object.id}/classifications`)
+    expect(body.data.find((c: any) => c.main)?.otype).toBe('Pl?')
+    expect(body.data.some((c: any) => c.otype === '*')).toBe(true)
+    expect(object.object_type).not.toBe('star')
+  })
+
   it('lists every SIMBAD type with the canonical type SQL maps it to', async () => {
     const { body } = await api('/api/v1/types')
     expectSchema(TypesResponseSchema, body)

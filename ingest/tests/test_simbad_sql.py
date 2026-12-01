@@ -1,4 +1,4 @@
-"""SIMBAD's SQL helpers (db/migrations/0004_simbad.sql). Needs TEST_DATABASE_URL, like
+"""SIMBAD's SQL helpers (db/migrations/0004_simbad.sql, 0020). Needs TEST_DATABASE_URL, like
 test_normalize_identifier.py."""
 
 import os
@@ -75,3 +75,18 @@ def test_namespace(db, raw, expected):
 ])
 def test_object_type(db, otype, path, candidate, expected):
     assert db("select simbad_object_type(%s, %s, %s)", otype, path, candidate) == expected
+
+
+@pytest.mark.parametrize(("path", "expected"), [
+    ("* > Ma* > sg* > s*r", "star"),  # s?r, a candidate red supergiant
+    ("* > Ev* > LP*", "star"),  # LP?, a candidate long-period variable
+    ("* > Pl", "planet"),  # Pl?
+    ("* > LM* > BD*", "brown_dwarf"),  # BD?
+    ("* > Ev* > PN", "nebula"),  # PN?
+    ("G", "galaxy"),  # G?
+    ("grv > BH", "black_hole"),  # BH?
+    ("X", None),
+])
+def test_candidate_type(db, path, expected):
+    """What a candidate type would map to, confirmed (db/migrations/0020)."""
+    assert db("select simbad_candidate_type(%s)", path) == expected

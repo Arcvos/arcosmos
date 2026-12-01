@@ -189,7 +189,7 @@ def _inputs(conn: psycopg.Connection) -> dict[str, dict[str, Any]]:
         inputs["simbad"] = {
             "release_id": simbad["id"],
             **{t: physical(SIMBAD.pg_schema, t, simbad["release_identifier"])
-               for t in ("basic", "ident", "otypedef", "merges")},
+               for t in ("basic", "ident", "otypedef", "otypes", "merges")},
         }
     # JMDC is optional too. Its stars are found by name, so it links best with SIMBAD.
     if jmdc := releases.active_release(conn, JMDC_ID):
@@ -857,13 +857,35 @@ def _link_to_simbad(conn: psycopg.Connection, s: dict, params: dict) -> dict[str
             "link_conflicts": candidates - linked - pairs}
 
 
+def _simbad_type(s: dict) -> sql.Composed:
+    """The canonical type of SIMBAD object `b`, whose main type's definition is `d`.
+
+    Its main type's, mapped by simbad_object_type. A candidate main type maps to nothing,
+    so for one the object takes what it's a candidate for (simbad_candidate_type) when one
+    of its confirmed types maps to the same: Aldebaran, a candidate long-period variable
+    (`LP?`) also typed a star (`*`), is a star. See db/migrations/0020. The subquery runs
+    only for candidates, about 2 million objects.
+    """
+    return sql.SQL("""
+        coalesce(simbad_object_type(b.otype, d.path, d.is_candidate),
+                 case when d.is_candidate = 1 then (
+                     select c.type from (select simbad_candidate_type(d.path) as type) c
+                     where exists (
+                         select 1 from {otypes} o
+                         join {otypedef} od on od.otype = trim(o.otype)
+                         where o.oidref = b.oid and od.is_candidate = 0
+                           and simbad_object_type(od.otype, od.path, 0) = c.type))
+                 end)
+    """).format(otypes=s["otypes"], otypedef=s["otypedef"])
+
+
 def _create_simbad_objects(conn: psycopg.Connection, s: dict, params: dict) -> int:
     """An object for every SIMBAD object that has none, named and placed as SIMBAD has it."""
     return conn.execute(sql.SQL("""
         with missing as (
             select gen_random_uuid() as object_id, b.oid,
                    simbad_display_name(b.main_id) as name,
-                   simbad_object_type(b.otype, d.path, d.is_candidate) as object_type,
+                   {object_type} as object_type,
                    b.ra, b.dec
             from {basic} b
             left join {otypedef} d on d.otype = b.otype
@@ -886,7 +908,8 @@ def _create_simbad_objects(conn: psycopg.Connection, s: dict, params: dict) -> i
             (catalog_id, record_key, object_id, release_id, source_row, match_method, confidence)
         select %(simbad)s, oid::text, object_id, %(release)s, null, 'catalog_record', 1
         from missing
-    """).format(basic=s["basic"], otypedef=s["otypedef"]), params).rowcount
+    """).format(basic=s["basic"], otypedef=s["otypedef"], object_type=_simbad_type(s)),
+        params).rowcount
 
 
 def _apply_simbad_properties(conn: psycopg.Connection, s: dict, params: dict
@@ -896,13 +919,14 @@ def _apply_simbad_properties(conn: psycopg.Connection, s: dict, params: dict
     conn.execute(sql.SQL("""
         create temp table simbad_current on commit drop as
         select distinct on (r.object_id) r.object_id, b.ra, b.dec,
-               simbad_object_type(b.otype, d.path, d.is_candidate) as object_type
+               {object_type} as object_type
         from object_catalog_records r
         join {basic} b on b.oid = r.record_key::bigint
         left join {otypedef} d on d.otype = b.otype
         where r.catalog_id = %(simbad)s
         order by r.object_id, r.confidence desc, r.record_key
-    """).format(basic=s["basic"], otypedef=s["otypedef"]), params)
+    """).format(basic=s["basic"], otypedef=s["otypedef"], object_type=_simbad_type(s)),
+        params)
     positions = conn.execute("""
         update astronomical_objects o
         set ra_deg = c.ra, dec_deg = c.dec, coord_frame = 'ICRS', coord_epoch = 2000.0,

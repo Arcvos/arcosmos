@@ -64,7 +64,12 @@ const TYPES_DESCRIPTION =
   + 'types its planets `planet`, and CNS5 types the Sun `star`. The mapping is coarse on purpose. It follows the '
   + 'top of SIMBAD\'s hierarchy (a type under `*` maps to `star` unless listed otherwise), and leaves unmapped the '
   + 'candidate types, so that nothing is typed as what it only might be, and the types that say how an object was '
-  + 'detected rather than what it is (radio, infrared or X-ray source, and the like).'
+  + 'detected rather than what it is (radio, infrared or X-ray source, and the like).\n\n'
+  + 'An object whose main type is a candidate takes the canonical type of what it is a candidate for (the last '
+  + 'type in its `path`) when SIMBAD also gives it a confirmed type that maps to the same. Aldebaran\'s main type '
+  + 'is `LP?`, a candidate long-period variable, and SIMBAD also types it `*`, so it is a `star`: the doubt is '
+  + 'which kind of star, not whether it is one. A planet candidate stays untyped unless SIMBAD also types it a '
+  + 'planet.'
 
 const listTypesRoute = apiRoute({
   method: 'get',

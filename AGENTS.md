@@ -449,6 +449,16 @@ and the frontend shows the same reference inside the site at `/docs/api`.
 - `GET /types` lists Arcosmos's canonical types and SIMBAD's types (`simbad.otypedef`). The mapping
   between them is read live from `simbad_object_type()`.
 - `GET /types/{otype}` gives one type, with its ancestors, subtypes and candidate types.
+- **Candidate types map to no canonical type**, so nothing is typed as what it only might be.
+  - But an object whose main type is a candidate takes the canonical type of what it's a
+    candidate for, when one of its confirmed SIMBAD types maps to the same type
+    (`_simbad_type` in `identity.py`, `simbad_candidate_type()`, `db/migrations/0020`).
+  - Aldebaran (`LP?`) and Stephenson 2-18 (`s?r`) are also typed `*`, so they are stars: the
+    doubt is which kind of star. A planet candidate stays untyped unless SIMBAD also calls it
+    a planet.
+  - Measured on 2026-12-01: identity sync typed 1,826,873 objects this way, 1,791,690 of
+    them stars and 30,061 galaxies. 257,758 objects with a candidate main type stay untyped.
+    Untyped, the lookup called the stars unclassified and drew no portrait.
 
 **Spatial** (`nearby.ts`), all on the `nearby.stars` table (CNS5 and GCNS, to about 100 pc)
 
@@ -1361,8 +1371,9 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
       derived from JSDC's estimated diameter or inferred from a luminosity and a
       temperature (the tooltip and card say which);
     - for the Sun, 1 R☉, the IAU's nominal radius.
-  - An untyped object with a radius counts as a star. SIMBAD files some stars under a
-    candidate type that maps to no canonical type: Aldebaran is `LP?`.
+  - It draws what the lookup draws a portrait of: an untyped object isn't a star here
+    either. Aldebaran (`LP?`) is typed a star by its confirmed SIMBAD types (see Types).
+    The 14 JSDC stars still untyped are SIMBAD blends (`mul`).
   - A query that gives no star with a radius (not found, a planet, VY CMa) heads a
     `PanelPage` saying why. For a star with no radius, `missingRadiusReason` says which
     piece is missing: any angular diameter, or a parallax good to 5 sigma (μ Cep has a

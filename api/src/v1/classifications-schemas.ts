@@ -61,7 +61,8 @@ const simbadTypeShape = {
   canonical_type: canonicalType.nullable().openapi({
     description: 'The Arcosmos canonical type this SIMBAD type maps to, as `object_type` gives it; `GET /types` '
       + 'lists the canonical types and what maps to each. Null for candidate types and for types that say how '
-      + 'an object was detected rather than what it is (radio, infrared or X-ray source, ...).',
+      + 'an object was detected rather than what it is (radio, infrared or X-ray source, ...). An object whose '
+      + 'main type is a candidate can still be typed, by what its confirmed types share with it (see `GET /types`).',
     example: 'star',
   }),
 }
@@ -177,12 +178,15 @@ export const CurrentTypesSchema = z.object({
   canonical: z.object({
     type: canonicalType.nullable().openapi({
       description: 'The object\'s canonical type, as `target.object_type` and `GET /objects/{identifier}` give it. '
-        + 'Null when no source gives it a type Arcosmos maps (a SIMBAD candidate type such as `Pl?` maps to none).',
+        + 'Null when no source gives it a type Arcosmos maps: a SIMBAD candidate main type such as `Pl?` maps to '
+        + 'none, unless one of the object\'s confirmed SIMBAD types maps to what it is a candidate for.',
       example: 'star',
     }),
     source: orNull(SourceSchema).openapi({
       description: 'The catalog that set it, and that catalog\'s active release. Null with the type. When it is '
-        + '`simbad`, the type is derived from SIMBAD\'s main type: the first `simbad_main` entry\'s `canonical_type`.',
+        + '`simbad`, the type is derived from SIMBAD\'s main type: the first `simbad_main` entry\'s `canonical_type`, '
+        + 'or for a candidate main type, the canonical type of what it is a candidate for (`candidate_for`), which '
+        + 'one of the object\'s confirmed types shares (`GET /types` explains).',
     }),
   }).openapi({ description: 'Arcosmos\'s type for the object.' }),
   simbad_main: z.array(SimbadMainTypeSchema).openapi({
