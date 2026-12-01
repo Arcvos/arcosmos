@@ -1,7 +1,7 @@
 // Object lookup and resolution, against the loaded database.
 import { afterAll, describe, expect, it } from 'vitest'
 import { ResolveResponseSchema } from '../../src/v1/resolve.ts'
-import { AmbiguousSchema, NotFoundSchema, ObjectResponseSchema } from '../../src/v1/schemas.ts'
+import { AmbiguousSchema, ObjectResponseSchema, UnknownIdentifierSchema } from '../../src/v1/schemas.ts'
 import { api, closeDatabase, database, describeWithDatabase, expectSchema, postJson } from '../helpers.ts'
 
 const enc = encodeURIComponent
@@ -59,8 +59,39 @@ describeWithDatabase('GET /objects/{identifier}', () => {
     'answers 404 for %s (including queries that normalize to nothing)', async (query) => {
       const { status, body } = await api(`/api/v1/objects/${enc(query)}`)
       expect(status).toBe(404)
-      expectSchema(NotFoundSchema, body)
+      expectSchema(UnknownIdentifierSchema, body)
+      // An id is no name, so it gets no suggestions; a name nothing resembles gets none either.
+      expect(body.error.details?.suggestions ?? []).toEqual([])
     })
+
+  it('suggests names that look like a misspelled one, and resolves none of them', async () => {
+    // Each misspelling suggests the object SIMBAD gives the intended name to, first.
+    const misspelled: [string, string][] = [
+      ['Betelguese', 'NAME Betelgeuse'], ['Sirus', 'NAME Sirius'], ['Aldebaren', 'NAME Aldebaran'],
+      ['Fomalhot', 'NAME Fomalhaut'],
+    ]
+    for (const [query, name] of misspelled) {
+      const [intended] = await database()<{ id: string }[]>`
+        select coalesce(o.merged_into, o.id) as id
+        from simbad.ident i
+        join object_catalog_records r on r.catalog_id = 'simbad' and r.record_key = i.oidref::text
+        join astronomical_objects o on o.id = r.object_id
+        where i.id = ${name}`
+      if (!intended) return // SIMBAD isn't loaded
+      const { status, body } = await api(`/api/v1/objects/${enc(query)}`)
+      expect(status, query).toBe(404)
+      expectSchema(UnknownIdentifierSchema, body)
+      const [first, ...rest] = body.error.details.suggestions
+      expect(first.id, query).toBe(intended.id)
+      expect(first.similarity, query).toBeGreaterThanOrEqual(0.3)
+      for (const s of rest) expect(s.similarity, query).toBeLessThanOrEqual(first.similarity)
+      expect(body.error.details.suggestions.length).toBeLessThanOrEqual(5)
+    }
+    // The batch resolver offers them too.
+    const { body } = await postJson('/api/v1/objects/resolve', { identifiers: ['Betelguese'] })
+    expect(body.data[0].status).toBe('not_found')
+    expect(body.data[0].suggestions[0].name).toBe('Betelgeuse')
+  })
 
   it('decodes percent-encoded bibcodes from the archive\'s links', async () => {
     const { body } = await api('/api/v1/objects/CoRoT-10%20b')

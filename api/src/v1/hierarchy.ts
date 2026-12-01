@@ -9,7 +9,7 @@ import { apiRoute, cursorParam } from './router.ts'
 import type { Sql } from '../db.ts'
 import { ApiError, bibcodeReference } from './envelope.ts'
 import {
-  AmbiguousSchema, IdentifierSchema, InvalidRequestSchema, NotFoundSchema, ObjectSummarySchema, PageSchema,
+  AmbiguousSchema, IdentifierSchema, InvalidRequestSchema, UnknownIdentifierSchema, ObjectSummarySchema, PageSchema,
   ReferenceSchema, SourceSchema, json, commonErrors, targetMetadata,
 } from './schemas.ts'
 
@@ -69,7 +69,7 @@ function hierarchyRoute(direction: Direction) {
       200: json(HierarchyResponseSchema, 'The links, possibly none.'),
       300: json(AmbiguousSchema, 'The identifier names several objects equally well. `details.candidates` lists them.'),
       400: json(InvalidRequestSchema, 'A parameter is invalid.'),
-      404: json(NotFoundSchema, 'No object is known by the identifier.'),
+      404: json(UnknownIdentifierSchema, 'No object is known by the identifier.'),
       ...commonErrors,
     },
   })

@@ -14,8 +14,9 @@ import {
 import { gaia } from './gaia-sources.ts'
 import { measurementsFrom, num, readRecord, recordLabel, recordTable, reference, text, type Row } from './measurements.ts'
 import {
-  AmbiguousSchema, IdentifierSchema, InvalidRequestSchema, NotFoundSchema, ObjectResponseSchema, json, commonErrors,
+  AmbiguousSchema, IdentifierSchema, InvalidRequestSchema, UnknownIdentifierSchema, ObjectResponseSchema, json, commonErrors,
   type Candidate, type CatalogInfo, type Measurement, type ObjectSummary, type Position, type Resolution, type Source,
+  type Suggestion,
 } from './schemas.ts'
 
 export const getObjectRoute = apiRoute({
@@ -53,7 +54,7 @@ export const getObjectRoute = apiRoute({
     200: json(ObjectResponseSchema, 'The object, with its data from every hosted catalog.'),
     300: json(AmbiguousSchema, 'The identifier names several objects equally well. `details.candidates` lists them.'),
     400: json(InvalidRequestSchema, 'The identifier is blank, longer than 200 characters, or has control characters.'),
-    404: json(NotFoundSchema, 'No object is known by the identifier.'),
+    404: json(UnknownIdentifierSchema, 'No object is known by the identifier.'),
     ...commonErrors,
   },
 })
@@ -122,7 +123,7 @@ function citedFarMore(best: CandidateRow, next: CandidateRow): boolean {
 export type Outcome =
   | { status: 'resolved'; object: ObjectSummary; resolution: Resolution }
   | { status: 'ambiguous'; message: string; candidates: Candidate[] }
-  | { status: 'not_found'; message: string }
+  | { status: 'not_found'; message: string; suggestions?: Suggestion[] }
 
 interface IdRow {
   requested: string
@@ -187,12 +188,59 @@ const ID_ROWS = (sql: Sql, ids: string[]) => sql<IdRow[]>`
 
 const candidates = (sql: Sql, query: string) => sql<CandidateRow[]>`select * from resolve_identifier(${query})`
 
+/** How many names a query nothing matches gets suggested. */
+export const MAX_SUGGESTIONS = 5
+
+interface SuggestionRow {
+  query: string
+  object_id: string
+  canonical_name: string
+  object_type: string | null
+  name: string
+  score: number
+  citations: number | null
+}
+
+/**
+ * Names that look like each query, for queries nothing matches (suggest_names, 0018): the
+ * most similar first, up to MAX_SUGGESTIONS each. One round trip for all of them.
+ */
+async function suggestionsFor(sql: Sql, queries: string[]): Promise<Map<string, Suggestion[]>> {
+  const found = new Map<string, Suggestion[]>(queries.map((q) => [q, []]))
+  if (queries.length === 0) return found
+  const rows = await sql<SuggestionRow[]>`
+    select q.query, s.*
+    from json_array_elements_text(${JSON.stringify(queries)}::text::json) as q(query)
+    cross join lateral suggest_names(q.query, ${MAX_SUGGESTIONS}) s`
+  for (const r of rows) {
+    found.get(r.query)?.push({
+      id: r.object_id, canonical_name: r.canonical_name, object_type: r.object_type,
+      name: r.name, similarity: r.score, citations: r.citations,
+    })
+  }
+  return found
+}
+
+/** Adds suggestions to the outcomes of names nothing matched (not ids: they aren't names). */
+async function suggest(sql: Sql, queries: string[], outcomes: Outcome[]): Promise<void> {
+  const unknown = outcomes.flatMap((o, i) => (o.status === 'not_found' && !UUID.test(queries[i]) ? [i] : []))
+  if (unknown.length === 0) return
+  const found = await suggestionsFor(sql, [...new Set(unknown.map((i) => queries[i]))])
+  for (const i of unknown) {
+    const outcome = outcomes[i]
+    if (outcome.status === 'not_found') outcomes[i] = { ...outcome, suggestions: found.get(queries[i]) ?? [] }
+  }
+}
+
 /** Resolves an identifier (already validated by IdentifierSchema), without throwing. */
 export async function resolveOutcome(sql: Sql, query: string): Promise<Outcome> {
-  const outcome = UUID.test(query)
+  let outcome = UUID.test(query)
     ? idOutcome(query, (await ID_ROWS(sql, [query]))[0])
     : nameOutcome(query, await candidates(sql, query))
-  return outcome.status === 'not_found' ? (await gaiaOutcome(sql, query)) ?? outcome : outcome
+  if (outcome.status === 'not_found') outcome = (await gaiaOutcome(sql, query)) ?? outcome
+  const outcomes = [outcome]
+  await suggest(sql, [query], outcomes)
+  return outcomes[0]
 }
 
 /**
@@ -269,6 +317,7 @@ export async function resolveOutcomes(sql: Sql, queries: string[], parallel = 5)
       outcomes[i] = (await gaiaOutcome(sql, queries[i])) ?? outcomes[i]
     }))
   }
+  await suggest(sql, queries, outcomes)
   return outcomes
 }
 
@@ -277,7 +326,9 @@ export async function resolveObject(sql: Sql, query: string): Promise<{ id: stri
   const outcome = await resolveOutcome(sql, query)
   switch (outcome.status) {
     case 'resolved': return { id: outcome.object.id, resolution: outcome.resolution }
-    case 'not_found': throw new ApiError(404, 'not_found', outcome.message)
+    case 'not_found':
+      throw new ApiError(404, 'not_found', outcome.message,
+        outcome.suggestions ? { suggestions: outcome.suggestions } : undefined)
     case 'ambiguous': throw new ApiError(300, 'ambiguous_identifier', outcome.message, { candidates: outcome.candidates })
   }
 }

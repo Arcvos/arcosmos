@@ -390,6 +390,16 @@ function ResultRow({
                   />
                 </Button>
               </span>
+            ) : entry?.status === "not_found" && entry.suggestions?.length ? (
+              <span className="inline-flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                {entry.message} Did you mean
+                {entry.suggestions.map((s, i) => (
+                  <span key={s.id}>
+                    <ObjectLink object={s} newTab />
+                    {i < entry.suggestions!.length - 1 ? "," : "?"}
+                  </span>
+                ))}
+              </span>
             ) : entry ? (
               entry.message
             ) : (

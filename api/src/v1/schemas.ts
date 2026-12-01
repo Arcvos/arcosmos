@@ -613,6 +613,39 @@ export const InvalidRequestSchema = z.object({
 }).openapi('InvalidRequestError', { description: 'The request failed validation. `details.issues` says what is wrong.' })
 
 export const NotFoundSchema = z.object({ error: errorBody('not_found') }).openapi('NotFoundError')
+
+export const SuggestionSchema = z.object({
+  id: z.uuid(),
+  canonical_name: z.string(),
+  object_type: z.string().nullable(),
+  name: z.string().openapi({ description: 'The name of the object that looks like the query.', example: 'Betelgeuse' }),
+  similarity: z.number().openapi({
+    description: 'How alike the name and the query are, from 0.3 to 1: the trigram similarity of the two with '
+      + 'spaces and punctuation removed.',
+    example: 0.47,
+  }),
+  citations: z.number().int().nullable().openapi({
+    description: 'How many publications SIMBAD lists for the object. Null without a SIMBAD record.',
+    example: 1804,
+  }),
+}).openapi('Suggestion', {
+  description: 'An object whose name looks like a query nothing matched. A suggestion, not a match: resolve it by '
+    + 'its id.',
+})
+
+export const UnknownIdentifierSchema = z.object({
+  error: errorBody('not_found').extend({
+    details: z.object({
+      suggestions: z.array(SuggestionSchema).openapi({
+        description: 'Objects whose names look like the identifier ("Betelguese" suggests Betelgeuse), most alike '
+          + 'first, up to 5. Only names are compared, not designations; empty when none is close.',
+      }),
+    }).optional().openapi({ description: 'Given for a name or designation; not for an object id.' }),
+  }),
+}).openapi('UnknownIdentifierError', {
+  description: 'No object is known by the identifier, even ignoring case, spacing and punctuation. '
+    + '`details.suggestions` offers names that look like it; none is taken for it.',
+})
 export const InvalidApiKeySchema = z.object({ error: errorBody('invalid_api_key') }).openapi('InvalidApiKeyError', {
   description: 'The request sent an API key that is malformed, unknown or revoked.',
 })
@@ -688,6 +721,7 @@ export type Measurement = z.infer<typeof MeasurementSchema>
 export type DerivedValue = z.infer<typeof DerivedValueSchema>
 export type Resolution = z.infer<typeof ResolutionSchema>
 export type Candidate = z.infer<typeof CandidateSchema>
+export type Suggestion = z.infer<typeof SuggestionSchema>
 export type ObjectResponse = z.infer<typeof ObjectResponseSchema>
 export type ObjectSummary = z.infer<typeof ObjectSummarySchema>
 export type Position = z.infer<typeof PositionSchema>

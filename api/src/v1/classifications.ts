@@ -18,7 +18,7 @@ import { gaiaSourceOfObjectId } from './gaia-objects.ts'
 import { catalogInfo, objectSummary, resolveObject } from './objects.ts'
 import { apiRoute, createRouter, resolutionCatalogs } from './router.ts'
 import {
-  AmbiguousSchema, IdentifierSchema, InvalidRequestSchema, NotFoundSchema, json, commonErrors,
+  AmbiguousSchema, IdentifierSchema, InvalidRequestSchema, NotFoundSchema, UnknownIdentifierSchema, json, commonErrors,
 } from './schemas.ts'
 
 const SIMBAD = 'simbad'
@@ -53,7 +53,7 @@ const listClassificationsRoute = apiRoute({
     200: json(ClassificationsResponseSchema, 'The classifications, possibly none.'),
     300: json(AmbiguousSchema, 'The identifier names several objects equally well. `details.candidates` lists them.'),
     400: json(InvalidRequestSchema, 'The identifier is blank, longer than 200 characters, or has control characters.'),
-    404: json(NotFoundSchema, 'No object is known by the identifier.'),
+    404: json(UnknownIdentifierSchema, 'No object is known by the identifier.'),
     ...commonErrors,
   },
 })

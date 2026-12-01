@@ -11,7 +11,7 @@ import { measurementsOf, objectSummary } from './objects.ts'
 import { loadPlanets } from './planets.ts'
 import { apiRoute } from './router.ts'
 import {
-  AmbiguousSchema, IdentifierSchema, InvalidRequestSchema, MeasurementSchema, NotFoundSchema, ObjectSummarySchema,
+  AmbiguousSchema, IdentifierSchema, InvalidRequestSchema, MeasurementSchema, UnknownIdentifierSchema, ObjectSummarySchema,
   PlanetSchema, ReferenceSchema, json, commonErrors, targetMetadata, type Measurement, type ObjectSummary, type Planet,
 } from './schemas.ts'
 
@@ -99,7 +99,7 @@ export const getSystemRoute = apiRoute({
     200: json(SystemResponseSchema, 'The system.'),
     300: json(AmbiguousSchema, 'The identifier names several objects equally well. `details.candidates` lists them.'),
     400: json(InvalidRequestSchema, 'The identifier is blank, longer than 200 characters, or has control characters.'),
-    404: json(NotFoundSchema, 'No object is known by the identifier.'),
+    404: json(UnknownIdentifierSchema, 'No object is known by the identifier.'),
     422: json(NotASystemSchema, 'The object is not a star, brown dwarf, multiple-star system or planet.'),
     ...commonErrors,
   },

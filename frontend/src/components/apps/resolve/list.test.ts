@@ -122,6 +122,31 @@ describe("flatten", () => {
     });
   });
 
+  it("notes the names suggested for a line nothing matched", () => {
+    const row: Row = {
+      line: 4,
+      query: "Betelguese",
+      entry: {
+        query: "Betelguese",
+        status: "not_found",
+        message: 'No object is known by "Betelguese".',
+        suggestions: [
+          {
+            id: "33333333-3333-4333-8333-333333333333",
+            canonical_name: "Betelgeuse",
+            object_type: "star",
+            name: "Betelgeuse",
+            similarity: 0.47,
+            citations: 1804,
+          },
+        ],
+      },
+    };
+    expect(flatten(row).note).toBe(
+      'No object is known by "Betelguese". Did you mean: Betelgeuse (33333333-3333-4333-8333-333333333333)',
+    );
+  });
+
   it("files a line whose batch failed as an error, with the reason", () => {
     const row: Row = {
       line: 2,

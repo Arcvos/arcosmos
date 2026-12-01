@@ -110,6 +110,12 @@ export function flatten(row: Row): Record<Column, Cell> {
         .join("; ")}`;
       break;
     case "not_found":
+      cells.note = entry.suggestions?.length
+        ? `${entry.message} Did you mean: ${entry.suggestions
+            .map((s) => `${s.canonical_name} (${s.id})`)
+            .join("; ")}`
+        : entry.message;
+      break;
     case "invalid":
       cells.note = entry.message;
       break;

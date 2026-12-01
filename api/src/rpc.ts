@@ -6,5 +6,6 @@ export type { AppType } from './index.ts'
 export type { Account, AccountUsage } from './v1/account-schemas.ts'
 export type { ApiKey, ApiKeyUsage, NewApiKey } from './v1/api-keys-schemas.ts'
 export type {
-  Candidate, CatalogInfo, DerivedValue, Measurement, ObjectResponse, Reference, Resolution, Source, Uncertainty,
+  Candidate, CatalogInfo, DerivedValue, Measurement, ObjectResponse, Reference, Resolution, Source, Suggestion,
+  Uncertainty,
 } from './v1/schemas.ts'

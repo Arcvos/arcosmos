@@ -15,7 +15,7 @@ import { objectSummary } from './objects.ts'
 import { distanceParam, parseDistance } from './quantities.ts'
 import {
   AmbiguousSchema, DistanceBetweenResponseSchema, IdentifierSchema, InvalidRequestSchema, NearbyResponseSchema,
-  NotFoundSchema, OutsideCoverageSchema, PointNearbyResponseSchema, json, commonErrors,
+  UnknownIdentifierSchema, OutsideCoverageSchema, PointNearbyResponseSchema, json, commonErrors,
   type NearbyResponse, type NearbyStar, type ObjectSummary, type StarPhotometry,
 } from './schemas.ts'
 
@@ -73,7 +73,7 @@ const sphereParams = {
 const errorResponses = {
   300: json(AmbiguousSchema, 'An identifier names several objects equally well. `details.candidates` lists them.'),
   400: json(InvalidRequestSchema, 'A parameter is missing or invalid.'),
-  404: json(NotFoundSchema, 'No object is known by an identifier.'),
+  404: json(UnknownIdentifierSchema, 'No object is known by an identifier.'),
   422: json(OutsideCoverageSchema, 'An object is not a star in the nearby-stars table, nor a planet orbiting one.'),
   ...commonErrors,
 }

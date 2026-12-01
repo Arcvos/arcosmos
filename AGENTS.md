@@ -384,8 +384,23 @@ and the frontend shows the same reference inside the site at `/docs/api`.
     18" and "Westerlund 126" find Stephenson 2-18 and Westerlund 1-26, with `match: loose`.
     Designations are left out: their loose keys collide (`BD+12 345`, `BD+1 2345`) and they
     number 73 million. Identity sync rebuilds the table (`refresh_name_lookup()`).
-  - **Not built yet:** suggestions for typos ("Betelguese"), with `pg_trgm` over the same
-    names, offered rather than resolved, and suggestions as you type in the search boxes.
+  - **Suggestions for a name nothing matches** (0018): "Betelguese" is a 404 whose
+    `details.suggestions` (`UnknownIdentifierError`, on every route that resolves an
+    identifier) offer Betelgeuse. `suggest_names()` ranks the same `name_lookup` names by
+    trigram similarity (`pg_trgm`) of their loose keys, at least 0.3, one per object, most
+    alike first and then most cited, up to 5 (`MAX_SUGGESTIONS`). A suggestion is never taken
+    for a match. Object ids get none, nor do queries under three letters and digits.
+    - Tried on 24 misspellings on 2026-12-01: the intended object came first for all, from
+      0.33 ("Rigle") to 0.75; unrelated names crowd in below 0.30.
+    - `POST /objects/resolve` gives a not-found entry its `suggestions` too, in one query
+      for the batch.
+    - The apps offer them: "Did you mean" in `QueryProblem` (lookup and the other single-query
+      apps) and in the size comparison's problem card; the batch resolver links them on the
+      row (new tab) and writes them in the export's note. Choosing one in the batch resolver,
+      as an ambiguous line's candidate is chosen, isn't built.
+    - Production needs `pg_trgm`, which PlanetScale lists as supported; the migration
+      creates it.
+  - **Not built yet:** suggestions as you type in the search boxes.
   - **Mu and nu are Greek letters unless written in capitals** (`letter_match`, 0016).
     Normalizing folds case, so `mu cep` is both μ Cephei and the variable star MU Cep, in 70
     constellations (only mu and nu: XI and PI aren't GCVS names). "Mu Cephei", "mu Cep" and

@@ -21,7 +21,7 @@ import { gaia } from './gaia-sources.ts'
 import { ANGLE, parseQuantity } from './quantities.ts'
 import { apiRoute, cursorParam } from './router.ts'
 import {
-  AmbiguousSchema, CatalogSchema, ErrorEllipseSchema, IdentifierSchema, InvalidRequestSchema, NotFoundSchema,
+  AmbiguousSchema, CatalogSchema, ErrorEllipseSchema, IdentifierSchema, InvalidRequestSchema, UnknownIdentifierSchema,
   ObjectSummarySchema, PageSchema, ReferenceSchema, SourceSchema, json, commonErrors, targetMetadata,
 } from './schemas.ts'
 
@@ -187,7 +187,7 @@ export const objectConeRoute = apiRoute({
     200: json(ObjectConeResponseSchema, 'The objects in the cone, nearest first, possibly none.'),
     300: json(AmbiguousSchema, 'The identifier names several objects equally well. `details.candidates` lists them.'),
     400: json(InvalidRequestSchema, 'A parameter is missing or invalid.'),
-    404: json(NotFoundSchema, 'No object is known by the identifier.'),
+    404: json(UnknownIdentifierSchema, 'No object is known by the identifier.'),
     422: json(NoPositionSchema, 'The object has no position to search around.'),
     ...commonErrors,
   },

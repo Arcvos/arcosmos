@@ -10,7 +10,7 @@ import type { Sql } from '../db.ts'
 import { positionsOf, resolveOutcomes, type Outcome } from './objects.ts'
 import {
   CandidateSchema, CatalogSchema, IdentifierSchema, InvalidRequestSchema, ObjectSummarySchema, PositionSchema,
-  ResolutionSchema, UnsupportedMediaTypeSchema, json, commonErrors, orNull, type Position,
+  ResolutionSchema, SuggestionSchema, UnsupportedMediaTypeSchema, json, commonErrors, orNull, type Position,
 } from './schemas.ts'
 
 export const MAX_BATCH = 100
@@ -37,6 +37,10 @@ const NotFoundEntrySchema = z.object({
   query: z.string(),
   status: z.literal('not_found'),
   message: z.string(),
+  suggestions: z.array(SuggestionSchema).optional().openapi({
+    description: 'For a name or designation: objects whose names look like it, most alike first, up to 5. '
+      + 'Suggestions, not matches: resolve one by its id.',
+  }),
 }).openapi('UnknownIdentifier')
 
 const InvalidEntrySchema = z.object({
@@ -134,6 +138,10 @@ function entry(query: string, outcome: Outcome, positions: Map<string, Position 
       position: positions.get(outcome.object.id) ?? null, resolution: outcome.resolution,
     }
     case 'ambiguous': return { query, status: 'ambiguous', message: outcome.message, candidates: outcome.candidates }
-    case 'not_found': return { query, status: 'not_found', message: outcome.message }
+    case 'not_found':
+      return {
+        query, status: 'not_found', message: outcome.message,
+        ...(outcome.suggestions && { suggestions: outcome.suggestions }),
+      }
   }
 }

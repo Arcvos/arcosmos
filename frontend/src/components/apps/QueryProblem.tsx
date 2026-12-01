@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { CircleAlertIcon, OrbitIcon, SearchXIcon, SplitIcon, TelescopeIcon } from "lucide-react";
-import type { Candidate } from "api/rpc";
+import type { Candidate, Suggestion } from "api/rpc";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { Card } from "#/components/ui/card";
 import type { ObjectError } from "./lookup/types";
@@ -44,11 +44,14 @@ export function QueryProblem({
             <SearchXIcon />
             <AlertTitle>No object is known by “{query}”</AlertTitle>
             <AlertDescription>
-              Names are matched ignoring case, spacing and common spelling variants. Designations
-              need their catalog prefix, such as <code>HD 10700</code>, <code>HIP 8102</code> or{" "}
-              <code>Gaia DR3 …</code>.
+              Names are matched ignoring case, spacing, punctuation and common spelling variants.
+              Designations need their catalog prefix, such as <code>HD 10700</code>,{" "}
+              <code>HIP 8102</code> or <code>Gaia DR3 …</code>.
             </AlertDescription>
           </Alert>
+          {error.details?.suggestions && error.details.suggestions.length > 0 && (
+            <Suggestions suggestions={error.details.suggestions} to={to} />
+          )}
           <div className="flex flex-col items-center gap-3">
             <p className="text-sm text-muted-foreground">Or try one of these:</p>
             <Examples to={to} examples={examples} />
@@ -119,6 +122,39 @@ export function QueryProblem({
       <div className="flex justify-center">
         <ApiCallsSheet origin={origin} calls={calls} />
       </div>
+    </div>
+  );
+}
+
+/**
+ * Names that look like a query nothing matched ("Betelguese"), most alike first. Each links
+ * to its object; one found by a name other than its own says which.
+ */
+export function Suggestions({
+  suggestions,
+  to,
+  className,
+}: {
+  suggestions: Suggestion[];
+  to: AppRoute;
+  className?: string;
+}) {
+  return (
+    <div className={`flex flex-col items-center gap-2 ${className ?? ""}`}>
+      <p className="text-sm text-muted-foreground">Did you mean</p>
+      <ul className="flex flex-wrap justify-center gap-2">
+        {suggestions.map((s) => (
+          <li key={s.id}>
+            <Card size="sm" className="flex-row items-baseline gap-2 px-3 py-2">
+              <ObjectLink object={s} to={to} />
+              {s.name !== s.canonical_name && (
+                <span className="text-xs text-muted-foreground">as {s.name}</span>
+              )}
+              <TypeBadge type={s.object_type} />
+            </Card>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

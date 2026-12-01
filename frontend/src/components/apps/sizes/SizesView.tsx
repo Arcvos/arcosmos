@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import type { Candidate, CatalogInfo } from "api/rpc";
+import type { Candidate, CatalogInfo, Suggestion } from "api/rpc";
 import { ArrowLeftRightIcon, CircleAlertIcon } from "lucide-react";
 import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
 import { catalogShortName, objectTypeLabel } from "#/components/apps/format";
@@ -57,7 +57,15 @@ type Outcome =
       radius: StarRadius;
       spec: StarSpec;
     }
-  | { kind: "problem"; query: string; title: string; text?: string; candidates?: Candidate[] };
+  | {
+      kind: "problem";
+      query: string;
+      title: string;
+      text?: string;
+      candidates?: Candidate[];
+      /** Names that look like a query nothing matched, offered as "Did you mean". */
+      suggestions?: Suggestion[];
+    };
 
 function outcomeOf(side: Side): Outcome {
   const { query, object: body } = side;
@@ -77,7 +85,8 @@ function outcomeOf(side: Side): Outcome {
         kind: "problem",
         query,
         title: `No object is known by “${query}”`,
-        text: "Names are matched ignoring case, spacing and common spelling variants. Designations need their catalog prefix, such as HD 10700.",
+        text: "Names are matched ignoring case, spacing, punctuation and common spelling variants. Designations need their catalog prefix, such as HD 10700.",
+        suggestions: error.details?.suggestions,
       };
     }
     return {
@@ -544,6 +553,24 @@ function Problem({
       <AlertTitle>{problem.title}</AlertTitle>
       <AlertDescription>
         {problem.text && <p>{problem.text}</p>}
+        {problem.suggestions && problem.suggestions.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            <span>Did you mean</span>
+            {problem.suggestions.map((c) => (
+              <Link
+                key={c.id}
+                to="/apps/sizes"
+                search={side === 0 ? { a: c.id, b } : { a, b: c.id }}
+                className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-background/40 px-3 text-[13px] text-foreground/85 hover:border-nebula/60 hover:text-foreground"
+              >
+                {c.canonical_name}
+                {c.name !== c.canonical_name && (
+                  <span className="text-[11px] text-muted-foreground">as {c.name}</span>
+                )}
+              </Link>
+            ))}
+          </div>
+        )}
         {problem.candidates && (
           <ul className="flex flex-wrap gap-1.5 pt-1">
             {problem.candidates.map((c) => (

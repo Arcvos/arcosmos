@@ -11,7 +11,7 @@ import { apiRoute } from './router.ts'
 import type { Sql } from '../db.ts'
 import { columnsOf, measurementsFrom, reference, type RecordTable, type Row } from './measurements.ts'
 import {
-  AmbiguousSchema, IdentifierSchema, InvalidRequestSchema, MeasurementSchema, NotFoundSchema, ReferenceSchema,
+  AmbiguousSchema, IdentifierSchema, InvalidRequestSchema, MeasurementSchema, UnknownIdentifierSchema, ReferenceSchema,
   json, commonErrors, targetMetadata, type Measurement,
 } from './schemas.ts'
 
@@ -69,7 +69,7 @@ export const listSolutionsRoute = apiRoute({
     200: json(SolutionsResponseSchema, 'The parameter sets, possibly none.'),
     300: json(AmbiguousSchema, 'The identifier names several objects equally well. `details.candidates` lists them.'),
     400: json(InvalidRequestSchema, 'The identifier is blank, longer than 200 characters, or has control characters.'),
-    404: json(NotFoundSchema, 'No object is known by the identifier.'),
+    404: json(UnknownIdentifierSchema, 'No object is known by the identifier.'),
     ...commonErrors,
   },
 })
