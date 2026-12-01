@@ -97,19 +97,23 @@ export const MeasurementSchema = z.object({
   quantity: z.string().openapi({
     description: 'What was measured: parallax, proper_motion_ra, proper_motion_dec, radial_velocity, '
       + 'redshift, distance, effective_temperature, radius, mass, minimum_mass, metallicity, '
-      + 'log_luminosity, log_surface_gravity, age, orbital_period, semi_major_axis, eccentricity, '
+      + 'luminosity, log_luminosity, log_surface_gravity, age, orbital_period, semi_major_axis, eccentricity, '
       + 'inclination, equilibrium_temperature, insolation_flux, spectral_type, morphological_type, object_type, '
       + 'angular_size_major_axis, angular_size_minor_axis, angular_size_position_angle, '
-      + 'angular_diameter_limb_darkened, angular_diameter_uniform_disk, '
-      + 'magnitude_<system>_<band>, color_b_v, color_v_i, and others. `proper_motion_ra` is mu_alpha* = mu_alpha cos(dec). '
+      + 'angular_diameter_limb_darkened, angular_diameter_uniform_disk, angular_diameter_limb_darkened_estimated, '
+      + 'angular_diameter_estimate_chi2, magnitude_<system>_<band>, color_b_v, color_v_i, and others. '
+      + '`proper_motion_ra` is mu_alpha* = mu_alpha cos(dec). '
       + "A star's angular diameter is limb-darkened when corrected for its darker edge, the diameter of the "
-      + 'star itself; a uniform disk fitted to the data is a few percent smaller, depending on the wavelength.',
+      + 'star itself; a uniform disk fitted to the data is a few percent smaller, depending on the wavelength. '
+      + 'An `_estimated` diameter was not measured: JSDC computes it from the star\'s magnitudes and spectral '
+      + 'type, through surface-brightness relations calibrated on measured diameters, and '
+      + '`angular_diameter_estimate_chi2` says how far its estimates from different pairs of magnitudes disagree.',
     example: 'parallax',
   }),
   value: z.union([z.number(), z.string()]).openapi({ description: 'The value as published.', example: 768.0665 }),
   unit: z.string().nullable().openapi({
     description: 'Written one way for every catalog: deg, arcmin, mas, mas/yr, km/s, pc, kpc, AU, d, Gyr, K, '
-      + 'mag, dex, R_earth, M_earth, R_sun, M_sun, S_earth (flux relative to Earth\'s), '
+      + 'mag, dex, R_earth, M_earth, R_sun, M_sun, L_sun, S_earth (flux relative to Earth\'s), '
       + 'log10(L_sun), log10(cm/s^2). Null for a dimensionless value or a label.',
     example: 'mas',
   }),
@@ -146,7 +150,11 @@ export const DerivedValueSchema = z.object({
     description: 'One sigma, propagated to first order from the published errors of the inputs. Null when an '
       + 'input has no error.',
   }),
-  method: z.enum(['angular_diameter_and_parallax']).openapi({
+  method: z.enum([
+    'angular_diameter_and_parallax', 'angular_diameter_and_distance',
+    'estimated_angular_diameter_and_parallax', 'estimated_angular_diameter_and_distance',
+    'luminosity_and_temperature',
+  ]).openapi({
     description: 'How the value was computed. The field that holds it describes each method.',
   }),
   inputs: z.array(MeasurementSchema).openapi({
@@ -227,11 +235,37 @@ export const ObjectSchema = z.object({
       + 'even for a fully darkened disk, so a value outside that range is not a diameter: JMDC has rows whose '
       + 'limb-darkened column holds the ratio of the two. A value whose note says its authors revised it in a '
       + 'later publication (`See values Updated in ...`, `... with markedly different values`) is skipped too.\n'
-      + '  - The parallax is SIMBAD\'s, the one it adopts for the star, or else the most precise other one. It '
-      + 'must be positive and at least 5 times its error, beyond which `1 / parallax` is a poor distance.\n'
+      + '  - A diameter from the literature compilation (`literature`, values copied by hand from papers) comes '
+      + 'before any other: its values were chosen for the purpose, such as a red supergiant\'s near-infrared '
+      + 'continuum diameter over a broad-band one, which measures the molecular layers around the star.\n'
+      + '  - The parallax is SIMBAD\'s, the one it adopts for the star, else the most precise other one. It must '
+      + 'be positive and at least 5 times its error, beyond which `1 / parallax` is a poor distance. When the '
+      + 'literature compilation gives a usable parallax or a distance (below), its most precise one is used '
+      + 'instead.\n'
       + '  - A star whose surface is extended or pulsates (Mira variables, Cepheids, red supergiants) has '
       + 'no single size: its diameter depends on the wavelength and the date. The diameter\'s `basis` gives the '
-      + 'band and its `note` the catalog\'s caveats.',
+      + 'band and its `note` the catalog\'s caveats.\n'
+      + '- `radius` by `estimated_angular_diameter_and_parallax`: the same formula and parallax, from an angular '
+      + 'diameter estimated rather than measured (`angular_diameter_limb_darkened_estimated`, from JSDC). It is '
+      + 'given only when no measured diameter qualifies, however precise the estimate: an estimate rests on '
+      + 'relations calibrated on measured diameters. An estimate whose `angular_diameter_estimate_chi2` is above '
+      + '5 is skipped, as JSDC itself flags those. Its error includes 2% for the method\'s biases. It is least '
+      + 'reliable for stars unlike those the relations were calibrated on: supergiants, peculiar stars and '
+      + 'unresolved binaries.\n'
+      + '- `radius` by `angular_diameter_and_distance` or `estimated_angular_diameter_and_distance`: as the two '
+      + 'above, at a `distance` the literature compilation gives (from a cluster or association the star belongs '
+      + 'to, or parallaxes averaged): `R = theta * d * au / (2 R_sun)`, about `107.516 * theta * d` for theta in '
+      + 'mas and d in kpc. The compilation lists a distance only where a star\'s radius should be computed at it, '
+      + 'so its parallaxes (masers, say) and distances with an error come before the catalogs\' parallaxes, the '
+      + 'most precise of them first; an asymmetric error counts as its larger side.\n'
+      + '- `radius` by `luminosity_and_temperature`: by the Stefan-Boltzmann law, '
+      + '`R / R_sun = sqrt(L / L_sun) * (5772 K / T)^2`, with the IAU nominal solar temperature, from a luminosity '
+      + '(or `log_luminosity`) and an effective temperature that one publication in the literature compilation '
+      + 'gives together. One sigma: `sigma_R / R = sqrt((sigma_L / 2L)^2 + (2 sigma_T / T)^2)`, or null when '
+      + 'either has no error. Among several publications, the most precise pair, else the first listed. It is '
+      + 'given only when no angular diameter can be placed: the luminosity rests on the distance and extinction '
+      + 'its paper assumed, and the temperature on a model, so it is the least direct.\n\n'
+      + 'At most one `radius` is given, by the first method above that has its inputs.',
   }),
   sources: z.array(CatalogRecordSchema),
 }).openapi('Object')

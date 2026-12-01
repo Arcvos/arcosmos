@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { DerivedValue, Measurement } from "api/rpc";
-import { radiusText, ratioText, starRadius } from "./radius";
+import {
+  missingRadiusReason,
+  radiusEvidence,
+  radiusMethodLabel,
+  radiusText,
+  ratioText,
+  starRadius,
+} from "./radius";
 
 const source = { catalog: "simbad", release: "2026-10-14", record: "1" };
 
@@ -44,6 +51,76 @@ describe("a star's radius for the size comparison", () => {
     expect(starRadius({ derived: [], measurements: [planetRadius] }, false)).toBeNull();
     const parallax: Measurement = { ...published, quantity: "parallax", unit: "mas", source };
     expect(starRadius({ derived: [], measurements: [parallax] }, false)).toBeNull();
+  });
+
+  it("ranks a measured diameter's radius over a published one, and a published one over an estimate's", () => {
+    const estimated: DerivedValue = {
+      ...derived,
+      value: 1202.75,
+      method: "estimated_angular_diameter_and_parallax",
+    };
+    expect(radiusEvidence(estimated)).toBe("estimated");
+    expect(radiusEvidence(derived)).toBe("measured");
+    expect(radiusEvidence({ method: "angular_diameter_and_distance" })).toBe("measured");
+    expect(radiusEvidence({ method: "estimated_angular_diameter_and_distance" })).toBe("estimated");
+    expect(radiusEvidence({ method: "luminosity_and_temperature" })).toBe("inferred");
+    expect(radiusMethodLabel({ method: "angular_diameter_and_distance" })).toBe(
+      "from angular diameter and distance",
+    );
+    expect(starRadius({ derived: [estimated], measurements: [published] }, false)).toMatchObject({
+      kind: "published",
+      value: 45.1,
+    });
+    expect(starRadius({ derived: [estimated], measurements: [planetRadius] }, false)).toMatchObject(
+      { kind: "derived", value: 1202.75 },
+    );
+    expect(starRadius({ derived: [estimated], measurements: [] }, false)).toMatchObject({
+      kind: "derived",
+      derived: estimated,
+    });
+    // An inferred radius ranks as an estimate does, and without errors prints approximately.
+    const inferred: DerivedValue = {
+      ...derived,
+      value: 2158.379,
+      uncertainty: null,
+      method: "luminosity_and_temperature",
+    };
+    expect(starRadius({ derived: [inferred], measurements: [published] }, false)?.kind).toBe(
+      "published",
+    );
+    expect(radiusText(starRadius({ derived: [inferred], measurements: [] }, false)!)).toEqual({
+      value: "≈ 2160 R☉",
+      uncertainty: null,
+    });
+  });
+
+  it("says which piece is missing when there's no radius", () => {
+    const plx = (value: number, error: number): Measurement => ({
+      quantity: "parallax",
+      value,
+      unit: "mas",
+      uncertainty: { kind: "symmetric", value: error },
+      source,
+    });
+    const diameter: Measurement = {
+      quantity: "angular_diameter_limb_darkened_estimated",
+      value: 14.302048,
+      unit: "mas",
+      uncertainty: { kind: "symmetric", value: 1.000375 },
+      source: { catalog: "jsdc", release: "2026-12-01", record: "* mu. Cep" },
+    };
+    expect(missingRadiusReason({ measurements: [plx(10, 0.1)] })).toMatch(
+      /measured or estimated its angular diameter/,
+    );
+    expect(missingRadiusReason({ measurements: [diameter, plx(0.119, 0.2637)] })).toBe(
+      "Its angular diameter is known, but no parallax measures its distance precisely enough (5 sigma) to turn it into a radius. The best is 0.119 ± 0.2637 mas.",
+    );
+    expect(missingRadiusReason({ measurements: [diameter] })).toMatch(
+      /precisely enough \(5 sigma\)/,
+    );
+    expect(missingRadiusReason({ measurements: [diameter, plx(10, 0.1)] })).toMatch(
+      /none passes the checks/,
+    );
   });
 
   it("prints a derived radius rounded to its uncertainty, a published one as published", () => {

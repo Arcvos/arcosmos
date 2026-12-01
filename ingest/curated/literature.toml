@@ -1,0 +1,763 @@
+# The Arcosmos literature compilation: values for well-known stars that the hosted catalogs
+# miss or can't place, each copied by hand from the publication its bibcode names.
+#
+# `pnpm ingest literature` loads it, and `pnpm ingest identity` links each star to its
+# object by `name` and adds its `aliases`. sources/literature.py checks every value.
+#
+# Rules for entries:
+# - Copy a value as the paper gives it, in its unit, with its one-sigma error (`error`, or
+#   `error_plus` and `error_minus`, both positive). Leave the error out only when the paper
+#   gives none. A luminosity published as log L stays a log_luminosity; don't convert
+#   magnitudes. Statistical and systematic errors given apart may be combined in
+#   quadrature, and an error the paper states for all its values may be used: say so in
+#   `note`.
+# - Prefer inputs to conclusions: a measured angular diameter and a distance let the API
+#   compute the radius, and recompute it when a better distance comes. Add the paper's own
+#   radius too, so a reader sees both.
+# - List a parallax or distance only where the star's radius should be computed at it: the
+#   API takes the most precise of them before any catalog's parallax. A distance a paper
+#   merely assumed goes in that paper's notes.
+# - For an angular diameter, prefer a near-infrared continuum or Rosseland-mean diameter.
+#   Red supergiants look much larger in broad or molecular bands, which measure the layers
+#   around the star rather than its photosphere. Name the band and method in `basis`.
+# - A luminosity or radius depends on the distance its paper assumed: say which in `note`.
+# - A luminosity and a temperature from one paper give a radius by the Stefan-Boltzmann law
+#   when no angular diameter can be placed. So list at most one luminosity and one
+#   temperature per paper, the pair it uses together, and put any others in notes. Where
+#   several papers give a pair and none has errors, the first listed is used: list the
+#   preferred one first.
+# - Where a star has several published radii, list the preferred one first: the apps show
+#   the first published radius when the API derives none from a measured diameter.
+# - Preprints are allowed, with a note, under the arXiv bibcode ADS gives them
+#   (2026arXiv260931362S).
+# - `name` is a SIMBAD identifier of the star that names no other object once normalized
+#   (identity sync ignores case and punctuation): "* mu. Cep" is also the variable MU Cep,
+#   so mu Cep goes by HD 206936. A star that links to no single object is logged.
+# - `name` and every alias are matched as normalize_identifier writes them.
+# - `display_name`, optional, is the name the star is shown by wherever Arcosmos names it
+#   (its canonical name), for a star whose SIMBAD names are only designations, such as a
+#   2MASS number. It resolves too, so don't repeat it in `aliases`. `aliases` are names people search for that
+#   don't already resolve to it (check first: "UY Scuti" already does). They resolve to the
+#   star but don't rename it. Don't add one that names another object ("W26").
+# - Quantities: angular_diameter_limb_darkened (limb-darkened or Rosseland), mas;
+#   angular_diameter_uniform_disk, mas; parallax, mas; distance, pc or kpc;
+#   effective_temperature, K; luminosity, L_sun; log_luminosity, log10(L_sun); radius, R_sun.
+
+# --- VY CMa ------------------------------------------------------------------------------
+# The ~600 to ~3000 R_sun spread in older work comes from the distance (1.5 kpc before the
+# maser parallaxes), the temperature, and broad-band diameters inflated by molecular layers.
+
+[[star]]
+name = "V* VY CMa"
+aliases = []
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 11.3
+  error = 0.3
+  unit = "mas"
+  basis = "Rosseland-mean photospheric diameter, VLTI/AMBER, K-band near-continuum 2.20-2.25 µm, PHOENIX model fit"
+  bibcode = "2012A&A...540L..12W"
+  note = "The authors say it may still overestimate the photosphere by about 1 sigma, so it may be an upper limit. The H-band near-continuum gives 11.4 ± 0.3 mas."
+
+  [[star.values]]
+  quantity = "angular_diameter_uniform_disk"
+  value = 18.7
+  error = 0.5
+  unit = "mas"
+  basis = "Uniform disk fitted to IOTA visibilities, broad K band (2.16 µm, 0.32 µm wide)"
+  bibcode = "2004ApJ...605..436M"
+  note = "Published as 18.7 ± 0.3 (statistical) ± 0.4 (systematic) mas, combined here in quadrature. An apparent broad-band size: Wittkowski et al. 2012 show it is inflated by molecular layers around the star."
+
+  [[star.values]]
+  quantity = "parallax"
+  value = 0.88
+  error = 0.08
+  unit = "mas"
+  basis = "VERA phase-referenced astrometry of 22 GHz H2O masers, 13 months, right ascension only"
+  bibcode = "2008PASJ...60.1007C"
+  note = "Gives d = 1.14 +0.11/-0.09 kpc."
+
+  [[star.values]]
+  quantity = "parallax"
+  value = 0.83
+  error = 0.08
+  unit = "mas"
+  basis = "VLBA phase-referenced astrometry of 43 GHz SiO masers"
+  bibcode = "2012ApJ...744...23Z"
+  note = "Gives d = 1.20 +0.13/-0.10 kpc."
+
+  [[star.values]]
+  quantity = "distance"
+  value = 1.17
+  error_plus = 0.08
+  error_minus = 0.07
+  unit = "kpc"
+  basis = "Mean of the two maser parallax distances, Choi et al. 2008 (VERA) and Zhang et al. 2012 (VLBA)"
+  bibcode = "2012A&A...540L..12W"
+  note = "More precise than either parallax alone."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 3490
+  error = 90
+  unit = "K"
+  basis = "From the Rosseland angular diameter and the bolometric flux (independent of distance)"
+  bibcode = "2012A&A...540L..12W"
+  note = "A lower limit if the diameter is an upper limit."
+
+  [[star.values]]
+  quantity = "luminosity"
+  value = 270000
+  error = 40000
+  unit = "L_sun"
+  basis = "Bolometric flux (6.3 ± 0.3) × 10^-13 W/cm², de-reddened with E(B-V) = 0.6, at the adopted distance"
+  bibcode = "2012A&A...540L..12W"
+  note = "Assumes d = 1.17 kpc."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 1420
+  error = 120
+  unit = "R_sun"
+  basis = "Rosseland angular diameter at the adopted distance"
+  bibcode = "2012A&A...540L..12W"
+  note = "Assumes d = 1.17 kpc."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 3650
+  error = 25
+  unit = "K"
+  basis = "MARCS model fit to the red and near-infrared TiO bands in optical spectrophotometry"
+  bibcode = "2006ApJ...646.1203M"
+  note = "The paper's preferred value; its blue TiO bands give 3450 ± 25 K."
+
+  [[star.values]]
+  quantity = "luminosity"
+  value = 60000
+  unit = "L_sun"
+  basis = "V-band absolute magnitude with a MARCS bolometric correction (M_bol = -7.2)"
+  bibcode = "2006ApJ...646.1203M"
+  note = "Assumes d = 1.5 kpc. No error given. Far below the luminosities from the whole spectral energy distribution (about 3 × 10^5); Choi et al. 2008 call it probably a lower limit."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 605
+  unit = "R_sun"
+  basis = "From the luminosity and the TiO temperature (Stefan-Boltzmann)"
+  bibcode = "2006ApJ...646.1203M"
+  note = "Table 1, preferred row; the abstract rounds it to 600. Assumes d = 1.5 kpc. No error given."
+
+  [[star.values]]
+  quantity = "log_luminosity"
+  value = 5.25
+  error_plus = 0.09
+  error_minus = 0.08
+  unit = "log10(L_sun)"
+  basis = "Spectral energy distribution integrated from the optical to the mid-infrared"
+  bibcode = "2020MNRAS.493..468D"
+  note = "Assumes d = 1.20 kpc (Zhang et al. 2012)."
+
+# --- NML Cyg -----------------------------------------------------------------------------
+# No photospheric diameter yet: the only one (Monnier et al. 2004, 7.8 mas, broad K) is an
+# upper limit, and its temperature is unsettled (2500 K from dust models, 3250 K from 1986
+# spectroscopy). So no radius.
+
+[[star]]
+name = "NML Cyg"
+aliases = []
+
+  [[star.values]]
+  quantity = "parallax"
+  value = 0.620
+  error = 0.047
+  unit = "mas"
+  basis = "VLBA phase-referenced astrometry of 22 GHz H2O masers, combined fit of 18 maser spots"
+  bibcode = "2012A&A...544A..42Z"
+  note = "Gives d = 1.61 +0.13/-0.11 kpc."
+
+  [[star.values]]
+  quantity = "luminosity"
+  value = 270000
+  error = 50000
+  unit = "L_sun"
+  basis = "Schuster et al. (2009)'s integrated luminosity, without extinction correction, at the parallax distance"
+  bibcode = "2012A&A...544A..42Z"
+  note = "Assumes d = 1.61 kpc. A minimum, since it isn't corrected for extinction."
+
+  [[star.values]]
+  quantity = "log_luminosity"
+  value = 5.36
+  error = 0.07
+  unit = "log10(L_sun)"
+  basis = "Spectral energy distribution integrated from the optical to the mid-infrared, E(B-V) = 0.50 ± 0.25"
+  bibcode = "2020MNRAS.493..468D"
+  note = "Assumes d = 1.61 kpc (the maser parallax)."
+
+# --- S Per -------------------------------------------------------------------------------
+# No interferometric diameter in a refereed paper.
+
+[[star]]
+name = "V* S Per"
+aliases = []
+
+  [[star.values]]
+  quantity = "parallax"
+  value = 0.413
+  error = 0.017
+  unit = "mas"
+  basis = "VLBA phase-referenced astrometry of 22 GHz H2O masers over six years, expanding-shell model"
+  bibcode = "2010ApJ...721..267A"
+  note = "Gives d = 2.42 +0.11/-0.09 kpc. The error is the authors' simulated upper limit."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 3500
+  error = 50
+  unit = "K"
+  basis = "MARCS model fit to optical spectrophotometry (TiO bands)"
+  bibcode = "2005ApJ...628..973L"
+  note = "Listed as HD 14528. The error is the 50 K precision the paper gives for its M supergiants."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 780
+  error = 156
+  unit = "R_sun"
+  basis = "From the K-band bolometric magnitude and the temperature"
+  bibcode = "2005ApJ...628..973L"
+  note = "Assumes Per OB1 at (m-M)0 = 11.4, about 1.9 kpc, nearer than the maser parallax's 2.42 kpc. The error is the paper's general 'roughly 20%'. The V band gives 1230 R_sun, which the authors flag as probably too luminous."
+
+  [[star.values]]
+  quantity = "log_luminosity"
+  value = 5.09
+  error_plus = 0.08
+  error_minus = 0.15
+  unit = "log10(L_sun)"
+  basis = "Spectral energy distribution integrated from the optical to the mid-infrared"
+  bibcode = "2020MNRAS.493..468D"
+  note = "Assumes d = 2.42 kpc (Asaki et al. 2010)."
+
+# --- UY Sct ------------------------------------------------------------------------------
+# Its diameter isn't in JMDC. Gaia DR3's parallax (0.517 ± 0.049 mas, 10 sigma) places it,
+# nearer than the 2.9 kpc the paper assumed, so its radius comes out smaller than 1708.
+
+[[star]]
+name = "V* UY Sct"
+aliases = []
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 5.48
+  error = 0.10
+  unit = "mas"
+  basis = "Rosseland-mean photospheric diameter, VLTI/AMBER, K-band near-continuum 2.15-2.25 µm, PHOENIX model fit"
+  bibcode = "2013A&A...554A..76A"
+  note = "The model scaled by 0.94, the rest of the flux given to over-resolved dust. A uniform disk gives 5.32 ± 0.10 mas."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 3365
+  error = 134
+  unit = "K"
+  basis = "From the Rosseland angular diameter and the bolometric flux (independent of distance)"
+  bibcode = "2013A&A...554A..76A"
+
+  [[star.values]]
+  quantity = "radius"
+  value = 1708
+  error = 192
+  unit = "R_sun"
+  basis = "Rosseland angular diameter at the adopted distance"
+  bibcode = "2013A&A...554A..76A"
+  note = "Assumes d = 2900 ± 317 pc, the mean of Sylvester et al. (1998) and an extinction-per-distance rule, not a measured distance."
+
+# --- KY Cyg ------------------------------------------------------------------------------
+# No interferometric diameter. Its radius rests on luminosity and temperature, and Levesque
+# et al. 2005's V and K bands disagree by a factor of two in radius.
+
+[[star]]
+name = "V* KY Cyg"
+aliases = []
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 3500
+  error = 50
+  unit = "K"
+  basis = "MARCS model fit to optical spectrophotometry (TiO bands)"
+  bibcode = "2005ApJ...628..973L"
+  note = "The error is the 50 K precision the paper gives for its M supergiants."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 1420
+  error = 284
+  unit = "R_sun"
+  basis = "From the K-band bolometric magnitude and the temperature"
+  bibcode = "2005ApJ...628..973L"
+  note = "Assumes Cyg OB1 at (m-M)0 = 11.0, about 1.58 kpc. The error is the paper's general 'roughly 20%'. The authors prefer the K-band values for this star."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 2850
+  error = 570
+  unit = "R_sun"
+  basis = "From the V-band bolometric magnitude and the temperature"
+  bibcode = "2005ApJ...628..973L"
+  note = "The figure often quoted for KY Cyg, but the authors flag it: its V-band extinction is probably overestimated, which makes it too luminous. Assumes (m-M)0 = 11.0."
+
+  [[star.values]]
+  quantity = "luminosity"
+  value = 138000
+  unit = "L_sun"
+  basis = "Integrated UBVIJHKL and IRAS photometry, E(B-V) = 0.93"
+  bibcode = "2011A&A...526A.156M"
+  note = "Assumes d = 1.58 kpc. No error given."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 3535
+  unit = "K"
+  basis = "From the authors' spectral type, M4, by Levesque et al. (2007)'s temperature scale"
+  bibcode = "2020A&A...644A..62C"
+  note = "No error given."
+
+  [[star.values]]
+  quantity = "log_luminosity"
+  value = 5.176
+  unit = "log10(L_sun)"
+  basis = "Ks photometry, A_K = 0.611 from J-Ks, bolometric correction 2.89"
+  bibcode = "2020A&A...644A..62C"
+  note = "Assumes d = 1,510 pc, adopted for all the red supergiants of the Cygnus region. No error given."
+
+# --- Westerlund 1-26 ---------------------------------------------------------------------
+# No angular diameter. Published luminosities run from 1.6 × 10^5 to 1.1 × 10^6 L_sun with
+# the distance (2.6 to 4.2 kpc), the extinction and the method.
+
+[[star]]
+name = "Cl* Westerlund 1 W 26"
+display_name = "Westerlund 1-26"
+aliases = ["Wd1-26", "Wd1-W26"]
+
+  [[star.values]]
+  quantity = "radius"
+  value = 1530
+  unit = "R_sun"
+  basis = "From the K-band luminosity, 3.8 × 10^5 L_sun, with the bolometric correction of an M2 I star"
+  bibcode = "2014MNRAS.437L...1W"
+  note = "Assumes d = 3.55 kpc and A_K = 1.13 (Brandner et al. 2008). No error given. As an M5 I star the paper gives 1580 R_sun at 3.2 × 10^5 L_sun."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 3600
+  error = 200
+  unit = "K"
+  basis = "Spherical MARCS models fitted to a low-resolution VLT/FORS2 optical spectrum"
+  bibcode = "2015A&A...582A..24M"
+  note = "The formal error; the authors say systematics are likely larger. Its spectral type varies from M2 to M5."
+
+  [[star.values]]
+  quantity = "log_luminosity"
+  value = 5.44
+  error_plus = 0.11
+  error_minus = 0.08
+  unit = "log10(L_sun)"
+  basis = "Spectral energy distribution integrated with SOFIA/FORCAST mid-infrared photometry, A_K = 0.74 ± 0.08"
+  bibcode = "2021ApJ...912...16B"
+  note = "Assumes d = 4.12 +0.66/-0.33 kpc, from the Gaia EDR3 parallaxes of the cluster's OB stars."
+
+  [[star.values]]
+  quantity = "distance"
+  value = 4.05
+  error = 0.20
+  unit = "kpc"
+  basis = "Westerlund 1: weighted mean of Gaia EDR3 member parallaxes (4.06 kpc) and the eclipsing binary W36 (4.03 ± 0.25 kpc)"
+  bibcode = "2022MNRAS.516.1289N"
+  note = "Membership-based Gaia distances agree (4.12 kpc, Beasor et al. 2021; 4.23 kpc, Negueruela et al. 2022). Earlier ones were nearer: 3.55 kpc (Brandner et al. 2008), 2.6-2.8 kpc (Aghakhanloo et al., without selecting members)."
+
+# --- Stephenson 2-18 ---------------------------------------------------------------------
+# No angular diameter has been measured, and no paper states a radius: the famous ~2150
+# R_sun is the Stefan-Boltzmann law applied to Fok et al. 2012's luminosity and temperature,
+# which is what the API computes. Its distance is the cluster Stephenson 2's, kinematic
+# (5.5 to 5.8 kpc), and its membership is disputed: its radial velocity differs from the
+# cluster's (Davies et al. 2007; Verheyen et al. 2012, "likely a field RSG"; Humphreys et
+# al. 2020, "doubtful"). If it isn't a member, its luminosity and radius are unknown.
+
+[[star]]
+name = "Cl* Stephenson 2 DFK 1"
+display_name = "Stephenson 2-18"
+aliases = ["St2-18"]
+
+  [[star.values]]
+  quantity = "log_luminosity"
+  value = 5.64
+  unit = "log10(L_sun)"
+  basis = "Infrared spectral energy distribution integrated by trapezoids, with a DUSTY dust-shell model"
+  bibcode = "2012ApJ...760...65F"
+  note = "About 4.4 × 10^5 L_sun. Assumes d = 5.5 kpc (Deguchi et al. 2010) and membership of Stephenson 2. No error given; the paper says the distance alone may be 50% uncertain."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 3200
+  unit = "K"
+  basis = "Temperature of the central source in a DUSTY radiative-transfer fit (100 K grid)"
+  bibcode = "2012ApJ...760...65F"
+  note = "No error given."
+
+  [[star.values]]
+  quantity = "luminosity"
+  value = 321000
+  error = 115000
+  unit = "L_sun"
+  basis = "RADMC-3D dust model fitted to the spectral energy distribution, with ALMA and Herschel fluxes"
+  bibcode = "2026arXiv260931362S"
+  note = "Preprint (Siebert et al., arXiv:2609.31362, submitted to A&A). Assumes d = 5.8 ± 1.0 kpc; the error includes the distance and the extinction. The authors note it may not be a cluster member, but models at 4 to 5 kpc fit no better."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 3200
+  unit = "K"
+  basis = "Adopted stellar temperature, an input of the model rather than a fit"
+  bibcode = "2026arXiv260931362S"
+  note = "Preprint, as above."
+
+  [[star.values]]
+  quantity = "luminosity"
+  value = 630000
+  unit = "L_sun"
+  basis = "Published spectral energy distribution integrated, mean foreground A_K = 1.32"
+  bibcode = "2020AJ....160..145H"
+  note = "Assumes d = 5.8 kpc (Davies et al. 2007). No error given. The paper calls the star RSGC1-01 by mistake, considers its membership doubtful, and says more extinction would make it brighter still."
+
+  [[star.values]]
+  quantity = "luminosity"
+  value = 90000
+  unit = "L_sun"
+  basis = "From IRAS 12 and 25 µm flux densities"
+  bibcode = "2010PASJ...62..391D"
+  note = "Assumes d = 5.5 kpc, kinematic, from the cluster's mean maser velocity. No error given; likely an underestimate."
+
+# --- WOH G64 -----------------------------------------------------------------------------
+# In the Large Magellanic Cloud (49.59 ± 0.54 kpc, Pietrzynski et al. 2019). No photospheric
+# diameter: VLTI resolved only its dust torus, and the 2024 GRAVITY image doesn't show the
+# star. Its radius rests on luminosity and temperature. Munoz-Sanchez et al. report it
+# turned into a yellow hypergiant of about 800 R_sun after 2014; van Loon et al. 2026
+# (arXiv:2601.02057) see TiO bands in 2024-2025 and say it is still a red supergiant.
+
+[[star]]
+name = "WOH G 64"
+display_name = "WOH G64"
+aliases = []
+
+  [[star.values]]
+  quantity = "radius"
+  value = 1540
+  error = 77
+  unit = "R_sun"
+  basis = "From the temperature and M_bol = -8.9, corrected for the dust torus (Ohnaka et al. 2008)"
+  bibcode = "2009AJ....137.4744L"
+  note = "Assumes the LMC at 50 kpc. The error is the paper's 5%. Without the torus correction the paper gets 1970 R_sun."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 3400
+  error = 25
+  unit = "K"
+  basis = "MARCS model fit to optical spectrophotometry (TiO bands), December 2008"
+  bibcode = "2009AJ....137.4744L"
+  note = "Before the 2014 change Munoz-Sanchez et al. report."
+
+  [[star.values]]
+  quantity = "log_luminosity"
+  value = 5.45
+  error = 0.05
+  unit = "log10(L_sun)"
+  basis = "M_bol = -8.9, with the K-band correction for the dust torus from Ohnaka et al. 2008"
+  bibcode = "2009AJ....137.4744L"
+  note = "Assumes the LMC at 50 kpc. Without the correction the paper gets 5.65 ± 0.14."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 1730
+  unit = "R_sun"
+  basis = "From the model's luminosity and the adopted temperature"
+  bibcode = "2008A&A...484..371O"
+  note = "Assumes d = 50 kpc. No error given."
+
+  [[star.values]]
+  quantity = "luminosity"
+  value = 280000
+  error = 30000
+  unit = "L_sun"
+  basis = "2D radiative transfer of an optically thick dust torus seen nearly pole-on, fitted to VLTI/MIDI and the spectral energy distribution"
+  bibcode = "2008A&A...484..371O"
+  note = "Assumes d = 50 kpc. About half the earlier estimates from spherical shells."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 3200
+  unit = "K"
+  basis = "Adopted from the M7.5 spectral type and fixed in the model, not fitted"
+  bibcode = "2008A&A...484..371O"
+  note = "The authors say 3400 K wouldn't change the results noticeably."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 800
+  unit = "R_sun"
+  basis = "From the adopted log L = 5.45 (Ohnaka et al. 2008) and the 2016 temperature"
+  bibcode = "2026NatAs..10..702M"
+  note = "After the change the paper reports; 'indicative rather than definitive'. No error given. Disputed by van Loon et al. 2026."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 4800
+  error = 300
+  unit = "K"
+  basis = "H-band X-Shooter spectrum of 2016 compared with APOGEE spectra of LMC yellow supergiants"
+  bibcode = "2026NatAs..10..702M"
+  note = "After the change. Its luminosities assuming a spherical star, 5.75 before and 5.57 after (log), are left out: the paper adopts Ohnaka et al. 2008's."
+
+# --- Alnilam (eps Ori) -------------------------------------------------------------------
+# A blue supergiant. Its Hipparcos parallax (1.65 ± 0.45 mas) is too poor; it lies in the
+# association Orion OB1b, whose Gaia DR3 members put it near 384 pc, not the 606 pc of the
+# 2007 Hipparcos reduction. It is oblate: PIONIER's rotating model gives a polar diameter of
+# 0.540 and an equatorial one of 0.814 mas.
+
+[[star]]
+name = "* eps Ori"
+aliases = []
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 0.660
+  error = 0.018
+  unit = "mas"
+  basis = "VERITAS stellar intensity interferometry, 416 nm (13 nm band), linear limb-darkening model"
+  bibcode = "2020NatAs...4.1164A"
+  note = "Its uniform disk is 0.631 ± 0.017 mas. MAGIC's intensity interferometry gives 0.630 ± 0.022 (statistical) ± 0.019 (systematic) mas (2024MNRAS.529.4387A), the Narrabri interferometer 0.69 ± 0.04 mas (1974)."
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 0.667
+  error = 0.035
+  unit = "mas"
+  basis = "VLTI/PIONIER, H band, equivalent diameter of a rotating, gravity-darkened model"
+  bibcode = "2025A&A...704A.204O"
+  note = "The authors' preferred model."
+
+  [[star.values]]
+  quantity = "distance"
+  value = 384
+  error = 8
+  unit = "pc"
+  basis = "Orion OB1b membership: median Gaia DR3 distance of its members, checked against interstellar bands and reddening"
+  bibcode = "2025A&A...704A.204O"
+  note = "The authors reject the 606 pc of the 2007 Hipparcos reduction. Oplistilova et al. 2023 give the members' median as 382 ± 1 pc, the error of the median; the association is about 15 pc deep."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 27.36
+  error = 1.5
+  unit = "R_sun"
+  basis = "Equivalent radius of the rotating model, from interferometry and spectroscopy"
+  bibcode = "2025A&A...704A.204O"
+  note = "Assumes d = 384 pc. The abstract gives 27.6 ± 1.5; polar 22.3, equatorial 33.6 R_sun."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 24985
+  error = 1000
+  unit = "K"
+  basis = "Balmer lines fitted with the rotating model"
+  bibcode = "2025A&A...704A.204O"
+  note = "Lower than analyses that don't model rotation (about 27,000 K)."
+
+  [[star.values]]
+  quantity = "luminosity"
+  value = 271000
+  error = 38000
+  unit = "L_sun"
+  basis = "From the rotating model"
+  bibcode = "2025A&A...704A.204O"
+  note = "Assumes d = 384 pc."
+
+# --- mu Cep (the Garnet Star) ------------------------------------------------------------
+# Its distance is unsettled, so none is listed and the API derives no radius from its
+# diameter; the published radii follow, the preferred first. Its parallaxes are too poor
+# (Gaia DR3 0.12 ± 0.26, Hipparcos 0.55 ± 0.20 mas). Cep OB2 membership gives 0.94 kpc
+# (Davies & Beasor 2020) or 871 pc (Levesque et al. 2005), but Wiesemeyer et al. 2026 doubt
+# it from its radial velocity. Comparing it with Betelgeuse gives 390 pc (Perrin et al.
+# 2005), 641 pc (Montarges et al. 2019) or 421 pc (Wiesemeyer et al. 2026, with a different
+# diameter, 16.85 mas in the H band from a thesis). Hence radii from about 760 to 1420 R_sun.
+# JMDC's 800 nm diameter (20.58 mas) measures the molecular layer around the star.
+
+[[star]]
+name = "HD 206936"
+aliases = ["Garnet Star"]
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 14.11
+  error = 0.60
+  unit = "mas"
+  basis = "Photospheric diameter, IOTA/FLUOR, narrow K-band filters, a photosphere inside a molecular layer of 18.56 ± 0.26 mas"
+  bibcode = "2005A&A...436..317P"
+  note = "The photosphere is modelled as a uniform disk, its limb darkening neglected. Montarges et al. 2019 use it. Lacour's 2007 thesis gives 16.85 ± 0.15 mas in the H band with another model (2010arXiv1003.3245L)."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 972
+  error = 228
+  unit = "R_sun"
+  basis = "Perrin et al. 2005's photospheric diameter at the adopted distance"
+  bibcode = "2019MNRAS.485.2417M"
+  note = "Assumes d = 641 +148/-144 pc: Perrin et al.'s comparison with Betelgeuse, rescaled to Betelgeuse's distance by Harper et al. 2017."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 3551
+  error = 136
+  unit = "K"
+  basis = "From photometry, extinction and Perrin et al. 2005's diameter"
+  bibcode = "2019MNRAS.485.2417M"
+
+  [[star.values]]
+  quantity = "log_luminosity"
+  value = 5.13
+  error_plus = 0.17
+  error_minus = 0.28
+  unit = "log10(L_sun)"
+  basis = "UBVRIJHKLN fluxes at the adopted distance"
+  bibcode = "2019MNRAS.485.2417M"
+  note = "Assumes d = 641 pc."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 1420
+  error = 284
+  unit = "R_sun"
+  basis = "From the bolometric magnitude (-9.08) and the temperature"
+  bibcode = "2005ApJ...628..973L"
+  note = "Assumes Cep OB2-A at (m-M)0 = 9.7, about 871 pc. The error is the paper's general 'roughly 20%'."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 3700
+  error = 50
+  unit = "K"
+  basis = "MARCS model fit to optical spectrophotometry (TiO bands)"
+  bibcode = "2005ApJ...628..973L"
+  note = "The error is the 50 K precision the paper gives for its M supergiants."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 762
+  unit = "R_sun"
+  basis = "Lacour's 16.85 mas H-band diameter at the adopted distance"
+  bibcode = "2026A&A...711A.305W"
+  note = "Assumes d = 421 +57/-42 pc, from spectroscopic luminosity indicators tied to the near-infrared diameter. No error given."
+
+  [[star.values]]
+  quantity = "log_luminosity"
+  value = 5.43
+  error_plus = 0.15
+  error_minus = 0.07
+  unit = "log10(L_sun)"
+  basis = "Spectral energy distribution integrated from the optical to the mid-infrared"
+  bibcode = "2020MNRAS.493..468D"
+  note = "Assumes d = 0.94 +0.14/-0.04 kpc, the mean Gaia DR2 parallax of its OB neighbours in Cep OB2."
+
+# --- RW Cep ------------------------------------------------------------------------------
+# CHARA imaged it during its Great Dimming (2022) and after; dust hid part of its disk, so
+# the diameter after the dimming (8 ± 1% larger) is its photosphere. Its Gaia parallax is
+# unreliable (6.7 kpc in EDR3, from the photocentre wandering); it lies with the cluster
+# Berkeley 94, near 3.9 kpc. The Cep OB1 association is nearer, 3.4 kpc (Rate et al. 2020).
+
+[[star]]
+name = "V* RW Cep"
+aliases = []
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 2.60
+  error = 0.01
+  unit = "mas"
+  basis = "CHARA MIRC-X and MYSTIC, H and K bands, power-law limb-darkened disk, mean of the 2023 July-October epochs"
+  bibcode = "2024ApJ...973L...5A"
+  note = "After the dimming. During it the same fits gave 2.42 ± 0.02 mas."
+
+  [[star.values]]
+  quantity = "distance"
+  value = 3935
+  error = 152
+  unit = "pc"
+  basis = "Berkeley 94 membership: mean of four published distances of the cluster"
+  bibcode = "2024ApJ...973L...5A"
+  note = "Kasikov et al. 2026 find 3921 +168/-157 pc from co-moving stars in Gaia DR3."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 1100
+  error = 44
+  unit = "R_sun"
+  basis = "The 2.60 mas diameter at the adopted distance"
+  bibcode = "2024ApJ...973L...5A"
+  note = "Assumes d = 3935 ± 152 pc. Kasikov et al. 2026's 902 R_sun uses JSDC's estimated diameter, 2.14 mas."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 4185
+  error = 85
+  unit = "K"
+  basis = "Near-infrared spectral indices (IRTF)"
+  bibcode = "2021AJ....162..187M"
+
+# --- rho Cas -----------------------------------------------------------------------------
+# A yellow hypergiant. Gaia DR3's parallax is negative. Its co-moving stars in Gaia DR3 put
+# it at 2.81 kpc, as does the maser parallax of PZ Cas in Cas OB5, though its membership of
+# Cas OB5 is disputed (Kasikov et al. 2026). Older work used 2.5 to 3.1 kpc.
+
+[[star]]
+name = "* rho Cas"
+aliases = []
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 2.09
+  error = 0.02
+  unit = "mas"
+  basis = "CHARA MYSTIC, K-band continuum 1.98-2.30 µm, power-law limb-darkened disk"
+  bibcode = "2024ApJ...974..113A"
+  note = "Observed 2023 October-November. MIRC-X in the H band gives 2.08 ± 0.01 mas; the CO bands, 2.91 ± 0.19 mas."
+
+  [[star.values]]
+  quantity = "distance"
+  value = 2810
+  error_plus = 104
+  error_minus = 102
+  unit = "pc"
+  basis = "Gaia DR3 parallaxes of 17 co-moving stars"
+  bibcode = "2026A&A...708A..78K"
+  note = "Its H I kinematic distance, 2500-3200 pc, agrees. The maser parallax of PZ Cas in Cas OB5 gives 2.81 +0.22/-0.19 kpc (Kusuno et al. 2013)."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 628
+  error = 24
+  unit = "R_sun"
+  basis = "CHARA's 2.09 mas diameter (Anugu et al. 2024) at the co-moving group's distance"
+  bibcode = "2026A&A...708A..78K"
+  note = "Assumes d = 2810 pc. The paper's text gives 609 ± 27 R_sun; this is its table. Anugu et al. 2024 give 564 ± 67 to 700 ± 112 R_sun for 2.5 to 3.1 kpc."
+
+  [[star.values]]
+  quantity = "log_luminosity"
+  value = 5.83
+  error_plus = 0.12
+  error_minus = 0.16
+  unit = "log10(L_sun)"
+  basis = "Stefan-Boltzmann law from the CHARA diameter and published temperatures"
+  bibcode = "2026A&A...708A..78K"
+  note = "Assumes d = 2810 pc."

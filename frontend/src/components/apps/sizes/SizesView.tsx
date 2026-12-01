@@ -28,7 +28,15 @@ import {
 import type { compareSizes } from "#/server/sizes";
 import { canZoom, magnification } from "./layout";
 import { SizeCanvas, type ComparedStar } from "./SizeCanvas";
-import { SOLAR_RADIUS_KM, radiusText, ratioText, starRadius, type StarRadius } from "./radius";
+import {
+  SOLAR_RADIUS_KM,
+  missingRadiusReason,
+  radiusEvidence,
+  radiusText,
+  ratioText,
+  starRadius,
+  type StarRadius,
+} from "./radius";
 
 export type Comparison = Awaited<ReturnType<typeof compareSizes>>;
 type Side = Comparison["stars"][number];
@@ -106,7 +114,7 @@ function outcomeOf(side: Side): Outcome {
       kind: "problem",
       query,
       title: `No radius is known for ${name}`,
-      text: "Radii come from measured angular diameters (JMDC) with a parallax, and from the NASA Exoplanet Archive for stars with planets. Neither covers this star yet.",
+      text: missingRadiusReason(object),
     };
   }
   return { kind: "star", object, catalogs, radius, spec: portrait.stars[0] };
@@ -321,13 +329,25 @@ function radiusSource(r: StarRadius, catalogs: CatalogInfo[]) {
     case "sun":
       return "The unit: the IAU's nominal solar radius (2015 Resolution B3)";
     case "derived":
-      return "Computed by Arcosmos from its angular diameter and parallax, and rounded to its uncertainty. The card below shows both.";
+      return DERIVED_SOURCE[radiusEvidence(r.derived)](
+        r.derived.method.endsWith("_distance") ? "a published distance" : "its parallax",
+      );
     case "published": {
       const { catalog, release } = r.measurement.source;
       return `${catalogShortName(catalog, catalogs)}${release ? ` ${release}` : ""}, as published`;
     }
   }
 }
+
+/** Where a derived radius comes from, for its tooltip, given where its distance comes from. */
+const DERIVED_SOURCE = {
+  measured: (distance: string) =>
+    `Computed by Arcosmos from its measured angular diameter and ${distance}, and rounded to its uncertainty. The card below shows both.`,
+  estimated: (distance: string) =>
+    `An estimate: computed by Arcosmos from the angular diameter JSDC estimates from its brightness and spectral type, and ${distance}, rounded to its uncertainty. No measured diameter is known. The card below shows both inputs.`,
+  inferred: () =>
+    "Inferred, not measured: computed by Arcosmos with the Stefan–Boltzmann law from the luminosity and temperature a publication gives. No one has measured its angular size, and published values for such stars differ widely. The card below shows both inputs.",
+};
 
 /** Pairs offered when a query didn't give a star with a radius. */
 const EXAMPLES_ON_PROBLEM: PairExample[] = [

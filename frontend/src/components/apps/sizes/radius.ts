@@ -1,8 +1,15 @@
 // The radius the size comparison draws a star at, and how it prints. The order is the
-// object lookup's: a radius the API derives from a measured angular diameter, else one a
-// catalog publishes. The Sun is the unit itself.
+// object lookup's, best evidence first: a radius the API derives from a measured angular
+// diameter, then one a catalog publishes, then one the API derives from an estimated
+// diameter (JSDC's, from photometry) or infers from a luminosity and a temperature. The
+// Sun is the unit itself.
 import type { DerivedValue, Measurement } from "api/rpc";
-import { formatMeasurement, formatUncertainty, roundToUncertainty } from "#/components/apps/format";
+import {
+  formatMeasurement,
+  formatUncertainty,
+  roundToSignificant,
+  roundToUncertainty,
+} from "#/components/apps/format";
 import type { ObjectData } from "#/components/apps/lookup/types";
 
 /** The IAU's nominal solar radius (2015 Resolution B3), in km: the unit radii are given in. */
@@ -24,6 +31,33 @@ function relativeError(m: Measurement, value: number): number | null {
   return null;
 }
 
+/**
+ * How directly a derived radius was obtained: from a measured angular diameter, from an
+ * estimated one (JSDC's, from photometry), or inferred from a luminosity and a temperature.
+ */
+export type RadiusEvidence = "measured" | "estimated" | "inferred";
+
+export function radiusEvidence(d: Pick<DerivedValue, "method">): RadiusEvidence {
+  if (d.method === "luminosity_and_temperature") return "inferred";
+  return d.method.startsWith("estimated_") ? "estimated" : "measured";
+}
+
+/** How a derived radius was computed, for a label: "from angular diameter and parallax". */
+export function radiusMethodLabel(d: Pick<DerivedValue, "method">): string {
+  switch (d.method) {
+    case "angular_diameter_and_parallax":
+      return "from angular diameter and parallax";
+    case "angular_diameter_and_distance":
+      return "from angular diameter and distance";
+    case "estimated_angular_diameter_and_parallax":
+      return "estimated, from photometry and parallax";
+    case "estimated_angular_diameter_and_distance":
+      return "estimated, from photometry and distance";
+    case "luminosity_and_temperature":
+      return "inferred, from luminosity and temperature";
+  }
+}
+
 /** The radius to draw `object` at, in solar radii, or null when none is known. */
 export function starRadius(
   object: Pick<ObjectData, "derived" | "measurements">,
@@ -33,10 +67,11 @@ export function starRadius(
   const derived = object.derived.find(
     (d) => d.quantity === "radius" && d.unit === "R_sun" && d.value > 0,
   );
-  if (derived) {
-    const error = derived.uncertainty ? derived.uncertainty.value / derived.value : null;
-    return { kind: "derived", value: derived.value, relativeError: error, derived };
-  }
+  const fromDerived = (d: DerivedValue): StarRadius => {
+    const error = d.uncertainty ? d.uncertainty.value / d.value : null;
+    return { kind: "derived", value: d.value, relativeError: error, derived: d };
+  };
+  if (derived && radiusEvidence(derived) === "measured") return fromDerived(derived);
   const published = object.measurements.find(
     (m) =>
       m.quantity === "radius" &&
@@ -54,12 +89,37 @@ export function starRadius(
       measurement: published,
     };
   }
-  return null;
+  return derived ? fromDerived(derived) : null;
+}
+
+const DIAMETERS = ["angular_diameter_limb_darkened", "angular_diameter_limb_darkened_estimated"];
+
+/**
+ * Why a star has no radius, in a sentence: no angular diameter at all, or one with no
+ * parallax precise enough (5 sigma, as the API requires) to place it.
+ */
+export function missingRadiusReason(object: Pick<ObjectData, "measurements">): string {
+  const diameter = object.measurements.some((m) => DIAMETERS.includes(m.quantity));
+  if (!diameter) {
+    return "No catalog Arcosmos hosts has measured or estimated its angular diameter, and none publishes its radius. Measured diameters come from JMDC, estimates from photometry from JSDC (most Hipparcos and Tycho stars), and published radii from the NASA Exoplanet Archive.";
+  }
+  const parallaxes = object.measurements.flatMap((m) => {
+    const u = m.uncertainty;
+    if (m.quantity !== "parallax" || m.unit !== "mas" || typeof m.value !== "number") return [];
+    return u?.kind === "symmetric" && u.value > 0 ? [{ value: m.value, error: u.value }] : [];
+  });
+  const best = parallaxes.sort((a, b) => b.value / b.error - a.value / a.error)[0];
+  if (!best || best.value < 5 * best.error) {
+    const plx = best ? ` The best is ${best.value} ± ${best.error} mas.` : "";
+    return `Its angular diameter is known, but no parallax measures its distance precisely enough (5 sigma) to turn it into a radius.${plx}`;
+  }
+  return "Its angular diameter is known, but none passes the checks a radius needs: see its measurements in the object lookup.";
 }
 
 /**
- * A radius as the page prints it: a derived one rounded to its uncertainty, a published one
- * as published, the Sun's as the unit.
+ * A radius as the page prints it: a derived one rounded to its uncertainty, or without one
+ * to three significant digits and marked as approximate; a published one as published; the
+ * Sun's as the unit.
  */
 export function radiusText(r: StarRadius): { value: string; uncertainty: string | null } {
   switch (r.kind) {
@@ -68,9 +128,10 @@ export function radiusText(r: StarRadius): { value: string; uncertainty: string 
     case "derived": {
       const u = r.derived.uncertainty;
       const rounded = u ? roundToUncertainty(r.value, u.value) : null;
-      return rounded
-        ? { value: `${rounded.value} R☉`, uncertainty: `± ${rounded.error}` }
-        : { value: formatMeasurement(r.derived), uncertainty: formatUncertainty(u) };
+      if (rounded) return { value: `${rounded.value} R☉`, uncertainty: `± ${rounded.error}` };
+      return u
+        ? { value: formatMeasurement(r.derived), uncertainty: formatUncertainty(u) }
+        : { value: `≈ ${roundToSignificant(r.value)} R☉`, uncertainty: null };
     }
     case "published":
       return {

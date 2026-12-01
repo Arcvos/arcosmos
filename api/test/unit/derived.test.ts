@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  AU_KM, SOLAR_RADIUS_KM, derivedValues, radiusDiameter, radiusFromAngularDiameter, radiusParallax,
+  AU_KM, SOLAR_RADIUS_KM, SOLAR_TEMPERATURE_K, derivedValues, estimatedDiameter, radiusDiameter,
+  radiusDistance, radiusFromAngularDiameter, radiusFromLuminosity, radiusParallax,
 } from '../../src/v1/derived.ts'
 import type { Measurement } from '../../src/v1/schemas.ts'
 
@@ -21,6 +22,27 @@ function row(ld: number | null, ud: number | null, error: number | null): Measur
     ...(ld === null ? [] : [m('angular_diameter_limb_darkened', ld, error)]),
     ...(ud === null ? [] : [m('angular_diameter_uniform_disk', ud, error)]),
   ]
+}
+
+/** One JSDC row's measurements: its estimated limb-darkened diameter and the fit's chi-square. */
+function estimate(ld: number, error: number | null, chi2: number): Measurement[] {
+  return [
+    m('angular_diameter_limb_darkened_estimated', ld, error, 'jsdc'),
+    { ...m('angular_diameter_estimate_chi2', chi2, null, 'jsdc'), unit: null },
+  ]
+}
+
+function ref(bibcode: string) {
+  return { bibcode, url: `https://ui.adsabs.harvard.edu/abs/${encodeURIComponent(bibcode)}` }
+}
+
+/** A value from the literature compilation, in `unit` (mas by default), from Wittkowski et al. 2012. */
+function lit(quantity: string, value: number, error: number | null, unit = 'mas', more: Partial<Measurement> = {}): Measurement {
+  return {
+    ...m(quantity, value, error, 'literature', { unit, reference: ref('2012A&A...540L..12W') }),
+    source: { catalog: 'literature', release: '2026-12-01-700a20ae', record: 'V* VY CMa' },
+    ...more,
+  }
 }
 
 const SIMBAD_PLX = m('parallax', 48.94, 0.77, 'simbad')
@@ -92,10 +114,153 @@ describe('radius from angular diameter and parallax', () => {
     expect(radiusParallax([m('parallax', 10, 0.1, 'simbad', { unit: 'arcsec' })])).toBeNull()
   })
 
+  it('falls back on an estimated diameter (JSDC), under its own method, only without a measured one', () => {
+    const uySct = estimate(5.779068, 0.533145, 0.0186820)
+    const gaia = m('parallax', 0.5166, 0.0494, 'simbad')
+    const r = radiusFromAngularDiameter([uySct, [gaia]])!
+    expect(r.method).toBe('estimated_angular_diameter_and_parallax')
+    expect(r.value).toBeCloseTo((5.779068 / 0.5166) * AU_KM / (2 * SOLAR_RADIUS_KM), 9)
+    expect(r.value).toBeCloseTo(1202.75, 1)
+    expect(r.uncertainty!.value / r.value).toBeCloseTo(Math.hypot(0.533145 / 5.779068, 0.0494 / 0.5166), 12)
+    expect(r.inputs).toEqual([uySct[0], gaia])
+
+    // A measured diameter wins, even a less precise one.
+    const measured = row(21.099, 19.626, 2.1) // 10%
+    const both = radiusFromAngularDiameter([estimate(20, 0.2, 0.1), measured, [SIMBAD_PLX]])!
+    expect(both.method).toBe('angular_diameter_and_parallax')
+    expect(both.inputs[0]).toBe(measured[0])
+    // But a measured row that fails its checks leaves the estimate to stand in.
+    expect(radiusFromAngularDiameter([estimate(20, 0.2, 0.1), row(1.029, 3.857, 0.006), [SIMBAD_PLX]])!.method)
+      .toBe('estimated_angular_diameter_and_parallax')
+  })
+
+  it('skips an estimate whose chi-square is above 5, as JSDC flags them', () => {
+    expect(estimatedDiameter([estimate(3, 0.1, 5.01)])).toBeNull()
+    const atLimit = estimate(3, 0.1, 5)
+    expect(estimatedDiameter([atLimit])).toBe(atLimit[0])
+    const noChi2 = [estimate(3, 0.1, 0)[0]]
+    expect(estimatedDiameter([noChi2])).toBe(noChi2[0])
+    expect(estimatedDiameter([estimate(3, null, 0.1)])).toBeNull()
+    expect(radiusFromAngularDiameter([estimate(3, 0.1, 9), [SIMBAD_PLX]])).toBeNull()
+  })
+
+  it('takes the literature compilation\'s diameter and parallax before any other', () => {
+    // mu Cep: JMDC's 800 nm diameter is more precise, but molecular layers inflate it.
+    const jmdcRow = row(20.584, 18.672, 0.48)
+    const curated = [lit('angular_diameter_limb_darkened', 14.11, 0.6)]
+    expect(radiusDiameter([jmdcRow, curated])).toBe(curated[0])
+    const vlbi = lit('parallax', 0.83, 0.08, 'mas')
+    expect(radiusDistance([SIMBAD_PLX, vlbi])).toBe(vlbi)
+    expect(radiusParallax([SIMBAD_PLX, vlbi])).toBe(SIMBAD_PLX) // the catalogs' rule alone
+    // A curated parallax under 5 sigma doesn't count.
+    expect(radiusDistance([SIMBAD_PLX, lit('parallax', 0.83, 0.2, 'mas')])).toBe(SIMBAD_PLX)
+  })
+
+  it('takes the compilation\'s most precise distance, parallax or not', () => {
+    // VY CMa: two maser parallaxes, and the paper's average of them, more precise than either.
+    const choi = lit('parallax', 0.88, 0.08, 'mas') // 9.1%
+    const zhang = lit('parallax', 0.83, 0.08, 'mas') // 9.6%
+    const mean = lit('distance', 1.17, null, 'kpc', { uncertainty: { kind: 'asymmetric', plus: 0.08, minus: -0.07 } }) // 6.8%
+    expect(radiusDistance([choi, zhang, mean])).toBe(mean)
+    expect(radiusDistance([choi, zhang])).toBe(choi)
+    expect(radiusDistance([lit('distance', 1.17, 0.2, 'kpc'), zhang])).toBe(zhang)
+  })
+
+  it('places a diameter at the compilation\'s distance when no parallax is usable', () => {
+    const diameter = lit('angular_diameter_limb_darkened', 11.3, 0.3)
+    const distance = lit('distance', 1.17, null, 'kpc', { uncertainty: { kind: 'asymmetric', plus: 0.08, minus: -0.07 } })
+    const poorPlx = m('parallax', 0.4192, 0.4079, 'simbad')
+    const r = radiusFromAngularDiameter([[diameter], [distance], [poorPlx]])!
+    expect(r.method).toBe('angular_diameter_and_distance')
+    const value = 11.3 * 1.17 * AU_KM / (2 * SOLAR_RADIUS_KM)
+    expect(r.value).toBeCloseTo(value, 9)
+    expect(r.value).toBeCloseTo(1421.5, 1) // the paper's 1420 ± 120
+    // An asymmetric error counts as its larger side.
+    expect(r.uncertainty!.value).toBeCloseTo(value * Math.hypot(0.3 / 11.3, 0.08 / 1.17), 9)
+    expect(r.inputs).toEqual([diameter, distance])
+
+    // In pc too; a more precise curated parallax wins; an estimate gets its own method.
+    const pc = lit('distance', 1170, 80, 'pc')
+    expect(radiusFromAngularDiameter([[diameter], [pc]])!.value).toBeCloseTo(value, 9)
+    expect(radiusFromAngularDiameter([[diameter], [pc], [lit('parallax', 0.855, 0.03, 'mas')]])!.method)
+      .toBe('angular_diameter_and_parallax')
+    // A curated distance comes before the catalogs' parallax.
+    expect(radiusFromAngularDiameter([[diameter], [pc], [SIMBAD_PLX]])!.method)
+      .toBe('angular_diameter_and_distance')
+    expect(radiusFromAngularDiameter([estimate(14.302, 1.0, 0.06), [pc]])!.method)
+      .toBe('estimated_angular_diameter_and_distance')
+  })
+
+  it('takes a distance only from the compilation, and only with an error', () => {
+    const diameter = lit('angular_diameter_limb_darkened', 11.3, 0.3)
+    expect(radiusDistance([m('distance', 1.2, 0.1, 'gcns', { unit: 'kpc' })])).toBeNull()
+    expect(radiusDistance([lit('distance', 1.2, null, 'kpc')])).toBeNull()
+    expect(radiusDistance([lit('distance', 1.2, 0.1, 'ly')])).toBeNull()
+    const precise = lit('distance', 1.2, 0.05, 'kpc')
+    expect(radiusDistance([lit('distance', 1.1, 0.2, 'kpc'), precise])).toBe(precise)
+    expect(radiusFromAngularDiameter([[diameter], [lit('distance', 1.2, null, 'kpc')]])).toBeNull()
+  })
+
   it('gives nothing without both a diameter and a parallax', () => {
     expect(radiusFromAngularDiameter([row(21.099, 19.626, 0.211)])).toBeNull()
     expect(radiusFromAngularDiameter([[SIMBAD_PLX]])).toBeNull()
     expect(derivedValues([[SIMBAD_PLX], [m('radius', 45.1, 0.1, 'nasa-exoplanet-archive', { unit: 'R_sun' })]]))
       .toEqual([])
+  })
+})
+
+describe('radius from luminosity and temperature', () => {
+  const FOK = '2012ApJ...760...65F'
+  const LATER = '2020AJ....160..145H'
+
+  it('applies the Stefan-Boltzmann law to a pair one paper gives, against the nominal Sun', () => {
+    const l = lit('luminosity', 440_000, null, 'L_sun', { reference: ref(FOK) })
+    const t = lit('effective_temperature', 3200, null, 'K', { reference: ref(FOK) })
+    const r = radiusFromLuminosity([l, t])!
+    expect(r.method).toBe('luminosity_and_temperature')
+    expect(r.value).toBeCloseTo(Math.sqrt(440_000) * (SOLAR_TEMPERATURE_K / 3200) ** 2, 9)
+    expect(r.value).toBeCloseTo(2158, 0)
+    expect(r.uncertainty).toBeNull() // no errors published
+    expect(r.inputs).toEqual([l, t])
+    expect(radiusFromLuminosity([
+      lit('luminosity', 1, null, 'L_sun', { reference: ref(FOK) }),
+      lit('effective_temperature', SOLAR_TEMPERATURE_K, null, 'K', { reference: ref(FOK) }),
+    ])!.value).toBe(1)
+  })
+
+  it('propagates errors, reads a log luminosity, and takes the most precise pair', () => {
+    const pair = (bibcode: string, logL: number, eLogL: number, t: number, eT: number) => [
+      lit('log_luminosity', logL, eLogL, 'log10(L_sun)', { reference: ref(bibcode) }),
+      lit('effective_temperature', t, eT, 'K', { reference: ref(bibcode) }),
+    ]
+    const loose = pair(FOK, 5.64, 0.2, 3200, 300)
+    const tight = pair(LATER, 5.51, 0.05, 3200, 100)
+    const r = radiusFromLuminosity([...loose, ...tight])!
+    expect(r.inputs).toEqual(tight)
+    const L = 10 ** 5.51
+    const value = Math.sqrt(L) * (SOLAR_TEMPERATURE_K / 3200) ** 2
+    expect(r.value).toBeCloseTo(value, 6)
+    expect(r.uncertainty!.value).toBeCloseTo(value * Math.hypot(Math.LN10 * 0.05 / 2, 2 * 100 / 3200), 6)
+  })
+
+  it('pairs only values from one paper in the compilation', () => {
+    expect(radiusFromLuminosity([
+      lit('luminosity', 440_000, null, 'L_sun', { reference: ref(FOK) }),
+      lit('effective_temperature', 3200, null, 'K', { reference: ref(LATER) }),
+    ])).toBeNull()
+    expect(radiusFromLuminosity([
+      m('log_luminosity', 5.6, 0.1, 'nasa-exoplanet-archive', { unit: 'log10(L_sun)', reference: ref(FOK) }),
+      m('effective_temperature', 3200, 100, 'nasa-exoplanet-archive', { unit: 'K', reference: ref(FOK) }),
+    ])).toBeNull()
+  })
+
+  it('comes after any radius from an angular diameter', () => {
+    const l = lit('luminosity', 270_000, 40_000, 'L_sun', { reference: ref(FOK) })
+    const t = lit('effective_temperature', 3490, 90, 'K', { reference: ref(FOK) })
+    expect(derivedValues([[l], [t]])[0].method).toBe('luminosity_and_temperature')
+    const both = derivedValues([[l], [t], [lit('angular_diameter_limb_darkened', 11.3, 0.3)],
+                                [lit('distance', 1.17, 0.08, 'kpc')]])
+    expect(both).toHaveLength(1)
+    expect(both[0].method).toBe('angular_diameter_and_distance')
   })
 })

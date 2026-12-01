@@ -61,6 +61,14 @@ export function roundToUncertainty(value: number, error: number) {
   return { value: round(value), error: round(error) };
 }
 
+/**
+ * A computed value with no error to round to, to a few significant digits, for a value whose
+ * inputs were published without errors: 2158.38 becomes "2160". Mark it as approximate.
+ */
+export function roundToSignificant(value: number, digits = 3) {
+  return String(Number(value.toPrecision(digits)));
+}
+
 /** An uncertainty in the form its catalog publishes it, or null when none is given. */
 export function formatUncertainty(u: Uncertainty | null) {
   if (u === null) return null;
@@ -128,6 +136,7 @@ const QUANTITIES: Record<string, QuantityInfo> = {
     hint: "M sin i: the mass a radial-velocity orbit implies, for an orbit seen edge-on.",
   },
   metallicity: { label: "Metallicity", group: "Physical properties" },
+  luminosity: { label: "Luminosity", group: "Physical properties" },
   log_luminosity: { label: "Luminosity", group: "Physical properties" },
   log_surface_gravity: { label: "Surface gravity", group: "Physical properties" },
   age: { label: "Age", group: "Physical properties" },
@@ -150,6 +159,16 @@ const QUANTITIES: Record<string, QuantityInfo> = {
     label: "Uniform-disk diameter",
     group: "Apparent size",
     hint: "The diameter of an evenly bright disk fitted to the data. A few percent smaller than the limb-darkened diameter, depending on the wavelength.",
+  },
+  angular_diameter_limb_darkened_estimated: {
+    label: "Estimated diameter",
+    group: "Apparent size",
+    hint: "An angular diameter estimated, not measured: JSDC's, from the star's brightness in several bands and its spectral type, through relations calibrated on measured diameters. Its error includes 2% for the method's biases.",
+  },
+  angular_diameter_estimate_chi2: {
+    label: "Estimate χ²",
+    group: "Apparent size",
+    hint: "How far JSDC's estimates from different pairs of magnitudes disagree: below 2 for most stars. Above 5, JSDC flags the estimate, and Arcosmos derives no radius from it.",
   },
   angular_size_major_axis: { label: "Major axis", group: "Apparent size" },
   angular_size_minor_axis: { label: "Minor axis", group: "Apparent size" },

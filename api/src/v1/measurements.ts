@@ -12,13 +12,17 @@ export type Row = Record<string, unknown>
 type UncertaintySpec =
   | { kind: 'symmetric'; column: string }
   | { kind: 'asymmetric'; plus: string; minus: string }
+  /** A symmetric error when `error` is set, else an asymmetric one, both sides positive as written. */
+  | { kind: 'either'; error: string; plus: string; minus: string }
   | { kind: 'error_ellipse'; major: string; minor: string; angle: string; unit: string }
   | { kind: 'percentiles'; p16: string; p84: string }
 
 interface QuantitySpec {
-  quantity: string
+  /** The quantity, or the column naming it, in a table with one row per value. */
+  quantity: string | { column: string }
   value: string
-  unit: string | null
+  /** The unit, or the column holding it. */
+  unit: string | null | { column: string }
   uncertainty?: UncertaintySpec
   /** Limit flag column: 1 means an upper limit, -1 a lower limit. */
   limit?: string
@@ -228,6 +232,44 @@ const JMDC: RecordTable = {
   })),
 }
 
+// JSDC: angular diameters estimated from photometry, not measured. A record is a star, keyed
+// by Name (SIMBAD's main identifier for the brightest, else HD, TYC, BD...). The diameter
+// is a quantity of its own, so no client takes it for a measured one. Its basis names the
+// spectral type the estimate assumed. LDDCHI says how far the estimates from different
+// pairs of magnitudes disagree, and e_LDD includes 2% for the method's biases. JSDC's
+// uniform disks are the same diameter converted per band, so they aren't listed.
+export function jsdcBasis(row: Row): string | null {
+  const sp = text(row.SpType)
+  return sp ? `estimated from photometry, for spectral type ${sp}` : 'estimated from photometry'
+}
+
+const JSDC: RecordTable = {
+  table: 'jsdc.stars',
+  key: 'Name',
+  quantities: [
+    { quantity: 'angular_diameter_limb_darkened_estimated', value: 'LDD', unit: 'mas',
+      uncertainty: symmetric('e_LDD'), basis: { columns: ['SpType'], text: jsdcBasis } },
+    { quantity: 'angular_diameter_estimate_chi2', value: 'LDDCHI', unit: null },
+  ],
+}
+
+// The literature compilation (ingest/curated/literature.toml): values for well-known stars
+// copied by hand from papers, one row per value, each naming its quantity and unit, with
+// the paper's bibcode. A record is a star, keyed by the SIMBAD identifier the file names it
+// by, and holds every row with it, in the file's order. Errors are written as a symmetric
+// `error`, or as two positive sides.
+const LITERATURE: RecordTable = {
+  table: 'literature.entries',
+  key: 'star',
+  order: 'source_row',
+  rows: 'all',
+  quantities: [{
+    quantity: { column: 'quantity' }, value: 'value', unit: { column: 'unit' },
+    uncertainty: { kind: 'either', error: 'error', plus: 'error_plus', minus: 'error_minus' },
+    basis: 'basis', note: 'note', reference: { column: 'bibcode', format: 'bibcode' },
+  }],
+}
+
 // Hipparcos, the new reduction (van Leeuwen 2007): one row per star, keyed by HIP number.
 // The astrometry is the re-reduction's, at epoch J1991.25; Hp, B-V and V-I are the 1997
 // catalogue's, repeated. The file has no null marker: a star with no color has zeros in
@@ -262,6 +304,8 @@ export function recordTable(catalog: string, recordKey: string): { spec: RecordT
     case 'cns5': return { spec: CNS5, key: recordKey }
     case 'gcns': return { spec: GCNS, key: recordKey }
     case 'jmdc': return { spec: JMDC, key: recordKey }
+    case 'jsdc': return { spec: JSDC, key: recordKey }
+    case 'literature': return { spec: LITERATURE, key: recordKey }
     case 'hipparcos': return { spec: HIPPARCOS, key: recordKey }
     case ARCHIVE_ID:
       if (recordKey.startsWith('planet:')) return { spec: ARCHIVE_PLANET, key: recordKey.slice(7) }
@@ -283,6 +327,9 @@ export function columnsOf(spec: RecordTable): string[] {
     const u = q.uncertainty
     if (u?.kind === 'symmetric') columns.add(u.column)
     if (u?.kind === 'asymmetric') { columns.add(u.plus); columns.add(u.minus) }
+    if (u?.kind === 'either') { columns.add(u.error); columns.add(u.plus); columns.add(u.minus) }
+    if (typeof q.quantity === 'object') columns.add(q.quantity.column)
+    if (q.unit !== null && typeof q.unit === 'object') columns.add(q.unit.column)
     if (u?.kind === 'error_ellipse') { columns.add(u.major); columns.add(u.minor); columns.add(u.angle) }
     if (u?.kind === 'percentiles') { columns.add(u.p16); columns.add(u.p84) }
     const basis = typeof q.basis === 'string' ? [q.basis] : q.basis?.columns ?? []
@@ -335,6 +382,14 @@ function uncertainty(spec: UncertaintySpec | undefined, row: Row): Uncertainty |
       const p16 = num(row[spec.p16]), p84 = num(row[spec.p84])
       return p16 === null && p84 === null ? null : { kind: 'percentiles', p16, p84 }
     }
+    case 'either': {
+      const error = num(row[spec.error])
+      if (error !== null) return { kind: 'symmetric', value: error }
+      const plus = num(row[spec.plus]), minus = num(row[spec.minus])
+      // Written as two positive sides; the API gives the lower side as a negative offset.
+      return plus === null && minus === null ? null
+        : { kind: 'asymmetric', plus, minus: minus === null ? null : -minus }
+    }
     default:
       return null
   }
@@ -367,10 +422,13 @@ export function measurementsFrom(spec: RecordTable, row: Row, source: Source): M
     const quality = q.quality ? text(row[q.quality]) : null
     const note = q.note ? text(row[q.note]) : null
     const ref = reference(row, q.reference)
+    const quantity = typeof q.quantity === 'string' ? q.quantity : text(row[q.quantity.column])
+    if (quantity === null) continue
+    const unit = q.unit === null || typeof q.unit === 'string' ? q.unit : text(row[q.unit.column])
     result.push({
-      quantity: q.quantity,
+      quantity,
       value,
-      unit: q.unit,
+      unit,
       uncertainty: uncertainty(q.uncertainty, row),
       ...(flag === 1 && { limit: 'upper' as const }),
       ...(flag === -1 && { limit: 'lower' as const }),

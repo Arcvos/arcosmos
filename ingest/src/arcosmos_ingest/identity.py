@@ -19,9 +19,13 @@ Runs as one transaction over the active releases and is safe to repeat:
      SIMBAD's identifiers stay in simbad.ident; resolution and matching read them there.
   6. JMDC stars, when a release is active, are linked to the one object that carries
      their name (see _link_jmdc). JMDC creates no objects.
-  7. Hipparcos stars, when a release is active, are linked to the one object that carries
+  7. JSDC stars, when a release is active, are linked to the one object that carries
+     their name near their position (see _link_jsdc). JSDC creates no objects.
+  8. The literature compilation's stars, when a release is active, are linked by name like
+     JMDC's, and their aliases become identifiers (see _link_literature).
+  9. Hipparcos stars, when a release is active, are linked to the one object that carries
      their HIP number (see _link_hipparcos). Hipparcos creates no objects.
-  8. Canonical names are recomputed from the best identifier each object has, SIMBAD's
+  10. Canonical names are recomputed from the best identifier each object has, SIMBAD's
      proper names included, with SIMBAD's main identifier as the fallback. A traditional
      name ('Aldebaran') beats another source's designation ('alf Tau'): see
      _set_canonical_names.
@@ -47,7 +51,8 @@ from .config import Config, ingest_version
 from .db import connect, require_migrated
 from .pgload import table_suffix
 from .releases import IngestError
-from .sources.cds_catalogs import CNS5, GCNS, HIPPARCOS, JMDC
+from .sources.literature import JOB as LITERATURE
+from .sources.cds_catalogs import CNS5, GCNS, HIPPARCOS, JMDC, JSDC
 from .sources.nasa_exoplanet_archive import JOB as NEA
 from .sources.nearby_stars import JOB as NEARBY
 from .sources.simbad import JOB as SIMBAD
@@ -64,12 +69,14 @@ SECONDARY_ID_FACTOR = 0.95
 # Planet names built from a host designation and the planet letter.
 DERIVED_PLANET_NAME_CONFIDENCE = 0.9
 # Preference for canonical names, best first. Among equals: confidence, then shortest.
+# A display name is chosen by hand in the literature compilation ('Westerlund 1-26' for a
+# star whose SIMBAD main identifier is a 2MASS designation), so it comes before any other.
 # SIMBAD's main identifier is its editors' choice, so it leads when it's a proper name
 # ('NAME Proxima Centauri' over 'NAME Proxima'). A traditional name ('Aldebaran') beats
 # another source's name that is really a designation ('alf Tau', the Exoplanet Archive's
 # host name), which beats SIMBAD's other proper names ('Bergfors-6' for WASP-12). A main
 # identifier that is a designation comes last. _set_canonical_names defines the kinds.
-CANONICAL_NAME_ORDER = ["simbad_main_name", "name", "simbad_traditional_name",
+CANONICAL_NAME_ORDER = ["display_name", "simbad_main_name", "name", "simbad_traditional_name",
                         "name_designation", "simbad_name", "gj", "hd", "hip", "cns5",
                         "gaia_dr3", "tic", "gaia_dr2", "simbad_main"]
 # Linking an object to a SIMBAD object by a shared identifier: identifiers below this
@@ -85,6 +92,12 @@ JMDC_PUBLICATION_NAME_FACTOR = 0.95
 # A JMDC star with a measurement flagged SINPE: the catalog says its SIMBAD identifier
 # isn't precise enough, usually because the star is a component of a close double.
 JMDC_IMPRECISE_FACTOR = 0.9
+JSDC_ID = JSDC.catalog.id
+LITERATURE_ID = LITERATURE.catalog.id
+# The namespaces of the compilation's names. Resolution finds any namespace. An alias's
+# isn't in CANONICAL_NAME_ORDER, so it doesn't rename a star; a display name's leads it.
+ALIAS_NAMESPACE = "popular_name"
+DISPLAY_NAMESPACE = "display_name"
 HIPPARCOS_ID = HIPPARCOS.catalog.id
 
 
@@ -105,6 +118,10 @@ def sync(cfg: Config) -> dict[str, Any]:
                     _sync_simbad(conn, inputs, stats)
                 if JMDC_ID in inputs:
                     _link_jmdc(conn, inputs, stats)
+                if JSDC_ID in inputs:
+                    _link_jsdc(conn, inputs, stats)
+                if LITERATURE_ID in inputs:
+                    _link_literature(conn, inputs, stats)
                 if HIPPARCOS_ID in inputs:
                     _link_hipparcos(conn, inputs, stats)
                 _set_canonical_names(conn, inputs, stats)
@@ -175,6 +192,19 @@ def _inputs(conn: psycopg.Connection) -> dict[str, dict[str, Any]]:
         inputs[JMDC_ID] = {
             "release_id": jmdc["id"],
             "table": physical(JMDC.pg_schema, JMDC.tables[0].name, jmdc["release_identifier"]),
+        }
+    # And JSDC, whose stars are found by name (SIMBAD's, from when the catalog was made).
+    if jsdc := releases.active_release(conn, JSDC_ID):
+        inputs[JSDC_ID] = {
+            "release_id": jsdc["id"],
+            "table": physical(JSDC.pg_schema, JSDC.tables[0].name, jsdc["release_identifier"]),
+        }
+    # And the literature compilation, whose stars are found by name, through SIMBAD.
+    if lit := releases.active_release(conn, LITERATURE_ID):
+        inputs[LITERATURE_ID] = {
+            "release_id": lit["id"],
+            **{t: physical(LITERATURE.pg_schema, t, lit["release_identifier"])
+               for t in ("entries", "aliases")},
         }
     # So is Hipparcos, whose stars are found by HIP number, most of them through SIMBAD.
     if hip := releases.active_release(conn, HIPPARCOS_ID):
@@ -1000,7 +1030,215 @@ def _link_jmdc(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
     log.info("jmdc: %s", stats["jmdc"])
 
 
-# --- 7. Hipparcos ---------------------------------------------------------------------
+# --- 7. JSDC --------------------------------------------------------------------------
+
+def _link_jsdc(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
+    """Link each JSDC star to the one object that carries its name, where the catalog puts it.
+
+    A record is a star, keyed by Name: SIMBAD's main identifier for the brightest stars
+    ('* alf Ori'), else an HD, TYC, BD or other designation, as SIMBAD wrote them when the
+    catalog was made. It links to the objects with an identifier, ours or SIMBAD's, that
+    normalizes like the name and that lie within MAX_LINK_SEPARATION_ARCMIN of the
+    catalog's J2000 position (or have no position), and only when exactly one does. The
+    position guards against a name SIMBAD has since given to another object. As with JMDC,
+    the links are rebuilt from the current release on each sync.
+    """
+    j = inputs[JSDC_ID]
+    params = {"jsdc": JSDC_ID, "release": j["release_id"], "min": MIN_SIMBAD_LINK,
+              "max_sep": MAX_LINK_SEPARATION_ARCMIN}
+    conn.execute(sql.SQL("""
+        create temp table jsdc_stars on commit drop as
+        select "Name" as star, source_row, normalize_identifier("Name") as key,
+               15 * ("RAh" + "RAm" / 60.0 + "RAs" / 3600.0) as ra,
+               case when "DE-" = '-' then -1 else 1 end
+                 * ("DEd" + "DEm" / 60.0 + "DEs" / 3600.0) as dec
+        from {table}
+    """).format(table=j["table"]))
+    conn.execute("delete from jsdc_stars where key = ''")
+    conn.execute("create index on jsdc_stars (star)")
+    conn.execute("analyze jsdc_stars")
+    # As for JMDC, each source's identifier index is probed directly: through the
+    # known_identifiers view the planner joins every identifier.
+    simbad_hits = sql.SQL("")
+    if s := inputs.get("simbad"):
+        simbad_hits = sql.SQL("""
+            union all
+            select n.star, r.object_id, r.confidence
+            from jsdc_stars n
+            join {ident} i on i.normalized = n.key
+            join object_catalog_records r on r.catalog_id = {simbad}
+                                         and r.record_key = i.oidref::text
+            where r.confidence >= %(min)s
+        """).format(ident=s["ident"], simbad=sql.Literal(SIMBAD_ID))
+    conn.execute(sql.SQL("""
+        create temp table jsdc_named on commit drop as
+        with hits as (
+            select n.star, i.object_id, i.confidence
+            from jsdc_stars n
+            join object_identifiers i on i.normalized = n.key
+            where i.confidence >= %(min)s
+            {simbad_hits}
+        )
+        select h.star, coalesce(o.merged_into, o.id) as object_id,
+               max(h.confidence) as confidence
+        from hits h
+        join astronomical_objects o on o.id = h.object_id
+        group by 1, 2
+    """).format(simbad_hits=simbad_hits), params)
+    conn.execute("""
+        create temp table jsdc_candidates on commit drop as
+        select c.* from jsdc_named c
+        join jsdc_stars s on s.star = c.star
+        join astronomical_objects o on o.id = c.object_id
+        where o.ra_deg is null
+           or 2 * asind(sqrt(power(sind((o.dec_deg - s.dec) / 2), 2)
+                             + cosd(s.dec) * cosd(o.dec_deg)
+                               * power(sind((o.ra_deg - s.ra) / 2), 2))) * 60
+              <= %(max_sep)s
+    """, params)
+    conn.execute("""
+        create temp table jsdc_links on commit drop as
+        select c.star, c.object_id, s.source_row, c.confidence
+        from (select *, count(*) over (partition by star) as objects from jsdc_candidates) c
+        join jsdc_stars s on s.star = c.star
+        where c.objects = 1
+    """)
+    conn.execute("analyze jsdc_links")
+    removed = conn.execute("""
+        delete from object_catalog_records r
+        where r.catalog_id = %(jsdc)s
+          and not exists (select 1 from jsdc_links l
+                          where l.star = r.record_key and l.object_id = r.object_id)
+    """, params).rowcount
+    linked = conn.execute("""
+        insert into object_catalog_records
+            (catalog_id, record_key, object_id, release_id, source_row, match_method, confidence)
+        select %(jsdc)s, star, object_id, %(release)s, source_row, 'catalog_name', confidence
+        from jsdc_links
+        on conflict (catalog_id, record_key) do update set
+            release_id = excluded.release_id, source_row = excluded.source_row,
+            match_method = excluded.match_method, confidence = excluded.confidence,
+            last_seen_at = now()
+    """, params).rowcount
+    (stars,) = conn.execute("select count(*) from jsdc_stars").fetchone()
+    (unmatched,) = conn.execute("""
+        select count(*) from jsdc_stars s
+        where not exists (select 1 from jsdc_named c where c.star = s.star)""").fetchone()
+    (too_far,) = conn.execute("""
+        select count(distinct star) from jsdc_named c
+        where not exists (select 1 from jsdc_candidates x where x.star = c.star)""").fetchone()
+    ambiguous = [r[0] for r in conn.execute("""
+        select star from jsdc_candidates group by star having count(*) > 1
+        order by star limit 50""")]
+    stats["jsdc"] = {"stars": stars, "records_linked_or_refreshed": linked,
+                     "links_removed": removed, "unmatched": unmatched,
+                     "named_but_too_far": too_far, "ambiguous": ambiguous}
+    log.info("jsdc: %s", stats["jsdc"])
+
+
+# --- 8. Literature compilation --------------------------------------------------------
+
+def _link_literature(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
+    """Link each star of the literature compilation to its object, and add its aliases.
+
+    A record is a star, keyed by `star`: the SIMBAD identifier the compilation names it by,
+    with every entry that has it. It links as a JMDC star does, to the objects with an
+    identifier, ours or SIMBAD's, that normalizes like the name, and only when exactly one
+    does. Its aliases become identifiers of that object in ALIAS_NAMESPACE, and its display
+    name one in DISPLAY_NAMESPACE, which canonical naming puts first. Links and
+    aliases are rebuilt from the current release on each sync. Every star in the file is
+    meant to be found, so one that links to nothing is logged as a warning: its name is
+    probably misspelled.
+    """
+    lit = inputs[LITERATURE_ID]
+    params = {"lit": LITERATURE_ID, "release": lit["release_id"], "min": MIN_SIMBAD_LINK,
+              "alias": ALIAS_NAMESPACE, "display": DISPLAY_NAMESPACE}
+    conn.execute(sql.SQL("""
+        create temp table literature_stars on commit drop as
+        select star, min(source_row) as source_row, normalize_identifier(star) as key
+        from (select star, source_row from {entries}
+              union all
+              select star, null::integer from {aliases}) s
+        group by star
+    """).format(entries=lit["entries"], aliases=lit["aliases"]))
+    simbad_hits = sql.SQL("")
+    if s := inputs.get("simbad"):
+        simbad_hits = sql.SQL("""
+            union all
+            select n.star, r.object_id, r.confidence
+            from literature_stars n
+            join {ident} i on i.normalized = n.key
+            join object_catalog_records r on r.catalog_id = {simbad}
+                                         and r.record_key = i.oidref::text
+            where r.confidence >= %(min)s
+        """).format(ident=s["ident"], simbad=sql.Literal(SIMBAD_ID))
+    conn.execute(sql.SQL("""
+        create temp table literature_candidates on commit drop as
+        with hits as (
+            select n.star, i.object_id, i.confidence
+            from literature_stars n
+            join object_identifiers i on i.normalized = n.key
+            where i.confidence >= %(min)s and i.source_catalog_id <> %(lit)s
+            {simbad_hits}
+        )
+        select h.star, coalesce(o.merged_into, o.id) as object_id,
+               max(h.confidence) as confidence
+        from hits h
+        join astronomical_objects o on o.id = h.object_id
+        group by 1, 2
+    """).format(simbad_hits=simbad_hits), params)
+    conn.execute("""
+        create temp table literature_links on commit drop as
+        select c.star, c.object_id, s.source_row, c.confidence
+        from (select *, count(*) over (partition by star) as objects
+              from literature_candidates) c
+        join literature_stars s on s.star = c.star
+        where c.objects = 1
+    """)
+    removed = conn.execute("""
+        delete from object_catalog_records r
+        where r.catalog_id = %(lit)s
+          and not exists (select 1 from literature_links l
+                          where l.star = r.record_key and l.object_id = r.object_id)
+    """, params).rowcount
+    linked = conn.execute("""
+        insert into object_catalog_records
+            (catalog_id, record_key, object_id, release_id, source_row, match_method, confidence)
+        select %(lit)s, star, object_id, %(release)s, source_row, 'catalog_name', confidence
+        from literature_links
+        on conflict (catalog_id, record_key) do update set
+            release_id = excluded.release_id, source_row = excluded.source_row,
+            match_method = excluded.match_method, confidence = excluded.confidence,
+            last_seen_at = now()
+    """, params).rowcount
+    conn.execute(sql.SQL("""
+        insert into desired_ids (object_id, namespace, identifier, confidence, method,
+                                 source_catalog_id, source_release_id, source_row)
+        select l.object_id, case when a.display then %(display)s else %(alias)s end, a.alias,
+               1.0, case when a.display then 'literature_display_name' else 'literature_alias' end,
+               %(lit)s, %(release)s, a.source_row
+        from {aliases} a
+        join literature_links l on l.star = a.star
+    """).format(aliases=lit["aliases"]), params)
+    (stars,) = conn.execute("select count(*) from literature_stars").fetchone()
+    unmatched = [r[0] for r in conn.execute("""
+        select star from literature_stars s
+        where not exists (select 1 from literature_candidates c where c.star = s.star)
+        order by star""")]
+    ambiguous = [r[0] for r in conn.execute("""
+        select star from literature_candidates group by star having count(*) > 1
+        order by star""")]
+    stats["literature"] = {"stars": stars, "records_linked_or_refreshed": linked,
+                           "links_removed": removed, "unmatched": unmatched,
+                           "ambiguous": ambiguous,
+                           **_apply_identifiers(conn, [LITERATURE_ID])}
+    if unmatched or ambiguous:
+        log.warning("literature: stars that link to no single object, probably misnamed: %s",
+                    unmatched + ambiguous)
+    log.info("literature: %s", stats["literature"])
+
+
+# --- 9. Hipparcos ---------------------------------------------------------------------
 
 def _link_hipparcos(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
     """Link each Hipparcos star to the one object that carries its HIP number.
@@ -1083,7 +1321,7 @@ def _link_hipparcos(conn: psycopg.Connection, inputs: dict, stats: dict) -> None
     log.info("hipparcos: %s", stats["hipparcos"])
 
 
-# --- 8. Canonical names ---------------------------------------------------------------
+# --- 10. Canonical names --------------------------------------------------------------
 
 def _set_canonical_names(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
     """Name every object by its best name (CANONICAL_NAME_ORDER).

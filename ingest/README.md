@@ -18,6 +18,8 @@ pnpm ingest gcns           # GCNS, Gaia objects within about 100 pc      -> gcns
 pnpm ingest nearby-stars   # 3D table built from the active CNS5 + GCNS -> nearby.stars
 pnpm ingest simbad         # SIMBAD: full the first time, then what changed -> simbad.*
 pnpm ingest jmdc           # JMDC, measured star diameters (VizieR II/345) -> jmdc.diameters
+pnpm ingest jsdc           # JSDC, estimated star diameters (VizieR II/346) -> jsdc.stars
+pnpm ingest literature     # the hand-made compilation, curated/literature.toml -> literature.*
 pnpm ingest hipparcos      # Hipparcos, the new reduction (VizieR I/311)   -> hipparcos.stars
 pnpm ingest identity       # canonical objects and identifiers from the above
 pnpm ingest gaia-tiles --build v3   # Gaia DR3 subset (see below)    -> R2 catalogs/gaia/dr3/v3
@@ -116,7 +118,7 @@ The normalizer's tests need a database with the migrations applied (use a scratc
 TEST_DATABASE_URL=postgresql://... uv run pytest
 ```
 
-CDS catalogs (CNS5, GCNS, JMDC, Hipparcos) keep the CDS labels as column names, so they
+CDS catalogs (CNS5, GCNS, JMDC, JSDC, Hipparcos) keep the CDS labels as column names, so they
 match their VizieR documentation exactly. Mixed-case labels need quotes in SQL (`select
 "Plx" from gcns.selected`). If CDS's main archive is down, the files come from the NAOJ
 mirror, or else the CfA's.
@@ -126,6 +128,26 @@ its `ID1` and every row with it. Identity sync links each star to the one object
 identifier that normalizes like its `ID1`, or else like the name a publication used
 (`ID2`), and leaves it unlinked when no object, or several, match. JMDC creates no objects.
 Run `pnpm ingest identity` after loading it.
+
+JSDC (`jsdc.stars`, 465,877 rows) is `jsdc_v2.dat`: one angular diameter per star, estimated
+from its photometry and spectral type, not measured. A record is a star, keyed by `Name`,
+which is SIMBAD's main identifier for the brightest stars (`* alf Ori`) and otherwise an HD,
+TYC, BD or other designation, as SIMBAD wrote it when the catalog was made. Identity sync
+links each star to the one object with an identifier that normalizes like its name and lies
+within 10 arcmin of JSDC's J2000 position, and leaves it unlinked otherwise. JSDC creates no
+objects. Run `pnpm ingest identity` after loading it. The file declares `-1` as null but
+never writes it.
+
+The literature compilation (`curated/literature.toml`) is written by hand: values for
+well-known stars that the catalogs miss or can't place, each copied from the paper its
+bibcode names, and names people search for them by. The file's header gives the rules.
+`pnpm ingest literature` checks every value and loads `literature.entries` (one row per
+value, with its quantity and unit) and `literature.aliases`. Its release is the date and the
+start of the file's checksum, so loading an unchanged file is skipped. Identity sync links
+each star by its `name` and adds its aliases as identifiers (namespace `popular_name`) and its
+`display_name`, if any, as its canonical name (namespace `display_name`), so
+run `pnpm ingest identity` after loading it. A star that links to nothing is logged as a
+warning: its name is probably misspelled.
 
 Hipparcos (`hipparcos.stars`, 117,955 rows) is the 2007 new reduction, `hip2.dat`: its
 astrometry at epoch J1991.25, positions in radians, with the 1997 catalogue's Hp, B-V and

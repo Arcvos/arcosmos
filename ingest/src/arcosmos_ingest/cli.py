@@ -17,7 +17,7 @@ from .config import ConfigError, load_config
 from .db import MigrationError, connect, migrate
 from .rawstore import RawStoreError
 from .releases import IngestError
-from .sources import cds_catalogs, nasa_exoplanet_archive, nearby_stars, simbad
+from .sources import cds_catalogs, literature, nasa_exoplanet_archive, nearby_stars, simbad
 from .tap import TapError
 
 # Command name -> (job, help). Run order for nearby stars: cns5, gcns, nearby-stars.
@@ -28,6 +28,10 @@ JOBS = {
     "nearby-stars": (nearby_stars.JOB,
                      "build the 3D nearby-stars table from the active CNS5 and GCNS releases"),
     "jmdc": (cds_catalogs.JMDC, "load JMDC, the JMMC Measured Stellar Diameters Catalogue"),
+    "jsdc": (cds_catalogs.JSDC,
+             "load JSDC, the JMMC Stellar Diameters Catalogue: estimated diameters"),
+    "literature": (literature.JOB,
+                   "load the literature compilation (ingest/curated/literature.toml)"),
     "hipparcos": (cds_catalogs.HIPPARCOS,
                   "load Hipparcos, the New Reduction (van Leeuwen 2007): the bright stars"),
 }

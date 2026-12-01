@@ -260,6 +260,34 @@ JMDC = CdsCatalog(
     tables=(CdsTable("diameters", "jmdc.dat", indexed=("ID1",)),),
 )
 
+# JSDC: angular diameters estimated, not measured, for nearly every Hipparcos and Tycho
+# star with a spectral type in SIMBAD. Each is the mean of estimates from several pairs of
+# magnitudes, through surface-brightness relations calibrated on JMDC (Chelli et al. 2016).
+# One row per star, keyed by Name: SIMBAD's main identifier for the brightest stars ('* alf
+# Ori'), else HD, TYC, BD and so on. e_LDD includes 2% added for the method's biases, and
+# LDDCHI is how far the pairs' estimates disagree (below 2 for most stars).
+JSDC = CdsCatalog(
+    catalog=CatalogInfo(
+        id="jsdc",
+        name="JMMC Stellar Diameters Catalogue (JSDC), version 2",
+        provider="Bourges et al. 2017, JMMC, via CDS VizieR",
+        hosting_tier="hosted",
+        description=(
+            "Angular diameters of 465,877 stars estimated from their photometry and spectral "
+            "type, through surface-brightness relations calibrated on measured diameters: "
+            "nearly every Hipparcos and Tycho star that SIMBAD gives a spectral type. "
+            "Estimates, not measurements."
+        ),
+        homepage_url="https://cdsarc.cds.unistra.fr/viz-bin/cat/II/346",
+        citation=f"Bourges L., Mella G., Lafrasse S. et al. 2017, VizieR Online Data Catalog "
+                 f"II/346 (2017yCat.2346....0B), with the method of Chelli A., Duvert G. et al. "
+                 f"2016, A&A 589, A112 (2016A&A...589A.112C). {VIZIER_ACKNOWLEDGEMENT}",
+    ),
+    vizier_id="II/346",
+    pg_schema="jsdc",
+    tables=(CdsTable("stars", "jsdc_v2.dat", unique=("Name",)),),
+)
+
 # The new reduction of the Hipparcos raw data (van Leeuwen 2007): one row per star, keyed by
 # its HIP number. Its astrometry replaces the 1997 catalogue's; its photometry (Hp, B-V,
 # V-I) is the 1997 catalogue's, repeated. Positions are in radians, at epoch J1991.25.

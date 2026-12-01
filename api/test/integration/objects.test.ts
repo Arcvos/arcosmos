@@ -116,6 +116,95 @@ describeWithDatabase('GET /objects/{identifier}', () => {
     expect(parallax).toMatchObject({ quantity: 'parallax', value: expected.plx, source: { catalog: 'simbad' } })
   })
 
+  it('falls back on JSDC\'s estimated diameter, under its own method, without a measured one', async () => {
+    // The rules, in SQL: the brightest star with JSDC's diameter (with an error and a
+    // chi-square of at most 5), no measured diameter (no JMDC or literature record), and
+    // SIMBAD's parallax at 5 sigma or better.
+    const [row] = await database()<Record<'id' | 'ld' | 'e' | 'plx' | 'plx_err', number | string>[]>`
+      select r.object_id as id, j."LDD" as ld, j."e_LDD" as e, b.plx_value as plx, b.plx_err
+      from jsdc.stars j
+      join object_catalog_records r on r.catalog_id = 'jsdc' and r.record_key = j."Name"
+      join lateral (
+        select s.record_key from object_catalog_records s
+        where s.object_id = r.object_id and s.catalog_id = 'simbad'
+        order by s.confidence desc, s.record_key limit 1
+      ) s on true
+      join simbad.basic b on b.oid = s.record_key::bigint
+      where j."Vmag" < 3 and j."LDD" > 0 and j."e_LDD" > 0 and j."LDDCHI" <= 5
+        and b.plx_err > 0 and b.plx_value >= 5 * b.plx_err
+        and not exists (select 1 from object_catalog_records m
+                        where m.object_id = r.object_id and m.catalog_id in ('jmdc', 'literature'))
+      order by j."Vmag", j."Name"
+      limit 1`
+    if (!row) return // JSDC isn't loaded
+    const expected = { ld: Number(row.ld), e: Number(row.e), plx: Number(row.plx), plx_err: Number(row.plx_err) }
+    const { body } = await api(`/api/v1/objects/${row.id}`)
+
+    expectSchema(ObjectResponseSchema, body)
+    const [radius, ...others] = body.data.derived
+    expect(others).toEqual([])
+    expect(radius.method).toBe('estimated_angular_diameter_and_parallax')
+    const value = (expected.ld / expected.plx) * 149_597_870.7 / (2 * 695_700)
+    expect(radius.value).toBeCloseTo(value, 9)
+    expect(radius.uncertainty.value).toBeCloseTo(value * Math.hypot(expected.e / expected.ld, expected.plx_err / expected.plx), 9)
+
+    const [diameter, parallax] = radius.inputs
+    expect(body.data.measurements).toContainEqual(diameter)
+    expect(body.data.measurements).toContainEqual(parallax)
+    expect(diameter).toMatchObject({
+      quantity: 'angular_diameter_limb_darkened_estimated', value: expected.ld, source: { catalog: 'jsdc' },
+    })
+    expect(body.data.measurements).toContainEqual(expect.objectContaining({
+      quantity: 'angular_diameter_estimate_chi2', source: expect.objectContaining({ catalog: 'jsdc' }),
+    }))
+    // JSDC's diameter is never listed as a measured one.
+    expect(body.data.measurements.filter((m: any) => m.source.catalog === 'jsdc').map((m: any) => m.quantity)
+      .sort()).toEqual(['angular_diameter_estimate_chi2', 'angular_diameter_limb_darkened_estimated'])
+  })
+
+  it('uses the literature compilation\'s diameter first, and its radius recomputes from its inputs', async () => {
+    // Every star in the compilation with a diameter, as the file names it.
+    const stars = await database()<{ star: string }[]>`
+      select distinct star from literature.entries
+      where quantity = 'angular_diameter_limb_darkened' and error is not null`
+    if (stars.length === 0) return // the compilation isn't loaded
+    for (const { star } of stars) {
+      const { status, body } = await api(`/api/v1/objects/${enc(star)}`)
+      expect(status, star).toBe(200)
+      expectSchema(ObjectResponseSchema, body)
+      const [radius] = body.data.derived
+      // No distance listed for it (mu Cep): no radius from its diameter.
+      if (!radius || radius.method === 'luminosity_and_temperature') continue
+      const [diameter, distance] = radius.inputs
+      expect(diameter.source.catalog, star).toBe('literature')
+      expect(body.data.measurements).toContainEqual(diameter)
+      expect(body.data.measurements).toContainEqual(distance)
+      const k = 149_597_870.7 / (2 * 695_700)
+      const expected = distance.quantity === 'parallax'
+        ? diameter.value / distance.value * k
+        : diameter.value * distance.value * (distance.unit === 'pc' ? 1e-3 : 1) * k
+      expect(radius.value, star).toBeCloseTo(expected, 9)
+      expect(radius.method).toBe(distance.quantity === 'parallax'
+        ? 'angular_diameter_and_parallax' : 'angular_diameter_and_distance')
+    }
+  })
+
+  it('resolves every alias in the literature compilation to its star, and names it by its display name', async () => {
+    const aliases = await database()<{ star: string; alias: string; display: boolean }[]>`
+      select star, alias, display from literature.aliases order by source_row`
+    for (const { star, alias, display } of aliases) {
+      const named = await api(`/api/v1/objects/${enc(star)}`)
+      const aliased = await api(`/api/v1/objects/${enc(alias)}`)
+      expect(aliased.status, alias).toBe(200)
+      expect(aliased.body.data.id, alias).toBe(named.body.data.id)
+      if (display) {
+        expect(named.body.data.canonical_name, alias).toBe(alias)
+      } else {
+        expect(aliased.body.metadata.resolution.namespace, alias).toBe('popular_name')
+      }
+    }
+  })
+
   it('derives nothing for an object without the inputs', async () => {
     for (const name of ['M 31', 'TRAPPIST-1 e']) {
       const { body } = await api(`/api/v1/objects/${enc(name)}`)

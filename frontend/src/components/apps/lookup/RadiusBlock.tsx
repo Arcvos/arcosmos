@@ -4,43 +4,77 @@ import {
   formatMeasurement,
   formatUncertainty,
   quantityInfo,
+  roundToSignificant,
   roundToUncertainty,
 } from "#/components/apps/format";
 import { Hint, ReferenceLink, SourceLabel } from "#/components/apps/parts";
+import {
+  radiusEvidence,
+  radiusMethodLabel,
+  type RadiusEvidence,
+} from "#/components/apps/sizes/radius";
 import type { ObjectData } from "./types";
 
+/** What each kind of derived radius is, for its hint. */
+export const RADIUS_HINTS: Record<RadiusEvidence, string> = {
+  measured:
+    "Computed by Arcosmos, not published by a catalog: the star's measured angular diameter " +
+    "at its distance, from its parallax or, where no parallax is precise enough, a distance " +
+    "a publication gives. The uncertainty combines both published errors, and the value is " +
+    "rounded to it. A star with an extended or pulsating surface has no single size: its " +
+    "diameter depends on the wavelength observed.",
+  estimated:
+    "An estimate, computed by Arcosmos: no one has measured this star's angular diameter, so " +
+    "it is JSDC's estimate from the star's brightness in several bands and its spectral type, " +
+    "through relations calibrated on stars that have been measured, placed at the star's " +
+    "distance. The uncertainty combines both published errors (JSDC's includes 2% for the " +
+    "method's biases), and the value is rounded to it. Least reliable for supergiants, " +
+    "unusual stars and close binaries.",
+  inferred:
+    "Inferred, not measured: computed by Arcosmos with the Stefan–Boltzmann law from the " +
+    "luminosity and temperature one publication gives. No one has measured this star's " +
+    "angular size. The luminosity depends on the distance and the dust its paper assumed, " +
+    "and the temperature on a model atmosphere, so published values can differ widely. " +
+    "Rounded to its uncertainty, or to three digits when the paper gives no errors.",
+};
+
+const ASIDE: Record<RadiusEvidence, string> = {
+  measured: "Computed",
+  estimated: "Estimated",
+  inferred: "Inferred",
+};
+
 /**
- * The object's size, when one is known. A radius the API derives from a measured angular
- * diameter comes first, with the two measurements it was computed from; otherwise a radius a
- * catalog publishes. Any other published radius follows, so a reader sees where they differ.
+ * The object's size, when one is known, best evidence first: a radius the API derives from
+ * a measured angular diameter, with the two measurements it was computed from; else a
+ * radius a catalog publishes; else a radius the API derives from an estimated diameter or
+ * infers from a luminosity and a temperature. Every other radius follows, so a reader sees
+ * where they differ.
  */
 export function RadiusBlock({ object, catalogs }: { object: ObjectData; catalogs: CatalogInfo[] }) {
   const derived = object.derived.find((d) => d.quantity === "radius");
   const published = object.measurements.filter((m) => m.quantity === "radius");
   if (!derived && published.length === 0) return null;
-  const others = derived ? published : published.slice(1);
+  const evidence = derived ? radiusEvidence(derived) : null;
+  // A published radius leads over an estimate or an inference; a measured one leads over all.
+  const lead = derived && (evidence === "measured" || published.length === 0) ? derived : null;
+  const others = lead ? published : published.slice(1);
+  const aside = !lead && derived ? derived : null;
 
   return (
     <div className="flex flex-col gap-2">
       <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        Radius{derived && " (from angular diameter and parallax)"}
+        {lead ? `Radius (${radiusMethodLabel(lead)})` : "Radius"}
         <Hint label="About the radius">
-          {derived
-            ? "Computed by Arcosmos, not published by a catalog: the star's measured angular " +
-              "diameter at the distance its parallax gives. The uncertainty combines both " +
-              "published errors, and the value is rounded to it. A star with an extended or " +
-              "pulsating surface has no single size: its diameter depends on the wavelength observed."
+          {lead && evidence
+            ? RADIUS_HINTS[evidence]
             : "As the catalog publishes it. The Measurements tab lists it with every other value."}
         </Hint>
       </span>
-      {derived ? (
-        <DerivedValueText value={derived} />
-      ) : (
-        <PublishedValue value={published[0]} large />
-      )}
-      {derived ? (
+      {lead ? <DerivedValueText value={lead} /> : <PublishedValue value={published[0]} large />}
+      {lead ? (
         <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
-          {derived.inputs.map((m, i) => (
+          {lead.inputs.map((m, i) => (
             <li key={i}>
               <Input measurement={m} catalogs={catalogs} />
             </li>
@@ -51,7 +85,7 @@ export function RadiusBlock({ object, catalogs }: { object: ObjectData; catalogs
           <Provenance measurement={published[0]} catalogs={catalogs} />
         </p>
       )}
-      {others.length > 0 && (
+      {(others.length > 0 || aside) && (
         <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
           {others.map((m, i) => (
             <li key={i} className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -60,6 +94,14 @@ export function RadiusBlock({ object, catalogs }: { object: ObjectData; catalogs
               <Provenance measurement={m} catalogs={catalogs} />
             </li>
           ))}
+          {aside && evidence && (
+            <li className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              <span>{ASIDE[evidence]}</span>
+              <DerivedValueText value={aside} small />
+              <span>{radiusMethodLabel(aside).replace(/^(estimated|inferred), /, "")}</span>
+              <Hint label="About this radius">{RADIUS_HINTS[evidence]}</Hint>
+            </li>
+          )}
         </ul>
       )}
     </div>
@@ -86,27 +128,32 @@ function PublishedValue({ value: m, large = false }: { value: Measurement; large
 
 /**
  * A value the API computed, rounded to its uncertainty, with the value as computed on hover.
- * Without an uncertainty to round to, it is printed in full.
+ * Without an uncertainty (its inputs were published without errors), it is rounded to three
+ * significant digits and marked as approximate.
  */
-function DerivedValueText({ value: d }: { value: DerivedValue }) {
+function DerivedValueText({ value: d, small = false }: { value: DerivedValue; small?: boolean }) {
   const full = formatMeasurement(d);
   const fullUncertainty = formatUncertainty(d.uncertainty);
-  const rounded = d.uncertainty ? roundToUncertainty(d.value, d.uncertainty.value) : null;
+  const byError = d.uncertainty ? roundToUncertainty(d.value, d.uncertainty.value) : null;
+  const approximate = d.uncertainty === null;
+  const value = byError
+    ? formatMeasurement({ value: byError.value, unit: d.unit })
+    : approximate
+      ? `≈ ${formatMeasurement({ value: roundToSignificant(d.value), unit: d.unit })}`
+      : full;
+  const error = byError ? `± ${byError.error}` : fullUncertainty;
+  const size = small ? SMALL : LARGE;
   const shown = (
     <>
-      <span>{rounded ? formatMeasurement({ value: rounded.value, unit: d.unit }) : full}</span>
-      {(rounded || fullUncertainty) && (
-        <span className="text-sm text-muted-foreground">
-          {rounded ? `± ${rounded.error}` : fullUncertainty}
-        </span>
-      )}
+      <span>{value}</span>
+      {error && <span className={small ? "" : "text-sm text-muted-foreground"}>{error}</span>}
     </>
   );
-  if (!rounded) return <span className={LARGE}>{shown}</span>;
+  if (!byError && !approximate) return <span className={size}>{shown}</span>;
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span tabIndex={0} className={`${LARGE} cursor-help rounded-sm`}>
+        <span tabIndex={0} className={`${size} cursor-help rounded-sm`}>
           {shown}
         </span>
       </TooltipTrigger>

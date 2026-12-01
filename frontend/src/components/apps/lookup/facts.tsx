@@ -7,11 +7,12 @@ import {
   formatMeasurement,
   formatUncertainty,
   quantityInfo,
+  roundToSignificant,
   roundToUncertainty,
 } from "#/components/apps/format";
 import { CompactUncertainty } from "#/components/apps/parts";
 import { isSun, SUN } from "#/components/apps/portrait/portrait";
-import { SOLAR_RADIUS_KM } from "#/components/apps/sizes/radius";
+import { radiusEvidence, SOLAR_RADIUS_KM } from "#/components/apps/sizes/radius";
 import type { Fact } from "#/components/apps/viewport/overlay";
 import type { ObjectData } from "./types";
 
@@ -91,11 +92,13 @@ function factFor(
 ): Fact | null {
   const label = labelOf(quantity);
   const derived = object.derived.find((d) => d.quantity === quantity);
-  if (derived) return derivedFact(label, derived);
   const published = object.measurements
     .filter((m) => m.quantity === quantity)
     // Stable: within a catalog, the API's order.
     .sort((a, b) => rank(a) - rank(b))[0];
+  // A published value beats one derived from an estimate or inferred, as in the radius block.
+  const indirect = derived !== undefined && radiusEvidence(derived) !== "measured";
+  if (derived && !(indirect && published)) return derivedFact(label, derived);
   if (published) return publishedFact(label, published, catalogs);
   return sun ? sunFact(quantity, label) : null;
 }
@@ -124,14 +127,22 @@ function publishedFact(label: string, m: Measurement, catalogs: CatalogInfo[]): 
 function derivedFact(label: string, d: DerivedValue): Fact {
   const full = `${formatMeasurement(d)} ${formatUncertainty(d.uncertainty) ?? ""}`.trim();
   const rounded = d.uncertainty ? roundToUncertainty(d.value, d.uncertainty.value) : null;
+  const evidence = radiusEvidence(d);
+  const value = rounded
+    ? formatMeasurement({ value: rounded.value, unit: d.unit })
+    : d.uncertainty === null
+      ? `≈ ${formatMeasurement({ value: roundToSignificant(d.value), unit: d.unit })}`
+      : full;
   return {
     label,
-    value: rounded ? formatMeasurement({ value: rounded.value, unit: d.unit }) : full,
+    value,
     extra: rounded ? `± ${rounded.error}` : undefined,
     source: (
       <>
-        Computed by Arcosmos from its {d.method.replaceAll("_", " ")}, not published by a catalog.
-        As computed: <span className="font-mono">{full}</span>
+        {evidence === "estimated" && "An estimate. "}
+        {evidence === "inferred" && "Inferred, not measured. "}Computed by Arcosmos from its{" "}
+        {d.method.replaceAll("_", " ")}, not published by a catalog. As computed:{" "}
+        <span className="font-mono">{full}</span>
       </>
     ),
   };

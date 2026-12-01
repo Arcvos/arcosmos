@@ -252,14 +252,84 @@ and the frontend shows the same reference inside the site at `/docs/api`.
     2021 copy). A JMDC record is a star (`ID1`) with a row per published measurement, so a
     record table can read every row (`rows: 'all'` in `measurements.ts`). Each diameter
     carries its method and band (`basis`) and the catalog's `note`.
+  - **Estimated angular diameters** come from JSDC v2 (`jsdc.stars`, VizieR II/346, 465,877
+    Hipparcos and Tycho stars). JSDC computes them from each star's magnitudes and spectral
+    type, through surface-brightness relations calibrated on JMDC.
+    - They are a quantity of their own, `angular_diameter_limb_darkened_estimated`, so no
+      client takes one for a measurement. Their `basis` names the spectral type assumed.
+    - Each comes with JSDC's chi-square, `angular_diameter_estimate_chi2`: how far the
+      estimates from different pairs of magnitudes disagree.
+    - A record is a star, keyed by `Name`: SIMBAD's main identifier for the brightest stars
+      (`* alf Ori`), else HD, TYC, BD and so on. Identity sync links it by that name, only
+      within 10 arcmin of JSDC's position (`_link_jsdc`).
+    - Checked against JMDC on 2026-12-01: the median estimate is within 2.5% of the
+      measurement in every luminosity class, supergiants included (22 stars, 86% within
+      2 sigma).
+    - Identity sync links 463,960 of its 465,877 stars. Of the Hipparcos stars brighter
+      than Hp = 6, about 83% then have a radius (469 from a measured diameter, 3,321 from
+      an estimate), against about 10% from JMDC alone. Objects with a radius went from
+      692 to about 448,600.
+  - **The literature compilation** (`literature`, from `ingest/curated/literature.toml`) holds
+    values for well-known stars the catalogs miss or can't place, each copied by hand from a
+    paper with its bibcode. It covers the famous red supergiants and hypergiants: VY CMa's
+    diameter is in a paper JMDC lacks, μ Cep has no usable parallax, and Stephenson 2-18 has
+    only a luminosity and a temperature.
+    - So far 12 stars (2026-12-01): VY CMa, NML Cyg, S Per, UY Sct, KY Cyg, Westerlund
+      1-26, Stephenson 2-18, WOH G64, Alnilam, μ Cep, RW Cep and ρ Cas. Research agents
+      read each value in the paper itself (ar5iv, arXiv), quoting it; values they couldn't
+      confirm, or converted themselves, were left out.
+    - μ Cep deliberately has no distance: Cep OB2 membership is disputed and the other
+      distances come from comparing it with Betelgeuse, so it shows its first published
+      radius (Montargès et al. 2019, 972 ± 228 R☉) instead of one derived from a guess.
+    - The file is the catalog's source, reviewed like code. Its header gives the rules:
+      - copy values exactly, with their errors;
+      - prefer inputs (diameter, distance) to conclusions, and add the paper's own radius;
+      - prefer near-infrared continuum or Rosseland diameters for red supergiants;
+      - note the distance a luminosity or radius assumed.
+    - `pnpm ingest literature` checks every value (`sources/literature.py`: known quantity
+      and unit, positive errors, a well-formed bibcode) and loads `literature.entries`, one
+      row per value naming its own quantity and unit, and `literature.aliases`. A release
+      is the date and the file's checksum, so an unchanged file is skipped.
+    - Identity sync links each star by its `name`, a SIMBAD identifier, as JMDC's are
+      (`_link_literature`). The name must be unique once normalized: `* mu. Cep`
+      normalizes like the variable MU Cep, so μ Cep goes by HD 206936. It adds the aliases
+      as identifiers in the namespace
+      `popular_name` ("Stephenson 2-18", "Garnet Star"). Resolution finds them, but canonical
+      naming ranks that namespace last, so an alias doesn't rename a star. A star that links
+      to nothing is logged as a warning.
+    - A star's optional `display_name` renames it: it goes in the namespace `display_name`,
+      first in `CANONICAL_NAME_ORDER`, and resolves too. For stars whose SIMBAD names are
+      only designations: Westerlund 1-26 (else "2MASS J16470540-4550367"), Stephenson
+      2-18, WOH G64.
+    - Its record table reads the quantity and unit from columns (`quantity: { column }` in
+      `measurements.ts`) and an error as `either` symmetric or two positive sides.
   - `derived` holds values the API computes from those measurements, each with its `method`
-    and its `inputs` (the measurements used, as listed). So far a star's radius from its
-    angular diameter and parallax (`derived.ts`, rules in the `derived` field's description):
-    - the diameter is the most precise limb-darkened one with an error;
-    - it must lie within 1 to 1.2 times its row's uniform disk, which catches about 70 JMDC
-      rows that hold the LD/UD ratio instead;
-    - it can't be one JMDC notes as revised later;
-    - the parallax is SIMBAD's, else the most precise, at 5 sigma or better.
+    and its `inputs` (the measurements used, as listed). So far a star's radius
+    (`derived.ts`, rules in the `derived` field's description), at most one, by the first
+    method that has its inputs:
+    1. `angular_diameter_and_parallax`, from a measured diameter and a parallax:
+       - the diameter is the most precise limb-darkened one with an error;
+       - it must lie within 1 to 1.2 times its row's uniform disk, which catches about 70
+         JMDC rows that hold the LD/UD ratio instead;
+       - it can't be one JMDC notes as revised later;
+       - the literature compilation's diameter comes before any catalog's, even a more
+         precise one: its curator chose it (μ Cep's K-band diameter over JMDC's 800 nm one);
+       - the parallax is SIMBAD's, else the most precise, at 5 sigma or better.
+    2. `angular_diameter_and_distance`: the same at a distance the compilation gives
+       (cluster, association, averaged parallaxes). The compilation lists a distance only
+       where the radius should be computed at it, so its usable parallaxes (masers) and
+       distances with an error come before the catalogs' parallaxes, the most precise of
+       them first (`radiusDistance`). VY CMa's averaged 1.17 kpc beats either of its two
+       maser parallaxes. An asymmetric error counts as its larger side.
+    3. `estimated_angular_diameter_and_parallax` and `..._and_distance`: the same from
+       JSDC's estimate, when no measured diameter qualifies. An estimate with a chi-square
+       above 5 is skipped, as JSDC flags those itself. A measured diameter always wins,
+       however precise the estimate.
+    4. `luminosity_and_temperature`: by the Stefan-Boltzmann law against the nominal Sun
+       (5772 K), from a luminosity (or log luminosity) and a temperature that one paper in
+       the compilation gives together. The most precise pair, else the first listed. Null
+       uncertainty when the paper gives no errors. Only from the compilation: the Exoplanet
+       Archive's composite values mix papers, and its hosts publish radii anyway.
 - **Any Gaia DR3 source is an object, without a stored row** (`gaia-objects.ts`,
   `gaia-sources.ts`). About 14.5 million Gaia DR3 ids reach a stored object through SIMBAD;
   the other 1.8 billion sources are read from the Gaia tiles on R2 when asked for.
@@ -853,10 +923,19 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
   - The panel's key facts (`lookup/facts.tsx`) are the first four of a list of quantities the
     object has, one list for planets and one for everything else. Where several catalogs
     publish one, SIMBAD's is shown, then the archive's, CNS5's, JMDC's and GCNS's. A derived
-    value comes first, rounded. The Sun falls back to its reference values.
-  - The overview shows a radius under the position (`RadiusBlock.tsx`): the derived one
-    (rounded) with its two inputs, or else a published one, with any other published radius
-    below it.
+    value comes first, rounded, unless it was derived from an estimate and a catalog
+    publishes the quantity. The Sun falls back to its reference values.
+  - **The overview shows a radius under the position** (`RadiusBlock.tsx`), best evidence first:
+    1. one derived from a measured diameter (rounded), with its two inputs;
+    2. else a published one;
+    3. else one derived from an estimated diameter, or inferred from a luminosity and a
+       temperature, labeled as such (`radiusEvidence`: measured, estimated, inferred).
+
+    Every other radius follows below it, an estimate passed over included. A derived value
+    with no uncertainty (its inputs were published without errors) is printed to three
+    significant digits after "≈" (`roundToSignificant`). The size comparison and the
+    constellations' star card rank radii the same way (`starRadius`, `radiusEvidence` in
+    `sizes/radius.ts`).
   - The portrait is drawn from the spectral type, SIMBAD types and any published temperature,
     and its caption, over the frame's bottom, names them.
   - The Sun is in no catalog the API reads a spectral type or temperature from, so it is drawn
@@ -1189,12 +1268,16 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
   - It calls `GET /objects/{q}` for each star, then its `/classifications` by id
     (`server/sizes.ts`). The star is drawn with the portrait's look (`portraitOf`, its first
     star), at the radius the lookup shows (`sizes/radius.ts`):
-    - the derived radius, else a published one in R☉;
+    - a radius derived from a measured diameter, else a published one in R☉, else one
+      derived from JSDC's estimated diameter or inferred from a luminosity and a
+      temperature (the tooltip and card say which);
     - for the Sun, 1 R☉, the IAU's nominal radius.
   - An untyped object with a radius counts as a star. SIMBAD files some stars under a
     candidate type that maps to no canonical type: Aldebaran is `LP?`.
   - A query that gives no star with a radius (not found, a planet, VY CMa) heads a
-    `PanelPage` saying why.
+    `PanelPage` saying why. For a star with no radius, `missingRadiusReason` says which
+    piece is missing: any angular diameter, or a parallax good to 5 sigma (μ Cep has a
+    JSDC diameter, but Gaia's parallax is 0.12 ± 0.26 mas).
   - **Zoom** runs from both stars in view to the smaller one at half the frame's shorter
     side (`sizes/layout.ts`, a log scale).
     - The smaller star moves to the middle as the view closes in. The larger stays a fixed
