@@ -761,3 +761,68 @@ aliases = []
   basis = "Stefan-Boltzmann law from the CHARA diameter and published temperatures"
   bibcode = "2026A&A...708A..78K"
   note = "Assumes d = 2810 pc."
+
+# --- The Pistol Star ---------------------------------------------------------------------
+# A luminous blue variable in the Quintuplet cluster near the Galactic Center, behind about
+# 29 magnitudes of visual extinction (A_K about 3.2). No parallax and no measured diameter:
+# its size comes from a luminosity and a temperature, at the distance assumed for the
+# Galactic Center (8 kpc in every paper here; GRAVITY Collaboration 2019 measure 8.18 kpc
+# to Sgr A*, which would make it about 2% larger). Figer et al. 1998 found two families of
+# models, a "low" one (log L 6.61, about 14,100 K) and a "high" one (log L 7.20, about
+# 21,400 K), and the high one is the source of its fame as perhaps the most luminous star
+# known. Najarro et al. 2009's line-blanketed models settle it on the low side, at half
+# Figer's low luminosity or less.
+
+[[star]]
+name = "NAME Pistol Star"
+aliases = []
+
+  [[star.values]]
+  quantity = "radius"
+  value = 306
+  unit = "R_sun"
+  basis = "Radius at Rosseland optical depth 2/3, where the temperature is defined, of a CMFGEN line-blanketed model"
+  bibcode = "2009ApJ...691.1816N"
+  note = "Assumes d = 8 kpc. No error given."
+
+  [[star.values]]
+  quantity = "luminosity"
+  value = 1600000
+  unit = "L_sun"
+  basis = "CMFGEN line-blanketed non-LTE model fitted to H, K and L-band spectra, scaled to the dereddened K magnitude"
+  bibcode = "2009ApJ...691.1816N"
+  note = "Assumes d = 8 kpc and A_K about 3.2 (Figer et al. 1998). No error given. Its Si II, Mg II and Fe II lines rule out Figer et al.'s high solution. Bernini-Peron et al. 2026 rescale it to log L 6.22 at 8.23 kpc."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 11800
+  error = 1500
+  unit = "K"
+  basis = "CMFGEN line-blanketed model, from He I, Si II, Mg II and Fe II lines"
+  bibcode = "2009ApJ...691.1816N"
+  note = "The authors call the ±1500 K a conservative estimate rather than a formal error."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 340
+  unit = "R_sun"
+  basis = "Radius at optical depth 2/3 of the 'low' model family, non-LTE wind models without line blanketing"
+  bibcode = "1998ApJ...506..384F"
+  note = "Assumes d = 8 kpc. No error given. The paper's 'high' family gives 300 R_sun at log L 7.20 and 10^4.33 K; it prefers neither."
+
+  [[star.values]]
+  quantity = "log_luminosity"
+  value = 6.61
+  error = 0.2
+  unit = "log10(L_sun)"
+  basis = "Non-LTE wind model without line blanketing fitted to the near-infrared spectrum, 'low' family"
+  bibcode = "1998ApJ...506..384F"
+  note = "Assumes d = 8 kpc and A_K = 3.2 ± 0.5; the error is the extinction's. Its temperature is published as log Teff = 4.15 ± 0.01. The 'high' family's log L 7.20 ± 0.2 is the often-quoted ~10^7 L_sun."
+
+  [[star.values]]
+  quantity = "log_luminosity"
+  value = 6.5
+  unit = "log10(L_sun)"
+  basis = "Ks photometry with A_Ks = 2.99 and a bolometric correction of -1.5 (Figer et al. 1998's recipe)"
+  bibcode = "2010ApJ...713L..33M"
+  note = "Assumes d = 8 kpc. No error given. The authors say Najarro et al. 2009's spectroscopic value is probably more accurate. Lau et al. 2014 quote it as about 3.3 × 10^6 L_sun, the figure often cited."

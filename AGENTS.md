@@ -274,10 +274,10 @@ and the frontend shows the same reference inside the site at `/docs/api`.
     paper with its bibcode. It covers the famous red supergiants and hypergiants: VY CMa's
     diameter is in a paper JMDC lacks, μ Cep has no usable parallax, and Stephenson 2-18 has
     only a luminosity and a temperature.
-    - So far 12 stars (2026-12-01): VY CMa, NML Cyg, S Per, UY Sct, KY Cyg, Westerlund
-      1-26, Stephenson 2-18, WOH G64, Alnilam, μ Cep, RW Cep and ρ Cas. Research agents
-      read each value in the paper itself (ar5iv, arXiv), quoting it; values they couldn't
-      confirm, or converted themselves, were left out.
+    - So far 13 stars (2026-12-01): VY CMa, NML Cyg, S Per, UY Sct, KY Cyg, Westerlund
+      1-26, Stephenson 2-18, WOH G64, Alnilam, μ Cep, RW Cep, ρ Cas and the Pistol Star.
+      Research agents read each value in the paper itself (ar5iv, arXiv), quoting it; values
+      they couldn't confirm, or converted themselves, were left out.
     - μ Cep deliberately has no distance: Cep OB2 membership is disputed and the other
       distances come from comparing it with Betelgeuse, so it shows its first published
       radius (Montargès et al. 2019, 972 ± 228 R☉) instead of one derived from a guess.
