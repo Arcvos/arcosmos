@@ -11,7 +11,7 @@ import { displayColor } from "./spectral";
 /** How each kind of portrait is drawn, and what in it is made up. */
 const ABOUT: Record<Portrait["kind"], string> = {
   stars:
-    "The color is a blackbody's at the star's temperature, deepened a little for the screen. The darker lanes between convection cells take the color of cooler gas, or for a hot star a deeper shade of its own. The temperature is the published effective temperature when there is one, else a typical one for its spectral type. The size follows its luminosity class (dwarf, giant, supergiant), not its radius. Flares and starspots mark SIMBAD types for eruptive and spotted stars. The surface pattern, the bright rim and the flames at the edge are made up.",
+    "The color is a blackbody's at the star's temperature, deepened a little for the screen. Carbon stars, S stars and M stars from M7 on are redder than any blackbody, since molecules in their atmospheres absorb much of their blue and green light: they take the color of their own B−V and V−I from Hipparcos, else the typical colors of their class. The darker lanes between convection cells take the color of cooler gas, or for a hot star a deeper shade of its own. The temperature is the published effective temperature when there is one, else a typical one for its spectral type. The size follows its luminosity class (dwarf, giant, supergiant), not its radius. Flares and starspots mark SIMBAD types for eruptive and spotted stars. The surface pattern, the bright rim and the flames at the edge are made up.",
   neutron_star:
     "Drawn from its SIMBAD type. A pulsar's beams sweep past as they do in the sky, slowed down; the angles and field lines are illustrative.",
   black_hole:

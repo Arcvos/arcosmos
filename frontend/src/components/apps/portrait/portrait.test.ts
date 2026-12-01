@@ -2,6 +2,7 @@ import type { Measurement } from "api/rpc";
 import { describe, expect, it } from "vite-plus/test";
 import type { Classification, ObjectData } from "#/components/apps/lookup/types";
 import { portraitOf } from "./portrait";
+import { blackbodyColor, CLASS_COLORS, photometricColor } from "./spectral";
 
 /** A SIMBAD type as /classifications returns it, with only the fields the portrait reads. */
 function type(
@@ -56,6 +57,63 @@ function object(
 const name = (id: string) => id;
 
 describe("portraitOf", () => {
+  it("colors a carbon star by its measured colors, or its class's without them (R Lep)", () => {
+    const carbon = [type("C*", ["*", "Ev*", "C*"], { main: true })];
+    const colors = [
+      measurement("color_b_v", 2.7, "hipparcos"),
+      measurement("color_v_i", 2.7, "hipparcos"),
+    ];
+    const measured = portraitOf(object("star", [spectralType("C7,6e"), ...colors]), carbon, name);
+    if (measured?.kind !== "stars") throw new Error("expected stars");
+    expect(measured.title).toBe("A carbon star");
+    expect(measured.stars[0].color).toEqual(photometricColor(2.7, 2.7));
+    expect(measured.basis).toContainEqual({
+      label: "colors",
+      value: "B−V 2.7, V−I 2.7",
+      catalog: "Hipparcos",
+    });
+
+    const bare = portraitOf(object("star", [spectralType("C-N5")]), carbon, name);
+    if (bare?.kind !== "stars") throw new Error("expected stars");
+    const { bv, vi } = CLASS_COLORS.carbon;
+    expect(bare.stars[0].color).toEqual(photometricColor(bv, vi));
+    expect(bare.basis).toContainEqual({
+      label: "the colors of",
+      value: "cool carbon stars",
+      catalog: "Hipparcos medians",
+    });
+
+    const warm = portraitOf(object("star", [spectralType("C-R2")]), carbon, name);
+    if (warm?.kind !== "stars") throw new Error("expected stars");
+    expect(warm.stars[0].color).toEqual(
+      photometricColor(CLASS_COLORS.warm_carbon.bv, CLASS_COLORS.warm_carbon.vi),
+    );
+  });
+
+  it("keeps a blackbody's color for an ordinary star with measured colors (Betelgeuse)", () => {
+    const colors = [
+      measurement("color_b_v", 1.5, "hipparcos"),
+      measurement("color_v_i", 2.32, "hipparcos"),
+    ];
+    const portrait = portraitOf(object("star", [spectralType("M1-M2Ia-Iab"), ...colors]), [], name);
+    if (portrait?.kind !== "stars") throw new Error("expected stars");
+    expect(portrait.stars[0].color).toEqual(blackbodyColor(portrait.stars[0].temperature));
+    expect(portrait.basis.some((b) => b.label.includes("colors"))).toBe(false);
+  });
+
+  it("names an S star as one, and gives a pair's colors to neither star", () => {
+    const s = portraitOf(object("star", [spectralType("S4,7e")]), [], name);
+    expect(s).toMatchObject({ kind: "stars", title: "An S-type star" });
+    const colors = [
+      measurement("color_b_v", 3, "hipparcos"),
+      measurement("color_v_i", 3, "hipparcos"),
+    ];
+    const pair = portraitOf(object("multiple_star", [spectralType("C5+B9V"), ...colors]), [], name);
+    if (pair?.kind !== "stars") throw new Error("expected stars");
+    const { bv, vi } = CLASS_COLORS.carbon;
+    expect(pair.stars[0].color).toEqual(photometricColor(bv, vi));
+  });
+
   it("draws an LBV blue, from its spectral type (the Pistol Star)", () => {
     const portrait = portraitOf(
       object("star", [spectralType("LBV")]),

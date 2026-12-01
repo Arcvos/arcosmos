@@ -1,11 +1,17 @@
 // What an object's portrait shows, read from its published data: its spectral type, its
-// SIMBAD types and, for a single star, a published temperature. The portrait is an
-// illustration; `basis` lists what it was drawn from, so the page can say so.
+// SIMBAD types and, for a single star, a published temperature. A carbon star, an S star or
+// one of M7 and later is colored instead by its measured colors, or its class's: molecular
+// bands make it redder than any blackbody (spectral.ts). The portrait is an illustration;
+// `basis` lists what it was drawn from, so the page can say so.
 import type { Classification, ObjectData } from "#/components/apps/lookup/types";
 import {
   blackbodyColor,
+  CLASS_COLORS,
+  deeperShade,
   laneColor,
+  molecularClass,
   parseSpectralType,
+  photometricColor,
   typicalTemperature,
   type SizeClass,
   type SpectralComponent,
@@ -108,6 +114,7 @@ function describe(c: SpectralComponent | null, size: SizeClass | null) {
     return letter && "LTY".includes(letter) ? `${letter}-type brown dwarf` : "brown dwarf";
   }
   if (letter === "C") return "carbon star";
+  if (letter === "S") return "S-type star";
   if (!letter) return size ? size.replace("_", " ") : "star";
   switch (size) {
     case null:
@@ -236,6 +243,19 @@ export function portraitOf(
           ? SUN.temperature
           : null;
 
+  // A single star's measured colors, for a star colored by its molecular bands. Hipparcos
+  // publishes B-V and V-I together; a pair's belong to neither star.
+  const hipparcos = (quantity: string) =>
+    measurements.find(
+      (m) =>
+        m.quantity === quantity && m.source.catalog === "hipparcos" && typeof m.value === "number",
+    );
+  const bv = hipparcos("color_b_v");
+  const vi = hipparcos("color_v_i");
+  const measuredColors =
+    components.length <= 1 && bv && vi ? { bv: Number(bv.value), vi: Number(vi.value) } : null;
+  let colorBasis: Basis | null = null;
+
   const stars = (components.length > 0 ? components : [null]).map((c, i) => {
     const temperature =
       i === 0 && published
@@ -248,6 +268,22 @@ export function portraitOf(
       (i === 0 ? sizeType?.[1] : undefined) ??
       (objectType === "brown_dwarf" ? "brown_dwarf" : null);
     const coolDwarf = (size ?? "dwarf") === "dwarf" && (c?.letter === "M" || c?.letter === "K");
+    // Molecular bands set the color of a carbon, S or late M star, not its temperature.
+    const molecular = molecularClass(c);
+    const colors = molecular
+      ? ((i === 0 ? measuredColors : null) ?? CLASS_COLORS[molecular])
+      : null;
+    if (molecular && colors && !colorBasis) {
+      colorBasis =
+        colors === measuredColors
+          ? { label: "colors", value: `B−V ${colors.bv}, V−I ${colors.vi}`, catalog: "Hipparcos" }
+          : {
+              label: "the colors of",
+              value: CLASS_COLORS[molecular].label,
+              catalog: "Hipparcos medians",
+            };
+    }
+    const molecularColor = colors ? photometricColor(colors.bv, colors.vi) : null;
     const spec: StarSpec = {
       temperature: temperature ?? 5800,
       // A star with no luminosity class is drawn as a dwarf, as most stars are.
@@ -256,8 +292,12 @@ export function portraitOf(
       spots: i === 0 && !!spotted,
       outflow: c?.letter === "LBV" || size === "wolf_rayet",
       // With nothing to set its temperature, the star is drawn white.
-      color: temperature === null ? [1, 1, 1] : blackbodyColor(temperature),
-      lanes: temperature === null ? [1, 1, 1] : laneColor(temperature),
+      color: molecularColor ?? (temperature === null ? [1, 1, 1] : blackbodyColor(temperature)),
+      lanes: molecularColor
+        ? deeperShade(molecularColor)
+        : temperature === null
+          ? [1, 1, 1]
+          : laneColor(temperature),
     };
     return { spec, word: describe(c, size) };
   });
@@ -273,6 +313,7 @@ export function portraitOf(
       catalog: published.source,
     });
   }
+  if (colorBasis) basis.push(colorBasis);
   const types = [
     components.length === 0 && temperatureType ? confirmed.get(temperatureType[0]) : undefined,
     components.length === 0 && sizeType ? confirmed.get(sizeType[0]) : undefined,

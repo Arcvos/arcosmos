@@ -1014,6 +1014,19 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
     `sizes/radius.ts`).
   - The portrait is drawn from the spectral type, SIMBAD types and any published temperature,
     and its caption, over the frame's bottom, names them.
+  - **Stars with strong molecular bands aren't colored as blackbodies** (`molecularClass` in
+    `spectral.ts`): carbon stars, S stars and M7 or later. Their C₂, CN, ZrO and TiO absorb
+    blue and green, so a blackbody at their temperature looks orange like Betelgeuse's,
+    while R Lep is deep red.
+    - They take the color of their own Hipparcos B−V and V−I (`photometricColor`): the B, V
+      and I fluxes, a spectrum interpolated through them, then the CIE 1931 color matching
+      functions. A blackbody's own colors give its color back, each linear channel within
+      0.07 from 2,500 to 10,000 K. A system's colors belong to no single star, so a star
+      drawn with a companion takes its class's colors.
+    - Without them, the class's median colors (`CLASS_COLORS`, Hipparcos stars within
+      1 kpc, measured 2026-12-01). Carbon stars split into cool (C-N, N, C4 to C9) and warm
+      (C-R, C-J, C-H, C0 to C3), since the warm ones are hardly redder than a K giant.
+    - The caption names the colors used, or the class whose colors they are.
   - The Sun is in no catalog the API reads a spectral type or temperature from, so it is drawn
     from reference values (`SUN` in `portrait.ts`: NASA's G2V, the IAU's 5772 K), which its
     caption cites. A catalog's own value, should one appear, takes precedence.
