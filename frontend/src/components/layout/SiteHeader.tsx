@@ -161,6 +161,7 @@ const APPS: NavEntry[] = [
 type HeaderLink = { title: string } & Destination;
 
 const LINKS: HeaderLink[] = [
+  { title: "Classroom", to: "/labs" },
   { title: "Docs", to: "/docs/api" },
   { title: "Pricing", to: "/pricing" },
   { title: "Changelog", href: "#" },

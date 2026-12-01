@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { CatalogInfo } from "api/rpc";
-import { ArrowDownIcon, ArrowRightIcon, LoaderCircleIcon, XIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowRightIcon, DownloadIcon, LoaderCircleIcon, XIcon } from "lucide-react";
 import { formatDec, formatRa, roundToUncertainty } from "#/components/apps/format";
 import { designation, parallaxIsPoor, starName } from "#/components/apps/neighborhood/stars";
 import type { NearbyStar } from "#/components/apps/neighborhood/types";
@@ -9,6 +9,7 @@ import { Hint, ObjectLink, SourceLabel, TypeBadge } from "#/components/apps/part
 import { Eyebrow, Facts, OverlayCard } from "#/components/apps/viewport/overlay";
 import { Button } from "#/components/ui/button";
 import type { Luminary } from "./bright";
+import { saveFile, selectionCsv } from "./export";
 import type { Box, Census } from "./plot";
 import { SUN } from "./scales";
 import { SkyInset } from "./SkyInset";
@@ -242,6 +243,23 @@ export function SelectionSummary({
             scattered among all the others, not gathered in one place.
           </Hint>
         </p>
+        <Button
+          variant="ghost"
+          size="xs"
+          className="self-start text-nebula-soft"
+          disabled={census.selected === 0}
+          title="The selected stars as a CSV file: catalog, record, name, color, absolute G, distance, parallax over error and planet count, as the diagram holds them"
+          onClick={() =>
+            saveFile(
+              selectionCsv(plotted, mask, selection),
+              "hr-selection.csv",
+              "text/csv;charset=utf-8",
+            )
+          }
+        >
+          <DownloadIcon data-icon="inline-start" />
+          Download as CSV
+        </Button>
       </div>
       <div className="w-32 shrink-0 self-center sm:w-36">
         <SkyInset plotted={plotted} mask={mask} selection={selection} reach={reach} />
@@ -580,8 +598,20 @@ export function StarDetails({
       {object && (
         <div className="flex flex-wrap gap-2 lg:col-start-1 lg:row-start-2">
           <Button asChild variant="outline" size="sm">
+            <Link to="/apps/lookup" search={{ q: object.id }}>
+              Look it up
+              <ArrowRightIcon data-icon="inline-end" />
+            </Link>
+          </Button>
+          <Button asChild variant="ghost" size="sm" className="text-nebula-soft">
             <Link to="/apps/neighborhood" search={{ q: object.id }}>
               Its neighborhood
+              <ArrowRightIcon data-icon="inline-end" />
+            </Link>
+          </Button>
+          <Button asChild variant="ghost" size="sm" className="text-nebula-soft">
+            <Link to="/apps/sizes" search={{ a: "Sun", b: object.id }}>
+              Its size beside the Sun
               <ArrowRightIcon data-icon="inline-end" />
             </Link>
           </Button>

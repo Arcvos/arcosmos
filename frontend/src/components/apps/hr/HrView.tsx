@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { ArrowRightIcon, SquareDashedMousePointerIcon } from "lucide-react";
 import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
 import { labelOfRow } from "#/components/apps/neighborhood/allStars";
 import { centerKey } from "#/components/apps/neighborhood/stars";
@@ -10,13 +12,20 @@ import {
   type Notice,
   type PanelHeader,
 } from "#/components/apps/viewport/ViewportPanel";
+import { stepAt } from "#/components/labs/engine";
+import { LabStep, type LabTool, type PageLink } from "#/components/labs/LabStep";
+import type { ReportSource } from "#/components/labs/report";
+import { useAnswers } from "#/components/labs/useAnswers";
+import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
 import type { viewDiagram } from "#/server/hr";
 import { BRIGHT_QUERY, LOCATE_QUERY } from "#/server/hr";
+import { BRUSH_TOOL, countWithin, tally, type HrActivity, type Situation } from "./lab";
 import { brightOfObject, placeBrightest, shownBrightest, type Brightest } from "./bright";
 import { Controls } from "./Controls";
 import { HrCanvas, type Pick } from "./HrCanvas";
 import { census as countStars, indexOfRow, rowOfKey, visibility, type Plotted } from "./plot";
+import { SUN } from "./scales";
 import { filtersOf, gaiaIdOf, selectionOf, selectionParam, type HrSearch } from "./search";
 import {
   BrightDetails,
@@ -101,6 +110,24 @@ function findLocated(
 }
 
 /**
+ * An activity of a lab, run on the diagram: the page hands it over (routes/labs/), and the
+ * diagram's panel shows its step in place of the filters. The diagram knows no activity of
+ * its own.
+ */
+export interface HrLab {
+  /** The lab's id, which with the activity's names the saved answers. */
+  id: string;
+  activity: HrActivity;
+  /** The step shown, from 0; one past the last is the report. */
+  index: number;
+  /** The page of the step at an index, with that step's whole diagram. */
+  link: (index: number) => PageLink;
+  /** Where leaving the activity goes. */
+  exit: PageLink;
+  source: ReportSource;
+}
+
+/**
  * The H-R diagram of every star in the nearby-stars catalogs, in a Viewport: the panel with
  * its filters over it, what's picked and selected over its bottom; below, the picked star's
  * values, how to read the diagram, and the catalogs.
@@ -111,6 +138,7 @@ export function HrView({
   result,
   pending,
   examples,
+  lab,
 }: {
   /** The diagram's state, from the URL. */
   search: HrSearch;
@@ -119,6 +147,8 @@ export function HrView({
   result: DiagramResult;
   pending: boolean;
   examples: ExampleLink[];
+  /** An activity to run on the diagram, on a lab's page. */
+  lab?: HrLab;
 }) {
   const stars = useStars();
   const { plotted } = stars;
@@ -146,6 +176,20 @@ export function HrView({
     if (!waiting.current) setDraft({});
   }, [searchKey]);
   useEffect(() => () => window.clearTimeout(waiting.current?.timer), []);
+
+  // An activity's step, or its report one past the last. A step's link carries the whole
+  // diagram, so a control changed a moment before must not follow into the next step.
+  const activity = lab?.activity ?? null;
+  const { index: stepIndex, step } = activity
+    ? stepAt(activity, lab?.index ?? 0)
+    : { index: 0, step: null };
+  const stepKey = activity ? `${activity.id}:${stepIndex}` : "";
+  useEffect(() => {
+    window.clearTimeout(waiting.current?.timer);
+    waiting.current = null;
+    setDraft({});
+  }, [stepKey]);
+  const answers = useAnswers(lab ? `${lab.id}/${lab.activity.id}` : null);
   const state: HrSearch = { ...search, ...draft };
 
   const { d, poe, eye, sel } = state;
@@ -179,6 +223,13 @@ export function HrView({
     () => (located && plotted ? findLocated(located, plotted, brightest) : null),
     [located, plotted, brightest],
   );
+  // A new step starts with nothing picked or half selected, but for the star it searches.
+  const [lastStep, setLastStep] = useState(stepKey);
+  if (stepKey !== lastStep) {
+    setLastStep(stepKey);
+    setPick(search.q && found ? found.pick : null);
+    setBrushing(false);
+  }
   const [lastFound, setLastFound] = useState<typeof found>(null);
   if (found !== lastFound) {
     setLastFound(found);
@@ -205,6 +256,45 @@ export function HrView({
               record,
             }
           : null;
+
+  // What an activity's answers are checked against: the counts, the selection and the pick.
+  const selected = useMemo(
+    () => (plotted && mask && selection ? tally(plotted, mask, selection) : null),
+    [plotted, mask, selection],
+  );
+  const situation = useMemo<Situation | null>(() => {
+    if (!plotted || !census) return null;
+    const place =
+      pick?.kind === "sun"
+        ? { label: "The Sun", bpRp: SUN.bpRp, absoluteG: SUN.absoluteG, distancePc: null }
+        : pick?.kind === "star"
+          ? {
+              label: labelOfRow(plotted.all, plotted.rows[pick.index]),
+              bpRp: plotted.bpRp[pick.index],
+              absoluteG: plotted.absoluteG[pick.index],
+              distancePc: plotted.distance[pick.index],
+            }
+          : pickedBright
+            ? {
+                label: pickedBright.label,
+                bpRp: pickedBright.bpRp,
+                absoluteG: pickedBright.absoluteG,
+                distancePc: pickedBright.distancePc,
+              }
+            : null;
+    return { census, selected, pick: place, within: (pc) => countWithin(plotted, pc) };
+  }, [plotted, census, selected, pick, pickedBright]);
+
+  /** The diagram's tools a task can offer beside its question. */
+  const tools: Record<string, LabTool> = {
+    [BRUSH_TOOL]: {
+      label: "Draw a box",
+      activeLabel: "Drag across the diagram…",
+      icon: SquareDashedMousePointerIcon,
+      active: brushing,
+      onToggle: setBrushing,
+    },
+  };
 
   const calls: ApiCall[] = [
     {
@@ -267,41 +357,59 @@ export function HrView({
     });
   }
   if (found?.notice) notices.push(found.notice);
+  // A step's own text is what to read: the standing notes would crowd it out.
+  const shownNotices = activity
+    ? notices.filter((n) => n.tone === "error" || n === found?.notice || !plotted)
+    : notices;
 
   const count = (n: number) => n.toLocaleString("en-US");
   const share = (n: number, of: number) => (of > 0 ? `${((100 * n) / of).toFixed(1)}%` : "—");
   const header: PanelHeader = {
-    eyebrow: "Hertzsprung–Russell diagram",
-    title: `${eye ? "Naked-eye stars" : "Stars"} ${d ? `within ${d} pc` : "near the Sun"}`,
-    detail: census ? `${count(census.shown)} stars` : undefined,
-    facts: census
-      ? [
-          {
-            label: "Stars plotted",
-            value: count(census.shown),
-            source:
-              "Rows of the nearby-stars catalogs (CNS5 and GCNS) with an absolute G and a color, after the filters. Counted by this page.",
-          },
-          {
-            label: "Fainter than the Sun",
-            value: share(census.fainterThanSun, census.shown),
-            source:
-              "The share of the plotted stars whose absolute G is fainter than the Sun's, 4.67 (Casagrande & VandenBerg 2018). Counted by this page.",
-          },
-          {
-            label: "White dwarfs",
-            value: count(census.whiteDwarfs),
-            source:
-              "Plotted stars bluer than BP − RP 2 and below the line M_G = 10 + 2.6 (BP − RP). A rough count by this page from where the stars lie, not a classification.",
-          },
-          {
-            label: "Giants",
-            value: count(census.giants),
-            source:
-              "Plotted stars redder than BP − RP 0.9 and above the line M_G = 1.6 + 2.2 (BP − RP). A rough count by this page from where the stars lie, not a classification.",
-          },
-        ]
-      : undefined,
+    eyebrow: activity
+      ? step
+        ? `${activity.title} · step ${stepIndex + 1} of ${activity.steps.length}`
+        : activity.title
+      : "Hertzsprung–Russell diagram",
+    title: activity
+      ? (step?.title ?? "Your report")
+      : `${eye ? "Naked-eye stars" : "Stars"} ${d ? `within ${d} pc` : "near the Sun"}`,
+    detail: activity
+      ? step
+        ? `step ${stepIndex + 1} of ${activity.steps.length}`
+        : "report"
+      : census
+        ? `${count(census.shown)} stars`
+        : undefined,
+    facts:
+      // In an activity, only a step that reads the counts shows them.
+      census && (!activity || step?.facts)
+        ? [
+            {
+              label: "Stars plotted",
+              value: count(census.shown),
+              source:
+                "Rows of the nearby-stars catalogs (CNS5 and GCNS) with an absolute G and a color, after the filters. Counted by this page.",
+            },
+            {
+              label: "Fainter than the Sun",
+              value: share(census.fainterThanSun, census.shown),
+              source:
+                "The share of the plotted stars whose absolute G is fainter than the Sun's, 4.67 (Casagrande & VandenBerg 2018). Counted by this page.",
+            },
+            {
+              label: "White dwarfs",
+              value: count(census.whiteDwarfs),
+              source:
+                "Plotted stars bluer than BP − RP 2 and below the line M_G = 10 + 2.6 (BP − RP). A rough count by this page from where the stars lie, not a classification.",
+            },
+            {
+              label: "Giants",
+              value: count(census.giants),
+              source:
+                "Plotted stars redder than BP − RP 0.9 and above the line M_G = 1.6 + 2.2 (BP − RP). A rough count by this page from where the stars lie, not a classification.",
+            },
+          ]
+        : undefined,
     origin: result.origin,
     calls,
   };
@@ -326,15 +434,34 @@ export function HrView({
               bright: search.bright === false ? "false" : undefined,
               sel: search.sel,
             }}
+            // On a lab's page a search picks the star in place: the page isn't this app's.
+            onSearch={lab ? (q) => onSearch({ q }) : undefined}
             pending={pending}
             placeholder="Star name or Gaia/HIP ID"
             searchLabel="Star to find on the diagram"
             submitLabel="Find it"
             header={header}
-            notices={notices}
+            notices={shownNotices}
             exampleLinks={examples}
           >
-            <Controls search={state} onChange={change} />
+            {lab && activity ? (
+              <>
+                <LabStep
+                  activity={activity}
+                  index={stepIndex}
+                  situation={situation}
+                  answers={answers}
+                  tight={Boolean(picked || selection)}
+                  tools={tools}
+                  link={lab.link}
+                  exit={lab.exit}
+                  source={lab.source}
+                />
+                {step?.controls && <Controls search={state} onChange={change} />}
+              </>
+            ) : (
+              <Controls search={state} onChange={change} />
+            )}
           </ViewportPanel>
         }
         bottom={(fullscreen) =>
@@ -401,6 +528,24 @@ export function HrView({
               catalogs={plotted.all.catalogs}
               onClose={() => setPick(null)}
             />
+          </Card>
+        )}
+
+        {!lab && (
+          <Card className="flex-row flex-wrap items-center justify-between gap-4 px-5 py-5">
+            <div className="flex max-w-2xl flex-col gap-1">
+              <h3 className="text-sm font-medium">Teaching with the diagram?</h3>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                The H–R diagram lab has activities students work through on this diagram, a step at
+                a time, with checked answers, a report to hand in and an instructor's key.
+              </p>
+            </div>
+            <Button asChild variant="outline" size="sm">
+              <Link to="/labs/hr">
+                The lab
+                <ArrowRightIcon data-icon="inline-end" />
+              </Link>
+            </Button>
           </Card>
         )}
 

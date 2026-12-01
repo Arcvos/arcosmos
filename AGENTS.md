@@ -745,7 +745,7 @@ the shared component allows null wherever it is used.
   - locally, from `frontend/.dev.vars`;
   - when deployed, set with `wrangler secret put ARCOSMOS_API_KEY`.
 - With each call, `api(app)` also sends the visitor's `cf-connecting-ip`, and the app label
-  (`lookup`, `system`, `resolve`, `neighborhood`, `gaia`, `sizes`, `hr`, `constellations`, `api-keys`,
+  (`lookup`, `system`, `resolve`, `neighborhood`, `gaia`, `sizes`, `hr`, `constellations`, `labs`, `api-keys`,
   `account`).
 - Requests travel over the `API` service binding (`apiFetch` in `server/api.ts`), never a
   plain `fetch` to the API's URL. A Worker can't fetch another Worker on the same
@@ -1287,11 +1287,32 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
     M_G = 1.6 + 2.2 (BP − RP)). Each says how it was counted.
   - **Selecting a box** (Shift + drag, B, or the button) dims the rest and shows where the
     selected stars are in space (`SkyInset.tsx`): a sphere around the Sun that turns.
+    - Its card downloads the selected stars as CSV (`export.ts`): catalog, record, name,
+      designation, color, absolute G, distance, parallax over error and planet count, as the
+      stream holds them. A float32 is written with the fewest digits that give it back.
+  - **A picked star's card links to the other apps:** the lookup, the neighborhood, the size
+    comparison beside the Sun, and the system viewer when it has planets.
+  - **It runs a lab's activity when a page hands it one** (`HrView`'s `lab` prop, `HrLab`):
+    the panel then shows the activity's step in place of the filters. Its own page,
+    `/apps/hr`, hands it none, and only points to the lab. See Classroom, below.
+    - `hr/lab.ts` is what the diagram offers a lab: its `Situation` (the census, the
+      selection, the pick, and a count within a distance) and the two tasks only it can
+      check, `selectRegion` and `pickRegion`. It names no activity.
+    - A box is right when it holds 70% of its group (`SELECT_HELD`) and 60% of what it holds
+      is the group (`SELECT_PURE`): a rectangle around a slanted band can't do much better.
+    - In an activity the panel leaves out the standing notices and the examples, and shows
+      the counts only for a step that reads one (`facts`), since they would answer most
+      questions, and the filters only for a step that sets `controls`.
+    - A new step clears the pick and any half-made selection, except the star the step
+      itself searches for, and drops a filter change still waiting to reach the URL.
+    - **The plain diagram stays free and public for now**, like the other apps. This may be
+      revisited.
   - **Controls:** drag pans, Ctrl + scroll (scroll in full screen), pinch, double click and
     + and − zoom, 0 resets, a click picks, Escape clears the selecting, then the selection,
     then the pick.
-  - **Not built yet:** cluster diagrams from the Gaia tiles, worksheets with guiding
-    questions, and an instructor key. The supergiants' places aren't corrected for dust.
+  - **Not built yet:** cluster diagrams from the Gaia tiles, placing a star by hand from its
+    parallax and magnitude, and textbook axes (luminosity against temperature). The
+    supergiants' places aren't corrected for dust.
 
 - **Constellations** (`/apps/constellations?c=…&star=…`, `components/apps/constellations/`)
   is a carousel of twenty well-known constellations: the one shown in the middle of the
@@ -1377,6 +1398,71 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
   - Below the frame, the figure's stars as a table, the chart's readable alternative.
   - **Not built yet:** turning a figure in 3D by its stars' parallaxes, real faint stars
     behind it, and other sky cultures' figures.
+
+**Classroom** (`/labs`, in the header beside Docs) is the section for teaching: labs built on
+the apps' instruments. The apps under `/apps` stay free and public; the labs are what is to be
+sold. So far there is one lab, on the H–R diagram, and nothing is charged for or gated but the
+instructor's keys.
+
+- **Three layers, kept apart:**
+  - **The engine** (`components/labs/`) knows no instrument. `engine.ts` has the types
+    (`Activity<S, D>`, `Step`, `Question`), `check`, and `stepAt`; `LabStep.tsx` shows a step
+    in an instrument's panel; `report.ts` makes the printed report and key; `useAnswers.ts`
+    keeps a student's answers; `LabPages.tsx` has the section's page pieces.
+  - **An instrument's lab interface** (`components/apps/hr/lab.ts`) says what its situation
+    `S` and state `D` are, and adds its own tasks.
+  - **Lab content** (`src/labs/`): a lab's activities (`hr/activities.ts`), its keys
+    (`hr/keys.ts`), its links and report wording (`hr/links.ts`), and the list of labs
+    (`index.ts`).
+- **Lab content lives in this repo for now, and moves to a private repo later** (decided
+  2026-12-01). The labs are what gets sold and the core is to be open source, so the questions
+  and keys can't stay in it. Until then: nothing under `components/` imports `src/labs/`. Only
+  `routes/labs/` and `server/labs.ts` do. Content may import the engine and an instrument's
+  lab interface.
+- **Pages** (`routes/labs/`):
+  - `/labs` lists the labs and says how one works.
+  - `/labs/hr` is the lab's own page: its activities, each with "Start as a student" and its
+    key, and what students and instructors get.
+  - `/labs/hr/<activity>?step=…` runs an activity on the diagram. Its search is the
+    diagram's own (`HrSearch`) plus `step`, from 1, left out for the first; one past the last
+    step is the report. An unknown activity goes to `/labs/hr`.
+- **A step** sets its instrument, says what to look at, and asks one question. Its link
+  (`stepLink`) carries the step's whole state and nothing of the last one's, so a step opens
+  the same from a link, a reload or the report.
+- **Questions** (`engine.ts`): a choice, a prediction (shown beside the data's number, not
+  marked), a number worked out from the page (right within a tolerance), a `task` the
+  instrument checks (a box drawn, a star picked), and writing (kept, not marked). A task can
+  name one of the instrument's tools to offer beside it (`LabTool`, such as "Draw a box").
+- **Every checked answer is checked against the instrument's situation**, and every number an
+  explanation gives is worked out there too. An activity holds no counts, so a catalog release
+  can't make a step wrong. Where a key's prose says roughly what to expect ("about 140"), it
+  was read off the page on 2026-11-30.
+- **Answers stay in the browser** (`useAnswers.ts`): in the page, and in the tab's
+  sessionStorage under `arcosmos.lab.<lab>/<activity>`, so a reload keeps them and a shared
+  lab computer forgets them with the tab. Nothing is sent, and students have no accounts. Each
+  answer is kept as the text the student saw, so the report prints what was on screen.
+- **The report** is a document of its own, black on white, printed from a hidden iframe, so
+  the student prints it or saves it as a PDF. It lists each step's question, answer, result
+  and a link to its page.
+- **The instructor's key is the same document with each step's full answer**, and only for
+  someone signed in.
+  - The keys are in `labs/hr/keys.ts`, which only `server/labs.ts` imports, so they aren't in
+    what the browser downloads. Check after changing that: `vp build`, then search
+    `dist/client` for a key's text.
+  - `labKey` (`server/labs.ts`) checks the session by calling `GET /account` with it (app
+    label `labs`), and returns the keys. Signed out, the lab's page sends the visitor to
+    `/sign-in?redirect=/labs/hr`.
+  - **Any signed-in person gets a key so far.** Nothing yet tells an instructor from a student
+    who signs in. An explanation shown after a right answer, and which choice is right, are
+    in the browser's bundle: only the written keys are kept back.
+- A step's `id` names its saved answer: don't reuse one for a different question.
+- The step's text scrolls in a box sized so the panel fits the frame, smaller while a card
+  sits over the frame's bottom (`BODY_OPEN`, `BODY_TIGHT` in `LabStep.tsx`).
+- **A new lab** needs an instrument's lab interface, a folder under `src/labs/`, its two routes,
+  an entry in `labs/index.ts` and its keys in `server/labs.ts`'s `KEYS`.
+- **Not built yet:** instructor accounts, classes with join codes, saved responses, a
+  gradebook, LMS integration, and billing. The sign-in page's wording still speaks only of
+  API keys.
 
 `frontend/AGENTS.md` has Vite+ toolchain instructions. Read it before working in `frontend/`.
 

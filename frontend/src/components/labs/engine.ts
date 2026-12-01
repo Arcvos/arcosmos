@@ -1,0 +1,200 @@
+// The lab engine: what an activity is made of, and how an answer is checked. An activity is
+// a list of steps; each sets its instrument (the H-R diagram, say), says what to look at, and
+// asks one question. It knows no instrument: `S` is what an instrument shows when a question
+// is answered (its "situation"), and `D` the state a step puts it in. An instrument says
+// what those are, and adds its own kinds of task (components/apps/hr/lab.ts).
+//
+// Every answer that can be checked is checked against the situation, never against a number
+// written in an activity, so new data can't make a step wrong.
+
+/** An answer, as given and as it came out. */
+export interface Checked {
+  answer: string;
+  /** `revealed` is a prediction shown beside the data; `recorded` is writing, not marked. */
+  verdict: "correct" | "incorrect" | "revealed" | "recorded";
+  feedback: string;
+}
+
+/** Why there is nothing to check yet: no box drawn, nothing typed. */
+export interface Problem {
+  problem: string;
+}
+
+export type Question<S> =
+  | { kind: "choice"; ask: string; options: string[]; answer: number }
+  /** A guess made before looking, then shown beside the data's own number. Not marked. */
+  | {
+      kind: "predict";
+      ask: string;
+      unit: string;
+      actual: (s: S) => { value: number; text: string };
+    }
+  /** A number worked out from the instrument, right within `tolerance` (a fraction of it). */
+  | {
+      kind: "number";
+      ask: string;
+      unit: string;
+      /** Null while the page lacks what the answer is worked out from. */
+      expected: (s: S) => number | null;
+      /** What to do then. */
+      missing: string;
+      tolerance: number;
+    }
+  /** Something done on the instrument itself, which the instrument checks: a box drawn, a star picked. */
+  | {
+      kind: "task";
+      ask: string;
+      /** The button that checks it: "Check my box". */
+      submit: string;
+      /** A tool of the instrument's to offer beside it, by name (LabStep's `tools`). */
+      tool?: string;
+      check: (s: S) => Checked | Problem;
+    }
+  /** A few sentences, kept for the report and not marked. */
+  | { kind: "text"; ask: string };
+
+export interface Step<S, D> {
+  /** Its name in the saved answers: unique in its activity, and never reused for another. */
+  id: string;
+  title: string;
+  /** What to look at, a paragraph each. */
+  prompt: string[];
+  /** The instrument as the step opens it. */
+  state: D;
+  /**
+   * Shows the instrument's own counts, for a step that reads one. They're left out
+   * otherwise: they would answer most questions, and the step needs the room.
+   */
+  facts?: boolean;
+  /** Shows the instrument's controls, for a step that asks the student to change them. */
+  controls?: boolean;
+  question: Question<S>;
+  /** What the answer shows, given once the step is answered. */
+  explain: string | ((s: S) => string);
+  /** Another page that shows the same thing another way, opened in a new tab. */
+  link?: { label: string; href: string };
+}
+
+export interface Activity<S, D> {
+  id: string;
+  title: string;
+  /** One sentence on what a student finds out. */
+  summary: string;
+  /** The sections of the textbook it goes with. */
+  sections: string;
+  minutes: number;
+  steps: Step<S, D>[];
+}
+
+/** An activity as a list shows it, without its steps' functions: safe to send anywhere. */
+export interface ActivityInfo {
+  id: string;
+  title: string;
+  summary: string;
+  sections: string;
+  minutes: number;
+  steps: number;
+}
+
+export function infoOf(activity: Activity<never, unknown>): ActivityInfo {
+  const { id, title, summary, sections, minutes, steps } = activity;
+  return { id, title, summary, sections, minutes, steps: steps.length };
+}
+
+/** A checked answer as it is kept. Kept as text, so the report prints what was seen. */
+export interface Outcome extends Checked {
+  /** The step's explanation as it read then. Empty while the answer is wrong. */
+  explain: string;
+  /** How many answers were checked, this one included. */
+  attempts: number;
+}
+
+/** Whether a step's answer is final: right, or of a kind that isn't marked. */
+export function settled(outcome: Outcome | undefined) {
+  return outcome !== undefined && outcome.verdict !== "incorrect";
+}
+
+/**
+ * Where a step is, among its activity's: `index` kept in range, where one past the last
+ * step is the report, shown over the last step's instrument.
+ */
+export function stepAt<S, D>(activity: Activity<S, D>, index: number) {
+  const at = Math.max(0, Math.min(Math.trunc(index) || 0, activity.steps.length));
+  return {
+    index: at,
+    /** The step, or null at the report. */
+    step: activity.steps[at] ?? null,
+    /** The instrument's state there: the step's own, and nothing left from the one before. */
+    state: activity.steps[Math.min(at, activity.steps.length - 1)].state,
+    /** As a URL names it: from 1, and left out for the first. */
+    param: at > 0 ? at + 1 : undefined,
+  };
+}
+
+/** A typed number: "93", "93 %", "1,234", "2.5e3". NaN for anything else. */
+export function parseNumber(input: string) {
+  const text = input.replaceAll(",", "").replace(/%|\s/g, "");
+  return /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(text) ? Number(text) : NaN;
+}
+
+/** A number as feedback prints it: three significant digits, whole above a hundred. */
+export function rounded(value: number) {
+  if (!Number.isFinite(value)) return "—";
+  const digits = Math.abs(value) >= 100 ? Math.round(value) : Number(value.toPrecision(3));
+  return digits.toLocaleString("en-US");
+}
+
+/**
+ * Checks an answer: the option chosen (its index) or the text typed, against what the
+ * instrument shows. Gives a `problem` where there is nothing to check yet.
+ */
+export function check<S>(
+  question: Question<S>,
+  input: string | number | null,
+  s: S,
+): Checked | Problem {
+  switch (question.kind) {
+    case "choice": {
+      if (typeof input !== "number" || !question.options[input]) {
+        return { problem: "Choose one of the answers first." };
+      }
+      const right = input === question.answer;
+      return {
+        answer: question.options[input],
+        verdict: right ? "correct" : "incorrect",
+        feedback: right ? "That's right." : "Not that one. Look again, and try another.",
+      };
+    }
+    case "predict": {
+      const guess = parseNumber(String(input ?? ""));
+      if (Number.isNaN(guess)) return { problem: "Type your prediction as a number first." };
+      const actual = question.actual(s);
+      return {
+        answer: `${rounded(guess)} ${question.unit}`,
+        verdict: "revealed",
+        feedback: `You predicted ${rounded(guess)} ${question.unit}. The data gives ${actual.text}.`,
+      };
+    }
+    case "number": {
+      const expected = question.expected(s);
+      if (expected === null) return { problem: question.missing };
+      const value = parseNumber(String(input ?? ""));
+      if (Number.isNaN(value)) return { problem: "Type your answer as a number first." };
+      const right = Math.abs(value - expected) <= question.tolerance * Math.abs(expected);
+      return {
+        answer: `${rounded(value)} ${question.unit}`,
+        verdict: right ? "correct" : "incorrect",
+        feedback: right
+          ? `That's right: the values on the page give ${rounded(expected)} ${question.unit}.`
+          : `Not within ${Math.round(question.tolerance * 100)}% of what the values on the page give. Check the arithmetic, and try again.`,
+      };
+    }
+    case "task":
+      return question.check(s);
+    case "text": {
+      const text = String(input ?? "").trim();
+      if (!text) return { problem: "Write your answer first." };
+      return { answer: text, verdict: "recorded", feedback: "Saved for your report." };
+    }
+  }
+}

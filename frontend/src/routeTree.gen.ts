@@ -24,6 +24,7 @@ import { Route as AppsSizesRouteImport } from './routes/apps/sizes'
 import { Route as AppsSystemRouteImport } from './routes/apps/system'
 import { Route as AuthSplatRouteImport } from './routes/auth/$'
 import { Route as DocsApiRouteImport } from './routes/docs/api'
+import { Route as LabsIndexRouteImport } from './routes/labs/index'
 import { Route as SourcesGaiaRouteImport } from './routes/sources/gaia'
 import { Route as SourcesNasaExoplanetArchiveRouteImport } from './routes/sources/nasa-exoplanet-archive'
 import { Route as SourcesSimbadRouteImport } from './routes/sources/simbad'
@@ -32,6 +33,8 @@ import { Route as AppsGaiaStarsDotarrowRouteImport } from './routes/apps/gaia/st
 import { Route as AppsHrStarsDotarrowRouteImport } from './routes/apps/hr/stars[.]arrow'
 import { Route as AppsNeighborhoodStarsDotarrowRouteImport } from './routes/apps/neighborhood/stars[.]arrow'
 import { Route as DocsApiOpenapiDotjsonRouteImport } from './routes/docs/api/openapi[.]json'
+import { Route as LabsHrIndexRouteImport } from './routes/labs/hr/index'
+import { Route as LabsHrActivityRouteImport } from './routes/labs/hr/$activity'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -108,6 +111,11 @@ const DocsApiRoute = DocsApiRouteImport.update({
   path: '/docs/api',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LabsIndexRoute = LabsIndexRouteImport.update({
+  id: '/labs/',
+  path: '/labs/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SourcesGaiaRoute = SourcesGaiaRouteImport.update({
   id: '/sources/gaia',
   path: '/sources/gaia',
@@ -150,6 +158,16 @@ const DocsApiOpenapiDotjsonRoute = DocsApiOpenapiDotjsonRouteImport.update({
   path: '/openapi.json',
   getParentRoute: () => DocsApiRoute,
 } as any)
+const LabsHrIndexRoute = LabsHrIndexRouteImport.update({
+  id: '/labs/hr/',
+  path: '/labs/hr/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LabsHrActivityRoute = LabsHrActivityRouteImport.update({
+  id: '/labs/hr/$activity',
+  path: '/labs/hr/$activity',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -171,10 +189,13 @@ export interface FileRoutesByFullPath {
   '/sources/nasa-exoplanet-archive': typeof SourcesNasaExoplanetArchiveRoute
   '/sources/simbad': typeof SourcesSimbadRoute
   '/sources/vizier': typeof SourcesVizierRoute
+  '/labs/': typeof LabsIndexRoute
   '/apps/gaia/stars.arrow': typeof AppsGaiaStarsDotarrowRoute
   '/apps/hr/stars.arrow': typeof AppsHrStarsDotarrowRoute
   '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
   '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
+  '/labs/hr/$activity': typeof LabsHrActivityRoute
+  '/labs/hr/': typeof LabsHrIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -196,10 +217,13 @@ export interface FileRoutesByTo {
   '/sources/nasa-exoplanet-archive': typeof SourcesNasaExoplanetArchiveRoute
   '/sources/simbad': typeof SourcesSimbadRoute
   '/sources/vizier': typeof SourcesVizierRoute
+  '/labs': typeof LabsIndexRoute
   '/apps/gaia/stars.arrow': typeof AppsGaiaStarsDotarrowRoute
   '/apps/hr/stars.arrow': typeof AppsHrStarsDotarrowRoute
   '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
   '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
+  '/labs/hr/$activity': typeof LabsHrActivityRoute
+  '/labs/hr': typeof LabsHrIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -222,10 +246,13 @@ export interface FileRoutesById {
   '/sources/nasa-exoplanet-archive': typeof SourcesNasaExoplanetArchiveRoute
   '/sources/simbad': typeof SourcesSimbadRoute
   '/sources/vizier': typeof SourcesVizierRoute
+  '/labs/': typeof LabsIndexRoute
   '/apps/gaia/stars.arrow': typeof AppsGaiaStarsDotarrowRoute
   '/apps/hr/stars.arrow': typeof AppsHrStarsDotarrowRoute
   '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
   '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
+  '/labs/hr/$activity': typeof LabsHrActivityRoute
+  '/labs/hr/': typeof LabsHrIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -249,10 +276,13 @@ export interface FileRouteTypes {
     | '/sources/nasa-exoplanet-archive'
     | '/sources/simbad'
     | '/sources/vizier'
+    | '/labs/'
     | '/apps/gaia/stars.arrow'
     | '/apps/hr/stars.arrow'
     | '/apps/neighborhood/stars.arrow'
     | '/docs/api/openapi.json'
+    | '/labs/hr/$activity'
+    | '/labs/hr/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -274,10 +304,13 @@ export interface FileRouteTypes {
     | '/sources/nasa-exoplanet-archive'
     | '/sources/simbad'
     | '/sources/vizier'
+    | '/labs'
     | '/apps/gaia/stars.arrow'
     | '/apps/hr/stars.arrow'
     | '/apps/neighborhood/stars.arrow'
     | '/docs/api/openapi.json'
+    | '/labs/hr/$activity'
+    | '/labs/hr'
   id:
     | '__root__'
     | '/'
@@ -299,10 +332,13 @@ export interface FileRouteTypes {
     | '/sources/nasa-exoplanet-archive'
     | '/sources/simbad'
     | '/sources/vizier'
+    | '/labs/'
     | '/apps/gaia/stars.arrow'
     | '/apps/hr/stars.arrow'
     | '/apps/neighborhood/stars.arrow'
     | '/docs/api/openapi.json'
+    | '/labs/hr/$activity'
+    | '/labs/hr/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -325,6 +361,9 @@ export interface RootRouteChildren {
   SourcesNasaExoplanetArchiveRoute: typeof SourcesNasaExoplanetArchiveRoute
   SourcesSimbadRoute: typeof SourcesSimbadRoute
   SourcesVizierRoute: typeof SourcesVizierRoute
+  LabsIndexRoute: typeof LabsIndexRoute
+  LabsHrActivityRoute: typeof LabsHrActivityRoute
+  LabsHrIndexRoute: typeof LabsHrIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -434,6 +473,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsApiRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/labs/': {
+      id: '/labs/'
+      path: '/labs'
+      fullPath: '/labs/'
+      preLoaderRoute: typeof LabsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sources/gaia': {
       id: '/sources/gaia'
       path: '/sources/gaia'
@@ -489,6 +535,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/docs/api/openapi.json'
       preLoaderRoute: typeof DocsApiOpenapiDotjsonRouteImport
       parentRoute: typeof DocsApiRoute
+    }
+    '/labs/hr/': {
+      id: '/labs/hr/'
+      path: '/labs/hr'
+      fullPath: '/labs/hr/'
+      preLoaderRoute: typeof LabsHrIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/labs/hr/$activity': {
+      id: '/labs/hr/$activity'
+      path: '/labs/hr/$activity'
+      fullPath: '/labs/hr/$activity'
+      preLoaderRoute: typeof LabsHrActivityRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -558,6 +618,9 @@ const rootRouteChildren: RootRouteChildren = {
   SourcesNasaExoplanetArchiveRoute: SourcesNasaExoplanetArchiveRoute,
   SourcesSimbadRoute: SourcesSimbadRoute,
   SourcesVizierRoute: SourcesVizierRoute,
+  LabsIndexRoute: LabsIndexRoute,
+  LabsHrActivityRoute: LabsHrActivityRoute,
+  LabsHrIndexRoute: LabsHrIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,0 +1,476 @@
+import { useEffect, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  CheckIcon,
+  ExternalLinkIcon,
+  PrinterIcon,
+  RotateCcwIcon,
+  XIcon,
+  type LucideIcon,
+} from "lucide-react";
+import { cn } from "cn";
+import { Eyebrow, toggle } from "#/components/apps/viewport/overlay";
+import { Button } from "#/components/ui/button";
+import { Input } from "#/components/ui/input";
+import { Textarea } from "#/components/ui/textarea";
+import { check, settled, type Activity, type Outcome, type Step } from "./engine";
+import { printHtml, reportDate, reportHtml, type ReportSource } from "./report";
+import type { useAnswers } from "./useAnswers";
+
+type Answers = ReturnType<typeof useAnswers>;
+
+/** A page of the site, as a lab names it: each lab's route has its own params and search. */
+export interface PageLink {
+  to: string;
+  params?: Record<string, string>;
+  search?: Record<string, unknown>;
+}
+
+/** A router link to a PageLink. The route is the lab's to get right; it isn't checked here. */
+export function PageAnchor({
+  link,
+  ...props
+}: { link: PageLink } & Omit<React.ComponentProps<"a">, "href">) {
+  return (
+    <Link
+      to={link.to as "/"}
+      params={(link.params ?? {}) as never}
+      search={(link.search ?? {}) as never}
+      {...props}
+    />
+  );
+}
+
+/** A tool of the instrument's that a task offers beside its question: "Draw a box". */
+export interface LabTool {
+  label: string;
+  /** Its label while it's on. */
+  activeLabel: string;
+  icon: LucideIcon;
+  active: boolean;
+  onToggle: (on: boolean) => void;
+}
+
+/**
+ * A step's text and question scroll in a box sized so that the panel fits the frame (80% of
+ * the screen's height, Viewport's FRAME): what's left of it after the panel's search, title,
+ * steps and footer, and, when a card sits over the frame's bottom, after that too.
+ */
+const BODY = "flex flex-col gap-2.5 overflow-y-auto pr-0.5";
+const BODY_OPEN = "max-h-[max(11rem,calc(80dvh-18rem))]";
+const BODY_TIGHT = "max-h-[max(9rem,calc(80dvh-31rem))]";
+
+/**
+ * An activity in an instrument's panel: the step at `index` with its question, or, one past
+ * the last step, the report. Under it, the steps as dots and the way on.
+ */
+export function LabStep<S, D>({
+  activity,
+  index,
+  situation,
+  answers,
+  tight,
+  tools,
+  link,
+  exit,
+  source,
+}: {
+  activity: Activity<S, D>;
+  index: number;
+  /** What the instrument shows, to check answers against; null while it loads. */
+  situation: S | null;
+  answers: Answers;
+  /** A card sits over the frame's bottom, under the panel: the step takes less height. */
+  tight: boolean;
+  /** The instrument's tools a task can offer, by name. */
+  tools?: Record<string, LabTool>;
+  /** The page of the step at an index; one past the last is the report. */
+  link: (index: number) => PageLink;
+  /** Where leaving the activity goes. */
+  exit: PageLink;
+  source: ReportSource;
+}) {
+  const { steps } = activity;
+  const step = steps[index] as Step<S, D> | undefined;
+  return (
+    <div className="flex flex-col gap-3">
+      {step ? (
+        <StepBody
+          // A step's own inputs start empty.
+          key={step.id}
+          step={step}
+          situation={situation}
+          outcome={answers.outcomes[step.id]}
+          onRecord={(outcome) => answers.record(step.id, outcome)}
+          tight={tight}
+          tools={tools}
+        />
+      ) : (
+        <Report activity={activity} answers={answers} tight={tight} link={link} source={source} />
+      )}
+
+      <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2.5">
+        <div className="flex items-center gap-1.5">
+          <Button asChild variant="ghost" size="icon-xs" className="text-muted-foreground">
+            <PageAnchor
+              link={exit}
+              aria-label="Leave the activity"
+              title="Leave the activity. Your answers are kept while this tab stays open."
+            >
+              <XIcon />
+            </PageAnchor>
+          </Button>
+          <nav aria-label="Steps" className="flex items-center gap-1">
+            {steps.map((s, i) => {
+              const outcome = answers.outcomes[s.id];
+              return (
+                <PageAnchor
+                  key={s.id}
+                  link={link(i)}
+                  aria-label={`Step ${i + 1}: ${s.title}${outcome ? (settled(outcome) ? ", answered" : ", not right yet") : ""}`}
+                  aria-current={i === index ? "step" : undefined}
+                  title={`${i + 1}. ${s.title}`}
+                  className="flex size-4 items-center justify-center"
+                >
+                  <span
+                    className={cn(
+                      "size-2 rounded-full border transition-colors",
+                      settled(outcome)
+                        ? "border-nebula-soft bg-nebula-soft"
+                        : outcome
+                          ? "border-warm bg-warm/60"
+                          : "border-muted-foreground",
+                      i === index &&
+                        "ring-2 ring-foreground/70 ring-offset-1 ring-offset-background",
+                    )}
+                  />
+                </PageAnchor>
+              );
+            })}
+          </nav>
+        </div>
+        <div className="flex items-center gap-1.5">
+          {index > 0 && (
+            <Button asChild variant="ghost" size="sm">
+              <PageAnchor link={link(index - 1)}>
+                <ArrowLeftIcon data-icon="inline-start" />
+                Back
+              </PageAnchor>
+            </Button>
+          )}
+          {step && (
+            <Button
+              asChild
+              size="sm"
+              variant={settled(answers.outcomes[step.id]) ? "default" : "outline"}
+            >
+              <PageAnchor link={link(index + 1)}>
+                {index === steps.length - 1 ? "Finish" : "Next"}
+                <ArrowRightIcon data-icon="inline-end" />
+              </PageAnchor>
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StepBody<S, D>({
+  step,
+  situation,
+  outcome,
+  onRecord,
+  tight,
+  tools,
+}: {
+  step: Step<S, D>;
+  situation: S | null;
+  outcome: Outcome | undefined;
+  onRecord: (outcome: Omit<Outcome, "attempts">) => void;
+  tight: boolean;
+  tools?: Record<string, LabTool>;
+}) {
+  const { question } = step;
+  const done = settled(outcome);
+  const [choice, setChoice] = useState<number | null>(null);
+  // Writing can be changed and saved again; it starts from what was saved.
+  const [text, setText] = useState(question.kind === "text" ? (outcome?.answer ?? "") : "");
+  const [problem, setProblem] = useState<string | null>(null);
+  // A written answer stays open to changes; every other kind closes once it's settled.
+  const locked = done && question.kind !== "text";
+  // The result may come up below what the step's box shows: bring it into view.
+  const result = useRef<HTMLDivElement>(null);
+  const shown = outcome ? `${outcome.attempts}:${outcome.verdict}` : "";
+  useEffect(() => {
+    if (shown) result.current?.scrollIntoView({ block: "nearest" });
+  }, [shown, tight]);
+
+  function submit(event?: React.FormEvent) {
+    event?.preventDefault();
+    if (situation === null) {
+      setProblem("The page is still loading. Try again in a moment.");
+      return;
+    }
+    const checked = check(question, question.kind === "choice" ? choice : text, situation);
+    if ("problem" in checked) {
+      setProblem(checked.problem);
+      return;
+    }
+    setProblem(null);
+    onRecord({
+      ...checked,
+      explain:
+        checked.verdict === "incorrect"
+          ? ""
+          : typeof step.explain === "string"
+            ? step.explain
+            : step.explain(situation),
+    });
+  }
+
+  const submitLabel =
+    question.kind === "predict"
+      ? "Reveal"
+      : question.kind === "text"
+        ? outcome
+          ? "Save again"
+          : "Save"
+        : question.kind === "task"
+          ? question.submit
+          : "Check";
+  const tool = question.kind === "task" && question.tool ? tools?.[question.tool] : undefined;
+
+  return (
+    <div className={cn(BODY, tight ? BODY_TIGHT : BODY_OPEN)}>
+      {step.prompt.map((paragraph, i) => (
+        <p key={i} className="text-sm leading-relaxed text-foreground/85">
+          {paragraph}
+        </p>
+      ))}
+
+      <form onSubmit={submit} className="flex flex-col gap-2">
+        <p className="text-sm leading-relaxed font-medium">{question.ask}</p>
+
+        {question.kind === "choice" && (
+          <div role="radiogroup" aria-label={question.ask} className="flex flex-col gap-1">
+            {question.options.map((option, i) => {
+              const chosen = locked ? outcome?.answer === option : choice === i;
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  role="radio"
+                  aria-checked={chosen}
+                  disabled={locked}
+                  onClick={() => {
+                    setChoice(i);
+                    setProblem(null);
+                  }}
+                  className={cn(
+                    toggle(chosen),
+                    "h-auto min-h-7.5 justify-start py-1 text-left whitespace-normal disabled:opacity-100",
+                    locked && !chosen && "disabled:opacity-50",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "size-2 shrink-0 rounded-full border",
+                      chosen ? "border-nebula-soft bg-nebula-soft" : "border-muted-foreground",
+                    )}
+                  />
+                  {option}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {(question.kind === "predict" || question.kind === "number") && !locked && (
+          <label className="flex items-center gap-2 text-sm">
+            <Input
+              value={text}
+              onChange={(event) => {
+                setText(event.target.value);
+                setProblem(null);
+              }}
+              inputMode="decimal"
+              autoComplete="off"
+              aria-label={question.kind === "predict" ? "Your prediction" : "Your answer"}
+              placeholder={question.kind === "predict" ? "Your prediction" : "Your answer"}
+              className="h-8 w-36 font-mono"
+            />
+            <span className="text-muted-foreground">{question.unit}</span>
+          </label>
+        )}
+
+        {question.kind === "text" && (
+          <Textarea
+            value={text}
+            onChange={(event) => {
+              setText(event.target.value);
+              setProblem(null);
+            }}
+            aria-label="Your answer"
+            placeholder="Your answer"
+            maxLength={2000}
+            className="min-h-20"
+          />
+        )}
+
+        {tool && !locked && (
+          <button
+            type="button"
+            aria-pressed={tool.active}
+            onClick={() => tool.onToggle(!tool.active)}
+            className={cn(toggle(tool.active), "self-start")}
+          >
+            <tool.icon />
+            {tool.active ? tool.activeLabel : tool.label}
+          </button>
+        )}
+
+        {problem && <p className="text-xs leading-relaxed text-warm">{problem}</p>}
+
+        {outcome && (
+          <div
+            // Read out when it appears: the answer's result.
+            ref={result}
+            role="status"
+            className={cn(
+              "flex flex-col gap-1.5 rounded-lg border px-2.5 py-2 text-xs leading-relaxed",
+              outcome.verdict === "incorrect"
+                ? "border-warm/50 bg-warm/10"
+                : "border-nebula/50 bg-nebula/15",
+            )}
+          >
+            <p className="flex items-start gap-1.5">
+              {outcome.verdict === "correct" && (
+                <CheckIcon className="mt-0.5 size-3.5 shrink-0 text-nebula-soft" />
+              )}
+              <span>{outcome.feedback}</span>
+            </p>
+            {outcome.explain && <p className="text-foreground/85">{outcome.explain}</p>}
+            {done && step.link && (
+              <a
+                href={step.link.href}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 self-start text-nebula-soft underline-offset-3 hover:underline"
+              >
+                {step.link.label}
+                <ExternalLinkIcon className="size-3" />
+              </a>
+            )}
+          </div>
+        )}
+
+        {!locked && (
+          <Button type="submit" size="sm" variant="secondary" className="self-start">
+            {submitLabel}
+          </Button>
+        )}
+      </form>
+    </div>
+  );
+}
+
+const VERDICT_WORDS: Record<Outcome["verdict"], string> = {
+  correct: "Correct",
+  incorrect: "Not right yet",
+  revealed: "Predicted",
+  recorded: "Written",
+};
+
+/** The end of an activity: what was answered, a name, and the report to print. */
+function Report<S, D>({
+  activity,
+  answers,
+  tight,
+  link,
+  source,
+}: {
+  activity: Activity<S, D>;
+  answers: Answers;
+  tight: boolean;
+  link: (index: number) => PageLink;
+  source: ReportSource;
+}) {
+  const { steps } = activity;
+  const answered = steps.filter((s) => answers.outcomes[s.id]).length;
+  return (
+    <div className={cn(BODY, tight ? BODY_TIGHT : BODY_OPEN)}>
+      <p className="text-sm leading-relaxed text-foreground/85">
+        You answered {answered} of {steps.length} steps. Print your report, or save it as a PDF from
+        the print dialog, to hand in. Your answers aren't sent anywhere: they stay in this tab until
+        you close it.
+      </p>
+      <ol className="flex flex-col gap-0.5">
+        {steps.map((s, i) => {
+          const outcome = answers.outcomes[s.id];
+          return (
+            <li key={s.id}>
+              <PageAnchor
+                link={link(i)}
+                className="flex items-baseline justify-between gap-3 rounded-md px-1.5 py-1 text-xs hover:bg-muted/50"
+              >
+                <span className="min-w-0 truncate">
+                  {i + 1}. {s.title}
+                </span>
+                <span
+                  className={cn(
+                    "shrink-0",
+                    !outcome
+                      ? "text-muted-foreground"
+                      : outcome.verdict === "incorrect"
+                        ? "text-warm"
+                        : "text-nebula-soft",
+                  )}
+                >
+                  {outcome ? VERDICT_WORDS[outcome.verdict] : "Not answered"}
+                </span>
+              </PageAnchor>
+            </li>
+          );
+        })}
+      </ol>
+      <label className="flex flex-col gap-1">
+        <Eyebrow>Your name, for the report</Eyebrow>
+        <Input
+          value={answers.student}
+          onChange={(event) => answers.setStudent(event.target.value)}
+          autoComplete="off"
+          maxLength={120}
+          className="h-8"
+        />
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          onClick={() =>
+            printHtml(
+              reportHtml({
+                activity,
+                source,
+                outcomes: answers.outcomes,
+                student: answers.student,
+                date: reportDate(),
+              }),
+            )
+          }
+        >
+          <PrinterIcon data-icon="inline-start" />
+          Print or save as PDF
+        </Button>
+        <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
+          <PageAnchor link={link(0)} onClick={() => answers.clear()}>
+            <RotateCcwIcon data-icon="inline-start" />
+            Start over
+          </PageAnchor>
+        </Button>
+      </div>
+    </div>
+  );
+}
