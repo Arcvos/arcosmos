@@ -21,8 +21,8 @@ export function SourcePage({
 }: {
   name: string;
   summary: React.ReactNode;
-  /** The source's own site. */
-  homepage: { href: string; label: string };
+  /** The source's own site, when it has one. */
+  homepage?: { href: string; label: string };
   facts: Fact[];
   children: React.ReactNode;
 }) {
@@ -39,9 +39,11 @@ export function SourcePage({
             {name}
           </h1>
           <p className="max-w-[60ch] text-lg leading-relaxed text-foreground/85">{summary}</p>
-          <ExternalLink href={homepage.href} className="text-sm">
-            {homepage.label}
-          </ExternalLink>
+          {homepage && (
+            <ExternalLink href={homepage.href} className="text-sm">
+              {homepage.label}
+            </ExternalLink>
+          )}
         </header>
 
         <Card className="py-0">
@@ -94,6 +96,10 @@ export function Section({
 export function List({ children }: { children: React.ReactNode }) {
   return <ul className="flex list-disc flex-col gap-2 pl-5 marker:text-nebula-soft">{children}</ul>;
 }
+
+/** The look of a link to another page of the site, inside a section's text. */
+export const LINK_CLASS =
+  "text-nebula-soft underline-offset-4 hover:text-foreground hover:underline";
 
 export function Code({ children }: { children: React.ReactNode }) {
   return <code className="font-mono text-[0.85em] text-nebula-soft">{children}</code>;

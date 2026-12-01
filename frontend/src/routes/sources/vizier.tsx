@@ -1,10 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { Card } from "#/components/ui/card";
 import {
   Code,
   Credit,
   Endpoints,
   ExternalLink,
+  LINK_CLASS,
   List,
   Section,
   SourcePage,
@@ -19,7 +20,7 @@ export const Route = createFileRoute("/sources/vizier")({
       {
         name: "description",
         content:
-          "How Arcosmos uses VizieR, the CDS library of published astronomical catalogs: popular catalogs hosted in full, starting with CNS5 and GCNS, which map the stars around the Sun, and JMDC's measured star diameters.",
+          "How Arcosmos uses VizieR, the CDS library of published astronomical catalogs: popular catalogs hosted in full, among them CNS5 and GCNS, which map the stars around the Sun, Hipparcos for the brightest stars, and JMDC's and JSDC's star diameters.",
       },
     ],
   }),
@@ -29,7 +30,10 @@ export const Route = createFileRoute("/sources/vizier")({
 const FACTS: Fact[] = [
   { label: "Operated by", value: "CDS, the Strasbourg Astronomical Data Center" },
   { label: "Covers", value: "More than 20,000 catalogs and tables from journals and surveys" },
-  { label: "In Arcosmos", value: "Popular catalogs hosted in full: CNS5, GCNS and JMDC so far" },
+  {
+    label: "In Arcosmos",
+    value: "Five popular catalogs hosted in full: CNS5, GCNS, Hipparcos, JMDC and JSDC",
+  },
   { label: "Credit", value: "Each catalog's paper, plus VizieR" },
 ];
 
@@ -59,12 +63,28 @@ const HOSTED: HostedCatalog[] = [
       "Gaia EDR3 sources likely within 100 parsecs of the Sun, cleaned of spurious astrometric solutions.",
   },
   {
+    name: "Hipparcos, the New Reduction",
+    short: "Hipparcos",
+    vizierId: "I/311",
+    paper: "van Leeuwen 2007",
+    covers:
+      "Parallaxes and proper motions of the 117,955 Hipparcos stars from the 2007 re-reduction of the satellite's data, with the mission's Hp magnitudes and colors. It includes the brightest stars, which are too bright for Gaia.",
+  },
+  {
     name: "JMMC Measured Stellar Diameters Catalogue",
     short: "JMDC",
     vizierId: "II/345",
     paper: "Duvert 2016; Chelli et al. 2016",
     covers:
       "About 2,000 angular diameters of about 1,000 stars, each measured directly by interferometry or lunar occultation, as published since the 1930s.",
+  },
+  {
+    name: "JMMC Stellar Diameters Catalogue, version 2",
+    short: "JSDC",
+    vizierId: "II/346",
+    paper: "Bourges et al. 2017; Chelli et al. 2016",
+    covers:
+      "Angular diameters of 465,877 Hipparcos and Tycho stars, estimated from their magnitudes and spectral types through relations calibrated on measured diameters. Estimates, not measurements.",
   },
 ];
 
@@ -80,12 +100,16 @@ const ENDPOINTS: Endpoint[] = [
   { path: "/sky/nearby", does: "The same, around any point in space." },
   { path: "/objects/{identifier}/distance/{other}", does: "The distance between two stars." },
   {
+    path: "/stars/bright",
+    does: "The Hipparcos stars, brightest first, with the G magnitude and color Gaia would have measured.",
+  },
+  {
     path: "/objects/{identifier}",
-    does: "A star's measured angular diameters from JMDC, each with its method, band and paper.",
+    does: "A star's Hipparcos astrometry and photometry, its measured and estimated angular diameters, and the radius derived from them.",
   },
   {
     path: "/catalogs/{id}/records/{key}",
-    does: "One CNS5 or GCNS row, or every JMDC measurement of a star, exactly as published.",
+    does: "One CNS5, GCNS, Hipparcos or JSDC row, or every JMDC measurement of a star, exactly as published.",
   },
 ];
 
@@ -93,7 +117,7 @@ function VizierPage() {
   return (
     <SourcePage
       name="VizieR"
-      summary="VizieR is CDS's library of published astronomical catalogs. Arcosmos hosts popular catalogs from it in full, starting with the two that map the stars around the Sun and a compilation of measured star diameters."
+      summary="VizieR is CDS's library of published astronomical catalogs. Arcosmos hosts popular catalogs from it in full: the two that map the stars around the Sun, Hipparcos for the brightest stars, and two catalogs of star diameters, one measured and one estimated."
       homepage={{ href: "https://vizier.cds.unistra.fr/", label: "VizieR at CDS" }}
       facts={FACTS}
     >
@@ -167,6 +191,98 @@ function VizierPage() {
         <p>
           Each star's position is stored in parsecs with the Sun at the origin, and every row names
           the catalog, release and line it came from.
+        </p>
+      </Section>
+
+      <Section id="bright-stars" title="The brightest stars">
+        <p>
+          Gaia can't measure the brightest stars well, and most of the stars that look brightest are
+          luminous and far away, beyond the nearby-stars table: Betelgeuse, Rigel, Antares, Deneb.
+          Hipparcos measured a parallax for nearly every star visible to the naked eye, so Arcosmos
+          hosts its catalog as a table of its own.
+        </p>
+        <List>
+          <li>
+            Parallaxes and proper motions are the 2007 re-reduction's. The Hp magnitudes and the B−V
+            and V−I colors are the original 1997 catalogue's, which the re-reduction repeats.
+          </li>
+          <li>
+            Positions are at the catalog's epoch, J1991.25, converted from the radians it publishes
+            to degrees.
+          </li>
+          <li>
+            The file has no marker for a missing value: a star with no color has zeros where its
+            colors would be. Arcosmos reads those as missing, never as a color of zero.
+          </li>
+          <li>
+            Each star is linked to its object by its HIP number, so looking up a star lists
+            Hipparcos's parallax, proper motion, Hp and colors among its measurements.
+          </li>
+        </List>
+        <p>
+          <Code>GET /stars/bright</Code> lists the Hipparcos stars brightest first. With each it
+          gives the G magnitude, BP−RP color and absolute G magnitude Gaia would have measured,
+          derived from Hp and the colors by Gaia EDR3's own relations (Riello et al. 2021) and
+          marked as derived. No correction is made for interstellar dust, which matters at these
+          distances. The{" "}
+          <Link to="/apps/hr" className={LINK_CLASS}>
+            H–R diagram
+          </Link>{" "}
+          uses them to place the supergiants beside the nearby stars.
+        </p>
+      </Section>
+
+      <Section id="star-sizes" title="Star sizes">
+        <p>Two catalogs from JMMC give the angular sizes of stars, in different ways:</p>
+        <List>
+          <li>
+            <strong className="font-medium text-foreground">JMDC</strong> collects diameters
+            measured directly, one row per published measurement, each with its method, band and
+            paper. Arcosmos hosts the copy CDS holds, from 2021.
+          </li>
+          <li>
+            <strong className="font-medium text-foreground">JSDC</strong> estimates diameters from
+            each star's magnitudes and spectral type, through surface-brightness relations
+            calibrated on JMDC. The API keeps them apart as their own quantity, so an estimate is
+            never taken for a measurement, and gives each with JSDC's chi-square, which says how far
+            the estimates from different pairs of magnitudes disagree.
+          </li>
+        </List>
+        <p>
+          JSDC names each star by its SIMBAD name or a designation such as an HD number, and
+          Arcosmos links it to the object of that name only when JSDC's position lies within 10
+          arcminutes of the object's. That links 463,960 of JSDC's 465,877 stars. Checked against
+          JMDC, the median estimate is within 2.5% of the measured diameter in every luminosity
+          class, supergiants included.
+        </p>
+        <p>
+          From an angular diameter and a distance, the API derives a star's radius, naming the
+          method and the measurements it used and carrying their uncertainties through:
+        </p>
+        <List>
+          <li>
+            A measured diameter comes first: one chosen for the{" "}
+            <Link to="/sources/literature" className={LINK_CLASS}>
+              literature compilation
+            </Link>
+            , else JMDC's most precise with an error.
+          </li>
+          <li>
+            JSDC's estimate is used only when no measured diameter qualifies, and not when JSDC
+            flags it with a chi-square above 5.
+          </li>
+          <li>
+            The distance comes from a parallax, SIMBAD's or else the most precise, at 5 sigma or
+            better, unless the literature compilation gives a distance to use instead.
+          </li>
+        </List>
+        <p>
+          With JSDC, about 83% of the Hipparcos stars brighter than Hp = 6 have a radius, against
+          about 10% from measured diameters alone. The{" "}
+          <Link to="/apps/sizes" className={LINK_CLASS}>
+            Size comparison
+          </Link>{" "}
+          draws two of them side by side, and says which kind of radius each is.
         </p>
       </Section>
 

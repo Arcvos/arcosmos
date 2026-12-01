@@ -38,6 +38,10 @@ const ENDPOINTS: Endpoint[] = [
   },
   { method: "POST", path: "/objects/resolve", does: "Resolves up to 100 names in one call." },
   {
+    path: "/names",
+    does: "Completes a name as it's typed, for search boxes, the most cited objects first.",
+  },
+  {
     path: "/objects/{identifier}/classifications",
     does: "Every type SIMBAD assigns the object, with where each came from.",
   },
@@ -112,6 +116,25 @@ function SimbadPage() {
           star. Arcosmos object IDs are permanent. When SIMBAD merges two objects, the old ID keeps
           working and resolves to the one that remains.
         </p>
+        <p>
+          SIMBAD also counts the papers that cite each object. Resolution uses the count, and so do
+          the suggestions and completions offered for a name:
+        </p>
+        <List>
+          <li>
+            When a name fits several objects and one is cited at least ten times as often, that one
+            wins: <Code>M 87</Code> is the galaxy, in about 8,000 papers, not the variable star in
+            4. Closer calls stay ambiguous, and the API lists the candidates.
+          </li>
+          <li>
+            A misspelled name such as <Code>Betelguese</Code> finds nothing, but comes back with
+            suggestions of names that look like it, Betelgeuse first.
+          </li>
+          <li>
+            Search boxes can complete a name as it's typed, with well-known objects first:{" "}
+            <Code>Pro</Code> offers Procyon and Proxima Centauri before obscure names.
+          </li>
+        </List>
         <p>
           SIMBAD's positions are also the basis of cone search, indexed with SIMBAD's own HEALPix
           pixel numbers. Positions are as published, at epoch J2000, with no proper motion applied.

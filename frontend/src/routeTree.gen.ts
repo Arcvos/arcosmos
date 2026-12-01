@@ -26,6 +26,7 @@ import { Route as AuthSplatRouteImport } from './routes/auth/$'
 import { Route as DocsApiRouteImport } from './routes/docs/api'
 import { Route as LabsIndexRouteImport } from './routes/labs/index'
 import { Route as SourcesGaiaRouteImport } from './routes/sources/gaia'
+import { Route as SourcesLiteratureRouteImport } from './routes/sources/literature'
 import { Route as SourcesNasaExoplanetArchiveRouteImport } from './routes/sources/nasa-exoplanet-archive'
 import { Route as SourcesSimbadRouteImport } from './routes/sources/simbad'
 import { Route as SourcesVizierRouteImport } from './routes/sources/vizier'
@@ -121,6 +122,11 @@ const SourcesGaiaRoute = SourcesGaiaRouteImport.update({
   path: '/sources/gaia',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SourcesLiteratureRoute = SourcesLiteratureRouteImport.update({
+  id: '/sources/literature',
+  path: '/sources/literature',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SourcesNasaExoplanetArchiveRoute =
   SourcesNasaExoplanetArchiveRouteImport.update({
     id: '/sources/nasa-exoplanet-archive',
@@ -186,6 +192,7 @@ export interface FileRoutesByFullPath {
   '/auth/$': typeof AuthSplatRoute
   '/docs/api': typeof DocsApiRouteWithChildren
   '/sources/gaia': typeof SourcesGaiaRoute
+  '/sources/literature': typeof SourcesLiteratureRoute
   '/sources/nasa-exoplanet-archive': typeof SourcesNasaExoplanetArchiveRoute
   '/sources/simbad': typeof SourcesSimbadRoute
   '/sources/vizier': typeof SourcesVizierRoute
@@ -214,6 +221,7 @@ export interface FileRoutesByTo {
   '/auth/$': typeof AuthSplatRoute
   '/docs/api': typeof DocsApiRouteWithChildren
   '/sources/gaia': typeof SourcesGaiaRoute
+  '/sources/literature': typeof SourcesLiteratureRoute
   '/sources/nasa-exoplanet-archive': typeof SourcesNasaExoplanetArchiveRoute
   '/sources/simbad': typeof SourcesSimbadRoute
   '/sources/vizier': typeof SourcesVizierRoute
@@ -243,6 +251,7 @@ export interface FileRoutesById {
   '/auth/$': typeof AuthSplatRoute
   '/docs/api': typeof DocsApiRouteWithChildren
   '/sources/gaia': typeof SourcesGaiaRoute
+  '/sources/literature': typeof SourcesLiteratureRoute
   '/sources/nasa-exoplanet-archive': typeof SourcesNasaExoplanetArchiveRoute
   '/sources/simbad': typeof SourcesSimbadRoute
   '/sources/vizier': typeof SourcesVizierRoute
@@ -273,6 +282,7 @@ export interface FileRouteTypes {
     | '/auth/$'
     | '/docs/api'
     | '/sources/gaia'
+    | '/sources/literature'
     | '/sources/nasa-exoplanet-archive'
     | '/sources/simbad'
     | '/sources/vizier'
@@ -301,6 +311,7 @@ export interface FileRouteTypes {
     | '/auth/$'
     | '/docs/api'
     | '/sources/gaia'
+    | '/sources/literature'
     | '/sources/nasa-exoplanet-archive'
     | '/sources/simbad'
     | '/sources/vizier'
@@ -329,6 +340,7 @@ export interface FileRouteTypes {
     | '/auth/$'
     | '/docs/api'
     | '/sources/gaia'
+    | '/sources/literature'
     | '/sources/nasa-exoplanet-archive'
     | '/sources/simbad'
     | '/sources/vizier'
@@ -358,6 +370,7 @@ export interface RootRouteChildren {
   AuthSplatRoute: typeof AuthSplatRoute
   DocsApiRoute: typeof DocsApiRouteWithChildren
   SourcesGaiaRoute: typeof SourcesGaiaRoute
+  SourcesLiteratureRoute: typeof SourcesLiteratureRoute
   SourcesNasaExoplanetArchiveRoute: typeof SourcesNasaExoplanetArchiveRoute
   SourcesSimbadRoute: typeof SourcesSimbadRoute
   SourcesVizierRoute: typeof SourcesVizierRoute
@@ -485,6 +498,13 @@ declare module '@tanstack/react-router' {
       path: '/sources/gaia'
       fullPath: '/sources/gaia'
       preLoaderRoute: typeof SourcesGaiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sources/literature': {
+      id: '/sources/literature'
+      path: '/sources/literature'
+      fullPath: '/sources/literature'
+      preLoaderRoute: typeof SourcesLiteratureRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sources/nasa-exoplanet-archive': {
@@ -615,6 +635,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthSplatRoute: AuthSplatRoute,
   DocsApiRoute: DocsApiRouteWithChildren,
   SourcesGaiaRoute: SourcesGaiaRoute,
+  SourcesLiteratureRoute: SourcesLiteratureRoute,
   SourcesNasaExoplanetArchiveRoute: SourcesNasaExoplanetArchiveRoute,
   SourcesSimbadRoute: SourcesSimbadRoute,
   SourcesVizierRoute: SourcesVizierRoute,

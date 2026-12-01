@@ -12,7 +12,7 @@ export const DATA_SOURCES: DataSource[] = [
   {
     title: "Gaia",
     to: "/sources/gaia",
-    description: "Positions, parallaxes and photometry for 1.8 billion sources.",
+    description: "Every DR3 source hosted: positions, parallaxes and photometry for 1.8 billion.",
     badge: "DR3",
   },
   {
@@ -23,11 +23,16 @@ export const DATA_SOURCES: DataSource[] = [
   {
     title: "VizieR",
     to: "/sources/vizier",
-    description: "Published catalogs, with the most popular hosted in full.",
+    description: "Published catalogs hosted in full: nearby stars, Hipparcos and star diameters.",
   },
   {
     title: "NASA Exoplanet Archive",
     to: "/sources/nasa-exoplanet-archive",
     description: "Confirmed planets and their measured parameters.",
+  },
+  {
+    title: "Literature compilation",
+    to: "/sources/literature",
+    description: "Values copied from papers for famous stars the catalogs miss.",
   },
 ];
