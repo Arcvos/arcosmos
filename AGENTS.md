@@ -1042,6 +1042,10 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
     caption cites. A catalog's own value, should one appear, takes precedence.
   - Gate it on the canonical type, not SIMBAD's: SIMBAD files planets under `*`, and M31 carries
     a stray `*`.
+  - A star's size class comes from its spectral type's luminosity class, else its SIMBAD types
+    (`SIZE_BY_TYPE`): the main type, then a secondary one, then a main candidate type.
+    Stephenson 2-18 has no spectral type and is `s?r`, so it's drawn and titled as "a
+    supergiant candidate". A candidate type otherwise counts only for a black hole (`BH?`).
   - The shaders center the picture on `uFrame`, the free area, and the renderer caps the pixels
     it draws (`MAX_PIXELS`).
   - Their noise is read from a small 3D texture (`noiseTexture` in `renderer.ts`), one fetch

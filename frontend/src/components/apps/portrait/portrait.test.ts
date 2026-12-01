@@ -158,6 +158,39 @@ describe("portraitOf", () => {
     expect(candidate).toMatchObject({ kind: "black_hole", candidate: true });
   });
 
+  it("sizes a star by its main candidate type when nothing confirmed does (Stephenson 2-18)", () => {
+    const st218 = [
+      type("s?r", ["*", "Ma*", "sg*", "s*r"], { main: true, candidateFor: "s*r" }),
+      type("*", ["*"]),
+    ];
+    const portrait = portraitOf(
+      object("star", [measurement("effective_temperature", 3200, "literature")]),
+      st218,
+      name,
+    );
+    if (portrait?.kind !== "stars") throw new Error("expected stars");
+    expect(portrait.stars[0].size).toBe("supergiant");
+    expect(portrait.title).toBe("A supergiant candidate");
+    expect(portrait.basis).toContainEqual({
+      label: "SIMBAD type",
+      value: "s?r, s?r",
+      catalog: "simbad",
+    });
+
+    // A confirmed type settles the size first, and a secondary candidate type never does.
+    const giant = portraitOf(object("star"), [...st218, type("RG*", ["*", "RG*"])], name);
+    expect(giant?.kind === "stars" && giant.stars[0].size).toBe("giant");
+    const secondary = portraitOf(
+      object("star"),
+      [
+        type("*", ["*"], { main: true }),
+        type("s?r", ["*", "Ma*", "sg*", "s*r"], { candidateFor: "s*r" }),
+      ],
+      name,
+    );
+    expect(secondary?.kind === "stars" && secondary.stars[0].size).not.toBe("supergiant");
+  });
+
   it("draws nothing for an object whose canonical type isn't stellar", () => {
     // SIMBAD files planets under `*`, and M31 carries a stray `*`.
     expect(

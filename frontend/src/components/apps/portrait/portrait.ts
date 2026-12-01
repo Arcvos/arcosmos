@@ -161,14 +161,19 @@ export function portraitOf(
   // SIMBAD's types, each with the types above it, so `Psr` also counts as `N*`. What the
   // object is comes from its main type only: secondary types are often one paper's claim
   // (eta Car carries a `Psr` from a 2019 paper). Secondary types add detail, such as flares.
-  // A candidate type (`BH?`) counts under the type it's a candidate for, only when main.
+  // A candidate type counts under the type it's a candidate for, only when main, and only for
+  // a black hole (`BH?`) and for a size no confirmed type settles: Stephenson 2-18, with no
+  // spectral type, is a candidate red supergiant (`s?r`).
   const main = new Map<string, Classification>();
   const confirmed = new Map<string, Classification>();
+  const mainCandidate = new Map<string, Classification>();
   let mainCandidateFor: Classification | null = null;
   for (const c of classifications) {
     const definition = c.definition;
     if (definition?.candidate) {
       if (c.main && definition.candidate_for === "BH") mainCandidateFor = c;
+      if (c.main)
+        for (const t of definition.path) if (!mainCandidate.has(t)) mainCandidate.set(t, c);
       continue;
     }
     for (const t of definition?.path ?? [c.otype]) {
@@ -223,7 +228,11 @@ export function portraitOf(
   // Size and temperature fall back on the main type, then on a secondary type.
   const first = <T>(list: [string, T][]) =>
     list.find(([t]) => main.has(t)) ?? list.find(([t]) => confirmed.has(t));
-  const sizeType = first(SIZE_BY_TYPE);
+  const confirmedSize = first(SIZE_BY_TYPE);
+  const candidateSize = confirmedSize
+    ? undefined
+    : SIZE_BY_TYPE.find(([t]) => mainCandidate.has(t));
+  const sizeType = confirmedSize ?? candidateSize;
   const temperatureType = first(TEMPERATURE_BY_TYPE);
   const flaring = confirmed.get("Er*") ?? confirmed.get("Fl*");
   const spotted = confirmed.get("BY*") ?? confirmed.get("RS*") ?? confirmed.get("Ro*");
@@ -299,7 +308,9 @@ export function portraitOf(
           ? [1, 1, 1]
           : laneColor(temperature),
     };
-    return { spec, word: describe(c, size) };
+    // A size only a candidate type gave is named as a candidate: "a supergiant candidate".
+    const candidate = i === 0 && !c?.size && candidateSize !== undefined;
+    return { spec, word: `${describe(c, size)}${candidate ? " candidate" : ""}` };
   });
 
   const basis: Basis[] = [];
@@ -316,7 +327,9 @@ export function portraitOf(
   if (colorBasis) basis.push(colorBasis);
   const types = [
     components.length === 0 && temperatureType ? confirmed.get(temperatureType[0]) : undefined,
-    components.length === 0 && sizeType ? confirmed.get(sizeType[0]) : undefined,
+    components.length === 0 && sizeType
+      ? (confirmed.get(sizeType[0]) ?? mainCandidate.get(sizeType[0]))
+      : undefined,
     flaring,
     spotted,
   ];
