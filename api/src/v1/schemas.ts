@@ -6,6 +6,7 @@
 // Responses are not validated at runtime. The compiler checks every handler's return
 // value against its route's response schema instead.
 import { z } from '@hono/zod-openapi'
+import { openEnum } from './open-enums.ts'
 
 /**
  * A named schema, or null. Use it instead of `.nullable()` on a schema registered with
@@ -98,10 +99,13 @@ export const MeasurementSchema = z.object({
     description: 'What was measured: parallax, proper_motion_ra, proper_motion_dec, radial_velocity, '
       + 'redshift, distance, effective_temperature, radius, mass, minimum_mass, metallicity, '
       + 'luminosity, log_luminosity, log_surface_gravity, age, orbital_period, semi_major_axis, eccentricity, '
-      + 'inclination, equilibrium_temperature, insolation_flux, spectral_type, morphological_type, object_type, '
+      + 'inclination, equilibrium_temperature, insolation_flux, spectral_type, morphological_type, classification, '
       + 'angular_size_major_axis, angular_size_minor_axis, angular_size_position_angle, '
       + 'angular_diameter_limb_darkened, angular_diameter_uniform_disk, angular_diameter_limb_darkened_estimated, '
-      + 'angular_diameter_estimate_chi2, magnitude_<system>_<band>, color_b_v, color_v_i, and others. '
+      + 'angular_diameter_estimate_chi2, magnitude_<system>_<band> (`magnitude_gaia_g`), '
+      + 'color_<system>_<band>_<band> (`color_johnson_b_v`), and others. '
+      + '`classification` is the catalog\'s own code for the object\'s type (SIMBAD\'s main type, such as `LP?`), '
+      + 'not the canonical type an object\'s `object_type` gives. '
       + '`proper_motion_ra` is mu_alpha* = mu_alpha cos(dec). '
       + "A star's angular diameter is limb-darkened when corrected for its darker edge, the diameter of the "
       + 'star itself; a uniform disk fitted to the data is a few percent smaller, depending on the wavelength. '
@@ -150,7 +154,7 @@ export const DerivedValueSchema = z.object({
     description: 'One sigma, propagated to first order from the published errors of the inputs. Null when an '
       + 'input has no error.',
   }),
-  method: z.enum([
+  method: openEnum([
     'angular_diameter_and_parallax', 'angular_diameter_and_distance',
     'estimated_angular_diameter_and_parallax', 'estimated_angular_diameter_and_distance',
     'luminosity_and_temperature',
@@ -195,7 +199,7 @@ const IdentifierEntrySchema = z.object({
 }).openapi('Identifier', { description: 'One identifier as written, with every source that lists it.' })
 
 const RelationSchema = z.object({
-  relation: z.enum(['orbits', 'orbited_by']),
+  relation: openEnum(['orbits', 'orbited_by']),
   object: ObjectSummarySchema,
   confidence: z.number(),
   method: z.string(),
@@ -270,7 +274,7 @@ export const ObjectSchema = z.object({
   sources: z.array(CatalogRecordSchema),
 }).openapi('Object')
 
-const NameMatchSchema = z.enum(['alias', 'name_variant', 'name', 'loose'])
+const NameMatchSchema = openEnum(['alias', 'name_variant', 'name', 'loose'])
 
 export const CandidateSchema = z.object({
   id: z.uuid(),
@@ -307,7 +311,7 @@ export const ResolutionSchema = z.discriminatedUnion('method', [
     confidence: z.number(),
     matched_by: z.string(),
     source_catalog: z.string(),
-    chosen_by: z.enum(['citations']).optional().openapi({
+    chosen_by: openEnum(['citations']).optional().openapi({
       description: 'Set when other objects match the query as well as this one, and it was chosen because '
         + 'SIMBAD lists at least 10 times as many publications for it as for the next ("M 87" is the galaxy). '
         + 'They are in `other_candidates`, with their `citations`. Without such a lead, the query is ambiguous.',
@@ -484,7 +488,7 @@ export const StarPhotometrySchema = z.object({
 
 export const NearbyStarSchema = z.object({
   object: orNull(ObjectSummarySchema.extend({
-    matched_by: z.enum(['catalog_record', 'shared_gaia_dr3']).openapi({
+    matched_by: openEnum(['catalog_record', 'shared_gaia_dr3']).openapi({
       description: '`catalog_record`: identity sync linked this catalog record to the object. '
         + '`shared_gaia_dr3`: SIMBAD lists the star\'s Gaia DR3 source for the object.',
     }),
@@ -515,7 +519,7 @@ export const NearbyStarSchema = z.object({
 
 export const NearbyCenterSchema = z.object({
   object: ObjectSummarySchema,
-  via: z.enum(['target', 'host_star']).openapi({
+  via: openEnum(['target', 'host_star']).openapi({
     description: '`host_star` when the object asked for is a planet, so the star it orbits stands in for it.',
   }),
   position: orNull(StarPositionSchema).openapi({ description: 'Null for the Sun.' }),

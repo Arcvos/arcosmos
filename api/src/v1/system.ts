@@ -8,6 +8,7 @@ import { z } from '@hono/zod-openapi'
 import type { Sql } from '../db.ts'
 import { ApiError, bibcodeReference } from './envelope.ts'
 import { measurementsOf, objectSummary } from './objects.ts'
+import { openEnum } from './open-enums.ts'
 import { loadPlanets } from './planets.ts'
 import { apiRoute } from './router.ts'
 import {
@@ -59,7 +60,7 @@ export const SystemResponseSchema = z.object({
   }),
   metadata: z.object({
     ...targetMetadata,
-    found_by: z.enum(['target', 'host_star', 'parent']).openapi({
+    found_by: openEnum(['target', 'host_star', 'parent']).openapi({
       description: 'How the system was reached from the target: `target` (it is the star or the system), '
         + '`host_star` (it is a planet, so its host star was used), `parent` (it is a star that SIMBAD places '
         + 'in a stellar object, the system). A planet whose host is in a system gives `host_star`.',

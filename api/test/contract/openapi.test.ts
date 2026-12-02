@@ -3,6 +3,7 @@
 // a pattern, a description overwritten at a use site). Needs no database.
 import { exports } from 'cloudflare:workers'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { OTHER_VALUE } from '../../src/v1/open-enums.ts'
 import { api } from '../helpers.ts'
 
 const PATHS = [
@@ -126,5 +127,77 @@ describe('OpenAPI document', () => {
     const page = await exports.default.fetch(new Request('https://api.test/api/v1/docs'))
     expect(page.status).toBe(200)
     expect(await page.text()).toContain('/api/v1/openapi.json')
+  })
+})
+
+// Open enums (open-enums.ts): a response enum that may gain values within v1 is written as
+// its listed values or any other string. Every other enum in a response is closed on
+// purpose, as the compatibility policy promises: fixed by its meaning, or an echo of the
+// request, which only ever gives back what the client sent.
+describe('open enums', () => {
+  const isOpen = (schema: any) => schema.anyOf?.some((s: any) => s.description === OTHER_VALUE.description)
+
+  /** Each schema a response can hold, by a readable path such as `ExoplanetQuery.mass_basis[]`. */
+  function responseSchemas(): { path: string; schema: any }[] {
+    const found: { path: string; schema: any }[] = []
+    const walk = (node: any, path: string) => {
+      if (Array.isArray(node)) return node.forEach((n) => walk(n, path))
+      if (!node || typeof node !== 'object') return
+      found.push({ path, schema: node })
+      if (isOpen(node)) return
+      for (const [key, value] of Object.entries(node)) {
+        if (key === 'parameters' || key === 'requestBody') continue
+        const structural = ['properties', 'anyOf', 'oneOf', 'allOf', 'content', 'schema'].includes(key)
+          || /^\d+$/.test(key)
+        walk(value, structural ? path : key === 'items' ? `${path}[]` : path ? `${path}.${key}` : key)
+      }
+    }
+    walk(doc.components.schemas, '')
+    for (const { path, method, op } of operations()) walk(op.responses, `${method.toUpperCase()} ${path}`)
+    return found
+  }
+
+  it('writes each open enum as its listed values or any other string, and serves no marker', () => {
+    expect(JSON.stringify(doc)).not.toContain('x-arcosmos-open-enum')
+    const method = doc.components.schemas.DerivedValue.properties.method
+    expect(method.anyOf).toEqual([
+      { type: 'string', enum: expect.arrayContaining(['angular_diameter_and_parallax', 'luminosity_and_temperature']) },
+      OTHER_VALUE,
+    ])
+    expect(method.description).toMatch(/how the value was computed/i)
+    // A nullable one keeps null as a third choice.
+    expect(doc.components.schemas.Account.properties.role.anyOf).toEqual([
+      { type: 'string', enum: ['owner', 'member'] }, OTHER_VALUE, { type: 'null' },
+    ])
+    const open = responseSchemas().filter(({ schema }) => isOpen(schema)).map(({ path }) => path)
+    expect(open).toEqual(expect.arrayContaining([
+      'ResolutionByIdentifier.match', 'CanonicalType.type', 'NearbyStar.object.matched_by', 'NameCompletion.match',
+    ]))
+  })
+
+  it('keeps a response enum closed only when its meaning fixes it, or it echoes the request', () => {
+    const echo = (path: string) => /^\w+Query\./.test(path) || /\.query\./.test(path)
+    const closed = responseSchemas()
+      .filter(({ schema }) => Array.isArray(schema.enum) && schema.enum.filter((v: unknown) => v !== null).length > 1)
+      .map(({ path }) => path)
+    expect(closed.filter(echo).length).toBeGreaterThan(0)
+    // Anything else here is a decision (open-enums.ts): make it an openEnum, or add it here.
+    expect(closed.filter((path) => !echo(path))).toEqual(['Measurement.limit'])
+  })
+
+  it('leaves every request parameter and body closed', () => {
+    const resolve = (node: any, seen = new Set<string>()): any => {
+      if (Array.isArray(node)) return node.map((n) => resolve(n, seen))
+      if (!node || typeof node !== 'object') return node
+      if (typeof node.$ref === 'string' && !seen.has(node.$ref)) {
+        seen.add(node.$ref)
+        return resolve(doc.components.schemas[node.$ref.replace('#/components/schemas/', '')], seen)
+      }
+      return Object.fromEntries(Object.entries(node).map(([k, v]) => [k, resolve(v, seen)]))
+    }
+    for (const { path, method, op } of operations()) {
+      const request = JSON.stringify(resolve({ parameters: op.parameters, body: op.requestBody }))
+      expect(request, `${method.toUpperCase()} ${path}`).not.toContain(OTHER_VALUE.description)
+    }
   })
 })

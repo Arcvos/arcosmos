@@ -89,8 +89,8 @@ describeWithDatabase('Hipparcos measurements of an object', () => {
     const value = (quantity: string) => own.find((m: any) => m.quantity === quantity)
     expect(value('parallax')).toMatchObject({ value: row.Plx, unit: 'mas', uncertainty: { kind: 'symmetric', value: row.e_Plx } })
     expect(value('magnitude_hipparcos_hp').value).toBe(row.Hpmag)
-    expect(value('color_b_v').value).toBe(row['B-V'])
-    expect(value('color_v_i').value).toBe(row['V-I'])
+    expect(value('color_johnson_b_v').value).toBe(row['B-V'])
+    expect(value('color_cousins_v_i').value).toBe(row['V-I'])
     expect(own.every((m: any) => m.source.record === '27989')).toBe(true)
   })
 

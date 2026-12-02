@@ -259,8 +259,8 @@ export function portraitOf(
       (m) =>
         m.quantity === quantity && m.source.catalog === "hipparcos" && typeof m.value === "number",
     );
-  const bv = hipparcos("color_b_v");
-  const vi = hipparcos("color_v_i");
+  const bv = hipparcos("color_johnson_b_v");
+  const vi = hipparcos("color_cousins_v_i");
   const measuredColors =
     components.length <= 1 && bv && vi ? { bv: Number(bv.value), vi: Number(vi.value) } : null;
   let colorBasis: Basis | null = null;

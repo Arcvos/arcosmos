@@ -1,6 +1,7 @@
 // The shapes /objects/{identifier}/classifications and /types return, as Zod schemas (see
 // schemas.ts for the shared ones). classifications.ts declares the routes that use them.
 import { z } from '@hono/zod-openapi'
+import { openEnum } from './open-enums.ts'
 import { CatalogSchema, ReferenceSchema, SourceSchema, targetMetadata } from './schemas.ts'
 
 function orNull<T extends z.ZodType>(schema: T) {
@@ -18,7 +19,7 @@ export const CANONICAL_TYPES = [
 
 export type CanonicalType = (typeof CANONICAL_TYPES)[number]
 
-const canonicalType = z.enum(CANONICAL_TYPES)
+const canonicalType = openEnum(CANONICAL_TYPES)
 
 const OTYPE = {
   description: 'SIMBAD\'s code for the type.',
@@ -117,7 +118,7 @@ export const ClassificationOriginSchema = z.object({
     description: 'SIMBAD\'s text for where the type came from, exactly as published. Null when SIMBAD gives none.',
     example: 'from id 2EUVE J1429-62.6 ; bibcode=2016ApJ...817....1J',
   }),
-  kind: z.enum(ORIGIN_KINDS).openapi({
+  kind: openEnum(ORIGIN_KINDS).openapi({
     description: 'Which of SIMBAD\'s forms the text takes, and so which fields are set:\n\n'
       + '- `identifier`: `from id X`, the type comes with one of the object\'s identifiers, `X` (for example, an '
       + 'IRAS designation goes with an infrared source). Some add ` ; bibcode=B`, a paper, given in `reference`.\n'

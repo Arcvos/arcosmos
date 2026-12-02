@@ -14,6 +14,7 @@ import { GAIA_RELATIONS_BIBCODE, gaiaEstimate } from './hipparcos-photometry.ts'
 import { hipparcosColorless } from './measurements.ts'
 import { invalidQuery, pageParams, symmetric } from './nearby.ts'
 import { catalogInfo } from './objects.ts'
+import { openEnum } from './open-enums.ts'
 import { MAGNITUDE, echoQuantity, parseQuantity, quantityEchoSchema, quantityParam, type Quantity } from './quantities.ts'
 import { apiRoute, createRouter, cursorParam } from './router.ts'
 import {
@@ -30,7 +31,7 @@ const EPOCH = 1991.25
 
 const GaiaEstimateSchema = z.object({
   g_mag: DerivedMagnitudeSchema.extend({
-    from: z.enum(['b_v', 'v_i']).openapi({
+    from: openEnum(['b_v', 'v_i']).openapi({
       description: 'The color G - Hp was computed from: `b_v` or `v_i`, whichever gives the smaller uncertainty.',
     }),
   }).openapi({
@@ -66,7 +67,7 @@ const BrightStarSchema = z.object({
   }),
   hip: z.number().int().openapi({ description: 'The Hipparcos number.', example: 27989 }),
   nearby_star: orNull(z.object({
-    catalog: z.enum(['cns5', 'gcns']),
+    catalog: openEnum(['cns5', 'gcns']),
     record: z.string().openapi({ description: 'The CNS5 number, or the Gaia source id.', example: '1474' }),
   })).openapi({
     description: 'The same star\'s row in the nearby-stars table (`GET /stars`), as that table\'s `source` '

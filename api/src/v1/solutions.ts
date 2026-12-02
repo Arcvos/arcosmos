@@ -10,6 +10,7 @@ import { z } from '@hono/zod-openapi'
 import { apiRoute } from './router.ts'
 import type { Sql } from '../db.ts'
 import { columnsOf, measurementsFrom, reference, type RecordTable, type Row } from './measurements.ts'
+import { openEnum } from './open-enums.ts'
 import {
   AmbiguousSchema, IdentifierSchema, InvalidRequestSchema, MeasurementSchema, UnknownIdentifierSchema, ReferenceSchema,
   json, commonErrors, targetMetadata, type Measurement,
@@ -22,7 +23,7 @@ function orNull<T extends z.ZodType>(schema: T) {
 }
 
 const SolutionSchema = z.object({
-  kind: z.enum(['planet', 'star']).openapi({
+  kind: openEnum(['planet', 'star']).openapi({
     description: '`planet`: a planet\'s orbital and physical parameters from one paper. `star`: a host star\'s '
       + 'parameters from one paper.',
   }),

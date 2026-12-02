@@ -60,8 +60,8 @@ describe("portraitOf", () => {
   it("colors a carbon star by its measured colors, or its class's without them (R Lep)", () => {
     const carbon = [type("C*", ["*", "Ev*", "C*"], { main: true })];
     const colors = [
-      measurement("color_b_v", 2.7, "hipparcos"),
-      measurement("color_v_i", 2.7, "hipparcos"),
+      measurement("color_johnson_b_v", 2.7, "hipparcos"),
+      measurement("color_cousins_v_i", 2.7, "hipparcos"),
     ];
     const measured = portraitOf(object("star", [spectralType("C7,6e"), ...colors]), carbon, name);
     if (measured?.kind !== "stars") throw new Error("expected stars");
@@ -92,8 +92,8 @@ describe("portraitOf", () => {
 
   it("keeps a blackbody's color for an ordinary star with measured colors (Betelgeuse)", () => {
     const colors = [
-      measurement("color_b_v", 1.5, "hipparcos"),
-      measurement("color_v_i", 2.32, "hipparcos"),
+      measurement("color_johnson_b_v", 1.5, "hipparcos"),
+      measurement("color_cousins_v_i", 2.32, "hipparcos"),
     ];
     const portrait = portraitOf(object("star", [spectralType("M1-M2Ia-Iab"), ...colors]), [], name);
     if (portrait?.kind !== "stars") throw new Error("expected stars");
@@ -105,8 +105,8 @@ describe("portraitOf", () => {
     const s = portraitOf(object("star", [spectralType("S4,7e")]), [], name);
     expect(s).toMatchObject({ kind: "stars", title: "An S-type star" });
     const colors = [
-      measurement("color_b_v", 3, "hipparcos"),
-      measurement("color_v_i", 3, "hipparcos"),
+      measurement("color_johnson_b_v", 3, "hipparcos"),
+      measurement("color_cousins_v_i", 3, "hipparcos"),
     ];
     const pair = portraitOf(object("multiple_star", [spectralType("C5+B9V"), ...colors]), [], name);
     if (pair?.kind !== "stars") throw new Error("expected stars");

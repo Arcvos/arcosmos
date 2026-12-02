@@ -14,6 +14,7 @@
 import { z } from '@hono/zod-openapi'
 import type { Sql } from '../db.ts'
 import { catalogInfo, resolveOutcomes } from './objects.ts'
+import { openEnum } from './open-enums.ts'
 import { apiRoute, createRouter } from './router.ts'
 import { CatalogSchema, IdentifierSchema, InvalidRequestSchema, ObjectSummarySchema, commonErrors, json } from './schemas.ts'
 
@@ -27,7 +28,7 @@ const MATCHES = ['prefix', 'word', 'similar'] as const
 
 const NameCompletionSchema = z.object({
   name: z.string().openapi({ description: 'The name that matched what was typed.', example: 'Betelgeuse' }),
-  match: z.enum(MATCHES).openapi({
+  match: openEnum(MATCHES).openapi({
     description: 'How: `prefix`, the name starts with the query (spaces and punctuation aside); `word`, one of its '
       + 'words does ("cent" in Proxima Centauri); `similar`, it looks like the query (a typo), offered only when '
       + 'no name starts with it.',

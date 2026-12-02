@@ -1,6 +1,7 @@
 // The shapes /api/v1/catalogs returns, as Zod schemas (see schemas.ts for the shared ones).
 // catalogs.ts declares the routes that use them.
 import { z } from '@hono/zod-openapi'
+import { openEnum } from './open-enums.ts'
 import { CatalogSchema, SourceSchema } from './schemas.ts'
 
 /** The catalogs.hosting_tier values, as the API names them. */
@@ -8,7 +9,7 @@ export const HOSTING = { hosted: 'full', subset: 'subset', on_demand: 'on_demand
 
 export const CatalogSummarySchema = CatalogSchema.extend({
   description: z.string().nullable().openapi({ description: 'What the catalog contains.' }),
-  hosting: z.enum(['full', 'subset', 'on_demand']).openapi({
+  hosting: openEnum(['full', 'subset', 'on_demand']).openapi({
     description: 'How much of the catalog Arcosmos holds. `full`: every row of the release, so a record '
       + 'missing here is missing from the catalog. `subset`: part of it (some columns or rows); `tables` '
       + 'says which columns. `on_demand`: fetched from the publisher when a request needs it.',
@@ -31,7 +32,7 @@ export const ReleaseSchema = z.object({
       + 'holds. A release Arcosmos derives names the releases it was built from.',
     example: '2026-11-11',
   }),
-  status: z.enum(['active', 'superseded', 'loading', 'failed']).openapi({
+  status: openEnum(['active', 'superseded', 'loading', 'failed']).openapi({
     description: '`active`: the release the API reads now (a catalog has at most one). `superseded`: '
       + 'served earlier and replaced by a newer release; values citing it came from that older data. '
       + '`loading`: being loaded, not served yet. `failed`: a load that failed and was never served.',

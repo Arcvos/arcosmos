@@ -177,19 +177,19 @@ const QUANTITIES: Record<string, QuantityInfo> = {
     group: "Apparent size",
     hint: "Of the major axis, east of north.",
   },
-  color_b_v: {
+  color_johnson_b_v: {
     label: "B − V",
     group: "Photometry",
     hint: "The star's magnitude in blue light less that in yellow-green: larger for a redder, cooler star.",
   },
-  color_v_i: {
+  color_cousins_v_i: {
     label: "V − I",
     group: "Photometry",
     hint: "The star's magnitude in yellow-green light less that in the near infrared: larger for a redder star.",
   },
   spectral_type: { label: "Spectral type", group: "Classification" },
   morphological_type: { label: "Morphological type", group: "Classification" },
-  object_type: {
+  classification: {
     label: "SIMBAD main type",
     group: "Classification",
     hint: "SIMBAD's code. The Classifications tab defines it.",

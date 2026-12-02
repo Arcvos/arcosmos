@@ -78,7 +78,7 @@ const SIMBAD: RecordTable = {
   key: 'oid',
   extra: ['ra', 'dec', 'coo_err_maj', 'coo_err_min', 'coo_err_angle', 'coo_qual', 'coo_bibcode'],
   quantities: [
-    { quantity: 'object_type', value: 'otype', unit: null },
+    { quantity: 'classification', value: 'otype', unit: null },
     { quantity: 'parallax', value: 'plx_value', unit: 'mas', uncertainty: symmetric('plx_err'),
       quality: 'plx_qual', reference: { column: 'plx_bibcode', format: 'bibcode' } },
     ...(['ra', 'dec'] as const).map((axis): QuantitySpec => ({
@@ -272,9 +272,10 @@ const LITERATURE: RecordTable = {
 
 // Hipparcos, the new reduction (van Leeuwen 2007): one row per star, keyed by HIP number.
 // The astrometry is the re-reduction's, at epoch J1991.25; Hp, B-V and V-I are the 1997
-// catalogue's, repeated. The file has no null marker: a star with no color has zeros in
-// B-V, its error and V-I together (1,143 rows), which hipparcosColorless tells apart from
-// a measured color of zero. V-I has no error column.
+// catalogue's, repeated: B-V in Johnson's system, V-I in Cousins'. The file has no null
+// marker: a star with no color has zeros in B-V, its error and V-I together (1,143 rows),
+// which hipparcosColorless tells apart from a measured color of zero. V-I has no error
+// column.
 export function hipparcosColorless(row: Row): boolean {
   return num(row['B-V']) === 0 && num(row['e_B-V']) === 0 && num(row['V-I']) === 0
 }
@@ -289,9 +290,9 @@ const HIPPARCOS: RecordTable = {
     { quantity: 'proper_motion_ra', value: 'pmRA', unit: 'mas/yr', uncertainty: symmetric('e_pmRA') },
     { quantity: 'proper_motion_dec', value: 'pmDE', unit: 'mas/yr', uncertainty: symmetric('e_pmDE') },
     { quantity: 'magnitude_hipparcos_hp', value: 'Hpmag', unit: 'mag', uncertainty: symmetric('e_Hpmag') },
-    { quantity: 'color_b_v', value: 'B-V', unit: 'mag', uncertainty: symmetric('e_B-V'),
+    { quantity: 'color_johnson_b_v', value: 'B-V', unit: 'mag', uncertainty: symmetric('e_B-V'),
       placeholder: HIPPARCOS_COLORS },
-    { quantity: 'color_v_i', value: 'V-I', unit: 'mag', placeholder: HIPPARCOS_COLORS },
+    { quantity: 'color_cousins_v_i', value: 'V-I', unit: 'mag', placeholder: HIPPARCOS_COLORS },
   ],
 }
 

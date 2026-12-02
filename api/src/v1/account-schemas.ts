@@ -1,6 +1,7 @@
 // The shape of GET /api/v1/account: the account, its plan and quota, its keys, and what they
 // were used for.
 import { z } from '@hono/zod-openapi'
+import { openEnum } from './open-enums.ts'
 
 const RequestCount = z.number().int()
 
@@ -65,7 +66,7 @@ export const AccountResponseSchema = z.object({
     id: z.uuid(),
     name: z.string().openapi({ example: 'Ada Lovelace' }),
     created_at: z.iso.datetime(),
-    role: z.enum(['owner', 'member']).nullable().openapi({
+    role: openEnum(['owner', 'member']).nullable().openapi({
       description: 'The signed-in person\'s role in the account; null when the request is made with one of its keys.',
     }),
     plan: PlanSchema,

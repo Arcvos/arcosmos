@@ -24,6 +24,7 @@ import { listMembersRoute, listParentsRoute, loadHierarchy } from './hierarchy.t
 import { API_KEYS_PAGE, PRICING_PAGE, authenticate } from './keys.ts'
 import { distanceBetween, distanceRoute, listNearbyRoute, nearPointRoute, searchNearby, searchNearPoint } from './nearby.ts'
 import { catalogInfo, getObjectRoute, loadObject, objectSummary, resolveObject } from './objects.ts'
+import { openEnums } from './open-enums.ts'
 import { listPlanetsRoute, loadPlanets } from './planets.ts'
 import { periodOf } from './period.ts'
 import {
@@ -309,14 +310,39 @@ v1.openAPIRegistry.registerComponent('securitySchemes', 'apiKey', {
   description: `An Arcosmos API key (\`arc_…\`), created at [arcosmos.space](${API_KEYS_PAGE}). Every route needs one.`,
 })
 
-v1.doc31('/openapi.json', {
+// The compatibility policy. It binds every change to /api/v1: AGENTS.md (API conventions)
+// says what it means for the code.
+const VERSIONING = [
+  '**Versioning.** This is version 1 of the API, and it is stable: within v1, nothing changes in a way '
+    + 'that breaks a client written against this reference. A breaking change waits for version 2, at '
+    + '`/api/v2`, and v1 keeps answering for at least 12 months after v2 is released.',
+  '**What may change within v1.** Additions, which a client should ignore until it uses them:\n\n'
+    + '- new routes, and new optional query parameters;\n'
+    + '- new fields in responses, anywhere, including `metadata` and an error\'s `details`;\n'
+    + '- new values of an open enum, written here as one of the listed values or any other string. Handle a '
+    + 'value you don\'t know. Every other enum keeps its values, or, where it echoes your request, gives back '
+    + 'only what you sent;\n'
+    + '- new error codes, on any route: read `error.code` when you know it, else go by the HTTP status;\n'
+    + '- new quantities among an object\'s measurements, as catalogs are added;\n'
+    + '- how cursors are written. Page with the cursor you were just given; don\'t store or build one.',
+  '**What doesn\'t change within v1.** No route, parameter or field is removed or renamed. A field keeps its '
+    + 'type, its unit and its meaning, and an optional parameter never becomes required.',
+  '**What changes with the data.** Values follow the catalogs. A new release or a SIMBAD update can rename '
+    + 'an object, add or revise its measurements, or merge two objects into one, and none of that is a breaking '
+    + 'change. An object\'s `id` keeps working, though: an object merged into another resolves to it, with '
+    + '`resolution.merged_from` naming the id asked for. So store objects by `id`, not by name. Every value '
+    + 'names the catalog release it came from.',
+]
+
+const DOCUMENT: Parameters<typeof v1.getOpenAPI31Document>[0] = {
   openapi: '3.1.0',
   info: {
     title: 'Arcosmos API',
     version: 'v1',
     description: [
       'One API for public astronomical data. Resolve any name or designation to one object and get '
-        + 'what the hosted catalogs hold for it: SIMBAD, the NASA Exoplanet Archive, CNS5 and GCNS so far.',
+        + 'what the hosted catalogs hold for it: SIMBAD, Gaia DR3, the NASA Exoplanet Archive and others. '
+        + '`GET /catalogs` lists them.',
       '**Responses.** A success is `{ data, metadata }`. An error is `{ error: { code, message, details? } }`, '
         + 'with the HTTP status saying which kind. A query parameter a route doesn\'t take is a 400, so a typo '
         + 'is never silently ignored.',
@@ -340,7 +366,7 @@ v1.doc31('/openapi.json', {
         + `every ${RATE_WINDOW_SECONDS} seconds on Free, ${RATE_TIERS.starter.limit} on Starter and `
         + `${RATE_TIERS.pro.limit} on Pro. Past that, requests are a 429 \`rate_limited\` with a \`Retry-After\` header, `
         + 'until the window has passed.',
-      '**Status.** In development. Endpoints and shapes may still change.',
+      ...VERSIONING,
     ].join('\n\n'),
   },
   servers: [{ url: V1_BASE }],
@@ -360,7 +386,11 @@ v1.doc31('/openapi.json', {
     },
     { name: 'Account', description: 'An account and what its keys have been used for.' },
   ],
-})
+}
+
+// Generated per request, as doc31 does, then with each open enum written as its listed
+// values or any other string (open-enums.ts).
+v1.get('/openapi.json', (c) => c.json(openEnums(v1.getOpenAPI31Document(DOCUMENT))))
 
 v1.get('/docs', Scalar({
   url: `${V1_BASE}/openapi.json`,

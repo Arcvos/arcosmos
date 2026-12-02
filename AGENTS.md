@@ -850,6 +850,32 @@ The API opens two PostgreSQL clients per request, each only when first used (`db
 - **A check on who may call a route** goes in `apiRoute(config, ...middleware)`. That
   middleware runs before validation, as `POST /api-keys` does with its first-party check.
 
+**v1 is stable.** Its compatibility policy is the Versioning part of the OpenAPI description
+(`VERSIONING` in `api/src/v1/index.ts`), and binds every change under `/api/v1`:
+
+- **Only additions:** routes, optional parameters, response fields, error codes, and values of
+  open enums.
+- **Never, within v1:**
+  - remove or rename a route, parameter or field;
+  - change a field's type, unit or meaning;
+  - make a parameter required;
+  - add a value to a closed enum.
+
+  Those wait for `/api/v2`, and v1 then keeps answering for at least 12 months.
+- **Open enums** (`openEnum()` in `open-enums.ts`) are response values whose set grows with the
+  catalogs or the API's methods: a derived value's `method`, a canonical type, how a name matched.
+  - The OpenAPI document writes each as its listed values or any other string, so a generated
+    client accepts a value added later. Its TypeScript type stays the listed values.
+  - A plain `z.enum` is right for a set its meaning fixes (`limit`, upper or lower), for an echo
+    of a request parameter, and for every request parameter.
+  - A literal (a unit, a `kind` discriminator, an error `code`, `api_version`) is closed. A set
+    that starts with one value but may grow, as `chosen_by` does, is an `openEnum` from the start.
+  - The contract test (`open enums` in `test/contract/openapi.test.ts`) lists the closed enums in
+    responses, so a new one fails until it is decided.
+- **Object ids are permanent.** Nothing deletes an `astronomical_objects` row, and a merged object's
+  id resolves to the object it merged into (`merged_from`). The policy tells clients to store ids,
+  not names.
+
 **Every public route is declared with Zod OpenAPI.** Each route is a `createRoute` (with
 `@hono/zod-openapi`). It is chained either onto `routes` in `api/src/v1/index.ts`, or onto a
 resource module's router (`createRouter()` in `router.ts`) that `index.ts` mounts with `.route()`.
