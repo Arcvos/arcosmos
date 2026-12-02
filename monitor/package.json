@@ -1,0 +1,16 @@
+{
+  "name": "monitor",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "cf-typegen": "wrangler types",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vitest": "4.1.12",
+    "wrangler": "^4.159.0"
+  }
+}

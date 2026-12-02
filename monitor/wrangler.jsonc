@@ -1,0 +1,29 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	// Checks production from outside every five minutes and emails when a check starts failing
+	// and when it recovers (src/index.ts). It has no address: only its cron trigger runs it.
+	"name": "monitor",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-11-11",
+	"workers_dev": false,
+	"preview_urls": false,
+	"triggers": { "crons": ["*/5 * * * *"] },
+	// Secrets, set with `wrangler secret put`: ARCOSMOS_API_KEY, the first-party key of the
+	// client `monitor`, and ALERT_TO, the verified address alerts go to. Until both are set,
+	// a run only logs that the monitor isn't set up.
+	"vars": {
+		"API_URL": "https://api.arcosmos.space",
+		"SITE_URL": "https://arcosmos.space",
+		// An address on a domain onboarded to Email Sending (Email Service).
+		"ALERT_FROM": "monitor@arcosmos.space"
+	},
+	// Each check's alert state (src/alerts.ts). Wrangler creates the namespace on the first deploy.
+	"kv_namespaces": [{ "binding": "STATE" }],
+	// Sends alerts. Free to a verified destination address.
+	"send_email": [{ "name": "EMAIL" }],
+	// Reads the API's requests dataset (arcosmos_requests) for its 5xx answers, with no token.
+	"analytics": { "binding": "ANALYTICS_SQL" },
+	// Every check's result, every run: a history of uptime and latency.
+	"analytics_engine_datasets": [{ "binding": "PROBES", "dataset": "arcosmos_probes" }],
+	"observability": { "enabled": true }
+}

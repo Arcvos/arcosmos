@@ -352,6 +352,10 @@ const DOCUMENT: Parameters<typeof v1.getOpenAPI31Document>[0] = {
         + 'the distance between two stars, are documented as derived and carry propagated uncertainties. '
         + '`metadata.catalogs` lists each catalog a response draws on, with its license and citation. SIMBAD '
         + 'data is under the ODbL 1.0 and needs attribution.',
+      '**Data freshness.** SIMBAD and the NASA Exoplanet Archive are refreshed once a month. The other '
+        + 'catalogs are fixed releases, replaced when their publishers issue new ones. `GET /catalogs/{id}` '
+        + 'gives each release and when the API started serving it. A name SIMBAD added since the latest '
+        + 'refresh isn\'t found until the next one.',
       '**API keys.** Every route needs a key, sent as `Authorization: Bearer <key>`, and each request is '
         + `recorded against it. Create a key at [arcosmos.space/api-keys](${API_KEYS_PAGE}). A request without a key `
         + 'is a 401 `api_key_required`; one with a malformed, unknown or revoked key is a 401 `invalid_api_key`.',

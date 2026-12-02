@@ -1,0 +1,132 @@
+// The checks the monitor runs. Each asks one part of production whether it works, the way a
+// client would, and says what it found. They take fetch and the analytics binding as
+// arguments, so the tests can answer in production's place.
+
+export type Fetch = (input: string, init?: RequestInit) => Promise<Response>
+
+export interface CheckResult {
+  /** The check's name, in alerts and in the probes dataset: `api`, `site`, `errors`, `fresh:simbad`. */
+  check: string
+  ok: boolean
+  /** What was found, in a few words: `HTTP 503 unavailable`, `12 of 140 requests answered 5xx`. */
+  detail: string
+  /** How long the request took, for the checks that make one. */
+  ms?: number
+}
+
+/** How long a request may take before the check counts as failed. */
+export const TIMEOUT_MS = 20_000
+
+/** The app label the monitor's API requests carry (X-Arcosmos-App), so they can be told apart. */
+export const APP_LABEL = 'monitor'
+
+/**
+ * The API end to end: a key accepted, the rate limit and quota checked, and PostgreSQL read.
+ * The cone is at a random place every time, so the response cache can't answer it.
+ */
+export function checkApi(apiUrl: string, apiKey: string, fetcher: Fetch, random = Math.random): Promise<CheckResult> {
+  const ra = (random() * 360).toFixed(4)
+  const dec = (random() * 160 - 80).toFixed(4)
+  const url = `${apiUrl}/api/v1/sky/cone?ra=${ra}&dec=${dec}&radius=${encodeURIComponent('1 arcmin')}&limit=5`
+  return probe('api', fetcher, url, apiHeaders(apiKey), async (response) => {
+    const body = await response.json() as { data?: unknown; metadata?: { api_version?: unknown } }
+    return Array.isArray(body.data) && body.metadata?.api_version === 'v1' ? null : 'unexpected body'
+  })
+}
+
+/** The website rendering an object: the frontend, and its calls to the API over the service binding. */
+export function checkSite(siteUrl: string, fetcher: Fetch): Promise<CheckResult> {
+  return probe('site', fetcher, `${siteUrl}/apps/lookup?q=Sirius`, {}, async (response) => {
+    const page = await response.text()
+    return page.includes('<title>Sirius |') ? null : 'the lookup page shows no object'
+  })
+}
+
+/** The catalogs refreshed on a schedule: monthly, by hand (AGENTS.md, Monitoring). */
+export const FRESH_CATALOGS = ['simbad', 'nasa-exoplanet-archive'] as const
+
+/** A month between refreshes, and a week to spare. */
+export const MAX_AGE_DAYS = 38
+
+/** Whether a catalog refreshed monthly has a release younger than MAX_AGE_DAYS. */
+export function checkFreshness(apiUrl: string, apiKey: string, catalog: string, fetcher: Fetch,
+                               now: Date): Promise<CheckResult> {
+  return probe(`fresh:${catalog}`, fetcher, `${apiUrl}/api/v1/catalogs/${catalog}`, apiHeaders(apiKey),
+    async (response) => {
+      const body = await response.json() as { data?: { releases?: { id: string; status: string; activated_at: string | null }[] } }
+      const active = body.data?.releases?.find((r) => r.status === 'active')
+      if (!active?.activated_at) return 'no active release'
+      const days = Math.floor((now.getTime() - Date.parse(active.activated_at)) / 86_400_000)
+      return days > MAX_AGE_DAYS ? `release ${active.id} is ${days} days old` : null
+    })
+}
+
+/** The Analytics SQL binding, as far as the monitor uses it. */
+export type AnalyticsSql = Pick<AnalyticsSQLBinding, 'query'>
+
+/** The window the API's 5xx answers are counted over. */
+export const ERROR_WINDOW_MINUTES = 15
+/** At least this many 5xx answers, and at least this share of all answers, is failing. */
+export const MIN_ERRORS = 10
+export const MAX_ERROR_SHARE = 0.05
+
+/**
+ * The API's own answers: how many of the data requests it recorded in the last
+ * ERROR_WINDOW_MINUTES were 5xx (the requests dataset, `arcosmos_requests`, status in
+ * double1). A burst of them fails the check even when the probes above get through.
+ */
+export async function checkErrors(sql: AnalyticsSql, now: Date): Promise<CheckResult> {
+  const start = new Date(now.getTime() - ERROR_WINDOW_MINUTES * 60_000).toISOString()
+  try {
+    const { data } = await sql.query<{ status: unknown; requests: unknown }>({
+      // The SQL API weights COUNT by each row's sample interval itself.
+      query: 'SELECT double1 AS status, COUNT(*) AS requests FROM events.analyticsEngine.arcosmos_requests '
+        + 'WHERE timestamp >= $start GROUP BY double1',
+      params: { start },
+    })
+    let total = 0
+    let errors = 0
+    for (const row of data) {
+      const requests = Number(row.requests)
+      total += requests
+      if (Number(row.status) >= 500) errors += requests
+    }
+    const failing = errors >= MIN_ERRORS && errors >= total * MAX_ERROR_SHARE
+    return { check: 'errors', ok: !failing, detail: `${errors} of ${total} requests answered 5xx in ${ERROR_WINDOW_MINUTES} minutes` }
+  } catch (err) {
+    return { check: 'errors', ok: false, detail: `the requests dataset could not be read: ${errorText(err)}` }
+  }
+}
+
+function apiHeaders(apiKey: string): RequestInit {
+  return { headers: { Authorization: `Bearer ${apiKey}`, 'X-Arcosmos-App': APP_LABEL } }
+}
+
+/** One request: failed on an error, a timeout, a status other than 200, or what `inspect` objects to. */
+async function probe(check: string, fetcher: Fetch, url: string, init: RequestInit,
+                     inspect: (response: Response) => Promise<string | null>): Promise<CheckResult> {
+  const started = Date.now()
+  try {
+    const response = await fetcher(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) })
+    const ms = Date.now() - started
+    if (response.status !== 200) return { check, ok: false, detail: await statusText(response), ms }
+    const problem = await inspect(response)
+    return { check, ok: problem === null, detail: problem ?? 'HTTP 200', ms }
+  } catch (err) {
+    return { check, ok: false, detail: errorText(err), ms: Date.now() - started }
+  }
+}
+
+/** `HTTP 503`, with the API's error code when the body has one: `HTTP 503 unavailable`. */
+async function statusText(response: Response): Promise<string> {
+  try {
+    const body = await response.json() as { error?: { code?: unknown } }
+    if (typeof body.error?.code === 'string') return `HTTP ${response.status} ${body.error.code}`
+  } catch { /* not JSON */ }
+  return `HTTP ${response.status}`
+}
+
+function errorText(err: unknown): string {
+  if (err instanceof Error && err.name === 'TimeoutError') return `no answer within ${TIMEOUT_MS / 1000} s`
+  return err instanceof Error ? err.message : String(err)
+}

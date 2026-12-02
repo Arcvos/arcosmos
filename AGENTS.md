@@ -224,12 +224,13 @@ whether they offer a bulk dump or the replication feed their mirrors use. Also a
 
 ## Repo layout
 
-pnpm workspace (`pnpm@12`) with two Workers packages, plus a Python ingestion project.
+pnpm workspace (`pnpm@12`) with three Workers packages, plus a Python ingestion project.
 
 | Path        | Stack                                                                 |
 | ----------- | --------------------------------------------------------------------- |
 | `api/`      | Hono on Cloudflare Workers, managed with Wrangler. `src/v1/` is the public API; `src/auth.ts` is sign-in; `src/gaia/` reads Gaia tiles from R2 |
 | `frontend/` | TanStack Start, React 19, Tailwind 4, built with Vite+ (`vp`, not `vite`) |
+| `monitor/`  | A Worker on a cron trigger that checks production and emails alerts. See Operations |
 | `ingest/`   | Python (uv): catalog loads, SIMBAD harvest, identity sync, Gaia tile builds. See `ingest/README.md` |
 | `db/`       | PostgreSQL migrations, applied by `pnpm ingest migrate`               |
 | `brand/`    | Logo master (`arcosmos-logo.png`). Favicons in `frontend/public/` are rendered from it by `uv run frontend/scripts/render-favicons.py` |
@@ -1689,14 +1690,72 @@ pnpm dev            # run both apps in parallel
 pnpm dev:api        # api only
 pnpm dev:frontend   # frontend only, on port 3000
 pnpm build
-pnpm deploy
-pnpm test           # the API's test suite (pnpm --filter api test:watch to rerun on change)
+pnpm deploy         # the API, the frontend and the monitor
+pnpm test           # the API's suite and the monitor's (pnpm --filter api test:watch to rerun on change)
 pnpm ingest <command>   # catalog ingestion; `pnpm ingest --help` lists commands
 pnpm ingest:prod <command>   # the same against production, from ingest/.env.production
 ```
 
 In `api/`, run `pnpm cf-typegen` after changing `wrangler.jsonc` to regenerate `CloudflareBindings`,
-and `pnpm typecheck` to check the source and the tests.
+and `pnpm typecheck` to check the source and the tests. The same goes for `monitor/`, whose
+types are `Env`.
+
+## Operations
+
+**The monthly refresh.** The API promises that SIMBAD and the NASA Exoplanet Archive are
+refreshed once a month (Data freshness, in the OpenAPI description). The other catalogs are
+fixed releases. From the repo root, against production:
+
+```sh
+pnpm ingest:prod simbad     # only what changed since the active release
+pnpm ingest:prod nea        # a new snapshot of the archive
+pnpm ingest:prod identity   # objects, identifiers and names from both
+```
+
+The response cache retires its entries by itself after an ingest. The monitor emails when either
+catalog's active release passes 38 days (`MAX_AGE_DAYS` in `monitor/src/checks.ts`), a week after
+the refresh was due.
+
+**The monitor** (`monitor/`) runs every five minutes on a cron trigger and checks production from
+outside, as a client would:
+
+| Check | What it asks |
+| --- | --- |
+| `api` | A cone search at a random place, with its key, so the response cache can't answer and PostgreSQL is read |
+| `site` | The lookup page for Sirius, which calls the API over the service binding |
+| `errors` | How many data requests the API answered 5xx in 15 minutes, from the requests dataset (`arcosmos_requests`) through the Analytics SQL binding. At least 10, and 5% of all, fails |
+| `fresh:simbad`, `fresh:nasa-exoplanet-archive` | Hourly: whether the active release is under 38 days old |
+
+- **Alerts:** a check that fails two runs in a row is emailed once, and once more when it passes
+  again (`monitor/src/alerts.ts`). The state lives in KV.
+- **History:** every result is also a data point in `arcosmos_probes`: index1 and blob1 the check,
+  blob2 its detail, double1 1 when it passed, double2 the request's milliseconds.
+- **Email:** sent with Email Service's `send_email` binding. That is free to a verified
+  destination address. The sender, `monitor@arcosmos.space`, needs arcosmos.space onboarded to
+  Email Sending. The domain had no MX records before that.
+- **The 5xx query uses the Analytics SQL dialect,** not the Analytics Engine SQL API's: the table
+  is `events.analyticsEngine.arcosmos_requests`, and COUNT is weighted by the sample interval
+  itself. The binding always reads the real account, even under `wrangler dev`.
+- **Without its secrets** (`ARCOSMOS_API_KEY`, `ALERT_TO`), a run only logs that it isn't set
+  up. So deploying it before setup is harmless.
+
+**Setting the monitor up, once:**
+
+1. In the dashboard, add the address alerts go to under Email Routing's destination addresses,
+   and verify it. Onboard arcosmos.space under Email Sending, which adds its bounce MX, SPF, DKIM
+   and DMARC records.
+2. `pnpm --filter monitor deploy`. Wrangler creates the KV namespace on this first deploy.
+3. `pnpm ingest:prod client-key monitor` prints the monitor's key once. It is a first-party
+   key, so its requests count toward no quota and write nothing to the database.
+4. In `monitor/`, `npx wrangler secret put ARCOSMOS_API_KEY` (that key) and
+   `npx wrangler secret put ALERT_TO` (the verified address).
+5. `npx wrangler tail monitor` shows the next run. To test an alert, put a wrong
+   `ARCOSMOS_API_KEY`. The email comes within ten minutes, and the recovery email after the key is
+   put back.
+
+To try it locally, run `npx wrangler dev --test-scheduled` in `monitor/` with `--var` for the two
+secrets, then request `/__scheduled`. Email lands in `.wrangler/tmp/email/`, and the 5xx query
+reads production.
 
 ## Testing the API
 
@@ -1748,7 +1807,8 @@ production runtime. The plugin's bundled workerd must support the compatibility 
 **CI** (`.github/workflows/ci.yml`) runs on every push to master and every pull request:
 
 - the API's typecheck, and its unit and contract tests, without a database;
-- the frontend's typecheck (after `build:types`), lint (`vp lint`) and tests (`vp test`).
+- the frontend's typecheck (after `build:types`), lint (`vp lint`) and tests (`vp test`);
+- the monitor's typecheck and tests.
 
 Formatting (`vp check`) isn't checked yet: 12 frontend files fail it, and they need a commit of
 their own (`vp check --fix`).

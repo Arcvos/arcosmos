@@ -1,0 +1,115 @@
+import { describe, expect, it, vi } from 'vitest'
+import {
+  APP_LABEL, ERROR_WINDOW_MINUTES, MAX_AGE_DAYS, checkApi, checkErrors, checkFreshness, checkSite,
+  type AnalyticsSql, type Fetch,
+} from '../src/checks.ts'
+
+const API = 'https://api.example'
+const SITE = 'https://site.example'
+const NOW = new Date('2026-12-01T12:00:00Z')
+
+/** A fetch that answers every request with this response, and remembers the requests. */
+function answering(response: () => Response) {
+  const calls: { url: string; init?: RequestInit }[] = []
+  const fetcher: Fetch = async (url, init) => {
+    calls.push({ url, init })
+    return response()
+  }
+  return { fetcher, calls }
+}
+
+const json = (body: unknown, status = 200) => () => Response.json(body, { status })
+
+describe('checkApi', () => {
+  it('searches a cone at a random place with the key and the app label', async () => {
+    const { fetcher, calls } = answering(json({ data: [], metadata: { api_version: 'v1' } }))
+    const result = await checkApi(API, 'arc_key', fetcher, () => 0.5)
+    expect(result).toMatchObject({ check: 'api', ok: true, detail: 'HTTP 200' })
+    expect(calls[0].url).toBe(`${API}/api/v1/sky/cone?ra=180.0000&dec=0.0000&radius=1%20arcmin&limit=5`)
+    expect(calls[0].init?.headers).toEqual({ Authorization: 'Bearer arc_key', 'X-Arcosmos-App': APP_LABEL })
+  })
+
+  it('names the API\'s error code when it fails', async () => {
+    const { fetcher } = answering(json({ error: { code: 'unavailable', message: 'down' } }, 503))
+    expect(await checkApi(API, 'k', fetcher)).toMatchObject({ ok: false, detail: 'HTTP 503 unavailable' })
+  })
+
+  it('fails on a 200 that isn\'t the API\'s envelope', async () => {
+    const { fetcher } = answering(json({ hello: 'world' }))
+    expect(await checkApi(API, 'k', fetcher)).toMatchObject({ ok: false, detail: 'unexpected body' })
+  })
+
+  it('fails on a timeout, saying so', async () => {
+    const fetcher: Fetch = async () => { throw new DOMException('timed out', 'TimeoutError') }
+    expect(await checkApi(API, 'k', fetcher)).toMatchObject({ ok: false, detail: 'no answer within 20 s' })
+  })
+})
+
+describe('checkSite', () => {
+  it('passes when the lookup page names Sirius', async () => {
+    const { fetcher, calls } = answering(() => new Response('<html><title>Sirius | Object lookup | Arcosmos</title>'))
+    expect(await checkSite(SITE, fetcher)).toMatchObject({ check: 'site', ok: true })
+    expect(calls[0].url).toBe(`${SITE}/apps/lookup?q=Sirius`)
+  })
+
+  it('fails when the page renders without the object', async () => {
+    const { fetcher } = answering(() => new Response('<html><title>Object lookup | Arcosmos</title>'))
+    expect(await checkSite(SITE, fetcher)).toMatchObject({ ok: false, detail: 'the lookup page shows no object' })
+  })
+})
+
+describe('checkFreshness', () => {
+  const catalog = (activatedDaysAgo: number) => json({
+    data: {
+      releases: [
+        { id: 'new', status: 'active', activated_at: new Date(NOW.getTime() - activatedDaysAgo * 86_400_000).toISOString() },
+        { id: 'old', status: 'superseded', activated_at: '2020-01-01T00:00:00Z' },
+      ],
+    },
+  })
+
+  it('passes while the active release is younger than the limit', async () => {
+    const { fetcher, calls } = answering(catalog(MAX_AGE_DAYS))
+    expect(await checkFreshness(API, 'k', 'simbad', fetcher, NOW)).toMatchObject({ check: 'fresh:simbad', ok: true })
+    expect(calls[0].url).toBe(`${API}/api/v1/catalogs/simbad`)
+  })
+
+  it('fails once it is older, naming the release and its age', async () => {
+    const { fetcher } = answering(catalog(MAX_AGE_DAYS + 1))
+    expect(await checkFreshness(API, 'k', 'simbad', fetcher, NOW))
+      .toMatchObject({ ok: false, detail: `release new is ${MAX_AGE_DAYS + 1} days old` })
+  })
+})
+
+describe('checkErrors', () => {
+  const analytics = (rows: { status: number; requests: number | string }[]) => {
+    const query = vi.fn(async () => ({ data: rows, rows: rows.length, statistics: {} }))
+    return { sql: { query } as unknown as AnalyticsSql, query }
+  }
+
+  it('counts 5xx answers over the window, from the requests dataset', async () => {
+    const { sql, query } = analytics([{ status: 200, requests: 90 }, { status: 404, requests: '5' }, { status: 503, requests: 5 }])
+    expect(await checkErrors(sql, NOW)).toEqual({
+      check: 'errors', ok: true, detail: `5 of 100 requests answered 5xx in ${ERROR_WINDOW_MINUTES} minutes`,
+    })
+    const [request] = query.mock.calls[0] as unknown as [{ query: string; params: { start: string } }]
+    expect(request.query).toContain('events.analyticsEngine.arcosmos_requests')
+    expect(request.params.start).toBe('2026-12-01T11:45:00.000Z')
+  })
+
+  it('fails on enough of them, and a large enough share', async () => {
+    const { sql } = analytics([{ status: 200, requests: 100 }, { status: 500, requests: 12 }])
+    expect(await checkErrors(sql, NOW)).toMatchObject({ ok: false })
+  })
+
+  it('passes on a few among many: 10 of 1,000 is under 5%', async () => {
+    const { sql } = analytics([{ status: 200, requests: 990 }, { status: 500, requests: 10 }])
+    expect(await checkErrors(sql, NOW)).toMatchObject({ ok: true })
+  })
+
+  it('fails when the dataset can\'t be read, so a broken query doesn\'t pass silently', async () => {
+    const sql = { query: async () => { throw new Error('no such dataset') } } as unknown as AnalyticsSql
+    expect(await checkErrors(sql, NOW))
+      .toMatchObject({ ok: false, detail: 'the requests dataset could not be read: no such dataset' })
+  })
+})

@@ -1,5 +1,5 @@
 # Checks every push to master and every pull request: the API's types and its unit and
-# contract tests, and the frontend's types, lint and tests. The API's integration tests
+# contract tests, the frontend's types, lint and tests, and the monitor's. The API's integration tests
 # need the loaded database (about 25 GB), so they skip here; AGENTS.md (Testing the API).
 name: CI
 
@@ -48,3 +48,8 @@ jobs:
         run: pnpm --filter frontend exec vp lint
       - name: Frontend tests
         run: pnpm --filter frontend exec vp test run
+
+      - name: Monitor types and tests
+        run: |
+          pnpm --filter monitor typecheck
+          pnpm --filter monitor test
