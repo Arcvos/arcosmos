@@ -1,5 +1,6 @@
 # Checks every push to master and every pull request: the API's types and its unit and
-# contract tests, the frontend's types, lint and tests, and the monitor's. The API's integration tests
+# contract tests, the frontend's types, lint and tests, the monitor's, and the npm packages'
+# (packages/*). The API's integration tests
 # need the loaded database (about 25 GB), so they skip here; AGENTS.md (Testing the API).
 name: CI
 
@@ -53,3 +54,12 @@ jobs:
         run: |
           pnpm --filter monitor typecheck
           pnpm --filter monitor test
+
+      # The npm packages (packages/*): the rules between them (scripts/check-packages.mjs),
+      # their types and tests, and the build npm would publish.
+      - name: Packages
+        run: |
+          pnpm check:packages
+          pnpm --filter "./packages/**" typecheck
+          pnpm --filter "./packages/**" test
+          pnpm --filter "./packages/**" build

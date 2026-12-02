@@ -19,6 +19,7 @@
     "typecheck": "tsc --noEmit -p . && tsc --noEmit -p test"
   },
   "dependencies": {
+    "@arcosmos/astronomy": "workspace:*",
     "@hono/zod-openapi": "^1.6.3",
     "@hscmap/healpix": "^1.4.12",
     "@scalar/hono-api-reference": "^0.12.17",

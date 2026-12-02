@@ -2,6 +2,8 @@ packages:
   - api
   - frontend
   - monitor
+  # The npm packages (@arcosmos/*). Their plan is linked from AGENTS.md (Repo layout).
+  - packages/*
 
 # Versions every package shares. Hono must be one version across the API and its RPC
 # clients, or the client types break ("Type instantiation is excessively deep").

@@ -1,0 +1,3996 @@
+{
+ "meta": {
+  "astropy": "8.0.3",
+  "uncertainties": "3.2.3",
+  "python": "3.13.18",
+  "generated": "2026-12-02",
+  "command": "uv run --project packages/astronomy/oracle python packages/astronomy/oracle/generate.py",
+  "si_factor": "astropy.units.Unit(x).si.scale",
+  "constants": {
+   "physical": "codata2022",
+   "astronomical": "iau2015"
+  },
+  "translation": "Units are in our syntax. For Astropy: ly is lyr, log10(X) is u.dex(X), mag and dex are u.MagUnit() and u.DexUnit(), \"\" is dimensionless; ^, / and parentheses are read by Astropy's generic format as written.",
+  "propagation": "uncertainties package, first order, independent inputs. plus and minus convert b to a's unit first; the result is then converted from the natural unit (a, a b, a/b, a^n) to result_unit."
+ },
+ "units": [
+  {
+   "unit": "m",
+   "astropy": "m",
+   "si_factor": 1.0,
+   "physical_type": "length"
+  },
+  {
+   "unit": "km",
+   "astropy": "km",
+   "si_factor": 1000.0,
+   "physical_type": "length"
+  },
+  {
+   "unit": "cm",
+   "astropy": "cm",
+   "si_factor": 0.01,
+   "physical_type": "length"
+  },
+  {
+   "unit": "mm",
+   "astropy": "mm",
+   "si_factor": 0.001,
+   "physical_type": "length"
+  },
+  {
+   "unit": "um",
+   "astropy": "um",
+   "si_factor": 1e-06,
+   "physical_type": "length"
+  },
+  {
+   "unit": "nm",
+   "astropy": "nm",
+   "si_factor": 1e-09,
+   "physical_type": "length"
+  },
+  {
+   "unit": "au",
+   "astropy": "AU",
+   "si_factor": 149597870700.0,
+   "physical_type": "length"
+  },
+  {
+   "unit": "AU",
+   "astropy": "AU",
+   "si_factor": 149597870700.0,
+   "physical_type": "length"
+  },
+  {
+   "unit": "pc",
+   "astropy": "pc",
+   "si_factor": 3.085677581491367e+16,
+   "physical_type": "length"
+  },
+  {
+   "unit": "kpc",
+   "astropy": "kpc",
+   "si_factor": 3.085677581491367e+19,
+   "physical_type": "length"
+  },
+  {
+   "unit": "Mpc",
+   "astropy": "Mpc",
+   "si_factor": 3.085677581491367e+22,
+   "physical_type": "length"
+  },
+  {
+   "unit": "ly",
+   "astropy": "lyr",
+   "si_factor": 9460730472580800.0,
+   "physical_type": "length"
+  },
+  {
+   "unit": "lyr",
+   "astropy": "lyr",
+   "si_factor": 9460730472580800.0,
+   "physical_type": "length"
+  },
+  {
+   "unit": "R_sun",
+   "astropy": "solRad",
+   "si_factor": 695700000.0,
+   "physical_type": "length"
+  },
+  {
+   "unit": "R_earth",
+   "astropy": "earthRad",
+   "si_factor": 6378100.0,
+   "physical_type": "length"
+  },
+  {
+   "unit": "R_jup",
+   "astropy": "jupiterRad",
+   "si_factor": 71492000.0,
+   "physical_type": "length"
+  },
+  {
+   "unit": "Angstrom",
+   "astropy": "Angstrom",
+   "si_factor": 1.0000000000000002e-10,
+   "physical_type": "length"
+  },
+  {
+   "unit": "g",
+   "astropy": "g",
+   "si_factor": 0.001,
+   "physical_type": "mass"
+  },
+  {
+   "unit": "kg",
+   "astropy": "kg",
+   "si_factor": 1.0,
+   "physical_type": "mass"
+  },
+  {
+   "unit": "M_sun",
+   "astropy": "solMass",
+   "si_factor": 1.988409870698051e+30,
+   "physical_type": "mass"
+  },
+  {
+   "unit": "M_earth",
+   "astropy": "earthMass",
+   "si_factor": 5.972167867791379e+24,
+   "physical_type": "mass"
+  },
+  {
+   "unit": "M_jup",
+   "astropy": "jupiterMass",
+   "si_factor": 1.8981245973360505e+27,
+   "physical_type": "mass"
+  },
+  {
+   "unit": "s",
+   "astropy": "s",
+   "si_factor": 1.0,
+   "physical_type": "time"
+  },
+  {
+   "unit": "ms",
+   "astropy": "ms",
+   "si_factor": 0.001,
+   "physical_type": "time"
+  },
+  {
+   "unit": "min",
+   "astropy": "min",
+   "si_factor": 60.0,
+   "physical_type": "time"
+  },
+  {
+   "unit": "h",
+   "astropy": "h",
+   "si_factor": 3600.0,
+   "physical_type": "time"
+  },
+  {
+   "unit": "d",
+   "astropy": "d",
+   "si_factor": 86400.0,
+   "physical_type": "time"
+  },
+  {
+   "unit": "yr",
+   "astropy": "yr",
+   "si_factor": 31557600.0,
+   "physical_type": "time"
+  },
+  {
+   "unit": "kyr",
+   "astropy": "kyr",
+   "si_factor": 31557600000.0,
+   "physical_type": "time"
+  },
+  {
+   "unit": "Myr",
+   "astropy": "Myr",
+   "si_factor": 31557600000000.0,
+   "physical_type": "time"
+  },
+  {
+   "unit": "Gyr",
+   "astropy": "Gyr",
+   "si_factor": 3.15576e+16,
+   "physical_type": "time"
+  },
+  {
+   "unit": "K",
+   "astropy": "K",
+   "si_factor": 1.0,
+   "physical_type": "temperature"
+  },
+  {
+   "unit": "rad",
+   "astropy": "rad",
+   "si_factor": 1.0,
+   "physical_type": "angle"
+  },
+  {
+   "unit": "mrad",
+   "astropy": "mrad",
+   "si_factor": 0.001,
+   "physical_type": "angle"
+  },
+  {
+   "unit": "deg",
+   "astropy": "deg",
+   "si_factor": 0.017453292519943295,
+   "physical_type": "angle"
+  },
+  {
+   "unit": "arcmin",
+   "astropy": "arcmin",
+   "si_factor": 0.0002908882086657216,
+   "physical_type": "angle"
+  },
+  {
+   "unit": "arcsec",
+   "astropy": "arcsec",
+   "si_factor": 4.84813681109536e-06,
+   "physical_type": "angle"
+  },
+  {
+   "unit": "mas",
+   "astropy": "mas",
+   "si_factor": 4.84813681109536e-09,
+   "physical_type": "angle"
+  },
+  {
+   "unit": "uas",
+   "astropy": "uas",
+   "si_factor": 4.84813681109536e-12,
+   "physical_type": "angle"
+  },
+  {
+   "unit": "hourangle",
+   "astropy": "hourangle",
+   "si_factor": 0.2617993877991494,
+   "physical_type": "angle"
+  },
+  {
+   "unit": "sr",
+   "astropy": "sr",
+   "si_factor": 1.0,
+   "physical_type": "solid angle"
+  },
+  {
+   "unit": "Hz",
+   "astropy": "Hz",
+   "si_factor": 1.0,
+   "physical_type": "frequency"
+  },
+  {
+   "unit": "kHz",
+   "astropy": "kHz",
+   "si_factor": 1000.0,
+   "physical_type": "frequency"
+  },
+  {
+   "unit": "MHz",
+   "astropy": "MHz",
+   "si_factor": 1000000.0,
+   "physical_type": "frequency"
+  },
+  {
+   "unit": "GHz",
+   "astropy": "GHz",
+   "si_factor": 1000000000.0,
+   "physical_type": "frequency"
+  },
+  {
+   "unit": "J",
+   "astropy": "J",
+   "si_factor": 1.0,
+   "physical_type": "energy/torque/work"
+  },
+  {
+   "unit": "erg",
+   "astropy": "erg",
+   "si_factor": 1.0000000000000001e-07,
+   "physical_type": "energy/torque/work"
+  },
+  {
+   "unit": "eV",
+   "astropy": "eV",
+   "si_factor": 1.602176634e-19,
+   "physical_type": "energy/torque/work"
+  },
+  {
+   "unit": "keV",
+   "astropy": "keV",
+   "si_factor": 1.602176634e-16,
+   "physical_type": "energy/torque/work"
+  },
+  {
+   "unit": "W",
+   "astropy": "W",
+   "si_factor": 1.0,
+   "physical_type": "power/radiant flux"
+  },
+  {
+   "unit": "L_sun",
+   "astropy": "solLum",
+   "si_factor": 3.828e+26,
+   "physical_type": "power/radiant flux"
+  },
+  {
+   "unit": "Jy",
+   "astropy": "Jy",
+   "si_factor": 1e-26,
+   "physical_type": "spectral flux density"
+  },
+  {
+   "unit": "mJy",
+   "astropy": "mJy",
+   "si_factor": 1.0000000000000001e-29,
+   "physical_type": "spectral flux density"
+  },
+  {
+   "unit": "km/s",
+   "astropy": "km / s",
+   "si_factor": 1000.0,
+   "physical_type": "speed/velocity"
+  },
+  {
+   "unit": "m/s",
+   "astropy": "m / s",
+   "si_factor": 1.0,
+   "physical_type": "speed/velocity"
+  },
+  {
+   "unit": "cm/s",
+   "astropy": "cm / s",
+   "si_factor": 0.01,
+   "physical_type": "speed/velocity"
+  },
+  {
+   "unit": "au/d",
+   "astropy": "AU / d",
+   "si_factor": 1731456.8368055555,
+   "physical_type": "speed/velocity"
+  },
+  {
+   "unit": "pc/Myr",
+   "astropy": "pc / Myr",
+   "si_factor": 977.7922216807891,
+   "physical_type": "speed/velocity"
+  },
+  {
+   "unit": "mas/yr",
+   "astropy": "mas / yr",
+   "si_factor": 1.5362818500441604e-16,
+   "physical_type": "angular frequency/angular speed/angular velocity"
+  },
+  {
+   "unit": "arcsec/yr",
+   "astropy": "arcsec / yr",
+   "si_factor": 1.5362818500441602e-13,
+   "physical_type": "angular frequency/angular speed/angular velocity"
+  },
+  {
+   "unit": "deg/d",
+   "astropy": "deg / d",
+   "si_factor": 2.0200570046230665e-07,
+   "physical_type": "angular frequency/angular speed/angular velocity"
+  },
+  {
+   "unit": "cm/s^2",
+   "astropy": "cm / s2",
+   "si_factor": 0.01,
+   "physical_type": "acceleration"
+  },
+  {
+   "unit": "m/s^2",
+   "astropy": "m / s2",
+   "si_factor": 1.0,
+   "physical_type": "acceleration"
+  },
+  {
+   "unit": "W/m^2",
+   "astropy": "W / m2",
+   "si_factor": 1.0,
+   "physical_type": "energy flux/irradiance"
+  },
+  {
+   "unit": "erg/(cm^2 s)",
+   "astropy": "erg / (s cm2)",
+   "si_factor": 0.001,
+   "physical_type": "energy flux/irradiance"
+  },
+  {
+   "unit": "erg/s",
+   "astropy": "erg / s",
+   "si_factor": 1.0000000000000001e-07,
+   "physical_type": "power/radiant flux"
+  },
+  {
+   "unit": "g/cm^3",
+   "astropy": "g / cm3",
+   "si_factor": 999.9999999999999,
+   "physical_type": "mass density"
+  },
+  {
+   "unit": "kg/m^3",
+   "astropy": "kg / m3",
+   "si_factor": 1.0,
+   "physical_type": "mass density"
+  },
+  {
+   "unit": "deg^2",
+   "astropy": "deg2",
+   "si_factor": 0.00030461741978670857,
+   "physical_type": "solid angle"
+  },
+  {
+   "unit": "arcmin^2",
+   "astropy": "arcmin2",
+   "si_factor": 8.461594994075237e-08,
+   "physical_type": "solid angle"
+  },
+  {
+   "unit": "m^3/(kg s^2)",
+   "astropy": "m3 / (kg s2)",
+   "si_factor": 1.0,
+   "physical_type": "unknown"
+  },
+  {
+   "unit": "mag",
+   "astropy": "mag(1)",
+   "si_factor": null,
+   "physical_type": "dimensionless"
+  },
+  {
+   "unit": "dex",
+   "astropy": "dex(1)",
+   "si_factor": null,
+   "physical_type": "dimensionless"
+  },
+  {
+   "unit": "log10(L_sun)",
+   "astropy": "dex(solLum)",
+   "si_factor": null,
+   "physical_type": "power/radiant flux"
+  },
+  {
+   "unit": "log10(W)",
+   "astropy": "dex(W)",
+   "si_factor": null,
+   "physical_type": "power/radiant flux"
+  },
+  {
+   "unit": "log10(cm/s^2)",
+   "astropy": "dex(cm / s2)",
+   "si_factor": null,
+   "physical_type": "acceleration"
+  },
+  {
+   "unit": "log10(m/s^2)",
+   "astropy": "dex(m / s2)",
+   "si_factor": null,
+   "physical_type": "acceleration"
+  }
+ ],
+ "conversions": [
+  {
+   "from": "m",
+   "to": "km",
+   "factor": 0.001
+  },
+  {
+   "from": "m",
+   "to": "cm",
+   "factor": 100.0
+  },
+  {
+   "from": "m",
+   "to": "mm",
+   "factor": 1000.0
+  },
+  {
+   "from": "m",
+   "to": "um",
+   "factor": 1000000.0
+  },
+  {
+   "from": "m",
+   "to": "nm",
+   "factor": 999999999.9999999
+  },
+  {
+   "from": "m",
+   "to": "au",
+   "factor": 6.684587122268445e-12
+  },
+  {
+   "from": "m",
+   "to": "AU",
+   "factor": 6.684587122268445e-12
+  },
+  {
+   "from": "m",
+   "to": "pc",
+   "factor": 3.240779289444365e-17
+  },
+  {
+   "from": "m",
+   "to": "kpc",
+   "factor": 3.2407792894443654e-20
+  },
+  {
+   "from": "m",
+   "to": "Mpc",
+   "factor": 3.240779289444365e-23
+  },
+  {
+   "from": "m",
+   "to": "ly",
+   "factor": 1.0570008340246154e-16
+  },
+  {
+   "from": "m",
+   "to": "lyr",
+   "factor": 1.0570008340246154e-16
+  },
+  {
+   "from": "m",
+   "to": "R_sun",
+   "factor": 1.4374011786689664e-09
+  },
+  {
+   "from": "m",
+   "to": "R_earth",
+   "factor": 1.5678650381775137e-07
+  },
+  {
+   "from": "m",
+   "to": "R_jup",
+   "factor": 1.3987579029821518e-08
+  },
+  {
+   "from": "m",
+   "to": "Angstrom",
+   "factor": 9999999999.999998
+  },
+  {
+   "from": "km",
+   "to": "m",
+   "factor": 1000.0
+  },
+  {
+   "from": "km",
+   "to": "cm",
+   "factor": 100000.0
+  },
+  {
+   "from": "km",
+   "to": "mm",
+   "factor": 1000000.0
+  },
+  {
+   "from": "km",
+   "to": "um",
+   "factor": 1000000000.0
+  },
+  {
+   "from": "km",
+   "to": "nm",
+   "factor": 999999999999.9999
+  },
+  {
+   "from": "km",
+   "to": "au",
+   "factor": 6.684587122268446e-09
+  },
+  {
+   "from": "km",
+   "to": "AU",
+   "factor": 6.684587122268446e-09
+  },
+  {
+   "from": "km",
+   "to": "pc",
+   "factor": 3.240779289444365e-14
+  },
+  {
+   "from": "km",
+   "to": "kpc",
+   "factor": 3.240779289444365e-17
+  },
+  {
+   "from": "km",
+   "to": "Mpc",
+   "factor": 3.240779289444365e-20
+  },
+  {
+   "from": "km",
+   "to": "ly",
+   "factor": 1.0570008340246155e-13
+  },
+  {
+   "from": "km",
+   "to": "lyr",
+   "factor": 1.0570008340246155e-13
+  },
+  {
+   "from": "km",
+   "to": "R_sun",
+   "factor": 1.4374011786689665e-06
+  },
+  {
+   "from": "km",
+   "to": "R_earth",
+   "factor": 0.00015678650381775137
+  },
+  {
+   "from": "km",
+   "to": "R_jup",
+   "factor": 1.3987579029821518e-05
+  },
+  {
+   "from": "km",
+   "to": "Angstrom",
+   "factor": 9999999999999.998
+  },
+  {
+   "from": "cm",
+   "to": "m",
+   "factor": 0.01
+  },
+  {
+   "from": "cm",
+   "to": "km",
+   "factor": 1e-05
+  },
+  {
+   "from": "cm",
+   "to": "mm",
+   "factor": 10.0
+  },
+  {
+   "from": "cm",
+   "to": "um",
+   "factor": 10000.0
+  },
+  {
+   "from": "cm",
+   "to": "nm",
+   "factor": 10000000.0
+  },
+  {
+   "from": "cm",
+   "to": "au",
+   "factor": 6.684587122268446e-14
+  },
+  {
+   "from": "cm",
+   "to": "AU",
+   "factor": 6.684587122268446e-14
+  },
+  {
+   "from": "cm",
+   "to": "pc",
+   "factor": 3.240779289444365e-19
+  },
+  {
+   "from": "cm",
+   "to": "kpc",
+   "factor": 3.2407792894443653e-22
+  },
+  {
+   "from": "cm",
+   "to": "Mpc",
+   "factor": 3.240779289444365e-25
+  },
+  {
+   "from": "cm",
+   "to": "ly",
+   "factor": 1.0570008340246155e-18
+  },
+  {
+   "from": "cm",
+   "to": "lyr",
+   "factor": 1.0570008340246155e-18
+  },
+  {
+   "from": "cm",
+   "to": "R_sun",
+   "factor": 1.4374011786689666e-11
+  },
+  {
+   "from": "cm",
+   "to": "R_earth",
+   "factor": 1.5678650381775138e-09
+  },
+  {
+   "from": "cm",
+   "to": "R_jup",
+   "factor": 1.3987579029821518e-10
+  },
+  {
+   "from": "cm",
+   "to": "Angstrom",
+   "factor": 99999999.99999999
+  },
+  {
+   "from": "mm",
+   "to": "m",
+   "factor": 0.001
+  },
+  {
+   "from": "mm",
+   "to": "km",
+   "factor": 1e-06
+  },
+  {
+   "from": "mm",
+   "to": "cm",
+   "factor": 0.1
+  },
+  {
+   "from": "mm",
+   "to": "um",
+   "factor": 1000.0000000000001
+  },
+  {
+   "from": "mm",
+   "to": "nm",
+   "factor": 1000000.0
+  },
+  {
+   "from": "mm",
+   "to": "au",
+   "factor": 6.684587122268446e-15
+  },
+  {
+   "from": "mm",
+   "to": "AU",
+   "factor": 6.684587122268446e-15
+  },
+  {
+   "from": "mm",
+   "to": "pc",
+   "factor": 3.2407792894443654e-20
+  },
+  {
+   "from": "mm",
+   "to": "kpc",
+   "factor": 3.2407792894443655e-23
+  },
+  {
+   "from": "mm",
+   "to": "Mpc",
+   "factor": 3.240779289444365e-26
+  },
+  {
+   "from": "mm",
+   "to": "ly",
+   "factor": 1.0570008340246155e-19
+  },
+  {
+   "from": "mm",
+   "to": "lyr",
+   "factor": 1.0570008340246155e-19
+  },
+  {
+   "from": "mm",
+   "to": "R_sun",
+   "factor": 1.4374011786689665e-12
+  },
+  {
+   "from": "mm",
+   "to": "R_earth",
+   "factor": 1.5678650381775136e-10
+  },
+  {
+   "from": "mm",
+   "to": "R_jup",
+   "factor": 1.3987579029821519e-11
+  },
+  {
+   "from": "mm",
+   "to": "Angstrom",
+   "factor": 9999999.999999998
+  },
+  {
+   "from": "um",
+   "to": "m",
+   "factor": 1e-06
+  },
+  {
+   "from": "um",
+   "to": "km",
+   "factor": 9.999999999999999e-10
+  },
+  {
+   "from": "um",
+   "to": "cm",
+   "factor": 9.999999999999999e-05
+  },
+  {
+   "from": "um",
+   "to": "mm",
+   "factor": 0.001
+  },
+  {
+   "from": "um",
+   "to": "nm",
+   "factor": 999.9999999999999
+  },
+  {
+   "from": "um",
+   "to": "au",
+   "factor": 6.684587122268445e-18
+  },
+  {
+   "from": "um",
+   "to": "AU",
+   "factor": 6.684587122268445e-18
+  },
+  {
+   "from": "um",
+   "to": "pc",
+   "factor": 3.240779289444365e-23
+  },
+  {
+   "from": "um",
+   "to": "kpc",
+   "factor": 3.240779289444365e-26
+  },
+  {
+   "from": "um",
+   "to": "Mpc",
+   "factor": 3.2407792894443647e-29
+  },
+  {
+   "from": "um",
+   "to": "ly",
+   "factor": 1.0570008340246154e-22
+  },
+  {
+   "from": "um",
+   "to": "lyr",
+   "factor": 1.0570008340246154e-22
+  },
+  {
+   "from": "um",
+   "to": "R_sun",
+   "factor": 1.4374011786689665e-15
+  },
+  {
+   "from": "um",
+   "to": "R_earth",
+   "factor": 1.5678650381775135e-13
+  },
+  {
+   "from": "um",
+   "to": "R_jup",
+   "factor": 1.3987579029821518e-14
+  },
+  {
+   "from": "um",
+   "to": "Angstrom",
+   "factor": 9999.999999999998
+  },
+  {
+   "from": "nm",
+   "to": "m",
+   "factor": 1e-09
+  },
+  {
+   "from": "nm",
+   "to": "km",
+   "factor": 1e-12
+  },
+  {
+   "from": "nm",
+   "to": "cm",
+   "factor": 1.0000000000000001e-07
+  },
+  {
+   "from": "nm",
+   "to": "mm",
+   "factor": 1e-06
+  },
+  {
+   "from": "nm",
+   "to": "um",
+   "factor": 0.001
+  },
+  {
+   "from": "nm",
+   "to": "au",
+   "factor": 6.684587122268446e-21
+  },
+  {
+   "from": "nm",
+   "to": "AU",
+   "factor": 6.684587122268446e-21
+  },
+  {
+   "from": "nm",
+   "to": "pc",
+   "factor": 3.240779289444365e-26
+  },
+  {
+   "from": "nm",
+   "to": "kpc",
+   "factor": 3.240779289444365e-29
+  },
+  {
+   "from": "nm",
+   "to": "Mpc",
+   "factor": 3.2407792894443653e-32
+  },
+  {
+   "from": "nm",
+   "to": "ly",
+   "factor": 1.0570008340246155e-25
+  },
+  {
+   "from": "nm",
+   "to": "lyr",
+   "factor": 1.0570008340246155e-25
+  },
+  {
+   "from": "nm",
+   "to": "R_sun",
+   "factor": 1.4374011786689666e-18
+  },
+  {
+   "from": "nm",
+   "to": "R_earth",
+   "factor": 1.5678650381775139e-16
+  },
+  {
+   "from": "nm",
+   "to": "R_jup",
+   "factor": 1.398757902982152e-17
+  },
+  {
+   "from": "nm",
+   "to": "Angstrom",
+   "factor": 9.999999999999998
+  },
+  {
+   "from": "au",
+   "to": "m",
+   "factor": 149597870700.0
+  },
+  {
+   "from": "au",
+   "to": "km",
+   "factor": 149597870.7
+  },
+  {
+   "from": "au",
+   "to": "cm",
+   "factor": 14959787070000.0
+  },
+  {
+   "from": "au",
+   "to": "mm",
+   "factor": 149597870700000.0
+  },
+  {
+   "from": "au",
+   "to": "um",
+   "factor": 1.495978707e+17
+  },
+  {
+   "from": "au",
+   "to": "nm",
+   "factor": 1.495978707e+20
+  },
+  {
+   "from": "au",
+   "to": "AU",
+   "factor": 1.0
+  },
+  {
+   "from": "au",
+   "to": "pc",
+   "factor": 4.84813681109536e-06
+  },
+  {
+   "from": "au",
+   "to": "kpc",
+   "factor": 4.84813681109536e-09
+  },
+  {
+   "from": "au",
+   "to": "Mpc",
+   "factor": 4.84813681109536e-12
+  },
+  {
+   "from": "au",
+   "to": "ly",
+   "factor": 1.581250740982066e-05
+  },
+  {
+   "from": "au",
+   "to": "lyr",
+   "factor": 1.581250740982066e-05
+  },
+  {
+   "from": "au",
+   "to": "R_sun",
+   "factor": 215.03215567054764
+  },
+  {
+   "from": "au",
+   "to": "R_earth",
+   "factor": 23454.927125633025
+  },
+  {
+   "from": "au",
+   "to": "R_jup",
+   "factor": 2092.512039109271
+  },
+  {
+   "from": "au",
+   "to": "Angstrom",
+   "factor": 1.4959787069999997e+21
+  },
+  {
+   "from": "AU",
+   "to": "m",
+   "factor": 149597870700.0
+  },
+  {
+   "from": "AU",
+   "to": "km",
+   "factor": 149597870.7
+  },
+  {
+   "from": "AU",
+   "to": "cm",
+   "factor": 14959787070000.0
+  },
+  {
+   "from": "AU",
+   "to": "mm",
+   "factor": 149597870700000.0
+  },
+  {
+   "from": "AU",
+   "to": "um",
+   "factor": 1.495978707e+17
+  },
+  {
+   "from": "AU",
+   "to": "nm",
+   "factor": 1.495978707e+20
+  },
+  {
+   "from": "AU",
+   "to": "au",
+   "factor": 1.0
+  },
+  {
+   "from": "AU",
+   "to": "pc",
+   "factor": 4.84813681109536e-06
+  },
+  {
+   "from": "AU",
+   "to": "kpc",
+   "factor": 4.84813681109536e-09
+  },
+  {
+   "from": "AU",
+   "to": "Mpc",
+   "factor": 4.84813681109536e-12
+  },
+  {
+   "from": "AU",
+   "to": "ly",
+   "factor": 1.581250740982066e-05
+  },
+  {
+   "from": "AU",
+   "to": "lyr",
+   "factor": 1.581250740982066e-05
+  },
+  {
+   "from": "AU",
+   "to": "R_sun",
+   "factor": 215.03215567054764
+  },
+  {
+   "from": "AU",
+   "to": "R_earth",
+   "factor": 23454.927125633025
+  },
+  {
+   "from": "AU",
+   "to": "R_jup",
+   "factor": 2092.512039109271
+  },
+  {
+   "from": "AU",
+   "to": "Angstrom",
+   "factor": 1.4959787069999997e+21
+  },
+  {
+   "from": "pc",
+   "to": "m",
+   "factor": 3.085677581491367e+16
+  },
+  {
+   "from": "pc",
+   "to": "km",
+   "factor": 30856775814913.67
+  },
+  {
+   "from": "pc",
+   "to": "cm",
+   "factor": 3.085677581491367e+18
+  },
+  {
+   "from": "pc",
+   "to": "mm",
+   "factor": 3.085677581491367e+19
+  },
+  {
+   "from": "pc",
+   "to": "um",
+   "factor": 3.085677581491367e+22
+  },
+  {
+   "from": "pc",
+   "to": "nm",
+   "factor": 3.085677581491367e+25
+  },
+  {
+   "from": "pc",
+   "to": "au",
+   "factor": 206264.80624709636
+  },
+  {
+   "from": "pc",
+   "to": "AU",
+   "factor": 206264.80624709636
+  },
+  {
+   "from": "pc",
+   "to": "kpc",
+   "factor": 0.001
+  },
+  {
+   "from": "pc",
+   "to": "Mpc",
+   "factor": 1e-06
+  },
+  {
+   "from": "pc",
+   "to": "ly",
+   "factor": 3.2615637771674333
+  },
+  {
+   "from": "pc",
+   "to": "lyr",
+   "factor": 3.2615637771674333
+  },
+  {
+   "from": "pc",
+   "to": "R_sun",
+   "factor": 44353565.926280975
+  },
+  {
+   "from": "pc",
+   "to": "R_earth",
+   "factor": 4837925999.10846
+  },
+  {
+   "from": "pc",
+   "to": "R_jup",
+   "factor": 431611590.31659025
+  },
+  {
+   "from": "pc",
+   "to": "Angstrom",
+   "factor": 3.0856775814913666e+26
+  },
+  {
+   "from": "kpc",
+   "to": "m",
+   "factor": 3.085677581491367e+19
+  },
+  {
+   "from": "kpc",
+   "to": "km",
+   "factor": 3.085677581491367e+16
+  },
+  {
+   "from": "kpc",
+   "to": "cm",
+   "factor": 3.0856775814913673e+21
+  },
+  {
+   "from": "kpc",
+   "to": "mm",
+   "factor": 3.085677581491367e+22
+  },
+  {
+   "from": "kpc",
+   "to": "um",
+   "factor": 3.0856775814913673e+25
+  },
+  {
+   "from": "kpc",
+   "to": "nm",
+   "factor": 3.085677581491367e+28
+  },
+  {
+   "from": "kpc",
+   "to": "au",
+   "factor": 206264806.24709633
+  },
+  {
+   "from": "kpc",
+   "to": "AU",
+   "factor": 206264806.24709633
+  },
+  {
+   "from": "kpc",
+   "to": "pc",
+   "factor": 1000.0
+  },
+  {
+   "from": "kpc",
+   "to": "Mpc",
+   "factor": 0.001
+  },
+  {
+   "from": "kpc",
+   "to": "ly",
+   "factor": 3261.5637771674333
+  },
+  {
+   "from": "kpc",
+   "to": "lyr",
+   "factor": 3261.5637771674333
+  },
+  {
+   "from": "kpc",
+   "to": "R_sun",
+   "factor": 44353565926.28097
+  },
+  {
+   "from": "kpc",
+   "to": "R_earth",
+   "factor": 4837925999108.46
+  },
+  {
+   "from": "kpc",
+   "to": "R_jup",
+   "factor": 431611590316.5903
+  },
+  {
+   "from": "kpc",
+   "to": "Angstrom",
+   "factor": 3.0856775814913665e+29
+  },
+  {
+   "from": "Mpc",
+   "to": "m",
+   "factor": 3.085677581491367e+22
+  },
+  {
+   "from": "Mpc",
+   "to": "km",
+   "factor": 3.085677581491367e+19
+  },
+  {
+   "from": "Mpc",
+   "to": "cm",
+   "factor": 3.085677581491367e+24
+  },
+  {
+   "from": "Mpc",
+   "to": "mm",
+   "factor": 3.0856775814913673e+25
+  },
+  {
+   "from": "Mpc",
+   "to": "um",
+   "factor": 3.0856775814913673e+28
+  },
+  {
+   "from": "Mpc",
+   "to": "nm",
+   "factor": 3.085677581491367e+31
+  },
+  {
+   "from": "Mpc",
+   "to": "au",
+   "factor": 206264806247.09634
+  },
+  {
+   "from": "Mpc",
+   "to": "AU",
+   "factor": 206264806247.09634
+  },
+  {
+   "from": "Mpc",
+   "to": "pc",
+   "factor": 1000000.0
+  },
+  {
+   "from": "Mpc",
+   "to": "kpc",
+   "factor": 1000.0
+  },
+  {
+   "from": "Mpc",
+   "to": "ly",
+   "factor": 3261563.7771674334
+  },
+  {
+   "from": "Mpc",
+   "to": "lyr",
+   "factor": 3261563.7771674334
+  },
+  {
+   "from": "Mpc",
+   "to": "R_sun",
+   "factor": 44353565926280.97
+  },
+  {
+   "from": "Mpc",
+   "to": "R_earth",
+   "factor": 4837925999108461.0
+  },
+  {
+   "from": "Mpc",
+   "to": "R_jup",
+   "factor": 431611590316590.25
+  },
+  {
+   "from": "Mpc",
+   "to": "Angstrom",
+   "factor": 3.0856775814913668e+32
+  },
+  {
+   "from": "ly",
+   "to": "m",
+   "factor": 9460730472580800.0
+  },
+  {
+   "from": "ly",
+   "to": "km",
+   "factor": 9460730472580.8
+  },
+  {
+   "from": "ly",
+   "to": "cm",
+   "factor": 9.4607304725808e+17
+  },
+  {
+   "from": "ly",
+   "to": "mm",
+   "factor": 9.4607304725808e+18
+  },
+  {
+   "from": "ly",
+   "to": "um",
+   "factor": 9.460730472580801e+21
+  },
+  {
+   "from": "ly",
+   "to": "nm",
+   "factor": 9.4607304725808e+24
+  },
+  {
+   "from": "ly",
+   "to": "au",
+   "factor": 63241.07708426628
+  },
+  {
+   "from": "ly",
+   "to": "AU",
+   "factor": 63241.07708426628
+  },
+  {
+   "from": "ly",
+   "to": "pc",
+   "factor": 0.30660139378555057
+  },
+  {
+   "from": "ly",
+   "to": "kpc",
+   "factor": 0.0003066013937855506
+  },
+  {
+   "from": "ly",
+   "to": "Mpc",
+   "factor": 3.0660139378555056e-07
+  },
+  {
+   "from": "ly",
+   "to": "lyr",
+   "factor": 1.0
+  },
+  {
+   "from": "ly",
+   "to": "R_sun",
+   "factor": 13598865.13235705
+  },
+  {
+   "from": "ly",
+   "to": "R_earth",
+   "factor": 1483314854.3580062
+  },
+  {
+   "from": "ly",
+   "to": "R_jup",
+   "factor": 132332715.16506462
+  },
+  {
+   "from": "ly",
+   "to": "Angstrom",
+   "factor": 9.460730472580799e+25
+  },
+  {
+   "from": "lyr",
+   "to": "m",
+   "factor": 9460730472580800.0
+  },
+  {
+   "from": "lyr",
+   "to": "km",
+   "factor": 9460730472580.8
+  },
+  {
+   "from": "lyr",
+   "to": "cm",
+   "factor": 9.4607304725808e+17
+  },
+  {
+   "from": "lyr",
+   "to": "mm",
+   "factor": 9.4607304725808e+18
+  },
+  {
+   "from": "lyr",
+   "to": "um",
+   "factor": 9.460730472580801e+21
+  },
+  {
+   "from": "lyr",
+   "to": "nm",
+   "factor": 9.4607304725808e+24
+  },
+  {
+   "from": "lyr",
+   "to": "au",
+   "factor": 63241.07708426628
+  },
+  {
+   "from": "lyr",
+   "to": "AU",
+   "factor": 63241.07708426628
+  },
+  {
+   "from": "lyr",
+   "to": "pc",
+   "factor": 0.30660139378555057
+  },
+  {
+   "from": "lyr",
+   "to": "kpc",
+   "factor": 0.0003066013937855506
+  },
+  {
+   "from": "lyr",
+   "to": "Mpc",
+   "factor": 3.0660139378555056e-07
+  },
+  {
+   "from": "lyr",
+   "to": "ly",
+   "factor": 1.0
+  },
+  {
+   "from": "lyr",
+   "to": "R_sun",
+   "factor": 13598865.13235705
+  },
+  {
+   "from": "lyr",
+   "to": "R_earth",
+   "factor": 1483314854.3580062
+  },
+  {
+   "from": "lyr",
+   "to": "R_jup",
+   "factor": 132332715.16506462
+  },
+  {
+   "from": "lyr",
+   "to": "Angstrom",
+   "factor": 9.460730472580799e+25
+  },
+  {
+   "from": "R_sun",
+   "to": "m",
+   "factor": 695700000.0
+  },
+  {
+   "from": "R_sun",
+   "to": "km",
+   "factor": 695700.0
+  },
+  {
+   "from": "R_sun",
+   "to": "cm",
+   "factor": 69570000000.0
+  },
+  {
+   "from": "R_sun",
+   "to": "mm",
+   "factor": 695700000000.0
+  },
+  {
+   "from": "R_sun",
+   "to": "um",
+   "factor": 695700000000000.0
+  },
+  {
+   "from": "R_sun",
+   "to": "nm",
+   "factor": 6.957e+17
+  },
+  {
+   "from": "R_sun",
+   "to": "au",
+   "factor": 0.004650467260962157
+  },
+  {
+   "from": "R_sun",
+   "to": "AU",
+   "factor": 0.004650467260962157
+  },
+  {
+   "from": "R_sun",
+   "to": "pc",
+   "factor": 2.2546101516664447e-08
+  },
+  {
+   "from": "R_sun",
+   "to": "kpc",
+   "factor": 2.254610151666445e-11
+  },
+  {
+   "from": "R_sun",
+   "to": "Mpc",
+   "factor": 2.2546101516664447e-14
+  },
+  {
+   "from": "R_sun",
+   "to": "ly",
+   "factor": 7.353554802309249e-08
+  },
+  {
+   "from": "R_sun",
+   "to": "lyr",
+   "factor": 7.353554802309249e-08
+  },
+  {
+   "from": "R_sun",
+   "to": "R_earth",
+   "factor": 109.07637070600963
+  },
+  {
+   "from": "R_sun",
+   "to": "R_jup",
+   "factor": 9.73115873104683
+  },
+  {
+   "from": "R_sun",
+   "to": "Angstrom",
+   "factor": 6.956999999999999e+18
+  },
+  {
+   "from": "R_earth",
+   "to": "m",
+   "factor": 6378100.0
+  },
+  {
+   "from": "R_earth",
+   "to": "km",
+   "factor": 6378.1
+  },
+  {
+   "from": "R_earth",
+   "to": "cm",
+   "factor": 637810000.0
+  },
+  {
+   "from": "R_earth",
+   "to": "mm",
+   "factor": 6378100000.0
+  },
+  {
+   "from": "R_earth",
+   "to": "um",
+   "factor": 6378100000000.0
+  },
+  {
+   "from": "R_earth",
+   "to": "nm",
+   "factor": 6378100000000000.0
+  },
+  {
+   "from": "R_earth",
+   "to": "au",
+   "factor": 4.263496512454037e-05
+  },
+  {
+   "from": "R_earth",
+   "to": "AU",
+   "factor": 4.263496512454037e-05
+  },
+  {
+   "from": "R_earth",
+   "to": "pc",
+   "factor": 2.0670014386005104e-10
+  },
+  {
+   "from": "R_earth",
+   "to": "kpc",
+   "factor": 2.0670014386005104e-13
+  },
+  {
+   "from": "R_earth",
+   "to": "Mpc",
+   "factor": 2.0670014386005106e-16
+  },
+  {
+   "from": "R_earth",
+   "to": "ly",
+   "factor": 6.7416570194924e-10
+  },
+  {
+   "from": "R_earth",
+   "to": "lyr",
+   "factor": 6.7416570194924e-10
+  },
+  {
+   "from": "R_earth",
+   "to": "R_sun",
+   "factor": 0.009167888457668536
+  },
+  {
+   "from": "R_earth",
+   "to": "R_jup",
+   "factor": 0.08921417781010463
+  },
+  {
+   "from": "R_earth",
+   "to": "Angstrom",
+   "factor": 6.378099999999999e+16
+  },
+  {
+   "from": "R_jup",
+   "to": "m",
+   "factor": 71492000.0
+  },
+  {
+   "from": "R_jup",
+   "to": "km",
+   "factor": 71492.0
+  },
+  {
+   "from": "R_jup",
+   "to": "cm",
+   "factor": 7149200000.0
+  },
+  {
+   "from": "R_jup",
+   "to": "mm",
+   "factor": 71492000000.0
+  },
+  {
+   "from": "R_jup",
+   "to": "um",
+   "factor": 71492000000000.0
+  },
+  {
+   "from": "R_jup",
+   "to": "nm",
+   "factor": 7.149199999999999e+16
+  },
+  {
+   "from": "R_jup",
+   "to": "au",
+   "factor": 0.0004778945025452157
+  },
+  {
+   "from": "R_jup",
+   "to": "AU",
+   "factor": 0.0004778945025452157
+  },
+  {
+   "from": "R_jup",
+   "to": "pc",
+   "factor": 2.3168979296095656e-09
+  },
+  {
+   "from": "R_jup",
+   "to": "kpc",
+   "factor": 2.3168979296095657e-12
+  },
+  {
+   "from": "R_jup",
+   "to": "Mpc",
+   "factor": 2.3168979296095653e-15
+  },
+  {
+   "from": "R_jup",
+   "to": "ly",
+   "factor": 7.556710362608781e-09
+  },
+  {
+   "from": "R_jup",
+   "to": "lyr",
+   "factor": 7.556710362608781e-09
+  },
+  {
+   "from": "R_jup",
+   "to": "R_sun",
+   "factor": 0.10276268506540176
+  },
+  {
+   "from": "R_jup",
+   "to": "R_earth",
+   "factor": 11.20898073093868
+  },
+  {
+   "from": "R_jup",
+   "to": "Angstrom",
+   "factor": 7.149199999999999e+17
+  },
+  {
+   "from": "Angstrom",
+   "to": "m",
+   "factor": 1.0000000000000002e-10
+  },
+  {
+   "from": "Angstrom",
+   "to": "km",
+   "factor": 1.0000000000000002e-13
+  },
+  {
+   "from": "Angstrom",
+   "to": "cm",
+   "factor": 1.0000000000000002e-08
+  },
+  {
+   "from": "Angstrom",
+   "to": "mm",
+   "factor": 1.0000000000000001e-07
+  },
+  {
+   "from": "Angstrom",
+   "to": "um",
+   "factor": 0.00010000000000000002
+  },
+  {
+   "from": "Angstrom",
+   "to": "nm",
+   "factor": 0.1
+  },
+  {
+   "from": "Angstrom",
+   "to": "au",
+   "factor": 6.684587122268447e-22
+  },
+  {
+   "from": "Angstrom",
+   "to": "AU",
+   "factor": 6.684587122268447e-22
+  },
+  {
+   "from": "Angstrom",
+   "to": "pc",
+   "factor": 3.2407792894443656e-27
+  },
+  {
+   "from": "Angstrom",
+   "to": "kpc",
+   "factor": 3.240779289444366e-30
+  },
+  {
+   "from": "Angstrom",
+   "to": "Mpc",
+   "factor": 3.240779289444366e-33
+  },
+  {
+   "from": "Angstrom",
+   "to": "ly",
+   "factor": 1.0570008340246157e-26
+  },
+  {
+   "from": "Angstrom",
+   "to": "lyr",
+   "factor": 1.0570008340246157e-26
+  },
+  {
+   "from": "Angstrom",
+   "to": "R_sun",
+   "factor": 1.4374011786689668e-19
+  },
+  {
+   "from": "Angstrom",
+   "to": "R_earth",
+   "factor": 1.567865038177514e-17
+  },
+  {
+   "from": "Angstrom",
+   "to": "R_jup",
+   "factor": 1.398757902982152e-18
+  },
+  {
+   "from": "g",
+   "to": "kg",
+   "factor": 0.001
+  },
+  {
+   "from": "g",
+   "to": "M_sun",
+   "factor": 5.029144215870041e-34
+  },
+  {
+   "from": "g",
+   "to": "M_earth",
+   "factor": 1.6744338440202267e-28
+  },
+  {
+   "from": "g",
+   "to": "M_jup",
+   "factor": 5.268358048799663e-31
+  },
+  {
+   "from": "kg",
+   "to": "g",
+   "factor": 1000.0
+  },
+  {
+   "from": "kg",
+   "to": "M_sun",
+   "factor": 5.029144215870041e-31
+  },
+  {
+   "from": "kg",
+   "to": "M_earth",
+   "factor": 1.6744338440202266e-25
+  },
+  {
+   "from": "kg",
+   "to": "M_jup",
+   "factor": 5.268358048799663e-28
+  },
+  {
+   "from": "M_sun",
+   "to": "g",
+   "factor": 1.988409870698051e+33
+  },
+  {
+   "from": "M_sun",
+   "to": "kg",
+   "factor": 1.988409870698051e+30
+  },
+  {
+   "from": "M_sun",
+   "to": "M_earth",
+   "factor": 332946.07832806994
+  },
+  {
+   "from": "M_sun",
+   "to": "M_jup",
+   "factor": 1047.5655146604772
+  },
+  {
+   "from": "M_earth",
+   "to": "g",
+   "factor": 5.972167867791379e+27
+  },
+  {
+   "from": "M_earth",
+   "to": "kg",
+   "factor": 5.972167867791379e+24
+  },
+  {
+   "from": "M_earth",
+   "to": "M_sun",
+   "factor": 3.0034893488507934e-06
+  },
+  {
+   "from": "M_earth",
+   "to": "M_jup",
+   "factor": 0.0031463518655061432
+  },
+  {
+   "from": "M_jup",
+   "to": "g",
+   "factor": 1.8981245973360504e+30
+  },
+  {
+   "from": "M_jup",
+   "to": "kg",
+   "factor": 1.8981245973360505e+27
+  },
+  {
+   "from": "M_jup",
+   "to": "M_sun",
+   "factor": 0.0009545942339693249
+  },
+  {
+   "from": "M_jup",
+   "to": "M_earth",
+   "factor": 317.8284065946748
+  },
+  {
+   "from": "s",
+   "to": "ms",
+   "factor": 1000.0
+  },
+  {
+   "from": "s",
+   "to": "min",
+   "factor": 0.016666666666666666
+  },
+  {
+   "from": "s",
+   "to": "h",
+   "factor": 0.0002777777777777778
+  },
+  {
+   "from": "s",
+   "to": "d",
+   "factor": 1.1574074074074073e-05
+  },
+  {
+   "from": "s",
+   "to": "yr",
+   "factor": 3.168808781402895e-08
+  },
+  {
+   "from": "s",
+   "to": "kyr",
+   "factor": 3.168808781402895e-11
+  },
+  {
+   "from": "s",
+   "to": "Myr",
+   "factor": 3.168808781402895e-14
+  },
+  {
+   "from": "s",
+   "to": "Gyr",
+   "factor": 3.168808781402895e-17
+  },
+  {
+   "from": "ms",
+   "to": "s",
+   "factor": 0.001
+  },
+  {
+   "from": "ms",
+   "to": "min",
+   "factor": 1.6666666666666667e-05
+  },
+  {
+   "from": "ms",
+   "to": "h",
+   "factor": 2.7777777777777776e-07
+  },
+  {
+   "from": "ms",
+   "to": "d",
+   "factor": 1.1574074074074074e-08
+  },
+  {
+   "from": "ms",
+   "to": "yr",
+   "factor": 3.168808781402895e-11
+  },
+  {
+   "from": "ms",
+   "to": "kyr",
+   "factor": 3.168808781402895e-14
+  },
+  {
+   "from": "ms",
+   "to": "Myr",
+   "factor": 3.168808781402895e-17
+  },
+  {
+   "from": "ms",
+   "to": "Gyr",
+   "factor": 3.168808781402895e-20
+  },
+  {
+   "from": "min",
+   "to": "s",
+   "factor": 60.0
+  },
+  {
+   "from": "min",
+   "to": "ms",
+   "factor": 60000.0
+  },
+  {
+   "from": "min",
+   "to": "h",
+   "factor": 0.016666666666666666
+  },
+  {
+   "from": "min",
+   "to": "d",
+   "factor": 0.0006944444444444445
+  },
+  {
+   "from": "min",
+   "to": "yr",
+   "factor": 1.901285268841737e-06
+  },
+  {
+   "from": "min",
+   "to": "kyr",
+   "factor": 1.901285268841737e-09
+  },
+  {
+   "from": "min",
+   "to": "Myr",
+   "factor": 1.901285268841737e-12
+  },
+  {
+   "from": "min",
+   "to": "Gyr",
+   "factor": 1.901285268841737e-15
+  },
+  {
+   "from": "h",
+   "to": "s",
+   "factor": 3600.0
+  },
+  {
+   "from": "h",
+   "to": "ms",
+   "factor": 3600000.0
+  },
+  {
+   "from": "h",
+   "to": "min",
+   "factor": 60.0
+  },
+  {
+   "from": "h",
+   "to": "d",
+   "factor": 0.041666666666666664
+  },
+  {
+   "from": "h",
+   "to": "yr",
+   "factor": 0.00011407711613050422
+  },
+  {
+   "from": "h",
+   "to": "kyr",
+   "factor": 1.1407711613050423e-07
+  },
+  {
+   "from": "h",
+   "to": "Myr",
+   "factor": 1.1407711613050422e-10
+  },
+  {
+   "from": "h",
+   "to": "Gyr",
+   "factor": 1.1407711613050422e-13
+  },
+  {
+   "from": "d",
+   "to": "s",
+   "factor": 86400.0
+  },
+  {
+   "from": "d",
+   "to": "ms",
+   "factor": 86400000.0
+  },
+  {
+   "from": "d",
+   "to": "min",
+   "factor": 1440.0
+  },
+  {
+   "from": "d",
+   "to": "h",
+   "factor": 24.0
+  },
+  {
+   "from": "d",
+   "to": "yr",
+   "factor": 0.0027378507871321013
+  },
+  {
+   "from": "d",
+   "to": "kyr",
+   "factor": 2.737850787132101e-06
+  },
+  {
+   "from": "d",
+   "to": "Myr",
+   "factor": 2.737850787132101e-09
+  },
+  {
+   "from": "d",
+   "to": "Gyr",
+   "factor": 2.7378507871321015e-12
+  },
+  {
+   "from": "yr",
+   "to": "s",
+   "factor": 31557600.0
+  },
+  {
+   "from": "yr",
+   "to": "ms",
+   "factor": 31557600000.0
+  },
+  {
+   "from": "yr",
+   "to": "min",
+   "factor": 525960.0
+  },
+  {
+   "from": "yr",
+   "to": "h",
+   "factor": 8766.0
+  },
+  {
+   "from": "yr",
+   "to": "d",
+   "factor": 365.25
+  },
+  {
+   "from": "yr",
+   "to": "kyr",
+   "factor": 0.001
+  },
+  {
+   "from": "yr",
+   "to": "Myr",
+   "factor": 1e-06
+  },
+  {
+   "from": "yr",
+   "to": "Gyr",
+   "factor": 1e-09
+  },
+  {
+   "from": "kyr",
+   "to": "s",
+   "factor": 31557600000.0
+  },
+  {
+   "from": "kyr",
+   "to": "ms",
+   "factor": 31557600000000.0
+  },
+  {
+   "from": "kyr",
+   "to": "min",
+   "factor": 525960000.0
+  },
+  {
+   "from": "kyr",
+   "to": "h",
+   "factor": 8766000.0
+  },
+  {
+   "from": "kyr",
+   "to": "d",
+   "factor": 365250.0
+  },
+  {
+   "from": "kyr",
+   "to": "yr",
+   "factor": 1000.0
+  },
+  {
+   "from": "kyr",
+   "to": "Myr",
+   "factor": 0.001
+  },
+  {
+   "from": "kyr",
+   "to": "Gyr",
+   "factor": 1e-06
+  },
+  {
+   "from": "Myr",
+   "to": "s",
+   "factor": 31557600000000.0
+  },
+  {
+   "from": "Myr",
+   "to": "ms",
+   "factor": 3.15576e+16
+  },
+  {
+   "from": "Myr",
+   "to": "min",
+   "factor": 525960000000.0
+  },
+  {
+   "from": "Myr",
+   "to": "h",
+   "factor": 8766000000.0
+  },
+  {
+   "from": "Myr",
+   "to": "d",
+   "factor": 365250000.0
+  },
+  {
+   "from": "Myr",
+   "to": "yr",
+   "factor": 1000000.0
+  },
+  {
+   "from": "Myr",
+   "to": "kyr",
+   "factor": 1000.0
+  },
+  {
+   "from": "Myr",
+   "to": "Gyr",
+   "factor": 0.001
+  },
+  {
+   "from": "Gyr",
+   "to": "s",
+   "factor": 3.15576e+16
+  },
+  {
+   "from": "Gyr",
+   "to": "ms",
+   "factor": 3.15576e+19
+  },
+  {
+   "from": "Gyr",
+   "to": "min",
+   "factor": 525960000000000.0
+  },
+  {
+   "from": "Gyr",
+   "to": "h",
+   "factor": 8766000000000.0
+  },
+  {
+   "from": "Gyr",
+   "to": "d",
+   "factor": 365250000000.0
+  },
+  {
+   "from": "Gyr",
+   "to": "yr",
+   "factor": 1000000000.0
+  },
+  {
+   "from": "Gyr",
+   "to": "kyr",
+   "factor": 1000000.0
+  },
+  {
+   "from": "Gyr",
+   "to": "Myr",
+   "factor": 1000.0
+  },
+  {
+   "from": "rad",
+   "to": "mrad",
+   "factor": 1000.0
+  },
+  {
+   "from": "rad",
+   "to": "deg",
+   "factor": 57.29577951308232
+  },
+  {
+   "from": "rad",
+   "to": "arcmin",
+   "factor": 3437.7467707849396
+  },
+  {
+   "from": "rad",
+   "to": "arcsec",
+   "factor": 206264.80624709636
+  },
+  {
+   "from": "rad",
+   "to": "mas",
+   "factor": 206264806.24709633
+  },
+  {
+   "from": "rad",
+   "to": "uas",
+   "factor": 206264806247.09637
+  },
+  {
+   "from": "rad",
+   "to": "hourangle",
+   "factor": 3.8197186342054885
+  },
+  {
+   "from": "mrad",
+   "to": "rad",
+   "factor": 0.001
+  },
+  {
+   "from": "mrad",
+   "to": "deg",
+   "factor": 0.057295779513082325
+  },
+  {
+   "from": "mrad",
+   "to": "arcmin",
+   "factor": 3.4377467707849396
+  },
+  {
+   "from": "mrad",
+   "to": "arcsec",
+   "factor": 206.26480624709637
+  },
+  {
+   "from": "mrad",
+   "to": "mas",
+   "factor": 206264.80624709633
+  },
+  {
+   "from": "mrad",
+   "to": "uas",
+   "factor": 206264806.24709636
+  },
+  {
+   "from": "mrad",
+   "to": "hourangle",
+   "factor": 0.0038197186342054886
+  },
+  {
+   "from": "deg",
+   "to": "rad",
+   "factor": 0.017453292519943295
+  },
+  {
+   "from": "deg",
+   "to": "mrad",
+   "factor": 17.453292519943297
+  },
+  {
+   "from": "deg",
+   "to": "arcmin",
+   "factor": 60.0
+  },
+  {
+   "from": "deg",
+   "to": "arcsec",
+   "factor": 3600.0
+  },
+  {
+   "from": "deg",
+   "to": "mas",
+   "factor": 3599999.9999999995
+  },
+  {
+   "from": "deg",
+   "to": "uas",
+   "factor": 3600000000.0
+  },
+  {
+   "from": "deg",
+   "to": "hourangle",
+   "factor": 0.06666666666666668
+  },
+  {
+   "from": "arcmin",
+   "to": "rad",
+   "factor": 0.0002908882086657216
+  },
+  {
+   "from": "arcmin",
+   "to": "mrad",
+   "factor": 0.29088820866572157
+  },
+  {
+   "from": "arcmin",
+   "to": "deg",
+   "factor": 0.016666666666666666
+  },
+  {
+   "from": "arcmin",
+   "to": "arcsec",
+   "factor": 60.0
+  },
+  {
+   "from": "arcmin",
+   "to": "mas",
+   "factor": 59999.99999999999
+  },
+  {
+   "from": "arcmin",
+   "to": "uas",
+   "factor": 60000000.0
+  },
+  {
+   "from": "arcmin",
+   "to": "hourangle",
+   "factor": 0.0011111111111111111
+  },
+  {
+   "from": "arcsec",
+   "to": "rad",
+   "factor": 4.84813681109536e-06
+  },
+  {
+   "from": "arcsec",
+   "to": "mrad",
+   "factor": 0.0048481368110953596
+  },
+  {
+   "from": "arcsec",
+   "to": "deg",
+   "factor": 0.0002777777777777778
+  },
+  {
+   "from": "arcsec",
+   "to": "arcmin",
+   "factor": 0.016666666666666666
+  },
+  {
+   "from": "arcsec",
+   "to": "mas",
+   "factor": 999.9999999999999
+  },
+  {
+   "from": "arcsec",
+   "to": "uas",
+   "factor": 1000000.0
+  },
+  {
+   "from": "arcsec",
+   "to": "hourangle",
+   "factor": 1.851851851851852e-05
+  },
+  {
+   "from": "mas",
+   "to": "rad",
+   "factor": 4.84813681109536e-09
+  },
+  {
+   "from": "mas",
+   "to": "mrad",
+   "factor": 4.84813681109536e-06
+  },
+  {
+   "from": "mas",
+   "to": "deg",
+   "factor": 2.777777777777778e-07
+  },
+  {
+   "from": "mas",
+   "to": "arcmin",
+   "factor": 1.6666666666666667e-05
+  },
+  {
+   "from": "mas",
+   "to": "arcsec",
+   "factor": 0.001
+  },
+  {
+   "from": "mas",
+   "to": "uas",
+   "factor": 1000.0000000000001
+  },
+  {
+   "from": "mas",
+   "to": "hourangle",
+   "factor": 1.851851851851852e-08
+  },
+  {
+   "from": "uas",
+   "to": "rad",
+   "factor": 4.84813681109536e-12
+  },
+  {
+   "from": "uas",
+   "to": "mrad",
+   "factor": 4.8481368110953594e-09
+  },
+  {
+   "from": "uas",
+   "to": "deg",
+   "factor": 2.7777777777777777e-10
+  },
+  {
+   "from": "uas",
+   "to": "arcmin",
+   "factor": 1.6666666666666667e-08
+  },
+  {
+   "from": "uas",
+   "to": "arcsec",
+   "factor": 1e-06
+  },
+  {
+   "from": "uas",
+   "to": "mas",
+   "factor": 0.001
+  },
+  {
+   "from": "uas",
+   "to": "hourangle",
+   "factor": 1.851851851851852e-11
+  },
+  {
+   "from": "hourangle",
+   "to": "rad",
+   "factor": 0.2617993877991494
+  },
+  {
+   "from": "hourangle",
+   "to": "mrad",
+   "factor": 261.79938779914943
+  },
+  {
+   "from": "hourangle",
+   "to": "deg",
+   "factor": 14.999999999999998
+  },
+  {
+   "from": "hourangle",
+   "to": "arcmin",
+   "factor": 900.0
+  },
+  {
+   "from": "hourangle",
+   "to": "arcsec",
+   "factor": 53999.99999999999
+  },
+  {
+   "from": "hourangle",
+   "to": "mas",
+   "factor": 53999999.99999999
+  },
+  {
+   "from": "hourangle",
+   "to": "uas",
+   "factor": 53999999999.99999
+  },
+  {
+   "from": "sr",
+   "to": "deg^2",
+   "factor": 3282.806350011744
+  },
+  {
+   "from": "sr",
+   "to": "arcmin^2",
+   "factor": 11818102.86004228
+  },
+  {
+   "from": "Hz",
+   "to": "kHz",
+   "factor": 0.001
+  },
+  {
+   "from": "Hz",
+   "to": "MHz",
+   "factor": 1e-06
+  },
+  {
+   "from": "Hz",
+   "to": "GHz",
+   "factor": 1e-09
+  },
+  {
+   "from": "kHz",
+   "to": "Hz",
+   "factor": 1000.0
+  },
+  {
+   "from": "kHz",
+   "to": "MHz",
+   "factor": 0.001
+  },
+  {
+   "from": "kHz",
+   "to": "GHz",
+   "factor": 1e-06
+  },
+  {
+   "from": "MHz",
+   "to": "Hz",
+   "factor": 1000000.0
+  },
+  {
+   "from": "MHz",
+   "to": "kHz",
+   "factor": 1000.0
+  },
+  {
+   "from": "MHz",
+   "to": "GHz",
+   "factor": 0.001
+  },
+  {
+   "from": "GHz",
+   "to": "Hz",
+   "factor": 1000000000.0
+  },
+  {
+   "from": "GHz",
+   "to": "kHz",
+   "factor": 1000000.0
+  },
+  {
+   "from": "GHz",
+   "to": "MHz",
+   "factor": 1000.0
+  },
+  {
+   "from": "J",
+   "to": "erg",
+   "factor": 10000000.0
+  },
+  {
+   "from": "J",
+   "to": "eV",
+   "factor": 6.241509074460763e+18
+  },
+  {
+   "from": "J",
+   "to": "keV",
+   "factor": 6241509074460763.0
+  },
+  {
+   "from": "erg",
+   "to": "J",
+   "factor": 1.0000000000000001e-07
+  },
+  {
+   "from": "erg",
+   "to": "eV",
+   "factor": 624150907446.0764
+  },
+  {
+   "from": "erg",
+   "to": "keV",
+   "factor": 624150907.4460764
+  },
+  {
+   "from": "eV",
+   "to": "J",
+   "factor": 1.602176634e-19
+  },
+  {
+   "from": "eV",
+   "to": "erg",
+   "factor": 1.6021766339999997e-12
+  },
+  {
+   "from": "eV",
+   "to": "keV",
+   "factor": 0.001
+  },
+  {
+   "from": "keV",
+   "to": "J",
+   "factor": 1.602176634e-16
+  },
+  {
+   "from": "keV",
+   "to": "erg",
+   "factor": 1.6021766339999998e-09
+  },
+  {
+   "from": "keV",
+   "to": "eV",
+   "factor": 1000.0
+  },
+  {
+   "from": "W",
+   "to": "L_sun",
+   "factor": 2.612330198537095e-27
+  },
+  {
+   "from": "W",
+   "to": "erg/s",
+   "factor": 10000000.0
+  },
+  {
+   "from": "L_sun",
+   "to": "W",
+   "factor": 3.828e+26
+  },
+  {
+   "from": "L_sun",
+   "to": "erg/s",
+   "factor": 3.8279999999999997e+33
+  },
+  {
+   "from": "Jy",
+   "to": "mJy",
+   "factor": 1000.0
+  },
+  {
+   "from": "mJy",
+   "to": "Jy",
+   "factor": 0.001
+  },
+  {
+   "from": "km/s",
+   "to": "m/s",
+   "factor": 1000.0
+  },
+  {
+   "from": "km/s",
+   "to": "cm/s",
+   "factor": 100000.0
+  },
+  {
+   "from": "km/s",
+   "to": "au/d",
+   "factor": 0.0005775483273639937
+  },
+  {
+   "from": "km/s",
+   "to": "pc/Myr",
+   "factor": 1.022712165045695
+  },
+  {
+   "from": "m/s",
+   "to": "km/s",
+   "factor": 0.001
+  },
+  {
+   "from": "m/s",
+   "to": "cm/s",
+   "factor": 100.0
+  },
+  {
+   "from": "m/s",
+   "to": "au/d",
+   "factor": 5.775483273639937e-07
+  },
+  {
+   "from": "m/s",
+   "to": "pc/Myr",
+   "factor": 0.001022712165045695
+  },
+  {
+   "from": "cm/s",
+   "to": "km/s",
+   "factor": 1e-05
+  },
+  {
+   "from": "cm/s",
+   "to": "m/s",
+   "factor": 0.01
+  },
+  {
+   "from": "cm/s",
+   "to": "au/d",
+   "factor": 5.7754832736399374e-09
+  },
+  {
+   "from": "cm/s",
+   "to": "pc/Myr",
+   "factor": 1.022712165045695e-05
+  },
+  {
+   "from": "au/d",
+   "to": "km/s",
+   "factor": 1731.4568368055554
+  },
+  {
+   "from": "au/d",
+   "to": "m/s",
+   "factor": 1731456.8368055555
+  },
+  {
+   "from": "au/d",
+   "to": "cm/s",
+   "factor": 173145683.68055555
+  },
+  {
+   "from": "au/d",
+   "to": "pc/Myr",
+   "factor": 1770.7819702525803
+  },
+  {
+   "from": "pc/Myr",
+   "to": "km/s",
+   "factor": 0.9777922216807892
+  },
+  {
+   "from": "pc/Myr",
+   "to": "m/s",
+   "factor": 977.7922216807891
+  },
+  {
+   "from": "pc/Myr",
+   "to": "cm/s",
+   "factor": 97779.22216807891
+  },
+  {
+   "from": "pc/Myr",
+   "to": "au/d",
+   "factor": 0.000564722262141263
+  },
+  {
+   "from": "mas/yr",
+   "to": "arcsec/yr",
+   "factor": 0.0010000000000000002
+  },
+  {
+   "from": "mas/yr",
+   "to": "deg/d",
+   "factor": 7.605141075366948e-10
+  },
+  {
+   "from": "arcsec/yr",
+   "to": "mas/yr",
+   "factor": 999.9999999999999
+  },
+  {
+   "from": "arcsec/yr",
+   "to": "deg/d",
+   "factor": 7.605141075366947e-07
+  },
+  {
+   "from": "deg/d",
+   "to": "mas/yr",
+   "factor": 1314900000.0
+  },
+  {
+   "from": "deg/d",
+   "to": "arcsec/yr",
+   "factor": 1314900.0000000002
+  },
+  {
+   "from": "cm/s^2",
+   "to": "m/s^2",
+   "factor": 0.01
+  },
+  {
+   "from": "m/s^2",
+   "to": "cm/s^2",
+   "factor": 100.0
+  },
+  {
+   "from": "W/m^2",
+   "to": "erg/(cm^2 s)",
+   "factor": 1000.0
+  },
+  {
+   "from": "erg/(cm^2 s)",
+   "to": "W/m^2",
+   "factor": 0.001
+  },
+  {
+   "from": "erg/s",
+   "to": "W",
+   "factor": 1.0000000000000001e-07
+  },
+  {
+   "from": "erg/s",
+   "to": "L_sun",
+   "factor": 2.6123301985370953e-34
+  },
+  {
+   "from": "g/cm^3",
+   "to": "kg/m^3",
+   "factor": 999.9999999999999
+  },
+  {
+   "from": "kg/m^3",
+   "to": "g/cm^3",
+   "factor": 0.001
+  },
+  {
+   "from": "deg^2",
+   "to": "sr",
+   "factor": 0.00030461741978670857
+  },
+  {
+   "from": "deg^2",
+   "to": "arcmin^2",
+   "factor": 3600.0000000000005
+  },
+  {
+   "from": "arcmin^2",
+   "to": "sr",
+   "factor": 8.461594994075237e-08
+  },
+  {
+   "from": "arcmin^2",
+   "to": "deg^2",
+   "factor": 0.0002777777777777778
+  }
+ ],
+ "incompatible": [
+  {
+   "from": "pc",
+   "to": "s"
+  },
+  {
+   "from": "deg",
+   "to": "m"
+  },
+  {
+   "from": "mas/yr",
+   "to": "km/s"
+  },
+  {
+   "from": "J",
+   "to": "W"
+  },
+  {
+   "from": "Jy",
+   "to": "W/m^2"
+  },
+  {
+   "from": "kg",
+   "to": "M_sun/s"
+  },
+  {
+   "from": "rad",
+   "to": ""
+  },
+  {
+   "from": "deg",
+   "to": ""
+  },
+  {
+   "from": "mas/yr",
+   "to": "Hz"
+  },
+  {
+   "from": "sr",
+   "to": "rad"
+  },
+  {
+   "from": "deg^2",
+   "to": "deg"
+  },
+  {
+   "from": "K",
+   "to": "eV"
+  },
+  {
+   "from": "Hz",
+   "to": "keV"
+  },
+  {
+   "from": "Angstrom",
+   "to": "Hz"
+  },
+  {
+   "from": "erg/s",
+   "to": "erg"
+  },
+  {
+   "from": "g/cm^3",
+   "to": "kg"
+  },
+  {
+   "from": "m/s^2",
+   "to": "m/s"
+  },
+  {
+   "from": "m^3/(kg s^2)",
+   "to": "m^3/s^2"
+  }
+ ],
+ "log_conversions": [
+  {
+   "from": "mag",
+   "to": "dex",
+   "value": -1.2,
+   "expected": 0.48
+  },
+  {
+   "from": "mag",
+   "to": "dex",
+   "value": 0.0,
+   "expected": -0.0
+  },
+  {
+   "from": "mag",
+   "to": "dex",
+   "value": 1.0,
+   "expected": -0.4
+  },
+  {
+   "from": "mag",
+   "to": "dex",
+   "value": 1.5,
+   "expected": -0.6000000000000001
+  },
+  {
+   "from": "mag",
+   "to": "dex",
+   "value": 4.437,
+   "expected": -1.7748000000000002
+  },
+  {
+   "from": "dex",
+   "to": "mag",
+   "value": -1.2,
+   "expected": 3.0
+  },
+  {
+   "from": "dex",
+   "to": "mag",
+   "value": 0.0,
+   "expected": -0.0
+  },
+  {
+   "from": "dex",
+   "to": "mag",
+   "value": 1.0,
+   "expected": -2.5
+  },
+  {
+   "from": "dex",
+   "to": "mag",
+   "value": 1.5,
+   "expected": -3.75
+  },
+  {
+   "from": "dex",
+   "to": "mag",
+   "value": 4.437,
+   "expected": -11.092500000000001
+  },
+  {
+   "from": "log10(L_sun)",
+   "to": "log10(W)",
+   "value": -1.2,
+   "expected": 25.382971929104805
+  },
+  {
+   "from": "log10(L_sun)",
+   "to": "log10(W)",
+   "value": 0.0,
+   "expected": 26.582971929104804
+  },
+  {
+   "from": "log10(L_sun)",
+   "to": "log10(W)",
+   "value": 1.0,
+   "expected": 27.582971929104804
+  },
+  {
+   "from": "log10(L_sun)",
+   "to": "log10(W)",
+   "value": 1.5,
+   "expected": 28.082971929104804
+  },
+  {
+   "from": "log10(L_sun)",
+   "to": "log10(W)",
+   "value": 4.437,
+   "expected": 31.019971929104805
+  },
+  {
+   "from": "log10(W)",
+   "to": "log10(L_sun)",
+   "value": -1.2,
+   "expected": -27.782971929104807
+  },
+  {
+   "from": "log10(W)",
+   "to": "log10(L_sun)",
+   "value": 0.0,
+   "expected": -26.582971929104804
+  },
+  {
+   "from": "log10(W)",
+   "to": "log10(L_sun)",
+   "value": 1.0,
+   "expected": -25.582971929104804
+  },
+  {
+   "from": "log10(W)",
+   "to": "log10(L_sun)",
+   "value": 1.5,
+   "expected": -25.082971929104804
+  },
+  {
+   "from": "log10(W)",
+   "to": "log10(L_sun)",
+   "value": 4.437,
+   "expected": -22.145971929104807
+  },
+  {
+   "from": "log10(cm/s^2)",
+   "to": "log10(m/s^2)",
+   "value": -1.2,
+   "expected": -3.2
+  },
+  {
+   "from": "log10(cm/s^2)",
+   "to": "log10(m/s^2)",
+   "value": 0.0,
+   "expected": -2.0
+  },
+  {
+   "from": "log10(cm/s^2)",
+   "to": "log10(m/s^2)",
+   "value": 1.0,
+   "expected": -1.0
+  },
+  {
+   "from": "log10(cm/s^2)",
+   "to": "log10(m/s^2)",
+   "value": 1.5,
+   "expected": -0.5
+  },
+  {
+   "from": "log10(cm/s^2)",
+   "to": "log10(m/s^2)",
+   "value": 4.437,
+   "expected": 2.4370000000000003
+  },
+  {
+   "from": "log10(m/s^2)",
+   "to": "log10(cm/s^2)",
+   "value": -1.2,
+   "expected": 0.8
+  },
+  {
+   "from": "log10(m/s^2)",
+   "to": "log10(cm/s^2)",
+   "value": 0.0,
+   "expected": 2.0
+  },
+  {
+   "from": "log10(m/s^2)",
+   "to": "log10(cm/s^2)",
+   "value": 1.0,
+   "expected": 3.0
+  },
+  {
+   "from": "log10(m/s^2)",
+   "to": "log10(cm/s^2)",
+   "value": 1.5,
+   "expected": 3.5
+  },
+  {
+   "from": "log10(m/s^2)",
+   "to": "log10(cm/s^2)",
+   "value": 4.437,
+   "expected": 6.437
+  }
+ ],
+ "propagation": [
+  {
+   "op": "plus",
+   "a": {
+    "value": 1.3,
+    "sigma": 0.05,
+    "unit": "pc"
+   },
+   "b": {
+    "value": 2.7,
+    "sigma": 0.1,
+    "unit": "pc"
+   },
+   "result_unit": "pc",
+   "value": 4.0,
+   "sigma": 0.1118033988749895
+  },
+  {
+   "op": "plus",
+   "a": {
+    "value": 1.3,
+    "sigma": 0.05,
+    "unit": "pc"
+   },
+   "b": {
+    "value": 4.2465,
+    "sigma": 0.0003,
+    "unit": "ly"
+   },
+   "result_unit": "pc",
+   "value": 2.601982818710341,
+   "sigma": 0.05000008460390163
+  },
+  {
+   "op": "plus",
+   "a": {
+    "value": 4.2465,
+    "sigma": 0.0003,
+    "unit": "ly"
+   },
+   "b": {
+    "value": 1.3,
+    "sigma": 0.05,
+    "unit": "pc"
+   },
+   "result_unit": "ly",
+   "value": 8.486532910317663,
+   "sigma": 0.16307846479939261
+  },
+  {
+   "op": "plus",
+   "a": {
+    "value": -12.3,
+    "sigma": 0.4,
+    "unit": "km/s"
+   },
+   "b": {
+    "value": 850.0,
+    "sigma": 20.0,
+    "unit": "m/s"
+   },
+   "result_unit": "km/s",
+   "value": -11.450000000000001,
+   "sigma": 0.4004996878900158
+  },
+  {
+   "op": "plus",
+   "a": {
+    "value": 0.0,
+    "sigma": 0.1,
+    "unit": "mas"
+   },
+   "b": {
+    "value": 0.0021,
+    "sigma": 0.0001,
+    "unit": "arcsec"
+   },
+   "result_unit": "mas",
+   "value": 2.0999999999999996,
+   "sigma": 0.1414213562373095
+  },
+  {
+   "op": "plus",
+   "a": {
+    "value": -23.5,
+    "sigma": 0.01,
+    "unit": "deg"
+   },
+   "b": {
+    "value": 30.0,
+    "sigma": 0.5,
+    "unit": "arcmin"
+   },
+   "result_unit": "deg",
+   "value": -23.0,
+   "sigma": 0.013017082793177757
+  },
+  {
+   "op": "plus",
+   "a": {
+    "value": 1.0,
+    "sigma": 0.0,
+    "unit": "M_sun"
+   },
+   "b": {
+    "value": 1e+30,
+    "sigma": 1e+28,
+    "unit": "kg"
+   },
+   "result_unit": "M_sun",
+   "value": 1.502914421587004,
+   "sigma": 0.005029144215870041
+  },
+  {
+   "op": "plus",
+   "a": {
+    "value": 1e-20,
+    "sigma": 1e-22,
+    "unit": "J"
+   },
+   "b": {
+    "value": 5e-14,
+    "sigma": 1e-15,
+    "unit": "erg"
+   },
+   "result_unit": "J",
+   "value": 1.4999999999999998e-20,
+   "sigma": 1.414213562373095e-22
+  },
+  {
+   "op": "plus",
+   "a": {
+    "value": 1.5,
+    "sigma": 0.1,
+    "unit": "d"
+   },
+   "b": {
+    "value": 6.0,
+    "sigma": 0.5,
+    "unit": "h"
+   },
+   "result_unit": "h",
+   "value": 42.0,
+   "sigma": 2.451530134426253
+  },
+  {
+   "op": "minus",
+   "a": {
+    "value": 10.0,
+    "sigma": 0.3,
+    "unit": "pc"
+   },
+   "b": {
+    "value": 12.5,
+    "sigma": 0.4,
+    "unit": "pc"
+   },
+   "result_unit": "pc",
+   "value": -2.5,
+   "sigma": 0.5
+  },
+  {
+   "op": "minus",
+   "a": {
+    "value": 1.0,
+    "sigma": 1e-09,
+    "unit": "au"
+   },
+   "b": {
+    "value": 100000000.0,
+    "sigma": 0.0,
+    "unit": "km"
+   },
+   "result_unit": "au",
+   "value": 0.3315412877731554,
+   "sigma": 1e-09
+  },
+  {
+   "op": "minus",
+   "a": {
+    "value": -350.2,
+    "sigma": 0.3,
+    "unit": "mas/yr"
+   },
+   "b": {
+    "value": -0.1,
+    "sigma": 0.001,
+    "unit": "arcsec/yr"
+   },
+   "result_unit": "mas/yr",
+   "value": -250.2,
+   "sigma": 1.0440306508910548
+  },
+  {
+   "op": "minus",
+   "a": {
+    "value": 4567.0,
+    "sigma": 1.0,
+    "unit": "Myr"
+   },
+   "b": {
+    "value": 4.5,
+    "sigma": 0.05,
+    "unit": "Gyr"
+   },
+   "result_unit": "Myr",
+   "value": 67.0,
+   "sigma": 50.00999900019995
+  },
+  {
+   "op": "minus",
+   "a": {
+    "value": 1.2,
+    "sigma": 0.1,
+    "unit": "Jy"
+   },
+   "b": {
+    "value": 300.0,
+    "sigma": 10.0,
+    "unit": "mJy"
+   },
+   "result_unit": "mJy",
+   "value": 899.9999999999999,
+   "sigma": 100.4987562112089
+  },
+  {
+   "op": "minus",
+   "a": {
+    "value": 3e+30,
+    "sigma": 1e+29,
+    "unit": "kg"
+   },
+   "b": {
+    "value": 1.0,
+    "sigma": 0.01,
+    "unit": "M_sun"
+   },
+   "result_unit": "kg",
+   "value": 1.0115901293019488e+30,
+   "sigma": 1.0195772350042416e+29
+  },
+  {
+   "op": "times",
+   "a": {
+    "value": 1.2,
+    "sigma": 0.1,
+    "unit": "mas"
+   },
+   "b": {
+    "value": 3.0,
+    "sigma": 0.2,
+    "unit": "yr"
+   },
+   "result_unit": "arcsec yr",
+   "value": 0.0036,
+   "sigma": 0.00038418745424597094
+  },
+  {
+   "op": "times",
+   "a": {
+    "value": 10.0,
+    "sigma": 1.0,
+    "unit": "km/s"
+   },
+   "b": {
+    "value": 2.0,
+    "sigma": 0.1,
+    "unit": "Myr"
+   },
+   "result_unit": "pc",
+   "value": 20.454243300913898,
+   "sigma": 2.2868539224581586
+  },
+  {
+   "op": "times",
+   "a": {
+    "value": 5.0,
+    "sigma": 0.2,
+    "unit": "kg"
+   },
+   "b": {
+    "value": 9.81,
+    "sigma": 0.01,
+    "unit": "m/s^2"
+   },
+   "result_unit": "kg m/s^2",
+   "value": 49.050000000000004,
+   "sigma": 1.9626370015874053
+  },
+  {
+   "op": "times",
+   "a": {
+    "value": -3.5,
+    "sigma": 0.2,
+    "unit": "m"
+   },
+   "b": {
+    "value": 4.0,
+    "sigma": 0.3,
+    "unit": "s"
+   },
+   "result_unit": "m s",
+   "value": -14.0,
+   "sigma": 1.3200378782444087
+  },
+  {
+   "op": "times",
+   "a": {
+    "value": 2.0,
+    "sigma": 0.0,
+    "unit": "R_sun"
+   },
+   "b": {
+    "value": 3.0,
+    "sigma": 0.1,
+    "unit": "R_sun"
+   },
+   "result_unit": "R_sun^2",
+   "value": 6.0,
+   "sigma": 0.2
+  },
+  {
+   "op": "times",
+   "a": {
+    "value": 1e-20,
+    "sigma": 1e-21,
+    "unit": "g"
+   },
+   "b": {
+    "value": 1e+30,
+    "sigma": 1e+28,
+    "unit": "cm/s^2"
+   },
+   "result_unit": "kg m/s^2",
+   "value": 100000.00000000001,
+   "sigma": 10049.87562112089
+  },
+  {
+   "op": "times",
+   "a": {
+    "value": 1361.0,
+    "sigma": 1.0,
+    "unit": "W/m^2"
+   },
+   "b": {
+    "value": 100000000000000.0,
+    "sigma": 1000000000000.0,
+    "unit": "m^2"
+   },
+   "result_unit": "W",
+   "value": 1.361e+17,
+   "sigma": 1364668824294011.8
+  },
+  {
+   "op": "times",
+   "a": {
+    "value": 1420400000.0,
+    "sigma": 1.0,
+    "unit": "Hz"
+   },
+   "b": {
+    "value": 0.001,
+    "sigma": 1e-06,
+    "unit": "s"
+   },
+   "result_unit": "",
+   "value": 1420400.0,
+   "sigma": 1420.4000000003518
+  },
+  {
+   "op": "times",
+   "a": {
+    "value": 1.0,
+    "sigma": 0.01,
+    "unit": "L_sun"
+   },
+   "b": {
+    "value": 10.0,
+    "sigma": 1.0,
+    "unit": "Gyr"
+   },
+   "result_unit": "erg",
+   "value": 1.2080249279999998e+51,
+   "sigma": 1.2140500273613518e+50
+  },
+  {
+   "op": "times",
+   "a": {
+    "value": -2.0,
+    "sigma": 0.1,
+    "unit": "deg"
+   },
+   "b": {
+    "value": -3.0,
+    "sigma": 0.2,
+    "unit": "deg"
+   },
+   "result_unit": "arcmin^2",
+   "value": 21600.000000000004,
+   "sigma": 1800.0000000000002
+  },
+  {
+   "op": "div",
+   "a": {
+    "value": 25.0,
+    "sigma": 1.0,
+    "unit": "km/s"
+   },
+   "b": {
+    "value": 3.0,
+    "sigma": 0.2,
+    "unit": "pc"
+   },
+   "result_unit": "km/(s pc)",
+   "value": 8.333333333333334,
+   "sigma": 0.6478835438717001
+  },
+  {
+   "op": "div",
+   "a": {
+    "value": 7000.0,
+    "sigma": 200.0,
+    "unit": "km/s"
+   },
+   "b": {
+    "value": 100.0,
+    "sigma": 5.0,
+    "unit": "Mpc"
+   },
+   "result_unit": "km/(s Mpc)",
+   "value": 70.0,
+   "sigma": 4.031128874149275
+  },
+  {
+   "op": "div",
+   "a": {
+    "value": 1.0,
+    "sigma": 0.004,
+    "unit": "R_sun"
+   },
+   "b": {
+    "value": 109.0,
+    "sigma": 1.0,
+    "unit": "R_earth"
+   },
+   "result_unit": "",
+   "value": 1.0007006486789876,
+   "sigma": 0.01001540881106685
+  },
+  {
+   "op": "div",
+   "a": {
+    "value": 2.3,
+    "sigma": 0.2,
+    "unit": "M_jup"
+   },
+   "b": {
+    "value": 15.0,
+    "sigma": 1.0,
+    "unit": "M_earth"
+   },
+   "result_unit": "",
+   "value": 48.733689011183465,
+   "sigma": 5.339816179182843
+  },
+  {
+   "op": "div",
+   "a": {
+    "value": 1.0,
+    "sigma": 0.001,
+    "unit": "au"
+   },
+   "b": {
+    "value": 365.25,
+    "sigma": 0.01,
+    "unit": "d"
+   },
+   "result_unit": "km/s",
+   "value": 4.740470463533348,
+   "sigma": 0.004742246818023247
+  },
+  {
+   "op": "div",
+   "a": {
+    "value": 100.0,
+    "sigma": 5.0,
+    "unit": "pc"
+   },
+   "b": {
+    "value": 20.0,
+    "sigma": 2.0,
+    "unit": "km/s"
+   },
+   "result_unit": "Myr",
+   "value": 4.8889611084039455,
+   "sigma": 0.5466024688871971
+  },
+  {
+   "op": "div",
+   "a": {
+    "value": 3.828e+33,
+    "sigma": 1e+31,
+    "unit": "erg"
+   },
+   "b": {
+    "value": 1.0,
+    "sigma": 0.0,
+    "unit": "s"
+   },
+   "result_unit": "L_sun",
+   "value": 1.0000000000000002,
+   "sigma": 0.002612330198537095
+  },
+  {
+   "op": "div",
+   "a": {
+    "value": 1e-20,
+    "sigma": 2e-21,
+    "unit": "kg"
+   },
+   "b": {
+    "value": 1e-06,
+    "sigma": 1e-08,
+    "unit": "m^3"
+   },
+   "result_unit": "g/cm^3",
+   "value": 1e-17,
+   "sigma": 2.0024984394500782e-18
+  },
+  {
+   "op": "div",
+   "a": {
+    "value": -0.35,
+    "sigma": 0.02,
+    "unit": "arcsec"
+   },
+   "b": {
+    "value": 2.5,
+    "sigma": 0.1,
+    "unit": "yr"
+   },
+   "result_unit": "mas/yr",
+   "value": -139.99999999999997,
+   "sigma": 9.76524449258696
+  },
+  {
+   "op": "div",
+   "a": {
+    "value": 1361000.0,
+    "sigma": 1000.0,
+    "unit": "erg/(cm^2 s)"
+   },
+   "b": {
+    "value": 1361.0,
+    "sigma": 1.0,
+    "unit": "W/m^2"
+   },
+   "result_unit": "",
+   "value": 1.0,
+   "sigma": 0.0010390988702227001
+  },
+  {
+   "op": "pow",
+   "a": {
+    "value": 3.0,
+    "sigma": 0.2,
+    "unit": "pc"
+   },
+   "exponent": 2,
+   "result_unit": "pc^2",
+   "value": 9.0,
+   "sigma": 1.2000000000000002
+  },
+  {
+   "op": "pow",
+   "a": {
+    "value": 2.0,
+    "sigma": 0.1,
+    "unit": "R_sun"
+   },
+   "exponent": 3,
+   "result_unit": "m^3",
+   "value": 2.693741995944e+27,
+   "sigma": 4.040612993916e+26
+  },
+  {
+   "op": "pow",
+   "a": {
+    "value": 0.25,
+    "sigma": 0.01,
+    "unit": "s"
+   },
+   "exponent": -1,
+   "result_unit": "Hz",
+   "value": 4.0,
+   "sigma": 0.16
+  },
+  {
+   "op": "pow",
+   "a": {
+    "value": -4.0,
+    "sigma": 0.1,
+    "unit": "s"
+   },
+   "exponent": -1,
+   "result_unit": "Hz",
+   "value": -0.25,
+   "sigma": 0.00625
+  },
+  {
+   "op": "pow",
+   "a": {
+    "value": 41252.96,
+    "sigma": 1.0,
+    "unit": "deg^2"
+   },
+   "exponent": 0.5,
+   "result_unit": "deg",
+   "value": 203.10824700144502,
+   "sigma": 0.0024617414968701036
+  },
+  {
+   "op": "pow",
+   "a": {
+    "value": 9.0,
+    "sigma": 0.6,
+    "unit": "arcmin^2"
+   },
+   "exponent": 0.5,
+   "result_unit": "arcsec",
+   "value": 180.0,
+   "sigma": 5.999999999999999
+  },
+  {
+   "op": "pow",
+   "a": {
+    "value": 2.0,
+    "sigma": 0.1,
+    "unit": "ms"
+   },
+   "exponent": -2,
+   "result_unit": "Hz^2",
+   "value": 250000.0,
+   "sigma": 25000.0
+  },
+  {
+   "op": "pow",
+   "a": {
+    "value": 1e-20,
+    "sigma": 1e-22,
+    "unit": "m"
+   },
+   "exponent": 3,
+   "result_unit": "cm^3",
+   "value": 9.999999999999997e-55,
+   "sigma": 3e-56
+  },
+  {
+   "op": "pow",
+   "a": {
+    "value": 3e+30,
+    "sigma": 1e+29,
+    "unit": "cm"
+   },
+   "exponent": 2,
+   "result_unit": "km^2",
+   "value": 8.999999999999999e+50,
+   "sigma": 5.999999999999999e+49
+  },
+  {
+   "op": "pow",
+   "a": {
+    "value": -2.0,
+    "sigma": 0.1,
+    "unit": "km/s"
+   },
+   "exponent": 2,
+   "result_unit": "m^2/s^2",
+   "value": 4000000.0,
+   "sigma": 400000.0
+  },
+  {
+   "op": "pow",
+   "a": {
+    "value": -1.5,
+    "sigma": 0.1,
+    "unit": "mas"
+   },
+   "exponent": 3,
+   "result_unit": "mas^3",
+   "value": -3.375,
+   "sigma": 0.675
+  },
+  {
+   "op": "pow",
+   "a": {
+    "value": 4.0,
+    "sigma": 0.2,
+    "unit": "km/s"
+   },
+   "exponent": -1,
+   "result_unit": "s/km",
+   "value": 0.25,
+   "sigma": 0.0125
+  }
+ ],
+ "constants": {
+  "c": {
+   "name": "Speed of light in vacuum",
+   "value": 299792458.0,
+   "unit": "m/s",
+   "reference": "CODATA 2022"
+  },
+  "G": {
+   "name": "Gravitational constant",
+   "value": 6.6743e-11,
+   "sigma": 1.5e-15,
+   "unit": "m^3/(kg s^2)",
+   "reference": "CODATA 2022"
+  },
+  "au": {
+   "name": "Astronomical Unit",
+   "value": 149597870700.0,
+   "unit": "m",
+   "reference": "IAU 2012 Resolution B2"
+  },
+  "pc": {
+   "name": "Parsec",
+   "value": 3.085677581491367e+16,
+   "unit": "m",
+   "reference": "Derived from au + IAU 2015 Resolution B 2 note [4]"
+  },
+  "R_sun": {
+   "name": "Nominal solar radius",
+   "value": 695700000.0,
+   "unit": "m",
+   "reference": "IAU 2015 Resolution B 3"
+  },
+  "M_sun": {
+   "name": "Solar mass",
+   "value": 1.988409870698051e+30,
+   "sigma": 4.468805426856864e+25,
+   "unit": "kg",
+   "reference": "IAU 2015 Resolution B 3 + CODATA 2022"
+  },
+  "L_sun": {
+   "name": "Nominal solar luminosity",
+   "value": 3.828e+26,
+   "unit": "W",
+   "reference": "IAU 2015 Resolution B 3"
+  },
+  "GM_sun": {
+   "name": "Nominal solar mass parameter",
+   "value": 1.3271244e+20,
+   "unit": "m^3/s^2",
+   "reference": "IAU 2015 Resolution B 3"
+  },
+  "R_earth": {
+   "name": "Nominal Earth equatorial radius",
+   "value": 6378100.0,
+   "unit": "m",
+   "reference": "IAU 2015 Resolution B 3"
+  },
+  "M_earth": {
+   "name": "Earth mass",
+   "value": 5.972167867791379e+24,
+   "sigma": 1.3422009501651213e+20,
+   "unit": "kg",
+   "reference": "IAU 2015 Resolution B 3 + CODATA 2022"
+  },
+  "GM_earth": {
+   "name": "Nominal Earth mass parameter",
+   "value": 398600400000000.0,
+   "unit": "m^3/s^2",
+   "reference": "IAU 2015 Resolution B 3"
+  },
+  "R_jup": {
+   "name": "Nominal Jupiter equatorial radius",
+   "value": 71492000.0,
+   "unit": "m",
+   "reference": "IAU 2015 Resolution B 3"
+  },
+  "M_jup": {
+   "name": "Jupiter mass",
+   "value": 1.8981245973360505e+27,
+   "sigma": 4.26589589320839e+22,
+   "unit": "kg",
+   "reference": "IAU 2015 Resolution B 3 + CODATA 2022"
+  },
+  "GM_jup": {
+   "name": "Nominal Jupiter mass parameter",
+   "value": 1.2668653e+17,
+   "unit": "m^3/s^2",
+   "reference": "IAU 2015 Resolution B 3"
+  },
+  "yr": {
+   "name": "Julian year",
+   "value": 31557600.0,
+   "unit": "s",
+   "reference": "astropy.units.yr (365.25 d)"
+  },
+  "ly": {
+   "name": "Light year",
+   "value": 9460730472580800.0,
+   "unit": "m",
+   "reference": "astropy.units.lyr (c times the Julian year)"
+  }
+ }
+}

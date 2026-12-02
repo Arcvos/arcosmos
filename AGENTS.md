@@ -224,24 +224,41 @@ whether they offer a bulk dump or the replication feed their mirrors use. Also a
 
 ## Repo layout
 
-pnpm workspace (`pnpm@12`) with three Workers packages, plus a Python ingestion project.
+pnpm workspace (`pnpm@12`) with three Workers packages and the npm packages, plus a Python
+ingestion project.
 
 | Path        | Stack                                                                 |
 | ----------- | --------------------------------------------------------------------- |
 | `api/`      | Hono on Cloudflare Workers, managed with Wrangler. `src/v1/` is the public API; `src/auth.ts` is sign-in; `src/gaia/` reads Gaia tiles from R2 |
 | `frontend/` | TanStack Start, React 19, Tailwind 4, built with Vite+ (`vp`, not `vite`) |
 | `monitor/`  | A Worker on a cron trigger that checks production and emails alerts. See Operations |
+| `packages/` | The `@arcosmos` npm packages. So far `astronomy`: units and quantities with uncertainties. See below |
 | `ingest/`   | Python (uv): catalog loads, SIMBAD harvest, identity sync, Gaia tile builds. See `ingest/README.md` |
 | `db/`       | PostgreSQL migrations, applied by `pnpm ingest migrate`               |
 | `brand/`    | Logo master (`arcosmos-logo.png`). Favicons in `frontend/public/` are rendered from it by `uv run frontend/scripts/render-favicons.py` |
 
-**Planned: npm packages** under `packages/`, published to the `@arcosmos` npm org (claimed
-2026-12-02): `erfa` (ERFA translated to TypeScript), `astronomy` (quantities, frames and time, no key
-needed) and `sdk` (the API client), plus a Python SDK. Nothing is built yet. The plan, with what's
-decided and what's open, is the Claude Doc
-[Arcosmos npm packages: the plan](https://claude.ai/artifact/XVypeU5gv14pTGosaaipcK). Read it
-(with the docs tools) before any package or SDK work. Once the packages exist, the code and this
-file win over it.
+**The npm packages** (`packages/`, for the `@arcosmos` npm org, claimed 2026-12-02): `erfa` (ERFA
+translated to TypeScript), `astronomy` (quantities, frames and time, no key needed) and `sdk`
+(the API client), plus a Python SDK. The plan, with what's decided and what's open, is the Claude
+Doc [Arcosmos npm packages: the plan](https://claude.ai/artifact/XVypeU5gv14pTGosaaipcK). Read it
+(with the docs tools) before any package or SDK work. Where it and the code disagree, the code and
+this file win.
+
+- **Built so far:** `@arcosmos/astronomy`'s units and quantities (`packages/astronomy/README.md`).
+  The API's `quantities.ts` takes its units and factors from it, keeping its own Zod and OpenAPI
+  parts.
+- **Nothing is published:** every package is `"private": true` until the repo is public and its
+  license is chosen. Versions and changelogs are Changesets' (`.changeset/README.md`).
+- **The workspace reads the TypeScript source:** a package's `exports` point at `src/`, and
+  `publishConfig.exports` at the `dist/` its build makes for npm. The source uses only syntax a
+  type stripper can erase (`erasableSyntaxOnly`), so Node runs it as is.
+- **Checked against Astropy:** `packages/astronomy/oracle/` writes
+  `test/fixtures/astropy.json` with Astropy and the `uncertainties` package, and the tests compare
+  every factor, conversion and propagated error with it. Regenerate with
+  `uv run --project packages/astronomy/oracle python packages/astronomy/oracle/generate.py`.
+- **The rules between them,** checked in CI by `pnpm check:packages` (`scripts/check-packages.mjs`):
+  imports point `sdk` → `astronomy` → `erfa`; none reaches into `api/` or `frontend/`; and `erfa`
+  and `astronomy` use no network and no Node built-ins.
 
 **Production** is `https://arcosmos.space` (the frontend) and `https://api.arcosmos.space` (the API),
 each a Custom Domain declared in its package's `wrangler.jsonc` (`routes`). The workers.dev addresses
@@ -882,7 +899,7 @@ The API opens two PostgreSQL clients per request, each only when first used (`db
   unique tie-breaker, never OFFSET. A cursor encodes the query it belongs to, and a mismatch is a
   400.
 - **Physical quantities in query parameters** are strings with a unit, such as `10 ly` or `3 pc`,
-  parsed by `api/src/v1/quantities.ts`. A bare number is rejected. Metadata echoes the parsed value
+  parsed by `api/src/v1/quantities.ts`, with units from `@arcosmos/astronomy`. A bare number is rejected. Metadata echoes the parsed value
   and its value in the canonical unit. The exception is celestial coordinates (`ra`, `dec`), which
   are ICRS decimal degrees, as in VO Cone Search.
 - **Batch routes** answer 200 with a status for each item, so one bad item doesn't fail the list.
@@ -1764,7 +1781,9 @@ pnpm dev:api        # api only
 pnpm dev:frontend   # frontend only, on port 3000
 pnpm build
 pnpm deploy         # the API, the frontend and the monitor
-pnpm test           # the API's suite and the monitor's (pnpm --filter api test:watch to rerun on change)
+pnpm test           # the API's suite, the monitor's and the npm packages' (pnpm --filter api test:watch to rerun on change)
+pnpm check:packages # the rules between the npm packages
+pnpm changeset      # describe a change to an npm package, for its version and changelog
 pnpm ingest <command>   # catalog ingestion; `pnpm ingest --help` lists commands
 pnpm ingest:prod <command>   # the same against production, from ingest/.env.production
 ```
@@ -1882,7 +1901,8 @@ production runtime. The plugin's bundled workerd must support the compatibility 
 
 - the API's typecheck, and its unit and contract tests, without a database;
 - the frontend's typecheck (after `build:types`), lint (`vp lint`) and tests (`vp test`);
-- the monitor's typecheck and tests.
+- the monitor's typecheck and tests;
+- the npm packages' rules (`pnpm check:packages`), typecheck, tests and build.
 
 Formatting (`vp check`) isn't checked yet: 12 frontend files fail it, and they need a commit of
 their own (`vp check --fix`).

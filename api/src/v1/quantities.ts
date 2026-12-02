@@ -3,26 +3,12 @@
 //
 // Each kind of quantity (a Dimension) has a canonical unit, the one the hosted catalog
 // publishes, so a bound is converted once and then compared with the published values
-// as they are. Conversion factors come from exact, defined constants, cited below.
+// as they are. The units and their factors come from @arcosmos/astronomy, which defines
+// them from exact constants (IAU 2012 B2, IAU 2015 B2 and B3: a mass ratio is a ratio of
+// GMs) and checks them against Astropy. The NASA Exoplanet Archive's Jupiter and Earth
+// columns agree with its ratios (11.209 and 317.83) to the digits the archive publishes.
+import { unit } from '@arcosmos/astronomy'
 import { z } from '@hono/zod-openapi'
-
-// IAU 2012 B2 (au) and IAU 2015 B2 (pc = 648000/pi au); a light year is c times a Julian year.
-const AU_M = 149_597_870_700
-const PC_M = AU_M * 648_000 / Math.PI
-const LY_M = 9_460_730_472_580_800
-export const PC_PER_LY = LY_M / PC_M
-
-// IAU 2015 Resolution B3 nominal values (Prša et al. 2016, AJ 152, 41), exact by definition:
-// equatorial radii, and GM for masses (a mass ratio is a GM ratio, free of G's uncertainty).
-// The NASA Exoplanet Archive's Jupiter and Earth columns agree with these ratios
-// (11.209 and 317.83) to the digits it publishes.
-const R_EARTH_EQ_M = 6.3781e6
-const R_JUP_EQ_M = 7.1492e7
-const GM_EARTH_M3_S2 = 3.986004e14
-const GM_JUP_M3_S2 = 1.2668653e17
-
-// A day is 86 400 SI seconds; a Julian year is 365.25 days (IAU).
-const DAYS_PER_JULIAN_YEAR = 365.25
 
 /** A kind of quantity: the unit values are compared in, and each unit accepted for it. */
 export interface Dimension<C extends string = string, U extends string = string> {
@@ -36,36 +22,42 @@ export interface Dimension<C extends string = string, U extends string = string>
 
 /**
  * A dimension whose values are zero or more, or with `signed`, of either sign (a leading
- * `-` or `+`). The unsigned pattern is the one every dimension had before signed ones.
+ * `-` or `+`), accepting `symbols` in that order. The unsigned pattern is the one every
+ * dimension had before signed ones.
  */
-function dimension<C extends string, U extends string>(
-  canonical: C, units: Record<U, number>, { signed = false } = {},
+function dimension<const C extends string, const U extends string>(
+  canonical: C, symbols: readonly U[], { signed = false } = {},
 ): Dimension<C, U> {
+  const target = unit(canonical)
+  // A magnitude converts to nothing else here, and its factor to itself is 1.
+  const units = Object.fromEntries(
+    symbols.map((s) => [s, (s as string) === canonical ? 1 : unit(s).to(target)]),
+  ) as Record<U, number>
   // Unit symbols are letters and underscores, so they need no escaping.
-  const symbols = Object.keys(units).join('|')
   const number = signed ? '[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)' : '\\d+(?:\\.\\d*)?|\\.\\d+'
-  return { canonical, units, pattern: new RegExp(`^\\s*(${number})\\s*(${symbols})\\s*$`) }
+  return { canonical, units, pattern: new RegExp(`^\\s*(${number})\\s*(${symbols.join('|')})\\s*$`) }
 }
 
 /** Distances, in parsecs. */
-export const DISTANCE = dimension('pc', { pc: 1, ly: PC_PER_LY })
+export const DISTANCE = dimension('pc', ['pc', 'ly'])
+export const PC_PER_LY = DISTANCE.units.ly
 /** Planet radii, in Earth equatorial radii. */
-export const PLANET_RADIUS = dimension('R_earth', { R_earth: 1, R_jup: R_JUP_EQ_M / R_EARTH_EQ_M })
+export const PLANET_RADIUS = dimension('R_earth', ['R_earth', 'R_jup'])
 /** Planet masses, in Earth masses. */
-export const PLANET_MASS = dimension('M_earth', { M_earth: 1, M_jup: GM_JUP_M3_S2 / GM_EARTH_M3_S2 })
+export const PLANET_MASS = dimension('M_earth', ['M_earth', 'M_jup'])
 /** Orbital periods, in days. `yr` is a Julian year. */
-export const PERIOD = dimension('d', { d: 1, h: 1 / 24, yr: DAYS_PER_JULIAN_YEAR })
+export const PERIOD = dimension('d', ['d', 'h', 'yr'])
 /** Temperatures, in kelvin. */
-export const TEMPERATURE = dimension('K', { K: 1 })
+export const TEMPERATURE = dimension('K', ['K'])
 /** Stellar flux a planet receives, relative to the flux Earth receives from the Sun. */
-export const INSOLATION = dimension('S_earth', { S_earth: 1 })
+export const INSOLATION = dimension('S_earth', ['S_earth'])
 /**
  * Magnitudes, and colors (differences of two magnitudes). Signed: the brightest stars have
  * negative magnitudes, and blue stars negative colors.
  */
-export const MAGNITUDE = dimension('mag', { mag: 1 }, { signed: true })
+export const MAGNITUDE = dimension('mag', ['mag'], { signed: true })
 /** Angles on the sky, in degrees. */
-export const ANGLE = dimension('deg', { arcsec: 1 / 3600, arcmin: 1 / 60, deg: 1 })
+export const ANGLE = dimension('deg', ['arcsec', 'arcmin', 'deg'])
 
 export interface Quantity<U extends string = string> {
   value: number

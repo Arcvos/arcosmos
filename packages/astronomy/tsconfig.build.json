@@ -1,0 +1,15 @@
+// Builds what npm publishes: ES modules and declarations in dist/, with the source's .ts
+// imports rewritten to .js.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "rewriteRelativeImportExtensions": true,
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "include": ["src"]
+}
