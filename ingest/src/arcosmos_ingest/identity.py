@@ -13,7 +13,9 @@ Runs as one transaction over the active releases and is safe to repeat:
      a. merges: when SIMBAD merged an object into another, the successor joins the
         predecessor's object;
      b. objects that have identifiers but no SIMBAD object yet are linked to the one
-        SIMBAD object that best shares them, if positions don't rule it out;
+        SIMBAD object that best shares them, if positions don't rule it out. Among equal
+        scores one of the object's own type wins, and a planet's names also match
+        SIMBAD's planets loosely (see _link_to_simbad);
      c. every other SIMBAD object gets an object of its own;
      d. SIMBAD's positions and coarse types fill in what other sources didn't set.
      SIMBAD's identifiers stay in simbad.ident; resolution and matching read them there.
@@ -85,6 +87,10 @@ MIN_SIMBAD_LINK = 0.9
 # A shared identifier with positions further apart than this is a false match. Generous,
 # because positions can be decades apart in epoch and the fastest stars move arcminutes.
 MAX_LINK_SEPARATION_ARCMIN = 10.0
+# A planet's name matched by its letters and digits alone ('GJ 667 C b' to SIMBAD's
+# 'GJ 667 Cb'), against SIMBAD's planets only. Slightly weaker than an exact match, which
+# always wins; strong enough to link on its own (1 x 0.95 x 0.95 >= MIN_SIMBAD_LINK).
+LOOSE_PLANET_NAME_FACTOR = 0.95
 JMDC_ID = JMDC.catalog.id
 # A JMDC star matched by the name its publication used (ID2) rather than the catalog's
 # own normalised name (ID1).
@@ -777,11 +783,22 @@ def _link_to_simbad(conn: psycopg.Connection, s: dict, params: dict) -> dict[str
     Each object takes its single best SIMBAD object, and each SIMBAD object its single
     best claimant; ties link nothing. A SIMBAD object that already had an object of its
     own (created before the other source arrived) has that object merged in.
+
+    Among equal scores, a SIMBAD object of the object's own type wins. Names compare
+    without case, so the archive's planet 'WASP-49 b' shares its name with SIMBAD's planet
+    'WASP-49b' and with the star 'WASP-49B'. Without this, about 260 planets tied, linked
+    to nothing, and stayed apart from SIMBAD's record of them. Only an object typed before
+    SIMBAD is read can prefer a type, which so far means the archive's planets.
+
+    A planet's names are also matched by their letters and digits alone against SIMBAD's
+    planets (LOOSE_PLANET_NAME_FACTOR), since SIMBAD writes a planet of a binary's
+    component without a space ('GJ 667 Cb', the archive's 'GJ 667 C b'), which
+    normalize_identifier keeps apart.
     """
     conn.execute(sql.SQL("""
         create temp table simbad_links on commit drop as
         with unlinked as (
-            select o.id, o.ra_deg, o.dec_deg from astronomical_objects o
+            select o.id, o.object_type, o.ra_deg, o.dec_deg from astronomical_objects o
             where o.merged_into is null
               and exists (select 1 from object_identifiers i where i.object_id = o.id)
               and not exists (
@@ -789,48 +806,68 @@ def _link_to_simbad(conn: psycopg.Connection, s: dict, params: dict) -> dict[str
                   join {basic} b on b.oid = r.record_key::bigint
                   where r.object_id = o.id and r.catalog_id = %(simbad)s)
         ),
-        candidates as (
-            select u.id as object_id, s.oidref as oid, max(w.score) as score,
-                   (array_agg(i.namespace order by w.score desc, i.namespace))[1] as via
+        simbad_planet_names as (
+            select s.oidref, loose_key(s.id) as loose
+            from {basic} b
+            join {otypedef} d on d.otype = b.otype
+            join {ident} s on s.oidref = b.oid
+            where simbad_candidate_type(d.path) = 'planet'
+        ),
+        shared as (
+            select u.id as object_id, s.oidref as oid, 'shared_' || i.namespace as method,
+                   i.confidence * case when i.namespace in ('gaia_dr3', 'gaia_dr2')
+                                       then 1 else %(factor)s end as score
             from unlinked u
             join object_identifiers i on i.object_id = u.id and i.confidence >= %(min)s
-            cross join lateral (
-                select i.confidence * case when i.namespace in ('gaia_dr3', 'gaia_dr2')
-                                           then 1 else %(factor)s end as score
-            ) w
             join {ident} s on s.normalized = i.normalized
-            join {basic} b on b.oid = s.oidref
+            union all
+            select u.id, p.oidref, 'loose_' || i.namespace,
+                   i.confidence * %(factor)s * %(loose)s
+            from unlinked u
+            join object_identifiers i on i.object_id = u.id and i.confidence >= %(min)s
+            join simbad_planet_names p on p.loose = loose_key(i.identifier)
+            where u.object_type = 'planet'
+        ),
+        candidates as (
+            select m.object_id, m.oid, max(m.score) as score,
+                   (array_agg(m.method order by m.score desc, m.method))[1] as method,
+                   coalesce(bool_or(u.object_type = simbad_candidate_type(d.path)), false)
+                       as same_type
+            from shared m
+            join unlinked u on u.id = m.object_id
+            join {basic} b on b.oid = m.oid
+            left join {otypedef} d on d.otype = b.otype
             where u.ra_deg is null or b.ra is null
                or 2 * asind(sqrt(power(sind((b.dec - u.dec_deg) / 2), 2)
                                  + cosd(u.dec_deg) * cosd(b.dec)
                                    * power(sind((b.ra - u.ra_deg) / 2), 2))) * 60
                   <= %(max_sep)s
-            group by u.id, s.oidref
+            group by m.object_id, m.oid
         ),
         best_for_object as (
-            select *, rank() over (partition by object_id order by score desc) as rk,
-                      count(*) over (partition by object_id, score) as tied
+            select *, rank() over (partition by object_id
+                                   order by score desc, same_type desc) as rk,
+                      count(*) over (partition by object_id, score, same_type) as tied
             from candidates
         ),
         picked as (
-            select object_id, oid, score, via from best_for_object
+            select object_id, oid, score, method, same_type from best_for_object
             where rk = 1 and tied = 1 and score >= %(min)s
         ),
         best_for_oid as (
-            select *, rank() over (partition by oid order by score desc) as rk,
-                      count(*) over (partition by oid, score) as tied
+            select *, rank() over (partition by oid order by score desc, same_type desc) as rk,
+                      count(*) over (partition by oid, score, same_type) as tied
             from picked
         )
-        select object_id, oid, score, via from best_for_oid where rk = 1 and tied = 1
-    """).format(ident=s["ident"], basic=s["basic"]),
+        select object_id, oid, score, method from best_for_oid where rk = 1 and tied = 1
+    """).format(ident=s["ident"], basic=s["basic"], otypedef=s["otypedef"]),
         {**params, "factor": SECONDARY_ID_FACTOR, "min": MIN_SIMBAD_LINK,
-         "max_sep": MAX_LINK_SEPARATION_ARCMIN})
+         "max_sep": MAX_LINK_SEPARATION_ARCMIN, "loose": LOOSE_PLANET_NAME_FACTOR})
 
     linked = conn.execute("""
         insert into object_catalog_records
             (catalog_id, record_key, object_id, release_id, source_row, match_method, confidence)
-        select %(simbad)s, l.oid::text, l.object_id, %(release)s, null, 'shared_' || l.via,
-               l.score
+        select %(simbad)s, l.oid::text, l.object_id, %(release)s, null, l.method, l.score
         from simbad_links l
         where not exists (select 1 from object_catalog_records r
                           where r.catalog_id = %(simbad)s and r.record_key = l.oid::text)
@@ -846,7 +883,7 @@ def _link_to_simbad(conn: psycopg.Connection, s: dict, params: dict) -> dict[str
     """).format(b_only=sql.SQL(SIMBAD_ONLY.format(o="b"))), params).rowcount
     # The merged-in object's record now belongs to the linked object; say how it got there.
     conn.execute("""
-        update object_catalog_records r set match_method = 'shared_' || l.via,
+        update object_catalog_records r set match_method = l.method,
                confidence = l.score
         from simbad_links l
         where r.catalog_id = %(simbad)s and r.record_key = l.oid::text
@@ -1365,6 +1402,11 @@ def _set_canonical_names(conn: psycopg.Connection, inputs: dict, stats: dict) ->
     traditional names, and planets keep their designations ('51 Peg b', not 'Dimidium').
     Objects without such a designation keep SIMBAD's names in SIMBAD's order: digits
     there don't make a name worse ('M 87*' is better than 'Vir A').
+
+    A planet's SIMBAD main identifier filed as a proper name counts as one only without
+    digits ('Proxima Centauri b', over the archive's 'Proxima Cen b'). SIMBAD files some
+    planet designations that way too ('NAME CD-59 7727Ab', 'NAME G 139-21b'), which beat
+    the archive's own names ('WASP-145 A b', 'GJ 1214 b'): about 200 planets.
     """
     own_candidates = sql.SQL("""
         select object_id, namespace, identifier, confidence from object_identifiers
@@ -1402,8 +1444,12 @@ def _set_canonical_names(conn: psycopg.Connection, inputs: dict, stats: dict) ->
             where r.catalog_id = {simbad} and r.confidence >= 0.9
             union all
             select r.object_id,
-                   case when simbad_namespace(b.main_id) = 'name' then 'simbad_main_name'
-                        else 'simbad_main' end,
+                   case when simbad_namespace(b.main_id) <> 'name' then 'simbad_main'
+                        when simbad_display_name(b.main_id) ~ '[0-9]' and exists (
+                                 select 1 from astronomical_objects o
+                                 where o.id = r.object_id and o.object_type = 'planet')
+                            then 'simbad_main'
+                        else 'simbad_main_name' end,
                    simbad_display_name(b.main_id), r.confidence
             from object_catalog_records r
             join {basic} b on b.oid = r.record_key::bigint
