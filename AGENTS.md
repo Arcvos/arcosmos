@@ -235,6 +235,14 @@ pnpm workspace (`pnpm@12`) with three Workers packages, plus a Python ingestion 
 | `db/`       | PostgreSQL migrations, applied by `pnpm ingest migrate`               |
 | `brand/`    | Logo master (`arcosmos-logo.png`). Favicons in `frontend/public/` are rendered from it by `uv run frontend/scripts/render-favicons.py` |
 
+**Planned: npm packages** under `packages/`, published to the `@arcosmos` npm org (claimed
+2026-12-02): `erfa` (ERFA translated to TypeScript), `astronomy` (quantities, frames and time, no key
+needed) and `sdk` (the API client), plus a Python SDK. Nothing is built yet. The plan, with what's
+decided and what's open, is the Claude Doc
+[Arcosmos npm packages: the plan](https://claude.ai/artifact/XVypeU5gv14pTGosaaipcK). Read it
+(with the docs tools) before any package or SDK work. Once the packages exist, the code and this
+file win over it.
+
 **Production** is `https://arcosmos.space` (the frontend) and `https://api.arcosmos.space` (the API),
 each a Custom Domain declared in its package's `wrangler.jsonc` (`routes`). The workers.dev addresses
 still answer but aren't official: don't name them in code, docs or examples. The API names the keys
