@@ -77,6 +77,14 @@ describeWithDatabase('counting', () => {
     expect(await logged(key)).toBe(4)
   })
 
+  it('counts a cross-match by its positions, as a batch resolve', async () => {
+    const { account, key } = await accountWithKey()
+    // 25 positions cost 3 requests: one per 10, rounded up.
+    const positions = Array.from({ length: 25 }, (_, i) => ({ ra: 10 + i, dec: 20 }))
+    expect((await postJson('/api/v1/sky/match', { positions, radius: '1 arcsec' }, withKey(key))).status).toBe(200)
+    await usedReaches(account, 3)
+  })
+
   it('leaves out the account routes, so checking usage doesn\'t add to it', async () => {
     const { account, key } = await accountWithKey()
     await api('/api/v1/catalogs', withKey(key))

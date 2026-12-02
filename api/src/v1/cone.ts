@@ -31,8 +31,8 @@ const MAX_RADIUS_DEG = 1
 const MAX_LIMIT = 1000
 const LIMIT_MESSAGE = `limit must be a whole number from 1 to ${MAX_LIMIT}.`
 const RADIUS_MESSAGE = `radius must be an angle (a number and arcsec, arcmin or deg), more than 0 and at most ${MAX_RADIUS_DEG} deg.`
-const RA_MESSAGE = 'ra must be a number of degrees from 0 up to (not including) 360.'
-const DEC_MESSAGE = 'dec must be a number of degrees from -90 to 90.'
+export const RA_MESSAGE = 'ra must be a number of degrees from 0 up to (not including) 360.'
+export const DEC_MESSAGE = 'dec must be a number of degrees from -90 to 90.'
 
 function orNull<T extends z.ZodType>(schema: T) {
   return z.union([schema, z.null()])
@@ -40,7 +40,7 @@ function orNull<T extends z.ZodType>(schema: T) {
 
 // --- Schemas ----------------------------------------------------------------------------
 
-const ConePositionSchema = z.object({
+export const ConePositionSchema = z.object({
   ra: z.number(),
   dec: z.number(),
   unit: z.literal('deg'),
@@ -68,7 +68,7 @@ const ConeMatchSchema = z.object({
   source: SourceSchema,
 }).openapi('ConeMatch', { description: 'An object within the cone, with the position it was matched on.' })
 
-const RadiusEchoSchema = z.object({
+export const RadiusEchoSchema = z.object({
   value: z.number().openapi({ example: 30 }),
   unit: z.enum(['arcsec', 'arcmin', 'deg']).openapi({ example: 'arcsec' }),
   deg: z.number().openapi({ description: 'The radius in degrees.', example: 0.008333 }),
@@ -117,7 +117,8 @@ const NOTES =
   + 'index, plus pixels Arcosmos computes for the 18,400 SIMBAD objects that lack one) and the few hundred '
   + 'objects known only from other hosted catalogs. Gaia sources are not included yet.\n\n'
   + '**Positions are as published,** at their catalog\'s epoch (J2000 for SIMBAD), with no proper motion '
-  + 'applied. A fast-moving nearby star can lie outside a small cone drawn around where it is today. Many '
+  + 'applied. A fast-moving nearby star can lie outside a small cone drawn around where it is today; '
+  + '`POST /sky/match` moves SIMBAD positions to another epoch before measuring. Many '
   + 'positions are approximate (SIMBAD quality C to E, errors of arcseconds or more), so check '
   + '`position.uncertainty` and `position.quality` before trusting a match at the edge of a small cone.\n\n'
   + '**Order.** Nearest first by `separation`, then by position. Each entry is one position, so an object '

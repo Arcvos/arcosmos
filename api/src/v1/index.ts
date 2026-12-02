@@ -25,6 +25,7 @@ import { API_KEYS_PAGE, PRICING_PAGE, authenticate } from './keys.ts'
 import { distanceBetween, distanceRoute, listNearbyRoute, nearPointRoute, searchNearby, searchNearPoint } from './nearby.ts'
 import { catalogInfo, getObjectRoute, loadObject, objectSummary, resolveObject } from './objects.ts'
 import { openEnums } from './open-enums.ts'
+import { match } from './match.ts'
 import { listPlanetsRoute, loadPlanets } from './planets.ts'
 import { periodOf } from './period.ts'
 import {
@@ -300,6 +301,7 @@ export const routes = v1
   .route('/', allStarsRouter)
   .route('/', brightStars)
   .route('/', names)
+  .route('/', match)
   .route('/', apiKeys)
   .route('/', account)
 

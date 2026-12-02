@@ -513,6 +513,38 @@ and the frontend shows the same reference inside the site at `/docs/api`.
 - **Positions are as published**, with no proper motion applied. An object cone is drawn on the
   target's SIMBAD position (J2000) when it has one, so the center and the results share an epoch.
 
+**Cross-match** (`match.ts`, `db/migrations/0021`): `POST /sky/match` takes up to 100 positions
+and a radius, and gives the objects within it of each, nearest first. Built 2026-12-02 on the
+user's choices: SIMBAD positions moved by proper motion, every object within the radius up to a
+limit, 100 positions at one request per 10, and stored objects only for now.
+
+- **The request:** `positions` (`ra`, `dec`, and an optional `epoch` as a Julian year, J2000 when
+  left out), `radius` (an angle, at most 60 arcsec) and `limit` (per position, default 5, at
+  most 50).
+- **What it searches:** what the cone search does, by the same pixels and the same exact test.
+  At J2000 its answers equal the cone's, which `integration/match.test.ts` holds. All the
+  positions go in one SQL statement.
+- **Gaia comes later.** Gaia sources aren't searched yet; they join with the Gaia cone search.
+  Adding them, or DR4, is an optional request field, so it breaks nothing.
+- **Epochs.** SIMBAD's positions are at J2000. Each SIMBAD candidate is moved by its proper
+  motion to the position's epoch before the exact test: linearly in RA* and Dec, ignoring
+  parallax and radial velocity. The answer gives `position` as published and `moved`, where it
+  was moved to, with an uncertainty from the position's and the proper motion's larger errors.
+  - To find stars that moved into the radius, the pixel search reaches 0.5"/yr further for
+    each year between the epochs (`FAST_MOVER_MAS_YR`).
+  - Faster objects are kept in `sky_fast_movers` (5,613 at 500 mas/yr or more, Barnard's star
+    the fastest at 10.4"/yr). Each position at another epoch tests them all, with a reach of
+    their own. Identity sync rebuilds the table (`refresh_sky_fast_movers()`).
+  - A star's planets share its position and proper motion in SIMBAD, so they match beside it.
+- **Statuses**, per position, in the order sent: `matched` (with `total` and the nearest up to
+  `limit`), `unmatched`, or `invalid` (a coordinate or epoch out of range: 1900 to 2100). The
+  shape of the body itself is checked as usual, a 400 when wrong.
+- **Cost:** one request per 10 positions, rounded up (`batchCost`), as batch resolve.
+- **Measured locally on 2026-12-02:**
+  - 100 positions across the sky take 60 to 200 ms, at any epoch.
+  - The worst case is 100 positions in the cores of M 13 and the Galactic center at 60" with a
+    limit of 50: 43,901 objects within the radii, 5,000 returned, 1.0 to 1.6 s and 2.7 MB.
+
 **Stars** (`stars.ts`, `stars-schemas.ts`, `stars-all.ts`), on the same `nearby.stars` table
 
 - `GET /stars` searches the table, sorted, with cursors. It filters on:

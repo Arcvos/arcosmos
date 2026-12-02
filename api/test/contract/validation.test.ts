@@ -74,6 +74,25 @@ describe('request bodies', () => {
     expect(status).toBe(400)
     expectSchema(InvalidRequestSchema, body)
   })
+
+  // Cross-match: the request's shape is checked here; a coordinate or epoch out of range is
+  // the position's own `invalid` status (integration/match.test.ts).
+  const position = { ra: 10, dec: 20 }
+  it.each([
+    ['no positions', { positions: [], radius: '2 arcsec' }, 'positions'],
+    ['more than 100 positions', { positions: Array(101).fill(position), radius: '2 arcsec' }, 'positions'],
+    ['no radius', { positions: [position] }, 'radius'],
+    ['a radius without a unit', { positions: [position], radius: '2' }, 'radius'],
+    ['a radius over 60 arcsec', { positions: [position], radius: '61 arcsec' }, 'radius'],
+    ['a zero radius', { positions: [position], radius: '0 arcsec' }, 'radius'],
+    ['a limit over 50', { positions: [position], radius: '2 arcsec', limit: 51 }, 'limit'],
+    ['a coordinate as text', { positions: [{ ra: '10', dec: 20 }], radius: '2 arcsec' }, 'positions.0.ra'],
+  ])('rejects a cross-match with %s with 400', async (_, payload, path) => {
+    const { status, body } = await postJson('/api/v1/sky/match', payload)
+    expect(status).toBe(400)
+    expectSchema(InvalidRequestSchema, body)
+    expect(body.error.details.issues.map((i: { path: string }) => i.path)).toContain(path)
+  })
 })
 
 describe('API keys', () => {
