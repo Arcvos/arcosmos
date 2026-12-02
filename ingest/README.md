@@ -21,6 +21,7 @@ pnpm ingest jmdc           # JMDC, measured star diameters (VizieR II/345) -> jm
 pnpm ingest jsdc           # JSDC, estimated star diameters (VizieR II/346) -> jsdc.stars
 pnpm ingest literature     # the hand-made compilation, curated/literature.toml -> literature.*
 pnpm ingest hipparcos      # Hipparcos, the new reduction (VizieR I/311)   -> hipparcos.stars
+pnpm ingest solar-system   # the Sun's planets, curated/solar_system.toml -> solar_system.*
 pnpm ingest identity       # canonical objects and identifiers from the above
 pnpm ingest gaia-tiles --build v3   # Gaia DR3 subset (see below)    -> R2 catalogs/gaia/dr3/v3
 pnpm ingest gaia-release --build v2 # register a published build as the gaia-dr3 catalog
@@ -148,6 +149,15 @@ each star by its `name` and adds its aliases as identifiers (namespace `popular_
 `display_name`, if any, as its canonical name (namespace `display_name`), so
 run `pnpm ingest identity` after loading it. A star that links to nothing is logged as a
 warning: its name is probably misspelled.
+
+The Solar System compilation (`curated/solar_system.toml`) is written the same way: the
+Sun's planets, which no hosted catalog lists, with values copied from papers. So far their
+mean, equatorial and polar radii, from the IAU working group's report (Archinal et al. 2018,
+Table 4). `pnpm ingest solar-system` checks every value as the literature compilation's are
+(`sources/curated.py`) and loads `solar_system.bodies` and `solar_system.entries`. Identity
+sync gives each body an object of its own, named as the file names it, with an `orbits`
+relation to the body its `orbits` names (the Sun is CNS5's object), so run `pnpm ingest
+identity` after loading it.
 
 Hipparcos (`hipparcos.stars`, 117,955 rows) is the 2007 new reduction, `hip2.dat`: its
 astrometry at epoch J1991.25, positions in radians, with the 1997 catalogue's Hp, B-V and

@@ -22,8 +22,9 @@ export const listPlanetsRoute = apiRoute({
     'Resolves the identifier as `GET /objects/{identifier}` does, then returns the planets known to orbit '
     + 'that object, ordered by orbital period (planets without one come last, by name). Each planet carries '
     + 'every measurement the hosted catalogs publish for it.\n\n'
-    + 'Planets are linked to the host the NASA Exoplanet Archive names for them. An object with no known '
-    + 'planets, including a planet, returns an empty list.',
+    + 'Planets are linked to the host the NASA Exoplanet Archive names for them; the Sun\'s eight come from the '
+    + 'Arcosmos Solar System compilation, and each planet\'s `relation` names its catalog. An object with no '
+    + 'known planets, including a planet, returns an empty list.',
   request: {
     params: z.object({
       identifier: IdentifierSchema.openapi({ description: 'The host: a name, designation or object id.', example: 'TRAPPIST-1' }),

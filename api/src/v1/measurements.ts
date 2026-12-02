@@ -270,6 +270,23 @@ const LITERATURE: RecordTable = {
   }],
 }
 
+// The Solar System compilation (ingest/curated/solar_system.toml): the Sun's planets, which
+// no other hosted catalog lists, with values copied by hand from papers, written as the
+// literature compilation's are. A record is a body, keyed by its name. So far each planet's
+// mean radius (`radius`), `equatorial_radius` and `polar_radius`, in km, from the IAU's
+// working group on cartographic coordinates (Archinal et al. 2018).
+const SOLAR_SYSTEM: RecordTable = {
+  table: 'solar_system.entries',
+  key: 'body',
+  order: 'source_row',
+  rows: 'all',
+  quantities: [{
+    quantity: { column: 'quantity' }, value: 'value', unit: { column: 'unit' },
+    uncertainty: { kind: 'either', error: 'error', plus: 'error_plus', minus: 'error_minus' },
+    basis: 'basis', note: 'note', reference: { column: 'bibcode', format: 'bibcode' },
+  }],
+}
+
 // Hipparcos, the new reduction (van Leeuwen 2007): one row per star, keyed by HIP number.
 // The astrometry is the re-reduction's, at epoch J1991.25; Hp, B-V and V-I are the 1997
 // catalogue's, repeated: B-V in Johnson's system, V-I in Cousins'. The file has no null
@@ -308,6 +325,7 @@ export function recordTable(catalog: string, recordKey: string): { spec: RecordT
     case 'jsdc': return { spec: JSDC, key: recordKey }
     case 'literature': return { spec: LITERATURE, key: recordKey }
     case 'hipparcos': return { spec: HIPPARCOS, key: recordKey }
+    case 'solar-system': return { spec: SOLAR_SYSTEM, key: recordKey }
     case ARCHIVE_ID:
       if (recordKey.startsWith('planet:')) return { spec: ARCHIVE_PLANET, key: recordKey.slice(7) }
       if (recordKey.startsWith('host:')) return { spec: ARCHIVE_HOST, key: recordKey.slice(5) }

@@ -251,6 +251,15 @@ function bodyUniforms(
     ),
   );
   gl.uniform1fv(
+    uniform("uFlat"),
+    new Float32Array(
+      [0, 1].map((i) => {
+        const b = bodies[i];
+        return b?.kind === "planet" ? b.planet.flattening : 0;
+      }),
+    ),
+  );
+  gl.uniform1fv(
     uniform("uGran"),
     per((s) => GRANULATION[s.size]),
   );

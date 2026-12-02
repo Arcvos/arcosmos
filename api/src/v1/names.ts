@@ -4,8 +4,9 @@
 // Proxima Centauri, "Garnet" the Garnet Star. complete_names() (db/migrations/0019) reads
 // the name-like identifiers the loose match uses (SIMBAD's proper names, and our sources'
 // names, aliases and display names), each object once by its best name: names starting
-// with the query, then names with a word starting with it, both most studied first (SIMBAD's
-// count of publications), then, when neither finds any, names that look like it.
+// with the query, then names with a word starting with it, each with a name typed in full
+// first (db/migrations/0022), then most studied first (SIMBAD's count of publications),
+// then, when neither finds any, names that look like it.
 //
 // Each completion carries `query`, what to request the object by: its name when the name
 // resolves to it, else its id. "Fomalhaut b" the planet would otherwise lead to the star
@@ -67,8 +68,9 @@ const DESCRIPTION = [
     + 'names of the other catalogs, about 23,000. A designation (`HD 206936`) is resolved whole by '
     + '`GET /objects/{identifier}`. Case, spaces, punctuation and Greek letters are ignored as there.',
   '**Order.** Names starting with the query, then names with a word starting with it (`cent` in Proxima '
-    + 'Centauri), each most studied first: by the publications SIMBAD lists for the object. When no name does, '
-    + 'names that look like the query instead (`Betelgu` offers Betelgeuse), most alike first.',
+    + 'Centauri). In each, a name the query spells out in full comes first (`Saturn` offers the planet before '
+    + 'the Saturn Nebula), then the most studied: by the publications SIMBAD lists for the object. When no name '
+    + 'does, names that look like the query instead (`Betelgu` offers Betelgeuse), most alike first.',
   '**Picking one.** Request the object by its `query`: the name itself, or the object\'s id when the name '
     + 'resolves to another object first.',
   'A query needs two letters or digits; with fewer the list is empty.',

@@ -146,18 +146,42 @@ describe("a star's radius for the size comparison", () => {
   it("rounds the ratio to the radii's combined uncertainty, or to three digits without one", () => {
     const betelgeuse = starRadius({ derived: [derived], measurements: [] }, false)!;
     const sun = starRadius({ derived: [], measurements: [] }, true)!;
-    expect(ratioText(betelgeuse, sun)).toEqual({ value: "694", uncertainty: "88" });
+    expect(ratioText(betelgeuse, sun)).toEqual({
+      value: "694",
+      uncertainty: "88",
+      rounding: "uncertainty",
+    });
     const unknown = {
       kind: "derived" as const,
       value: derived.value,
       relativeError: null,
       derived,
     };
-    expect(ratioText(unknown, sun)).toEqual({ value: "694", uncertainty: null });
+    expect(ratioText(unknown, sun)).toEqual({
+      value: "694",
+      uncertainty: null,
+      rounding: "digits",
+    });
     expect(ratioText({ ...unknown, value: 2.34567 }, sun)).toEqual({
       value: "2.35",
       uncertainty: null,
+      rounding: "digits",
     });
+  });
+
+  it("gives a ratio to the Sun no more digits than its nominal radius has", () => {
+    const sun = starRadius({ derived: [], measurements: [] }, true)!;
+    // Earth's equatorial radius, 6378.1366 ± 0.0001 km: 109.0757448 by its own error.
+    const earth = {
+      kind: "published" as const,
+      value: 6378.1366 / 695_700,
+      relativeError: 0.0001 / 6378.1366,
+      measurement: published,
+    };
+    expect(ratioText(sun, earth)).toEqual({ value: "109.1", uncertainty: null, rounding: "sun" });
+    // A star's own error is coarser: it decides.
+    const betelgeuse = starRadius({ derived: [derived], measurements: [] }, false)!;
+    expect(ratioText(betelgeuse, sun).rounding).toBe("uncertainty");
   });
 });
 
@@ -202,7 +226,7 @@ describe("a planet's radius for the size comparison", () => {
   it("compares with a star on one scale: the Sun is about 109 Earths wide", () => {
     const earth = planetRadius({ measurements: [{ ...transit, value: 1, uncertainty: null }] })!;
     const sun = starRadius({ derived: [], measurements: [] }, true)!;
-    expect(ratioText(sun, earth)).toEqual({ value: "109", uncertainty: null });
+    expect(ratioText(sun, earth)).toEqual({ value: "109", uncertainty: null, rounding: "digits" });
   });
 
   it("isn't drawn from a radius the archive calculated from the mass, nor from a limit", () => {
@@ -218,5 +242,40 @@ describe("a planet's radius for the size comparison", () => {
       /Only a limit on its radius is published \(< 0\.92 R⊕\)/,
     );
     expect(missingPlanetRadiusReason({ measurements: [] })).toMatch(/No catalog Arcosmos hosts/);
+  });
+});
+
+describe("a planet of the Sun's", () => {
+  const source = { catalog: "solar-system", release: "2026-12-02-0d56c8ab", record: "Jupiter" };
+  const km = (quantity: string, value: number, error: number): Measurement => ({
+    quantity,
+    value,
+    unit: "km",
+    uncertainty: { kind: "symmetric", value: error },
+    source,
+    reference: { bibcode: "2018CeMDA.130...22A" },
+  });
+  // The IAU's radii (Archinal et al. 2018, Table 4): mean, equatorial, polar.
+  const jupiter = [
+    km("radius", 69911, 6),
+    km("equatorial_radius", 71492, 4),
+    km("polar_radius", 66854, 10),
+  ];
+
+  it("is drawn at its equatorial radius, printed in km as published", () => {
+    const r = planetRadius({ measurements: jupiter })!;
+    expect(r.value).toBeCloseTo(71492 / SOLAR_RADIUS_KM, 12);
+    expect(r.relativeError).toBeCloseTo(4 / 71492, 12);
+    expect(radiusText(r)).toEqual({ value: "71492 km", uncertainty: "± 4" });
+  });
+
+  it("is 11.2 Earths wide, as the NASA Exoplanet Archive's Jupiter radius is", () => {
+    const earth = planetRadius({
+      measurements: [
+        { ...km("equatorial_radius", 6378.1366, 0.0001), source: { ...source, record: "Earth" } },
+      ],
+    })!;
+    const ratio = ratioText(planetRadius({ measurements: jupiter })!, earth);
+    expect(Number(ratio.value)).toBeCloseTo(11.209, 2);
   });
 });

@@ -42,6 +42,7 @@ import {
   ratioText,
   starRadius,
   type Radius,
+  type RatioRounding,
 } from "./radius";
 
 export type Comparison = Awaited<ReturnType<typeof compareSizes>>;
@@ -115,7 +116,7 @@ function outcomeOf(side: Side): Outcome {
         text: missingPlanetRadiusReason(object),
       };
     }
-    const planet = planetSpec((radius.value * SOLAR_RADIUS_KM) / EARTH_RADIUS_KM);
+    const planet = planetSpec(object, (radius.value * SOLAR_RADIUS_KM) / EARTH_RADIUS_KM);
     return { kind: "body", object, catalogs, radius, look: { kind: "planet", planet } };
   }
   const classifications =
@@ -277,7 +278,7 @@ export function SizesView({
         extra: ratio.uncertainty && `± ${ratio.uncertainty}`,
         source: same
           ? "Both radii are the same"
-          : `${prose(largerName, true)}'s radius is ${ratioLine} times ${prose(smallerName)}'s, rounded to the two radii's combined uncertainty.`,
+          : `${prose(largerName, true)}'s radius is ${ratioLine} times ${prose(smallerName)}'s, ${ROUNDED[ratio.rounding]}.`,
       },
     ],
     origin,
@@ -355,6 +356,13 @@ function exampleLink(e: PairExample): ExampleLink {
   };
 }
 
+/** How the size ratio was rounded, ending its tooltip. */
+const ROUNDED: Record<RatioRounding, string> = {
+  uncertainty: "rounded to the two radii's combined uncertainty",
+  digits: "to three significant digits, as a radius has no published uncertainty",
+  sun: "to four significant digits: the Sun's radius is the IAU's nominal 695,700 km, a unit rounded from measurements",
+};
+
 /** Where a radius the panel shows comes from, for its tooltip. */
 function radiusSource(r: Radius, catalogs: CatalogInfo[]) {
   switch (r.kind) {
@@ -386,7 +394,8 @@ const EXAMPLES_ON_PROBLEM: PairExample[] = [
   { a: "Sun", b: "Betelgeuse", shows: "A red supergiant" },
   { a: "Proxima Centauri", b: "Sun", shows: "A red dwarf" },
   { a: "Sirius", b: "Sun", shows: "The brightest star in the night sky" },
-  { a: "TRAPPIST-1 e", b: "TRAPPIST-1", shows: "An Earth-sized planet and its star" },
+  { a: "Earth", b: "Sun", shows: "A planet and its star" },
+  { a: "TRAPPIST-1 e", b: "Earth", shows: "An Earth-sized planet of another star" },
 ];
 
 function ExampleLinks({ examples, className }: { examples: PairExample[]; className?: string }) {
@@ -545,7 +554,8 @@ function ZoomBar({
           follow its spectral type or temperature, as in the object lookup; its surface pattern, rim
           and glow are illustrative, not to scale. No one has seen what a planet beyond the Solar
           System looks like: each is drawn as rock, a Neptune-like world or a gas giant by its
-          radius alone, in made-up colors.
+          radius alone, in made-up colors. The Sun's planets are drawn as wide as their equator and
+          as tall as their poles, in colors near their own; their surfaces are stand-ins too.
         </Hint>
       </p>
     </OverlayCard>
@@ -582,7 +592,13 @@ function SourceCard({ star }: { star: Extract<Outcome, { kind: "body" }> }) {
       ) : (
         <RadiusBlock object={object} catalogs={catalogs} />
       )}
-      {look.kind === "planet" && (
+      {look.kind === "planet" && look.planet.solar && (
+        <p className="text-xs text-muted-foreground">
+          Drawn at its equatorial radius across and its polar radius from pole to pole, in colors
+          near its own. Its surface pattern is a stand-in, not a map of it.
+        </p>
+      )}
+      {look.kind === "planet" && !look.planet.solar && (
         <p className="text-xs text-muted-foreground">
           Drawn as {WORLD_LABEL[look.planet.world]}, from its radius alone: planets smaller than
           about 1.6 R⊕ are mostly rock, and from about 6 R⊕ mostly gas. Its colors and surface are

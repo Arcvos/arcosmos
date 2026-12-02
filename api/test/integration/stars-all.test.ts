@@ -121,7 +121,8 @@ describeWithDatabase('GET /stars/all', () => {
       with hosts as (
         select coalesce(m.merged_into, m.id) as id, count(*)::int as planets
         from object_relations x join astronomical_objects m on m.id = x.related_object_id
-        where x.relation = 'orbits' group by 1
+        -- The NASA Exoplanet Archive's planets only, as planet_count is documented.
+        where x.relation = 'orbits' and x.source_catalog_id = 'nasa-exoplanet-archive' group by 1
       )
       select n.source_catalog_id || ':' ||
              (case when n.source_catalog_id = 'cns5' then n.cns5_id::bigint else n.gaia_dr3_source_id end)::text as key,

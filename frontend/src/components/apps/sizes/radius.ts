@@ -115,12 +115,31 @@ function planetRadii(object: Pick<ObjectData, "measurements">) {
 }
 
 /**
- * The radius to draw a planet at: one a paper published, as the NASA Exoplanet Archive lists
- * it, in Earth radii. Null when there's none, when only a limit is known, or when the archive
- * calculated it from the planet's mass, which estimates what a planet of that mass might be
- * rather than measures this one (missingPlanetRadiusReason says which).
+ * The radius to draw a planet at. One of the Sun's has an equatorial radius in km (the Solar
+ * System compilation's, from the IAU): the drawing is as wide as it, and as tall as its
+ * polar radius (flatteningOf in planet.ts). Any other has the radius a paper published, as
+ * the NASA Exoplanet Archive lists it, in Earth radii. Null when there's none, when only a
+ * limit is known, or when the archive calculated it from the planet's mass, which estimates
+ * what a planet of that mass might be rather than measures this one
+ * (missingPlanetRadiusReason says which).
  */
 export function planetRadius(object: Pick<ObjectData, "measurements">): Radius | null {
+  const equatorial = object.measurements.find(
+    (m): m is Measurement & { value: number } =>
+      m.quantity === "equatorial_radius" &&
+      m.unit === "km" &&
+      !m.limit &&
+      typeof m.value === "number" &&
+      m.value > 0,
+  );
+  if (equatorial) {
+    return {
+      kind: "published",
+      value: equatorial.value / SOLAR_RADIUS_KM,
+      relativeError: relativeError(equatorial, equatorial.value),
+      measurement: equatorial,
+    };
+  }
   const published = planetRadii(object).find((m) => !m.limit && !isCalculated(m));
   if (!published) return null;
   return {
@@ -149,7 +168,7 @@ export function missingPlanetRadiusReason(object: Pick<ObjectData, "measurements
   if (limit) {
     return `Only a limit on its radius is published (${formatMeasurement(limit)}), not a value to draw.`;
   }
-  return "No catalog Arcosmos hosts gives its radius. Planets' radii come from the NASA Exoplanet Archive, which lists the planets it counts as confirmed.";
+  return "No catalog Arcosmos hosts gives its radius. Planets' radii come from the NASA Exoplanet Archive, which lists the planets it counts as confirmed, and the Sun's planets' from the IAU.";
 }
 
 const DIAMETERS = ["angular_diameter_limb_darkened", "angular_diameter_limb_darkened_estimated"];
@@ -202,15 +221,40 @@ export function radiusText(r: Radius): { value: string; uncertainty: string | nu
 }
 
 /**
+ * The significant digits the Sun's radius has: the IAU's nominal 695,700 km is a unit,
+ * rounded from measurements (695.66 Mm, Haberreiter et al. 2008), not a value known to the
+ * metre.
+ */
+const SUN_DIGITS = 4;
+
+/** Significant digits in a number as printed: "109.0757" has 7, "0.0120" 3, "694" 3. */
+function significantDigits(printed: string) {
+  return printed.replace(/^[-+]?[0.]*/, "").replace(".", "").length;
+}
+
+/** How a ratio was rounded, for the sentence saying so. */
+export type RatioRounding = "uncertainty" | "digits" | "sun";
+
+/**
  * How many times the larger radius is the smaller, rounded to its uncertainty (the two
  * radii's relative errors combined) when both have one, else to three significant digits.
+ * Beside the Sun, to no more than its radius's four significant digits: the IAU gives a
+ * planet's equatorial radius to a few kilometres, or Earth's to 0.1 m, so its ratio to the
+ * nominal solar radius would otherwise print seven decimals no one has measured.
  */
-export function ratioText(larger: Radius, smaller: Radius) {
+export function ratioText(
+  larger: Radius,
+  smaller: Radius,
+): { value: string; uncertainty: string | null; rounding: RatioRounding } {
   const ratio = larger.value / smaller.value;
   const errors = [larger.relativeError, smaller.relativeError];
   const relative = errors.every((e) => e !== null) ? Math.hypot(...(errors as number[])) : null;
   const rounded = relative ? roundToUncertainty(ratio, ratio * relative) : null;
+  const sun = larger.kind === "sun" || smaller.kind === "sun";
+  if (sun && rounded && significantDigits(rounded.value) > SUN_DIGITS) {
+    return { value: roundToSignificant(ratio, SUN_DIGITS), uncertainty: null, rounding: "sun" };
+  }
   return rounded
-    ? { value: rounded.value, uncertainty: rounded.error as string | null }
-    : { value: String(Number(ratio.toPrecision(3))), uncertainty: null };
+    ? { value: rounded.value, uncertainty: rounded.error, rounding: "uncertainty" }
+    : { value: roundToSignificant(ratio), uncertainty: null, rounding: "digits" };
 }

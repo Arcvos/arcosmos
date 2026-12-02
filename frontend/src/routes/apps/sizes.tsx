@@ -18,7 +18,9 @@ const EXAMPLES: PairExample[] = [
   { a: "Sun", b: "Aldebaran", shows: "A red giant" },
   { a: "Rigel", b: "Betelgeuse", shows: "Orion's two brightest stars" },
   { a: "Proxima Centauri", b: "Antares", shows: "Thousands of times wider" },
-  { a: "TRAPPIST-1 e", b: "TRAPPIST-1", shows: "An Earth-sized planet and its star" },
+  { a: "Earth", b: "Sun", shows: "The Sun is about 109 Earths wide" },
+  { a: "Jupiter", b: "TRAPPIST-1", shows: "A star hardly wider than Jupiter" },
+  { a: "TRAPPIST-1 e", b: "Earth", shows: "An Earth-sized planet of another star" },
   { a: "HAT-P-67 b", b: "Proxima Centauri", shows: "A planet wider than a star" },
   { a: "Kepler-37 b", b: "TRAPPIST-1 e", shows: "A planet a little larger than the Moon" },
 ];

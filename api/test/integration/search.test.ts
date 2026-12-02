@@ -56,7 +56,8 @@ describeWithDatabase('GET /stars', () => {
         select distinct so.catalog_release_id, so.source_catalog_id, so.source_row
         from nearby.star_objects so
         join astronomical_objects m on m.id = so.object_id
-        join object_relations x on x.relation = 'orbits'
+        -- planet_count is the NASA Exoplanet Archive's: the Sun's planets don't count.
+        join object_relations x on x.relation = 'orbits' and x.source_catalog_id = 'nasa-exoplanet-archive'
         join astronomical_objects h on h.id = x.related_object_id and coalesce(h.merged_into, h.id) = so.object_id
         join nearby.stars n on n.catalog_release_id = so.catalog_release_id
                            and n.source_catalog_id = so.source_catalog_id and n.source_row = so.source_row) x`

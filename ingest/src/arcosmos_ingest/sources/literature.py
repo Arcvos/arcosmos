@@ -15,15 +15,11 @@ quantity, its unit, positive errors, a well-formed bibcode) and stops at the fir
 
 from __future__ import annotations
 
-import csv
 import hashlib
 import logging
-import math
-import re
 import tomllib
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 import psycopg
@@ -31,7 +27,8 @@ import psycopg
 from ..config import INGEST_ROOT, Config
 from ..pgload import load_csv
 from ..pipeline import LoadedTable, Snapshot, SnapshotFile, content_sha256
-from ..releases import CatalogInfo, Column, IngestError
+from ..releases import CatalogInfo, IngestError
+from .curated import ENTRY_VALUE_COLUMNS, columns, parse_value, text, write_csv
 
 log = logging.getLogger(__name__)
 
@@ -69,20 +66,13 @@ UNITS: dict[str, tuple[str, ...]] = {
 SIGNED = {"log_luminosity"}
 
 STAR_KEYS = {"name", "display_name", "aliases", "values"}
-VALUE_KEYS = {"quantity", "value", "error", "error_plus", "error_minus", "unit", "basis",
-              "bibcode", "note"}
-# ADS bibcodes are 19 characters: year, journal, volume, qualifier, page, initial.
-BIBCODE = re.compile(r"^\d{4}[A-Za-z&.]{5}[A-Za-z0-9.]{9}[A-Z.]$")
 
 ENTRY_COLUMNS = [
     ("star", "text", None, "The star, as SIMBAD names it: the name identity sync links it by."),
     ("quantity", "text", None, "What the value is: angular_diameter_limb_darkened (limb-darkened "
      "or Rosseland), angular_diameter_uniform_disk, parallax, distance, effective_temperature, "
      "luminosity, log_luminosity or radius."),
-    ("value", "double precision", None, "The value as the publication gives it, in `unit`."),
-    ("error", "double precision", None, "Its one-sigma error, when symmetric."),
-    ("error_plus", "double precision", None, "The upper side of an asymmetric error, positive."),
-    ("error_minus", "double precision", None, "The lower side of an asymmetric error, positive."),
+    *ENTRY_VALUE_COLUMNS,
     ("unit", "text", None, "mas, pc, kpc, K, L_sun, log10(L_sun) or R_sun."),
     ("basis", "text", None, "How the value was obtained: instrument, band and method."),
     ("bibcode", "text", None, "The ADS bibcode of the publication the value was copied from."),
@@ -103,26 +93,10 @@ class Compilation:
     aliases: list[dict[str, str]]
 
 
-def _number(where: str, key: str, value: Any, *, positive: bool) -> float:
-    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
-        raise IngestError(f"{where}: {key} must be a number, not {value!r}")
-    if positive and value <= 0:
-        raise IngestError(f"{where}: {key} must be positive, not {value!r}")
-    return float(value)
-
-
-def _text(where: str, key: str, value: Any, *, required: bool) -> str | None:
-    if value is None and not required:
-        return None
-    if not isinstance(value, str) or not value.strip():
-        raise IngestError(f"{where}: {key} must be non-empty text")
-    return value.strip()
-
-
-def parse(text: str) -> Compilation:
+def parse(source: str) -> Compilation:
     """Read and check the compilation. Raises IngestError naming the first problem."""
     try:
-        data = tomllib.loads(text)
+        data = tomllib.loads(source)
     except tomllib.TOMLDecodeError as exc:
         raise IngestError(f"{SOURCE.name} isn't valid TOML: {exc}") from exc
     if set(data) - {"star"}:
@@ -139,7 +113,7 @@ def parse(text: str) -> Compilation:
         where = f"star {i}"
         if unknown := set(star) - STAR_KEYS:
             raise IngestError(f"{where}: unknown keys {sorted(unknown)}")
-        name = _text(where, "name", star.get("name"), required=True)
+        name = text(where, "name", star.get("name"), required=True)
         where = f"star {i} ({name})"
         if name in names:
             raise IngestError(f"{where}: listed twice")
@@ -152,7 +126,7 @@ def parse(text: str) -> Compilation:
         if "display_name" in star:
             names_given.insert(0, (star["display_name"], True))
         for alias, display in names_given:
-            alias = _text(where, "display_name" if display else "alias", alias, required=True)
+            alias = text(where, "display_name" if display else "alias", alias, required=True)
             key = " ".join(alias.lower().split())
             if key in alias_keys:
                 raise IngestError(f"{where}: {alias!r} is also {alias_keys[key]}'s name or alias")
@@ -165,60 +139,9 @@ def parse(text: str) -> Compilation:
         if not values and not names_given:
             raise IngestError(f"{where}: has neither values nor names")
         for j, v in enumerate(values, start=1):
-            at = f"{where}, value {j}"
-            if unknown := set(v) - VALUE_KEYS:
-                raise IngestError(f"{at}: unknown keys {sorted(unknown)}")
-            quantity = _text(at, "quantity", v.get("quantity"), required=True)
-            if quantity not in UNITS:
-                raise IngestError(f"{at}: unknown quantity {quantity!r}; expected one of "
-                                  f"{', '.join(UNITS)}")
-            unit = _text(at, "unit", v.get("unit"), required=True)
-            if unit not in UNITS[quantity]:
-                raise IngestError(f"{at}: {quantity} is written in "
-                                  f"{' or '.join(UNITS[quantity])}, not {unit!r}")
-            value = _number(at, "value", v.get("value"), positive=quantity not in SIGNED)
-
-            error = error_plus = error_minus = None
-            if "error" in v:
-                if "error_plus" in v or "error_minus" in v:
-                    raise IngestError(f"{at}: give error, or error_plus and error_minus, "
-                                      f"not both")
-                error = _number(at, "error", v["error"], positive=True)
-            elif "error_plus" in v or "error_minus" in v:
-                if not ("error_plus" in v and "error_minus" in v):
-                    raise IngestError(f"{at}: error_plus and error_minus go together")
-                error_plus = _number(at, "error_plus", v["error_plus"], positive=True)
-                error_minus = _number(at, "error_minus", v["error_minus"], positive=True)
-
-            bibcode = _text(at, "bibcode", v.get("bibcode"), required=True)
-            if not BIBCODE.match(bibcode):
-                raise IngestError(f"{at}: {bibcode!r} isn't an ADS bibcode (19 characters, "
-                                  f"such as 2012A&A...540L..12W)")
-            entries.append({
-                "star": name, "quantity": quantity, "value": value, "error": error,
-                "error_plus": error_plus, "error_minus": error_minus, "unit": unit,
-                "basis": _text(at, "basis", v.get("basis"), required=True),
-                "bibcode": bibcode,
-                "note": _text(at, "note", v.get("note"), required=False),
-            })
+            entries.append({"star": name,
+                            **parse_value(f"{where}, value {j}", v, UNITS, SIGNED)})
     return Compilation(entries, aliases)
-
-
-def _columns(spec: list[tuple[str, str, str | None, str]]) -> list[Column]:
-    return [Column(name=name, ordinal=i, upstream_datatype=None, pg_type=pg_type, unit=unit,
-                   ucd=None, description=description, documented=True)
-            for i, (name, pg_type, unit, description) in enumerate(spec, start=1)]
-
-
-def _write_csv(path: Path, columns: list[tuple[str, ...]], rows: list[dict[str, Any]]) -> None:
-    names = [c[0] for c in columns]
-    with open(path, "w", encoding="utf-8", newline="") as f:
-        writer = csv.writer(f)
-        writer.writerow(names)
-        for row in rows:
-            # None is written as an empty unquoted field, which COPY loads as NULL.
-            writer.writerow(["" if row[n] is None else repr(row[n]) if isinstance(row[n], float)
-                             else row[n] for n in names])
 
 
 class LiteratureJob:
@@ -257,15 +180,15 @@ class LiteratureJob:
         ):
             converted = source.with_name(f"{name}.load.csv")
             try:
-                _write_csv(converted, spec, rows)
-                columns = _columns(spec)
+                write_csv(converted, spec, rows)
+                table_columns = columns(spec)
                 physical = f"{name}_{suffix}"
-                count = load_csv(conn, self.pg_schema, physical, columns, converted,
+                count = load_csv(conn, self.pg_schema, physical, table_columns, converted,
                                  indexed=indexed)
             finally:
                 converted.unlink(missing_ok=True)
             loaded.append(LoadedTable(
-                name, physical, columns, count, allow_empty=name == "aliases",
+                name, physical, table_columns, count, allow_empty=name == "aliases",
                 source_file=SOURCE.name if name == "entries" else None))
         return loaded
 

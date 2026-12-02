@@ -89,7 +89,8 @@ export const getSystemRoute = apiRoute({
     + 'multiple system is one entry, and a companion SIMBAD doesn\'t link is missing (Proxima is not under alpha '
     + 'Cen, nor Sirius B under Sirius). When SIMBAD files a companion under the brighter star rather than under a '
     + 'system object, that star is the `system` and its planets are `system_planets`. A system can have no listed '
-    + 'stars, only planets (Kepler-16). Planets come from the NASA Exoplanet Archive\'s host names. Galaxies, '
+    + 'stars, only planets (Kepler-16). Planets come from the NASA Exoplanet Archive\'s host names, and the Sun\'s '
+    + 'from the Arcosmos Solar System compilation, which gives their radii but no orbits yet. Galaxies, '
     + 'clusters and other non-stellar objects are a 422 `not_a_system`.',
   request: {
     params: z.object({

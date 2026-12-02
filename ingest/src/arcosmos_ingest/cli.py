@@ -17,7 +17,8 @@ from .config import ConfigError, load_config
 from .db import MigrationError, connect, migrate
 from .rawstore import RawStoreError
 from .releases import IngestError
-from .sources import cds_catalogs, literature, nasa_exoplanet_archive, nearby_stars, simbad
+from .sources import (cds_catalogs, literature, nasa_exoplanet_archive, nearby_stars, simbad,
+                      solar_system)
 from .tap import TapError
 
 # Command name -> (job, help). Run order for nearby stars: cns5, gcns, nearby-stars.
@@ -34,6 +35,8 @@ JOBS = {
                    "load the literature compilation (ingest/curated/literature.toml)"),
     "hipparcos": (cds_catalogs.HIPPARCOS,
                   "load Hipparcos, the New Reduction (van Leeuwen 2007): the bright stars"),
+    "solar-system": (solar_system.JOB,
+                     "load the Solar System compilation (ingest/curated/solar_system.toml)"),
 }
 
 

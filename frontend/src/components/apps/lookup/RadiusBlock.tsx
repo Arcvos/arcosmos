@@ -54,7 +54,19 @@ const ASIDE: Record<RadiusEvidence, string> = {
 export function RadiusBlock({ object, catalogs }: { object: ObjectData; catalogs: CatalogInfo[] }) {
   const derived = object.derived.find((d) => d.quantity === "radius");
   const published = object.measurements.filter((m) => m.quantity === "radius");
-  if (!derived && published.length === 0) return null;
+  // A planet of the Sun's has its shape too: the radius to its equator, and to a pole.
+  const shape = object.measurements.filter(
+    (m) => m.quantity === "equatorial_radius" || m.quantity === "polar_radius",
+  );
+  if (!derived && published.length === 0 && shape.length === 0) return null;
+  if (!derived && published.length === 0) {
+    return (
+      <div className="flex flex-col gap-2">
+        <span className="text-xs text-muted-foreground">Radius</span>
+        <ShapeList shape={shape} catalogs={catalogs} />
+      </div>
+    );
+  }
   const evidence = derived ? radiusEvidence(derived) : null;
   // A published radius leads over an estimate or an inference; a measured one leads over all.
   const lead = derived && (evidence === "measured" || published.length === 0) ? derived : null;
@@ -104,7 +116,23 @@ export function RadiusBlock({ object, catalogs }: { object: ObjectData; catalogs
           )}
         </ul>
       )}
+      {shape.length > 0 && <ShapeList shape={shape} catalogs={catalogs} />}
     </div>
+  );
+}
+
+/** An equatorial and a polar radius, each as published, with where it comes from. */
+function ShapeList({ shape, catalogs }: { shape: Measurement[]; catalogs: CatalogInfo[] }) {
+  return (
+    <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
+      {shape.map((m, i) => (
+        <li key={i} className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          <span>{m.quantity === "equatorial_radius" ? "Equatorial" : "Polar"}</span>
+          <PublishedValue value={m} />
+          <Provenance measurement={m} catalogs={catalogs} />
+        </li>
+      ))}
+    </ul>
   );
 }
 

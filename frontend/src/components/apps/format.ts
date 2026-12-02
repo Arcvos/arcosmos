@@ -138,6 +138,16 @@ const QUANTITIES: Record<string, QuantityInfo> = {
   },
   effective_temperature: { label: "Effective temperature", group: "Physical properties" },
   radius: { label: "Radius", group: "Physical properties" },
+  equatorial_radius: {
+    label: "Equatorial radius",
+    group: "Physical properties",
+    hint: "From the centre to the equator. A spinning planet bulges there: Saturn's is a tenth longer than its polar radius.",
+  },
+  polar_radius: {
+    label: "Polar radius",
+    group: "Physical properties",
+    hint: "From the centre to a pole.",
+  },
   mass: { label: "Mass", group: "Physical properties" },
   minimum_mass: {
     label: "Minimum mass",

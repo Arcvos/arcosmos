@@ -1,0 +1,269 @@
+# The Arcosmos Solar System compilation: the Sun's planets, which no hosted catalog lists
+# (SIMBAD leaves out the Solar System), with values copied by hand from the publication each
+# bibcode names.
+#
+# `pnpm ingest solar-system` loads it, and `pnpm ingest identity` gives each body an object
+# of its own, named `name`, and an `orbits` relation to the body `orbits` names (the Sun is
+# CNS5's object). sources/solar_system.py checks every value.
+#
+# Rules for values are the literature compilation's (literature.toml): copy a value as the
+# paper gives it, in its unit, with its one-sigma error, and name its bibcode. Say in `note`
+# what the paper says about it that a reader needs: its reference surface, whether it's
+# recommended or given for comparison.
+#
+# Radii are the IAU Working Group on Cartographic Coordinates and Rotational Elements', from
+# its 2015 report (Archinal et al. 2018, Celest Mech Dyn Astr 130:22, Table 4, "Size and
+# shape parameters of the planets"), copied from the USGS's reprint of the article. Its 2019
+# correction (131:61) changes figures 1 and 2 and Phobos's rotation, not Table 4. Where the
+# table says "Same", the radius is the mean radius, written out here.
+#
+# Quantities: radius (the mean radius), equatorial_radius, polar_radius, all in km. The
+# size comparison draws a planet with its equatorial radius across and its polar radius
+# from pole to pole.
+
+[[body]]
+name = "Mercury"
+type = "planet"
+orbits = "Sun"
+
+  [[body.values]]
+  quantity = "radius"
+  value = 2439.4
+  error = 0.1
+  unit = "km"
+  basis = "Mean radius"
+  bibcode = "2018CeMDA.130...22A"
+  note = "Mercury being close to spherical, the report recommends this radius for cartographic use (map scale, map projection, elevation reference)."
+
+  [[body.values]]
+  quantity = "equatorial_radius"
+  value = 2440.53
+  error = 0.04
+  unit = "km"
+  basis = "Semimajor (long equatorial) axis of the best-fit triaxial ellipsoid of Perry et al. (2015)"
+  bibcode = "2018CeMDA.130...22A"
+  note = "Given for comparison or other uses. The intermediate (short equatorial) axis was measured as 2439.28 ± 0.04 km."
+
+  [[body.values]]
+  quantity = "polar_radius"
+  value = 2438.26
+  error = 0.04
+  unit = "km"
+  basis = "Polar axis of the best-fit triaxial ellipsoid of Perry et al. (2015)"
+  bibcode = "2018CeMDA.130...22A"
+  note = "Given for comparison or other uses."
+
+[[body]]
+name = "Venus"
+type = "planet"
+orbits = "Sun"
+
+  [[body.values]]
+  quantity = "radius"
+  value = 6051.8
+  error = 1.0
+  unit = "km"
+  basis = "Mean radius"
+  bibcode = "2018CeMDA.130...22A"
+
+  [[body.values]]
+  quantity = "equatorial_radius"
+  value = 6051.8
+  error = 1.0
+  unit = "km"
+  basis = "Equatorial radius"
+  bibcode = "2018CeMDA.130...22A"
+  note = "The table gives \"Same\": the mean radius."
+
+  [[body.values]]
+  quantity = "polar_radius"
+  value = 6051.8
+  error = 1.0
+  unit = "km"
+  basis = "Polar radius"
+  bibcode = "2018CeMDA.130...22A"
+  note = "The table gives \"Same\": the mean radius."
+
+[[body]]
+name = "Earth"
+type = "planet"
+orbits = "Sun"
+
+  [[body.values]]
+  quantity = "radius"
+  value = 6371.0084
+  error = 0.0001
+  unit = "km"
+  basis = "Mean radius"
+  bibcode = "2018CeMDA.130...22A"
+  note = "Given for comparison only."
+
+  [[body.values]]
+  quantity = "equatorial_radius"
+  value = 6378.1366
+  error = 0.0001
+  unit = "km"
+  basis = "Equatorial radius"
+  bibcode = "2018CeMDA.130...22A"
+  note = "Given for comparison only. An IAU resolution (2015 Resolution B3) adopted 6378.1 km."
+
+  [[body.values]]
+  quantity = "polar_radius"
+  value = 6356.7519
+  error = 0.0001
+  unit = "km"
+  basis = "Polar radius"
+  bibcode = "2018CeMDA.130...22A"
+  note = "Given for comparison only. An IAU resolution (2015 Resolution B3) adopted 6356.8 km."
+
+[[body]]
+name = "Mars"
+type = "planet"
+orbits = "Sun"
+
+  [[body.values]]
+  quantity = "radius"
+  value = 3389.50
+  error = 0.2
+  unit = "km"
+  basis = "Mean radius"
+  bibcode = "2018CeMDA.130...22A"
+
+  [[body.values]]
+  quantity = "equatorial_radius"
+  value = 3396.19
+  error = 0.1
+  unit = "km"
+  basis = "Equatorial radius"
+  bibcode = "2018CeMDA.130...22A"
+
+  [[body.values]]
+  quantity = "polar_radius"
+  value = 3376.20
+  error = 0.1
+  unit = "km"
+  basis = "Average of the north and south polar radii"
+  bibcode = "2018CeMDA.130...22A"
+  note = "North 3373.19 ± 0.1 km, south 3379.21 ± 0.1 km."
+
+[[body]]
+name = "Jupiter"
+type = "planet"
+orbits = "Sun"
+
+  [[body.values]]
+  quantity = "radius"
+  value = 69911
+  error = 6
+  unit = "km"
+  basis = "Mean radius"
+  bibcode = "2018CeMDA.130...22A"
+  note = "At the one-bar level."
+
+  [[body.values]]
+  quantity = "equatorial_radius"
+  value = 71492
+  error = 4
+  unit = "km"
+  basis = "Equatorial radius at the one-bar level"
+  bibcode = "2018CeMDA.130...22A"
+  note = "Adopted by an IAU resolution (2015 Resolution B3): the nominal Jupiter radius."
+
+  [[body.values]]
+  quantity = "polar_radius"
+  value = 66854
+  error = 10
+  unit = "km"
+  basis = "Polar radius at the one-bar level"
+  bibcode = "2018CeMDA.130...22A"
+  note = "Adopted by an IAU resolution (2015 Resolution B3)."
+
+[[body]]
+name = "Saturn"
+type = "planet"
+orbits = "Sun"
+
+  [[body.values]]
+  quantity = "radius"
+  value = 58232
+  error = 6
+  unit = "km"
+  basis = "Mean radius"
+  bibcode = "2018CeMDA.130...22A"
+  note = "At the one-bar level."
+
+  [[body.values]]
+  quantity = "equatorial_radius"
+  value = 60268
+  error = 4
+  unit = "km"
+  basis = "Equatorial radius at the one-bar level"
+  bibcode = "2018CeMDA.130...22A"
+
+  [[body.values]]
+  quantity = "polar_radius"
+  value = 54364
+  error = 10
+  unit = "km"
+  basis = "Polar radius at the one-bar level"
+  bibcode = "2018CeMDA.130...22A"
+
+[[body]]
+name = "Uranus"
+type = "planet"
+orbits = "Sun"
+
+  [[body.values]]
+  quantity = "radius"
+  value = 25362
+  error = 7
+  unit = "km"
+  basis = "Mean radius"
+  bibcode = "2018CeMDA.130...22A"
+  note = "At the one-bar level."
+
+  [[body.values]]
+  quantity = "equatorial_radius"
+  value = 25559
+  error = 4
+  unit = "km"
+  basis = "Equatorial radius at the one-bar level"
+  bibcode = "2018CeMDA.130...22A"
+
+  [[body.values]]
+  quantity = "polar_radius"
+  value = 24973
+  error = 20
+  unit = "km"
+  basis = "Polar radius at the one-bar level"
+  bibcode = "2018CeMDA.130...22A"
+
+[[body]]
+name = "Neptune"
+type = "planet"
+orbits = "Sun"
+
+  [[body.values]]
+  quantity = "radius"
+  value = 24622
+  error = 19
+  unit = "km"
+  basis = "Mean radius"
+  bibcode = "2018CeMDA.130...22A"
+  note = "At the one-bar level."
+
+  [[body.values]]
+  quantity = "equatorial_radius"
+  value = 24764
+  error = 15
+  unit = "km"
+  basis = "Equatorial radius at the one-bar level"
+  bibcode = "2018CeMDA.130...22A"
+
+  [[body.values]]
+  quantity = "polar_radius"
+  value = 24341
+  error = 30
+  unit = "km"
+  basis = "Polar radius at the one-bar level"
+  bibcode = "2018CeMDA.130...22A"

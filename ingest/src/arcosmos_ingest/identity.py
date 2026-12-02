@@ -8,6 +8,8 @@ Runs as one transaction over the active releases and is safe to repeat:
      candidate. Otherwise a host gets a new object.
   3. Planets: one object each, orbiting its host's object, named as the archive names it
      and as each established host designation plus the planet letter ('GJ 551 b').
+     The Solar System compilation's bodies, when a release is active: one object each,
+     orbiting the body the file names (the Sun is CNS5's object). See _sync_solar_system.
   4. GCNS records are linked to objects that share their Gaia source id.
   5. SIMBAD, when a release is active (see _sync_simbad):
      a. merges: when SIMBAD merged an object into another, the successor joins the
@@ -58,6 +60,7 @@ from .sources.cds_catalogs import CNS5, GCNS, HIPPARCOS, JMDC, JSDC
 from .sources.nasa_exoplanet_archive import JOB as NEA
 from .sources.nearby_stars import JOB as NEARBY
 from .sources.simbad import JOB as SIMBAD
+from .sources.solar_system import JOB as SOLAR_SYSTEM
 
 log = logging.getLogger(__name__)
 
@@ -105,6 +108,7 @@ LITERATURE_ID = LITERATURE.catalog.id
 ALIAS_NAMESPACE = "popular_name"
 DISPLAY_NAMESPACE = "display_name"
 HIPPARCOS_ID = HIPPARCOS.catalog.id
+SOLAR_SYSTEM_ID = SOLAR_SYSTEM.catalog.id
 
 
 def sync(cfg: Config) -> dict[str, Any]:
@@ -119,6 +123,8 @@ def sync(cfg: Config) -> dict[str, Any]:
                 stats: dict[str, Any] = {}
                 _sync_cns5(conn, inputs, stats)
                 _sync_nea(conn, inputs, stats)
+                if SOLAR_SYSTEM_ID in inputs:
+                    _sync_solar_system(conn, inputs, stats)
                 _link_gcns(conn, inputs, stats)
                 if "simbad" in inputs:
                     _sync_simbad(conn, inputs, stats)
@@ -225,6 +231,13 @@ def _inputs(conn: psycopg.Connection) -> dict[str, dict[str, Any]]:
             "release_id": hip["id"],
             "table": physical(HIPPARCOS.pg_schema, HIPPARCOS.tables[0].name,
                               hip["release_identifier"]),
+        }
+    # And the Solar System compilation, whose bodies get objects of their own.
+    if ss := releases.active_release(conn, SOLAR_SYSTEM_ID):
+        inputs[SOLAR_SYSTEM_ID] = {
+            "release_id": ss["id"],
+            **{t: physical(SOLAR_SYSTEM.pg_schema, t, ss["release_identifier"])
+               for t in ("bodies", "entries")},
         }
     return inputs
 
@@ -630,6 +643,98 @@ def _sync_nea(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
     log.info("%s: %s", NEA_ID, stats[NEA_ID])
 
 
+def _sync_solar_system(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
+    """The Solar System compilation's bodies: an object each, named and typed as the file
+    says, orbiting the body it names.
+
+    No other catalog lists them (SIMBAD leaves out the Solar System), so each gets an object
+    of its own, keyed by its name, as an archive planet does; _link_to_simbad leaves them
+    out, since any SIMBAD object sharing a name would be a namesake. A body's `orbits`
+    names another body of the file, else the one object an identifier of another catalog
+    names so: the Sun is CNS5's object, named "Sun". A body whose `orbits` names no single
+    object is logged, and gets no relation.
+    """
+    ss = inputs[SOLAR_SYSTEM_ID]
+    release = ss["release_id"]
+    params = {"ss": SOLAR_SYSTEM_ID, "release": release, "min": MIN_SIMBAD_LINK}
+    conn.execute(sql.SQL("""
+        create temp table solar_bodies on commit drop as
+        select source_row, name, type, orbits from {bodies}
+    """).format(bodies=ss["bodies"]))
+    created = _create_missing_objects(
+        conn, catalog_id=SOLAR_SYSTEM_ID, source="solar_bodies", key="s.name", name="s.name",
+        object_type="s.type", release_id=release)
+    _refresh_records(conn, catalog_id=SOLAR_SYSTEM_ID, source="solar_bodies", key="s.name",
+                     release_id=release)
+    # The file says what each body is, unless another catalog typed its object first.
+    retyped = conn.execute("""
+        update astronomical_objects o
+        set object_type = s.type, object_type_catalog_id = %(ss)s, updated_at = now()
+        from solar_bodies s
+        join object_catalog_records r on r.catalog_id = %(ss)s and r.record_key = s.name
+        where o.id = r.object_id
+          and (o.object_type_catalog_id is null or o.object_type_catalog_id = %(ss)s)
+          and o.object_type is distinct from s.type
+    """, params).rowcount
+    conn.execute("""
+        insert into desired_ids (object_id, namespace, identifier, confidence, method,
+                                 source_catalog_id, source_release_id, source_row)
+        select r.object_id, 'name', s.name, 1.0, 'catalog_record', %(ss)s, %(release)s,
+               s.source_row
+        from solar_bodies s
+        join object_catalog_records r on r.catalog_id = %(ss)s and r.record_key = s.name
+    """, params)
+
+    conn.execute("""
+        create temp table solar_parents on commit drop as
+        with own as (
+            select s.name, r.object_id
+            from solar_bodies s
+            join solar_bodies p on normalize_identifier(p.name) = normalize_identifier(s.orbits)
+            join object_catalog_records r on r.catalog_id = %(ss)s and r.record_key = p.name
+        ),
+        named as (
+            select s.name, coalesce(o.merged_into, o.id) as object_id
+            from solar_bodies s
+            join object_identifiers i on i.normalized = normalize_identifier(s.orbits)
+            join astronomical_objects o on o.id = i.object_id
+            where i.confidence >= %(min)s and i.source_catalog_id <> %(ss)s
+              and not exists (select 1 from own where own.name = s.name)
+        ),
+        candidates as (
+            select name, object_id from own
+            union
+            select name, object_id from named
+        )
+        select name, (array_agg(object_id))[1] as object_id, count(*) as objects
+        from candidates
+        group by name
+    """, params)
+    conn.execute("""
+        insert into desired_relations (object_id, relation, related_object_id, confidence,
+                                       method, source_catalog_id, source_release_id, source_row)
+        select r.object_id, 'orbits', p.object_id, 1.0, 'catalog_record', %(ss)s, %(release)s,
+               s.source_row
+        from solar_bodies s
+        join solar_parents p on p.name = s.name and p.objects = 1
+        join object_catalog_records r on r.catalog_id = %(ss)s and r.record_key = s.name
+    """, params)
+    orphans = [r[0] for r in conn.execute("""
+        select s.name from solar_bodies s
+        where not exists (select 1 from solar_parents p where p.name = s.name and p.objects = 1)
+        order by s.name""")]
+    stats[SOLAR_SYSTEM_ID] = {
+        "objects_created": created,
+        "objects_retyped": retyped,
+        "without_a_parent": orphans,
+        **_apply_identifiers(conn, [SOLAR_SYSTEM_ID]),
+        **_apply_relations(conn, [SOLAR_SYSTEM_ID]),
+    }
+    if orphans:
+        log.warning("solar-system: bodies whose `orbits` names no single object: %s", orphans)
+    log.info("%s: %s", SOLAR_SYSTEM_ID, stats[SOLAR_SYSTEM_ID])
+
+
 # --- 4. GCNS --------------------------------------------------------------------------
 
 def _link_gcns(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
@@ -805,6 +910,10 @@ def _link_to_simbad(conn: psycopg.Connection, s: dict, params: dict) -> dict[str
                   select 1 from object_catalog_records r
                   join {basic} b on b.oid = r.record_key::bigint
                   where r.object_id = o.id and r.catalog_id = %(simbad)s)
+              -- SIMBAD has no Solar System bodies: a SIMBAD object named "Mars" isn't one.
+              and not exists (
+                  select 1 from object_catalog_records r
+                  where r.object_id = o.id and r.catalog_id = {solar})
         ),
         simbad_planet_names as (
             select s.oidref, loose_key(s.id) as loose
@@ -860,7 +969,8 @@ def _link_to_simbad(conn: psycopg.Connection, s: dict, params: dict) -> dict[str
             from picked
         )
         select object_id, oid, score, method from best_for_oid where rk = 1 and tied = 1
-    """).format(ident=s["ident"], basic=s["basic"], otypedef=s["otypedef"]),
+    """).format(ident=s["ident"], basic=s["basic"], otypedef=s["otypedef"],
+               solar=sql.Literal(SOLAR_SYSTEM_ID)),
         {**params, "factor": SECONDARY_ID_FACTOR, "min": MIN_SIMBAD_LINK,
          "max_sep": MAX_LINK_SEPARATION_ARCMIN, "loose": LOOSE_PLANET_NAME_FACTOR})
 

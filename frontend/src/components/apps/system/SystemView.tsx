@@ -217,7 +217,7 @@ export function SystemView({
       ? [
           {
             tone: "info" as const,
-            text: `Not drawn, as no semi-major axis is published: ${undrawn.map((p) => p.canonical_name).join(", ")}.`,
+            text: `Not drawn, as Arcosmos holds no semi-major axis for them: ${undrawn.map((p) => p.canonical_name).join(", ")}.`,
           },
         ]
       : []),

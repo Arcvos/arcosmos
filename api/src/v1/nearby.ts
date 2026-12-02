@@ -459,7 +459,9 @@ async function sphereSearch(sql: Sql, center: Center, query: SphereQuery) {
  * CTEs `hosts` and `host_stars`: the nearby-stars rows of stars the archive lists planets
  * for, with how many, through the same object links that name the results and find a
  * target's row (nearby.star_objects, db/migrations/0007). Join `host_stars` on
- * (catalog_release_id, source_catalog_id, source_row).
+ * (catalog_release_id, source_catalog_id, source_row). Only the archive's planets count,
+ * as `planet_count` and `has_planets` are documented: the Sun's, from the Solar System
+ * compilation, don't.
  */
 export function hostStarsCte(sql: Sql) {
   return sql`
@@ -467,7 +469,7 @@ export function hostStarsCte(sql: Sql) {
       select coalesce(m.merged_into, m.id) as id, count(*)::int as planets
       from object_relations x
       join astronomical_objects m on m.id = x.related_object_id
-      where x.relation = 'orbits'
+      where x.relation = 'orbits' and x.source_catalog_id = 'nasa-exoplanet-archive'
       group by 1
     ),
     host_stars as (

@@ -329,6 +329,22 @@ and the frontend shows the same reference inside the site at `/docs/api`.
       2-18, WOH G64.
     - Its record table reads the quantity and unit from columns (`quantity: { column }` in
       `measurements.ts`) and an error as `either` symmetric or two positive sides.
+  - **The Sun's planets** come from the Solar System compilation (`solar-system`, from
+    `ingest/curated/solar_system.toml`), written as the literature compilation is and checked
+    by the same code (`sources/curated.py`). No other catalog lists them: SIMBAD leaves out
+    the Solar System.
+    - So far each planet's mean `radius`, `equatorial_radius` and `polar_radius`, in km, from
+      the IAU working group's report (Archinal et al. 2018, Table 4; its 2019 correction
+      doesn't touch the table). The giants' are at the one-bar level, and Earth's are "for
+      comparison only" (the IAU's nominal 6378.1 and 6356.8 km round them). Each value's
+      `note` carries what the report says of it.
+    - Identity sync gives each body an object of its own, typed and named as the file says,
+      orbiting the body its `orbits` names: the Sun is CNS5's object (`_sync_solar_system`).
+      The SIMBAD link step leaves these objects out, so a SIMBAD namesake never joins one.
+    - `GET /objects/Sun/planets` and `/system` list them, each relation naming its catalog.
+      `planet_count` and `has_planets` stay the archive's, as documented: 0 for the Sun.
+    - No orbits yet, so the system viewer lists them as not drawn. Moons and dwarf planets
+      would be more bodies of the file (a new `type`).
   - `derived` holds values the API computes from those measurements, each with its `method`
     and its `inputs` (the measurements used, as listed). So far a star's radius
     (`derived.ts`, rules in the `derived` field's description), at most one, by the first
@@ -1494,7 +1510,11 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
     - The shader's planet path (`world` in `shaders.ts`, chosen by `uWorld`) reads its
       noise with `textureLod`, so ANGLE doesn't flatten the branch and a star's pixels
       don't pay for it.
-    - The Solar System's planets aren't objects yet: only the Sun is.
+    - **The Sun's planets** are drawn at their equatorial radius across, in km as the IAU
+      gives it, and their polar radius from pole to pole (`flatteningOf` in `planet.ts`):
+      Saturn's outline is about a tenth shorter than wide. Each has colors near its own and
+      the matching surface kind (`SOLAR_LOOKS`: Earth is blue haze with white clouds), but
+      the surface pattern is still a stand-in, and the card says so. Real maps are next.
   - A query that gives nothing with a radius (not found, a galaxy, VY CMa) heads a
     `PanelPage` saying why. For a star with no radius, `missingRadiusReason` says which
     piece is missing: any angular diameter, or a parallax good to 5 sigma (μ Cep has a

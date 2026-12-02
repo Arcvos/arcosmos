@@ -505,8 +505,8 @@ export const NearbyStarSchema = z.object({
   distance: DistanceSchema,
   distance_from_sun: DistanceSchema,
   planet_count: z.number().int().openapi({
-    description: 'How many planets the NASA Exoplanet Archive lists for the star (so 0 for the Sun). '
-      + '`/objects/{id}/planets` lists them.',
+    description: 'How many planets the NASA Exoplanet Archive lists for the star (so 0 for the Sun, whose '
+      + 'planets come from the Solar System compilation). `/objects/{id}/planets` lists them, the Sun\'s too.',
     example: 2,
   }),
   photometry: StarPhotometrySchema,
