@@ -65,6 +65,13 @@ interface Footer {
 
 export type Row = Record<string, number | string | null>
 
+/** Where a source's row is: its tile, the row group, and its place in the group. */
+export interface SourceLocation {
+  path: string
+  group: number
+  index: number
+}
+
 export interface QueryStats {
   tiles: number
   tilesNotInBuild: number
@@ -197,11 +204,41 @@ export class GaiaCatalog {
     return { rows, truncated: stats.rowsMatched > rows.length, stats }
   }
 
+  /** A source's row, read as `locate` and then `rowAt`, with what it cost. */
   async bySourceId(sourceId: bigint) {
     const started = Date.now()
     const stats = newStats()
     const footerIo: IoStats = { requests: 0, bytes: 0 }
     const dataIo: IoStats = { requests: 0, bytes: 0 }
+    const location = await this.search(sourceId, stats, footerIo, dataIo)
+    const row = location ? await this.readRow(location, footerIo, dataIo) : null
+    stats.rowsMatched = stats.rowsReturned = row ? 1 : 0
+    Object.assign(stats, {
+      footerRequests: footerIo.requests, footerBytes: footerIo.bytes,
+      dataRequests: dataIo.requests, dataBytes: dataIo.bytes,
+      elapsedMs: Date.now() - started,
+    })
+    return { row, stats }
+  }
+
+  /**
+   * Where a source's row is, or null when Gaia DR3 has no such source. Reads only the ids
+   * of the row groups that can hold it (about 0.12 MB in a build of 25,000-row groups),
+   * not the rows themselves (about 3 MB): enough to know the source exists.
+   */
+  locate(sourceId: bigint): Promise<SourceLocation | null> {
+    const io: IoStats = { requests: 0, bytes: 0 }
+    return this.search(sourceId, newStats(), io, io)
+  }
+
+  /** The row at a location `locate` gave: one read of its row group. */
+  rowAt(location: SourceLocation): Promise<Row> {
+    const io: IoStats = { requests: 0, bytes: 0 }
+    return this.readRow(location, io, io)
+  }
+
+  private async search(sourceId: bigint, stats: QueryStats, footerIo: IoStats,
+                       dataIo: IoStats): Promise<SourceLocation | null> {
     const pixel = Number(sourceId >> SOURCE_ID_SHIFT)
 
     // Rows are sorted by position, so search by position: first the row groups covering
@@ -218,11 +255,11 @@ export class GaiaCatalog {
     ]
     const searched = new Set<string>()  // tile/group pairs already read
     const tilesSeen = new Set<string>()
-    let row: Row | null = null
+    let location: SourceLocation | null = null
 
     for (const { ranges, tiles } of searches) {
       for (const tile of tiles) {
-        if (row) break
+        if (location) break
         const info = this.tilesByPath.get(tile.path)
         if (!tilesSeen.has(tile.path)) {
           tilesSeen.add(tile.path)
@@ -232,40 +269,40 @@ export class GaiaCatalog {
         if (!info) continue
         const footer = await this.footer(info, footerIo)
         const indexColumn = footer.columnIndex.get(INDEX_COLUMN)!
-        for (let g = 0; g < footer.metadata.row_groups.length && !row; g++) {
+        for (let g = 0; g < footer.metadata.row_groups.length && !location; g++) {
           const key = `${tile.path}#${g}`
           const bounds = this.columnBounds(footer, g, indexColumn)
           if (searched.has(key)) continue
           if (bounds && !ranges.some(([lo, hi]) => lo <= bounds[1] && hi >= bounds[0])) continue
           searched.add(key)
-          // The ids alone first, a fifteenth of the group: most lookups of an id that
-          // doesn't exist end here, and one that does reads the rest of its group.
+          // The ids alone, a fifteenth of the group: a lookup of an id that doesn't exist
+          // ends here, and so does one that only asks whether it does.
           const ids = await this.openGroup(info, footer, g, dataIo, [ID_COLUMN])
           stats.rowGroupsRead += 1
           stats.rowsScanned += ids.rows
           const index = (await ids.read(ID_COLUMN) as BigInt64Array).indexOf(sourceId)
-          if (index >= 0) {
-            const group = await this.openGroup(info, footer, g, dataIo)
-            const columns = await Promise.all(this.columns.map((c) => group.read(c)))
-            row = {}
-            for (const [c, name] of this.columns.entries()) row[name] = toJsonValue(columns[c][index])
-          }
+          if (index >= 0) location = { path: tile.path, group: g, index }
         }
       }
-      if (row) break
+      if (location) break
     }
     for (const path of tilesSeen) {
       const info = this.tilesByPath.get(path)
       if (info) stats.rowGroupsInTiles += info.row_groups
     }
+    return location
+  }
 
-    stats.rowsMatched = stats.rowsReturned = row ? 1 : 0
-    Object.assign(stats, {
-      footerRequests: footerIo.requests, footerBytes: footerIo.bytes,
-      dataRequests: dataIo.requests, dataBytes: dataIo.bytes,
-      elapsedMs: Date.now() - started,
-    })
-    return { row, stats }
+  /** Every column of the row at `location`, read with the rest of its row group. */
+  private async readRow(location: SourceLocation, footerIo: IoStats, dataIo: IoStats): Promise<Row> {
+    const info = this.tilesByPath.get(location.path)
+    if (!info) throw new Error(`no tile ${location.path} in this build`)
+    const footer = await this.footer(info, footerIo)
+    const group = await this.openGroup(info, footer, location.group, dataIo)
+    const columns = await Promise.all(this.columns.map((c) => group.read(c)))
+    const row: Row = {}
+    for (const [c, name] of this.columns.entries()) row[name] = toJsonValue(columns[c][location.index])
+    return row
   }
 
   // --- Tiles -------------------------------------------------------------------------

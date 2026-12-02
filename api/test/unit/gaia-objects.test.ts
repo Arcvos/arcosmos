@@ -89,6 +89,25 @@ describe('the tile reader, by source id', () => {
     for (const read of store.reads) expect(read.bytes).toBeLessThan(whole / 4)
   })
 
+  it('locates a source from the ids alone, then reads its row from there', async () => {
+    const store = fixtureStore()
+    const catalog = await GaiaCatalog.open(store, FIXTURE_PREFIX)
+    const whole = await catalog.bySourceId(PROXIMA_SOURCE)
+    const groupBytes = store.reads.at(-1)!.bytes
+    store.reads.length = 0
+
+    const location = await catalog.locate(PROXIMA_SOURCE)
+    expect(location).not.toBeNull()
+    // The footer is cached; only ids were read.
+    expect(store.reads.length).toBeGreaterThan(0)
+    for (const read of store.reads) expect(read.bytes).toBeLessThan(groupBytes / 4)
+    store.reads.length = 0
+
+    expect(await catalog.rowAt(location!)).toEqual(whole.row)
+    expect(store.reads).toEqual([{ key: expect.any(String), bytes: groupBytes }])
+    expect(await catalog.locate(UNNAMED_SOURCE + 1n)).toBeNull()
+  })
+
   it('gives the row\'s position and measurements as published, with their errors', async () => {
     const catalog = await GaiaCatalog.open(fixtureStore(), FIXTURE_PREFIX)
     const row = (await catalog.bySourceId(PROXIMA_SOURCE)).row!

@@ -355,17 +355,33 @@ and the frontend shows the same reference inside the site at `/docs/api`.
     and distance find its row in `nearby.stars` by Gaia source id, which GCNS rows carry.
   - **The request's lookup lives in an AsyncLocalStorage** (`withGaia` in `index.ts`, `gaia()`
     where needed), since the resolving and loading functions take only a database client.
-    It remembers what it read, so one request reads a tile once.
-  - **The reader** (`src/gaia/catalog.ts`, `bySourceId`) reads a tile's footer (cached per
-    isolate), then only the ids of the row group the source id points to (about 0.12 MB),
-    then that row group (about 3 MB) if the id is there. Measured on `v2`: 0.48% of sources
-    sit outside the pixel their id encodes, and the search around it found all of a sample.
+  - **The reader** (`src/gaia/catalog.ts`) reads a tile's footer (cached per isolate).
+    - `locate` then reads only the ids of the row group the source id points to (about
+      0.12 MB). That says where the source is, or that Gaia DR3 lacks it.
+    - `rowAt` reads that row group (about 3 MB, 150 to 290 ms of CPU) for the row.
+    - Measured on `v2`: 0.48% of sources sit outside the pixel their id encodes, and the
+      search around it found all of a sample.
+  - **Existence is enough for most routes.** `gaia().exists` serves resolution and
+    `objectSummary`, so a route that only needs to know the source exists never reads its
+    row. That covers parents, members, classifications, planets and solutions, which are
+    empty for a Gaia-only object. `gaia().dr3` reads the row, for the object, its
+    measurements, a cone's center and the catalog record.
+  - **An isolate keeps what it read** (`gaia-sources.ts`): up to 4,096 locations and 512
+    rows, the least recently used going first. A build never changes, so nothing goes stale.
+    Concurrent requests share a read, and a failed read is a 503 that isn't kept.
+    - The lookup page asks for the object, then its parents, members and classifications.
+      Each of those used to re-read the row group. Measured in production on 2026-12-01:
+      0.9 to 1.3 s each, so 2 to 4 s for the page.
+    - Through the dev server against the real bucket on 2026-12-02: the object 0.26 to
+      0.36 s, a follow-up 0.07 s once the source is kept, and 0.18 s where only its ids are
+      read.
   - **The build read is `GAIA_DR3_BUILD`** (`v2`) in `gaia-sources.ts`. The catalog itself is
     registered in PostgreSQL by `pnpm ingest gaia-release --build v2` (name, citation, the 32
     columns' documentation; no rows), which `metadata.catalogs` and `GET /catalogs/gaia-dr3`
     read. Without a build in the bucket, a Gaia-only source is simply not found.
-  - **Not measured yet:** how long a lookup takes in a deployed Worker. Through the dev
-    server it is about 0.6 s warm.
+  - **In a deployed Worker** (`wrangler tail`, 2026-12-01), a lookup of a Gaia-only source
+    took 0.5 to 1 s and 150 to 290 ms of CPU, against 0.35 s and 26 ms for a stored object.
+    The row group's read and decoding are most of it.
 - **Names resolve through `resolve_identifier`** (SQL, `db/migrations/0006`, `0016`): the query
   is normalized (`normalize_identifier`: case, spacing, punctuation, Greek letters and their
   names, constellation genitives), matched against our identifiers and SIMBAD's, and ranked by

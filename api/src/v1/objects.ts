@@ -261,7 +261,7 @@ async function gaiaOutcome(sql: Sql, query: string): Promise<Outcome | null> {
       return { ...stored, resolution: { query, method: 'object_id', merged_from: query } }
     }
   }
-  if (!(await gaia().dr3(sourceId))) return null
+  if (!(await gaia().exists(sourceId))) return null
   return {
     status: 'resolved',
     object: gaiaSummary(sourceId),
@@ -600,7 +600,7 @@ export async function catalogInfo(sql: Sql, ids: Iterable<string>): Promise<Cata
 export async function objectSummary(sql: Sql, id: string): Promise<ObjectSummary> {
   const gaiaSource = gaiaSourceOfObjectId(id)
   if (gaiaSource !== null) {
-    if (!(await gaia().dr3(gaiaSource))) throw new ApiError(404, 'not_found', `No object has id ${id}.`)
+    if (!(await gaia().exists(gaiaSource))) throw new ApiError(404, 'not_found', `No object has id ${id}.`)
     return gaiaSummary(gaiaSource)
   }
   const [row] = await sql<ObjectSummary[]>`
