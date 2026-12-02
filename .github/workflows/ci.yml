@@ -1,0 +1,50 @@
+# Checks every push to master and every pull request: the API's types and its unit and
+# contract tests, and the frontend's types, lint and tests. The API's integration tests
+# need the loaded database (about 25 GB), so they skip here; AGENTS.md (Testing the API).
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # The suite as it runs without a database (api/vitest.config.ts).
+      ARCOSMOS_TEST_NO_DB: '1'
+      # The test runner won't start without a connection string for each Hyperdrive binding,
+      # even when no test connects. Nothing listens on port 1, so a request that reaches for
+      # the database fails at once, as it would with the database down.
+      CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: postgres://ci:ci@127.0.0.1:1/none
+      CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_FRESH: postgres://ci:ci@127.0.0.1:1/none
+    steps:
+      - uses: actions/checkout@v4
+      # Installs the pnpm that package.json's packageManager names.
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: API types
+        run: pnpm --filter api typecheck
+      - name: API tests (unit and contract)
+        run: pnpm --filter api test
+
+      # The frontend takes the API's route types from declarations the API emits.
+      - name: Frontend types
+        run: |
+          pnpm --filter api build:types
+          pnpm --filter frontend exec tsc --noEmit -p .
+      - name: Frontend lint
+        run: pnpm --filter frontend exec vp lint
+      - name: Frontend tests
+        run: pnpm --filter frontend exec vp test run

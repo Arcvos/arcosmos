@@ -66,6 +66,9 @@ describe('a dataset that is missing or fails', () => {
       expect(response.status).toBe(400)
       expectSchema(InvalidRequestSchema, body)
     }
-    expect(logged.mock.calls.map(([message]) => message)).toEqual(['could not record the request', 'could not record the request'])
+    // Only the recording is asked about: without a database, as in CI, the response cache
+    // also logs that it has no data version, and serves the request anyway.
+    const recording = logged.mock.calls.map(([message]) => message).filter((m) => m !== 'response cache: no data version')
+    expect(recording).toEqual(['could not record the request', 'could not record the request'])
   })
 })

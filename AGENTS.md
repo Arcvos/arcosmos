@@ -1741,6 +1741,17 @@ production runtime. The plugin's bundled workerd must support the compatibility 
   limits. No database.
 - **`integration/`** reads the database `pnpm ingest` loads, through `DATABASE_URL` in
   `api/.dev.vars`. Without it these tests skip; `ARCOSMOS_TEST_NO_DB=1` runs the suite that way.
+- **The test runner needs a Hyperdrive connection string even with no database.** It won't
+  start without `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` and `..._FRESH` set in
+  the environment, even when no test connects. CI sets both to a port nothing listens on.
+
+**CI** (`.github/workflows/ci.yml`) runs on every push to master and every pull request:
+
+- the API's typecheck, and its unit and contract tests, without a database;
+- the frontend's typecheck (after `build:types`), lint (`vp lint`) and tests (`vp test`).
+
+Formatting (`vp check`) isn't checked yet: 12 frontend files fail it, and they need a commit of
+their own (`vp check --fix`).
 
 **Conventions:**
 
@@ -1749,5 +1760,5 @@ production runtime. The plugin's bundled workerd must support the compatibility 
   SIMBAD updates change them.
 - Check paging with `allPages()` against a single large page.
 - Cone results are compared with a brute-force scan of every position.
-- The integration tests need the loaded database (about 25 GB), so they don't run in CI yet. A
-  small fixture database would let them.
+- The integration tests need the loaded database (about 25 GB), so CI skips them. A small fixture
+  database would let them run there.
