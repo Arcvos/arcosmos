@@ -1744,7 +1744,8 @@ outside, as a client would:
 1. In the dashboard, add the address alerts go to under Email Routing's destination addresses,
    and verify it. Onboard arcosmos.space under Email Sending, which adds its bounce MX, SPF, DKIM
    and DMARC records.
-2. `pnpm --filter monitor deploy`. Wrangler creates the KV namespace on this first deploy.
+2. `pnpm --filter monitor deploy`. Wrangler created the KV namespace on the first deploy and
+   wrote its id into `monitor/wrangler.jsonc`.
 3. `pnpm ingest:prod client-key monitor` prints the monitor's key once. It is a first-party
    key, so its requests count toward no quota and write nothing to the database.
 4. In `monitor/`, `npx wrangler secret put ARCOSMOS_API_KEY` (that key) and
