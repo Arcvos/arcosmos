@@ -1,38 +1,42 @@
 import { useEffect, useRef, useState } from "react";
 import { MinusIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
 import { cn } from "cn";
-import type { StarSpec } from "#/components/apps/portrait/portrait";
-import type { ComparisonRun } from "#/components/apps/portrait/renderer";
+import type { BodyLook, ComparisonRun } from "#/components/apps/portrait/renderer";
 import { displayColor } from "#/components/apps/portrait/spectral";
 import { useViewport, ViewportButton, ViewportControls } from "#/components/apps/viewport/Viewport";
 import { canZoom, layoutAt, zoomBy } from "./layout";
 
-/** One of the stars compared, as the drawing labels it. */
-export interface ComparedStar {
+/** One of the two bodies compared, as the drawing labels it. */
+export interface ComparedBody {
   name: string;
   /** Its radius, as the page prints it. */
   radius: string;
-  spec: StarSpec;
+  look: BodyLook;
 }
 
-/** Below this radius on screen, in CSS pixels, a star is ringed so it can be found. */
+/** Below this radius on screen, in CSS pixels, a body is ringed so it can be found. */
 const TINY = 6;
 /** How much one press of a zoom button scales the view. */
 const BUTTON_STEP = 2;
 /** How much one key press scales it. */
 const KEY_STEP = 1.25;
 
-/** A star's color for the drawing shown before WebGL starts, or without it. */
-function cssColor(spec: StarSpec) {
-  const [r, g, b] = displayColor(spec.color).map((c) => Math.round(255 * c ** (1 / 2.2)));
+/** A body's color for the drawing shown before WebGL starts, or without it. */
+function cssColor(look: BodyLook) {
+  const linear =
+    look.kind === "star"
+      ? displayColor(look.star.color)
+      : look.planet.color.map((c, i) => (c + look.planet.band[i]) / 2);
+  const [r, g, b] = linear.map((c) => Math.round(255 * c ** (1 / 2.2)));
   return `rgb(${r} ${g} ${b})`;
 }
 
 /**
- * The two stars, side by side at their true relative size, filling the Viewport and drawn
- * in the space its panels leave. `zoom` runs from 0, both in view, to 1, the smaller star
- * up close: the buttons, Ctrl + scroll (plain scroll in full screen), a pinch and the + and
- * - keys set it through `onZoom`. Each star is labeled, and one too small to see is ringed.
+ * The two bodies, stars or planets, side by side at their true relative size, filling the
+ * Viewport and drawn in the space its panels leave. `zoom` runs from 0, both in view, to 1,
+ * the smaller one up close: the buttons, Ctrl + scroll (plain scroll in full screen), a
+ * pinch and the + and - keys set it through `onZoom`. Each is labeled, and one too small to
+ * see is ringed.
  */
 export function SizeCanvas({
   stars,
@@ -42,7 +46,7 @@ export function SizeCanvas({
   onZoom,
   onAspect,
 }: {
-  stars: [ComparedStar, ComparedStar];
+  stars: [ComparedBody, ComparedBody];
   /** In solar radii. */
   radii: [number, number];
   seed: number;
@@ -60,7 +64,7 @@ export function SizeCanvas({
   const viewport = useViewport();
   const { insets } = viewport;
 
-  // The frame's free area, in CSS pixels, where the stars are centered.
+  // The frame's free area, in CSS pixels, where the bodies are centered.
   const area = {
     x: insets.left,
     y: insets.top,
@@ -100,7 +104,7 @@ export function SizeCanvas({
       const { insets: initialInsets, zoom: initialZoom } = latest.current;
       const started = startComparison(
         canvas,
-        [stars[0].spec, stars[1].spec],
+        [stars[0].look, stars[1].look],
         radii,
         seed,
         initialInsets,
@@ -181,7 +185,7 @@ export function SizeCanvas({
     event.preventDefault();
   }
 
-  // Each star's center and radius on screen, in CSS pixels.
+  // Each body's center and radius on screen, in CSS pixels.
   const placed = layout.centers.map(([x, y], i) => ({
     x: area.x + area.width / 2 + x * area.height,
     y: area.y + area.height / 2 - y * area.height,
@@ -199,7 +203,7 @@ export function SizeCanvas({
               cx={p.x}
               cy={p.y}
               r={Math.max(p.r, 1.5)}
-              fill={cssColor(stars[i].spec)}
+              fill={cssColor(stars[i].look)}
             />
           ))}
       </svg>
@@ -249,7 +253,7 @@ export function SizeCanvas({
             <MinusIcon />
           </ViewportButton>
           <ViewportButton
-            aria-label="Show both stars"
+            aria-label="Show both"
             title="Show both (0)"
             disabled={zoom <= 0}
             onClick={() => onZoom(0)}
@@ -273,9 +277,9 @@ export function SizeCanvas({
 }
 
 /**
- * A star's name and radius: under it when its center is in view, else at the top of the
- * view on its side, pointing to it, clear of the other star in the middle. A star too small
- * to see is ringed.
+ * A body's name and radius: under it when its center is in view, else at the top of the
+ * view on its side, pointing to it, clear of the other in the middle. One too small to see
+ * is ringed.
  */
 function StarLabel({
   star,
@@ -283,7 +287,7 @@ function StarLabel({
   area,
   frameHeight,
 }: {
-  star: ComparedStar;
+  star: ComparedBody;
   at: { x: number; y: number; r: number };
   area: { x: number; y: number; width: number; height: number };
   /** Where the frame's free area ends, at the bottom. */

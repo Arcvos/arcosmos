@@ -1449,9 +1449,9 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
     be twice as bright. While the field is ready nothing is explored.
   - **Not built yet:** glows for unloaded nodes, prefetching a flight's destination, and
     decoding in a worker.
-- **Size comparison** (`/apps/sizes?a=…&b=…`) draws two stars side by side at their true
-  relative size, `a` on the left. Without a query it shows the Sun and Betelgeuse.
-  - It calls `GET /objects/{q}` for each star, then its `/classifications` by id
+- **Size comparison** (`/apps/sizes?a=…&b=…`) draws two stars or planets side by side at
+  their true relative size, `a` on the left. Without a query it shows the Sun and Betelgeuse.
+  - It calls `GET /objects/{q}` for each, then its `/classifications` by id
     (`server/sizes.ts`). The star is drawn with the portrait's look (`portraitOf`, its first
     star), at the radius the lookup shows (`sizes/radius.ts`):
     - a radius derived from a measured diameter, else a published one in R☉, else one
@@ -1461,7 +1461,24 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
   - It draws what the lookup draws a portrait of: an untyped object isn't a star here
     either. Aldebaran (`LP?`) is typed a star by its confirmed SIMBAD types (see Types).
     The 14 JSDC stars still untyped are SIMBAD blends (`mul`).
-  - A query that gives no star with a radius (not found, a planet, VY CMa) heads a
+  - **A planet** (typed `planet`) is drawn at the radius a paper published, as the NASA
+    Exoplanet Archive lists it (`planetRadius`), in R⊕ and printed so. The comparison
+    converts it to R☉ (`value`), the one scale both sides share, at the IAU's equatorial
+    6,378.1 km, which the archive uses (its R♃ is 11.209 R⊕).
+    - A radius the archive calculated from the mass (reference "Calculated Value",
+      `isCalculated` in `format.ts`) isn't drawn: it estimates what a planet of that mass
+      might be, often from a minimum mass. `missingPlanetRadiusReason` says so (Proxima b,
+      51 Peg b). Of the archive's 6,464 planets, 1,540 have only such a radius and 55 a
+      limit or none (2026-12-02).
+    - **Its look is a stand-in** (`sizes/planet.ts`): rock below 1.6 R⊕, a Neptune-like
+      world under haze up to 6 R⊕, a banded gas giant above, in made-up colors. The zoom
+      bar's hint and the planet's card say so. It's lit from its star's side, or from the
+      upper left beside another planet (`lightFor` in `renderer.ts`).
+    - The shader's planet path (`world` in `shaders.ts`, chosen by `uWorld`) reads its
+      noise with `textureLod`, so ANGLE doesn't flatten the branch and a star's pixels
+      don't pay for it.
+    - The Solar System's planets aren't objects yet: only the Sun is.
+  - A query that gives nothing with a radius (not found, a galaxy, VY CMa) heads a
     `PanelPage` saying why. For a star with no radius, `missingRadiusReason` says which
     piece is missing: any angular diameter, or a parallax good to 5 sigma (μ Cep has a
     JSDC diameter, but Gaia's parallax is 0.12 ± 0.26 mas).
@@ -1480,7 +1497,7 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
       from the top of the view.
   - Radii the API derives are rounded to their uncertainty, published ones printed as
     published. The ratio is rounded to the two radii's combined uncertainty.
-  - Below the frame, each star's card shows where its radius comes from (`RadiusBlock`).
+  - Below the frame, each card shows where its radius comes from (`RadiusBlock`).
 - **H–R diagram** (`/apps/hr?q=…&d=…&poe=…&eye=true&regions=false&radii=true&bright=false&sel=…`,
   `components/apps/hr/`) plots every star of the nearby-stars table by BP − RP and absolute
   G. It is the first app built for teaching: OpenStax *Astronomy 2e* sections 18.4 (the

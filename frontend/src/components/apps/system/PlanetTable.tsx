@@ -1,7 +1,7 @@
 import type { Measurement } from "api/rpc";
 import { ArrowDownIcon } from "lucide-react";
 import { cn } from "cn";
-import { formatUncertainty, formatUnit, formatValue } from "#/components/apps/format";
+import { formatUncertainty, formatUnit, formatValue, isCalculated } from "#/components/apps/format";
 import { Hint, ObjectLink } from "#/components/apps/parts";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
@@ -14,7 +14,7 @@ import {
   TableRow,
 } from "#/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
-import { isCalculated, shortName, valueOf } from "./orbits";
+import { shortName, valueOf } from "./orbits";
 import type { Planet } from "./types";
 
 /** The table's columns: a quantity, or a quantity and its alternative (mass or M sin i). */

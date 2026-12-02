@@ -1,6 +1,7 @@
 // Draws a portrait into a canvas with WebGL2. Loaded only in the browser, when a portrait
 // mounts, so none of it reaches the server bundle.
 import { closeRadii, layoutAt } from "#/components/apps/sizes/layout";
+import type { PlanetSpec, World } from "#/components/apps/sizes/planet";
 import type { Insets } from "#/components/apps/viewport/insets";
 import { fitCanvas, startRenderLoop } from "#/lib/canvas";
 import type { Portrait, StarSpec } from "./portrait";
@@ -187,16 +188,24 @@ function glowOf(star: StarSpec) {
 
 type Uniform = (name: string) => WebGLUniformLocation | null;
 
+/** One side of the size comparison: a star, or a planet (sizes/planet.ts). */
+export type BodyLook = { kind: "star"; star: StarSpec } | { kind: "planet"; planet: PlanetSpec };
+
+/** How the shader tells planets apart (uWorld): 0 is a star. */
+const WORLD_CODE: Record<World, number> = { rocky: 1, neptune: 2, giant: 3 };
+/** A planet's turn, radians per second: a giant's bands drift past, rock barely moves. */
+const WORLD_SPIN: Record<World, number> = { rocky: 0.02, neptune: 0.035, giant: 0.045 };
+
 /**
- * What each star looks like, one or two of them: everything but where it is and how large
- * it's drawn. `grain` is each star's granules per unit of its sphere, `spin` its turn in
- * radians per second, `spike` how far a point-like star's diffraction spikes reach, in frame
- * heights.
+ * What each body looks like, one or two of them: everything but where it is and how large
+ * it's drawn. `grain` is each star's granules per unit of its sphere, `spin` each body's
+ * turn in radians per second, `spike` how far a point-like star's diffraction spikes reach,
+ * in frame heights. A planet sets none of a star's light: no granules, glow, wind or flares.
  */
-function starUniforms(
+function bodyUniforms(
   gl: WebGL2RenderingContext,
   uniform: Uniform,
-  stars: StarSpec[],
+  bodies: BodyLook[],
   seed: number,
   {
     grain,
@@ -205,17 +214,41 @@ function starUniforms(
     spike,
   }: { grain: number[]; spin: number[]; flares: boolean; spike: number },
 ) {
+  const star = (i: number) => (bodies[i]?.kind === "star" ? bodies[i].star : null);
   const per = (f: (s: StarSpec, i: number) => number) =>
-    new Float32Array([0, 1].map((i) => (stars[i] ? f(stars[i], i) : 0)));
-  gl.uniform1i(uniform("uCount"), stars.length);
+    new Float32Array(
+      [0, 1].map((i) => {
+        const s = star(i);
+        return s ? f(s, i) : 0;
+      }),
+    );
+  const colors = (pick: (b: BodyLook) => [number, number, number]) =>
+    new Float32Array(
+      [0, 1].flatMap((i) => {
+        const b = bodies[i];
+        if (!b) return [0, 0, 0];
+        return b.kind === "star" ? displayColor(pick(b)) : pick(b);
+      }),
+    );
+  gl.uniform1i(uniform("uCount"), bodies.length);
   gl.uniform1f(uniform("uSpike"), spike);
+  // A planet's colors are its own, linear already: displayColor is for blackbody colors.
   gl.uniform3fv(
     uniform("uColor"),
-    new Float32Array([0, 1].flatMap((i) => (stars[i] ? displayColor(stars[i].color) : [0, 0, 0]))),
+    colors((b) => (b.kind === "star" ? b.star.color : b.planet.color)),
   );
   gl.uniform3fv(
     uniform("uLanes"),
-    new Float32Array([0, 1].flatMap((i) => (stars[i] ? displayColor(stars[i].lanes) : [0, 0, 0]))),
+    colors((b) => (b.kind === "star" ? b.star.lanes : b.planet.band)),
+  );
+  gl.uniform1fv(
+    uniform("uWorld"),
+    new Float32Array(
+      [0, 1].map((i) => {
+        const b = bodies[i];
+        return b?.kind === "planet" ? WORLD_CODE[b.planet.world] : 0;
+      }),
+    ),
   );
   gl.uniform1fv(
     uniform("uGran"),
@@ -225,10 +258,7 @@ function starUniforms(
     uniform("uGrain"),
     per((_, i) => grain[i]),
   );
-  gl.uniform1fv(
-    uniform("uSpin"),
-    per((_, i) => spin[i]),
-  );
+  gl.uniform1fv(uniform("uSpin"), new Float32Array([0, 1].map((i) => (bodies[i] ? spin[i] : 0))));
   gl.uniform1fv(uniform("uGlow"), per(glowOf));
   gl.uniform1fv(
     uniform("uWind"),
@@ -244,7 +274,7 @@ function starUniforms(
   );
   gl.uniform1fv(
     uniform("uSeed"),
-    per((_, i) => (seed * (i + 1) * 0.618) % 1),
+    new Float32Array([0, 1].map((i) => (bodies[i] ? (seed * (i + 1) * 0.618) % 1 : 0))),
   );
 }
 
@@ -271,7 +301,8 @@ function starScene(gl: WebGL2RenderingContext, stars: StarSpec[], seed: number):
     gl.uniform1fv(uniform("uRadius"), new Float32Array([0, 1].map((i) => (radii[i] ?? 0) * fit)));
   };
 
-  starUniforms(gl, uniform, stars, seed, {
+  const bodies: BodyLook[] = stars.map((star) => ({ kind: "star", star }));
+  bodyUniforms(gl, uniform, bodies, seed, {
     grain: radii.map((r) => GRAIN_PER_RADIUS * r),
     spin: stars.map((s) => SPIN[s.size]),
     flares: true,
@@ -320,27 +351,45 @@ interface ZoomScene extends Scene {
 }
 
 /**
- * Two stars side by side at their true relative size (sizes/layout.ts). Each star's surface
+ * Where a planet's light comes from, in the view (x right, y up, z toward the viewer): from
+ * the side the other body is on when that's a star, else from the upper left. Mostly from
+ * the front, so the planet shows a gibbous face with its terminator to one side.
+ */
+function lightFor(bodies: [BodyLook, BodyLook], i: 0 | 1): [number, number, number] {
+  const other = bodies[1 - i];
+  const side = other.kind === "star" ? (i === 0 ? 1 : -1) : -1;
+  return [0.55 * side, 0.3, 0.78];
+}
+
+/**
+ * Two bodies side by side at their true relative size (sizes/layout.ts). Each star's surface
  * detail is sized as for a portrait at the largest it's drawn, up to a hypergiant's
  * portrait: the smaller star up close, the larger with both in view. Closer in, the larger
  * star's granules grow into a smooth wall. It turns only as fast as a star half the frame
  * tall, so its surface doesn't stream past up close. No flares: they'd be out of scale. A
- * star too small to show a disk gets short spikes, which don't cross the frame.
+ * star too small to show a disk gets short spikes, which don't cross the frame. A planet is
+ * lit from its star's side (lightFor).
  */
 function comparisonScene(
   gl: WebGL2RenderingContext,
-  stars: [StarSpec, StarSpec],
+  bodies: [BodyLook, BodyLook],
   radii: [number, number],
   seed: number,
 ): ZoomScene {
   const { uniform } = fullscreen(gl, STAR_FRAGMENT);
   const close = closeRadii(radii);
-  starUniforms(gl, uniform, stars, seed, {
+  const turn = (b: BodyLook) =>
+    b.kind === "star" ? SPIN[b.star.size] : WORLD_SPIN[b.planet.world];
+  bodyUniforms(gl, uniform, bodies, seed, {
     grain: close.map((r) => GRAIN_PER_RADIUS * Math.min(r, RADIUS.hypergiant)),
-    spin: stars.map((s, i) => SPIN[s.size] * Math.min(1, 0.5 / close[i])),
+    spin: bodies.map((b, i) => turn(b) * Math.min(1, 0.5 / close[i])),
     flares: false,
     spike: 0.05,
   });
+  gl.uniform3fv(
+    uniform("uLight"),
+    new Float32Array([...lightFor(bodies, 0), ...lightFor(bodies, 1)]),
+  );
 
   let aspect = 1;
   let zoom = 0;
@@ -505,13 +554,13 @@ export interface ComparisonRun extends PortraitRun {
 }
 
 /**
- * Starts drawing two stars at their true relative size, `radii` in solar radii, the first
+ * Starts drawing two bodies at their true relative size, `radii` in solar radii, the first
  * on the left, at zoom `initialZoom`. Returns its controls, or null when the device can't
  * draw it, as startPortrait does.
  */
 export function startComparison(
   canvas: HTMLCanvasElement,
-  stars: [StarSpec, StarSpec],
+  bodies: [BodyLook, BodyLook],
   radii: [number, number],
   seed: number,
   initialInsets: Insets,
@@ -521,7 +570,7 @@ export function startComparison(
   if (!gl) return null;
   let scene: ZoomScene;
   try {
-    scene = comparisonScene(gl, stars, radii, seed);
+    scene = comparisonScene(gl, bodies, radii, seed);
   } catch (error) {
     console.error("Size comparison drawing disabled:", error);
     return null;

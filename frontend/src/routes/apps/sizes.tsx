@@ -5,7 +5,7 @@ import { PanelPage } from "#/components/apps/viewport/Viewport";
 import { compareSizes } from "#/server/sizes";
 
 interface SizesSearch {
-  /** The first star, drawn on the left. */
+  /** The first star or planet, drawn on the left. */
   a?: string;
   /** The second, drawn on the right. */
   b?: string;
@@ -18,6 +18,9 @@ const EXAMPLES: PairExample[] = [
   { a: "Sun", b: "Aldebaran", shows: "A red giant" },
   { a: "Rigel", b: "Betelgeuse", shows: "Orion's two brightest stars" },
   { a: "Proxima Centauri", b: "Antares", shows: "Thousands of times wider" },
+  { a: "TRAPPIST-1 e", b: "TRAPPIST-1", shows: "An Earth-sized planet and its star" },
+  { a: "HAT-P-67 b", b: "Proxima Centauri", shows: "A planet wider than a star" },
+  { a: "Kepler-37 b", b: "TRAPPIST-1 e", shows: "A planet a little larger than the Moon" },
 ];
 
 /** The pair a visit without a query opens on. */
@@ -52,7 +55,7 @@ export const Route = createFileRoute("/apps/sizes")({
           name: "description",
           content: chosen
             ? `${chosen[0]} and ${chosen[1]} side by side at their true relative size, from measured angular diameters and published radii.`
-            : "Put any two stars side by side at their true relative size, from the Sun next to a red supergiant to a red dwarf, with every radius traced to its source.",
+            : "Put any two stars or planets side by side at their true relative size, from the Sun next to a red supergiant to an Earth-sized planet beside its star, with every radius traced to its source.",
         },
       ],
     };

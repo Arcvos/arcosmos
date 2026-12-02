@@ -8,7 +8,8 @@ import { NameCompletionBox } from "#/components/apps/NameCompletion";
 import { RadiusBlock } from "#/components/apps/lookup/RadiusBlock";
 import type { ObjectData } from "#/components/apps/lookup/types";
 import { seedOf } from "#/components/apps/portrait/ObjectPortrait";
-import { isSun, portraitOf, type StarSpec } from "#/components/apps/portrait/portrait";
+import { isSun, portraitOf } from "#/components/apps/portrait/portrait";
+import type { BodyLook } from "#/components/apps/portrait/renderer";
 import { Hint, ObjectLink, PanelHeading, TypeBadge } from "#/components/apps/parts";
 import { AppPage, PageBody, PanelPage, Viewport } from "#/components/apps/viewport/Viewport";
 import { OverlayCard } from "#/components/apps/viewport/overlay";
@@ -28,15 +29,19 @@ import {
 } from "#/components/ui/input-group";
 import type { compareSizes } from "#/server/sizes";
 import { canZoom, magnification } from "./layout";
-import { SizeCanvas, type ComparedStar } from "./SizeCanvas";
+import { planetSpec, WORLD_LABEL } from "./planet";
+import { SizeCanvas, type ComparedBody } from "./SizeCanvas";
 import {
+  EARTH_RADIUS_KM,
   SOLAR_RADIUS_KM,
+  missingPlanetRadiusReason,
   missingRadiusReason,
+  planetRadius,
   radiusEvidence,
   radiusText,
   ratioText,
   starRadius,
-  type StarRadius,
+  type Radius,
 } from "./radius";
 
 export type Comparison = Awaited<ReturnType<typeof compareSizes>>;
@@ -49,14 +54,14 @@ export interface PairExample {
   shows: string;
 }
 
-/** What one side of the comparison came to: a star with a radius, or why not. */
+/** What one side of the comparison came to: a star or a planet with a radius, or why not. */
 type Outcome =
   | {
-      kind: "star";
+      kind: "body";
       object: ObjectData;
       catalogs: CatalogInfo[];
-      radius: StarRadius;
-      spec: StarSpec;
+      radius: Radius;
+      look: BodyLook;
     }
   | {
       kind: "problem";
@@ -99,21 +104,34 @@ function outcomeOf(side: Side): Outcome {
   }
   const object = body.data;
   const catalogs = body.metadata.catalogs;
+  const name = object.canonical_name;
+  if (object.object_type === "planet") {
+    const radius = planetRadius(object);
+    if (!radius) {
+      return {
+        kind: "problem",
+        query,
+        title: `${name}'s size hasn't been measured`,
+        text: missingPlanetRadiusReason(object),
+      };
+    }
+    const planet = planetSpec((radius.value * SOLAR_RADIUS_KM) / EARTH_RADIUS_KM);
+    return { kind: "body", object, catalogs, radius, look: { kind: "planet", planet } };
+  }
   const classifications =
     side.classifications && "data" in side.classifications ? side.classifications.data : [];
   const radius = starRadius(object, isSun(object));
   const portrait = portraitOf(object, classifications, (id) => catalogShortName(id, catalogs));
-  const name = object.canonical_name;
   if (portrait?.kind !== "stars") {
     const type = objectTypeLabel(object.object_type).toLowerCase();
     return {
       kind: "problem",
       query,
-      title: `${name} isn't a star`,
+      title: `${name} isn't a star or a planet`,
       text:
         object.object_type === null
-          ? "No catalog says what kind of object it is. The comparison draws stars."
-          : `It's ${withArticle(type)}. The comparison draws stars.`,
+          ? "No catalog says what kind of object it is. The comparison draws stars and planets."
+          : `It's ${withArticle(type)}. The comparison draws stars and planets.`,
     };
   }
   if (!radius) {
@@ -124,29 +142,36 @@ function outcomeOf(side: Side): Outcome {
       text: missingRadiusReason(object),
     };
   }
-  return { kind: "star", object, catalogs, radius, spec: portrait.stars[0] };
+  return {
+    kind: "body",
+    object,
+    catalogs,
+    radius,
+    look: { kind: "star", star: portrait.stars[0] },
+  };
 }
 
 function withArticle(text: string) {
   return `${/^[aeiou]/i.test(text) ? "an" : "a"} ${text}`;
 }
 
-/** A star's name in a sentence: "the Sun", else its name. */
+/** A body's name in a sentence: "the Sun", else its name. */
 function prose(name: string, start = false) {
   if (name !== "Sun") return name;
   return start ? "The Sun" : "the Sun";
 }
 
 /** The radius as one string: "694 ± 88 R☉". */
-function radiusLine(r: StarRadius) {
+function radiusLine(r: Radius) {
   const { value, uncertainty } = radiusText(r);
   return uncertainty ? `${value} ${uncertainty}` : value;
 }
 
 /**
- * Two stars side by side at their true relative size, in a Viewport, the panel over it,
- * a zoom bar under it; below, where each radius comes from. If either query doesn't give a
- * star with a radius, the panel heads the page with what went wrong.
+ * Two bodies, stars or planets, side by side at their true relative size, in a Viewport,
+ * the panel over it, a zoom bar under it; below, where each radius comes from. If either
+ * query doesn't give a star or a planet with a radius, the panel heads the page with what
+ * went wrong.
  */
 export function SizesView({
   a,
@@ -167,7 +192,7 @@ export function SizesView({
   const [zoom, setZoom] = useState(0);
   const [aspect, setAspect] = useState(1.6);
   // A new pair starts with both in view.
-  const pairKey = outcomes.map((o) => (o.kind === "star" ? o.object.id : o.query)).join("|");
+  const pairKey = outcomes.map((o) => (o.kind === "body" ? o.object.id : o.query)).join("|");
   const [lastPair, setLastPair] = useState(pairKey);
   if (lastPair !== pairKey) {
     setLastPair(pairKey);
@@ -175,7 +200,7 @@ export function SizesView({
   }
 
   const calls: ApiCall[] = sides.flatMap((side, i) => {
-    const which = i === 0 ? "First star" : "Second star";
+    const which = i === 0 ? "First object" : "Second object";
     const object: ApiCall = {
       label: which,
       path: `/objects/${pathSegment(side.query)}`,
@@ -195,16 +220,16 @@ export function SizesView({
   // Memoized with the loader's data: the drawing restarts only for a new pair.
   const pair = useMemo(() => {
     const [first, second] = outcomes;
-    if (first.kind !== "star" || second.kind !== "star") return null;
-    const label = (o: typeof first): ComparedStar => ({
+    if (first.kind !== "body" || second.kind !== "body") return null;
+    const label = (o: typeof first): ComparedBody => ({
       name: o.object.canonical_name,
       radius: radiusLine(o.radius),
-      spec: o.spec,
+      look: o.look,
     });
     return {
       drawn: [first, second] as const,
       radii: [first.radius.value, second.radius.value] as [number, number],
-      compared: [label(first), label(second)] as [ComparedStar, ComparedStar],
+      compared: [label(first), label(second)] as [ComparedBody, ComparedBody],
     };
   }, [outcomes]);
 
@@ -331,7 +356,7 @@ function exampleLink(e: PairExample): ExampleLink {
 }
 
 /** Where a radius the panel shows comes from, for its tooltip. */
-function radiusSource(r: StarRadius, catalogs: CatalogInfo[]) {
+function radiusSource(r: Radius, catalogs: CatalogInfo[]) {
   switch (r.kind) {
     case "sun":
       return "The unit: the IAU's nominal solar radius (2015 Resolution B3)";
@@ -356,11 +381,12 @@ const DERIVED_SOURCE = {
     "Inferred, not measured: computed by Arcosmos with the Stefan–Boltzmann law from the luminosity and temperature a publication gives. No one has measured its angular size, and published values for such stars differ widely. The card below shows both inputs.",
 };
 
-/** Pairs offered when a query didn't give a star with a radius. */
+/** Pairs offered when a query didn't give a star or a planet with a radius. */
 const EXAMPLES_ON_PROBLEM: PairExample[] = [
   { a: "Sun", b: "Betelgeuse", shows: "A red supergiant" },
   { a: "Proxima Centauri", b: "Sun", shows: "A red dwarf" },
   { a: "Sirius", b: "Sun", shows: "The brightest star in the night sky" },
+  { a: "TRAPPIST-1 e", b: "TRAPPIST-1", shows: "An Earth-sized planet and its star" },
 ];
 
 function ExampleLinks({ examples, className }: { examples: PairExample[]; className?: string }) {
@@ -383,7 +409,7 @@ function ExampleLinks({ examples, className }: { examples: PairExample[]; classN
 }
 
 /**
- * The two stars to compare. A plain GET form, so it works before the page hydrates; after
+ * The two bodies to compare. A plain GET form, so it works before the page hydrates; after
  * that the router navigates. Swapping puts each on the other side at once.
  */
 function SizesSearch({ a, b, pending }: { a: string; b: string; pending: boolean }) {
@@ -408,7 +434,7 @@ function SizesSearch({ a, b, pending }: { a: string; b: string; pending: boolean
         go(first, second);
       }}
     >
-      {/* One bar, like the other apps' search: a star, the swap, another star, the submit. */}
+      {/* One bar, like the other apps' search: one body, the swap, the other, the submit. */}
       <InputGroup className="h-9 rounded-lg bg-card/70 pr-1 dark:bg-card/70">
         <NameCompletionBox
           app="sizes"
@@ -423,8 +449,8 @@ function SizesSearch({ a, b, pending }: { a: string; b: string; pending: boolean
             <InputGroupInput
               {...completion}
               name="a"
-              placeholder="Star name or Gaia/HIP ID"
-              aria-label="First star, drawn on the left"
+              placeholder="Star or planet"
+              aria-label="First star or planet, drawn on the left"
               autoComplete="off"
               spellCheck={false}
               maxLength={200}
@@ -435,7 +461,7 @@ function SizesSearch({ a, b, pending }: { a: string; b: string; pending: boolean
         </NameCompletionBox>
         <InputGroupButton
           size="icon-xs"
-          aria-label="Swap the two stars"
+          aria-label="Swap the two"
           title="Swap"
           onClick={() => {
             setFirst(second);
@@ -459,8 +485,8 @@ function SizesSearch({ a, b, pending }: { a: string; b: string; pending: boolean
             <InputGroupInput
               {...completion}
               name="b"
-              placeholder="Star name or Gaia/HIP ID"
-              aria-label="Second star, drawn on the right"
+              placeholder="Star or planet"
+              aria-label="Second star or planet, drawn on the right"
               autoComplete="off"
               spellCheck={false}
               maxLength={200}
@@ -477,7 +503,7 @@ function SizesSearch({ a, b, pending }: { a: string; b: string; pending: boolean
   );
 }
 
-/** The zoom, from both stars in view to the smaller up close, and what's to scale. */
+/** The zoom, from both in view to the smaller up close, and what's to scale. */
 function ZoomBar({
   zoom,
   onZoom,
@@ -503,7 +529,7 @@ function ZoomBar({
           value={Math.round(zoom * 1000)}
           onChange={(event) => onZoom(Number(event.target.value) / 1000)}
           disabled={!zoomable}
-          aria-label={`Zoom, from both stars to ${smallerName} up close`}
+          aria-label={`Zoom, from both to ${smallerName} up close`}
           aria-valuetext={`${formatTimes(times)} times`}
           className="h-1.5 min-w-0 flex-1 cursor-pointer accent-nebula disabled:cursor-default disabled:opacity-40"
         />
@@ -515,9 +541,11 @@ function ZoomBar({
       <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
         {zoomable ? "Sizes to scale" : "Sizes to scale; both fit, so there's nothing to zoom"}
         <Hint label="What the drawing shows">
-          Each star is drawn at its radius, so their sizes compare truly, at any zoom. The colors
-          follow each star's spectral type or temperature, as in the object lookup. The surface
-          pattern, rim and glow are illustrative, not to scale.
+          Each is drawn at its radius, so their sizes compare truly, at any zoom. A star's colors
+          follow its spectral type or temperature, as in the object lookup; its surface pattern, rim
+          and glow are illustrative, not to scale. No one has seen what a planet beyond the Solar
+          System looks like: each is drawn as rock, a Neptune-like world or a gas giant by its
+          radius alone, in made-up colors.
         </Hint>
       </p>
     </OverlayCard>
@@ -530,9 +558,12 @@ function formatTimes(times: number) {
   return String(Number(times.toPrecision(2)));
 }
 
-/** Where a star's radius comes from: the lookup's radius block, or for the Sun, the unit. */
-function SourceCard({ star }: { star: Extract<Outcome, { kind: "star" }> }) {
-  const { object, catalogs, radius } = star;
+/**
+ * Where a body's radius comes from: the lookup's radius block, or for the Sun, the unit. A
+ * planet's says what it's drawn as, and why.
+ */
+function SourceCard({ star }: { star: Extract<Outcome, { kind: "body" }> }) {
+  const { object, catalogs, radius, look } = star;
   return (
     <Card className="gap-4 px-5 py-5">
       <div className="flex items-center justify-between gap-3">
@@ -544,18 +575,26 @@ function SourceCard({ star }: { star: Extract<Outcome, { kind: "star" }> }) {
           <span className="text-xs text-muted-foreground">Radius</span>
           <span className="font-mono text-lg">1 R☉</span>
           <p className="text-xs text-muted-foreground">
-            The unit the other radius is given in: the IAU's nominal solar radius,{" "}
+            The unit stars' radii are given in: the IAU's nominal solar radius,{" "}
             {SOLAR_RADIUS_KM.toLocaleString("en-US")} km (IAU 2015 Resolution B3).
           </p>
         </div>
       ) : (
         <RadiusBlock object={object} catalogs={catalogs} />
       )}
+      {look.kind === "planet" && (
+        <p className="text-xs text-muted-foreground">
+          Drawn as {WORLD_LABEL[look.planet.world]}, from its radius alone: planets smaller than
+          about 1.6 R⊕ are mostly rock, and from about 6 R⊕ mostly gas. Its colors and surface are
+          made up. One Earth radius is {EARTH_RADIUS_KM.toLocaleString("en-US")} km, the IAU's
+          equatorial value, which the NASA Exoplanet Archive uses.
+        </p>
+      )}
     </Card>
   );
 }
 
-/** A query that gave no star to draw, and what to do about it. */
+/** A query that gave nothing to draw, and what to do about it. */
 function Problem({
   problem,
   side,

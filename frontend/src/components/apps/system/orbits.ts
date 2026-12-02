@@ -15,11 +15,6 @@ export function valueOf(measurements: Measurement[], quantity: string) {
   return numeric.find((m) => m.source.catalog === ARCHIVE) ?? numeric[0];
 }
 
-/** A value the archive calculated itself rather than took from a paper. */
-export function isCalculated(m: Measurement) {
-  return m.reference?.label === "Calculated Value" || !!m.reference?.url?.includes("pscp_calc");
-}
-
 /**
  * A planet's short label in its system: the letter after its host's name ("TRAPPIST-1 e"
  * is "e"), else the whole name.

@@ -5,9 +5,10 @@
  * STAR draws one star or a pair: a rotating sphere whose surface churns with convection
  * cells and fine filaments, shaded from deep to white-hot in the star's own color, with a
  * hot rim, flames licking up from the limb and a corona; cloud bands instead for a brown
- * dwarf; starspots and flares with a rising loop for an active star. PULSAR draws a neutron
- * star with its dipole field lines and, for a pulsar, two beams that flash as they sweep
- * past.
+ * dwarf; starspots and flares with a rising loop for an active star. In the size comparison
+ * either may be a planet instead (uWorld): a lit sphere of rock, haze or bands, which the
+ * page calls illustrative. PULSAR draws a neutron star with its dipole field lines and, for
+ * a pulsar, two beams that flash as they sweep past.
  *
  * Noise comes from a small texture of random values (renderer.ts), one fetch per octave,
  * so the detail costs far less than hashing every lattice point would.
@@ -106,6 +107,10 @@ uniform float uFlares[2];
 uniform float uSpots[2];
 uniform float uSeed[2];
 uniform float uSpike;     // how far a point-like star's diffraction spikes reach, in frame heights
+// 0 for a star; a planet is 1 rocky, 2 Neptune-like, 3 a gas giant. A planet's colors are
+// uColor (ground, haze or belts) and uLanes (highlands, clouds or zones).
+uniform float uWorld[2];
+uniform vec3 uLight[2];   // where a planet's light comes from: x right, y up, z toward the viewer
 
 // The photosphere's heat at a point of the turning sphere, about 1 on average: large
 // convection cells, brighter where hot gas wells up, under granulation in tangled threads,
@@ -264,7 +269,94 @@ Star shade(vec2 p, vec2 c, float R, vec3 col, vec3 lanes, float gran, float grai
   return s;
 }
 
+// Noise for planets, read at the texture's only level with textureLod. It needs no
+// derivatives, so ANGLE (Chrome and Edge on Windows) doesn't flatten the branch a planet is
+// drawn in, and a star's pixels never pay for it.
+float noiseLod(vec3 p) {
+  vec3 i = floor(p), f = fract(p);
+  return textureLod(uNoise, (i + f * f * (3.0 - 2.0 * f) + 0.5) / ${NOISE_SIZE.toFixed(1)}, 0.0).x;
+}
+float fbmLod(vec3 p) {
+  float sum = 0.0, amp = 0.5;
+  for (int i = 0; i < 4; i++) {
+    sum += amp * noiseLod(p);
+    p = TURN * p * 2.03 + 17.1;
+    amp *= 0.5;
+  }
+  return sum / 0.9375;
+}
+
+// A planet, lit from \`light\`, drawn by \`kind\` (uWorld): ground and highlands for rock, deep
+// haze with faint bands and bright clouds for a Neptune-like world, belts and zones bent by
+// turbulence for a giant. Nothing here is observed: it stands in for what its radius
+// suggests. A planet too small to show a disk is a point of reflected light.
+Star world(vec2 p, vec2 c, float R, vec3 col, vec3 band, float kind, vec3 light, float spin,
+           float seed) {
+  Star s;
+  s.surface = vec3(0.0);
+  s.light = vec3(0.0);
+  float px = 1.0 / uFrame.z;
+  float Rpx = R * uFrame.z;
+  // As for a star: a planet far larger than the frame keeps the haze it'd have at half of it.
+  float lim = min(1.0, 0.5 / R);
+  vec2 q = (p - c) / R;
+  float d = length(q);
+  s.cover = 1.0 - smoothstep(1.0 - 1.5 * px / R, 1.0, d);
+  float detail = smoothstep(8.0, 40.0, Rpx);
+  float point = 1.0 - smoothstep(1.5, 5.0, Rpx);
+  vec3 L = normalize(light);
+  vec3 mid = mix(col, band, 0.5);
+
+  if (s.cover > 0.0) {
+    float z = sqrt(max(1.0 - d * d, 0.0));
+    vec3 n = vec3(q, z);
+    float tilt = 0.2 + 0.2 * seed;
+    vec3 m = vec3(n.x, n.y * cos(tilt) - n.z * sin(tilt), n.y * sin(tilt) + n.z * cos(tilt));
+    float a = uTime * spin + seed * 6.2831;
+    vec3 sp = vec3(m.x * cos(a) + m.z * sin(a), m.y, -m.x * sin(a) + m.z * cos(a));
+
+    float tone;
+    if (kind > 2.5) {
+      float turb = fbmLod(sp * vec3(2.2, 9.0, 2.2) + seed * 9.0);
+      float lat = sp.y + 0.07 * (turb - 0.5);
+      tone = 0.5 + 0.5 * sin(lat * 19.0 + seed * 5.0) * (0.55 + 0.45 * sin(lat * 6.0 + seed * 2.0));
+      tone = mix(tone, turb, 0.3);
+    } else if (kind > 1.5) {
+      float turb = fbmLod(sp * vec3(2.5, 7.0, 2.5) + seed * 5.0);
+      tone = 0.3 + 0.12 * sin((sp.y + 0.06 * turb) * 13.0 + seed * 3.0);
+      tone += 0.7 * smoothstep(0.62, 0.76, fbmLod(sp * vec3(4.0, 9.0, 4.0) + seed * 21.0));
+    } else {
+      float h = fbmLod(sp * 2.4 + seed * 13.0);
+      tone = 0.75 * smoothstep(0.36, 0.64, h) + 0.25 * noiseLod(sp * 16.0 + seed * 3.0);
+    }
+    vec3 albedo = mix(col, band, mix(0.5, clamp(tone, 0.0, 1.0), detail));
+
+    // Lit as a matte sphere. A thick atmosphere softens the terminator and brightens the
+    // lit limb with haze.
+    float sun = dot(n, L);
+    float soft = kind > 1.5 ? 0.2 : 0.06;
+    float lit = 0.85 * max(sun, 0.0) + 0.15 * smoothstep(-soft, soft, sun);
+    vec3 haze = kind > 1.5 ? band * pow(1.0 - z, 2.5) * 0.45 * smoothstep(-0.2, 0.5, sun) : vec3(0.0);
+    s.surface = (albedo * (1.2 * lit + 0.012) + haze) * (1.0 + 1.5 * point);
+  }
+
+  // A thin glow of atmosphere around the lit limb; none for bare rock.
+  float e = max(length(p - c) - R, 0.0);
+  if (kind > 1.5) {
+    vec2 dir = q / max(d, 1e-5);
+    float side = smoothstep(-0.3, 0.6, dot(dir, normalize(L.xy)));
+    s.light += mix(mid, band, 0.5) * exp(-e / (0.025 * R * lim + 1.5 * px)) * 0.3 * side;
+  }
+  s.light += mid * exp(-length(p - c) / (1.2 * px)) * point * 0.9;
+  s.light *= 1.0 - s.cover;
+  return s;
+}
+
 Star starAt(int i, vec2 p) {
+  if (uWorld[i] > 0.5) {
+    return world(p, uCenter[i], uRadius[i], uColor[i], uLanes[i], uWorld[i], uLight[i],
+                 uSpin[i], uSeed[i]);
+  }
   return shade(p, uCenter[i], uRadius[i], uColor[i], uLanes[i], uGran[i], uGrain[i], uSpin[i],
                uGlow[i], uWind[i], uFlares[i], uSpots[i], uSeed[i]);
 }

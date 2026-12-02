@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { DerivedValue, Measurement } from "api/rpc";
 import {
+  EARTH_RADIUS_KM,
+  SOLAR_RADIUS_KM,
+  missingPlanetRadiusReason,
   missingRadiusReason,
+  planetRadius,
   radiusEvidence,
   radiusMethodLabel,
   radiusText,
@@ -28,7 +32,7 @@ const published: Measurement = {
   source: { catalog: "nasa-exoplanet-archive", release: "2026-11-11", record: "alf Tau" },
 };
 
-const planetRadius: Measurement = { ...published, value: 1.07, unit: "R_earth" };
+const earthRadius: Measurement = { ...published, value: 1.07, unit: "R_earth" };
 
 describe("a star's radius for the size comparison", () => {
   it("is the unit for the Sun", () => {
@@ -44,11 +48,11 @@ describe("a star's radius for the size comparison", () => {
       kind: "derived",
       value: derived.value,
     });
-    const r = starRadius({ derived: [], measurements: [planetRadius, published] }, false);
+    const r = starRadius({ derived: [], measurements: [earthRadius, published] }, false);
     expect(r).toMatchObject({ kind: "published", value: 45.1 });
     // The larger side of an asymmetric error.
     expect(r?.relativeError).toBeCloseTo(0.2 / 45.1, 12);
-    expect(starRadius({ derived: [], measurements: [planetRadius] }, false)).toBeNull();
+    expect(starRadius({ derived: [], measurements: [earthRadius] }, false)).toBeNull();
     const parallax: Measurement = { ...published, quantity: "parallax", unit: "mas", source };
     expect(starRadius({ derived: [], measurements: [parallax] }, false)).toBeNull();
   });
@@ -71,9 +75,10 @@ describe("a star's radius for the size comparison", () => {
       kind: "published",
       value: 45.1,
     });
-    expect(starRadius({ derived: [estimated], measurements: [planetRadius] }, false)).toMatchObject(
-      { kind: "derived", value: 1202.75 },
-    );
+    expect(starRadius({ derived: [estimated], measurements: [earthRadius] }, false)).toMatchObject({
+      kind: "derived",
+      value: 1202.75,
+    });
     expect(starRadius({ derived: [estimated], measurements: [] }, false)).toMatchObject({
       kind: "derived",
       derived: estimated,
@@ -153,5 +158,65 @@ describe("a star's radius for the size comparison", () => {
       value: "2.35",
       uncertainty: null,
     });
+  });
+});
+
+describe("a planet's radius for the size comparison", () => {
+  const archive = {
+    catalog: "nasa-exoplanet-archive",
+    release: "2026-11-11",
+    record: "TRAPPIST-1 e",
+  };
+  const transit: Measurement = {
+    quantity: "radius",
+    value: 0.92,
+    unit: "R_earth",
+    uncertainty: { kind: "asymmetric", plus: 0.013, minus: -0.012 },
+    source: archive,
+    reference: {
+      label: "Agol et al. 2021",
+      url: "https://ui.adsabs.harvard.edu/abs/2021PSJ.....2....1A/abstract",
+    },
+  };
+  const calculated: Measurement = {
+    ...transit,
+    value: 1.02,
+    uncertainty: null,
+    reference: {
+      label: "Calculated Value",
+      url: "https://exoplanetarchive.ipac.caltech.edu/docs/pscp_calc.html",
+    },
+  };
+  const minimumMass: Measurement = { ...transit, quantity: "minimum_mass", unit: "M_earth" };
+
+  it("is a published radius, in solar radii for the drawing and printed in Earth radii", () => {
+    const r = planetRadius({ measurements: [transit] })!;
+    expect(r).toMatchObject({ kind: "published", measurement: transit });
+    expect(r.value).toBeCloseTo((0.92 * EARTH_RADIUS_KM) / SOLAR_RADIUS_KM, 12);
+    expect(r.relativeError).toBeCloseTo(0.013 / 0.92, 12);
+    expect(radiusText(r)).toEqual({ value: "0.92 R⊕", uncertainty: "+0.013 / -0.012" });
+    // A star's published radius in solar radii is no planet's.
+    expect(planetRadius({ measurements: [published] })).toBeNull();
+  });
+
+  it("compares with a star on one scale: the Sun is about 109 Earths wide", () => {
+    const earth = planetRadius({ measurements: [{ ...transit, value: 1, uncertainty: null }] })!;
+    const sun = starRadius({ derived: [], measurements: [] }, true)!;
+    expect(ratioText(sun, earth)).toEqual({ value: "109", uncertainty: null });
+  });
+
+  it("isn't drawn from a radius the archive calculated from the mass, nor from a limit", () => {
+    expect(planetRadius({ measurements: [calculated] })).toBeNull();
+    expect(planetRadius({ measurements: [{ ...transit, limit: "upper" }] })).toBeNull();
+    expect(missingPlanetRadiusReason({ measurements: [calculated] })).toMatch(
+      /lists 1.02 R⊕, which it calculated from the planet's mass/,
+    );
+    expect(missingPlanetRadiusReason({ measurements: [calculated, minimumMass] })).toMatch(
+      /only a minimum \(M sin i\)/,
+    );
+    expect(missingPlanetRadiusReason({ measurements: [{ ...transit, limit: "upper" }] })).toMatch(
+      /Only a limit on its radius is published \(< 0\.92 R⊕\)/,
+    );
+    expect(missingPlanetRadiusReason({ measurements: [] })).toMatch(/No catalog Arcosmos hosts/);
   });
 });

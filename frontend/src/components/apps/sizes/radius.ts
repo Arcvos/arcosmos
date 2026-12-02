@@ -1,12 +1,14 @@
-// The radius the size comparison draws a star at, and how it prints. The order is the
-// object lookup's, best evidence first: a radius the API derives from a measured angular
-// diameter, then one a catalog publishes, then one the API derives from an estimated
-// diameter (JSDC's, from photometry) or infers from a luminosity and a temperature. The
-// Sun is the unit itself.
+// The radius the size comparison draws a star or a planet at, and how it prints. A star's
+// order is the object lookup's, best evidence first: a radius the API derives from a
+// measured angular diameter, then one a catalog publishes, then one the API derives from an
+// estimated diameter (JSDC's, from photometry) or infers from a luminosity and a
+// temperature. The Sun is the unit itself. A planet's is the one a paper published, as the
+// NASA Exoplanet Archive lists it.
 import type { DerivedValue, Measurement } from "api/rpc";
 import {
   formatMeasurement,
   formatUncertainty,
+  isCalculated,
   roundToSignificant,
   roundToUncertainty,
 } from "#/components/apps/format";
@@ -15,7 +17,19 @@ import type { ObjectData } from "#/components/apps/lookup/types";
 /** The IAU's nominal solar radius (2015 Resolution B3), in km: the unit radii are given in. */
 export const SOLAR_RADIUS_KM = 695_700;
 
-export type StarRadius =
+/**
+ * The IAU's nominal equatorial Earth radius (2015 Resolution B3), in km: the R⊕ the NASA
+ * Exoplanet Archive gives radii in. Its Jupiter radius is 11.209 of them, 71,492 km over
+ * 6,378.1, the IAU's equatorial values.
+ */
+export const EARTH_RADIUS_KM = 6378.1;
+
+/**
+ * A radius to draw. `value` is in solar radii, the one scale both sides share, whatever the
+ * radius is published in: a planet's published R⊕ is converted for the drawing and the ratio,
+ * and printed as published.
+ */
+export type Radius =
   | { kind: "sun"; value: 1; relativeError: 0 }
   | { kind: "derived"; value: number; relativeError: number | null; derived: DerivedValue }
   | { kind: "published"; value: number; relativeError: number | null; measurement: Measurement };
@@ -62,12 +76,12 @@ export function radiusMethodLabel(d: Pick<DerivedValue, "method">): string {
 export function starRadius(
   object: Pick<ObjectData, "derived" | "measurements">,
   sun: boolean,
-): StarRadius | null {
+): Radius | null {
   if (sun) return { kind: "sun", value: 1, relativeError: 0 };
   const derived = object.derived.find(
     (d) => d.quantity === "radius" && d.unit === "R_sun" && d.value > 0,
   );
-  const fromDerived = (d: DerivedValue): StarRadius => {
+  const fromDerived = (d: DerivedValue): Radius => {
     const error = d.uncertainty ? d.uncertainty.value / d.value : null;
     return { kind: "derived", value: d.value, relativeError: error, derived: d };
   };
@@ -90,6 +104,52 @@ export function starRadius(
     };
   }
   return derived ? fromDerived(derived) : null;
+}
+
+/** A planet's radius in Earth radii, as published, whether or not it can be drawn. */
+function planetRadii(object: Pick<ObjectData, "measurements">) {
+  return object.measurements.filter(
+    (m): m is Measurement & { value: number } =>
+      m.quantity === "radius" && m.unit === "R_earth" && typeof m.value === "number" && m.value > 0,
+  );
+}
+
+/**
+ * The radius to draw a planet at: one a paper published, as the NASA Exoplanet Archive lists
+ * it, in Earth radii. Null when there's none, when only a limit is known, or when the archive
+ * calculated it from the planet's mass, which estimates what a planet of that mass might be
+ * rather than measures this one (missingPlanetRadiusReason says which).
+ */
+export function planetRadius(object: Pick<ObjectData, "measurements">): Radius | null {
+  const published = planetRadii(object).find((m) => !m.limit && !isCalculated(m));
+  if (!published) return null;
+  return {
+    kind: "published",
+    value: (published.value * EARTH_RADIUS_KM) / SOLAR_RADIUS_KM,
+    relativeError: relativeError(published, published.value),
+    measurement: published,
+  };
+}
+
+/** Why a planet has no radius to draw, in a sentence or two. */
+export function missingPlanetRadiusReason(object: Pick<ObjectData, "measurements">): string {
+  const radii = planetRadii(object);
+  const calculated = radii.find(isCalculated);
+  if (calculated) {
+    const minimum = object.measurements.some((m) => m.quantity === "minimum_mass");
+    return (
+      `No paper gives its radius. The NASA Exoplanet Archive lists ${formatMeasurement(calculated)}, ` +
+      "which it calculated from the planet's mass with a mass–radius relation: what a planet " +
+      "of that mass might be, not a measurement of this one, so it isn't drawn." +
+      (minimum ? " Its mass is itself only a minimum (M sin i), from the star's wobble." : "") +
+      " A planet's size is measured when it passes in front of its star."
+    );
+  }
+  const limit = radii.find((m) => m.limit);
+  if (limit) {
+    return `Only a limit on its radius is published (${formatMeasurement(limit)}), not a value to draw.`;
+  }
+  return "No catalog Arcosmos hosts gives its radius. Planets' radii come from the NASA Exoplanet Archive, which lists the planets it counts as confirmed.";
 }
 
 const DIAMETERS = ["angular_diameter_limb_darkened", "angular_diameter_limb_darkened_estimated"];
@@ -121,7 +181,7 @@ export function missingRadiusReason(object: Pick<ObjectData, "measurements">): s
  * to three significant digits and marked as approximate; a published one as published; the
  * Sun's as the unit.
  */
-export function radiusText(r: StarRadius): { value: string; uncertainty: string | null } {
+export function radiusText(r: Radius): { value: string; uncertainty: string | null } {
   switch (r.kind) {
     case "sun":
       return { value: "1 R☉", uncertainty: null };
@@ -145,7 +205,7 @@ export function radiusText(r: StarRadius): { value: string; uncertainty: string 
  * How many times the larger radius is the smaller, rounded to its uncertainty (the two
  * radii's relative errors combined) when both have one, else to three significant digits.
  */
-export function ratioText(larger: StarRadius, smaller: StarRadius) {
+export function ratioText(larger: Radius, smaller: Radius) {
   const ratio = larger.value / smaller.value;
   const errors = [larger.relativeError, smaller.relativeError];
   const relative = errors.every((e) => e !== null) ? Math.hypot(...(errors as number[])) : null;

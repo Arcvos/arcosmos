@@ -4,7 +4,12 @@ import type { CatalogInfo, Measurement } from "api/rpc";
 import { ArrowDownIcon, ArrowRightIcon } from "lucide-react";
 import { cn } from "cn";
 import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
-import { catalogShortName, formatMeasurement, formatUncertainty } from "#/components/apps/format";
+import {
+  catalogShortName,
+  formatMeasurement,
+  formatUncertainty,
+  isCalculated,
+} from "#/components/apps/format";
 import {
   CompactUncertainty,
   Hint,
@@ -35,7 +40,7 @@ import { Card } from "#/components/ui/card";
 import { OrbitControls, OrbitDiagram, canPlay, scaleFor, type DiagramPlanet } from "./OrbitDiagram";
 import { PlanetTable } from "./PlanetTable";
 import { SolutionsPanel, type Body } from "./SolutionsPanel";
-import { isCalculated, shortName, valueOf, type OrbitScale } from "./orbits";
+import { shortName, valueOf, type OrbitScale } from "./orbits";
 import type { ObjectSummary, Planet, SolutionsEntry, SystemBody, SystemStar } from "./types";
 
 const ARCHIVE = "nasa-exoplanet-archive";

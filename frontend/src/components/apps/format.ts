@@ -25,6 +25,15 @@ const UNITS: Record<string, string> = {
   "log10(cm/s^2)": "log₁₀ cm s⁻²",
 };
 
+/**
+ * A value the NASA Exoplanet Archive calculated itself rather than took from a paper: a
+ * mass from the radius, a radius from the mass, a temperature from the star. Its reference
+ * is "Calculated Value", linking to the archive's page on how (pscp_calc.html).
+ */
+export function isCalculated(m: Pick<Measurement, "reference">) {
+  return m.reference?.label === "Calculated Value" || !!m.reference?.url?.includes("pscp_calc");
+}
+
 /** Units written against the number, with no space: 66′, 90°. */
 const ATTACHED = new Set(["deg", "arcmin"]);
 
