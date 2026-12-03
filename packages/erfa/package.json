@@ -1,0 +1,33 @@
+{
+  "name": "@arcosmos/erfa",
+  "version": "0.0.0",
+  "private": true,
+  "description": "ERFA, the Essential Routines for Fundamental Astronomy, translated line for line to TypeScript. One module per function.",
+  "license": "BSD-3-Clause",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vitest": "4.1.12"
+  }
+}

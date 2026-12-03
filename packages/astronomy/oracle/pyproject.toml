@@ -1,10 +1,12 @@
 [project]
 name = "astronomy-oracle"
 version = "0.1.0"
-description = "Generates test fixtures for the astronomy package's units and quantities from Astropy."
+description = "Generates test fixtures for the astronomy and erfa packages from Astropy and pyerfa."
 requires-python = ">=3.12"
 dependencies = [
     "astropy>=7",
+    "numpy>=2",
+    "pyerfa>=2.0.1",
     "uncertainties>=3.2",
 ]
 

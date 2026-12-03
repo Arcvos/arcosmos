@@ -232,7 +232,7 @@ ingestion project.
 | `api/`      | Hono on Cloudflare Workers, managed with Wrangler. `src/v1/` is the public API; `src/auth.ts` is sign-in; `src/gaia/` reads Gaia tiles from R2 |
 | `frontend/` | TanStack Start, React 19, Tailwind 4, built with Vite+ (`vp`, not `vite`) |
 | `monitor/`  | A Worker on a cron trigger that checks production and emails alerts. See Operations |
-| `packages/` | The `@arcosmos` npm packages. So far `astronomy`: units and quantities with uncertainties. See below |
+| `packages/` | The `@arcosmos` npm packages: `astronomy` (units, quantities, angles, frames) and `erfa` (ERFA in TypeScript). See below |
 | `ingest/`   | Python (uv): catalog loads, SIMBAD harvest, identity sync, Gaia tile builds. See `ingest/README.md` |
 | `db/`       | PostgreSQL migrations, applied by `pnpm ingest migrate`               |
 | `brand/`    | Logo master (`arcosmos-logo.png`). Favicons in `frontend/public/` are rendered from it by `uv run frontend/scripts/render-favicons.py` |
@@ -244,18 +244,27 @@ Doc [Arcosmos npm packages: the plan](https://claude.ai/artifact/XVypeU5gv14pTGo
 (with the docs tools) before any package or SDK work. Where it and the code disagree, the code and
 this file win.
 
-- **Built so far:** `@arcosmos/astronomy`'s units and quantities (`packages/astronomy/README.md`).
-  The API's `quantities.ts` takes its units and factors from it, keeping its own Zod and OpenAPI
-  parts.
+- **Built so far** (steps 1 to 3 of the plan):
+  - `@arcosmos/astronomy` (`packages/astronomy/README.md`): units and quantities, angles as text,
+    and directions on the sky in Astropy's frames (ICRS, FK5, Galactic, Supergalactic, the
+    barycentric mean ecliptic). The API's `quantities.ts` takes its units and factors from it,
+    keeping its own Zod and OpenAPI parts.
+  - `@arcosmos/erfa` (`packages/erfa/README.md`): the 47 ERFA functions those need, translated
+    line for line, one module each. More are translated as the library needs them, with ERFA's
+    own tests ported from `t_erfa_c.c`.
+- **Astropy's frames, not ERFA's, where they differ:** Galactic is Astropy's (through FK5 J2000
+  and its USNO Circular 179 matrix), which is up to about 25 mas from ERFA's Hipparcos-based
+  `icrs2g`. Both are kept; the frame is Astropy's, so results match what Python users get.
 - **Nothing is published:** every package is `"private": true` until the repo is public and its
   license is chosen. Versions and changelogs are Changesets' (`.changeset/README.md`).
 - **The workspace reads the TypeScript source:** a package's `exports` point at `src/`, and
   `publishConfig.exports` at the `dist/` its build makes for npm. The source uses only syntax a
   type stripper can erase (`erasableSyntaxOnly`), so Node runs it as is.
-- **Checked against Astropy:** `packages/astronomy/oracle/` writes
-  `test/fixtures/astropy.json` with Astropy and the `uncertainties` package, and the tests compare
-  every factor, conversion and propagated error with it. Regenerate with
-  `uv run --project packages/astronomy/oracle python packages/astronomy/oracle/generate.py`.
+- **Checked against Astropy and pyerfa:** `packages/astronomy/oracle/` (a uv project) writes the
+  fixtures the tests compare with: units, quantities and propagated errors (`generate.py`),
+  frames, separations and angle text (`generate_coords.py`), and pyerfa's outputs for every
+  translated ERFA function (`generate_erfa.py`, into `packages/erfa/test/fixtures/`). Its
+  README gives the commands. Frames agree with Astropy within 0.0004 µas, angle text exactly.
 - **The rules between them,** checked in CI by `pnpm check:packages` (`scripts/check-packages.mjs`):
   imports point `sdk` → `astronomy` → `erfa`; none reaches into `api/` or `frontend/`; and `erfa`
   and `astronomy` use no network and no Node built-ins.

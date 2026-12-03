@@ -1,0 +1,60 @@
+// @arcosmos/erfa: ERFA 2.0.1, translated line for line to TypeScript. One module per function,
+// named as pyerfa names them (eraS2c is s2c), so a bundler keeps only the functions used.
+//
+// - Outputs are return values: one output is returned as is; several are a tuple in ERFA's
+//   argument order, as pyerfa returns them. A function that rotates its argument in place in
+//   C (eraRz) returns the result and leaves the argument as it was.
+// - ERFA's status codes are returned, as the tuple's last element, never thrown.
+// - ERFA's own tests (t_erfa_c.c) are ported to test/, with ERFA's tolerances.
+//
+// Translated from ERFA 2.0.1; see LICENSE.
+export * from './constants.ts'
+export type { Mat3, PV, Vec3 } from './internal.ts'
+
+export { a2af } from './a2af.ts'
+export { a2tf } from './a2tf.ts'
+export { af2a } from './af2a.ts'
+export { anp } from './anp.ts'
+export { anpm } from './anpm.ts'
+export { bi00 } from './bi00.ts'
+export { bp06 } from './bp06.ts'
+export { c2s } from './c2s.ts'
+export { cp } from './cp.ts'
+export { cr } from './cr.ts'
+export { d2tf } from './d2tf.ts'
+export { eceq06 } from './eceq06.ts'
+export { ecm06 } from './ecm06.ts'
+export { epb } from './epb.ts'
+export { epb2jd } from './epb2jd.ts'
+export { epj } from './epj.ts'
+export { epj2jd } from './epj2jd.ts'
+export { eqec06 } from './eqec06.ts'
+export { fw2m } from './fw2m.ts'
+export { g2icrs } from './g2icrs.ts'
+export { icrs2g } from './icrs2g.ts'
+export { ir } from './ir.ts'
+export { obl06 } from './obl06.ts'
+export { pap } from './pap.ts'
+export { pas } from './pas.ts'
+export { pdp } from './pdp.ts'
+export { pfw06 } from './pfw06.ts'
+export { pm } from './pm.ts'
+export { pmat06 } from './pmat06.ts'
+export { pmp } from './pmp.ts'
+export { pn } from './pn.ts'
+export { ppp } from './ppp.ts'
+export { pxp } from './pxp.ts'
+export { rx } from './rx.ts'
+export { rxp } from './rxp.ts'
+export { rxr } from './rxr.ts'
+export { ry } from './ry.ts'
+export { rz } from './rz.ts'
+export { s2c } from './s2c.ts'
+export { sepp } from './sepp.ts'
+export { seps } from './seps.ts'
+export { sxp } from './sxp.ts'
+export { tf2a } from './tf2a.ts'
+export { tr } from './tr.ts'
+export { trxp } from './trxp.ts'
+export { zp } from './zp.ts'
+export { zr } from './zr.ts'

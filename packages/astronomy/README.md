@@ -4,8 +4,9 @@ Units and quantities with uncertainties for astronomy, in TypeScript. It needs n
 network, and runs the same in a browser, Node, Deno, Bun or a Worker. Not published yet: the
 plan for the `@arcosmos` packages is linked from the repo's AGENTS.md (Repo layout).
 
-So far it has units and quantities. Angles and frames, time and star motion come next, built on
-`@arcosmos/erfa`, a TypeScript translation of ERFA.
+So far it has units and quantities, angles as text, and directions on the sky in Astropy's
+frames, built on `@arcosmos/erfa`, a TypeScript translation of ERFA. Time and star motion
+come next.
 
 ```ts
 import { q, unit, fromMeasurement } from '@arcosmos/astronomy'
@@ -20,6 +21,31 @@ q(1, 'pc').to('km/s') // compile error: a length to a speed
 const mass = fromMeasurement({ value: 1.07, unit: 'M_jup', uncertainty: { kind: 'asymmetric', plus: 0.1, minus: -0.05 } })
 mass.to('M_earth') // errors scaled exactly
 ```
+
+## Angles and coordinates
+
+```ts
+import { formatAngle, parseAngle, q, skyCoord } from '@arcosmos/astronomy'
+
+const m31 = skyCoord({ ra: '00h42m44.3s', dec: '+41d16m09s' })
+m31.galactic.toString() // "121.174 -21.5729"
+m31.transformTo('fk5', { equinox: 'J1975' })
+m31.separation(skyCoord({ ra: q(10.6, 'deg'), dec: q(41.2, 'deg') })) // in degrees
+m31.toString('hmsdms') // "00h42m44.3s +41d16m09s"
+
+parseAngle('12:30:45.6', 'hourangle').to('deg') // 187.69 deg
+formatAngle(q(187.69, 'deg'), { unit: 'hourangle', precision: 1 }) // "12h30m45.6s"
+```
+
+- **Frames:** ICRS, FK5 and the barycentric mean ecliptic at any equinox ("J1975", "B1950"),
+  Galactic and Supergalactic, each defined as Astropy defines it. Astropy's Galactic goes
+  through FK5 J2000; ERFA's own `icrs2g` uses the Hipparcos definition, up to about 25 mas away.
+- **Agreement with Astropy:** within 0.0004 microarcseconds for every frame, which is
+  floating-point rounding.
+- **A coordinate is a direction** so far: no distance, proper motion, epoch or uncertainty.
+- **Angle text** follows Astropy's `Angle`: the same grammar, refusals and range checks when
+  reading, and `to_string`'s rounding, carrying and padding when writing, so a string
+  written here is the one Astropy writes.
 
 ## Units
 
@@ -60,7 +86,12 @@ A quantity is typed by its kind where the type system knows its unit: `q(10, 'ly
 
 ## Tests
 
-`pnpm test` checks the units and quantities against Astropy: `test/fixtures/astropy.json` holds
-its SI factors, kind names, conversion factors, refused conversions, logarithmic conversions
-and constants, and first-order propagation by the `uncertainties` package. `oracle/` generates
-it; see `oracle/README.md`.
+`pnpm test` checks everything against Astropy, from fixtures `oracle/` generates (see
+`oracle/README.md`):
+
+- `test/fixtures/astropy.json`: SI factors, kind names, conversion factors, refused
+  conversions, logarithmic conversions and constants, and first-order propagation by the
+  `uncertainties` package.
+- `test/fixtures/astropy-coords.json`: every frame for 213 directions and back, 100
+  separations and position angles, 102 angle strings (21 of them refused) and 92 formatted
+  angles.

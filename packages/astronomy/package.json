@@ -24,6 +24,9 @@
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run"
   },
+  "dependencies": {
+    "@arcosmos/erfa": "workspace:*"
+  },
   "devDependencies": {
     "typescript": "^7.0.2",
     "vitest": "4.1.12"
