@@ -1512,9 +1512,25 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
       don't pay for it.
     - **The Sun's planets** are drawn at their equatorial radius across, in km as the IAU
       gives it, and their polar radius from pole to pole (`flatteningOf` in `planet.ts`):
-      Saturn's outline is about a tenth shorter than wide. Each has colors near its own and
-      the matching surface kind (`SOLAR_LOOKS`: Earth is blue haze with white clouds), but
-      the surface pattern is still a stand-in, and the card says so. Real maps are next.
+      Saturn's outline is about a tenth shorter than wide. North tips toward the viewer, and
+      they turn as the planets do.
+    - **Mercury, Earth, Mars and Jupiter wear NASA's global maps** (`NASA_MAPS`,
+      `public/planets/`), built by `uv run frontend/scripts/build-planet-maps.py <dir>`, which
+      records each source and checksum in `CREDITS.txt`:
+      - Mercury: MESSENGER's PIA15063 (monochrome);
+      - Earth: SVS's Blue Marble (no clouds at this size);
+      - Mars: NASA 3D Resources' Viking map (1440 × 720, the largest);
+      - Jupiter: Cassini's PIA07782.
+
+      The card names each map and its credit. The renderer loads a map into a mipmapped
+      texture and the shader reads it with `textureLod`; until it loads, or if it fails, the
+      planet keeps its stand-in in its own colors (`SOLAR_LOOKS`).
+    - **The other four have no map to wear.** Venus (clouds) and Uranus (haze) are nearly
+      featureless in visible light and drawn so. NASA has no visible global map of Saturn or
+      Neptune (its 3D textures of them are marked fictional), so their bands and clouds are
+      stand-ins in their own colors. The card says which.
+    - **Each atmosphere's glow takes its own color** (`air`): Earth's is blue, bare rock has
+      none.
   - A query that gives nothing with a radius (not found, a galaxy, VY CMa) heads a
     `PanelPage` saying why. For a star with no radius, `missingRadiusReason` says which
     piece is missing: any angular diameter, or a parallax good to 5 sigma (μ Cep has a

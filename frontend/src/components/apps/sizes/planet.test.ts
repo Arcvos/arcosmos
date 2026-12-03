@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import type { Measurement } from "api/rpc";
 import { flatteningOf, GIANT_MIN, planetSpec, ROCKY_MAX, SOLAR_SYSTEM, worldOf } from "./planet";
@@ -56,5 +58,41 @@ describe("what a planet is drawn as", () => {
     expect(earth.color[2]).toBeGreaterThan(earth.color[0]);
     // A name alone doesn't make a planet the Sun's.
     expect(planetSpec({ ...exoplanet, canonical_name: "Earth" }, 1).solar).toBe(false);
+  });
+
+  it("wraps Mercury, Earth, Mars and Jupiter in NASA's maps, which are in public/planets", () => {
+    const radii: Record<string, [number, number]> = {
+      Mercury: [2440.53, 2438.26],
+      Venus: [6051.8, 6051.8],
+      Earth: [6378.1366, 6356.7519],
+      Mars: [3396.19, 3376.2],
+      Jupiter: [71492, 66854],
+      Saturn: [60268, 54364],
+      Uranus: [25559, 24973],
+      Neptune: [24764, 24341],
+    };
+    const faces = Object.fromEntries(
+      Object.entries(radii).map(([name, [a, c]]) => [name, planetSpec(solar(name, a, c), 1)]),
+    );
+    expect(Object.keys(faces).filter((n) => faces[n].map)).toEqual([
+      "Mercury",
+      "Earth",
+      "Mars",
+      "Jupiter",
+    ]);
+    for (const spec of Object.values(faces)) {
+      if (!spec.map) continue;
+      expect(spec.face).toBe("map");
+      expect(existsSync(join(process.cwd(), "public", spec.map.url))).toBe(true);
+      expect(spec.map.credit).toMatch(/NASA/);
+    }
+    expect(faces.Venus.face).toBe("featureless");
+    expect(faces.Uranus.face).toBe("featureless");
+    expect(faces.Saturn.face).toBe("stand-in");
+    // Bare rock has no air to glow; Earth's is blue.
+    expect(faces.Mercury.air).toBeNull();
+    expect(faces.Earth.air![2]).toBeGreaterThan(faces.Earth.air![0]);
+    expect(planetSpec(exoplanet, 1).air).toBeNull();
+    expect(planetSpec(exoplanet, 12).air).not.toBeNull();
   });
 });

@@ -1,0 +1,25 @@
+Global maps of the Sun's planets for the size comparison, built by
+frontend/scripts/build-planet-maps.py, each resized to at most 2048 x 1024 from:
+
+mercury.jpg (2048 x 1024): A Global View from Orbit (PIA15063), MESSENGER MDIS
+  Credit: NASA/Johns Hopkins University Applied Physics Laboratory/Carnegie Institution of Washington
+  https://science.nasa.gov/photojournal/a-global-view-from-orbit/
+  Source https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia15/pia15063/PIA15063.jpg (6132 x 3066, SHA-256 f633fe2fc51656a9c5198cd34eaaf1fa5e5ae77c05461e012e19f4e14faa9f1f)
+  324962 pixels with no data near a pole filled with their row's mean
+
+earth.jpg (2048 x 1024): Blue Marble - A Seamless Image Mosaic of the Earth (SVS 2915), MODIS
+  Credit: NASA Goddard Space Flight Center Scientific Visualization Studio
+  https://svs.gsfc.nasa.gov/2915
+  Source https://svs.gsfc.nasa.gov/vis/a000000/a002900/a002915/bluemarble-2048.png (2048 x 1024, SHA-256 ae6214b078ed0864c96f74bcb10ae3021f6eb116f8059797efe0fa9ea8b89d35)
+
+mars.jpg (1440 x 720): NASA 3D Resources: Mars, from Viking images processed at the USGS
+  Credit: NASA/Jet Propulsion Laboratory & Caltech
+  https://science.nasa.gov/3d-resources/mars
+  Source https://assets.science.nasa.gov/content/dam/science/cds/3d/resources/image/mars/Mars.jpg (1440 x 720, SHA-256 12ec6bf02ebd42a246edc778cb2ce8c595b4d9f0892badf0bfff8abb2303c780)
+
+jupiter.jpg (2048 x 1024): Cassini's Best Maps of Jupiter (Cylindrical Map) (PIA07782)
+  Credit: NASA/JPL/Space Science Institute
+  https://science.nasa.gov/photojournal/cassinis-best-maps-of-jupiter-cylindrical-map/
+  Source https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia07/pia07782/PIA07782.jpg (3601 x 1801, SHA-256 6b835ddd8036ea9efd25def04f75aa60b69b096025a37eeae5e9b6978e0a2281)
+
+NASA images are free to use with credit: https://www.nasa.gov/nasa-brand-center/images-and-media/

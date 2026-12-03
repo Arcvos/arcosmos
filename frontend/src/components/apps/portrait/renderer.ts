@@ -285,10 +285,86 @@ function bodyUniforms(
     uniform("uSeed"),
     new Float32Array([0, 1].map((i) => (bodies[i] ? (seed * (i + 1) * 0.618) % 1 : 0))),
   );
+  gl.uniform3fv(
+    uniform("uAir"),
+    new Float32Array(
+      [0, 1].flatMap((i) => {
+        const b = bodies[i];
+        return b?.kind === "planet" && b.planet.air ? b.planet.air : [0, 0, 0];
+      }),
+    ),
+  );
+  gl.uniform1fv(uniform("uMapped"), new Float32Array([0, 0]));
+}
+
+/** The texture units the two planets' maps are bound to (unit 0 holds the noise). */
+const MAP_UNITS = [1, 2] as const;
+
+/**
+ * A texture on each map unit, one blank texel until a map loads into it, so the star shader
+ * never samples an empty unit (portraits, which have no planets, included).
+ */
+function mapTextures(gl: WebGL2RenderingContext, uniform: Uniform) {
+  return MAP_UNITS.map((unit, i) => {
+    const texture = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    gl.uniform1i(uniform(`uMap${i}`), unit);
+    return texture;
+  });
+}
+
+/**
+ * Loads each planet's global map into its texture, and marks it drawn (uMapped) once there:
+ * until then, and should it fail, the planet keeps its stand-in surface. Mipmapped and read
+ * at an explicit level in the shader; longitude wraps, latitude doesn't.
+ */
+function loadMaps(
+  gl: WebGL2RenderingContext,
+  uniform: Uniform,
+  bodies: BodyLook[],
+  textures: WebGLTexture[],
+  loaded: () => void,
+) {
+  const mapped = new Float32Array(2);
+  const width = new Float32Array(2);
+  const gain = new Float32Array(2);
+  let stopped = false;
+  bodies.forEach((b, i) => {
+    const map = b.kind === "planet" ? b.planet.map : null;
+    if (!map) return;
+    const image = new Image();
+    image.decoding = "async";
+    image.onload = () => {
+      if (stopped || gl.isContextLost()) return;
+      gl.activeTexture(gl.TEXTURE0 + MAP_UNITS[i]);
+      gl.bindTexture(gl.TEXTURE_2D, textures[i]);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      mapped[i] = 1;
+      width[i] = image.naturalWidth;
+      gain[i] = map.gain;
+      gl.uniform1fv(uniform("uMapped"), mapped);
+      gl.uniform1fv(uniform("uMapWidth"), width);
+      gl.uniform1fv(uniform("uMapGain"), gain);
+      loaded();
+    };
+    image.onerror = () => console.warn(`Planet map ${map.url} didn't load; drawing a stand-in`);
+    image.src = map.url;
+  });
+  return () => {
+    stopped = true;
+  };
 }
 
 function starScene(gl: WebGL2RenderingContext, stars: StarSpec[], seed: number): Scene {
   const { uniform } = fullscreen(gl, STAR_FRAGMENT);
+  mapTextures(gl, uniform);
   const pair = stars.length === 2;
   // In a pair, both are smaller, and they orbit their middle on a tilted orbit, passing in
   // front of each other twice a turn. Each star's distance from the middle is in proportion
@@ -377,15 +453,18 @@ function lightFor(bodies: [BodyLook, BodyLook], i: 0 | 1): [number, number, numb
  * star's granules grow into a smooth wall. It turns only as fast as a star half the frame
  * tall, so its surface doesn't stream past up close. No flares: they'd be out of scale. A
  * star too small to show a disk gets short spikes, which don't cross the frame. A planet is
- * lit from its star's side (lightFor).
+ * lit from its star's side (lightFor), and wears its global map once it loads, when
+ * `mapLoaded` is called to draw it.
  */
 function comparisonScene(
   gl: WebGL2RenderingContext,
   bodies: [BodyLook, BodyLook],
   radii: [number, number],
   seed: number,
-): ZoomScene {
+  mapLoaded: () => void,
+): ZoomScene & { stopMaps: () => void } {
   const { uniform } = fullscreen(gl, STAR_FRAGMENT);
+  const textures = mapTextures(gl, uniform);
   const close = closeRadii(radii);
   const turn = (b: BodyLook) =>
     b.kind === "star" ? SPIN[b.star.size] : WORLD_SPIN[b.planet.world];
@@ -399,6 +478,7 @@ function comparisonScene(
     uniform("uLight"),
     new Float32Array([...lightFor(bodies, 0), ...lightFor(bodies, 1)]),
   );
+  const stopMaps = loadMaps(gl, uniform, bodies, textures, mapLoaded);
 
   let aspect = 1;
   let zoom = 0;
@@ -430,6 +510,7 @@ function comparisonScene(
       zoom = t;
       place();
     },
+    stopMaps,
   };
 }
 
@@ -577,17 +658,24 @@ export function startComparison(
 ): ComparisonRun | null {
   const gl = context(canvas);
   if (!gl) return null;
-  let scene: ZoomScene;
+  // A planet's map loads after the loop starts, and is drawn once it's in.
+  let mapLoaded = () => {};
+  let scene: ReturnType<typeof comparisonScene>;
   try {
-    scene = comparisonScene(gl, bodies, radii, seed);
+    scene = comparisonScene(gl, bodies, radii, seed, () => mapLoaded());
   } catch (error) {
     console.error("Size comparison drawing disabled:", error);
     return null;
   }
   scene.setZoom(initialZoom);
   const { redraw, ...run } = runScene(canvas, scene, initialInsets, 1.25, 1);
+  mapLoaded = redraw;
   return {
     ...run,
+    stop: () => {
+      scene.stopMaps();
+      run.stop();
+    },
     setZoom: (t) => {
       scene.setZoom(t);
       redraw();

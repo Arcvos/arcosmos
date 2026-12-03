@@ -29,7 +29,7 @@ import {
 } from "#/components/ui/input-group";
 import type { compareSizes } from "#/server/sizes";
 import { canZoom, magnification } from "./layout";
-import { planetSpec, WORLD_LABEL } from "./planet";
+import { planetSpec, WORLD_LABEL, type PlanetSpec } from "./planet";
 import { SizeCanvas, type ComparedBody } from "./SizeCanvas";
 import {
   EARTH_RADIUS_KM,
@@ -555,7 +555,9 @@ function ZoomBar({
           and glow are illustrative, not to scale. No one has seen what a planet beyond the Solar
           System looks like: each is drawn as rock, a Neptune-like world or a gas giant by its
           radius alone, in made-up colors. The Sun's planets are drawn as wide as their equator and
-          as tall as their poles, in colors near their own; their surfaces are stand-ins too.
+          as tall as their poles. Mercury, Earth, Mars and Jupiter wear NASA's global maps of them;
+          Venus and Uranus are nearly featureless in visible light; Saturn and Neptune have no NASA
+          global map, so their bands and clouds are stand-ins, in their own colors.
         </Hint>
       </p>
     </OverlayCard>
@@ -592,12 +594,7 @@ function SourceCard({ star }: { star: Extract<Outcome, { kind: "body" }> }) {
       ) : (
         <RadiusBlock object={object} catalogs={catalogs} />
       )}
-      {look.kind === "planet" && look.planet.solar && (
-        <p className="text-xs text-muted-foreground">
-          Drawn at its equatorial radius across and its polar radius from pole to pole, in colors
-          near its own. Its surface pattern is a stand-in, not a map of it.
-        </p>
-      )}
+      {look.kind === "planet" && look.planet.solar && <SolarFace planet={look.planet} />}
       {look.kind === "planet" && !look.planet.solar && (
         <p className="text-xs text-muted-foreground">
           Drawn as {WORLD_LABEL[look.planet.world]}, from its radius alone: planets smaller than
@@ -607,6 +604,34 @@ function SourceCard({ star }: { star: Extract<Outcome, { kind: "body" }> }) {
         </p>
       )}
     </Card>
+  );
+}
+
+/** What the drawing of one of the Sun's planets shows, and whose map it is. */
+function SolarFace({ planet }: { planet: PlanetSpec }) {
+  const shape = "Drawn at its equatorial radius across and its polar radius from pole to pole";
+  const { map } = planet;
+  return (
+    <p className="text-xs text-muted-foreground">
+      {map ? (
+        <>
+          {shape}, in NASA's global map of it: {map.title}. Credit:{" "}
+          <a
+            href={map.page}
+            target="_blank"
+            rel="noreferrer"
+            className="text-nebula-soft underline-offset-3 hover:underline"
+          >
+            {map.credit}
+          </a>
+          . Until the map loads, a stand-in in its colors.
+        </>
+      ) : planet.face === "featureless" ? (
+        `${shape}, as the nearly featureless face it shows in visible light, in colors near its own. Its faint markings are a stand-in.`
+      ) : (
+        `${shape}, in colors near its own. No NASA global map of it exists in visible light, so its bands and clouds are a stand-in.`
+      )}
+    </p>
   );
 }
 
