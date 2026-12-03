@@ -25,6 +25,8 @@ pnpm ingest solar-system   # the Sun's planets, curated/solar_system.toml -> sol
 pnpm ingest identity       # canonical objects and identifiers from the above
 pnpm ingest gaia-tiles --build v3   # Gaia DR3 subset (see below)    -> R2 catalogs/gaia/dr3/v3
 pnpm ingest gaia-release --build v2 # register a published build as the gaia-dr3 catalog
+pnpm ingest gaia-dr4-tiles --build v1 --stage G:/arcosmos-gaia/dr4-stage
+                                    # Gaia DR4 core + companion (see below) -> R2 catalogs/gaia/dr4{,-ap}/v1
 pnpm ingest resolve "Proxima Centauri b"
 pnpm ingest status         # releases and recent runs
 pnpm ingest client-key arcosmos-web   # API key of a first-party client (see below)
@@ -270,6 +272,45 @@ pnpm ingest gaia-tiles --build test-1 --tile 2:109 --tile 5:7207
   holds DR3's 1,811,709,771 sources from the source's 1,812,731,847 rows. The Worker
   refuses a build without them, and the job refuses to write to a build that has them, so
   a published build never changes.
+
+## Gaia DR4 subset
+
+`pnpm ingest gaia-dr4-tiles --build <name> --stage <dir>` builds two things on R2 from ESA's
+own bulk files, in DR3's layout:
+
+- **core tiles** of every `gaia_source` row (2,000,033,276) in 44 columns, under
+  `catalogs/gaia/dr4/<name>/`;
+- **an aligned companion** of astrophysical parameters, mostly from `ap_xp`, under
+  `catalogs/gaia/dr4-ap/<name>/`.
+
+[GAIA_DR4.md](../GAIA_DR4.md) is the plan: what is taken and why, the layout, the identity
+rules and the warnings. The code is [gaia_dr4.py](src/arcosmos_ingest/gaia_dr4.py).
+
+```sh
+pnpm ingest gaia-dr4-tiles --build v1 --stage G:/arcosmos-gaia/dr4-stage
+pnpm ingest gaia-dr4-tiles --build test-2 --stage G:/arcosmos-gaia/dr4-stage --region 233 --region 03210
+                                    # only these ESA regions, published as partial
+```
+
+- **The source** is `https://cdn.gea.esac.esa.int/Gaia/gdr4/`. Files are listed through the
+  bucket behind the CDN, and every ranged read carries the listing's ETag, so a file that
+  changes mid-build fails with a 412 instead of mixing versions.
+- **Regions:** ESA splits every table into the same 1,788 regions, HEALPix pixels at orders
+  2 to 6. Each becomes one tile.
+- **Two passes.**
+  1. Each region is read (only the needed columns), joined and split onto the stage. ESA
+     groups rows by the pixel their `source_id` encodes, and the few whose position lies in
+     another region (about 0.003%) are set aside as strays.
+  2. Each tile takes its strays, is checked and is uploaded. The stage is emptied once both
+     builds are published.
+- **Disk:** the stage holds every tile until the end, up to about 440 GB, so put it on G:.
+  The job checks the free space first.
+- **Resuming:** run the same command again. A staged region whose source files and layout
+  match isn't read again, and an uploaded tile whose sources, strays and layout match is
+  skipped.
+- **Publishing:** `partition_info.csv`, `provenance.json` and then `metadata.json`, the core
+  before the companion, once the core holds 2,000,033,276 sources. `provenance.json` lists
+  every source file with its ETag and the counts behind the build.
 
 ## Gaia slices and octrees, for the Gaia app
 

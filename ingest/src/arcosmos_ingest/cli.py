@@ -9,8 +9,8 @@ from datetime import UTC, datetime
 
 from psycopg.rows import dict_row
 
-from . import (client_keys, gaia_octree, gaia_release, gaia_slice, gaia_tiles, identity,
-               pipeline, plans, sky_index)
+from . import (client_keys, gaia_dr4, gaia_octree, gaia_release, gaia_slice, gaia_tiles,
+               identity, pipeline, plans, sky_index)
 from .client_keys import ClientKeyError
 from .plans import PlanError
 from .config import ConfigError, load_config
@@ -167,6 +167,22 @@ def main(argv: list[str] | None = None) -> int:
                            "build as partial, for testing")
     gaia.add_argument("--workers", type=int, default=8,
                       help="tiles converted at once (default: 8)")
+    dr4 = commands.add_parser(
+        "gaia-dr4-tiles", help="build the Gaia DR4 subset on R2 from ESA's bulk files: core "
+                               "tiles of every gaia_source row (44 columns) and an aligned "
+                               "companion of astrophysical parameters (GAIA_DR4.md)")
+    dr4.add_argument("--build", required=True,
+                     help="build name, under catalogs/gaia/dr4/ and catalogs/gaia/dr4-ap/, "
+                          "e.g. v1. Run the same build again to resume it; a published build "
+                          "is never changed")
+    dr4.add_argument("--stage", type=Path,
+                     help="local directory for tiles between the two passes (about 440 GB "
+                          "for a full build; default: the data directory)")
+    dr4.add_argument("--region", action="append", metavar="REGION",
+                     help="build only this ESA region, e.g. 233 (repeatable), and publish "
+                          "the builds as partial, for testing")
+    dr4.add_argument("--workers", type=int, default=6,
+                     help="regions processed at once (default: 6)")
     grelease = commands.add_parser(
         "gaia-release", help="register a published build of the Gaia DR3 subset as the "
                              "catalog's active release, so the API can describe and cite it "
@@ -257,6 +273,10 @@ def main(argv: list[str] | None = None) -> int:
                      if args.tile else None)
             summary = gaia_tiles.build(cfg, name=args.build, tiles=tiles, workers=args.workers,
                                        reuse=args.reuse)
+            print(json.dumps(summary, indent=2))
+        elif args.command == "gaia-dr4-tiles":
+            summary = gaia_dr4.build(cfg, name=args.build, stage=args.stage,
+                                     regions=args.region, workers=args.workers)
             print(json.dumps(summary, indent=2))
         elif args.command == "gaia-release":
             print(json.dumps(gaia_release.register(cfg, build=args.build), indent=2))

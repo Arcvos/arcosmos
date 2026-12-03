@@ -1,0 +1,337 @@
+# Gaia DR4
+
+How Arcosmos ingests Gaia DR4, what it takes from the release, and how the API and apps use
+it. Researched, measured and decided on 2026-12-02, the day DR4 was published. Where this
+disagrees with the code, the code wins; update this file with it.
+
+## The release in brief
+
+- **Published 2026-12-02**: 66 months of observations (25 July 2014 to 20 January 2020),
+  about 400 TB in all, nearly all of it per-observation (epoch) data.
+- **`gaia_source` has 2,000,033,276 sources**: those with "high-quality astrometry and
+  high-quality photometry from at least one module". Its values are consolidated: for each
+  source ESA chose the best-suited model, which may be a binary orbit rather than the
+  single-star solution. The `*_origin` columns say which module each value came from.
+- **The `all_source_*` tables hold 2,793,009,568 sources**, every one processed. The ~793
+  million outside `gaia_source` are mostly faint (median raw G 22.1 in a sample), have a
+  position only or none, and most carry a `spurious_class`. We don't take them.
+- **Positions are ICRS at J2017.5** (DR3: J2016.0).
+- **The source list is independent of DR3's.** A DR4 `source_id` can name a different star
+  than the same number in DR3. `dr3_neighbourhood` (2,448,832,159 rows) links them.
+- **License: CC BY-NC 3.0 IGO.** ESA's terms require authorisation before any use that
+  "directly or indirectly generates a financial gain" (`data.licences@esa.int`), which the
+  paid API is. The same applies to DR3 and probably Hipparcos. Credit: "ESA/Gaia/DPAC". Not
+  yet requested as of 2026-12-02.
+
+## What we take
+
+| Data | From | Rows | Where it goes |
+| --- | --- | --- | --- |
+| Core tiles: 44 columns | `gaia_source`, `dr3_neighbourhood` | 2,000,033,276 | R2, `catalogs/gaia/dr4/<build>/` |
+| Companion tiles: 56 columns | `ap_xp`, `gaia_source`, `all_source_flags` | the same, row for row | R2, `catalogs/gaia/dr4-ap/<build>/` |
+| Exoplanet candidates and their solutions (planned) | `gaia_exoplanet_candidates`, NSS and transit tables | about 9,600 candidates | PostgreSQL |
+
+**Not taken:** sources outside `gaia_source`; epoch data and spectra (the archive serves them
+through DataLink); non-single-star solutions beyond the candidates' (later, if wanted); the
+other `ap_*` tables, except as `gaia_source` copies ESA's preferred values from them.
+
+## Where it comes from
+
+ESA's bulk repository, `https://cdn.gea.esac.esa.int/Gaia/gdr4/`, served by CDN77. The build
+reads only these files and never the archive's TAP service, which refused anonymous queries
+on release day (HTTP 429, a cap of 50 queued jobs per user).
+
+- **Format:** VOParquet (Parquet with VOTable metadata in the footer), written by
+  parquet-mr with ZSTD, row groups of about 416,000 rows, files capped at 1,016,949 rows.
+- **Listing:** the CDN serves files but not listings. The bucket behind it lists them, with
+  sizes and ETags: `https://gaia-dr4.eu-1.cdn77-storage.com/?prefix=Gaia/gdr4/<folder>/`
+  (S3 ListObjects, paged with `marker`). Each folder also has `_MD5SUM.txt` and
+  `_data_file_sizes.txt`; the root has `_catalogue_sizes.txt`, `_readme.txt` and
+  `_license.txt`.
+- **Pinned reads:** both hosts answer ranged GETs and honour `If-Match` on the listing's ETag
+  (412 when the file changed), so a build reads one version of each file. ETags are
+  multipart hashes, not the MD5s.
+- **Folders used:** `GaiaSource/`, `Cross_match/Dr3Neighbourhood/`,
+  `Astrophysical_parameters/ApXp/`, `All-source/AllSourceFlags/`, and for the candidates
+  `Performance_verification/` and `Non-single_stars/`.
+- **Partitioning:** `data/region=<R>/sector_001/<Table>_<R>_001_00N.parquet`. A region `R` is
+  a HEALPix pixel: a hexadecimal base pixel (0 to B) and one digit 0 to 3 per level below it,
+  so its order is `len(R) - 1`. 1,788 regions at orders 2 to 6, at most 3.5 million sources
+  each. `GaiaSource` is 2,812 files, 580.7 GB.
+- **Rows are grouped and sorted by `source_id`**, whose bits above 35 hold the order-12 pixel
+  where the source was first detected. Every sampled row's id pixel lay in its file's region,
+  but 0.0003% to 0.006% of rows sit outside it by position.
+- **Speeds measured:** 51 MB/s for one download from the CDN, 26 to 38 MB/s from the bucket,
+  about 43 MB/s for three in parallel.
+
+## Layout on R2
+
+Both builds use DR3's layout ([ARCHITECTURE_PROPOSAL.md](ARCHITECTURE_PROPOSAL.md) section
+7.2), so [the Worker's reader](api/src/gaia/catalog.ts) reads them unchanged.
+
+- **One tile per ESA region**, written as a HATS partition:
+  `dataset/Norder=k/Dir=d/Npix=p.parquet`, with `partition_info.csv` and `metadata.json` at
+  the build's root, written last.
+- **Every row lies in the tile its position falls in.** The build moves the few rows whose
+  position lies outside their region (strays) to the tile that holds it.
+- **Rows are sorted by `_healpix_29`**: ESA's `healpix29`, renamed. It equalled
+  cdshealpix(ra, dec, 29) on all 60,000 rows checked.
+- **25,000-row groups, Snappy**, BYTE_STREAM_SPLIT for floating-point columns,
+  DELTA_BINARY_PACKED for `source_id` and `_healpix_29`, dictionaries for text columns.
+- **The companion is aligned with the core:** the same tiles, the same rows in the same
+  order, the same row groups. Row `i` of a companion tile is row `i` of its core tile, so a
+  reader that has located a source in the core reads the same (tile, group, index) from the
+  companion. The companion keeps `source_id` so a reader can check the two agree.
+- **A published build never changes.** DR3's `catalogs/gaia/dr3/v2` stays as it is.
+
+## Core columns
+
+44 columns, 133.5 bytes per source, 267 GB in build `v1`.
+
+| Columns | Notes |
+| --- | --- |
+| `source_id` | The DR4 id. Never compare it with a DR3 id; use `dr3_source_id`. |
+| `ra`, `dec`, `ra_error`, `dec_error` | ICRS at J2017.5. |
+| `parallax`, `parallax_error` | As published, before the zero-point correction (below). |
+| `pmra`, `pmra_error`, `pmdec`, `pmdec_error` | |
+| the 10 correlations among ra, dec, parallax, pmra, pmdec | Needed to propagate positions to other epochs. |
+| `phot_g_mean_mag`, `phot_bp_mean_mag`, `phot_rp_mean_mag` and each `_flux_over_error` | Gaia gives no magnitude errors: the random error is 1.0857 / flux_over_error. |
+| `radial_velocity`, `radial_velocity_error`, `grvs_mag`, `grvs_mag_error` | |
+| `ruwe`, `astrometric_params` | `astrometric_params` replaces DR3's `astrometric_params_solved`, with new codes (below). |
+| `ref_epoch` | 2017.5 throughout. |
+| `tentative_parallax_bias` | ESA's parallax zero-point, per source. |
+| `astrometry_origin`, `g_photometry_origin`, `colour_origin`, `radial_velocity_origin` | Which module supplied the values. |
+| `unreliable_astrometry`, `unreliable_g_photometry` | ESA's warnings. |
+| `phot_variable_flag` | |
+| `dr3_source_id` | The probable DR3 match from `dr3_neighbourhood`, or null when there is none. |
+| `_healpix_29` | Sort index. |
+
+- **Correct the parallax before computing a distance:** `parallax - tentative_parallax_bias`.
+  The bias is about -0.055 mas, so a raw-parallax distance is about 5% too long at 1 kpc.
+  Checked against GSP-Phot distances at 20 sigma or better: after the correction they agree
+  with 1000 / parallax to 0.2-0.7% (median) in all three sample regions, and to 4-7% before.
+  The sign is confirmed by that test.
+- **`astrometric_params` codes in the samples:** 95 for about 90% of rows (five parameters
+  and pseudocolour), 3 (position only), 31 (only from the crowded-field pipeline), and
+  2015, 2079, 2463, 3999, 4127, 6175 for non-single-star solutions. Decode them from the data
+  model; don't reuse DR3's meanings.
+- **Consolidated astrometry:** 0.05% to 1.7% of rows took their astrometry from an orbital
+  or acceleration solution, and 2% to 7% from the crowded-field pipeline (SEApipe).
+  `unreliable_astrometry` is set on 11% of rows in sparse and medium fields and 41% in a
+  dense one.
+
+## Companion columns
+
+56 columns, 81.6 bytes per source (fewer in dense fields, where fewer stars have parameters),
+163 GB in build `v1`.
+
+| Group | Columns | Uncertainty | Coverage in samples |
+| --- | --- | --- | --- |
+| Alignment | `source_id` | | every row |
+| ESA's preferred values | `ap_origin`, `teff`, `logg`, `mh`, `extinction_origin`, `ag`, `ebpminrp` | **none** | 46-60% |
+| Classification | `classprob_dsc_combmod_star`, `_quasar`, `_galaxy` | **none** (probabilities) | 55-94% |
+| Candidate lists | `in_qso_candidates`, `in_galaxy_candidates`: membership of ESA's `qso_candidates` and `galaxy_candidates` tables, which is what `all_source_flags` records, read from 13 million ids rather than 2.8 billion rows | | every row |
+| GSP-Phot | `teff_gspphot`, `logg_gspphot`, `mh_gspphot`, `distance_gspphot`, `ag_gspphot`, `ebpminrp_gspphot`, `radius_gspphot`, each with `_lower` and `_upper`; `libname_gspphot` | 16th and 84th percentiles | 46-60% |
+| FLAME | `radius_flame`, `lum_flame`, `mass_flame`, `age_flame`, `evolstage_flame`, each with `_lower` and `_upper`; `flags_flame` | 16th and 84th percentiles | 17-40% |
+| ESP-UCD | `teff_espucd`, `teff_espucd_uncertainty`, `flags_espucd` | one value | under 1% (ultracool dwarfs) |
+| ESP-ELS | `spectraltype_espels`, `flags_espels_spectraltype` | **none** (a class tag) | 9-30% |
+
+- **ESA's preferred values** equal GSP-Phot's wherever `ap_origin` is `ap_xp` (99.6% for
+  `teff`, 100% for the others). They differ where ESA preferred another module: `ap_rvs`,
+  `ap_hot` or `vari_rrlyrae`, about 0.5% of rows, mostly bright or hot stars.
+- **Left out, with what each would add:** infrared extinctions and absolute magnitudes (127
+  GB), FLAME model extras (45 GB), A0/A_BP/A_RP (39 GB), A_V and E(B-V) (26 GB), GSP-Phot mass
+  and age (25 GB; FLAME's are preferred), fit diagnostics (19 GB), [Fe/H] (14 GB), GSP-Phot
+  absolute G (13 GB, the likeliest to add for the H-R diagram). All of `ap_xp` would be
+  about 481 GB.
+- **`ap_xp` rows for sources outside `gaia_source`** (0.4-0.5%) aren't kept.
+
+## How the build works
+
+`pnpm ingest gaia-dr4-tiles` builds both, core and companion, in one run
+([gaia_dr4.py](ingest/src/arcosmos_ingest/gaia_dr4.py)). `ingest/README.md` has the commands.
+
+1. **List** the files of the four tables with their sizes and ETags, and group them by
+   region. Every region must have its `GaiaSource` files; the others may have none.
+2. **Convert each region** (pass 1):
+   - read only the needed column chunks of each file, with ranged reads pinned to the ETag;
+   - join `dr3_neighbourhood`'s probable matches, `ap_xp` and `all_source_flags` by
+     `source_id`;
+   - split the rows into those that stay and the strays;
+   - write the core and companion tiles to a local stage, and the strays beside them.
+3. **Place the strays** (pass 2): add each tile's incoming strays, sort, check, upload both
+   tiles, delete them from the stage.
+4. **Publish:** each build's `partition_info.csv`, then `metadata.json`, the core first.
+   Neither is published unless the core holds 2,000,033,276 sources (except a test build of
+   chosen regions, published as partial).
+
+**Checks:**
+- the rows read equal the rows the source footers declare;
+- one row per `source_id`;
+- every row lies in its tile;
+- a source has at most one probable DR3 match;
+- the companion's ids equal the core's, row for row;
+- each written tile reads back identical.
+
+**Resuming:** rerun the same command. A staged region is reused when its sources' ETags and
+the layout match; an uploaded tile is skipped when its R2 metadata matches.
+
+**What it moves:** the test build read 1.35 GB and wrote 1.39 GB for 6.04 million sources, so
+a full build reads about 450 GB and writes about 460 GB to R2, with as much staged locally:
+stage on G:, not C:. At the test's rates (about 460 Mbps down, 570 Mbps up with 6 workers)
+that is about four hours.
+
+**Reading tiles back from R2 to the desktop:** one stream per object crawls and stalls here.
+Use concurrent ranged reads with retries, as the build's own reads of ESA do.
+
+## Identity
+
+- **DR4 is its own catalog**, `gaia-dr4`, beside `gaia-dr3`. Measurements from the two are
+  listed apart, each with its release, never blended.
+- **`Gaia DR4 <id>` resolves** through the core tile: its row, then `dr3_source_id`, then
+  the existing resolution of `Gaia DR3 <id>`, so a star SIMBAD knows reaches its stored
+  object.
+- **DR4 is the default for Gaia-only stars.** A DR4 source with no stored object gets a
+  computed id with its own release marker. A DR3 computed id resolves to the DR4 object when
+  `dr3_neighbourhood` calls the pair a probable match, as a merged object's id does, so ids
+  already handed out keep working. Without a probable match, each stays its own object.
+- **From DR3 to DR4:** a DR3 id finds its DR4 row under the same number (97.4% of
+  matches in a sample), confirmed by that row's `dr3_source_id`. The renumbered few need a
+  small lookup from DR3 to DR4.
+- **In a sample region:** 94.5% of DR4 sources had exactly one probable DR3 match and none
+  had two; 7 DR3 sources split into two DR4 sources.
+
+## How the API and apps use it
+
+- **Gaia-only objects** (lookup) show DR4's measurements, and from the companion a
+  temperature, gravity, metallicity, distance, radius, luminosity, mass and age where ESA
+  gives them, each labelled as a model estimate. Whether a class probability may type an
+  object (and so draw a portrait, which is gated on the canonical type) is still to decide.
+- **Radius, best evidence first:**
+  1. derived from a measured angular diameter;
+  2. derived from JSDC's estimated diameter;
+  3. the literature compilation's, from a luminosity and a temperature, since a person
+     chose it;
+  4. Gaia's model radius: FLAME's, else GSP-Phot's.
+
+  A Gaia model radius is its own kind of evidence ("model"), not a published radius, so it
+  never outranks an estimate.
+- **The Gaia viewer** places a star by its corrected parallax where that is good to 5 sigma,
+  else by its GSP-Phot distance:
+
+  | Sample region | Parallax ≥ 5σ | With GSP-Phot distances |
+  | --- | --- | --- |
+  | sparse | 42% | 63% |
+  | medium | 16% | 55% |
+  | dense | 4.5% | 47% |
+
+  The stars GSP-Phot adds lie at a median 2.9 to 4.3 kpc, out to about 9 kpc, with a median
+  half-width of 8-10%.
+- **The H-R diagram** can correct for dust with `ag` and `ebpminrp`, and use corrected
+  parallaxes.
+
+## Warnings the API and apps must carry
+
+1. ESA's preferred values, the class probabilities and the ESP-ELS spectral type have no
+   uncertainty.
+2. The bounds are the 16th and 84th percentiles: two sides that can differ, not ±1σ.
+3. GSP-Phot and FLAME values are model estimates from stellar models and priors. Never mix
+   them with measurements.
+4. A DR4 parallax needs the zero-point correction before it gives a distance.
+5. Coverage is partial: about half the sources have GSP-Phot values, fewer have FLAME's.
+6. `unreliable_astrometry` and `unreliable_g_photometry` are ESA's own warnings; show them.
+
+## Exoplanet candidates (planned)
+
+- **`gaia_exoplanet_candidates`** is 9,595 rows on 9,581 sources: Gaia-ASOI (astrometric,
+  8,225), Gaia-TROI (transit, 1,309) and Gaia-RVOI (radial velocity, 61). It holds ids, not
+  parameters.
+- **The parameters are elsewhere:**
+  - orbits in `nss_two_body_orbit` and `nss_two_body_orbit_supp`, matched on `source_id` and
+    `solution_type`;
+  - masses with bounds in `nss_masses`;
+  - gold, strict and tier ratings in `nss_orbital_alternative_validation_criteria_*`, which
+    also lists the brown-dwarf candidates;
+  - transits in `vari_planetary_transit`;
+  - combined RV solutions in `rv_combined_orbital_solutions`.
+
+  All are small and go to PostgreSQL.
+- **Quirks:** empty strings stand in for nulls; `origin` and `solution_type` are lists
+  separated by `;`; some candidates rest on DR3 solutions; `comments` marks false positives
+  (REJECTED 87, SB2 27, REVIEW 12, SPURIOUS 3), which must be shown, not dropped.
+- **Hosts:** 5,720 of the 9,581 host sources already resolve locally as `Gaia DR3 <same
+  number>`. The others are Gaia-only. Candidates relate to stored host objects, a bounded
+  set, not rows created per lookup.
+- **In the API,** candidates are additions (`GET /exoplanets/candidates`, typed as
+  candidates) and never join `/planets` or `/exoplanets`, whose meaning v1 fixes.
+- **Confirmed planets** (Gaia-# b) reach us through the NASA Exoplanet Archive's monthly
+  refresh.
+
+## Measurements behind this
+
+Three regions of different density, 2026-12-02: 233 (order 2, sparse), 03210 (order 4) and
+7000120 (order 6, dense), 3.15 million sources.
+
+- **Core:** DR3's 33 columns took 118-127 bytes per source, the 44 above 126-136 plus 4.8 for
+  `dr3_source_id`.
+- **Companion:** 82.5 bytes per source for its 55 data columns (about 165 GB), row groups
+  about 2 MB. The 16th and 84th percentile bounds are two thirds of it.
+- **Duplicates:** none in the samples.
+
+The test build `test-1` (2026-12-02): six regions (230 to 233, 03210, 7000120), 6,036,968
+sources, under `catalogs/gaia/dr4/test-1` and `catalogs/gaia/dr4-ap/test-1`.
+
+- **Sizes:** core 129.5-140.2 bytes per source, companion (with `source_id`) 70.6-100.6, the
+  dense region the smallest. Spread over 2.0 billion sources, about 275 GB and 185 GB.
+- **Read back from R2 and checked:**
+  - every tile's core and companion aligned, with the same row groups;
+  - every row in its tile, sorted, and each source in one tile;
+  - 85-95% of sources linked to DR3.
+- **Compared with ESA's own files:** 2,129,254 sources in regions 03210 and 233, on all 99
+  source columns, nulls included: no difference. The 16 sources missing were strays whose
+  tiles the test didn't build.
+- **Strays:** 107 left their regions; the 16 bound for built tiles were placed.
+- **Decoded with the API's hyparquet** (text dictionaries, booleans, 64-bit ids, nulls).
+
+## Status
+
+- **2026-12-02:** researched, measured, decided.
+  - The builder ([gaia_dr4.py](ingest/src/arcosmos_ingest/gaia_dr4.py), with tests) was
+    written and test-built (`test-1`, above).
+  - The full build `v1` was published the same day (below).
+
+## The v1 build
+
+Published 2026-12-02 at `catalogs/gaia/dr4/v1` (core) and `catalogs/gaia/dr4-ap/v1`
+(companion), in the bucket `arcosmos-dev`, which production reads too.
+
+| | |
+| --- | --- |
+| Sources | 2,000,033,276, ESA's count exactly |
+| Tiles | 1,788 in each build |
+| Core | 267.0 GB, 133.5 bytes per source |
+| Companion | 163.2 GB, 81.6 bytes per source |
+| Strays moved to the tile of their position | 65,888, all placed |
+| Linked to a DR3 source (`dr3_source_id`) | 1,789,352,961 (89.5%); none with two probable matches |
+| `ap_xp` rows kept | 993,081,529 of 999,939,280 (6,857,751 belong to sources outside `gaia_source`) |
+| In the quasar / galaxy candidate tables | 4,997,731 / 7,783,238 |
+
+**How it ran:** on the desktop, from about 12:45 to 17:10. Downloads ran at about 600 Mbps
+and uploads at about 350 Mbps. Three runs were needed, each resuming the last:
+
+1. A Windows scanner held a freshly written file and its rename failed. The rename now
+   retries.
+2. Committed memory neared the machine's limit, mostly from other programs, so the build
+   was restarted with 3 workers instead of 6.
+3. That restart stopped four tiles between rewriting their staged core and companion, so
+   the two no longer matched. The checks refused those tiles, and nothing wrong was
+   uploaded. Pass 2 now writes merged tiles to `out/` and never changes the stage. A stage
+   that fails the checks is staged afresh, which a test covers.
+
+The logs are `G:/arcosmos-gaia/dr4-v1-build*.log`.
+- **Not built yet:**
+  - reading DR4 in the API;
+  - resolving DR3 ids to DR4;
+  - the model-radius evidence;
+  - the viewer's DR4 octree;
+  - the exoplanet candidates.

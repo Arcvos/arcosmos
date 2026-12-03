@@ -94,10 +94,18 @@ clean public API.
   - The HATS copy holds 511,038 sources three times, so a build keeps one row per `source_id`
     and holds DR3's 1,811,709,771 sources. Its doubles were rounded in their last digits on
     import, and are kept as it holds them (`ingest/README.md`, Gaia DR3 subset).
-  - DR4 (December 2, 2026) has a source list independent of DR3's. It gets its own namespace once
-    a bulk format is published.
+  - DR4 (December 2, 2026) has a source list independent of DR3's. It is stored apart, as the
+    catalog `gaia-dr4`: core tiles of `gaia_source` (2.0 billion sources, 44 columns) and an
+    aligned companion of astrophysical parameters from `ap_xp`, both read from ESA's bulk
+    Parquet by `pnpm ingest gaia-dr4-tiles`. The current builds are `catalogs/gaia/dr4/v1`
+    (267 GB) and `catalogs/gaia/dr4-ap/v1` (163 GB); the API doesn't read them yet.
+    **[GAIA_DR4.md](GAIA_DR4.md) is the full plan:** what we take, how it's built, the
+    identity rules, how the apps use it, and the warnings it needs.
   - DR4's `dr3_neighbourhood` table links its sources to DR3's, and so to SIMBAD, from day one.
+    DR4 is the default for Gaia-only stars: a DR3 id resolves to its probable DR4 match.
   - Never join on a bare `source_id` across releases: the same number can name different sources.
+  - Gaia data are CC BY-NC 3.0 IGO. ESA requires authorisation (`data.licences@esa.int`) before
+    commercial use, which the paid API is. Not yet requested.
 - **SIMBAD is harvested, not queried per request.** It has no bulk download, and request-time TAP
   queries would hit its rate limits at scale. `pnpm ingest simbad` harvests its TAP service once in
   full, then only what changed (about 5% of objects a month), into PostgreSQL. SIMBAD is ODbL 1.0, so
