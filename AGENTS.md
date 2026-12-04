@@ -341,17 +341,19 @@ this file win.
     package; `test/integration/units.test.ts` does the same for units read from a column
     (the literature and Solar System compilations). Adding `km` (the Solar System's radii)
     came from this.
-  - The frontend's galactic frame is the package's (`frameRotation`) in the neighborhood map
-    and the constellations' sky, so Astropy's, 25 mas from the Hipparcos matrix they had.
+  - The frontend's galactic frame is the package's (`frameRotation`) in the neighborhood map,
+    the Gaia app and the constellations' sky, so Astropy's, 25 mas from the Hipparcos matrix
+    they had. The Gaia octree builder takes the same rotation from Astropy
+    (`icrs_to_galactic` in `gaia_octree.py`), so the field and the map's own stars agree.
+    Octrees built before 2026-12-04 used the Hipparcos matrix; their index's `frame` doesn't
+    name Astropy's.
     Its positions are written by `formatAngle` (`formatRa`, `formatDec` in `format.ts`), and
     its constants (light years in a parsec, the IAU's radii and solar temperature) are the
     package's.
   - **`pnpm check:packages` fails** where `api/`, `frontend/` or `monitor/` defines such a
     constant, a frame matrix or a rounding rule of its own (`ASTRONOMY_RULES`), outside tests.
     Each exception names its file, its rule and why (`ASTRONOMY_EXCEPTIONS`).
-  - **Not moved yet:** the Gaia app (`gaia/stars.ts`, an exception) and the octree builder
-    (`ingest/.../gaia_octree.py`, Python) still use the Hipparcos rotation, until their open
-    changes are committed. PostgreSQL's math (absolute G, the cone's haversine, HEALPix) can't
+  - **Not moved:** PostgreSQL's math (absolute G, the cone's haversine, HEALPix) can't
     import the package, and the cross-match's haversine copies the SQL's on purpose.
 
 **Production** is `https://arcosmos.space` (the frontend) and `https://api.arcosmos.space` (the API),

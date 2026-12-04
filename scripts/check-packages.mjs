@@ -106,8 +106,6 @@ const ASTRONOMY_RULES = [
 ]
 const ASTRONOMY_EXCEPTIONS = [
   { file: 'api/src/v1/schemas.ts', rule: 'solar temperature', why: 'the derived field\'s description writes out the formula' },
-  { file: 'frontend/src/components/apps/gaia/stars.ts', rule: 'frame matrix', why: 'the Gaia app moves once its open changes are committed' },
-  { file: 'frontend/src/components/apps/gaia/stars.ts', rule: 'distance unit', why: 'as above' },
 ]
 const APP_SOURCES = ['api/src', 'frontend/src', 'monitor/src']
 

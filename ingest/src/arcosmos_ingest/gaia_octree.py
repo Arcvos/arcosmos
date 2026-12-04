@@ -2,8 +2,8 @@
 
 Built from a slice (gaia_slice.py) into static files the app streams. Space is an octree
 around the Sun, on the map's axes: heliocentric galactic cartesian, in parsecs, x toward the
-galactic center, y along the Sun's orbit, z to the north galactic pole (the rotation is
-stars.ts's, the Hipparcos catalogue's). A star sits at its published position, at the
+galactic center, y along the Sun's orbit, z to the north galactic pole, in Astropy's Galactic
+frame (stars.ts turns by the same rotation, @arcosmos/astronomy's). A star sits at its published position, at the
 distance the slice gives: 1000 / parallax for Gaia DR3, and for Gaia DR4 1000 / its corrected
 parallax or else GSP-Phot's model distance (gaia_slice.py). A `max_distance_pc` leaves out
 stars placed farther.
@@ -34,6 +34,7 @@ catalog will need this; a 1 kpc slice needs it once or twice.
 
 from __future__ import annotations
 
+import functools
 import json
 import logging
 import shutil
@@ -80,12 +81,18 @@ MAX_LEVEL = 20          # 2^20 cells to an axis: a key of x, y and z fits in 63 
 IN_CORE = 20_000_000    # stars a subtree may have to be built in memory (about 2.5 GB)
 PART_ROWS = 4_000_000   # stars per work file
 
-# ICRS to galactic, as stars.ts has it (ESA 1997, vol. 1, sec. 1.5.3).
-ICRS_TO_GALACTIC = np.array([
-    [-0.0548755604162154, -0.873437090234885, -0.4838350155487132],
-    [0.4941094278755837, -0.4448296299600112, 0.746982244497219],
-    [-0.8676661490190047, -0.1980763734312015, 0.4559837761750669],
-])
+
+@functools.cache
+def icrs_to_galactic() -> np.ndarray:
+    """ICRS to galactic: the rotation Astropy turns a SkyCoord by, as the app's stars.ts has it
+    from @arcosmos/astronomy. Each column is where an ICRS axis lands. Octrees built before
+    2026-12-04 used the Hipparcos catalogue's rotation (ESA 1997, vol. 1, sec. 1.5.3), about
+    25 mas away."""
+    from astropy.coordinates import SkyCoord   # here, so the CLI's other commands don't load it
+
+    axes = SkyCoord(x=[1, 0, 0], y=[0, 1, 0], z=[0, 0, 1], unit="pc",
+                    representation_type="cartesian", frame="icrs")
+    return axes.galactic.cartesian.xyz.to_value("pc")
 
 WORK_SCHEMA = pa.schema([
     ("source_id", pa.int64()), ("x", pa.float32()), ("y", pa.float32()),
@@ -355,7 +362,7 @@ def _prepare(slice_dir: Path, work: Path, *, dr4: bool, max_distance_pc: float |
         ra, dec = np.radians(col["ra"]), np.radians(col["dec"])
         icrs = np.stack([d * np.cos(dec) * np.cos(ra), d * np.cos(dec) * np.sin(ra),
                          d * np.sin(dec)])
-        x, y, z = ICRS_TO_GALACTIC @ icrs
+        x, y, z = icrs_to_galactic() @ icrs
         bp_rp = col["phot_bp_mean_mag"] - col["phot_rp_mean_mag"]
         reach = max(reach, float(np.abs([x, y, z]).max()))
         work_cols = {
@@ -462,8 +469,8 @@ def build(*, slice_dir: Path, out: Path, capacity: int = DEFAULT_CAPACITY,
         "format": "arcosmos-gaia-octree",
         "version": 1,
         "catalog": source["catalog"],
-        "frame": "heliocentric galactic cartesian: x to the galactic center, y along the "
-                 "Sun's orbit, z to the north galactic pole",
+        "frame": "heliocentric galactic cartesian (Astropy's Galactic frame): x to the "
+                 "galactic center, y along the Sun's orbit, z to the north galactic pole",
         "unit": "pc",
         "epoch": "J2017.5" if dr4 else "J2016.0",
         "distance": distance,

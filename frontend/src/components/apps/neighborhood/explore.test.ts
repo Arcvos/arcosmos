@@ -26,7 +26,7 @@ describe("icrsOf", () => {
   });
 
   it("puts the galactic center at its ICRS place", () => {
-    // l = 0, b = 0 is at RA 266.405, Dec -28.936 (ICRS, as the Hipparcos rotation puts it).
+    // l = 0, b = 0 is at RA 266.405, Dec -28.936 (ICRS, in Astropy's galactic frame).
     const { ra, dec } = icrsOf([8000, 0, 0]);
     expect(ra).toBeCloseTo(266.405, 2);
     expect(dec).toBeCloseTo(-28.936, 2);

@@ -128,7 +128,7 @@ def test_records_hold_the_stars(small_slice, tmp_path):
     d = 1000 / src["parallax"]
     ra, dec = np.radians(src["ra"]), np.radians(src["dec"])
     icrs = np.stack([d * np.cos(dec) * np.cos(ra), d * np.cos(dec) * np.sin(ra), d * np.sin(dec)])
-    x, y, z = go.ICRS_TO_GALACTIC @ icrs
+    x, y, z = go.icrs_to_galactic() @ icrs
     assert np.allclose(rec["x"], x, atol=1e-3) and np.allclose(rec["z"], z, atol=1e-3)
     # Galactic axes: |position| is the distance.
     assert np.allclose(np.sqrt(x**2 + y**2 + z**2), d)
@@ -139,6 +139,22 @@ def test_records_hold_the_stars(small_slice, tmp_path):
     assert ((rec["bp_rp"] == go.NO_COLOR) == np.isnan(color)).all()
     ok = ~np.isnan(color)
     assert np.allclose(rec["bp_rp"][ok] / 1000, color[ok], atol=6e-4)
+
+
+def test_rotation_is_astropys_galactic_frame():
+    """Stars land where Astropy puts them, as the app's stars.ts does with @arcosmos/astronomy."""
+    from astropy.coordinates import SkyCoord
+
+    m = go.icrs_to_galactic()
+    assert np.allclose(m @ m.T, np.eye(3), atol=1e-14)
+    rng = np.random.default_rng(7)
+    ra, dec = rng.uniform(0, 360, 200), np.degrees(np.arcsin(rng.uniform(-1, 1, 200)))
+    r, d = np.radians(ra), np.radians(dec)
+    x, y, z = m @ np.stack([np.cos(d) * np.cos(r), np.cos(d) * np.sin(r), np.sin(d)])
+    want = SkyCoord(ra=ra, dec=dec, unit="deg", frame="icrs").galactic
+    # 1e-9 deg is 4 microarcseconds; the Hipparcos rotation is about 25 mas away.
+    assert np.allclose(np.degrees(np.arctan2(y, x)) % 360, want.l.deg, atol=1e-9)
+    assert np.allclose(np.degrees(np.arcsin(z)), want.b.deg, atol=1e-9)
 
 
 def test_key_of():
@@ -214,8 +230,8 @@ def test_dr4_octree_places_by_the_slices_distance(tmp_path):
 
     d = src_cols["distance"]
     ra, dec = np.radians(src_cols["ra"]), np.radians(src_cols["dec"])
-    x, y, z = go.ICRS_TO_GALACTIC @ np.stack([d * np.cos(dec) * np.cos(ra),
-                                              d * np.cos(dec) * np.sin(ra), d * np.sin(dec)])
+    x, y, z = go.icrs_to_galactic() @ np.stack([d * np.cos(dec) * np.cos(ra),
+                                                d * np.cos(dec) * np.sin(ra), d * np.sin(dec)])
     assert np.allclose(rec["x"], x, rtol=1e-6, atol=1e-2) and np.allclose(rec["z"], z, rtol=1e-6, atol=1e-2)
     want = src_cols["phot_g_mean_mag"] + 5 - 5 * np.log10(d)
     assert np.allclose(rec["abs_g"], want, atol=1e-4)

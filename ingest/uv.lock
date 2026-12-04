@@ -20,6 +20,7 @@ name = "arcosmos-ingest"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "astropy" },
     { name = "boto3" },
     { name = "cdshealpix" },
     { name = "httpx" },
@@ -35,6 +36,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "astropy", specifier = ">=8.0.2" },
     { name = "boto3", specifier = ">=1.44.1" },
     { name = "cdshealpix", specifier = ">=0.9.0" },
     { name = "httpx", specifier = ">=0.28.1" },
