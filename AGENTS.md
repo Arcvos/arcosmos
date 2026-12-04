@@ -253,13 +253,19 @@ Doc [Arcosmos npm packages: the plan](https://claude.ai/artifact/XVypeU5gv14pTGo
 (with the docs tools) before any package or SDK work. Where it and the code disagree, the code and
 this file win.
 
-- **Built so far** (steps 1 to 4 of the plan):
+- **Built so far** (steps 1 to 5 of the plan):
   - `@arcosmos/astronomy` (`packages/astronomy/README.md`): units and quantities, angles as text,
-    directions on the sky in Astropy's frames (ICRS, FK5, Galactic, Supergalactic, the
-    barycentric mean ecliptic), and `Time` in UTC, TAI, TT, TDB, TCG and TCB, held as Astropy
-    holds a time (two numbers) and converted along its paths. The API's `quantities.ts` takes
-    its units and factors from it, keeping its own Zod and OpenAPI parts.
-  - `@arcosmos/erfa` (`packages/erfa/README.md`): the 72 ERFA functions those need, translated
+    positions on the sky in Astropy's frames (ICRS, FK5, Galactic, Supergalactic, the
+    barycentric mean ecliptic) with their distance, proper motion and radial velocity, and
+    `Time` in UTC, TAI, TT, TDB, TCG and TCB, held as Astropy holds a time (two numbers) and
+    converted along its paths.
+    - `applySpaceMotion` moves a star as Astropy's `apply_space_motion` does (ERFA's
+      `pmsafe`), and `moveStar` does the same on plain numbers for many stars.
+    - One deliberate difference: a radial velocity that wasn't given stays unknown after a
+      move, where Astropy reports pmsafe's artifact of up to about 1 km/s.
+    - The API's `quantities.ts` takes its units and factors from it, keeping its own Zod and
+      OpenAPI parts, and the cross-match moves SIMBAD's stars with `moveStar`.
+  - `@arcosmos/erfa` (`packages/erfa/README.md`): the 90 ERFA functions those need, translated
     line for line, one module each, with ERFA's leap-second table replaceable at run time
     (`setLeapSeconds`). More are translated as the library needs them, with ERFA's own tests
     ported from `t_erfa_c.c`.
@@ -273,10 +279,11 @@ this file win.
   type stripper can erase (`erasableSyntaxOnly`), so Node runs it as is.
 - **Checked against Astropy and pyerfa:** `packages/astronomy/oracle/` (a uv project) writes the
   fixtures the tests compare with: units, quantities and propagated errors (`generate.py`),
-  frames, separations and angle text (`generate_coords.py`), times (`generate_time.py`), and
-  pyerfa's outputs for every translated ERFA function (`generate_erfa.py`, into
-  `packages/erfa/test/fixtures/`). Its README gives the commands. Frames agree with Astropy
-  within 0.0004 µas, times within 10 ps (most to the last bit), and text exactly.
+  frames, separations and angle text (`generate_coords.py`), times (`generate_time.py`), space
+  motion and velocities through frames (`generate_motion.py`), and pyerfa's outputs for every
+  translated ERFA function (`generate_erfa.py`, into `packages/erfa/test/fixtures/`). Its
+  README gives the commands. Frames agree with Astropy within 0.0004 µas, times within 10 ps
+  (most to the last bit), moved positions within 0.001 µas, and text exactly.
 - **The rules between them,** checked in CI by `pnpm check:packages` (`scripts/check-packages.mjs`):
   imports point `sdk` → `astronomy` → `erfa`; none reaches into `api/` or `frontend/`; and `erfa`
   and `astronomy` use no network and no Node built-ins.
@@ -638,28 +645,41 @@ limit, 100 positions at one request per 10, and stored objects only for now.
   left out), `radius` (an angle, at most 60 arcsec) and `limit` (per position, default 5, at
   most 50).
 - **What it searches:** what the cone search does, by the same pixels and the same exact test.
-  At J2000 its answers equal the cone's, which `integration/match.test.ts` holds. All the
+  At J2000 its answers equal the cone's, which `integration/match.test.ts` holds, and all the
   positions go in one SQL statement.
 - **Gaia comes later.** Gaia sources aren't searched yet; they join with the Gaia cone search.
   Adding them, or DR4, is an optional request field, so it breaks nothing.
-- **Epochs.** SIMBAD's positions are at J2000. Each SIMBAD candidate is moved by its proper
-  motion to the position's epoch before the exact test: linearly in RA* and Dec, ignoring
-  parallax and radial velocity. The answer gives `position` as published and `moved`, where it
-  was moved to, with an uncertainty from the position's and the proper motion's larger errors.
+- **Epochs.** SIMBAD's positions are at J2000. Each SIMBAD candidate is moved to the
+  position's epoch before the exact test, rigorously: by its proper motion, and its parallax
+  and radial velocity where SIMBAD gives them, with `moveStar` from `@arcosmos/astronomy`
+  (Astropy's `apply_space_motion`, ERFA's `pmsafe`). The answer gives `position` as published
+  and `moved`, where it was moved to, with an uncertainty from the position's and the proper
+  motion's larger errors.
+  - A star coming nearer speeds up on the sky: by 2100 Barnard's star is 6.5" further along
+    than its proper motion alone takes it.
+  - PostgreSQL can't move a star as ERFA does, so at another epoch the search splits in two
+    (`searchMoving`). The database keeps each candidate that could be within the radius once
+    moved: its proper motion times the years, raised by its parallax and radial velocity
+    (`REACH_MARGIN`, and more for a star coming nearer). The Worker streams those rows
+    (postgres.js `forEach`), moves each, keeps each position's count and nearest `limit`, and
+    a second query reads the details of those kept. A crowded batch has hundreds of thousands
+    of candidates, too many to hold in a Worker at once.
   - To find stars that moved into the radius, the pixel search reaches 0.5"/yr further for
-    each year between the epochs (`FAST_MOVER_MAS_YR`).
+    each year between the epochs (`FAST_MOVER_MAS_YR`, times `REACH_MARGIN`).
   - Faster objects are kept in `sky_fast_movers` (5,613 at 500 mas/yr or more, Barnard's star
-    the fastest at 10.4"/yr). Each position at another epoch tests them all, with a reach of
-    their own. Identity sync rebuilds the table (`refresh_sky_fast_movers()`).
+    the fastest at 10.4"/yr). Each position at another epoch finds them by declination, within
+    twice their proper motion times the years, then holds each to its own reach. Identity sync
+    rebuilds the table (`refresh_sky_fast_movers()`).
   - A star's planets share its position and proper motion in SIMBAD, so they match beside it.
 - **Statuses**, per position, in the order sent: `matched` (with `total` and the nearest up to
   `limit`), `unmatched`, or `invalid` (a coordinate or epoch out of range: 1900 to 2100). The
   shape of the body itself is checked as usual, a 400 when wrong.
 - **Cost:** one request per 10 positions, rounded up (`batchCost`), as batch resolve.
-- **Measured locally on 2026-12-02:**
-  - 100 positions across the sky take 60 to 200 ms, at any epoch.
-  - The worst case is 100 positions in the cores of M 13 and the Galactic center at 60" with a
-    limit of 50: 43,901 objects within the radii, 5,000 returned, 1.0 to 1.6 s and 2.7 MB.
+- **Measured locally on 2026-12-04,** with the rigorous motion:
+  - 100 positions across the sky take 70 ms at J2000 and about 100 ms at another epoch.
+  - The worst case is 100 positions on a 4" grid in the cores of M 13 and the Galactic center,
+    at 60" with a limit of 50: 169,562 objects within the radii, 5,000 returned, 2.6 to 2.8
+    MB. That takes 1.5 s at J2000 and 1.2 to 1.3 s at 1900, 2016 or 2100.
 
 **Stars** (`stars.ts`, `stars-schemas.ts`, `stars-all.ts`), on the same `nearby.stars` table
 

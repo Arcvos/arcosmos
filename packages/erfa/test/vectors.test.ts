@@ -1,10 +1,12 @@
-// ERFA's own tests (t_erfa_c.c, ERFA 2.0.1) for angles, spherical coordinates and vectors.
+// ERFA's own tests (t_erfa_c.c, ERFA 2.0.1) for angles, spherical coordinates, vectors and
+// pv-vectors.
 import { describe, it } from 'vitest'
 import {
   anp,
   anpm,
   c2s,
   cp,
+  cpv,
   cr,
   ir,
   pap,
@@ -14,6 +16,14 @@ import {
   pmp,
   pn,
   ppp,
+  ppsp,
+  pv2s,
+  pvdpv,
+  pvm,
+  pvmpv,
+  pvppv,
+  pvu,
+  pvxpv,
   pxp,
   rx,
   rxp,
@@ -21,14 +31,19 @@ import {
   ry,
   rz,
   s2c,
+  s2pv,
+  s2xpv,
   sepp,
   seps,
   sxp,
+  sxpv,
   tr,
   trxp,
   zp,
+  zpv,
   zr,
   type Mat3,
+  type PV,
 } from '../src/index.ts'
 import { vvd } from './helpers.ts'
 
@@ -77,6 +92,29 @@ describe('angles and spherical coordinates', () => {
   it('pas', () => {
     const theta = pas(1.0, 0.1, 0.2, -1.0)
     vvd(theta, -2.724544922932270424, 1e-12, 'eraPas', '')
+  })
+
+  it('s2pv', () => {
+    const pv = s2pv(-3.21, 0.123, 0.456, -7.8e-6, 9.01e-6, -1.23e-5)
+    vvd(pv[0][0], -0.4514964673880165228, 1e-12, 'eraS2pv', 'x')
+    vvd(pv[0][1], 0.0309339427734258688, 1e-12, 'eraS2pv', 'y')
+    vvd(pv[0][2], 0.0559466810510877933, 1e-12, 'eraS2pv', 'z')
+    vvd(pv[1][0], 0.1292270850663260170e-4, 1e-16, 'eraS2pv', 'vx')
+    vvd(pv[1][1], 0.2652814182060691422e-5, 1e-16, 'eraS2pv', 'vy')
+    vvd(pv[1][2], 0.2568431853930292259e-5, 1e-16, 'eraS2pv', 'vz')
+  })
+
+  it('pv2s', () => {
+    const [theta, phi, r, td, pd, rd] = pv2s([
+      [-0.4514964673880165, 0.03093394277342585, 0.05594668105108779],
+      [1.29227085066326e-5, 2.652814182060692e-6, 2.568431853930293e-6],
+    ])
+    vvd(theta, 3.073185307179586515, 1e-12, 'eraPv2s', 'theta')
+    vvd(phi, 0.1229999999999999992, 1e-12, 'eraPv2s', 'phi')
+    vvd(r, 0.4559999999999999757, 1e-12, 'eraPv2s', 'r')
+    vvd(td, -0.7800000000000000364e-5, 1e-16, 'eraPv2s', 'td')
+    vvd(pd, 0.9010000000000001639e-5, 1e-16, 'eraPv2s', 'pd')
+    vvd(rd, -0.1229999999999999832e-4, 1e-16, 'eraPv2s', 'rd')
   })
 })
 
@@ -130,6 +168,13 @@ describe('p-vectors', () => {
 
   it('pm', () => {
     vvd(pm([0.3, 1.2, -2.5]), 2.789265136196270604, 1e-12, 'eraPm', '')
+  })
+
+  it('ppsp', () => {
+    const apsb = ppsp([2.0, 2.0, 3.0], 5.0, [1.0, 3.0, 4.0])
+    vvd(apsb[0], 7.0, 1e-12, 'eraPpsp', '0')
+    vvd(apsb[1], 17.0, 1e-12, 'eraPpsp', '1')
+    vvd(apsb[2], 23.0, 1e-12, 'eraPpsp', '2')
   })
 
   it('pn', () => {
@@ -279,5 +324,149 @@ describe('r-matrices', () => {
     for (let i = 0; i < 3; i++) {
       for (let j = 0; j < 3; j++) vvd(r[i]![j]!, R[i]![j]!, 0.0, 'rx/ry/rz', `r${i}${j}`)
     }
+  })
+})
+
+describe('pv-vectors', () => {
+  /** The pv-vectors of ERFA's pvdpv and pvxpv tests. */
+  const A: PV = [
+    [2.0, 2.0, 3.0],
+    [6.0, 0.0, 4.0],
+  ]
+  const B: PV = [
+    [1.0, 3.0, 4.0],
+    [0.0, 2.0, 8.0],
+  ]
+
+  /** And of its pvmpv and pvppv tests. */
+  const C: PV = [
+    [2.0, 2.0, 3.0],
+    [5.0, 6.0, 3.0],
+  ]
+  const D: PV = [
+    [1.0, 3.0, 4.0],
+    [3.0, 2.0, 1.0],
+  ]
+
+  it('zpv', () => {
+    // ERFA's test zeroes a pv-vector; zpv takes no argument.
+    const pv = zpv()
+    vvd(pv[0][0], 0.0, 0.0, 'eraZpv', 'p1')
+    vvd(pv[0][1], 0.0, 0.0, 'eraZpv', 'p2')
+    vvd(pv[0][2], 0.0, 0.0, 'eraZpv', 'p3')
+    vvd(pv[1][0], 0.0, 0.0, 'eraZpv', 'v1')
+    vvd(pv[1][1], 0.0, 0.0, 'eraZpv', 'v2')
+    vvd(pv[1][2], 0.0, 0.0, 'eraZpv', 'v3')
+  })
+
+  it('cpv', () => {
+    const c = cpv([
+      [0.3, 1.2, -2.5],
+      [-0.5, 3.1, 0.9],
+    ])
+    vvd(c[0][0], 0.3, 0.0, 'eraCpv', 'p1')
+    vvd(c[0][1], 1.2, 0.0, 'eraCpv', 'p2')
+    vvd(c[0][2], -2.5, 0.0, 'eraCpv', 'p3')
+    vvd(c[1][0], -0.5, 0.0, 'eraCpv', 'v1')
+    vvd(c[1][1], 3.1, 0.0, 'eraCpv', 'v2')
+    vvd(c[1][2], 0.9, 0.0, 'eraCpv', 'v3')
+  })
+
+  it('pvu', () => {
+    const upv = pvu(2920.0, [
+      [126668.5912743160734, 2136.792716839935565, -245251.2339876830229],
+      [-0.4051854035740713039e-2, -0.6253919754866175788e-2, 0.1189353719774107615e-1],
+    ])
+    vvd(upv[0][0], 126656.7598605317105, 1e-6, 'eraPvu', 'p1')
+    vvd(upv[0][1], 2118.531271155726332, 1e-8, 'eraPvu', 'p2')
+    vvd(upv[0][2], -245216.5048590656190, 1e-6, 'eraPvu', 'p3')
+    vvd(upv[1][0], -0.4051854035740713039e-2, 1e-12, 'eraPvu', 'v1')
+    vvd(upv[1][1], -0.6253919754866175788e-2, 1e-12, 'eraPvu', 'v2')
+    vvd(upv[1][2], 0.1189353719774107615e-1, 1e-12, 'eraPvu', 'v3')
+  })
+
+  it('s2xpv', () => {
+    const spv = s2xpv(2.0, 3.0, [
+      [0.3, 1.2, -2.5],
+      [0.5, 2.3, -0.4],
+    ])
+    vvd(spv[0][0], 0.6, 1e-12, 'eraS2xpv', 'p1')
+    vvd(spv[0][1], 2.4, 1e-12, 'eraS2xpv', 'p2')
+    vvd(spv[0][2], -5.0, 1e-12, 'eraS2xpv', 'p3')
+    vvd(spv[1][0], 1.5, 1e-12, 'eraS2xpv', 'v1')
+    vvd(spv[1][1], 6.9, 1e-12, 'eraS2xpv', 'v2')
+    vvd(spv[1][2], -1.2, 1e-12, 'eraS2xpv', 'v3')
+  })
+
+  it('sxpv', () => {
+    const spv = sxpv(2.0, [
+      [0.3, 1.2, -2.5],
+      [0.5, 3.2, -0.7],
+    ])
+    vvd(spv[0][0], 0.6, 0.0, 'eraSxpv', 'p1')
+    vvd(spv[0][1], 2.4, 0.0, 'eraSxpv', 'p2')
+    vvd(spv[0][2], -5.0, 0.0, 'eraSxpv', 'p3')
+    vvd(spv[1][0], 1.0, 0.0, 'eraSxpv', 'v1')
+    vvd(spv[1][1], 6.4, 0.0, 'eraSxpv', 'v2')
+    vvd(spv[1][2], -1.4, 0.0, 'eraSxpv', 'v3')
+  })
+
+  it('pvm', () => {
+    const [r, s] = pvm([
+      [0.3, 1.2, -2.5],
+      [0.45, -0.25, 1.1],
+    ])
+    vvd(r, 2.789265136196270604, 1e-12, 'eraPvm', 'r')
+    vvd(s, 1.214495780149111922, 1e-12, 'eraPvm', 's')
+  })
+
+  it('pvdpv', () => {
+    const adb = pvdpv(A, B)
+    vvd(adb[0], 20.0, 1e-12, 'eraPvdpv', '1')
+    vvd(adb[1], 50.0, 1e-12, 'eraPvdpv', '2')
+  })
+
+  it('pvmpv', () => {
+    const amb = pvmpv(C, D)
+    vvd(amb[0][0], 1.0, 1e-12, 'eraPvmpv', '11')
+    vvd(amb[0][1], -1.0, 1e-12, 'eraPvmpv', '21')
+    vvd(amb[0][2], -1.0, 1e-12, 'eraPvmpv', '31')
+    vvd(amb[1][0], 2.0, 1e-12, 'eraPvmpv', '12')
+    vvd(amb[1][1], 4.0, 1e-12, 'eraPvmpv', '22')
+    vvd(amb[1][2], 2.0, 1e-12, 'eraPvmpv', '32')
+  })
+
+  it('pvppv', () => {
+    const apb = pvppv(C, D)
+    vvd(apb[0][0], 3.0, 1e-12, 'eraPvppv', 'p1')
+    vvd(apb[0][1], 5.0, 1e-12, 'eraPvppv', 'p2')
+    vvd(apb[0][2], 7.0, 1e-12, 'eraPvppv', 'p3')
+    vvd(apb[1][0], 8.0, 1e-12, 'eraPvppv', 'v1')
+    vvd(apb[1][1], 8.0, 1e-12, 'eraPvppv', 'v2')
+    vvd(apb[1][2], 4.0, 1e-12, 'eraPvppv', 'v3')
+  })
+
+  it('pvxpv', () => {
+    const axb = pvxpv(A, B)
+    vvd(axb[0][0], -1.0, 1e-12, 'eraPvxpv', 'p1')
+    vvd(axb[0][1], -5.0, 1e-12, 'eraPvxpv', 'p2')
+    vvd(axb[0][2], 4.0, 1e-12, 'eraPvxpv', 'p3')
+    vvd(axb[1][0], -2.0, 1e-12, 'eraPvxpv', 'v1')
+    vvd(axb[1][1], -36.0, 1e-12, 'eraPvxpv', 'v2')
+    vvd(axb[1][2], 22.0, 1e-12, 'eraPvxpv', 'v3')
+  })
+
+  it('pv2s of a null position extrapolates along the velocity, and of nothing gives zeroes', () => {
+    const [theta, phi, r, td, pd, rd] = pv2s([
+      [0.0, 0.0, 0.0],
+      [0.0, 1.0, 1.0],
+    ])
+    vvd(theta, Math.PI / 2, 1e-15, 'pv2s', 'theta')
+    vvd(phi, Math.PI / 4, 1e-15, 'pv2s', 'phi')
+    vvd(r, 0.0, 0.0, 'pv2s', 'r')
+    vvd(td, 0.0, 0.0, 'pv2s', 'td')
+    vvd(pd, 0.0, 0.0, 'pv2s', 'pd')
+    vvd(rd, Math.SQRT2, 1e-15, 'pv2s', 'rd')
+    for (const x of pv2s(zpv())) vvd(x, 0.0, 0.0, 'pv2s', 'null')
   })
 })

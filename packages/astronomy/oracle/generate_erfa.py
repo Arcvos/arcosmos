@@ -115,14 +115,15 @@ def hms_rad(h: float, m: float = 0.0, s: float = 0.0) -> float:
 
 def plain(x):
     """pyerfa's return values as plain JSON: tuples and arrays to lists, numpy scalars to
-    floats or ints, a sign byte to "+" or "-", a structured (h, m, s, f) record to a list."""
+    floats or ints, a sign byte to "+" or "-", and a structured record to a list of its
+    fields: (h, m, s, f) ints, a pv-vector (dt_pv) as [p, v], pvdpv's (pdp, pdv) floats."""
     if isinstance(x, tuple | list):
         return [plain(v) for v in x]
     if isinstance(x, np.void):
-        return [int(x[name]) for name in x.dtype.names]
+        return [plain(x[name]) for name in x.dtype.names]
     if isinstance(x, np.ndarray):
         if x.dtype.names:
-            return [int(x[name]) for name in x.dtype.names]
+            return [plain(x[name]) for name in x.dtype.names]
         if x.ndim == 0:
             return plain(x[()])
         return [plain(v) for v in x]
@@ -138,9 +139,17 @@ def plain(x):
 
 
 def as_numpy(arg):
-    """Lists (vectors, matrices) go to pyerfa as float arrays; the rest as given."""
+    """Lists (vectors, matrices) go to pyerfa as float arrays; the rest as given. A 2x3 list
+    is a pv-vector, which pyerfa takes as its structured dtype dt_pv (no other argument is
+    2x3)."""
     if isinstance(arg, list):
-        return np.array(arg, dtype=float)
+        a = np.array(arg, dtype=float)
+        if a.shape == (2, 3):
+            pv = np.zeros((), dtype=erfa.dt_pv)
+            pv["p"] = a[0]
+            pv["v"] = a[1]
+            return pv
+        return a
     return arg
 
 
@@ -788,6 +797,235 @@ def cases_gmst06() -> list[list]:
     return edges + out
 
 
+# ---------------------------------------------------------------------------------------------
+# pv-vectors and star motion
+
+DAS2R = 4.848136811095359935899141e-6  # arcseconds to radians, ERFA's
+DC = 86400.0 / (149597870.7e3 / 299792458.0)  # the speed of light in au per day, ERFA's
+AU_PER_YEAR_KMS = 149597870.7 / (365.25 * 86400.0)  # 1 au/yr in km/s: 4.74 km/s
+PM_MAX = 10.4  # arcsec per year, Barnard's star's: no star moves faster on the sky
+VT_MAX = 600.0  # km/s: about the fastest stars across the line of sight near the Sun
+
+# ERFA's test star (t_starpv, t_starpm), and Barnard's star about as Gaia DR3 gives it (J2016.0).
+ERFA_STAR = [0.01686756, -1.093989828, -1.78323516e-5, 2.336024047e-6, 0.74723, -21.6]
+BARNARD = [
+    math.radians(269.4485), math.radians(4.73942),
+    -0.801551 * DAS2R / math.cos(math.radians(4.73942)), 10.362394 * DAS2R,
+    0.5469759, -110.47,
+]
+
+# Each status of eraStarpv, and through it eraStarpm, at RA and Dec zero, where every step is
+# exact arithmetic (no sine or cosine to round differently): the space velocity is set to zero
+# over 0.5 c (2), and the relativistic iteration doesn't settle within 100 rounds near 0.4 c
+# across the line of sight (4), or at zero parallax with 1e-8 rad/yr (5).
+STAR_STATUS_EDGES = [
+    [0.0, 0.0, 0.0, 0.0, 1.0, 160000.0],  # 2: receding at 0.53 c
+    [0.0, 0.0, 0.0, 0.12, 1.0, 0.0],  # 4: 0.12 rad/yr at 1 pc
+    [0.0, 0.0, 0.0, 1e-8, 0.0, 15000.0],  # 5
+    [0.0, 0.0, 0.0, 1e-6, 1.0, 0.0],  # 0: 0.2"/yr at 1 pc
+]
+
+
+def pv(rng: random.Random) -> list[list[float]]:
+    return [vec(rng), vec(rng)]
+
+
+def star(rng: random.Random) -> list[float]:
+    """A star in ERFA's units: RA and Dec (radians) uniform on the sphere; a parallax uniform
+    in [0, 0.77] arcsec; a proper motion up to 10.4"/yr, but no faster than 600 km/s across
+    the line of sight, in a random direction (the RA rate as coordinate angle, divided by cos
+    Dec, in radians per year); and a radial velocity uniform in +-500 km/s."""
+    ra, dec = sphere(rng)
+    px = 0.77 * rng.random()
+    mu = min(PM_MAX, VT_MAX * px / AU_PER_YEAR_KMS) * rng.random()
+    pa = 2.0 * PI * rng.random()
+    pmr = mu * math.sin(pa) * DAS2R / math.cos(dec)
+    pmd = mu * math.cos(pa) * DAS2R
+    return [ra, dec, pmr, pmd, px, uniform(rng, -500.0, 500.0)]
+
+
+def star_edges() -> list[list[float]]:
+    """Stars every star-motion function gets: ERFA's test star and Barnard's; zero, negative
+    and tiny parallaxes (eraStarpv's PXMIN is 1e-7 arcsec); no proper motion; at each pole; and
+    the status edges above."""
+    return [
+        ERFA_STAR,
+        BARNARD,
+        [1.0, 0.5, 1e-7, -2e-7, 0.0, 30.0],  # zero parallax, 0.05"/yr
+        [1.0, 0.5, 0.0, 0.0, 0.0, 0.0],  # zero parallax, no motion
+        [4.0, -0.3, 2e-8, 3e-8, -0.002, -12.0],  # negative parallax
+        [2.0, 0.1, 0.0, 0.0, 1e-7, 5.0],  # exactly eraStarpv's PXMIN: not overridden
+        [2.0, 0.1, 0.0, 0.0, math.nextafter(1e-7, 0.0), 5.0],  # just under it
+        [BARNARD[0], BARNARD[1], BARNARD[2], BARNARD[3], 0.001, BARNARD[5]],  # 49,000 km/s
+        [3.0, -0.7, 0.0, 0.0, 0.25, 80.0],  # no proper motion
+        [1.5, PI / 2.0, 1e-6, -1e-6, 0.1, 20.0],  # the north pole
+        [0.0, -PI / 2.0, 0.0, 2e-6, 0.3, -40.0],  # the south pole
+        *STAR_STATUS_EDGES,
+    ]
+
+
+def cases_starpv() -> list[list]:
+    rng = rng_for("starpv")
+    return star_edges() + [star(rng) for _ in range(N)]
+
+
+def epochs(rng: random.Random) -> list[float]:
+    """Two two-part TDB Julian dates, each within 100 years of J2000 (1900 to 2100)."""
+    return [*date(rng), *date(rng)]
+
+
+def cases_star_motion(name: str) -> Callable[[], list[list]]:
+    """eraStarpm and eraPmsafe: ERFA's tests, the star edges from J2016 to J2000, J2100 and
+    1900, and random stars between random epochs."""
+    def make() -> list[list]:
+        rng = rng_for(name)
+        j2016 = [J2000, 5844.0]
+        edges = [
+            [*ERFA_STAR, 2400000.5, 50083.0, 2400000.5, 53736.0],  # ERFA's t_starpm
+            [1.234, 0.789, 1e-5, -2e-5, 1e-2, 10.0,
+             2400000.5, 48348.5625, 2400000.5, 51544.5],  # ERFA's t_pmsafe
+            [*BARNARD, *j2016, J2000, 0.0],
+            [*BARNARD, *j2016, MJD0, 88069.5],  # J2100
+            [*BARNARD, 5844.0, J2000, -36525.0, J2000],  # 1900, parts swapped
+            [*BARNARD, *j2016, *j2016],  # no time
+            [1.0, 0.5, 1e-8, 1e-8, 0.0, 160000.0, J2000, 0.0, J2000, 3652.5],  # 2, and 1
+        ]
+        stars = [[*s, *j2016, MJD0, 51544.5 + 36525.0] for s in star_edges()]
+        return edges + stars + [[*star(rng), *epochs(rng)] for _ in range(N)]
+
+    return make
+
+
+def cases_pvstar() -> list[list]:
+    """Even cases: a random star's pv-vector from eraStarpv. Odd ones: a position 1e3 to 1e8
+    au away in a random direction, and a velocity whose components are uniform in +-0.3
+    au/day (+-520 km/s)."""
+    rng = rng_for("pvstar")
+    edges = [
+        # ERFA's t_pvstar
+        [[126668.5912743160601, 2136.792716839935195, -245251.2339876830091],
+         [-0.4051854035740712739e-2, -0.6253919754866173866e-2, 0.1189353719774107189e-1]],
+        [[1e5, 0.0, 0.0], [0.0, 0.0, 0.0]],  # no motion
+        [[1e5, 0.0, 0.0], [0.01, 0.0, 0.0]],  # radial only
+        [[0.0, 0.0, 2e5], [0.01, -0.02, 0.0]],  # at the pole
+        [[1e5, 0.0, 0.0], [0.0, 1.01 * DC, 0.0]],  # superluminal: -1
+        [[1e5, 0.0, 0.0], [-DC, 0.0, 0.0]],  # approaching at c, d = 0: -1
+        [[0.0, 0.0, 0.0], [0.01, 0.0, 0.01]],  # null position: -2
+        [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]],  # null: -2
+    ]
+    out = []
+    for i in range(N):
+        if i % 2 == 0:
+            p, _ = erfa.ufunc.starpv(*star(rng))
+            out.append(plain(p))
+        else:
+            ra, dec = sphere(rng)
+            r = 10.0 ** uniform(rng, 3.0, 8.0)
+            out.append([
+                [r * math.cos(dec) * math.cos(ra), r * math.cos(dec) * math.sin(ra),
+                 r * math.sin(dec)],
+                [uniform(rng, -0.3, 0.3) for _ in range(3)],
+            ])
+    return [[p] for p in edges + out]
+
+
+def cases_pvu() -> list[list]:
+    rng = rng_for("pvu")
+    edges = [
+        [2920.0, [[126668.5912743160734, 2136.792716839935565, -245251.2339876830229],
+                  [-0.4051854035740713039e-2, -0.6253919754866175788e-2,
+                   0.1189353719774107615e-1]]],  # ERFA's test
+        [0.0, [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]],
+    ]
+    return edges + [[uniform(rng, -1e5, 1e5), pv(rng)] for _ in range(N)]
+
+
+def observer(rng: random.Random) -> list[float]:
+    """An SSB-to-observer vector about the Earth's: 0.98 to 1.02 au in a random direction."""
+    lon, lat = sphere(rng)
+    r = uniform(rng, 0.98, 1.02)
+    return [r * math.cos(lat) * math.cos(lon), r * math.cos(lat) * math.sin(lon),
+            r * math.sin(lat)]
+
+
+def cases_pmpx() -> list[list]:
+    """Random stars as above, an interval in +-100 Julian years, and an observer near 1 au."""
+    rng = rng_for("pmpx")
+    edges = [
+        [1.234, 0.789, 1e-5, -2e-5, 1e-2, 10.0, 8.75, [0.9, 0.4, 0.1]],  # ERFA's test
+        [*BARNARD, 10.0, [0.0, 0.0, 0.0]],  # at the SSB
+        [*BARNARD, -16.0, [-0.17, 0.89, 0.39]],
+        [1.0, 0.5, 0.0, 0.0, 0.0, 0.0, 50.0, [1.0, 0.0, 0.0]],  # zero parallax, no motion
+        [1.5, PI / 2.0, 1e-6, -1e-6, 0.1, 20.0, 25.0, [0.3, -0.9, 0.2]],  # the pole
+    ]
+    return edges + [
+        [*star(rng), uniform(rng, -100.0, 100.0), observer(rng)] for _ in range(N)
+    ]
+
+
+def cases_s2pv() -> list[list]:
+    rng = rng_for("s2pv")
+    edges = [
+        [-3.21, 0.123, 0.456, -7.8e-6, 9.01e-6, -1.23e-5],  # ERFA's test
+        [1.0, PI / 2.0, 2.0, 0.1, 0.2, 0.3],  # the pole
+        [1.0, 0.5, 0.0, 0.1, 0.2, 0.3],  # r = 0
+    ]
+    return edges + [
+        [angle(rng), uniform(rng, -PI / 2.0, PI / 2.0), uniform(rng, 0.0, 10.0),
+         *(uniform(rng, -1.0, 1.0) for _ in range(3))]
+        for _ in range(N)
+    ]
+
+
+def cases_pv2s() -> list[list]:
+    rng = rng_for("pv2s")
+    edges = [
+        [[[-0.4514964673880165, 0.03093394277342585, 0.05594668105108779],
+          [1.292270850663260e-5, 2.652814182060692e-6, 2.568431853930293e-6]]],  # ERFA's
+        [[[0.0, 0.0, 0.0], [0.0, 1.0, 1.0]]],  # null position: along the velocity
+        [[[0.0, 0.0, 0.0], [0.0, 0.0, -2.0]]],  # null position, velocity at a pole
+        [[[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]],  # null: zeroes
+        [[[0.0, 0.0, 3.0], [0.1, 0.2, 0.3]]],  # at a pole
+        [[[0.0, 0.0, -3.0], [0.0, 0.0, 0.0]]],
+    ]
+    return edges + [[pv(rng)] for _ in range(N)]
+
+
+def cases_ppsp() -> list[list]:
+    rng = rng_for("ppsp")
+    return [[vec(rng), uniform(rng, -10.0, 10.0), vec(rng)] for _ in range(N)]
+
+
+def cases_s2xpv() -> list[list]:
+    rng = rng_for("s2xpv")
+    return [[uniform(rng, -10.0, 10.0), uniform(rng, -10.0, 10.0), pv(rng)] for _ in range(N)]
+
+
+def cases_sxpv() -> list[list]:
+    rng = rng_for("sxpv")
+    return [[uniform(rng, -10.0, 10.0), pv(rng)] for _ in range(N)]
+
+
+def cases_one_pv(name: str) -> Callable[[], list[list]]:
+    def make() -> list[list]:
+        rng = rng_for(name)
+        return [[[[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]]] + [[pv(rng)] for _ in range(N)]
+
+    return make
+
+
+def cases_pair_of_pvs(name: str) -> Callable[[], list[list]]:
+    def make() -> list[list]:
+        rng = rng_for(name)
+        return [[pv(rng), pv(rng)] for _ in range(N)]
+
+    return make
+
+
+def cases_zpv() -> list[list]:
+    return [[]]
+
+
 FUNCTIONS: list[Spec] = [
     ("anp", cases_anp),
     ("anpm", cases_anpm),
@@ -856,6 +1094,24 @@ FUNCTIONS: list[Spec] = [
     ("dtdb", cases_dtdb),
     ("era00", cases_era00),
     ("gmst06", cases_gmst06),
+    ("zpv", cases_zpv),
+    ("cpv", cases_one_pv("cpv")),
+    ("s2pv", cases_s2pv),
+    ("pv2s", cases_pv2s),
+    ("ppsp", cases_ppsp),
+    ("pvu", cases_pvu),
+    ("s2xpv", cases_s2xpv),
+    ("sxpv", cases_sxpv),
+    ("pvm", cases_one_pv("pvm")),
+    ("pvdpv", cases_pair_of_pvs("pvdpv")),
+    ("pvmpv", cases_pair_of_pvs("pvmpv")),
+    ("pvppv", cases_pair_of_pvs("pvppv")),
+    ("pvxpv", cases_pair_of_pvs("pvxpv")),
+    ("starpv", cases_starpv),
+    ("pvstar", cases_pvstar),
+    ("starpm", cases_star_motion("starpm")),
+    ("pmsafe", cases_star_motion("pmsafe")),
+    ("pmpx", cases_pmpx),
 ]
 
 # Functions whose cases record ERFA's int status. They are called through pyerfa's ufunc layer
@@ -865,6 +1121,7 @@ WITH_STATUS = {
     "dat", "cal2jd", "jd2cal", "jdcalf", "dtf2d", "d2dtf", "utctai", "taiutc", "utcut1",
     "ut1utc", "taitt", "tttai", "tttcg", "tcgtt", "tdbtcb", "tcbtdb", "tttdb", "tdbtt",
     "taiut1", "ut1tai", "ut1tt", "ttut1",
+    "starpv", "pvstar", "starpm", "pmsafe",
 }
 
 
@@ -986,7 +1243,8 @@ def main() -> None:
                 "and their four fields as a list of ints. A -0.0 is written as -0.0. "
                 "dtf2d and d2dtf take the time scale as a string (\"UTC\", \"TT\"); d2dtf "
                 "gives its four fields (h, m, s, f) and jdcalf its (y, m, d, f) as a list of "
-                "ints."
+                "ints. A pv-vector, in or out, is a list of two vectors [p, v] (pyerfa's "
+                "structured dtype dt_pv); pvdpv gives its two numbers as a list."
             ),
             "status": (
                 "pyerfa's functions never return ERFA's status: a negative status raises "
@@ -1001,7 +1259,10 @@ def main() -> None:
                 "ERFA's status after the outputs: each case has status, ERFA's own (cal2jd's "
                 "bad day is -3), and outputs without it. Where C leaves the outputs unset (a "
                 "negative status) outputs is null, except dat (zero, its Note 6) and cal2jd's "
-                "-3 (the JD is computed)."
+                "-3 (the JD is computed). The star-motion functions with a status (starpv, "
+                "pvstar, starpm, pmsafe) were called the same way: their warnings (1, 2, 4 and "
+                "their sums) come with outputs, and their errors (pvstar's -1 and -2) with "
+                "outputs null, though eraPvstar has set dec by -2."
             ),
             "inputs": {
                 "angles": "uniform in [-4 pi, 4 pi]",
@@ -1034,6 +1295,23 @@ def main() -> None:
                     "in +-0.9; dtdb's site ut in [0, 1), elong in +-pi, u in [0, 6400] km and v "
                     "in +-6000 km. ndp: jdcalf and d2dtf cycle 0 to 9, d2dtf's scale UTC or TT."
                 ),
+                "pv-vectors": (
+                    "two vectors as above; scalars (ppsp, s2xpv, sxpv) uniform in +-10; pvu's "
+                    "dt in +-1e5; s2pv's theta an angle as above, phi in +-pi/2, r in [0, 10] "
+                    "and its rates in +-1"
+                ),
+                "stars": (
+                    "starpv, starpm, pmsafe, pmpx: RA and Dec uniform on the sphere; parallax "
+                    "uniform in [0, 0.77] arcsec; a proper motion uniform up to 10.4\"/yr "
+                    "(Barnard's star) or 600 km/s across the line of sight, whichever is less, "
+                    "in a random direction, the RA rate divided by cos Dec, in radians per "
+                    "year; radial velocity uniform in +-500 km/s. starpm and pmsafe: each epoch "
+                    "a date as above (1900 to 2100). pvstar: even cases starpv's pv-vector of "
+                    "such a star, odd ones a position 1e3 to 1e8 au away (log-uniform) in a "
+                    "random direction with velocity components in +-0.3 au/day. pmpx: an "
+                    "interval in +-100 Julian years and an observer 0.98 to 1.02 au from the "
+                    "SSB in a random direction."
+                ),
             },
             "edges": (
                 "Besides the random cases: anp/anpm at 0, -0, +-pi, +-2 pi and beyond "
@@ -1051,12 +1329,27 @@ def main() -> None:
                 "and each bad field; cal2jd's leap years and negative years (C's integer "
                 "division truncates toward zero); jd2cal's extremes (-68569.5 and 5e8: past "
                 "about 5.4e8 eraJd2cal overflows a 32-bit long, as on Windows) and fractions "
-                "next to 0.5 and 1; ut1utc with UT1-UTC from either side of a leap second."
+                "next to 0.5 and 1; ut1utc with UT1-UTC from either side of a leap second. "
+                "Star motion: ERFA's own test inputs; Barnard's star (about as Gaia DR3 gives "
+                "it) from J2016 to J2000, J2100 and 1900 and with no time between; zero, "
+                "negative and tiny parallaxes (starpv's PXMIN, 1e-7 arcsec, and the double "
+                "below it); no proper motion; each pole; at RA and Dec zero, where every step "
+                "is exact arithmetic, the space velocity over 0.5 c (status 2) and the "
+                "relativistic iteration that doesn't settle within 100 rounds (4, and 5 at "
+                "zero parallax); Barnard's star at 1 mas (pmsafe raises the parallax: 1); a "
+                "radial velocity of 0.53 c at zero parallax (3). pvstar of no motion, radial "
+                "motion, a position at a pole, a speed over c (-1), approaching at c (-1), and "
+                "a null position (-2); pv2s of a null position (extrapolated along the "
+                "velocity), a null pv-vector and a position at a pole; pvm and cpv of zero."
             ),
             "precision": (
                 "pyerfa runs the C library ERFA, built here with MSVC's math library. A "
                 "line-for-line port matches to within a few ulp; compare with ERFA's own "
-                "test tolerances, and integer fields exactly."
+                "test tolerances, and integer fields exactly. Except where a step is "
+                "ill-conditioned: pmsafe finds a small proper motion by eraSeps between two "
+                "nearly equal unit vectors, so an ulp of sin or cos in them is a relative "
+                "error of 1e-16 over the proper motion (radians) in the parallax it raises "
+                "(status 1)."
             ),
         },
         "cases": cases,

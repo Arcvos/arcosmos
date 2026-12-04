@@ -4,9 +4,9 @@ Units and quantities with uncertainties for astronomy, in TypeScript. It needs n
 network, and runs the same in a browser, Node, Deno, Bun or a Worker. Not published yet: the
 plan for the `@arcosmos` packages is linked from the repo's AGENTS.md (Repo layout).
 
-So far it has units and quantities, angles as text, directions on the sky in Astropy's
-frames, and times in Astropy's time scales, built on `@arcosmos/erfa`, a TypeScript
-translation of ERFA. Star motion comes next.
+So far it has units and quantities, angles as text, positions on the sky in Astropy's frames
+with their distance and space motion, and times in Astropy's time scales, built on
+`@arcosmos/erfa`, a TypeScript translation of ERFA.
 
 ```ts
 import { q, unit, fromMeasurement } from '@arcosmos/astronomy'
@@ -42,10 +42,54 @@ formatAngle(q(187.69, 'deg'), { unit: 'hourangle', precision: 1 }) // "12h30m45.
   through FK5 J2000; ERFA's own `icrs2g` uses the Hipparcos definition, up to about 25 mas away.
 - **Agreement with Astropy:** within 0.0004 microarcseconds for every frame, which is
   floating-point rounding.
-- **A coordinate is a direction** so far: no distance, proper motion, epoch or uncertainty.
+- **A coordinate may carry** a distance (or a parallax), proper motions, a radial velocity and
+  an `obstime`, as below. Not yet an uncertainty: a quantity with one is refused.
 - **Angle text** follows Astropy's `Angle`: the same grammar, refusals and range checks when
   reading, and `to_string`'s rounding, carrying and padding when writing, so a string
   written here is the one Astropy writes.
+
+## Space motion
+
+```ts
+import { moveStar, q, skyCoord, time } from '@arcosmos/astronomy'
+
+const barnard = skyCoord({
+  ra: q(269.452077, 'deg'), dec: q(4.693365, 'deg'),
+  pmRaCosdec: q(-801.551, 'mas/yr'), pmDec: q(10362.394, 'mas/yr'),
+  parallax: q(546.9759, 'mas'), radialVelocity: q(-110.11, 'km/s'),
+  obstime: time('J2000'),
+})
+barnard.applySpaceMotion({ newObstime: time('J2016') }) // at Gaia DR3's epoch
+barnard.applySpaceMotion({ dt: q(100, 'yr') }).pmDec // 10,491 mas/yr: it grows as the star nears
+barnard.galactic.pmB // proper motions turn with the frame
+
+// Many stars between the same two times, on plain numbers.
+moveStar({ raDeg: 269.452077, decDeg: 4.693365, pmRaCosdecMasYr: -801.551, pmDecMasYr: 10362.394,
+  parallaxMas: 546.9759, radialVelocityKmS: -110.11 }, time('J2000'), time('J2016'))
+```
+
+- **As Astropy's `apply_space_motion`:** to ICRS, through ERFA's `pmsafe` with both times in
+  TDB, and back to the coordinate's frame. The star moves in a straight line in space, with the
+  light-time and perspective effects ERFA includes, so a star coming nearer speeds up on the sky.
+- **Give the new time or the interval.** `newObstime` needs the coordinate's `obstime`. With
+  `dt` and no `obstime`, the interval is counted from J2000 (TT) and the result has no `obstime`,
+  as in Astropy.
+- **What's missing is assumed as Astropy assumes it:** no parallax puts the star far away, no
+  radial velocity is zero. A coordinate with a distance and a radial velocity but no proper
+  motion moves along the line of sight.
+- **pmsafe's safeguards apply.** A parallax too small for the proper motion is raised until the
+  speed across the sky is about 1% of light's (the result's distance is the raised one), and a
+  star faster than half the speed of light doesn't move.
+- **One deliberate difference:** a radial velocity that wasn't given stays unknown. Astropy
+  reports pmsafe's, which comes from the distance pmsafe assumed (up to 1.3 km/s in the tests).
+- **`moveStar`** does the same on plain numbers (degrees, mas/yr, mas, km/s), for moving many
+  stars without making a coordinate for each. A parallax of zero or less counts as unknown. The
+  Arcosmos API's cross-match moves SIMBAD's stars with it.
+- **Agreement with Astropy:** positions within 1e-6 mas and proper motions within 1e-11 mas/yr
+  over 87 motions, frames and epochs from 1900 to 2100, and the same refusals. Where pmsafe
+  raises a parallax, distance and radial velocity agree within 1e-10 of themselves: the raised
+  value comes from the separation of two nearly equal directions, where V8's and MSVC's sine
+  and cosine differ in the last bit.
 
 ## Time
 
@@ -123,3 +167,8 @@ A quantity is typed by its kind where the type system knows its unit: `q(10, 'ly
 - `test/fixtures/astropy-coords.json`: every frame for 213 directions and back, 100
   separations and position angles, 102 angle strings (21 of them refused) and 92 formatted
   angles.
+- `test/fixtures/astropy-time.json`: conversions between every scale and format, text read and
+  refused, and arithmetic across leap seconds.
+- `test/fixtures/astropy-motion.json`: 93 calls to `apply_space_motion` (6 refused), on real
+  stars from SIMBAD and random ones, in every frame, with the inputs Astropy passed to `pmsafe`;
+  and proper motions, distances and radial velocities through every frame for 56 stars.
