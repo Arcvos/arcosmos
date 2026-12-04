@@ -96,7 +96,10 @@ describe('conversion factors', () => {
     expect(unit('km/s').equals(unit('m/s'))).toBe(false)
     expect(unit('km/s').isEquivalent(unit('au/d'))).toBe(true)
     expect(unit('log10(L_sun)').isEquivalent(unit('log10(W)'))).toBe(true)
-    expect(unit('log10(L_sun)').isEquivalent(unit('W'))).toBe(false)
+    expect(unit('log10(L_sun)').isEquivalent(unit('W'))).toBe(true)
+    expect(unit('mag').isEquivalent(unit(''))).toBe(true)
+    expect(unit('log10(L_sun)').isEquivalent(unit('m'))).toBe(false)
+    expect(unit('mag').isEquivalent(unit('log10(L_sun)'))).toBe(false)
   })
 
   it('snaps fractional powers to small fractions, so float error doesn\'t build up', () => {

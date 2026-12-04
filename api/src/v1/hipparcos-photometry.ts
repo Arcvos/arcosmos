@@ -3,6 +3,7 @@
 // al. 2021, A&A 649, A3, Table C.2 (coefficients and scatter) and Table C.1 (the color
 // range each holds in). Past B-V = 1.4 the B-V relation holds for M giants only, not M
 // dwarfs, which no star this bright is.
+import { distanceFromParallax, distanceModulus, q } from '@arcosmos/astronomy'
 
 export const GAIA_RELATIONS_BIBCODE = '2021A&A...649A...3R'
 
@@ -29,9 +30,6 @@ const inRange = (r: Relation, x: number) => x > r.range[0] && x < r.range[1]
 const value = (r: Relation, x: number) => r.coefficients.reduceRight((sum, c) => sum * x + c, 0)
 const slope = (r: Relation, x: number) =>
   r.coefficients.slice(1).reduceRight((sum, c, i) => sum * x + c * (i + 1), 0)
-
-/** 5 / ln 10: d(5 log10 p) / dp = 5 / (p ln 10). */
-const FIVE_OVER_LN10 = 5 / Math.LN10
 
 export interface HipparcosPhotometry {
   hp: number
@@ -82,12 +80,12 @@ export function gaiaEstimate(p: HipparcosPhotometry): GaiaEstimate | null {
 
   let absoluteG: GaiaEstimate['absoluteG'] = null
   if (p.parallax > 0) {
-    const parallaxSigma = p.parallaxError === null ? null : FIVE_OVER_LN10 * p.parallaxError / p.parallax
-    absoluteG = {
-      value: g.value + 5 * Math.log10(p.parallax) - 10,
-      sigma: parallaxSigma === null ? null : Math.hypot(g.sigma, parallaxSigma),
-      parallaxSigma,
-    }
+    // G less the distance modulus at 1 / parallax, as @arcosmos/astronomy computes both: the
+    // parallax's share of the error is 5 / ln 10 × sigma / parallax, to first order.
+    const parallax = q(p.parallax, 'mas', p.parallaxError === null ? {} : { sigma: p.parallaxError })
+    const modulus = distanceModulus(distanceFromParallax(parallax))
+    const absolute = q(g.value, 'mag', { sigma: g.sigma }).minus(modulus)
+    absoluteG = { value: absolute.value, sigma: absolute.sigma, parallaxSigma: modulus.sigma }
   }
   return { g, bpRp, absoluteG }
 }

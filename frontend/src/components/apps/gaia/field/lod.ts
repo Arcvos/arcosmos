@@ -8,6 +8,7 @@
 // the cutoff: every star fainter than the first node left out fades out, so what's left out
 // is never missed. The next nodes past the cutoff are prefetched, so that when the camera
 // nears them their stars are already loaded and fade in from nothing.
+import { distanceModulusPc } from "@arcosmos/astronomy";
 import type { Vec3 } from "../stars";
 import type { FieldIndex, FieldNode } from "./octree";
 
@@ -60,7 +61,7 @@ export function distanceTo(node: FieldNode, eye: Vec3) {
 
 /** The apparent magnitude of a node's brightest star, were it at the nearest point of the node. */
 export function magnitudeOf(node: FieldNode, eye: Vec3) {
-  return node.brightest + 5 * Math.log10(Math.max(distanceTo(node, eye), NEAREST) / 10);
+  return node.brightest + distanceModulusPc(Math.max(distanceTo(node, eye), NEAREST));
 }
 
 /** Whether a node's cube can be in view: its bounding sphere against the view's sides. */

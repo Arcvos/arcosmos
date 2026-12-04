@@ -1,6 +1,7 @@
 // The H-R diagram's stars and its view: where each row of GET /stars/all goes on the
 // diagram, which rows the filters show, what a selection holds, and how the view pans and
 // zooms. Kept as typed arrays, one value per plotted star, with no object per star.
+import { distanceModulusPc } from "@arcosmos/astronomy";
 import type { AllStars } from "#/components/apps/neighborhood/allStars";
 import { colorTemperatureFromGRp, starColor } from "#/components/apps/neighborhood/stars";
 import { bpRpForTemperature, isGiant, isWhiteDwarf, SUN } from "./scales";
@@ -86,7 +87,7 @@ export function placeStars(all: AllStars): Plotted {
     bpRp[count] = color;
     absoluteG[count] = magnitude;
     distance[count] = d;
-    apparentG[count] = magnitude + 5 * Math.log10(d) - 5;
+    apparentG[count] = magnitude + distanceModulusPc(d);
     parallaxOverError[count] = all.parallaxOverError[row];
     rgb.set(fromHip ? starColor(null, all.gRpFromHip[row]) : colorOf(color), count * 3);
     if (fromHip) {

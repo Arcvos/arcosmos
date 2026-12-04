@@ -245,7 +245,9 @@ describe('radius from luminosity and temperature', () => {
     const L = 10 ** 5.51
     const value = Math.sqrt(L) * (NOMINAL_SOLAR_TEMPERATURE / 3200) ** 2
     expect(r.value).toBeCloseTo(value, 6)
-    expect(r.uncertainty!.value).toBeCloseTo(value * Math.hypot(Math.LN10 * 0.05 / 2, 2 * 100 / 3200), 6)
+    // The log luminosity's error converts end by end, and the larger side counts: 10^0.05 - 1
+    // of L (12.2%), wider than first order's ln 10 × 0.05 (11.5%).
+    expect(r.uncertainty!.value).toBeCloseTo(value * Math.hypot((10 ** 0.05 - 1) / 2, 2 * 100 / 3200), 6)
   })
 
   it('pairs only values from one paper in the compilation', () => {

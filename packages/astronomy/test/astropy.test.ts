@@ -53,6 +53,25 @@ describe('units against Astropy', () => {
       expectClose(q(value, from).to(to).value, expected, `${value} ${from} to ${to}`, { absolute: 1e-13 })
     }
   })
+
+  it(`converts between log10 of a unit and the unit as Astropy does, each end of an error too (${fixture.log_linear.length} cases)`, () => {
+    for (const c of fixture.log_linear) {
+      const label = `${c.value} ± ${c.sigma} ${c.from} to ${c.to}`
+      const converted = q(c.value, c.from, { sigma: c.sigma }).to(c.to)
+      expectClose(converted.value, c.expected, label, { relative: 1e-14, absolute: 1e-13 })
+      const u = converted.uncertainty
+      expect(u?.kind, label).toBe('asymmetric')
+      if (u?.kind !== 'asymmetric' || u.plus === null || u.minus === null) throw new Error(label)
+      expectClose(u.plus, c.plus, `${label}, plus`, { relative: 1e-13, absolute: 1e-13 })
+      expectClose(u.minus, c.minus, `${label}, minus`, { relative: 1e-13, absolute: 1e-13 })
+    }
+  })
+
+  it('refuses log10 of one kind to a unit of another, as Astropy does', () => {
+    for (const { from, to } of fixture.log_linear_incompatible) {
+      expect(() => q(1, from).to(to), `${from} to ${to}`).toThrow(UnitConversionError)
+    }
+  })
 })
 
 describe('uncertainties against the uncertainties package', () => {

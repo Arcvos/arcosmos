@@ -1,5 +1,6 @@
 // Stars for the diagram's lab and export tests: a small Plotted made by hand, and the
 // situation it gives. Only tests import this.
+import { distanceModulusPc } from "@arcosmos/astronomy";
 import type { AllStars } from "#/components/apps/neighborhood/allStars";
 import { countWithin, type Situation } from "./lab";
 import { census, type Plotted } from "./plot";
@@ -42,7 +43,7 @@ export function stars(): Plotted {
     bpRp: Float32Array.from(places.map((p) => p[0])),
     absoluteG: Float32Array.from(places.map((p) => p[1])),
     distance: Float32Array.from(places.map((p) => p[2])),
-    apparentG: Float32Array.from(places.map((p) => p[1] + 5 * Math.log10(p[2]) - 5)),
+    apparentG: Float32Array.from(places.map((p) => p[1] + distanceModulusPc(p[2]))),
     parallaxOverError: Float32Array.from(places.map((_, i) => (i === 9 ? NaN : 100))),
     rgb: new Uint8Array(n * 3),
     converted: Uint8Array.from(places.map((_, i) => (i === 0 ? 1 : 0))),

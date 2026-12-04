@@ -3,10 +3,11 @@
 // object's `measurements` list them, so a reader can check it and recompute it. The
 // methods are described on the Object schema's `derived` field.
 //
-// The arithmetic is @arcosmos/astronomy's: its units (the IAU's au, nominal solar radius and
-// temperature) and its first-order propagation of errors, so a client recomputing a value
-// with the package gets the same answer.
-import { NOMINAL_SOLAR_TEMPERATURE, type Quantity, q } from '@arcosmos/astronomy'
+// The arithmetic is @arcosmos/astronomy's: how a measurement's error is read (fromMeasurement,
+// symmetrized), its units (the IAU's au, nominal solar radius and temperature), its conversion
+// of a log luminosity and its first-order propagation of errors, so a client recomputing a
+// value with the package gets the same answer.
+import { NOMINAL_SOLAR_TEMPERATURE, type Quantity, fromMeasurement, q } from '@arcosmos/astronomy'
 import type { DerivedValue, Measurement } from './schemas.ts'
 
 /** A parallax must be at least this many times its error to give a distance. */
@@ -47,27 +48,29 @@ const ESTIMATE_CHI2 = 'angular_diameter_estimate_chi2'
 
 const fromLiterature = (m: Measurement) => m.source.catalog === LITERATURE
 
-/** A positive value in `unit` with a positive one-sigma error, not a limit. */
-function measured(m: Measurement, unit: string): { value: number; error: number } | null {
-  if (m.unit !== unit || m.limit || typeof m.value !== 'number' || !(m.value > 0)) return null
-  const u = m.uncertainty
-  if (u?.kind !== 'symmetric' || !(u.value > 0)) return null
-  return { value: m.value, error: u.value }
+/**
+ * A quantity's one-sigma error as these rules read it: a symmetric error, or the larger side of
+ * an asymmetric one or of percentiles (@arcosmos/astronomy's symmetrized("larger")). Null when
+ * unknown, when a side is missing, or when zero, which a catalog writes for none. An error
+ * ellipse (only proper motions carry one) gives none.
+ */
+function sigmaOf(x: Quantity): number | null {
+  if (x.uncertainty?.kind === 'error_ellipse') return null
+  const sigma = x.symmetrized('larger').sigma
+  return sigma !== null && sigma > 0 ? sigma : null
 }
 
-/**
- * A positive value, not a limit, with its one-sigma error: a symmetric error, or the larger
- * side of an asymmetric one, or null when none is published.
- */
+/** A positive value in `unit` with a one-sigma error (sigmaOf), not a limit. */
+function measured(m: Measurement, unit: string): { value: number; error: number } | null {
+  if (m.unit !== unit) return null
+  const v = withError(m)
+  return v?.error ? { value: v.value, error: v.error } : null
+}
+
+/** A positive value, not a limit, with its one-sigma error (sigmaOf), null when none is published. */
 function withError(m: Measurement): { value: number; error: number | null } | null {
   if (m.limit || typeof m.value !== 'number' || !(m.value > 0)) return null
-  const u = m.uncertainty
-  if (u?.kind === 'symmetric') return { value: m.value, error: u.value > 0 ? u.value : null }
-  if (u?.kind === 'asymmetric') {
-    const sides = [u.plus, u.minus].filter((s): s is number => s !== null).map(Math.abs)
-    return { value: m.value, error: sides.length === 2 && sides.every((s) => s > 0) ? Math.max(...sides) : null }
-  }
-  return { value: m.value, error: null }
+  return { value: m.value, error: sigmaOf(fromMeasurement(m)) }
 }
 
 /** The input with the smallest relative error; the first of equals, so the catalog's order decides. */
@@ -224,21 +227,17 @@ export function radiusFromAngularDiameter(rows: Measurement[][]): DerivedValue |
 }
 
 /**
- * A luminosity in solar luminosities, from `luminosity` or `log_luminosity`, with its error.
- * A log luminosity is turned linear here, to first order: @arcosmos/astronomy doesn't convert
- * between a logarithmic and a linear unit yet.
+ * A luminosity in solar luminosities, from `luminosity` or `log_luminosity`, with its error. A
+ * log luminosity is converted by @arcosmos/astronomy, which converts each end of its error:
+ * 5.25 ± 0.1 is 177,828 +46,044 / -36,574 L_sun. The larger side then counts, as for any
+ * asymmetric error.
  */
 function luminosityOf(m: Measurement): { value: number; error: number | null } | null {
-  if (m.quantity === 'luminosity' && m.unit === 'L_sun') return withError(m)
-  if (m.quantity === 'log_luminosity' && m.unit === 'log10(L_sun)' && typeof m.value === 'number' && !m.limit) {
-    const value = 10 ** m.value
-    const u = m.uncertainty
-    const sides = u?.kind === 'symmetric' ? [u.value]
-      : u?.kind === 'asymmetric' ? [u.plus, u.minus].filter((s): s is number => s !== null).map(Math.abs) : []
-    const sigma = sides.length > 0 && sides.every((s) => s > 0) ? Math.max(...sides) : null
-    return { value, error: sigma === null ? null : value * Math.LN10 * sigma }
-  }
-  return null
+  const linear = m.quantity === 'luminosity' && m.unit === 'L_sun'
+  const log = m.quantity === 'log_luminosity' && m.unit === 'log10(L_sun)'
+  if (!(linear || log) || m.limit || typeof m.value !== 'number') return null
+  const lum = fromMeasurement(m).to('L_sun')
+  return lum.value > 0 ? { value: lum.value, error: sigmaOf(lum) } : null
 }
 
 /**

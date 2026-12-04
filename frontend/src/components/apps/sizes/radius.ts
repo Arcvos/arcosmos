@@ -11,6 +11,7 @@ import {
   formatMeasurement,
   formatUncertainty,
   isCalculated,
+  oneSigma,
   roundToSignificant,
   roundToUncertainty,
 } from "#/components/apps/format";
@@ -38,22 +39,13 @@ export type Radius =
   | { kind: "model"; value: number; relativeError: number | null; measurement: Measurement };
 
 /**
- * A published value's one-sigma error over the value; the larger side of an asymmetric one.
- * For percentiles, the larger distance from the median to its 16th or 84th, which is one
- * sigma for a normal distribution.
+ * A published value's one-sigma error over the value, `value` in its own unit: oneSigma, the
+ * larger side of an asymmetric error, or for percentiles the larger distance from the median
+ * to its 16th or 84th, which is one sigma for a normal distribution. Null when it has none.
  */
 function relativeError(m: Measurement, value: number): number | null {
-  const u = m.uncertainty;
-  if (u?.kind === "symmetric") return u.value / value;
-  if (u?.kind === "asymmetric") {
-    const sides = [u.plus, u.minus].filter((s): s is number => s !== null).map(Math.abs);
-    return sides.length > 0 ? Math.max(...sides) / value : null;
-  }
-  if (u?.kind === "percentiles") {
-    const sides = [u.p16, u.p84].filter((p): p is number => p !== null).map((p) => p - value);
-    return sides.length > 0 ? Math.max(...sides.map(Math.abs)) / value : null;
-  }
-  return null;
+  const sigma = oneSigma(m);
+  return sigma === null ? null : sigma / value;
 }
 
 /**
@@ -233,9 +225,9 @@ export function missingRadiusReason(object: Pick<ObjectData, "measurements">): s
     return "No catalog Arcosmos hosts has measured or estimated its angular diameter, none publishes its radius, and Gaia DR4 gives no model radius for it. Measured diameters come from JMDC, estimates from photometry from JSDC (most Hipparcos and Tycho stars), published radii from the NASA Exoplanet Archive, and model radii from Gaia DR4's FLAME and GSP-Phot.";
   }
   const parallaxes = object.measurements.flatMap((m) => {
-    const u = m.uncertainty;
     if (m.quantity !== "parallax" || m.unit !== "mas" || typeof m.value !== "number") return [];
-    return u?.kind === "symmetric" && u.value > 0 ? [{ value: m.value, error: u.value }] : [];
+    const error = oneSigma(m);
+    return error === null ? [] : [{ value: m.value, error }];
   });
   const best = parallaxes.sort((a, b) => b.value / b.error - a.value / a.error)[0];
   if (!best || best.value < 5 * best.error) {

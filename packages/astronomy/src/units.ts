@@ -368,10 +368,13 @@ export class Unit<K extends string = Kind> {
     return ratio(this.size, other.size)
   }
 
-  /** Whether a quantity in this unit converts to `other`: the same kind, or both logarithmic of one kind. */
+  /**
+   * Whether a quantity in this unit converts to `other`: the same kind, both logarithmic of one
+   * kind, or log10 of a unit and the unit (mag and dex of a plain number).
+   */
   isEquivalent(other: Unit): boolean {
     if (this.log || other.log) {
-      return !!this.log && !!other.log && this.log.physical.isEquivalent(other.log.physical)
+      return (this.log?.physical ?? this).isEquivalent(other.log?.physical ?? other)
     }
     return sameDims(this.dims, other.dims)
   }

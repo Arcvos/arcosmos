@@ -306,6 +306,12 @@ this file win.
     - `frameRotation('icrs', 'galactic')` is the matrix a SkyCoord turns by, for code that
       turns many positions on plain numbers. `roundToUncertainty` and `roundToSignificant`
       are how a computed value is printed.
+    - `to()` converts log10 of a unit to the unit and back (`log10(L_sun)` to `L_sun`), and
+      mag and dex to a plain number, converting each end of an error, since the map isn't
+      linear: a symmetric error becomes an asymmetric one, exactly.
+    - `distanceFromParallax` and `distanceModulus` are Astropy's `Distance(parallax=...)` and
+      `distmod`, errors to first order; `parallaxDistancePc` and `distanceModulusPc` the same
+      on plain numbers (NaN at zero or less).
   - `@arcosmos/erfa` (`packages/erfa/README.md`): the 90 ERFA functions those need, translated
     line for line, one module each, with ERFA's leap-second table replaceable at run time
     (`setLeapSeconds`). More are translated as the library needs them, with ERFA's own tests
@@ -319,11 +325,11 @@ this file win.
   `publishConfig.exports` at the `dist/` its build makes for npm. The source uses only syntax a
   type stripper can erase (`erasableSyntaxOnly`), so Node runs it as is.
 - **Checked against Astropy and pyerfa:** `packages/astronomy/oracle/` (a uv project) writes the
-  fixtures the tests compare with: units, quantities and propagated errors (`generate.py`),
-  frames, separations and angle text (`generate_coords.py`), times (`generate_time.py`), space
-  motion and velocities through frames (`generate_motion.py`), and pyerfa's outputs for every
-  translated ERFA function (`generate_erfa.py`, into `packages/erfa/test/fixtures/`). Its
-  README gives the commands. Frames agree with Astropy within 0.0004 µas, times within 10 ps
+  fixtures the tests compare with: units, quantities, propagated errors and distances
+  (`generate.py`), frames, separations and angle text (`generate_coords.py`), times
+  (`generate_time.py`), space motion and velocities through frames (`generate_motion.py`), and
+  pyerfa's outputs for every translated ERFA function (`generate_erfa.py`, into
+  `packages/erfa/test/fixtures/`). Its README gives the commands. Frames agree with Astropy within 0.0004 µas, times within 10 ps
   (most to the last bit), moved positions within 0.001 µas, and text exactly.
 - **The rules between them,** checked in CI by `pnpm check:packages` (`scripts/check-packages.mjs`):
   imports point `sdk` → `astronomy` → `erfa`; none reaches into `api/` or `frontend/`; no
@@ -335,6 +341,14 @@ this file win.
     OpenAPI parts. `derived.ts` computes radii with its quantities: the IAU's au, nominal
     solar radius and temperature, and its first-order propagation. The cross-match moves
     SIMBAD's stars with `moveStar`.
+  - **A published error is read one way:** `fromMeasurement(m).symmetrized('larger')`, a
+    zero counting as none (`sigmaOf` in `derived.ts`, `oneSigma` in the frontend's
+    `format.ts`, used by the size comparison). A log luminosity converts with the package,
+    each end of its error, so WOH G64's and μ Cep's derived radius errors changed on
+    2026-12-04 (± 90.9 to ± 96.0, ± 321.5 to ± 244.1 R☉).
+  - The Hipparcos stars' estimated absolute G (`hipparcos-photometry.ts`) is G less
+    `distanceModulus(distanceFromParallax(…))`. The apps add `distanceModulusPc` to an
+    absolute magnitude (the H–R diagram, the Gaia app, the neighborhood's names).
   - **Every unit a measurement is written in** is in `MEASUREMENT_UNITS` (`schemas.ts`), which
     the Measurement schema's description lists. `test/unit/units.test.ts` holds every record
     table, the parameter sets and Gaia's measurements to it, and each must parse in the
@@ -351,10 +365,14 @@ this file win.
     its constants (light years in a parsec, the IAU's radii and solar temperature) are the
     package's.
   - **`pnpm check:packages` fails** where `api/`, `frontend/` or `monitor/` defines such a
-    constant, a frame matrix or a rounding rule of its own (`ASTRONOMY_RULES`), outside tests.
-    Each exception names its file, its rule and why (`ASTRONOMY_EXCEPTIONS`).
-  - **Not moved:** PostgreSQL's math (absolute G, the cone's haversine, HEALPix) can't
-    import the package, and the cross-match's haversine copies the SQL's on purpose.
+    constant, a frame matrix, a rounding rule or a distance modulus (`5 * Math.log10(`) of
+    its own (`ASTRONOMY_RULES`), outside tests. Each exception names its file, its rule and
+    why (`ASTRONOMY_EXCEPTIONS`).
+  - **Not moved:** PostgreSQL's math (absolute G, distances, the cone's haversine, HEALPix)
+    can't import the package, and the TypeScript paired with it stays with it: the
+    cross-match's haversine and `distanceError` in `nearby.ts` copy the SQL's on purpose.
+    Drawing code's flux from a magnitude (`10 ** (-0.4 * m)`) and the apps' colour tables
+    are pictures, not values.
 
 **Production** is `https://arcosmos.space` (the frontend) and `https://api.arcosmos.space` (the API),
 each a Custom Domain declared in its package's `wrangler.jsonc` (`routes`). The workers.dev addresses
@@ -466,7 +484,8 @@ and the frontend shows the same reference inside the site at `/docs/api`.
     4. `luminosity_and_temperature`: by the Stefan-Boltzmann law against the nominal Sun
        (5772 K), from a luminosity (or log luminosity) and a temperature that one paper in
        the compilation gives together. The most precise pair, else the first listed. Null
-       uncertainty when the paper gives no errors. Only from the compilation: the Exoplanet
+       uncertainty when the paper gives no errors. A log luminosity converts with each end of
+       its error, and the larger side counts. Only from the compilation: the Exoplanet
        Archive's composite values mix papers, and its hosts publish radii anyway.
 - **Any Gaia DR3 source is an object, without a stored row** (`gaia-objects.ts`,
   `gaia-sources.ts`). About 14.5 million Gaia DR3 ids reach a stored object through SIMBAD;
@@ -1602,6 +1621,23 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
     - A searched star beyond the 20 ly gets its own row: `GET /sky/nearby` with a 0.001 pc
       sphere at its place. It's then drawn as one of the map's own, so a star Gaia lacks
       (Vega) shows too.
+    - **Beyond the nearby-stars catalogs** (their `outside_coverage`), the search finds the
+      star in the field (`findInField`). That covers anything `GET /objects/{q}` resolves
+      that has a source in the octree's release: names, HIP, 2MASS and other SIMBAD ids, and
+      Gaia designations. A planet stands for its host. The search:
+      1. takes the source from the object's `gaia_dr4` (or `gaia_dr3`) designation;
+      2. reads its record (`GET /catalogs/gaia-dr4/records/{id}`) and works out where the
+         octree's build placed it (`field/place.ts`, the rules of `gaia_slice.py`, held by
+         `place.test.ts`);
+      3. reads the ids of the nodes around that place, those whose absolute G range holds
+         the star's first, until its id turns up (`FieldLoader.find`, usually one file);
+      4. flies there and picks it as a click would, through `StarMap`'s `locator`.
+
+      Where it can't, a notice says why: no source in the release (Antares, a galaxy), or a
+      source the build couldn't place (no 5-sigma parallax and no GSP-Phot distance, or past
+      the octree's reach). Without a field, the nearby search's own message stands.
+      Checked in headless Chrome on 2026-12-04: Erakis by name, HIP 107259 and its 2MASS
+      id, Kepler-22 b (its host), and a Gaia-only DR4 star placed by GSP-Phot at 18.8 kpc.
   - **The pick shows in the panel**, in place of the origin: its title, type and key facts,
     with × (or Escape) to clear it. Unpicked, the panel gives the field's totals, and the cut
     from `index.json` (`cut`, else `source.cut`; `FieldSample`, which also names the release).

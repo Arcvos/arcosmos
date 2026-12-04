@@ -22,7 +22,8 @@ import astropy
 import astropy.constants as const
 import astropy.units as u
 import uncertainties
-from uncertainties import ufloat
+from astropy.coordinates import Distance
+from uncertainties import ufloat, umath
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "test" / "fixtures" / "astropy.json"
@@ -103,6 +104,31 @@ LOG_PAIRS = [
 ]
 LOG_VALUES = [-1.2, 0.0, 1.0, 1.5, 4.437]
 
+# Between log10 of a unit and the unit (u.dex(X) and X), and mag and dex and a plain number.
+# Each value also has its ends, value + sigma and value - sigma, converted: the package converts
+# an error's ends, since the map isn't linear. sigma is 0.1 in a log unit, 10% of a linear value.
+LOG_LINEAR = [
+    ("log10(L_sun)", "L_sun", [-1.2, 0.0, 1.0, 5.25]),
+    ("log10(L_sun)", "W", [0.0, 4.437]),
+    ("log10(W)", "L_sun", [26.583, 30.0]),
+    ("log10(cm/s^2)", "m/s^2", [2.0, 4.437]),
+    ("mag", "", [-1.46, 0.0, 2.5, 15.0]),
+    ("dex", "", [-0.5, 0.0, 0.3]),
+    ("L_sun", "log10(L_sun)", [0.01, 1.0, 3.5, 1e5]),
+    ("W", "log10(L_sun)", [3.828e26, 1e30]),
+    ("m/s^2", "log10(cm/s^2)", [9.80665, 274.0]),
+    ("", "mag", [1e-6, 0.1, 1.0, 2.0]),
+    ("", "dex", [0.5, 1.0, 2.0]),
+]
+# Pairs Astropy must refuse: log10 of one kind and a unit of another.
+LOG_LINEAR_INCOMPATIBLE = [
+    ("log10(L_sun)", "m"),
+    ("mag", "W"),
+    ("L_sun", "mag"),
+    ("L_sun", "log10(m)"),
+    ("dex", "L_sun"),
+]
+
 
 def q(value: float, sigma: float, unit: str) -> dict:
     return {"value": value, "sigma": sigma, "unit": unit}
@@ -162,6 +188,23 @@ PROPAGATION = [
     ("pow", q(-2.0, 0.1, "km/s"), 2, "m^2/s^2"),
     ("pow", q(-1.5, 0.1, "mas"), 3, "mas^3"),
     ("pow", q(4.0, 0.2, "km/s"), -1, "s/km"),
+]
+
+# Distances from parallaxes (Distance(parallax=...)) and distance moduli (Distance.distmod), with
+# errors to first order by the uncertainties package. (value, sigma, unit in our syntax).
+PARALLAXES = [
+    (768.0665, 0.0499, "mas"),   # Proxima Centauri, Gaia DR3
+    (2.0, 0.1, "mas"),
+    (0.00512, 0.0001, "arcsec"),
+    (0.05, 0.02, "mas"),
+    (100.0, 0.0, "mas"),
+]
+DISTANCES = [
+    (10.0, 0.5, "pc"),
+    (1.302, 0.0001, "pc"),
+    (4.2465, 0.0003, "ly"),
+    (8.15, 0.15, "kpc"),
+    (500.0, 0.0, "pc"),
 ]
 
 # Constants by Astropy's name, with their SI unit in our syntax.
@@ -269,6 +312,52 @@ def log_conversions_section() -> list[dict]:
     return out
 
 
+def log_linear_section() -> list[dict]:
+    out = []
+    for a, b, values in LOG_LINEAR:
+        log_from = to_astropy(a).__class__.__name__ in ("DexUnit", "MagUnit")
+        for value in values:
+            sigma = 0.1 if log_from else 0.1 * value
+            def convert(x: float) -> float:
+                return float((x * to_astropy(a)).to(to_astropy(b)).value)
+            center = convert(value)
+            ends = [convert(value + sigma) - center, convert(value - sigma) - center]
+            out.append({"from": a, "to": b, "value": value, "sigma": sigma, "expected": center,
+                        "plus": max(ends), "minus": min(ends)})
+    return out
+
+
+def log_linear_incompatible_section() -> list[dict]:
+    out = []
+    for a, b in LOG_LINEAR_INCOMPATIBLE:
+        try:
+            converted = (1.0 * to_astropy(a)).to(to_astropy(b))
+        except u.UnitConversionError:
+            out.append({"from": a, "to": b})
+        else:
+            raise AssertionError(f"Astropy converts {a!r} to {b!r} ({converted!r})")
+    return out
+
+
+def distances_section() -> dict:
+    parallaxes = []
+    for value, sigma, unit in PARALLAXES:
+        mas = float((1.0 * to_astropy(unit)).to(u.mas).value)
+        d = Distance(parallax=value * to_astropy(unit))
+        r = 1000 / measured(value * mas, sigma * mas)
+        parallaxes.append({"value": value, "sigma": sigma, "unit": unit, "distance_pc": float(d.pc),
+                           "distance_sigma_pc": float(getattr(r, "std_dev", 0.0))})
+    moduli = []
+    for value, sigma, unit in DISTANCES:
+        pc = float((1.0 * to_astropy(unit)).to(u.pc).value)
+        d = Distance(value * to_astropy(unit))
+        x = measured(value * pc, sigma * pc)
+        r = 5 * umath.log10(x) - 5
+        moduli.append({"value": value, "sigma": sigma, "unit": unit, "distmod_mag": float(d.distmod.value),
+                       "distmod_sigma_mag": float(getattr(r, "std_dev", 0.0))})
+    return {"parallaxes": parallaxes, "moduli": moduli}
+
+
 def measured(value: float, sigma: float):
     """A ufloat, or a plain float when exact (the same to first order, without the
     `uncertainties` package's warning about a zero std_dev)."""
@@ -356,6 +445,10 @@ def main() -> None:
                 "mag and dex are u.MagUnit() and u.DexUnit(), \"\" is dimensionless; "
                 "^, / and parentheses are read by Astropy's generic format as written."
             ),
+            "distances": (
+                "Distance(parallax=...).pc and Distance(d).distmod; errors to first order by the "
+                "uncertainties package, of 1000 / parallax in mas and 5 log10(d / pc) - 5."
+            ),
             "propagation": (
                 "uncertainties package, first order, independent inputs. plus and minus "
                 "convert b to a's unit first; the result is then converted from the natural "
@@ -366,7 +459,10 @@ def main() -> None:
         "conversions": conversions_section(),
         "incompatible": incompatible_section(),
         "log_conversions": log_conversions_section(),
+        "log_linear": log_linear_section(),
+        "log_linear_incompatible": log_linear_incompatible_section(),
         "propagation": propagation_section(),
+        "distances": distances_section(),
         "constants": constants_section(),
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)

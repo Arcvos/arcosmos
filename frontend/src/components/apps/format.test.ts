@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { formatDec, formatRa, quantityInfo, quantityRank } from "./format";
+import { formatDec, formatRa, oneSigma, quantityInfo, quantityRank } from "./format";
 
 // roundToUncertainty and roundToSignificant are @arcosmos/astronomy's, tested there.
 
@@ -16,6 +16,30 @@ describe("positions", () => {
     expect(formatRa(359.99999958333336)).toBe("00h 00m 00.00s");
     expect(formatRa(-15)).toBe("23h 00m 00.00s");
     expect(formatRa(0)).toBe("00h 00m 00.00s");
+  });
+});
+
+describe("oneSigma", () => {
+  const m = (uncertainty: Parameters<typeof oneSigma>[0]["uncertainty"], value: number | string = 10) => ({
+    value,
+    unit: "R_sun",
+    uncertainty,
+  });
+
+  it("reads an error as the API does: the larger side of an asymmetric one or of percentiles", () => {
+    expect(oneSigma(m({ kind: "symmetric", value: 0.4 }))).toBe(0.4);
+    expect(oneSigma(m({ kind: "asymmetric", plus: 0.3, minus: -0.5 }))).toBe(0.5);
+    expect(oneSigma(m({ kind: "percentiles", p16: 9.2, p84: 10.5 }))).toBeCloseTo(0.8, 12);
+  });
+
+  it("gives none for a missing side, a zero error, an ellipse or a label", () => {
+    expect(oneSigma(m(null))).toBeNull();
+    expect(oneSigma(m({ kind: "asymmetric", plus: 0.3, minus: null }))).toBeNull();
+    expect(oneSigma(m({ kind: "symmetric", value: 0 }))).toBeNull();
+    expect(
+      oneSigma(m({ kind: "error_ellipse", major: 0.1, minor: 0.05, angle_deg: 90, unit: "mas/yr" })),
+    ).toBeNull();
+    expect(oneSigma(m({ kind: "symmetric", value: 1 }, "M2 Iab"))).toBeNull();
   });
 });
 

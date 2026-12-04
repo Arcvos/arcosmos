@@ -1,6 +1,7 @@
 // A Gaia field star picked on the map (field/pick.ts): its values as the octree holds them,
 // its Gaia designation (the octree's release, DR3 or DR4) once its node's ids load, and its
 // name and type where the API knows the designation (GET /objects/{identifier}).
+import { distanceModulusPc } from "@arcosmos/astronomy";
 import { LoaderCircleIcon, XIcon } from "lucide-react";
 import { Hint, ObjectLink, TypeBadge } from "#/components/apps/parts";
 import type { Fact } from "#/components/apps/viewport/overlay";
@@ -57,7 +58,7 @@ function valuesOf(star: FieldStar) {
     distance: `${figures(pc)} pc`,
     distanceLy: `${figures(pc * LY_PER_PC)} ly`,
     // G again, from absolute G and the distance it was derived with.
-    g: hasG ? (absG + 5 * Math.log10(pc / 10)).toFixed(2) : null,
+    g: hasG ? (absG + distanceModulusPc(pc)).toFixed(2) : null,
     absG: hasG ? absG.toFixed(2) : null,
     bpRp: bpRp === null ? null : bpRp.toFixed(3),
   };

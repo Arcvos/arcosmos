@@ -7,7 +7,8 @@
 //
 // - Converting units and scaling by a number are exact, and carry every form of uncertainty
 //   (but scaling an ellipse, below) and any limit along. A negative factor swaps plus and
-//   minus, and upper and lower.
+//   minus, and upper and lower. Between log10 of a unit and the unit itself, which isn't
+//   linear, each end of an error is converted, so a symmetric error becomes an asymmetric one.
 // - Arithmetic between quantities propagates symmetric errors to first order, treating the
 //   operands as independent: `a.minus(a)` has sigma times sqrt(2), not 0. Asymmetric errors,
 //   percentiles and limits are refused there, since first-order propagation doesn't define
@@ -151,6 +152,75 @@ function logConversion(from: LogPart, to: LogPart): { a: number; b: number } {
   return { a, b: fromDex * Math.log10(factor) }
 }
 
+/**
+ * Between a logarithmic unit and the linear unit it is the logarithm of: log10(X) and X (Astropy's
+ * dex(X) and X), or mag and dex and a plain number. value = factor × 10^(k x), k = 1 for dex and
+ * -0.4 for mag. The map isn't linear, so an error's size doesn't convert: each end of the
+ * interval it stands for does, as do percentiles, and a symmetric error becomes an asymmetric
+ * one. mag runs the other way, swapping plus and minus, p16 and p84, upper and lower.
+ */
+function logLinear<K extends string>(q: Quantity<string>, unit: Unit<K>): Quantity<K> {
+  const toLinear = q.unit.log !== null
+  const log = (toLinear ? q.unit.log : unit.log) as LogPart
+  const linear = toLinear ? unit : q.unit
+  if (!log.physical.isEquivalent(linear)) {
+    throw new UnitConversionError(`${String(q.unit) || 'dimensionless'} can't be converted to ${String(unit) || 'dimensionless'}`)
+  }
+  const k = log.type === 'mag' ? -0.4 : 1
+  let map: (x: number) => number
+  if (toLinear) {
+    const factor = log.physical.to(linear)
+    map = (x) => factor * 10 ** (k * x)
+  } else {
+    const factor = linear.to(log.physical)
+    map = (x) => Math.log10(factor * x) / k
+  }
+  const flip = k < 0
+  if (!toLinear && !(q.value > 0)) {
+    throw new RangeError(`${q} has no logarithm: only a positive value converts to ${unit}`)
+  }
+  const center = map(q.value)
+  /** Where value + dx lands, less where the value does. */
+  const end = (dx: number | null): number | null => {
+    if (dx === null) return null
+    if (dx === 0) return 0
+    if (!toLinear && !(q.value + dx > 0)) {
+      throw new UncertaintyError(
+        `${q} reaches ${q.value + dx} ${linear}, which has no logarithm: its errors can't follow it into ${unit}`,
+      )
+    }
+    return plain(map(q.value + dx) - center)
+  }
+  const point = (x: number | null): number | null => {
+    if (x === null) return null
+    if (!toLinear && !(x > 0)) {
+      throw new UncertaintyError(`${q} has a percentile at ${x} ${linear}, which has no logarithm`)
+    }
+    return map(x)
+  }
+  const u = q.uncertainty
+  let uncertainty: Uncertainty | null = null
+  if (u?.kind === 'error_ellipse') {
+    throw new UncertaintyError(`${q} has an error ellipse, which can't be in a logarithmic unit`)
+  } else if (u?.kind === 'symmetric') {
+    uncertainty = u.value === 0 ? symmetric(0) : {
+      kind: 'asymmetric',
+      plus: flip ? end(-u.value) : end(u.value),
+      minus: flip ? end(u.value) : end(-u.value),
+    }
+  } else if (u?.kind === 'asymmetric') {
+    uncertainty = flip
+      ? { kind: 'asymmetric', plus: end(u.minus), minus: end(u.plus) }
+      : { kind: 'asymmetric', plus: end(u.plus), minus: end(u.minus) }
+  } else if (u?.kind === 'percentiles') {
+    uncertainty = flip
+      ? { kind: 'percentiles', p16: point(u.p84), p84: point(u.p16) }
+      : { kind: 'percentiles', p16: point(u.p16), p84: point(u.p84) }
+  }
+  const limit = q.limit && flip ? (q.limit === 'upper' ? 'lower' : 'upper') : q.limit
+  return new Quantity(center, unit, uncertainty, limit)
+}
+
 /** The square root of the sum of squares, or null if any term is unknown. */
 function quadrature(...terms: (number | null)[]): number | null {
   return terms.some((t) => t === null) ? null : Math.hypot(...(terms as number[]))
@@ -194,15 +264,15 @@ export class Quantity<K extends string = Kind> {
 
   /**
    * The quantity in another unit of the same kind: `q(10, "ly").to("pc")`. Exact, uncertainty
-   * included. Magnitudes and dex convert to each other.
+   * included. Magnitudes and dex convert to each other, and log10 of a unit to the unit
+   * (`q(5.25, "log10(L_sun)").to("L_sun")`) and back, each end of an error converted.
    */
   to<Q extends Quantity<string>, const T extends UnitTarget<KindOfQuantity<Q>>>(this: Q, target: T): Quantity<TargetKind<T>> {
     const unit: Unit = typeof target === 'string' ? parseUnit(target) : target
     let result: Quantity<string>
-    if (this.unit.log || unit.log) {
-      if (!this.unit.log || !unit.log) {
-        throw new UnitConversionError(`Converting ${this.unit} to ${unit}, between a logarithmic and a linear unit, isn't built yet`)
-      }
+    if (!this.unit.log !== !unit.log) {
+      result = logLinear(this, unit)
+    } else if (this.unit.log && unit.log) {
       const { a, b } = logConversion(this.unit.log, unit.log)
       result = transform(this, unit, (x) => a * x + b, (dx) => a * dx, a < 0)
     } else {
@@ -364,9 +434,9 @@ export type KindOfQuantity<Q> = Q extends Quantity<infer K> ? K : never
 
 /**
  * Refuses limits, asymmetric errors, percentiles and error ellipses, which first-order
- * propagation doesn't define.
+ * propagation doesn't define. @internal Not part of the package's API (distance.ts uses it).
  */
-function requireArithmetic(q: Quantity<string>, verb: string): void {
+export function requireArithmetic(q: Quantity<string>, verb: string): void {
   if (q.limit) {
     throw new UncertaintyError(
       `${q} is ${q.limit === 'upper' ? 'an upper' : 'a lower'} limit and can't be ${verb}: `

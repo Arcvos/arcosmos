@@ -4,7 +4,7 @@
 // shown beside the decimal degrees they come from. A value the API computes is rounded to
 // its uncertainty (roundToUncertainty), since its further digits mean nothing; the page
 // shows the full value on hover.
-import { formatAngle, q } from "@arcosmos/astronomy";
+import { formatAngle, fromMeasurement, q } from "@arcosmos/astronomy";
 import type { CatalogInfo, Measurement, Uncertainty } from "api/rpc";
 
 /** A published value, in full. */
@@ -79,6 +79,20 @@ export function formatMeasurement(m: Pick<Measurement, "value" | "unit" | "limit
 // How a computed value is rounded is @arcosmos/astronomy's rule, so every client of the API
 // rounds the same way: the error to two significant digits, the value to the same place.
 export { roundToSignificant, roundToUncertainty } from "@arcosmos/astronomy";
+
+/**
+ * A published value's one-sigma error, read as the API reads one for the values it derives:
+ * a symmetric error, or the larger side of an asymmetric one or of percentiles
+ * (@arcosmos/astronomy's symmetrized("larger")). Null when none is known, when a side is
+ * missing, or when zero, which a catalog writes for none. An error ellipse gives none.
+ */
+export function oneSigma(
+  m: Pick<Measurement, "value" | "unit" | "uncertainty" | "limit">,
+): number | null {
+  if (typeof m.value !== "number" || m.uncertainty?.kind === "error_ellipse") return null;
+  const sigma = fromMeasurement(m).symmetrized("larger").sigma;
+  return sigma !== null && sigma > 0 ? sigma : null;
+}
 
 /** An uncertainty in the form its catalog publishes it, or null when none is given. */
 export function formatUncertainty(u: Uncertainty | null) {

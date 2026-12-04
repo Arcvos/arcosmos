@@ -103,9 +103,11 @@ const ASTRONOMY_RULES = [
   { name: 'solar irradiance', pattern: /\b1_?361\b/, use: 'NOMINAL_SOLAR_IRRADIANCE or unit("S_earth")' },
   { name: 'distance unit', pattern: /3\.26156|0\.306601|206_?264\.8|3\.0856775|9\.4607/, use: 'unit("pc").to(unit("ly"))' },
   { name: 'rounding rule', pattern: /function roundTo(?:Uncertainty|Significant)\b/, use: 'roundToUncertainty, roundToSignificant' },
+  { name: 'distance modulus', pattern: /5 \* Math\.log10\(/, use: 'distanceModulusPc or distanceModulus' },
 ]
 const ASTRONOMY_EXCEPTIONS = [
   { file: 'api/src/v1/schemas.ts', rule: 'solar temperature', why: 'the derived field\'s description writes out the formula' },
+  { file: 'frontend/src/components/apps/hr/scales.ts', rule: 'distance modulus', why: 'a radius line\'s magnitude, by the Stefan-Boltzmann law, not a distance' },
 ]
 const APP_SOURCES = ['api/src', 'frontend/src', 'monitor/src']
 

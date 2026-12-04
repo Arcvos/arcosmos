@@ -3,6 +3,7 @@
 // read once per page load and kept as typed arrays, one per column, then packed for the GPU
 // (starlayer/data.ts) without a JavaScript object per star. Objects are made only for the
 // few stars the map labels or rings (mapStar).
+import { distanceModulusPc } from "@arcosmos/astronomy";
 import type { CatalogInfo } from "api/rpc";
 import { isPopular, POPULAR_G, POPULAR_NEAR_PC } from "./names";
 import { HOLLOW, HOST, STAR_BYTES, UNCERTAIN, type StarData } from "./starlayer/data";
@@ -254,7 +255,7 @@ function popularRow(all: AllStars, row: number) {
   if (!all.hasName[row]) return false;
   const distance = distanceOfRow(all, row);
   const absoluteG = all.absoluteG[row];
-  const g = Number.isNaN(absoluteG) ? null : absoluteG + 5 * Math.log10(distance) - 5;
+  const g = Number.isNaN(absoluteG) ? null : absoluteG + distanceModulusPc(distance);
   if (g !== null && g > POPULAR_G && distance > POPULAR_NEAR_PC) return false;
   return isPopular(all.name.get(row)!, g, distance);
 }

@@ -15,6 +15,7 @@
 // A scene can hold a second, larger set of stars, `bulk` (allStars.ts): every star in the
 // nearby-stars table, packed for the GPU with no object per star. The GPU draws it after the
 // scene's own; this canvas makes an object only for the few of it that it labels or rings.
+import { distanceModulusPc } from "@arcosmos/astronomy";
 import type { BulkStars } from "./allStars";
 import { FADE_MS, labelState, type LabelState } from "./labels";
 import { eyeOf, frameOf, initialCamera, remoteness, type Camera, type View } from "./camera";
@@ -311,7 +312,7 @@ function radiusOf(star: MapStar, p: Projected, crowd: number) {
  */
 function fieldRadius(absG: number, depth: number) {
   if (Number.isNaN(absG)) return FIELD_PICK_MIN - FIELD_PICK_PAD;
-  const m = absG + 5 * Math.log10(Math.max(depth, 1e-6) / 10);
+  const m = absG + distanceModulusPc(Math.max(depth, 1e-6));
   const ratio = Math.min(globalThis.devicePixelRatio || 1, 2);
   const peak = 10 ** (-0.4 * (m - FIELD_FULL)) * PSF_NORM * ratio * ratio;
   return Math.max(FIELD_PICK_MIN - FIELD_PICK_PAD, psfRadius(peak, FIELD_VISIBLE) / ratio);

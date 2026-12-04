@@ -5,8 +5,8 @@ network, and runs the same in a browser, Node, Deno, Bun or a Worker. Not publis
 plan for the `@arcosmos` packages is linked from the repo's AGENTS.md (Repo layout).
 
 So far it has units and quantities, angles as text, positions on the sky in Astropy's frames
-with their distance and space motion, and times in Astropy's time scales, built on
-`@arcosmos/erfa`, a TypeScript translation of ERFA.
+with their distance and space motion, distances from parallaxes, and times in Astropy's time
+scales, built on `@arcosmos/erfa`, a TypeScript translation of ERFA.
 
 ```ts
 import { q, unit, fromMeasurement } from '@arcosmos/astronomy'
@@ -130,7 +130,9 @@ time(2451545, { format: 'jd', scale: 'tdb' }).tcb.mjd
 - Products, quotients and powers: `km/s`, `erg/(cm^2 s)`, `m s-1`, `m^(1/2)`. After a `/`, a
   product needs parentheses: `W/m^2 Hz` is refused rather than guessed.
 - Logarithmic units: `mag`, `dex`, and `log10(X)` (Astropy's `dex(X)`). Magnitudes and dex
-  convert to each other, and log10 of a unit to log10 of another of its kind.
+  convert to each other, log10 of a unit to log10 of another of its kind, and log10 of a unit
+  to the unit and back (`q(5.25, "log10(L_sun)").to("L_sun")`), as do mag and dex and a plain
+  number. A value of zero or less has no logarithm, and is refused.
 - Angles are a dimension of their own, as in Astropy: `rad` doesn't convert to a plain number.
 - Units are defined from exact constants: IAU 2012 B2 (au), IAU 2015 B2 (pc) and B3 (nominal
   solar and planetary values), and CODATA (G). Pi and G cancel exactly where they can, so
@@ -145,8 +147,13 @@ SIMBAD gives a proper motion. It may also be an upper or lower limit.
 - **None given means none known.** Anything computed from it has none either. An exact value
   has `sigma: 0`.
 - **Converting units and scaling by a number are exact**, for limits and for every form of
-  uncertainty, except that scaling refuses an error ellipse (below). A factor that reverses order (mag to dex, negation) swaps plus and minus, and
-  upper and lower.
+  uncertainty, except that scaling refuses an error ellipse (below). A factor that reverses
+  order (mag to dex, negation) swaps plus and minus, and upper and lower.
+- **Between log10 of a unit and the unit, each end of an error converts**, since the map
+  isn't linear: 5.25 ± 0.1 in log10(L_sun) is 177,828 L_sun +46,044 / -36,574, the interval
+  the error stands for, exactly. A symmetric error becomes an asymmetric one, wider on the
+  upper side than first order (L ln 10 sigma) would make it. Percentiles and limits convert
+  as points, and an end with no logarithm (2 ± 3 L_sun into log10) is refused.
 - **Arithmetic between quantities propagates symmetric errors to first order**, treating the
   operands as independent, so `a.minus(a)` has sigma × √2.
 - **Asymmetric errors, percentiles and limits are refused in arithmetic.** First-order
@@ -157,6 +164,26 @@ SIMBAD gives a proper motion. It may also be an upper or lower limit.
   component after scaling, arithmetic or symmetrizing depends on the other, so those refuse it.
   Its axes are in the value's unit (`fromMeasurement` converts them from the unit the API
   names), and `toJSON()` writes it back with that unit, as the API does.
+
+## Distances
+
+```ts
+import { distanceFromParallax, distanceModulus, distanceModulusPc, parallaxDistancePc, q } from '@arcosmos/astronomy'
+
+const d = distanceFromParallax(q(768.0665, 'mas', { sigma: 0.0499 })) // 1.30197 ± 0.00008 pc
+const absoluteG = q(8.984749, 'mag').minus(distanceModulus(d)) // G less the distance modulus
+
+parallaxDistancePc(768.0665) // the same on plain numbers, for many stars
+distanceModulusPc(1.30197)
+```
+
+- **As Astropy's `Distance`:** `Distance(parallax=...)` and `Distance.distmod`, 5 log10(d / 10 pc).
+- **Errors to first order**, as any computation here: d × sigma / parallax, and 5 / ln 10 ×
+  sigma / d. Limits, asymmetric errors and percentiles are refused, as in arithmetic.
+- **A parallax or distance of zero or less** gives no distance or modulus: the quantity forms
+  throw, and the plain-number forms give NaN. Neither corrects for anything: 1 / parallax is
+  biased once the error passes about a tenth of the parallax, and Gaia's parallaxes carry a
+  zero-point offset.
 
 ## Printing a computed value
 
@@ -179,8 +206,9 @@ A quantity is typed by its kind where the type system knows its unit: `q(10, 'ly
 `oracle/README.md`):
 
 - `test/fixtures/astropy.json`: SI factors, kind names, conversion factors, refused
-  conversions, logarithmic conversions and constants, and first-order propagation by the
-  `uncertainties` package.
+  conversions, logarithmic conversions (between log10 of a unit and the unit too, each end of
+  an error converted), constants, distances from parallaxes and distance moduli, and
+  first-order propagation by the `uncertainties` package.
 - `test/fixtures/astropy-coords.json`: every frame for 213 directions and back, 100
   separations and position angles, 102 angle strings (21 of them refused) and 97 formatted
   angles.

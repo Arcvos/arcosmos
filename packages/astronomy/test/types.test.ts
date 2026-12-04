@@ -26,6 +26,13 @@ describe('types', () => {
     expectTypeOf(q(10, 'ly').times(q(1, 's'))).toEqualTypeOf<Quantity<Kind>>()
   })
 
+  it('converts between log10 of a unit and the unit, and magnitudes and a plain number', () => {
+    expectTypeOf(q(5.25, 'log10(L_sun)').to('L_sun')).toEqualTypeOf<Quantity<'power'>>()
+    expectTypeOf(q(1, 'W').to('log10(L_sun)')).toEqualTypeOf<Quantity<'log(power)'>>()
+    expectTypeOf(q(2.5, 'mag').to('')).toEqualTypeOf<Quantity<'dimensionless'>>()
+    expectTypeOf(q(0.1, '').to('mag')).toEqualTypeOf<Quantity<'magnitude'>>()
+  })
+
   it('accepts a quantity of any kind where any quantity will do', () => {
     const anyKind: Quantity = q(10, 'ly')
     const toAnything = () => anyKind.to('furlong')
@@ -45,6 +52,12 @@ describe('types', () => {
       q(1, 'mag').compare(q(1, 'dex'))
       // @ts-expect-error a speed unit where a length is needed
       q(1, 'pc').to(unit('km/s'))
+      // @ts-expect-error log10 of a power to a length
+      q(1, 'log10(L_sun)').to('m')
+      // @ts-expect-error a magnitude's ratio is a plain number, not a power
+      q(1, 'mag').to('W')
+      // @ts-expect-error the sum of a log and a linear quantity isn't defined
+      q(1, 'log10(L_sun)').plus(q(1, 'L_sun'))
     }
     expectTypeOf(refused).toBeFunction()
   })

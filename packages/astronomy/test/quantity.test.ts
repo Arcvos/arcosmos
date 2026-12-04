@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  QuantityParseError, UncertaintyError, UnitConversionError, UnitParseError, fromMeasurement, parseQuantity, q, unit,
+  type AsymmetricUncertainty, QuantityParseError, UncertaintyError, UnitConversionError, UnitParseError, fromMeasurement, parseQuantity, q, unit,
 } from '../src/index.ts'
 
 const PC_PER_LY = unit('ly').to(unit('pc'))
@@ -36,9 +36,65 @@ describe('converting a quantity', () => {
     expect(q(4.437, 'log10(cm/s^2)', { sigma: 0.01 }).to('log10(m/s^2)').sigma).toBeCloseTo(0.01, 15)
   })
 
-  it('refuses another kind, and log to linear, which isn\'t built yet', () => {
+  it('refuses another kind', () => {
     expect(() => q(1, 'pc').to('s' as 'pc')).toThrow(UnitConversionError)
-    expect(() => q(1, 'log10(L_sun)').to('L_sun' as 'log10(L_sun)')).toThrow(/isn't built yet/)
+    expect(() => q(1, 'log10(L_sun)').to('m' as 'L_sun')).toThrow(UnitConversionError)
+    expect(() => q(1, 'mag').to('W' as '')).toThrow(UnitConversionError)
+    expect(() => q(1, 'L_sun').to('mag' as 'log10(L_sun)')).toThrow(UnitConversionError)
+  })
+})
+
+describe('between log10 of a unit and the unit', () => {
+  it('converts each end of a symmetric error, which becomes asymmetric', () => {
+    const lum = q(5.25, 'log10(L_sun)', { sigma: 0.1 }).to('L_sun')
+    expect(lum.value).toBeCloseTo(10 ** 5.25, 8)
+    expect(lum.uncertainty?.kind).toBe('asymmetric')
+    const u = lum.uncertainty as AsymmetricUncertainty
+    expect(u.plus).toBeCloseTo(10 ** 5.35 - 10 ** 5.25, 7)
+    expect(u.minus).toBeCloseTo(10 ** 5.15 - 10 ** 5.25, 7)
+    // The larger side is wider than first order (L ln 10 sigma) gives.
+    expect(lum.symmetrized('larger').sigma).toBeGreaterThan(10 ** 5.25 * Math.LN10 * 0.1)
+  })
+
+  it('converts asymmetric errors and percentiles end by end, and keeps a limit', () => {
+    const asym = q(5.25, 'log10(L_sun)', { uncertainty: { kind: 'asymmetric', plus: 0.09, minus: null } }).to('L_sun')
+    const a = asym.uncertainty as AsymmetricUncertainty
+    expect(a.plus).toBeCloseTo(10 ** 5.34 - 10 ** 5.25, 7)
+    expect(a.minus).toBeNull()
+    const pct = q(2, 'L_sun', { uncertainty: { kind: 'percentiles', p16: 1, p84: 4 }, limit: 'upper' }).to('log10(L_sun)')
+    expect(pct.value).toBeCloseTo(Math.log10(2), 15)
+    expect(pct.uncertainty).toEqual({ kind: 'percentiles', p16: 0, p84: Math.log10(4) })
+    expect(pct.limit).toBe('upper')
+  })
+
+  it('swaps the sides through magnitudes, which run the other way', () => {
+    const ratio = q(2.5, 'mag', { sigma: 0.25, limit: 'lower' }).to('')
+    expect(ratio.value).toBeCloseTo(0.1, 15)
+    const u = ratio.uncertainty as AsymmetricUncertainty
+    expect(u.plus).toBeCloseTo(10 ** (-0.4 * 2.25) - 0.1, 15)
+    expect(u.minus).toBeCloseTo(10 ** (-0.4 * 2.75) - 0.1, 15)
+    expect(ratio.limit).toBe('upper')
+    expect(q(0.1, '').to('mag').value).toBeCloseTo(2.5, 14)
+  })
+
+  it('goes there and back', () => {
+    const back = q(4.437, 'log10(cm/s^2)', { sigma: 0.02 }).to('m/s^2').to('log10(cm/s^2)')
+    expect(back.value).toBeCloseTo(4.437, 13)
+    const u = back.uncertainty as AsymmetricUncertainty
+    expect(u.plus).toBeCloseTo(0.02, 13)
+    expect(u.minus).toBeCloseTo(-0.02, 13)
+  })
+
+  it('keeps an exact value exact, and an unknown error unknown', () => {
+    expect(q(1, 'log10(L_sun)', { sigma: 0 }).to('L_sun').uncertainty).toEqual({ kind: 'symmetric', value: 0 })
+    expect(q(1, 'log10(L_sun)').to('L_sun').uncertainty).toBeNull()
+  })
+
+  it('refuses a value or an end of its error with no logarithm', () => {
+    expect(() => q(0, 'L_sun').to('log10(L_sun)')).toThrow(RangeError)
+    expect(() => q(-2, 'L_sun').to('log10(L_sun)')).toThrow(/no logarithm/)
+    expect(() => q(2, 'L_sun', { sigma: 3 }).to('log10(L_sun)')).toThrow(UncertaintyError)
+    expect(() => q(2, 'L_sun', { uncertainty: { kind: 'percentiles', p16: -1, p84: 3 } }).to('log10(L_sun)')).toThrow(UncertaintyError)
   })
 })
 

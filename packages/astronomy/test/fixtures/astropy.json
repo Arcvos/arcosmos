@@ -3,7 +3,7 @@
   "astropy": "8.0.3",
   "uncertainties": "3.2.3",
   "python": "3.13.18",
-  "generated": "2026-12-02",
+  "generated": "2026-12-04",
   "command": "uv run --project packages/astronomy/oracle python packages/astronomy/oracle/generate.py",
   "si_factor": "astropy.units.Unit(x).si.scale",
   "constants": {
@@ -11,6 +11,7 @@
    "astronomical": "iau2015"
   },
   "translation": "Units are in our syntax. For Astropy: ly is lyr, log10(X) is u.dex(X), mag and dex are u.MagUnit() and u.DexUnit(), \"\" is dimensionless; ^, / and parentheses are read by Astropy's generic format as written.",
+  "distances": "Distance(parallax=...).pc and Distance(d).distmod; errors to first order by the uncertainties package, of 1000 / parallax in mas and 5 log10(d / pc) - 5.",
   "propagation": "uncertainties package, first order, independent inputs. plus and minus convert b to a's unit first; the result is then converted from the natural unit (a, a b, a/b, a^n) to result_unit."
  },
  "units": [
@@ -3185,6 +3186,318 @@
    "expected": 6.437
   }
  ],
+ "log_linear": [
+  {
+   "from": "log10(L_sun)",
+   "to": "L_sun",
+   "value": -1.2,
+   "sigma": 0.1,
+   "expected": 0.06309573444801933,
+   "plus": 0.01633708902440885,
+   "minus": -0.01297701108529211
+  },
+  {
+   "from": "log10(L_sun)",
+   "to": "L_sun",
+   "value": 0.0,
+   "sigma": 0.1,
+   "expected": 1.0,
+   "plus": 0.2589254117941673,
+   "minus": -0.2056717652757185
+  },
+  {
+   "from": "log10(L_sun)",
+   "to": "L_sun",
+   "value": 1.0,
+   "sigma": 0.1,
+   "expected": 10.0,
+   "plus": 2.5892541179416746,
+   "minus": -2.056717652757184
+  },
+  {
+   "from": "log10(L_sun)",
+   "to": "L_sun",
+   "value": 5.25,
+   "sigma": 0.1,
+   "expected": 177827.94100389228,
+   "plus": 46044.1728529415,
+   "minus": -36574.18654161674
+  },
+  {
+   "from": "log10(L_sun)",
+   "to": "W",
+   "value": 0.0,
+   "sigma": 0.1,
+   "expected": 3.828e+26,
+   "plus": 9.911664763480726e+25,
+   "minus": -7.873115174754506e+25
+  },
+  {
+   "from": "log10(L_sun)",
+   "to": "W",
+   "value": 4.437,
+   "sigma": 0.1,
+   "expected": 1.0470608684302102e+31,
+   "plus": 2.7111066653184936e+30,
+   "minus": -2.1535085716116756e+30
+  },
+  {
+   "from": "log10(W)",
+   "to": "L_sun",
+   "value": 26.583,
+   "sigma": 0.1,
+   "expected": 1.000064637713744,
+   "plus": 0.25894214814081984,
+   "minus": -0.2056850594284102
+  },
+  {
+   "from": "log10(W)",
+   "to": "L_sun",
+   "value": 30.0,
+   "sigma": 0.1,
+   "expected": 2612.330198537095,
+   "plus": 676.3986723985668,
+   "minus": -537.2825634161995
+  },
+  {
+   "from": "log10(cm/s^2)",
+   "to": "m/s^2",
+   "value": 2.0,
+   "sigma": 0.1,
+   "expected": 1.0,
+   "plus": 0.2589254117941675,
+   "minus": -0.20567176527571862
+  },
+  {
+   "from": "log10(cm/s^2)",
+   "to": "m/s^2",
+   "value": 4.437,
+   "sigma": 0.1,
+   "expected": 273.5268726306714,
+   "plus": 70.82305813266703,
+   "minus": -56.25675474429664
+  },
+  {
+   "from": "mag",
+   "to": "",
+   "value": -1.46,
+   "sigma": 0.1,
+   "expected": 3.8370724549227875,
+   "plus": 0.3701938289216544,
+   "minus": -0.3376207846392152
+  },
+  {
+   "from": "mag",
+   "to": "",
+   "value": 0.0,
+   "sigma": 0.1,
+   "expected": 1.0,
+   "plus": 0.09647819614318509,
+   "minus": -0.08798916064409024
+  },
+  {
+   "from": "mag",
+   "to": "",
+   "value": 2.5,
+   "sigma": 0.1,
+   "expected": 0.1,
+   "plus": 0.0096478196143185,
+   "minus": -0.008798916064409038
+  },
+  {
+   "from": "mag",
+   "to": "",
+   "value": 15.0,
+   "sigma": 0.1,
+   "expected": 1e-06,
+   "plus": 9.647819614318282e-08,
+   "minus": -8.798916064409032e-08
+  },
+  {
+   "from": "dex",
+   "to": "",
+   "value": -0.5,
+   "sigma": 0.1,
+   "expected": 0.31622776601683794,
+   "plus": 0.08187940453665926,
+   "minus": -0.06503912286587993
+  },
+  {
+   "from": "dex",
+   "to": "",
+   "value": 0.0,
+   "sigma": 0.1,
+   "expected": 1.0,
+   "plus": 0.2589254117941673,
+   "minus": -0.2056717652757185
+  },
+  {
+   "from": "dex",
+   "to": "",
+   "value": 0.3,
+   "sigma": 0.1,
+   "expected": 1.9952623149688795,
+   "plus": 0.5166241165407006,
+   "minus": -0.41036912250776614
+  },
+  {
+   "from": "L_sun",
+   "to": "log10(L_sun)",
+   "value": 0.01,
+   "sigma": 0.001,
+   "expected": -2.0,
+   "plus": 0.04139268515822492,
+   "minus": -0.04575749056067524
+  },
+  {
+   "from": "L_sun",
+   "to": "log10(L_sun)",
+   "value": 1.0,
+   "sigma": 0.1,
+   "expected": 0.0,
+   "plus": 0.04139268515822508,
+   "minus": -0.045757490560675115
+  },
+  {
+   "from": "L_sun",
+   "to": "log10(L_sun)",
+   "value": 3.5,
+   "sigma": 0.35000000000000003,
+   "expected": 0.5440680443502757,
+   "plus": 0.04139268515822503,
+   "minus": -0.045757490560675185
+  },
+  {
+   "from": "L_sun",
+   "to": "log10(L_sun)",
+   "value": 100000.0,
+   "sigma": 10000.0,
+   "expected": 5.0,
+   "plus": 0.04139268515822536,
+   "minus": -0.045757490560674796
+  },
+  {
+   "from": "W",
+   "to": "log10(L_sun)",
+   "value": 3.828e+26,
+   "sigma": 3.8280000000000003e+25,
+   "expected": 0.0,
+   "plus": 0.04139268515822508,
+   "minus": -0.045757490560675115
+  },
+  {
+   "from": "W",
+   "to": "log10(L_sun)",
+   "value": 1e+30,
+   "sigma": 1.0000000000000001e+29,
+   "expected": 3.417028070895194,
+   "plus": 0.04139268515822536,
+   "minus": -0.045757490560674796
+  },
+  {
+   "from": "m/s^2",
+   "to": "log10(cm/s^2)",
+   "value": 9.80665,
+   "sigma": 0.980665,
+   "expected": 2.9915206755772688,
+   "plus": 0.04139268515822492,
+   "minus": -0.04575749056067524
+  },
+  {
+   "from": "m/s^2",
+   "to": "log10(cm/s^2)",
+   "value": 274.0,
+   "sigma": 27.400000000000002,
+   "expected": 4.437750562820388,
+   "plus": 0.04139268515822536,
+   "minus": -0.045757490560674796
+  },
+  {
+   "from": "",
+   "to": "mag",
+   "value": 1e-06,
+   "sigma": 1e-07,
+   "expected": 15.0,
+   "plus": 0.11439372640168699,
+   "minus": -0.1034817128955634
+  },
+  {
+   "from": "",
+   "to": "mag",
+   "value": 0.1,
+   "sigma": 0.010000000000000002,
+   "expected": 2.5,
+   "plus": 0.11439372640168788,
+   "minus": -0.10348171289556296
+  },
+  {
+   "from": "",
+   "to": "mag",
+   "value": 1.0,
+   "sigma": 0.1,
+   "expected": -0.0,
+   "plus": 0.1143937264016878,
+   "minus": -0.1034817128955627
+  },
+  {
+   "from": "",
+   "to": "mag",
+   "value": 2.0,
+   "sigma": 0.2,
+   "expected": -0.752574989159953,
+   "plus": 0.11439372640168788,
+   "minus": -0.10348171289556263
+  },
+  {
+   "from": "",
+   "to": "dex",
+   "value": 0.5,
+   "sigma": 0.05,
+   "expected": -0.3010299956639812,
+   "plus": 0.041392685158225084,
+   "minus": -0.04575749056067513
+  },
+  {
+   "from": "",
+   "to": "dex",
+   "value": 1.0,
+   "sigma": 0.1,
+   "expected": 0.0,
+   "plus": 0.04139268515822508,
+   "minus": -0.045757490560675115
+  },
+  {
+   "from": "",
+   "to": "dex",
+   "value": 2.0,
+   "sigma": 0.2,
+   "expected": 0.3010299956639812,
+   "plus": 0.041392685158225084,
+   "minus": -0.04575749056067513
+  }
+ ],
+ "log_linear_incompatible": [
+  {
+   "from": "log10(L_sun)",
+   "to": "m"
+  },
+  {
+   "from": "mag",
+   "to": "W"
+  },
+  {
+   "from": "L_sun",
+   "to": "mag"
+  },
+  {
+   "from": "L_sun",
+   "to": "log10(m)"
+  },
+  {
+   "from": "dex",
+   "to": "L_sun"
+  }
+ ],
  "propagation": [
   {
    "op": "plus",
@@ -3891,6 +4204,82 @@
    "sigma": 0.0125
   }
  ],
+ "distances": {
+  "parallaxes": [
+   {
+    "value": 768.0665,
+    "sigma": 0.0499,
+    "unit": "mas",
+    "distance_pc": 1.3019705975979943,
+    "distance_sigma_pc": 8.458685910678297e-05
+   },
+   {
+    "value": 2.0,
+    "sigma": 0.1,
+    "unit": "mas",
+    "distance_pc": 500.0,
+    "distance_sigma_pc": 25.0
+   },
+   {
+    "value": 0.00512,
+    "sigma": 0.0001,
+    "unit": "arcsec",
+    "distance_pc": 195.31249999999997,
+    "distance_sigma_pc": 3.8146972656249996
+   },
+   {
+    "value": 0.05,
+    "sigma": 0.02,
+    "unit": "mas",
+    "distance_pc": 19999.999999999996,
+    "distance_sigma_pc": 7999.999999999999
+   },
+   {
+    "value": 100.0,
+    "sigma": 0.0,
+    "unit": "mas",
+    "distance_pc": 10.0,
+    "distance_sigma_pc": 0.0
+   }
+  ],
+  "moduli": [
+   {
+    "value": 10.0,
+    "sigma": 0.5,
+    "unit": "pc",
+    "distmod_mag": 0.0,
+    "distmod_sigma_mag": 0.10857362047581295
+   },
+   {
+    "value": 1.302,
+    "sigma": 0.0001,
+    "unit": "pc",
+    "distmod_mag": -4.426945078839134,
+    "distmod_sigma_mag": 0.00016677975495516583
+   },
+   {
+    "value": 4.2465,
+    "sigma": 0.0003,
+    "unit": "ly",
+    "distmod_mag": -4.4269737339409945,
+    "distmod_sigma_mag": 0.0001534067403402514
+   },
+   {
+    "value": 8.15,
+    "sigma": 0.15,
+    "unit": "kpc",
+    "distmod_mag": 14.55578804369988,
+    "distmod_sigma_mag": 0.039965749868397404
+   },
+   {
+    "value": 500.0,
+    "sigma": 0.0,
+    "unit": "pc",
+    "distmod_mag": 8.494850021680094,
+    "distmod_sigma_mag": 0.0
+   }
+  ]
+ },
  "constants": {
   "c": {
    "name": "Speed of light in vacuum",

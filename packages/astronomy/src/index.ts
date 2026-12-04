@@ -3,6 +3,7 @@
 // @arcosmos/erfa. No key, no network: it runs the same in a browser, Node, Deno, Bun or a Worker.
 export { type AngleUnit, type FormatAngleOptions, formatAngle, parseAngle } from './angles.ts'
 export * from './constants.ts'
+export { distanceFromParallax, distanceModulus, distanceModulusPc, parallaxDistancePc } from './distance.ts'
 export type { Mat3, Vec3 } from '@arcosmos/erfa'
 export {
   type AngleInput, type Equinox, FRAME_COMPONENTS, FRAME_PROPER_MOTIONS, type FrameName, type MotionInput, SkyCoord,

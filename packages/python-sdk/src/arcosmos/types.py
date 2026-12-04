@@ -72,12 +72,15 @@ class Object(TypedDict):
       L_sun) * (5772 K / T)^2`, with the IAU nominal solar temperature, from a luminosity (or
       `log_luminosity`) and an effective temperature that one publication in the literature
       compilation gives together. One sigma: `sigma_R / R = sqrt((sigma_L / 2L)^2 + (2 sigma_T /
-      T)^2)`, or null when either has no error. Among several publications, the most precise pair,
-      else the first listed. It is given only when no angular diameter can be placed: the luminosity
-      rests on the distance and extinction its paper assumed, and the temperature on a model, so it
-      is the least direct.
+      T)^2)`, or null when either has no error. A `log_luminosity` converts to `L` with each end of
+      its error, `10^(log L + sigma)` and `10^(log L - sigma)`, and the larger side is `sigma_L`.
+      Among several publications, the most precise pair, else the first listed. It is given only
+      when no angular diameter can be placed: the luminosity rests on the distance and extinction
+      its paper assumed, and the temperature on a model, so it is the least direct.
 
-    At most one `radius` is given, by the first method above that has its inputs.
+    The error of an input is its symmetric error, or the larger side of an asymmetric one; an error
+    of zero counts as none. At most one `radius` is given, by the first method above that has its
+    inputs.
     """
     sources: list[CatalogRecord]
 

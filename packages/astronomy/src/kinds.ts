@@ -85,13 +85,24 @@ export type ConvertibleKind<K extends string> =
   | (K extends 'dex' ? 'magnitude' : never)
 
 /**
+ * The kinds a quantity of kind K converts to with `to`: ConvertibleKind's, and between log10 of
+ * a unit and the unit, and mag and dex and a plain number.
+ */
+export type ConversionKind<K extends string> =
+  | ConvertibleKind<K>
+  | (K extends `log(${infer L extends LinearKind})` ? L : never)
+  | (K extends Exclude<LinearKind, 'dimensionless'> ? `log(${K})` : never)
+  | (K extends 'magnitude' | 'dex' ? 'dimensionless' : never)
+  | (K extends 'dimensionless' ? 'magnitude' | 'dex' : never)
+
+/**
  * What a unit argument of kind K may be: a known unit of that kind, written out, for a known
  * kind; any text for a kind the type system can't tell.
  */
 export type UnitText<K extends string> = string extends K ? string : SymbolOf<K>
 
 /** A unit a quantity of kind K converts to, as text or a Unit. */
-export type UnitTarget<K extends string> = UnitText<ConvertibleKind<K>> | Unit<ConvertibleKind<K>>
+export type UnitTarget<K extends string> = UnitText<ConversionKind<K>> | Unit<ConversionKind<K>>
 
 /** The kind of a unit given as text or as a Unit. */
 export type TargetKind<T> = T extends Unit<infer K> ? K : T extends string ? KindOf<T> : Kind
