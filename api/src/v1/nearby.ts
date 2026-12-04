@@ -10,7 +10,8 @@ import { z } from '@hono/zod-openapi'
 import { apiRoute, cursorParam, hasPlanetsParam } from './router.ts'
 import type { Sql } from '../db.ts'
 import { ApiError } from './envelope.ts'
-import { gaiaSourceOfObjectId } from './gaia-objects.ts'
+import { gaiaDr4SourceOfObjectId, gaiaSourceOfObjectId } from './gaia-objects.ts'
+import { gaia } from './gaia-sources.ts'
 import { objectSummary } from './objects.ts'
 import { distanceParam, parseDistance } from './quantities.ts'
 import {
@@ -521,8 +522,13 @@ async function starFor(sql: Sql, object: ObjectSummary): Promise<StarOf> {
  */
 async function starOf(sql: Sql, objectId: string): Promise<StarRow | null> {
   // A Gaia source with no stored object has no link, but may still be a row: most of the
-  // table's rows are GCNS's, keyed by Gaia source id.
-  const gaiaSource = gaiaSourceOfObjectId(objectId)
+  // table's rows are GCNS's, keyed by Gaia DR3 source id. A DR4 source is found by its DR3
+  // counterpart's.
+  const dr4Source = gaiaDr4SourceOfObjectId(objectId)
+  const gaiaSource = dr4Source !== null
+    ? (await gaia().dr4Link(dr4Source))?.dr3 ?? null
+    : gaiaSourceOfObjectId(objectId)
+  if (dr4Source !== null && gaiaSource === null) return null
   if (gaiaSource !== null) {
     const [own] = await sql<StarRow[]>`
       select ${STAR_COLUMNS(sql)}, rel.release_identifier as release, 2 as link_rank

@@ -1,4 +1,6 @@
-// Reading Gaia DR3 sources from the tiles on R2 (../gaia/catalog.ts), for the request.
+// Reading Gaia sources from the tiles on R2 (../gaia/catalog.ts), for the request: DR3's,
+// and DR4's with their companion of astrophysical parameters and the links from DR3 to DR4
+// (GAIA_DR4.md at the repo root).
 //
 // The functions that resolve and load objects take only a database client, and are called
 // from every object route. Rather than hand each of them the bucket too, the request's
@@ -18,33 +20,73 @@ import { ApiError } from './envelope.ts'
 
 /** The build of the Gaia DR3 subset the API reads (ingest/README.md, Gaia DR3 subset). */
 export const GAIA_DR3_BUILD = 'v2'
-const PREFIX = `catalogs/gaia/dr3/${GAIA_DR3_BUILD}`
+/** The builds of Gaia DR4 the API reads: core and companion share a name (GAIA_DR4.md). */
+export const GAIA_DR4_BUILD = 'v1'
+/** The build of the links from renumbered Gaia DR3 sources to DR4 (`gaia-dr4-links`). */
+export const GAIA_DR4_LINKS_BUILD = 'v1'
+export const GAIA_PREFIXES = {
+  dr3: `catalogs/gaia/dr3/${GAIA_DR3_BUILD}`,
+  dr4: `catalogs/gaia/dr4/${GAIA_DR4_BUILD}`,
+  dr4Companion: `catalogs/gaia/dr4-ap/${GAIA_DR4_BUILD}`,
+  dr4Links: `catalogs/gaia/dr4-links/${GAIA_DR4_LINKS_BUILD}`,
+} as const
+
+/** A Gaia DR4 source that exists, and the DR3 source it probably is (dr3_source_id), if any. */
+export interface Dr4Link {
+  dr3: bigint | null
+}
 
 export interface GaiaLookup {
   /** The source's row, or null when Gaia DR3 has no such source, or no build can be read. */
   dr3(sourceId: bigint): Promise<Row | null>
   /** Whether Gaia DR3 has the source, without reading its row unless it was read already. */
   exists(sourceId: bigint): Promise<boolean>
+  /**
+   * The DR4 source's row: its core columns and its companion's, or null when Gaia DR4 has
+   * no such source, or no build can be read. Without a companion build, the core alone.
+   */
+  dr4(sourceId: bigint): Promise<Row | null>
+  /** Whether Gaia DR4 has the source, and its DR3 counterpart, from its ids' row group alone. */
+  dr4Link(sourceId: bigint): Promise<Dr4Link | null>
+  /**
+   * The Gaia DR4 source a DR3 source probably is: the same number when that DR4 source's
+   * dr3_source_id names it (97% of them), else the links build's, confirmed the same way.
+   * Null when there is none, or no build can be read.
+   */
+  dr4Of(dr3SourceId: bigint): Promise<bigint | null>
 }
 
-const NONE: GaiaLookup = { dr3: async () => null, exists: async () => false }
+const NONE: GaiaLookup = {
+  dr3: async () => null, exists: async () => false,
+  dr4: async () => null, dr4Link: async () => null, dr4Of: async () => null,
+}
 const request = new AsyncLocalStorage<GaiaLookup>()
 
 /** How many sources' locations and rows an isolate keeps, the least recently used going first. */
 export const LOCATIONS_KEPT = 4096
 export const ROWS_KEPT = 512
 
-/** What an isolate has read from one bucket's build, by source id. */
+type Located = SourceLocation & { values?: Row }
+
+/** What an isolate has read from one bucket's builds, by source id, each release apart. */
 interface Kept {
   locations: Map<bigint, Promise<SourceLocation | null>>
   rows: Map<bigint, Promise<Row | null>>
+  dr4Locations: Map<bigint, Promise<Located | null>>
+  dr4Rows: Map<bigint, Promise<Row | null>>
+  dr4Of: Map<bigint, Promise<bigint | null>>
 }
 
 const kept = new WeakMap<object, Kept>()
 
 function keptFor(bucket: R2Bucket): Kept {
   let found = kept.get(bucket)
-  if (!found) kept.set(bucket, found = { locations: new Map(), rows: new Map() })
+  if (!found) {
+    kept.set(bucket, found = {
+      locations: new Map(), rows: new Map(),
+      dr4Locations: new Map(), dr4Rows: new Map(), dr4Of: new Map(),
+    })
+  }
   return found
 }
 
@@ -75,23 +117,28 @@ async function tiles<T>(read: () => Promise<T>): Promise<T> {
   }
 }
 
-/** The build, opened once per isolate and bucket: two small files, then footers as tiles are read. */
-const builds = new WeakMap<object, Promise<GaiaCatalog | null>>()
+/** Each build, opened once per isolate and bucket: two small files, then footers as tiles are read. */
+const builds = new WeakMap<object, Map<string, Promise<GaiaCatalog | null>>>()
 
-function build(bucket: R2Bucket): Promise<GaiaCatalog | null> {
-  let opened = builds.get(bucket)
+function build(bucket: R2Bucket, prefix: string): Promise<GaiaCatalog | null> {
+  let byPrefix = builds.get(bucket)
+  if (!byPrefix) builds.set(bucket, byPrefix = new Map())
+  let opened = byPrefix.get(prefix)
   if (!opened) {
-    opened = GaiaCatalog.open(r2Store(bucket), PREFIX).catch((error: unknown) => {
+    opened = GaiaCatalog.open(r2Store(bucket), prefix).catch((error: unknown) => {
       // No build in this bucket, as in local development with an empty simulated bucket.
       // Not kept, so a build published later is found.
-      console.warn(`Gaia DR3 tiles can't be read (${String(error)}); Gaia-only sources won't resolve.`)
-      builds.delete(bucket)
+      console.warn(`Gaia tiles at ${prefix} can't be read (${String(error)}); its sources won't resolve.`)
+      byPrefix.delete(prefix)
       return null
     })
-    builds.set(bucket, opened)
+    byPrefix.set(prefix, opened)
   }
   return opened
 }
+
+const sourceIdOf = (value: unknown): bigint | null =>
+  typeof value === 'string' && /^\d{1,19}$/.test(value) ? BigInt(value) : null
 
 /**
  * A lookup for one request, sharing what the isolate has read from the bucket. Without a
@@ -100,12 +147,21 @@ function build(bucket: R2Bucket): Promise<GaiaCatalog | null> {
  */
 export function gaiaLookup(bucket: R2Bucket | undefined): GaiaLookup {
   if (!bucket) return NONE
-  const { locations, rows } = keptFor(bucket)
+  const { locations, rows, dr4Locations, dr4Rows, dr4Of } = keptFor(bucket)
   const locate = (catalog: GaiaCatalog, sourceId: bigint) =>
     remember(locations, sourceId, LOCATIONS_KEPT, () => tiles(() => catalog.locate(sourceId)))
+  // A DR4 source's location comes with its dr3_source_id, read with the ids.
+  const locateDr4 = (catalog: GaiaCatalog, sourceId: bigint) =>
+    remember(dr4Locations, sourceId, LOCATIONS_KEPT, () => tiles(() => catalog.locateWith(sourceId, ['dr3_source_id'])))
+  const link = async (sourceId: bigint): Promise<Dr4Link | null> => {
+    const catalog = await build(bucket, GAIA_PREFIXES.dr4)
+    if (!catalog) return null
+    const location = await locateDr4(catalog, sourceId)
+    return location ? { dr3: sourceIdOf(location.values?.dr3_source_id) } : null
+  }
   return {
     async dr3(sourceId) {
-      const catalog = await build(bucket)
+      const catalog = await build(bucket, GAIA_PREFIXES.dr3)
       if (!catalog) return null
       return remember(rows, sourceId, ROWS_KEPT, async () => {
         const location = await locate(catalog, sourceId)
@@ -113,11 +169,46 @@ export function gaiaLookup(bucket: R2Bucket | undefined): GaiaLookup {
       })
     },
     async exists(sourceId) {
-      const catalog = await build(bucket)
+      const catalog = await build(bucket, GAIA_PREFIXES.dr3)
       if (!catalog) return false
       const row = rows.get(sourceId)
       if (row) return (await row) !== null
       return (await locate(catalog, sourceId)) !== null
+    },
+    async dr4(sourceId) {
+      const catalog = await build(bucket, GAIA_PREFIXES.dr4)
+      if (!catalog) return null
+      return remember(dr4Rows, sourceId, ROWS_KEPT, async () => {
+        const location = await locateDr4(catalog, sourceId)
+        if (!location) return null
+        const where: SourceLocation = { path: location.path, group: location.group, index: location.index }
+        // The companion holds the same rows in the same order and row groups.
+        const companion = await build(bucket, GAIA_PREFIXES.dr4Companion)
+        const [core, parameters] = await Promise.all([
+          tiles(() => catalog.rowAt(where)),
+          companion ? tiles(() => companion.rowAt(where)) : Promise.resolve(null),
+        ])
+        if (parameters && parameters.source_id !== core.source_id) {
+          console.error(`Gaia DR4 companion row ${JSON.stringify(where)} is ${parameters.source_id}, not ${core.source_id}`)
+          return core
+        }
+        return { ...parameters, ...core }
+      })
+    },
+    dr4Link: link,
+    dr4Of(dr3SourceId) {
+      return remember(dr4Of, dr3SourceId, LOCATIONS_KEPT, async () => {
+        // The same number, when DR4 says that source is this one.
+        const same = await link(dr3SourceId)
+        if (same?.dr3 === dr3SourceId) return dr3SourceId
+        // Else the renumbered source the links name, confirmed by its own dr3_source_id.
+        const links = await build(bucket, GAIA_PREFIXES.dr4Links)
+        if (!links) return null
+        const row = await tiles(() => links.findSorted(dr3SourceId, Number(dr3SourceId >> 35n), 'dr3_source_id', ['source_id']))
+        const renumbered = sourceIdOf(row?.source_id)
+        if (renumbered === null) return null
+        return (await link(renumbered))?.dr3 === dr3SourceId ? renumbered : null
+      })
     },
   }
 }

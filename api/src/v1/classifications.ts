@@ -14,7 +14,7 @@ import {
   type SimbadTypeRef,
 } from './classifications-schemas.ts'
 import { ApiError, bibcodeReference } from './envelope.ts'
-import { gaiaSourceOfObjectId } from './gaia-objects.ts'
+import { isGaiaObjectId } from './gaia-objects.ts'
 import { catalogInfo, objectSummary, resolveObject } from './objects.ts'
 import { apiRoute, createRouter, resolutionCatalogs } from './router.ts'
 import {
@@ -267,7 +267,7 @@ export async function loadClassifications(sql: Sql, id: string) {
       order by r.confidence desc, r.record_key`,
   ])
   // A Gaia source with no stored object has no SIMBAD record, so no classifications either.
-  const object = stored ?? (gaiaSourceOfObjectId(id) !== null
+  const object = stored ?? (isGaiaObjectId(id)
     ? { ...(await objectSummary(sql, id)), object_type_catalog_id: null }
     : undefined)
   if (!object) throw new ApiError(404, 'not_found', `No object has id ${id}.`)

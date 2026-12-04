@@ -98,7 +98,8 @@ clean public API.
     catalog `gaia-dr4`: core tiles of `gaia_source` (2.0 billion sources, 44 columns) and an
     aligned companion of astrophysical parameters from `ap_xp`, both read from ESA's bulk
     Parquet by `pnpm ingest gaia-dr4-tiles`. The current builds are `catalogs/gaia/dr4/v1`
-    (267 GB) and `catalogs/gaia/dr4-ap/v1` (163 GB); the API doesn't read them yet.
+    (267 GB), `catalogs/gaia/dr4-ap/v1` (163 GB) and the DR3-to-DR4 links
+    `catalogs/gaia/dr4-links/v1` (558 MB); the API reads them (see Gaia DR4, under Objects).
     **[GAIA_DR4.md](GAIA_DR4.md) is the full plan:** what we take, how it's built, the
     identity rules, how the apps use it, and the warnings it needs.
   - DR4's `dr3_neighbourhood` table links its sources to DR3's, and so to SIMBAD, from day one.
@@ -114,7 +115,7 @@ clean public API.
 | Tier               | Data                                                                       | Where                          |
 | ------------------ | -------------------------------------------------------------------------- | ------------------------------ |
 | Hosted in full     | NASA Exoplanet Archive, nearby stars, alias index, SIMBAD (objects, identifiers, types, hierarchy), popular small VizieR catalogs | PostgreSQL |
-| Hosted as a subset | Every Gaia DR3 row, 33 columns including errors and correlations           | R2, HATS Parquet               |
+| Hosted as a subset | Every Gaia DR3 row, 33 columns including errors and correlations; every Gaia DR4 `gaia_source` row, 44 columns plus a companion of 56 astrophysical-parameter columns, and the DR3-to-DR4 links | R2, HATS Parquet               |
 | Fetched on demand  | Other Gaia columns, SIMBAD measurements and bibliography, names newer than the last SIMBAD sync, long-tail VizieR catalogs | Upstream, throttled and cached |
 
 ```text
@@ -443,6 +444,60 @@ and the frontend shows the same reference inside the site at `/docs/api`.
   - **In a deployed Worker** (`wrangler tail`, 2026-12-01), a lookup of a Gaia-only source
     took 0.5 to 1 s and 150 to 290 ms of CPU, against 0.35 s and 26 ms for a stored object.
     The row group's read and decoding are most of it.
+- **Gaia DR4** ([GAIA_DR4.md](GAIA_DR4.md); `gaia-objects.ts`, `gaia-sources.ts`, `objects.ts`).
+  DR4 numbered its sources afresh, so it is its own catalog, `gaia-dr4`, with its own
+  computed ids (`67616961-0004-8…`, `gaiaDr4ObjectId`) and namespace `gaia_dr4`.
+  - **`Gaia DR4 <id>` resolves** for any of `gaia_source`'s 2.0 billion sources
+    (`gaiaDr4Outcome`). The DR4 row's `dr3_source_id` (DR4's own cross-match) leads to the
+    stored object of its DR3 counterpart when there is one (`matched_by: dr3_neighbourhood`);
+    otherwise the source is an object of its own.
+  - **DR4 is the default for Gaia-only stars.** A DR3 designation or computed id that no stored
+    object answers to resolves to the DR4 source it probably is (`gaia().dr4Of`), the DR3 id
+    as `merged_from`. Where DR4 has none, it stays a DR3 object.
+    - The DR4 source is found by the same number when that DR4 row's `dr3_source_id` names
+      the DR3 source (96.9% of probable matches).
+    - Else it is found in the links build (`catalogs/gaia/dr4-links/v1`, `pnpm ingest
+      gaia-dr4-links`): the 54,649,882 DR3 sources DR4 renumbered, by DR3 id. The answer is
+      checked the same way.
+    - 17,389 DR3 sources split ambiguously between renumbered DR4 sources stay DR3.
+    - With no DR4 build in the bucket (as in the DR3-only test fixture), nothing changes.
+  - **A stored object whose `gaia_dr3` identifier has a DR4 counterpart** lists its DR4
+    designation, record and measurements beside DR3's, at most two (`dr4OfStored`). This adds
+    a DR4 read to such lookups.
+  - **What a DR4 object or record holds:** the core row and its companion's, read at the same
+    location (`gaia().dr4`). Its measurements are built by `gaiaDr4Measurements`:
+    - `basis` names the module each value came from (the `*_origin` columns);
+    - notes carry ESA's unreliable-astrometry and unreliable-photometry flags;
+    - `parallax_zero_point` is ESA's tentative zero-point, to subtract before computing a
+      distance;
+    - the astrophysical parameters are model estimates under `_estimated` quantities
+      (`radius_estimated`, never `radius`), with the 16th and 84th percentiles as
+      `percentiles` uncertainties;
+    - ESA's preferred value appears separately, without an uncertainty, only where it came
+      from a module other than GSP-Phot;
+    - the class probabilities, plus `classification` for membership of the quasar and galaxy
+      candidate tables.
+  - **`GET /catalogs/gaia-dr4/records/{id}`** gives all 98 columns, core first. The reader's
+    `Row` carries booleans as booleans.
+  - **The builds read** are `GAIA_DR4_BUILD` and `GAIA_DR4_LINKS_BUILD` (`v1`, `v1`) in
+    `gaia-sources.ts`.
+  - **Registration:** `pnpm ingest gaia-release --release dr4 --build v1 --links v1` records the
+    catalog: its license (CC BY-NC 3.0 IGO, for DR3 too), its citation (the mission paper and
+    the DR4 release paper), and the columns of both tables (`gaia_source` and
+    `astrophysical_parameters`).
+  - **Measured through `wrangler dev` against the real bucket (2026-12-02),** reads proxied
+    from the desktop:
+    - a DR4-only source 1.9 s cold;
+    - a renumbered DR3 source through the links 5.6 s cold;
+    - Proxima Centauri with its DR4 values 0.5 s, TRAPPIST-1 2.5 s cold;
+    - follow-ups about 0.1 s once read.
+
+    Not yet measured in a deployed Worker.
+  - **Tests:** `test/fixtures/gaia-dr4-build.ts` holds real rows of v1 around Proxima, the
+    unnamed GCNS star and a renumbered source. `gaia-dr4-build.py` generates it.
+    `fixtureBucket({ dr4: true })` serves it beside DR3's.
+    - The response cache is shared, so the DR4 suite asks for URLs of its own (other
+      spellings of the same identifiers).
 - **Names resolve through `resolve_identifier`** (SQL, `db/migrations/0006`, `0016`): the query
   is normalized (`normalize_identifier`: case, spacing, punctuation, Greek letters and their
   names, constellation genitives), matched against our identifiers and SIMBAD's, and ranked by
@@ -677,7 +732,8 @@ limit, 100 positions at one request per 10, and stored objects only for now.
 - `GET /catalogs` and `/catalogs/{id}` cover releases, licenses, citations and column
   documentation.
 - `GET /catalogs/{id}/records/{key}` returns one row as published. A JMDC record returns all
-  of its rows, in `rows`. A `gaia-dr3` record is read from the Gaia tiles, for any source id.
+  of its rows, in `rows`. A `gaia-dr3` or `gaia-dr4` record is read from the Gaia tiles, for
+  any source id (DR4's with its astrophysical parameters, after the core columns).
 
 **Exoplanets** (`exoplanets.ts`)
 

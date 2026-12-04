@@ -74,6 +74,8 @@ FOLDERS = {
 DR4_SOURCES = 2_000_033_276          # gaia_source rows, as ESA's archive and readme give them
 CORE_ROOT = "catalogs/gaia/dr4"
 COMPANION_ROOT = "catalogs/gaia/dr4-ap"
+LINKS_ROOT = "catalogs/gaia/dr4-links"
+LINK_ROW_GROUP_ROWS = 10_000
 INDEX_COLUMN = "_healpix_29"
 HEALPIX_INDEX_ORDER = 29
 SOURCE_ID_ORDER = 12                 # a source_id holds its order-12 pixel above bit 35
@@ -898,3 +900,130 @@ def build(cfg: Config, *, name: str, stage: Path | None = None, regions: list[st
         "counts": provenance["counts"],
         "minutes": round((time.monotonic() - started) / 60, 1),
     }
+
+
+# --- DR3 to DR4, where DR4 renumbered a source -------------------------------------------------
+
+def renumbered_links(dr3: np.ndarray, dr4: np.ndarray) -> tuple[np.ndarray, np.ndarray, int]:
+    """The probable matches whose DR4 number differs from the DR3 one, one per DR3 source:
+    a DR3 source matched by more than one such DR4 source is ambiguous and left out. Returns
+    the DR3 ids (sorted), their DR4 ids, and how many DR3 sources were left out."""
+    keep = dr3 != dr4
+    dr3, dr4 = dr3[keep], dr4[keep]
+    order = np.argsort(dr3, kind="stable")
+    dr3, dr4 = dr3[order], dr4[order]
+    unique, counts = np.unique(dr3, return_counts=True)
+    single = np.isin(dr3, unique[counts == 1])
+    return dr3[single], dr4[single], int((counts > 1).sum())
+
+
+def build_links(cfg: Config, *, name: str, workers: int = 6) -> dict[str, Any]:
+    """Build catalogs/gaia/dr4-links/<name>/: for every Gaia DR3 source whose probable DR4
+    match (dr3_neighbourhood) carries another number, that DR4 source id. The other 97% keep
+    their number, which the API checks first (a DR4 row of the same number whose
+    dr3_source_id names the DR3 source).
+
+    Rows are partitioned by the order-12 pixel the DR3 id encodes, on the DR4 build's tiles,
+    and sorted by dr3_source_id in 10,000-row groups: a lookup reads one row group of one tile.
+    """
+    if not BUILD_NAME.fullmatch(name):
+        raise IngestError(f"Build name {name!r}: use lowercase letters, digits and hyphens")
+    store = open_raw_store(cfg)
+    if not isinstance(store, R2RawStore):
+        raise IngestError("The Gaia links are written to R2. Set the R2_* variables in ingest/.env.")
+    prefix = f"{LINKS_ROOT}/{name}"
+    if store.head(f"{prefix}/metadata.json"):
+        raise IngestError(f"Build {name} is already published ({prefix}/metadata.json exists) and "
+                          "is never changed. Pass a new --build.")
+    started = time.monotonic()
+    esa = Esa(connections=max(32, workers * 8))
+    try:
+        files = esa.list(FOLDERS["dr3_neighbourhood"])
+        by_region: dict[str, list[EsaFile]] = {}
+        for file in files:
+            by_region.setdefault(file.region, []).append(file)
+        tiles = {r: region_tile(r) for r in by_region}
+        counts = {"probable": 0, "same_number": 0}
+        parts: list[tuple[np.ndarray, np.ndarray]] = []
+        lock = threading.Lock()
+
+        def read(region: str) -> dict[str, Any]:
+            dr3s, dr4s, fetched, probable = [], [], 0, 0
+            for file in sorted(by_region[region], key=lambda f: f.key):
+                table, _, f = esa.read(file, NEIGHBOURHOOD_READ)
+                fetched += f
+                table = table.filter(pc.fill_null(table["probable_match"], False))
+                probable += table.num_rows
+                dr3s.append(table["dr3_source_id"].to_numpy())
+                dr4s.append(table["source_id"].to_numpy())
+            dr3, dr4 = np.concatenate(dr3s), np.concatenate(dr4s)
+            with lock:
+                counts["probable"] += probable
+                counts["same_number"] += int((dr3 == dr4).sum())
+                parts.append((dr3[dr3 != dr4], dr4[dr3 != dr4]))
+            return {"fetched": fetched, "probable": probable, "renumbered": int((dr3 != dr4).sum())}
+
+        _run(workers, sorted(by_region), read, _Progress("links", len(by_region)),
+             lambda r: (f"{r['probable']:,} probable, {r['renumbered']:,} renumbered",
+                        r["fetched"], 0))
+    finally:
+        esa.close()
+
+    dr3, dr4, ambiguous = renumbered_links(np.concatenate([p[0] for p in parts]),
+                                           np.concatenate([p[1] for p in parts]))
+    index29 = (dr3 >> 35) << (2 * (HEALPIX_INDEX_ORDER - SOURCE_ID_ORDER))
+    orders, npixes = assign_tiles(index29, set(tiles.values()))
+    workdir = cfg.data_dir / "gaia" / "dr4-links" / name
+    records: list[dict[str, Any]] = []
+    keys = orders * (1 << 40) + npixes
+    boundaries = np.flatnonzero(np.diff(keys[np.argsort(keys, kind="stable")])) + 1
+    order = np.argsort(keys, kind="stable")
+    with ThreadPoolExecutor(16, thread_name_prefix="dr4-links") as pool:
+        def upload(group: np.ndarray) -> dict[str, Any]:
+            tile = Tile(int(orders[group[0]]), int(npixes[group[0]]))
+            rows = np.sort(group)  # dr3 is sorted, so by position in it
+            table = pa.table({"dr3_source_id": pa.array(dr3[rows]), "source_id": pa.array(dr4[rows])})
+            path = workdir / tile.relative_path
+            path.parent.mkdir(parents=True, exist_ok=True)
+            pq.write_table(table, path, row_group_size=LINK_ROW_GROUP_ROWS, compression=CODEC,
+                           use_dictionary=False, write_statistics=True,
+                           column_encoding={"dr3_source_id": "DELTA_BINARY_PACKED"})
+            record = {"path": tile.relative_path, "rows": table.num_rows} | _describe(path)
+            store.put(f"{prefix}/{tile.relative_path}", path, record["sha256"], compress=False)
+            path.unlink()
+            return record
+        records = sorted(pool.map(upload, np.split(order, boundaries)), key=lambda r: r["path"])
+
+    partition_info = "Norder,Npix\n" + "".join(
+        f"{t.order},{t.npix}\n" for t in sorted(tiles.values(), key=lambda t: (t.order, t.npix)))
+    metadata = {
+        "catalog": "gaia-dr4-links", "release": "Gaia DR4", "build": name, "status": "complete",
+        "epoch": 2017.5, "frame": "ICRS",
+        "built_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "ingest_version": ingest_version(), "row_group_rows": LINK_ROW_GROUP_ROWS,
+        "compression": CODEC, "sort": "dr3_source_id",
+        "partition": "the order-12 pixel the DR3 source id encodes, on the DR4 build's tiles",
+        "rows": int(len(dr3)), "bytes": sum(r["bytes"] for r in records),
+        "counts": counts | {"renumbered": int(len(dr3)), "ambiguous_left_out": ambiguous},
+        "rule": "Gaia DR3 sources whose probable DR4 match (dr3_neighbourhood) has another "
+                "number. A DR3 source probably matched by two or more renumbered DR4 sources "
+                "is left out (ambiguous_left_out).",
+        "columns": [
+            {"name": "dr3_source_id", "unit": None, "description": "Gaia DR3 source identifier"},
+            {"name": "source_id", "unit": None,
+             "description": "Gaia DR4 source identifier of its probable match"},
+        ],
+        "source": {"repository": f"{CDN}/{ROOT}/{FOLDERS['dr3_neighbourhood']}/",
+                   "files": [f.record() for f in sorted(files, key=lambda f: f.key)]},
+        "tiles": records,
+    }
+    workdir.mkdir(parents=True, exist_ok=True)
+    for file_name, body in (("partition_info.csv", partition_info.encode()),
+                            ("metadata.json", json.dumps(metadata, indent=1).encode())):
+        path = workdir / file_name
+        path.write_bytes(body)
+        store.put(f"{prefix}/{file_name}", path, sha256_file(path), compress=False)
+        path.unlink()
+    return {"build": name, "uri": f"r2://{store.bucket}/{prefix}", "tiles": len(records),
+            "counts": metadata["counts"], "megabytes": round(metadata["bytes"] / 1e6, 1),
+            "minutes": round((time.monotonic() - started) / 60, 1)}

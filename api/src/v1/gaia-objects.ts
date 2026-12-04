@@ -21,28 +21,30 @@ import type { Row } from '../gaia/catalog.ts'
 import type { Measurement, ObjectSummary, Position, Source } from './schemas.ts'
 
 export const GAIA_DR3 = 'gaia-dr3'
+export const GAIA_DR4 = 'gaia-dr4'
 /** The epoch of every Gaia DR3 position, as a Julian year. */
 const DR3_EPOCH = 2016
+/** The epoch of every Gaia DR4 position, as a Julian year. */
+export const DR4_EPOCH = 2017.5
 
 const DR3_PREFIX = '67616961-0003-8'
+const DR4_PREFIX = '67616961-0004-8'
 const LOW_BITS = 62n
 const LOW_MASK = (1n << LOW_BITS) - 1n
 /** A source id is a positive 64-bit integer. */
 const MAX_SOURCE_ID = (1n << 63n) - 1n
 
-/** The id of the object that stands for a Gaia DR3 source with no stored object. */
-export function gaiaObjectId(sourceId: bigint): string {
+function objectIdOf(prefix: string, sourceId: bigint): string {
   if (sourceId < 0n || sourceId > MAX_SOURCE_ID) throw new RangeError(`not a Gaia source id: ${sourceId}`)
   const high = (sourceId >> LOW_BITS).toString(16).padStart(3, '0')
   // The variant's two bits (10) lead the 64 that hold the low 62 of the source id.
   const low = ((2n << LOW_BITS) | (sourceId & LOW_MASK)).toString(16).padStart(16, '0')
-  return `${DR3_PREFIX}${high}-${low.slice(0, 4)}-${low.slice(4)}`
+  return `${prefix}${high}-${low.slice(0, 4)}-${low.slice(4)}`
 }
 
-/** The Gaia DR3 source id an object id stands for, or null if it isn't one of these. */
-export function gaiaSourceOfObjectId(id: string): bigint | null {
+function sourceOfObjectId(prefix: string, id: string): bigint | null {
   const text = id.toLowerCase()
-  if (!text.startsWith(DR3_PREFIX) || !/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(text)) {
+  if (!text.startsWith(prefix) || !/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(text)) {
     return null
   }
   const high = BigInt(`0x${text.slice(15, 18)}`)
@@ -51,19 +53,46 @@ export function gaiaSourceOfObjectId(id: string): bigint | null {
   return sourceId <= MAX_SOURCE_ID ? sourceId : null
 }
 
-/** The source id a designation names ('Gaia DR3 5853498713190525696', any case or spacing), or null. */
-export function gaiaDesignationId(query: string): bigint | null {
-  const match = /^\s*gaia\s*dr3\s+(\d{1,19})\s*$/i.exec(query)
+function designationIdOf(release: string, query: string): bigint | null {
+  const match = new RegExp(`^\\s*gaia\\s*${release}\\s+(\\d{1,19})\\s*$`, 'i').exec(query)
   if (!match) return null
   const sourceId = BigInt(match[1])
   return sourceId <= MAX_SOURCE_ID ? sourceId : null
 }
 
+/** The id of the object that stands for a Gaia DR3 source with no stored object. */
+export const gaiaObjectId = (sourceId: bigint) => objectIdOf(DR3_PREFIX, sourceId)
+/** The id of the object that stands for a Gaia DR4 source with no stored object. */
+export const gaiaDr4ObjectId = (sourceId: bigint) => objectIdOf(DR4_PREFIX, sourceId)
+
+/** The Gaia DR3 source id an object id stands for, or null if it isn't one of these. */
+export const gaiaSourceOfObjectId = (id: string) => sourceOfObjectId(DR3_PREFIX, id)
+/** The Gaia DR4 source id an object id stands for, or null if it isn't one of these. */
+export const gaiaDr4SourceOfObjectId = (id: string) => sourceOfObjectId(DR4_PREFIX, id)
+
+/** Whether an id is one computed for a Gaia source, of any release. */
+export const isGaiaObjectId = (id: string) =>
+  gaiaSourceOfObjectId(id) !== null || gaiaDr4SourceOfObjectId(id) !== null
+
+/** The source id a designation names ('Gaia DR3 5853498713190525696', any case or spacing), or null. */
+export const gaiaDesignationId = (query: string) => designationIdOf('dr3', query)
+/** The source id a Gaia DR4 designation names ('Gaia DR4 …'), or null. */
+export const gaiaDr4DesignationId = (query: string) => designationIdOf('dr4', query)
+
 export const gaiaDesignation = (sourceId: bigint) => `Gaia DR3 ${sourceId}`
+export const gaiaDr4Designation = (sourceId: bigint) => `Gaia DR4 ${sourceId}`
 
 /** Gaia classifies no source as a star, a galaxy or a quasar in these columns, so the type is unknown. */
 export function gaiaSummary(sourceId: bigint): ObjectSummary {
   return { id: gaiaObjectId(sourceId), canonical_name: gaiaDesignation(sourceId), object_type: null }
+}
+
+/**
+ * A Gaia DR4 source as an object. Its class probabilities aren't a type: nothing is typed
+ * as what it only probably is.
+ */
+export function gaiaDr4Summary(sourceId: bigint): ObjectSummary {
+  return { id: gaiaDr4ObjectId(sourceId), canonical_name: gaiaDr4Designation(sourceId), object_type: null }
 }
 
 const number = (row: Row, column: string): number | null => {
@@ -91,7 +120,7 @@ export function published(value: number): number {
  * axes are the square roots of the covariance's eigenvalues, the angle that of the major
  * axis east of north. ra_error is the error of ra cos(dec), as Gaia defines it.
  */
-export function gaiaPosition(row: Row, source: Source): Position | null {
+export function gaiaPosition(row: Row, source: Source, epoch = DR3_EPOCH): Position | null {
   const ra = row.ra, dec = row.dec
   if (typeof ra !== 'number' || typeof dec !== 'number') return null
   const sigmaRa = number(row, 'ra_error'), sigmaDec = number(row, 'dec_error')
@@ -109,7 +138,7 @@ export function gaiaPosition(row: Row, source: Source): Position | null {
       unit: 'mas',
     }
   }
-  return { ra, dec, unit: 'deg', frame: 'ICRS', epoch: DR3_EPOCH, uncertainty, source }
+  return { ra, dec, unit: 'deg', frame: 'ICRS', epoch, uncertainty, source }
 }
 
 /**
@@ -144,4 +173,144 @@ export function gaiaMeasurements(row: Row, source: Source): Measurement[] {
 export function gaiaRecord(row: Row): Row {
   return Object.fromEntries(Object.entries(row).map(([name, value]) =>
     [name, typeof value === 'number' ? published(value) : value]))
+}
+
+const text = (row: Row, column: string): string | null => {
+  const value = row[column]
+  return typeof value === 'string' && value !== '' ? value : null
+}
+
+const FROM_GSP_PHOT = 'A model estimate from GSP-Phot, fitted to the BP/RP spectrum, parallax and photometry: '
+  + 'the median, with its 16th and 84th percentiles.'
+const FROM_FLAME = 'A model estimate from FLAME, using GSP-Phot\'s parameters and stellar evolution models: '
+  + 'the median, with its 16th and 84th percentiles.'
+const PREFERRED = 'ESA\'s preferred value for this source.'
+
+/**
+ * A Gaia DR4 source's measurements, from its core row and its companion's (one row, as
+ * GaiaLookup.dr4 gives it). Values are as published, each with ESA's warnings where they
+ * apply: the module a value came from (`basis`, the `*_origin` columns), the flags that call
+ * the astrometry or the G photometry unreliable, and the parallax zero-point.
+ *
+ * The astrophysical parameters are model estimates, never measurements: each takes a quantity
+ * ending in `_estimated`, names its pipeline in `basis`, and carries the 16th and 84th
+ * percentiles ESA gives as its uncertainty. ESA's preferred value for a source repeats
+ * GSP-Phot's (and says so) unless it came from another module, which publishes no
+ * uncertainty with it.
+ */
+export function gaiaDr4Measurements(row: Row, source: Source): Measurement[] {
+  const result: Measurement[] = []
+  const unreliableAstrometry = row.unreliable_astrometry === true
+    ? 'ESA flags this source\'s astrometry as unreliable (unreliable_astrometry).' : undefined
+  const unreliableG = row.unreliable_g_photometry === true
+    ? 'ESA flags this source\'s G-band mean flux as unreliable (unreliable_g_photometry).' : undefined
+  const add = (quantity: string, column: string, unit: string | null,
+               options: { error?: string; basis?: string | null; note?: string; percentiles?: boolean } = {}) => {
+    const value = number(row, column)
+    if (value === null) return
+    let uncertainty: Measurement['uncertainty'] = null
+    if (options.percentiles) {
+      const p16 = number(row, `${column}_lower`), p84 = number(row, `${column}_upper`)
+      if (p16 !== null || p84 !== null) uncertainty = { kind: 'percentiles', p16, p84 }
+    } else if (options.error) {
+      const sigma = number(row, options.error)
+      if (sigma !== null) uncertainty = { kind: 'symmetric', value: sigma }
+    }
+    result.push({
+      quantity, value, unit, uncertainty,
+      ...(options.basis ? { basis: options.basis } : {}),
+      ...(options.note ? { note: options.note } : {}),
+      source,
+    })
+  }
+  const astrometry = text(row, 'astrometry_origin')
+  add('parallax', 'parallax', 'mas', {
+    error: 'parallax_error', basis: astrometry,
+    note: [unreliableAstrometry, 'Subtract parallax_zero_point before computing a distance.'].filter(Boolean).join(' '),
+  })
+  add('parallax_zero_point', 'tentative_parallax_bias', 'mas', {
+    note: 'ESA\'s tentative parallax zero-point for this source (tentative_parallax_bias): the corrected '
+      + 'parallax is parallax - parallax_zero_point.',
+  })
+  add('proper_motion_ra', 'pmra', 'mas/yr', { error: 'pmra_error', basis: astrometry, note: unreliableAstrometry })
+  add('proper_motion_dec', 'pmdec', 'mas/yr', { error: 'pmdec_error', basis: astrometry, note: unreliableAstrometry })
+  add('radial_velocity', 'radial_velocity', 'km/s', { error: 'radial_velocity_error', basis: text(row, 'radial_velocity_origin') })
+  add('magnitude_gaia_g', 'phot_g_mean_mag', 'mag', { basis: text(row, 'g_photometry_origin'), note: unreliableG })
+  add('magnitude_gaia_bp', 'phot_bp_mean_mag', 'mag', { basis: text(row, 'colour_origin') })
+  add('magnitude_gaia_rp', 'phot_rp_mean_mag', 'mag', { basis: text(row, 'colour_origin') })
+  add('magnitude_gaia_grvs', 'grvs_mag', 'mag', { error: 'grvs_mag_error' })
+  add('ruwe', 'ruwe', null)
+  const variability = text(row, 'phot_variable_flag')
+  if (variability) result.push({ quantity: 'photometric_variability', value: variability, unit: null, uncertainty: null, source })
+
+  // Astrophysical parameters: GSP-Phot, then ESA's preferred value where another module gave it.
+  const apOrigin = text(row, 'ap_origin'), extinctionOrigin = text(row, 'extinction_origin')
+  const library = text(row, 'libname_gspphot')
+  const gspPhot = library ? `GSP-Phot (${library} library)` : 'GSP-Phot'
+  const gsp = (quantity: string, column: string, unit: string, preferredBy: string | null) =>
+    add(quantity, column, unit, {
+      basis: gspPhot, percentiles: true,
+      note: preferredBy === 'ap_xp' ? `${FROM_GSP_PHOT} ${PREFERRED}` : FROM_GSP_PHOT,
+    })
+  gsp('effective_temperature_estimated', 'teff_gspphot', 'K', apOrigin)
+  gsp('log_surface_gravity_estimated', 'logg_gspphot', 'log10(cm/s^2)', apOrigin)
+  gsp('metallicity_estimated', 'mh_gspphot', 'dex', apOrigin)
+  gsp('distance_estimated', 'distance_gspphot', 'pc', null)
+  gsp('extinction_gaia_g_estimated', 'ag_gspphot', 'mag', extinctionOrigin)
+  gsp('reddening_gaia_bp_rp_estimated', 'ebpminrp_gspphot', 'mag', extinctionOrigin)
+  gsp('radius_estimated', 'radius_gspphot', 'R_sun', null)
+  const preferred = (quantity: string, column: string, unit: string, origin: string | null) => {
+    if (!origin || origin === 'ap_xp') return
+    add(quantity, column, unit, { basis: origin, note: `${PREFERRED} No uncertainty is published with it.` })
+  }
+  preferred('effective_temperature_estimated', 'teff', 'K', apOrigin)
+  preferred('log_surface_gravity_estimated', 'logg', 'log10(cm/s^2)', apOrigin)
+  preferred('metallicity_estimated', 'mh', 'dex', apOrigin)
+  preferred('extinction_gaia_g_estimated', 'ag', 'mag', extinctionOrigin)
+  preferred('reddening_gaia_bp_rp_estimated', 'ebpminrp', 'mag', extinctionOrigin)
+
+  const flameFlags = text(row, 'flags_flame')
+  const flameNote = flameFlags ? `${FROM_FLAME} FLAME's flags: ${flameFlags}.` : FROM_FLAME
+  for (const [quantity, column, unit] of [
+    ['radius_estimated', 'radius_flame', 'R_sun'], ['luminosity_estimated', 'lum_flame', 'L_sun'],
+    ['mass_estimated', 'mass_flame', 'M_sun'], ['age_estimated', 'age_flame', 'Gyr'],
+  ] as const) add(quantity, column, unit, { basis: 'FLAME', percentiles: true, note: flameNote })
+  add('evolutionary_stage_estimated', 'evolstage_flame', null, { basis: 'FLAME', percentiles: true, note: flameNote })
+
+  const ucdFlags = text(row, 'flags_espucd')
+  add('effective_temperature_estimated', 'teff_espucd', 'K', {
+    error: 'teff_espucd_uncertainty', basis: 'ESP-UCD',
+    note: 'A model estimate for an ultracool dwarf, from its RP spectrum.'
+      + (ucdFlags ? ` ESP-UCD's flags: ${ucdFlags}.` : ''),
+  })
+  const spectralType = text(row, 'spectraltype_espels')
+  if (spectralType) {
+    const flag = text(row, 'flags_espels_spectraltype')
+    result.push({
+      quantity: 'spectral_type_estimated', value: spectralType, unit: null, uncertainty: null,
+      basis: 'ESP-ELS',
+      note: 'A class tag from ESA\'s emission-line star classifier, with no uncertainty.'
+        + (flag ? ` Its quality flag: ${flag}.` : ''),
+      source,
+    })
+  }
+
+  for (const kind of ['star', 'quasar', 'galaxy'] as const) {
+    add(`class_probability_${kind}`, `classprob_dsc_combmod_${kind}`, null, {
+      basis: 'DSC-Combmod',
+      note: 'A probability, not a classification.'
+        + (kind === 'star' ? '' : ` On its own it gives an impure sample: ESA's ${kind === 'quasar' ? 'quasar' : 'galaxy'} `
+          + 'candidate table is the cleaner list.'),
+    })
+  }
+  for (const [column, label] of [['in_qso_candidates', 'quasar candidate'], ['in_galaxy_candidates', 'galaxy candidate']] as const) {
+    if (row[column] !== true) continue
+    result.push({
+      quantity: 'classification', value: label, unit: null, uncertainty: null,
+      basis: column === 'in_qso_candidates' ? 'qso_candidates' : 'galaxy_candidates',
+      note: `The source is in ESA's ${label} table: a candidate, not a confirmed ${label.split(' ')[0]}.`,
+      source,
+    })
+  }
+  return result
 }

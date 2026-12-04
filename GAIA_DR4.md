@@ -195,9 +195,17 @@ Use concurrent ranged reads with retries, as the build's own reads of ESA do.
   computed id with its own release marker. A DR3 computed id resolves to the DR4 object when
   `dr3_neighbourhood` calls the pair a probable match, as a merged object's id does, so ids
   already handed out keep working. Without a probable match, each stays its own object.
-- **From DR3 to DR4:** a DR3 id finds its DR4 row under the same number (97.4% of
-  matches in a sample), confirmed by that row's `dr3_source_id`. The renumbered few need a
-  small lookup from DR3 to DR4.
+- **From DR3 to DR4:** a DR3 id finds its DR4 row under the same number, confirmed by that
+  row's `dr3_source_id`. That covers 1,734,668,258 of the 1,789,352,961 probable matches
+  (96.9%).
+  - **The renumbered rest** are in the links build `catalogs/gaia/dr4-links/v1` (`pnpm ingest
+    gaia-dr4-links`, 558 MB, 3.6 minutes): 54,649,882 DR3 ids, each with its DR4 id.
+  - **Layout:** partitioned by the pixel the DR3 id encodes, on the DR4 tiles, and sorted by
+    DR3 id in 10,000-row groups, so a lookup reads one small row group.
+  - **Left out:** 17,389 DR3 sources whose probable matches are two or more renumbered DR4
+    sources. They stay DR3 objects.
+  - **A stored object** gets its DR4 counterpart the same way, through its `gaia_dr3`
+    identifier.
 - **In a sample region:** 94.5% of DR4 sources had exactly one probable DR3 match and none
   had two; 7 DR3 sources split into two DR4 sources.
 
@@ -299,6 +307,22 @@ sources, under `catalogs/gaia/dr4/test-1` and `catalogs/gaia/dr4-ap/test-1`.
   - The builder ([gaia_dr4.py](ingest/src/arcosmos_ingest/gaia_dr4.py), with tests) was
     written and test-built (`test-1`, above).
   - The full build `v1` was published the same day (below).
+  - The links build `v1` was published, and `gaia-dr4` registered locally with
+    `pnpm ingest gaia-release --release dr4 --build v1 --links v1`.
+  - **The API reads DR4** (AGENTS.md, Gaia DR4 under Objects):
+    - `Gaia DR4 <id>` designations and ids;
+    - DR3 ids of Gaia-only stars resolving to DR4;
+    - stored objects listing DR4's values;
+    - DR4 measurements with the warnings above;
+    - the record route.
+
+    Tested on a fixture of real rows, and run against the real bucket through `wrangler dev`.
+- **Production needs:** `pnpm ingest:prod gaia-release --release dr4 --build v1 --links v1`,
+  then an API deploy. Both wait for the user.
+- **Next:**
+  - the apps: the model radius as the last fallback, the warnings shown;
+  - the viewer's octree rebuilt from DR4 distances;
+  - the exoplanet candidates.
 
 ## The v1 build
 

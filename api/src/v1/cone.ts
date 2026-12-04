@@ -15,7 +15,7 @@ import type { Sql } from '../db.ts'
 import { discPixels, mergeRanges, queryOrder } from '../gaia/healpix.ts'
 import { ApiError, bibcodeReference } from './envelope.ts'
 import { degreesParam } from './nearby.ts'
-import { GAIA_DR3, gaiaSourceOfObjectId } from './gaia-objects.ts'
+import { DR4_EPOCH, GAIA_DR3, GAIA_DR4, gaiaDr4SourceOfObjectId, gaiaSourceOfObjectId } from './gaia-objects.ts'
 import { catalogInfo, objectSummary } from './objects.ts'
 import { gaia } from './gaia-sources.ts'
 import { ANGLE, parseQuantity } from './quantities.ts'
@@ -388,15 +388,21 @@ interface CenterRow {
   record: string | null
 }
 
-/** The center a Gaia source with no stored object gives: its Gaia position, at J2016. */
+/**
+ * The center a Gaia source with no stored object gives: its Gaia position, at J2016 for
+ * DR3 and J2017.5 for DR4.
+ */
 async function gaiaCenter(sql: Sql, targetId: string): Promise<CenterRow | null> {
-  const sourceId = gaiaSourceOfObjectId(targetId)
-  const row = sourceId === null ? null : await gaia().dr3(sourceId)
+  const dr4Source = gaiaDr4SourceOfObjectId(targetId)
+  const sourceId = dr4Source ?? gaiaSourceOfObjectId(targetId)
+  if (sourceId === null) return null
+  const row = dr4Source !== null ? await gaia().dr4(sourceId) : await gaia().dr3(sourceId)
   if (!row || typeof row.ra !== 'number' || typeof row.dec !== 'number') return null
-  const [catalog] = await catalogInfo(sql, [GAIA_DR3])
+  const catalogId = dr4Source !== null ? GAIA_DR4 : GAIA_DR3
+  const [catalog] = await catalogInfo(sql, [catalogId])
   return {
-    ra_deg: row.ra, dec_deg: row.dec, coord_frame: 'ICRS', coord_epoch: 2016,
-    position_catalog_id: GAIA_DR3, release: catalog?.release ?? null, record: String(sourceId),
+    ra_deg: row.ra, dec_deg: row.dec, coord_frame: 'ICRS', coord_epoch: dr4Source !== null ? DR4_EPOCH : 2016,
+    position_catalog_id: catalogId, release: catalog?.release ?? null, record: String(sourceId),
   }
 }
 

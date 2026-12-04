@@ -27,6 +27,8 @@ pnpm ingest gaia-tiles --build v3   # Gaia DR3 subset (see below)    -> R2 catal
 pnpm ingest gaia-release --build v2 # register a published build as the gaia-dr3 catalog
 pnpm ingest gaia-dr4-tiles --build v1 --stage G:/arcosmos-gaia/dr4-stage
                                     # Gaia DR4 core + companion (see below) -> R2 catalogs/gaia/dr4{,-ap}/v1
+pnpm ingest gaia-dr4-links --build v1   # DR3 sources DR4 renumbered    -> R2 catalogs/gaia/dr4-links/v1
+pnpm ingest gaia-release --release dr4 --build v1 --links v1   # register them as the gaia-dr4 catalog
 pnpm ingest resolve "Proxima Centauri b"
 pnpm ingest status         # releases and recent runs
 pnpm ingest client-key arcosmos-web   # API key of a first-party client (see below)
@@ -311,6 +313,21 @@ pnpm ingest gaia-dr4-tiles --build test-2 --stage G:/arcosmos-gaia/dr4-stage --r
 - **Publishing:** `partition_info.csv`, `provenance.json` and then `metadata.json`, the core
   before the companion, once the core holds 2,000,033,276 sources. `provenance.json` lists
   every source file with its ETag and the counts behind the build.
+- **The DR3-to-DR4 links** (`pnpm ingest gaia-dr4-links --build v1`, `build_links`) list
+  the DR3 sources whose probable DR4 match (`dr3_neighbourhood`) carries another number.
+  - It reads the 27.8 GB table once, in about 4 minutes, and writes about 560 MB.
+  - Rows are partitioned by the pixel the DR3 id encodes and sorted by DR3 id, for the API to
+    look one up in a single row group.
+  - A DR3 source matched by two or more renumbered DR4 sources is left out, and counted.
+- **Registering:** `pnpm ingest gaia-release --release dr4 --build v1 --links v1` records the
+  `gaia-dr4` catalog.
+  - It records the license, the citation, the columns of both builds as the tables
+    `gaia_source` and `astrophysical_parameters`, and the links build's counts.
+  - It reads the builds' `metadata.json`, so the builds must be published.
+  - The API reads the builds named in `api/src/v1/gaia-sources.ts`.
+- **The API's test fixture** of DR4 rows (`api/test/fixtures/gaia-dr4-build.ts`) is generated
+  from the published builds by `uv run --project ingest python
+  api/test/fixtures/gaia-dr4-build.py`.
 
 ## Gaia slices and octrees, for the Gaia app
 

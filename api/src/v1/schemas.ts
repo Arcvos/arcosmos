@@ -111,7 +111,17 @@ export const MeasurementSchema = z.object({
       + 'star itself; a uniform disk fitted to the data is a few percent smaller, depending on the wavelength. '
       + 'An `_estimated` diameter was not measured: JSDC computes it from the star\'s magnitudes and spectral '
       + 'type, through surface-brightness relations calibrated on measured diameters, and '
-      + '`angular_diameter_estimate_chi2` says how far its estimates from different pairs of magnitudes disagree.',
+      + '`angular_diameter_estimate_chi2` says how far its estimates from different pairs of magnitudes disagree. '
+      + "Gaia DR4's astrophysical parameters are model estimates too, so each quantity ends in `_estimated`: "
+      + '`effective_temperature_estimated`, `log_surface_gravity_estimated`, `metallicity_estimated`, '
+      + '`distance_estimated`, `extinction_gaia_g_estimated`, `reddening_gaia_bp_rp_estimated`, '
+      + '`radius_estimated`, `luminosity_estimated`, `mass_estimated`, `age_estimated`, '
+      + '`evolutionary_stage_estimated` and `spectral_type_estimated`. Their `basis` names the pipeline '
+      + '(GSP-Phot, FLAME, ESP-UCD, ESP-ELS), and their uncertainty is the 16th and 84th percentiles ESA publishes '
+      + '(`percentiles`), or none where ESA gives none. Gaia DR4 also gives `parallax_zero_point`, ESA\'s '
+      + 'tentative zero-point for the source, to subtract from its parallax before computing a distance; '
+      + '`class_probability_star`, `_quasar` and `_galaxy` (probabilities, not classifications); and '
+      + '`photometric_variability`, its variability flag.',
     example: 'parallax',
   }),
   value: z.union([z.number(), z.string()]).openapi({ description: 'The value as published.', example: 768.0665 }),

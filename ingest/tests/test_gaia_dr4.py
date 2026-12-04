@@ -179,3 +179,12 @@ def test_a_stage_that_fails_the_checks_is_staged_again(tmp_path):
         gaia_dr4._publish_tile(job, "0", stray())
     assert not job.staged("done", "0").exists()
     assert not job.store.objects
+
+
+def test_links_keep_renumbered_sources_once_each():
+    dr3 = np.array([9, 4, 5, 7, 7, 2], dtype=np.int64)
+    dr4 = np.array([90, 4, 50, 70, 71, 20], dtype=np.int64)  # 4 kept its number; 7 split in two
+    ids, targets, ambiguous = gaia_dr4.renumbered_links(dr3, dr4)
+    assert ids.tolist() == [2, 5, 9]
+    assert targets.tolist() == [20, 50, 90]
+    assert ambiguous == 1

@@ -63,7 +63,8 @@ interface Footer {
   columnIndex: Map<string, number>
 }
 
-export type Row = Record<string, number | string | null>
+/** A row as JSON can carry it: 64-bit integers as strings, booleans as booleans. */
+export type Row = Record<string, number | string | boolean | null>
 
 /** Where a source's row is: its tile, the row group, and its place in the group. */
 export interface SourceLocation {
@@ -95,10 +96,10 @@ function newStats(): QueryStats {
   }
 }
 
-function toJsonValue(value: unknown): number | string | null {
+function toJsonValue(value: unknown): number | string | boolean | null {
   if (value === null || value === undefined) return null
   if (typeof value === 'bigint') return value.toString()
-  return value as number | string
+  return value as number | string | boolean
 }
 
 export class GaiaCatalog {
@@ -231,6 +232,42 @@ export class GaiaCatalog {
     return this.search(sourceId, newStats(), io, io)
   }
 
+  /**
+   * Where a source's row is, with a few of its columns read in the same request as the ids
+   * (each about as small as they are): enough to follow a link without reading the row.
+   */
+  async locateWith(sourceId: bigint, columns: string[]): Promise<(SourceLocation & { values: Row }) | null> {
+    const io: IoStats = { requests: 0, bytes: 0 }
+    const found = await this.search(sourceId, newStats(), io, io, columns)
+    return found as (SourceLocation & { values: Row }) | null
+  }
+
+  /**
+   * The row whose `keyColumn` equals `key`, in a build sorted by that column within each
+   * tile and partitioned by `pixel`, an order-12 pixel: only `columns` are read, from the one
+   * row group whose statistics can hold the key. Null when no row has it.
+   */
+  async findSorted(key: bigint, pixel: number, keyColumn: string, columns: string[]): Promise<Row | null> {
+    const tile = this.tileOf(SOURCE_ID_ORDER, pixel)
+    const info = tile && this.tilesByPath.get(tile.path)
+    if (!info) return null
+    const io: IoStats = { requests: 0, bytes: 0 }
+    const footer = await this.footer(info, io)
+    const keyIndex = footer.columnIndex.get(keyColumn)
+    if (keyIndex === undefined) throw new Error(`${info.path} has no column ${keyColumn}`)
+    for (let g = 0; g < footer.metadata.row_groups.length; g++) {
+      const bounds = this.columnBounds(footer, g, keyIndex)
+      if (bounds && (key < bounds[0] || key > bounds[1])) continue
+      const group = await this.openGroup(info, footer, g, io, [keyColumn, ...columns])
+      const index = (await group.read(keyColumn) as BigInt64Array).indexOf(key)
+      if (index < 0) continue
+      const row: Row = {}
+      for (const column of columns) row[column] = toJsonValue((await group.read(column))[index])
+      return row
+    }
+    return null
+  }
+
   /** The row at a location `locate` gave: one read of its row group. */
   rowAt(location: SourceLocation): Promise<Row> {
     const io: IoStats = { requests: 0, bytes: 0 }
@@ -238,7 +275,7 @@ export class GaiaCatalog {
   }
 
   private async search(sourceId: bigint, stats: QueryStats, footerIo: IoStats,
-                       dataIo: IoStats): Promise<SourceLocation | null> {
+                       dataIo: IoStats, extra: string[] = []): Promise<SourceLocation | null> {
     const pixel = Number(sourceId >> SOURCE_ID_SHIFT)
 
     // Rows are sorted by position, so search by position: first the row groups covering
@@ -277,11 +314,18 @@ export class GaiaCatalog {
           searched.add(key)
           // The ids alone, a fifteenth of the group: a lookup of an id that doesn't exist
           // ends here, and so does one that only asks whether it does.
-          const ids = await this.openGroup(info, footer, g, dataIo, [ID_COLUMN])
+          const ids = await this.openGroup(info, footer, g, dataIo, [ID_COLUMN, ...extra])
           stats.rowGroupsRead += 1
           stats.rowsScanned += ids.rows
           const index = (await ids.read(ID_COLUMN) as BigInt64Array).indexOf(sourceId)
-          if (index >= 0) location = { path: tile.path, group: g, index }
+          if (index >= 0) {
+            location = { path: tile.path, group: g, index }
+            if (extra.length) {
+              const values: Row = {}
+              for (const column of extra) values[column] = toJsonValue((await ids.read(column))[index])
+              location = { ...location, values } as SourceLocation
+            }
+          }
         }
       }
       if (location) break

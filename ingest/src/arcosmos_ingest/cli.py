@@ -183,12 +183,25 @@ def main(argv: list[str] | None = None) -> int:
                           "the builds as partial, for testing")
     dr4.add_argument("--workers", type=int, default=6,
                      help="regions processed at once (default: 6)")
+    dr4_links = commands.add_parser(
+        "gaia-dr4-links", help="build, on R2, the Gaia DR4 source each renumbered Gaia DR3 "
+                               "source probably is (from dr3_neighbourhood), for the API to "
+                               "resolve DR3 ids to DR4")
+    dr4_links.add_argument("--build", required=True,
+                           help="build name, under catalogs/gaia/dr4-links/, e.g. v1")
+    dr4_links.add_argument("--workers", type=int, default=6,
+                           help="regions read at once (default: 6)")
     grelease = commands.add_parser(
-        "gaia-release", help="register a published build of the Gaia DR3 subset as the "
-                             "catalog's active release, so the API can describe and cite it "
-                             "(loads no rows: they stay on R2)")
+        "gaia-release", help="register a published build of a Gaia subset as its catalog's "
+                             "active release, so the API can describe and cite it (loads no "
+                             "rows: they stay on R2)")
     grelease.add_argument("--build", required=True,
-                          help="the build's name, under catalogs/gaia/dr3/, e.g. v2")
+                          help="the build's name, e.g. v2 (DR3) or v1 (DR4: its core and "
+                               "companion builds share the name)")
+    grelease.add_argument("--release", choices=sorted(gaia_release.RELEASES), default="dr3",
+                          help="which Gaia release (default: dr3)")
+    grelease.add_argument("--links", metavar="BUILD",
+                          help="DR4: the DR3-to-DR4 links build to record, e.g. v1")
     gslice = commands.add_parser(
         "gaia-slice", help="cut a slice of the Gaia DR3 subset on R2 to local Parquet: the "
                            "stars within a distance with a well-measured parallax, for the "
@@ -278,8 +291,12 @@ def main(argv: list[str] | None = None) -> int:
             summary = gaia_dr4.build(cfg, name=args.build, stage=args.stage,
                                      regions=args.region, workers=args.workers)
             print(json.dumps(summary, indent=2))
+        elif args.command == "gaia-dr4-links":
+            summary = gaia_dr4.build_links(cfg, name=args.build, workers=args.workers)
+            print(json.dumps(summary, indent=2))
         elif args.command == "gaia-release":
-            print(json.dumps(gaia_release.register(cfg, build=args.build), indent=2))
+            print(json.dumps(gaia_release.register(cfg, build=args.build, release=args.release,
+                                                   links=args.links), indent=2))
         elif args.command == "gaia-slice":
             tiles = ([gaia_tiles.Tile(*map(int, t.split(":"))) for t in args.tile]
                      if args.tile else None)
