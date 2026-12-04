@@ -1,6 +1,6 @@
 # Checks every push to master and every pull request: the API's types and its unit and
-# contract tests, the frontend's types, lint and tests, the monitor's, and the npm packages'
-# (packages/*). The API's integration tests
+# contract tests, the frontend's types, lint and tests, the monitor's, the npm packages'
+# (packages/*), and the Python SDK's (packages/python-sdk). The API's integration tests
 # need the loaded database (about 25 GB), so they skip here; AGENTS.md (Testing the API).
 name: CI
 
@@ -63,3 +63,24 @@ jobs:
           pnpm --filter "./packages/**" typecheck
           pnpm --filter "./packages/**" test
           pnpm --filter "./packages/**" build
+
+  # The Python SDK (packages/python-sdk), on the oldest Python it supports and the newest: its
+  # tests, which include that its generated modules match packages/sdk/openapi.json, and mypy
+  # in strict mode.
+  python-sdk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        python: ['3.11', '3.13']
+    defaults:
+      run:
+        working-directory: packages/python-sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked --python ${{ matrix.python }}
+      - name: Tests
+        run: uv run pytest
+      - name: Types
+        run: uv run mypy

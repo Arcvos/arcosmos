@@ -233,27 +233,28 @@ whether they offer a bulk dump or the replication feed their mirrors use. Also a
 
 ## Repo layout
 
-pnpm workspace (`pnpm@12`) with three Workers packages and the npm packages, plus a Python
-ingestion project.
+pnpm workspace (`pnpm@12`) with three Workers packages and the npm packages, plus two Python
+projects (uv): ingestion and the Python SDK.
 
 | Path        | Stack                                                                 |
 | ----------- | --------------------------------------------------------------------- |
 | `api/`      | Hono on Cloudflare Workers, managed with Wrangler. `src/v1/` is the public API; `src/auth.ts` is sign-in; `src/gaia/` reads Gaia tiles from R2 |
 | `frontend/` | TanStack Start, React 19, Tailwind 4, built with Vite+ (`vp`, not `vite`) |
 | `monitor/`  | A Worker on a cron trigger that checks production and emails alerts. See Operations |
-| `packages/` | The `@arcosmos` npm packages: `sdk` (the API client), `astronomy` (units, quantities, angles, frames, time) and `erfa` (ERFA in TypeScript). See below |
+| `packages/` | The `@arcosmos` npm packages: `sdk` (the API client), `astronomy` (units, quantities, angles, frames, time) and `erfa` (ERFA in TypeScript); and `python-sdk`, the API client for Python (uv). See below |
 | `ingest/`   | Python (uv): catalog loads, SIMBAD harvest, identity sync, Gaia tile builds. See `ingest/README.md` |
 | `db/`       | PostgreSQL migrations, applied by `pnpm ingest migrate`               |
 | `brand/`    | Logo master (`arcosmos-logo.png`). Favicons in `frontend/public/` are rendered from it by `uv run frontend/scripts/render-favicons.py` |
 
 **The npm packages** (`packages/`, for the `@arcosmos` npm org, claimed 2026-12-02): `erfa` (ERFA
 translated to TypeScript), `astronomy` (quantities, frames and time, no key needed) and `sdk`
-(the API client), plus a Python SDK. The plan, with what's decided and what's open, is the Claude
-Doc [Arcosmos npm packages: the plan](https://claude.ai/artifact/XVypeU5gv14pTGosaaipcK). Read it
+(the API client), plus the Python SDK (`packages/python-sdk`). The plan, with what's decided
+and what's open, is the Claude Doc
+[Arcosmos npm packages: the plan](https://claude.ai/artifact/XVypeU5gv14pTGosaaipcK). Read it
 (with the docs tools) before any package or SDK work. Where it and the code disagree, the code and
 this file win.
 
-- **Built so far** (steps 1 to 5 of the plan, and step 6 begun):
+- **Built so far** (steps 1 to 6 of the plan):
   - `@arcosmos/sdk` (`packages/sdk/README.md`), 0.x: the API client, on the user's choices of
     2026-12-04.
     - **It mirrors the API:** one method per route, grouped and named as its paths are
@@ -269,9 +270,32 @@ this file win.
     - **Its types are generated, not written:** `src/api.ts` and `openapi.json` come from the
       API's source (`scripts/`, a generator of its own: openapi-typescript needs TypeScript 5).
       **After changing a route or schema in `api/`, description included, run
-      `pnpm --filter @arcosmos/sdk generate`**; the SDK's `test/openapi.test.ts`, which builds
-      the document from `api/src`, fails until then.
-    - Not built yet: the Python SDK, a changeset and a first release.
+      `pnpm --filter @arcosmos/sdk generate`**, then the Python SDK's generator (below); the
+      SDK's `test/openapi.test.ts`, which builds the document from `api/src`, fails until then.
+    - Not built yet: a changeset and a first release.
+  - `arcosmos`, the Python SDK (`packages/python-sdk/README.md`), 0.x: the same client for
+    Python, sync (`Arcosmos`) and async (`AsyncArcosmos`, on asyncio or trio), on httpx.
+    Built 2026-12-04 on the recommendations the user accepted.
+    - **It mirrors the API as the TypeScript SDK does:** the same methods (`api_keys` for
+      `apiKeys`), path parameters first, then the query or body as keyword arguments. Answers
+      are the API's JSON, typed by TypedDicts (`arcosmos.types`). Each error code has a class
+      (`arcosmos.errors`, such as `NotFoundError`) with its `details` typed.
+    - **Astropy is optional** (the `astropy` extra). `quantity(m)` gives a `Measured`: an
+      Astropy Quantity with its uncertainty and limit beside it, since a Quantity holds none.
+      The uncertainty keeps its form: symmetric, asymmetric, percentiles, or the error ellipse
+      SIMBAD gives a proper motion. `sky_coord(position)` gives a SkyCoord at the position's
+      epoch, and a query takes a Quantity where it takes text with a unit. `unit()` reads the
+      API's units (`ly`, `log10(X)`, and `S_earth`, defined at 1361 W/m²).
+    - **Its typed modules are generated** from `packages/sdk/openapi.json` by
+      `scripts/generate.py` (no dependencies). **After the TypeScript SDK's generate, run
+      `uv run python scripts/generate.py` in `packages/python-sdk`**;
+      `tests/test_generated.py` fails until then. A new operation needs a method in the
+      generator's `METHODS` table (or `WEBSITE_ONLY`), or it stops.
+    - `uv run pytest` and `uv run mypy` (strict, over the package, the generator and the
+      tests), on Python 3.11 and 3.13 in CI. Not on PyPI; whether `arcosmos` is free there
+      isn't checked yet.
+    - The TypeScript `quantity()` (`fromMeasurement` in `@arcosmos/astronomy`) still throws on
+      an error ellipse, so on SIMBAD's proper motions. Not fixed yet.
   - `@arcosmos/astronomy` (`packages/astronomy/README.md`): units and quantities, angles as text,
     positions on the sky in Astropy's frames (ICRS, FK5, Galactic, Supergalactic, the
     barycentric mean ecliptic) with their distance, proper motion and radial velocity, and
@@ -1964,6 +1988,7 @@ pnpm deploy         # the API, the frontend and the monitor
 pnpm test           # the API's suite, the monitor's and the npm packages' (pnpm --filter api test:watch to rerun on change)
 pnpm check:packages # the rules between the npm packages
 pnpm changeset      # describe a change to an npm package, for its version and changelog
+uv --directory packages/python-sdk run pytest   # the Python SDK's tests (and `run mypy`)
 pnpm ingest <command>   # catalog ingestion; `pnpm ingest --help` lists commands
 pnpm ingest:prod <command>   # the same against production, from ingest/.env.production
 ```
@@ -2082,7 +2107,8 @@ production runtime. The plugin's bundled workerd must support the compatibility 
 - the API's typecheck, and its unit and contract tests, without a database;
 - the frontend's typecheck (after `build:types`), lint (`vp lint`) and tests (`vp test`);
 - the monitor's typecheck and tests;
-- the npm packages' rules (`pnpm check:packages`), typecheck, tests and build.
+- the npm packages' rules (`pnpm check:packages`), typecheck, tests and build;
+- the Python SDK's tests and mypy, on Python 3.11 and 3.13 (a job of its own).
 
 Formatting (`vp check`) isn't checked yet: 12 frontend files fail it, and they need a commit of
 their own (`vp check --fix`).
