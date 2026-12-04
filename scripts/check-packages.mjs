@@ -3,8 +3,9 @@
 // - Imports point one way: sdk -> astronomy -> erfa. Nothing imports from api/ or frontend/,
 //   and a relative import stays inside its own package.
 // - A package imports only what its package.json lists.
-// - erfa and astronomy need no key and no network, and run in any JavaScript runtime: no
-//   network calls and no Node built-ins.
+// - Every package runs in any JavaScript runtime (browsers, Workers, Node, Deno, Bun): no Node
+//   built-ins in its src/.
+// - erfa and astronomy need no key and no network: no network calls.
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -18,7 +19,7 @@ const ALLOWED = {
   '@arcosmos/astronomy': ['@arcosmos/erfa'],
   '@arcosmos/sdk': ['@arcosmos/astronomy', '@arcosmos/erfa'],
 }
-/** The packages that must run anywhere, offline. */
+/** The packages that must also run offline. */
 const OFFLINE = new Set(['@arcosmos/erfa', '@arcosmos/astronomy'])
 const NETWORK = /\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b|\bEventSource\b|\bsendBeacon\b/
 
@@ -68,7 +69,7 @@ for (const dir of readdirSync(packagesDir)) {
           const target = resolve(dirname(file), specifier)
           if (!target.startsWith(srcDir + sep)) problems.push(`${where}: "${specifier}" leaves ${name}'s src/`)
         } else if (specifier.startsWith('node:')) {
-          if (OFFLINE.has(name)) problems.push(`${where}: ${name} must run anywhere, so no "${specifier}"`)
+          problems.push(`${where}: ${name} must run anywhere, so no "${specifier}"`)
         } else {
           const dependency = packageOf(specifier)
           if (dependency.startsWith('@arcosmos/') && !ALLOWED[name].includes(dependency)) {

@@ -14,13 +14,13 @@ retrieval, normalization, cross-matching, and enrichment.
 > The opportunity is not to own astronomical data. It is to become the easiest and most powerful way
 > to access and work with it.
 
-Target developer experience:
+The developer experience, as the TypeScript SDK (`packages/sdk`) gives it:
 
 ```ts
-await astro.stars.nearby({ target: "Proxima Centauri", radius: "10 ly" });
-await astro.stars.planets({ target: "TRAPPIST-1" });
-await astro.exoplanets.search({ distanceMax: "50 ly", habitabilityCandidate: true });
-await astro.objects.get({ name: "Andromeda Galaxy" });
+await astro.objects.nearby("Proxima Centauri", { radius: "10 ly" });
+await astro.objects.planets("TRAPPIST-1");
+await astro.exoplanets.search({ distance_max: "50 ly", insolation_flux_max: "2 S_earth" });
+await astro.objects.get("Andromeda Galaxy");
 ```
 
 Users should not need to know which database holds the answer. Advanced users must still be able to
@@ -241,7 +241,7 @@ ingestion project.
 | `api/`      | Hono on Cloudflare Workers, managed with Wrangler. `src/v1/` is the public API; `src/auth.ts` is sign-in; `src/gaia/` reads Gaia tiles from R2 |
 | `frontend/` | TanStack Start, React 19, Tailwind 4, built with Vite+ (`vp`, not `vite`) |
 | `monitor/`  | A Worker on a cron trigger that checks production and emails alerts. See Operations |
-| `packages/` | The `@arcosmos` npm packages: `astronomy` (units, quantities, angles, frames, time) and `erfa` (ERFA in TypeScript). See below |
+| `packages/` | The `@arcosmos` npm packages: `sdk` (the API client), `astronomy` (units, quantities, angles, frames, time) and `erfa` (ERFA in TypeScript). See below |
 | `ingest/`   | Python (uv): catalog loads, SIMBAD harvest, identity sync, Gaia tile builds. See `ingest/README.md` |
 | `db/`       | PostgreSQL migrations, applied by `pnpm ingest migrate`               |
 | `brand/`    | Logo master (`arcosmos-logo.png`). Favicons in `frontend/public/` are rendered from it by `uv run frontend/scripts/render-favicons.py` |
@@ -253,7 +253,25 @@ Doc [Arcosmos npm packages: the plan](https://claude.ai/artifact/XVypeU5gv14pTGo
 (with the docs tools) before any package or SDK work. Where it and the code disagree, the code and
 this file win.
 
-- **Built so far** (steps 1 to 5 of the plan):
+- **Built so far** (steps 1 to 5 of the plan, and step 6 begun):
+  - `@arcosmos/sdk` (`packages/sdk/README.md`), 0.x: the API client, on the user's choices of
+    2026-12-04.
+    - **It mirrors the API:** one method per route, grouped and named as its paths are
+      (`objects.nearby` is `GET /objects/{identifier}/nearby`), path parameters first, then
+      the query or body with the API's snake_case names. `request(operationId, …)` reaches any
+      operation. Creating and listing keys need the website's session, so they have no method.
+    - **Answers are the API's JSON as sent,** typed from its OpenAPI document. `quantity(m)`
+      and `skyCoord(position)` turn values into `@arcosmos/astronomy`'s types on request, and a
+      query takes a `Quantity` where it takes text with a unit.
+    - A paged route returns a `Paged`: awaited, the first page; iterated, every result.
+    - Errors are `ArcosmosError` (status, code, typed `details`), retried only for a rate
+      limit's `Retry-After`, 502 to 504 and failed connections.
+    - **Its types are generated, not written:** `src/api.ts` and `openapi.json` come from the
+      API's source (`scripts/`, a generator of its own: openapi-typescript needs TypeScript 5).
+      **After changing a route or schema in `api/`, description included, run
+      `pnpm --filter @arcosmos/sdk generate`**; the SDK's `test/openapi.test.ts`, which builds
+      the document from `api/src`, fails until then.
+    - Not built yet: the Python SDK, a changeset and a first release.
   - `@arcosmos/astronomy` (`packages/astronomy/README.md`): units and quantities, angles as text,
     positions on the sky in Astropy's frames (ICRS, FK5, Galactic, Supergalactic, the
     barycentric mean ecliptic) with their distance, proper motion and radial velocity, and
@@ -285,8 +303,9 @@ this file win.
   README gives the commands. Frames agree with Astropy within 0.0004 µas, times within 10 ps
   (most to the last bit), moved positions within 0.001 µas, and text exactly.
 - **The rules between them,** checked in CI by `pnpm check:packages` (`scripts/check-packages.mjs`):
-  imports point `sdk` → `astronomy` → `erfa`; none reaches into `api/` or `frontend/`; and `erfa`
-  and `astronomy` use no network and no Node built-ins.
+  imports point `sdk` → `astronomy` → `erfa`; none reaches into `api/` or `frontend/`; no
+  package's source uses Node built-ins, so each runs in a browser or a Worker; and `erfa` and
+  `astronomy` use no network. A package's scripts and tests may (the SDK's read `api/src`).
 
 **Production** is `https://arcosmos.space` (the frontend) and `https://api.arcosmos.space` (the API),
 each a Custom Domain declared in its package's `wrangler.jsonc` (`routes`). The workers.dev addresses

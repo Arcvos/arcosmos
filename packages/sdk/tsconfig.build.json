@@ -1,0 +1,16 @@
+// Builds what npm publishes: ES modules and declarations in dist/, with the source's .ts
+// imports rewritten to .js. No Node types: the source runs in any JavaScript runtime.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "types": [],
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "rewriteRelativeImportExtensions": true,
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "include": ["src"]
+}

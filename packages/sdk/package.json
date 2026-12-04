@@ -1,0 +1,36 @@
+{
+  "name": "@arcosmos/sdk",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The Arcosmos API client for TypeScript: objects, stars, exoplanets, catalogs and the sky, typed from the API's own OpenAPI document.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run",
+    "generate": "node --experimental-transform-types --disable-warning=ExperimentalWarning scripts/generate.ts"
+  },
+  "dependencies": {
+    "@arcosmos/astronomy": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^7.0.2",
+    "vitest": "4.1.12"
+  }
+}
