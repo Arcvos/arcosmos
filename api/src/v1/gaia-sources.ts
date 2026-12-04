@@ -14,7 +14,9 @@
 // to know the source exists, which its location says, and in another isolate costs only
 // the ids (0.12 MB).
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { GaiaCatalog, type Row, type SourceLocation } from '../gaia/catalog.ts'
+import {
+  ConeCursorError, GaiaCatalog, type ConeScanQuery, type ConeScanResult, type Row, type SourceLocation,
+} from '../gaia/catalog.ts'
 import { r2Store } from '../gaia/store.ts'
 import { ApiError } from './envelope.ts'
 
@@ -54,11 +56,16 @@ export interface GaiaLookup {
    * Null when there is none, or no build can be read.
    */
   dr4Of(dr3SourceId: bigint): Promise<bigint | null>
+  /**
+   * A page of a cone over Gaia DR3 (GaiaCatalog.coneScan), or null when no build can be read.
+   * A cursor naming a tile the cone doesn't cover throws ConeCursorError.
+   */
+  dr3Cone(query: ConeScanQuery): Promise<ConeScanResult | null>
 }
 
 const NONE: GaiaLookup = {
   dr3: async () => null, exists: async () => false,
-  dr4: async () => null, dr4Link: async () => null, dr4Of: async () => null,
+  dr4: async () => null, dr4Link: async () => null, dr4Of: async () => null, dr3Cone: async () => null,
 }
 const request = new AsyncLocalStorage<GaiaLookup>()
 
@@ -209,6 +216,17 @@ export function gaiaLookup(bucket: R2Bucket | undefined): GaiaLookup {
         if (renumbered === null) return null
         return (await link(renumbered))?.dr3 === dr3SourceId ? renumbered : null
       })
+    },
+    async dr3Cone(query) {
+      const catalog = await build(bucket, GAIA_PREFIXES.dr3)
+      if (!catalog) return null
+      try {
+        return await catalog.coneScan(query)
+      } catch (error) {
+        if (error instanceof ConeCursorError) throw error
+        console.error(error)
+        throw new ApiError(503, 'unavailable', 'The Gaia catalog cannot be read right now. Try again shortly.')
+      }
     },
   }
 }

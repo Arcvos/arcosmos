@@ -115,7 +115,8 @@ const NoPositionSchema = z.object({
 const NOTES =
   '**What it searches.** Every object with a position: SIMBAD\'s 22 million (by SIMBAD\'s own HEALPix '
   + 'index, plus pixels Arcosmos computes for the 18,400 SIMBAD objects that lack one) and the few hundred '
-  + 'objects known only from other hosted catalogs. Gaia sources are not included yet.\n\n'
+  + 'objects known only from other hosted catalogs. Gaia\'s sources aren\'t, unless an object stands for one: '
+  + '`GET /catalogs/gaia-dr3/cone` searches all 1.8 billion of them.\n\n'
   + '**Positions are as published,** at their catalog\'s epoch (J2000 for SIMBAD), with no proper motion '
   + 'applied. A fast-moving nearby star can lie outside a small cone drawn around where it is today; '
   + '`POST /sky/match` moves SIMBAD positions to another epoch before measuring. Many '

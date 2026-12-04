@@ -12,7 +12,7 @@ const PATHS = [
   '/objects/{identifier}/classifications', '/objects/{identifier}/nearby', '/sky/nearby',
   '/objects/{identifier}/distance/{other}', '/objects/{identifier}/cone', '/sky/cone', '/sky/match', '/stars', '/stars/all', '/stars/bright',
   '/exoplanets',
-  '/catalogs', '/catalogs/{id}', '/catalogs/{id}/records/{key}', '/types', '/types/{otype}',
+  '/catalogs', '/catalogs/{id}', '/catalogs/{id}/records/{key}', '/catalogs/{id}/cone', '/types', '/types/{otype}',
   '/api-keys', '/api-keys/{id}', '/account',
 ]
 

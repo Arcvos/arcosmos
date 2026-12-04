@@ -58,6 +58,8 @@ export const INSOLATION = dimension('S_earth', ['S_earth'])
 export const MAGNITUDE = dimension('mag', ['mag'], { signed: true })
 /** Angles on the sky, in degrees. */
 export const ANGLE = dimension('deg', ['arcsec', 'arcmin', 'deg'])
+/** Parallaxes, in milliarcseconds, as Gaia publishes them. */
+export const PARALLAX = dimension('mas', ['mas', 'arcsec'])
 
 export interface Quantity<U extends string = string> {
   value: number

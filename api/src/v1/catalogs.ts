@@ -25,7 +25,7 @@ import { InvalidRequestSchema, NotFoundSchema, json, commonErrors } from './sche
 
 // --- Routes ---------------------------------------------------------------------------
 
-const catalogIdParam = z.string()
+export const catalogIdParam = z.string()
   .min(1, 'A catalog id must not be blank.')
   .max(100, 'A catalog id must be at most 100 characters.')
   .regex(/^[^\u0000-\u001f\u007f]*$/, 'A catalog id must not contain control characters.')
@@ -142,7 +142,7 @@ interface ReleaseRow {
   derived_from: { catalog: string; release: string }[]
 }
 
-interface ColumnRow {
+export interface ColumnRow {
   table_name: string
   table_rows: number | null
   column_name: string
@@ -167,7 +167,7 @@ async function loadCatalogs(sql: Sql, id?: string): Promise<CatalogRow[]> {
 }
 
 /** The column docs of a catalog's active release, every table, in the catalog's order. */
-async function activeColumns(sql: Sql, id: string): Promise<ColumnRow[]> {
+export async function activeColumns(sql: Sql, id: string): Promise<ColumnRow[]> {
   return sql<ColumnRow[]>`
     select col.table_name, (r.row_counts->>col.table_name)::float8 as table_rows, col.column_name,
            col.upstream_datatype, col.pg_type, col.unit, col.ucd, col.description, col.documented,
@@ -192,7 +192,7 @@ const BOOKKEEPING = new Set(['source_release_id', 'source_row'])
  * such as release ids and lookup keys, is left out. A catalog Arcosmos derives shows its
  * computed columns, less bookkeeping and index structures.
  */
-function publicColumn(column: ColumnRow): boolean {
+export function publicColumn(column: ColumnRow): boolean {
   if (column.upstream_datatype !== null) return true
   return column.derived && column.pg_type !== 'cube' && !BOOKKEEPING.has(column.column_name)
 }

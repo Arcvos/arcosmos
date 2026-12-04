@@ -34,6 +34,12 @@ describe('request validation', () => {
     ['a cursor this API did not issue', '/stars/bright?cursor=abc'],
     ['a bare planet radius', '/exoplanets?radius_max=2'],
     ['a limit of zero', `/sky/cone?ra=10&dec=10&radius=${enc('1 arcmin')}&limit=0`],
+    ['a Gaia cone without a radius', '/catalogs/gaia-dr3/cone?ra=10&dec=10'],
+    ['a Gaia cone beyond 1 deg', `/catalogs/gaia-dr3/cone?ra=10&dec=10&radius=${enc('61 arcmin')}`],
+    ['a Gaia cone limit over 1000', `/catalogs/gaia-dr3/cone?ra=10&dec=10&radius=${enc('1 arcmin')}&limit=1001`],
+    ['a bare parallax', `/catalogs/gaia-dr3/cone?ra=10&dec=10&radius=${enc('1 arcmin')}&parallax_min=1`],
+    ['a parallax over error with a unit', `/catalogs/gaia-dr3/cone?ra=10&dec=10&radius=${enc('1 arcmin')}&parallax_over_error_min=${enc('5 mas')}`],
+    ['a filter the Gaia cone doesn\'t take', `/catalogs/gaia-dr3/cone?ra=10&dec=10&radius=${enc('1 arcmin')}&ruwe_max=1.4`],
   ])('rejects %s with 400 invalid_request', async (_, path) => {
     const { status, body } = await api(`/api/v1${path}`)
     expect(status, JSON.stringify(body)).toBe(400)

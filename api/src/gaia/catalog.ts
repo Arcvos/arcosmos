@@ -73,6 +73,48 @@ export interface SourceLocation {
   index: number
 }
 
+/** Where a cone scan goes on: a tile, a row group in it, and the first row not yet looked at. */
+export interface ConePosition {
+  tile: string
+  group: number
+  row: number
+}
+
+export interface ConeScanQuery {
+  ra: number
+  dec: number
+  radiusDeg: number
+  /** The most rows a page holds. */
+  limit: number
+  /** The most row groups a page reads; it ends early when it reaches them. */
+  maxGroups: number
+  /** Where the page starts, as the last page's `next` gave it; null for the first. */
+  after: ConePosition | null
+  /** Which rows inside the cone to keep, from the columns it names. */
+  filter?: { columns: string[]; keep: (values: Record<string, DecodedArray>, index: number) => boolean }
+}
+
+/** A position no page of this cone could have given: its tile isn't one the cone covers. */
+export class ConeCursorError extends Error {
+  constructor(tile: string) {
+    super(`The cone covers no tile ${tile}.`)
+    this.name = 'ConeCursorError'
+  }
+}
+
+export interface ConeRow {
+  row: Row
+  /** The angle from the cone's center to the row's ra and dec, in degrees. */
+  separationDeg: number
+}
+
+export interface ConeScanResult {
+  rows: ConeRow[]
+  /** Where the next page starts, or null when the cone has no more rows. */
+  next: ConePosition | null
+  stats: QueryStats
+}
+
 export interface QueryStats {
   tiles: number
   tilesNotInBuild: number
@@ -203,6 +245,105 @@ export class GaiaCatalog {
       elapsedMs: Date.now() - started,
     })
     return { rows, truncated: stats.rowsMatched > rows.length, stats }
+  }
+
+  /**
+   * A cone, a page at a time, in the order the tiles hold their rows: tile by tile along
+   * the sky (each tile is one run of order-29 HEALPix indexes), and within a tile by
+   * `_healpix_29`. A page ends at `limit` rows, or once it has read `maxGroups` row groups,
+   * and says where the next one starts, so a cone of any size is read in bounded steps.
+   *
+   * Each row group is read whole (one request), and ra and dec decoded first. A filter's
+   * columns are decoded only for a group with rows inside the cone, and the rest only for a
+   * group with rows that pass it.
+   */
+  async coneScan(query: ConeScanQuery): Promise<ConeScanResult> {
+    const started = Date.now()
+    const stats = newStats()
+    const { ra, dec, radiusDeg, limit, maxGroups, after, filter } = query
+    const order = Math.max(this.maxOrder, queryOrder(radiusDeg))
+    const ranges = mergeRanges(discPixels(order, ra, dec, radiusDeg).map((p) => index29Range(order, p)))
+    const tiles = this.tilesForDisc(ra, dec, radiusDeg)
+      .map((tile) => ({ tile, start: index29Range(tile.order, tile.npix)[0] }))
+      .sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0))
+      .map(({ tile }) => tile)
+    stats.tiles = tiles.length
+    if (after && !tiles.some((t) => t.path === after.tile)) throw new ConeCursorError(after.tile)
+    const footerIo: IoStats = { requests: 0, bytes: 0 }
+    const dataIo: IoStats = { requests: 0, bytes: 0 }
+    const rows: ConeRow[] = []
+    let resuming = after !== null
+    let next: ConePosition | null = null
+
+    scan: for (const tile of tiles) {
+      if (resuming && tile.path !== after!.tile) continue
+      const info = this.tilesByPath.get(tile.path)
+      if (!info) {
+        stats.tilesNotInBuild += 1
+        continue
+      }
+      const footer = await this.footer(info, footerIo)
+      stats.rowGroupsInTiles += footer.metadata.row_groups.length
+      const indexColumn = footer.columnIndex.get(INDEX_COLUMN)!
+      const firstGroup = resuming ? after!.group : 0
+      for (let g = firstGroup; g < footer.metadata.row_groups.length; g++) {
+        const firstRow = resuming && g === after!.group ? after!.row : 0
+        resuming = false
+        const bounds = this.columnBounds(footer, g, indexColumn)
+        if (bounds && !ranges.some(([lo, hi]) => lo <= bounds[1] && hi >= bounds[0])) continue
+        if (stats.rowGroupsRead === maxGroups) {
+          next = { tile: tile.path, group: g, row: firstRow }
+          break scan
+        }
+
+        const group = await this.openGroup(info, footer, g, dataIo)
+        stats.rowGroupsRead += 1
+        stats.rowsScanned += group.rows - firstRow
+        const raValues = await group.read('ra')
+        const decValues = await group.read('dec')
+        let inside: { index: number; separationDeg: number }[] = []
+        for (let i = firstRow; i < group.rows; i++) {
+          const separation = separationDeg(ra, dec, raValues[i] as number, decValues[i] as number)
+          if (separation <= radiusDeg) inside.push({ index: i, separationDeg: separation })
+        }
+        if (inside.length && filter) {
+          const values = Object.fromEntries(await Promise.all(
+            filter.columns.map(async (c) => [c, await group.read(c)] as const)))
+          inside = inside.filter(({ index }) => filter.keep(values, index))
+        }
+        stats.rowsMatched += inside.length
+        if (inside.length === 0) continue
+
+        const columns = await Promise.all(this.columns.map((c) => group.read(c)))
+        for (const { index, separationDeg: sep } of inside) {
+          const row: Row = {}
+          this.columns.forEach((name, c) => { row[name] = toJsonValue(columns[c][index]) })
+          rows.push({ row, separationDeg: sep })
+          if (rows.length === limit) {
+            // The next page starts after this row, wherever that turns out to be.
+            next = index + 1 < group.rows
+              ? { tile: tile.path, group: g, row: index + 1 }
+              : this.groupAfter(tiles, tile.path, g, footer)
+            break scan
+          }
+        }
+      }
+    }
+
+    stats.rowsReturned = rows.length
+    Object.assign(stats, {
+      footerRequests: footerIo.requests, footerBytes: footerIo.bytes,
+      dataRequests: dataIo.requests, dataBytes: dataIo.bytes,
+      elapsedMs: Date.now() - started,
+    })
+    return { rows, next, stats }
+  }
+
+  /** Where the scan goes after a tile's group `g`: its next group, else the next tile's first. */
+  private groupAfter(tiles: Tile[], path: string, g: number, footer: Footer): ConePosition | null {
+    if (g + 1 < footer.metadata.row_groups.length) return { tile: path, group: g + 1, row: 0 }
+    const following = tiles[tiles.findIndex((t) => t.path === path) + 1]
+    return following ? { tile: following.path, group: 0, row: 0 } : null
   }
 
   /** A source's row, read as `locate` and then `rowAt`, with what it cost. */
