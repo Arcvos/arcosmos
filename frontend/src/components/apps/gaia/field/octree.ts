@@ -4,16 +4,29 @@
 // node's stars are never brighter than its parent's: detail adds as the camera nears.
 import type { Vec3 } from "../stars";
 
+/** The cut an octree's stars were chosen by (gaia_slice.py, gaia_octree.py). */
+interface OctreeCut {
+  max_distance_pc?: number | null;
+  min_parallax_over_error?: number;
+  /** DR4: the column that places a star whose parallax falls short. */
+  model_distance?: string;
+}
+
 /** index.json, as gaia_octree.py writes it (only what the app reads). */
 export interface OctreeIndexJson {
   format: "arcosmos-gaia-octree";
   version: 1;
+  /** Which Gaia release the stars and their ids are; Gaia DR3 when left out. */
+  catalog?: "gaia-dr3" | "gaia-dr4";
   root: { min: Vec3; edge: number };
   capacity: number;
-  record: { bytes: number };
+  /** `dr3_ids`: each node has dr3/<key>.bin, its stars' Gaia DR3 ids (DR4 octrees). */
+  record: { bytes: number; dr3_ids?: string };
   stars: number;
+  /** The cut the octree holds: the slice's, with the octree's own distance limit. */
+  cut?: OctreeCut;
   /** What the build read, and its cut. */
-  source?: { cut?: { max_distance_pc?: number; min_parallax_over_error?: number } };
+  source?: { cut?: OctreeCut };
   nodes: {
     key: string[];
     count: number[];
@@ -28,11 +41,21 @@ export const RECORD_BYTES = 20;
 /** BP − RP in a record (int16, millimag) when the star has none. */
 export const NO_COLOR = -32768;
 /**
- * Flags in a record's byte 18. The octree sets RUWE and POE_UNDER_10; the app sets NO_G (its
- * absolute G is NaN, which shaders can't be trusted to test) and HIDDEN (drawn elsewhere).
+ * Flags in a record's byte 18. The octree sets the low bits; the app sets NO_G (its absolute G
+ * is NaN, which shaders can't be trusted to test) and HIDDEN (drawn elsewhere).
  */
 export const FLAG_RUWE = 1;
+/**
+ * The distance is uncertain by over 10%: a parallax under 10 times its error, or (DR4) GSP-Phot's
+ * 16th to 84th percentiles more than 10% of its distance either side.
+ */
 export const FLAG_POE_UNDER_10 = 2;
+/** DR4: placed by GSP-Phot's model distance, not its parallax. */
+export const FLAG_MODEL_DISTANCE = 4;
+/** DR4: ESA flags the astrometry as unreliable. */
+export const FLAG_UNRELIABLE_ASTROMETRY = 8;
+/** DR4: ESA flags the G-band mean flux as unreliable. */
+export const FLAG_UNRELIABLE_G = 16;
 export const FLAG_NO_G = 64;
 export const FLAG_HIDDEN = 128;
 
@@ -61,14 +84,27 @@ export interface FieldIndex {
   root: number;
   stars: number;
   capacity: number;
-  /** Which stars the octree holds, as its build cut them; null if the index doesn't say. */
-  sample: FieldSample | null;
+  /** Which stars the octree holds, as its build cut them. */
+  sample: FieldSample;
+  /** Whether each node has dr3/<key>.bin, its stars' Gaia DR3 ids, to hide the map's own by. */
+  dr3Ids: boolean;
 }
 
-/** The stars an octree holds: within a distance of the Sun, with a parallax precise enough. */
+/** The release an octree's stars come from, as designations name it. */
+export type GaiaRelease = "Gaia DR3" | "Gaia DR4";
+
+/**
+ * The stars an octree holds: from one Gaia release, within a distance of the Sun, placed by a
+ * parallax precise enough or (DR4) else by GSP-Phot's model distance.
+ */
 export interface FieldSample {
-  maxDistancePc: number;
-  minParallaxOverError: number;
+  release: GaiaRelease;
+  /** Null when there's no limit, or the index doesn't say. */
+  maxDistancePc: number | null;
+  /** Null when the index doesn't say. */
+  minParallaxOverError: number | null;
+  /** Stars whose parallax falls short are placed by GSP-Phot's model distance (DR4). */
+  modelDistances: boolean;
 }
 
 /** The cube of a node: its center and half its edge, from its key ("r" and one octant digit per level). */
@@ -120,12 +156,21 @@ export function parseIndex(json: OctreeIndexJson): FieldIndex {
   }
   const root = byKey.get("r");
   if (root === undefined) throw new Error("The index has no root node");
-  const cut = json.source?.cut;
-  const sample =
-    cut &&
-    typeof cut.max_distance_pc === "number" &&
-    typeof cut.min_parallax_over_error === "number"
-      ? { maxDistancePc: cut.max_distance_pc, minParallaxOverError: cut.min_parallax_over_error }
-      : null;
-  return { nodes, byKey, root, stars: json.stars, capacity: json.capacity, sample };
+  const cut = json.cut ?? json.source?.cut;
+  const sample: FieldSample = {
+    release: json.catalog === "gaia-dr4" ? "Gaia DR4" : "Gaia DR3",
+    maxDistancePc: typeof cut?.max_distance_pc === "number" ? cut.max_distance_pc : null,
+    minParallaxOverError:
+      typeof cut?.min_parallax_over_error === "number" ? cut.min_parallax_over_error : null,
+    modelDistances: typeof cut?.model_distance === "string",
+  };
+  return {
+    nodes,
+    byKey,
+    root,
+    stars: json.stars,
+    capacity: json.capacity,
+    sample,
+    dr3Ids: typeof json.record.dr3_ids === "string",
+  };
 }

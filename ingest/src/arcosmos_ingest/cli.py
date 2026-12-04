@@ -203,19 +203,23 @@ def main(argv: list[str] | None = None) -> int:
     grelease.add_argument("--links", metavar="BUILD",
                           help="DR4: the DR3-to-DR4 links build to record, e.g. v1")
     gslice = commands.add_parser(
-        "gaia-slice", help="cut a slice of the Gaia DR3 subset on R2 to local Parquet: the "
-                           "stars within a distance with a well-measured parallax, for the "
-                           "Gaia app's renderer")
+        "gaia-slice", help="cut a slice of a Gaia subset on R2 to local Parquet: the stars a "
+                           "3D map can place (DR3: by a well-measured parallax; DR4: by its "
+                           "corrected parallax, else GSP-Phot's distance), for the Gaia "
+                           "app's renderer")
     gslice.add_argument("--out", required=True, type=Path,
-                        help="directory to write it to (a few GB for 1 kpc); run the same "
-                             "command again to resume")
-    gslice.add_argument("--build", default="v2", help="build of the subset to read (default: v2)")
-    gslice.add_argument("--max-distance", type=float, default=1000.0, metavar="PC",
-                        help="keep stars with 1000 / parallax up to this many parsecs "
-                             "(default: 1000)")
+                        help="directory to write it to (a few GB for DR3 within 1 kpc); run "
+                             "the same command again to resume")
+    gslice.add_argument("--release", choices=sorted(gaia_slice.RELEASES), default="dr3",
+                        help="which Gaia release (default: dr3)")
+    gslice.add_argument("--build", help="build of the subset to read (default: the release's "
+                                        "current one, v2 for DR3 and v1 for DR4)")
+    gslice.add_argument("--max-distance", type=float, metavar="PC",
+                        help="keep stars placed up to this many parsecs away (default: no "
+                             "limit)")
     gslice.add_argument("--min-parallax-over-error", type=float, default=5.0, metavar="N",
-                        help="keep stars whose parallax is at least N times its error "
-                             "(default: 5)")
+                        help="place a star by its parallax where that is at least N times its "
+                             "error (default: 5)")
     gslice.add_argument("--tile", action="append", metavar="ORDER:NPIX",
                         help="slice only this tile (repeatable), for testing")
     gslice.add_argument("--workers", type=int, default=8, help="tiles read at once (default: 8)")
@@ -225,6 +229,9 @@ def main(argv: list[str] | None = None) -> int:
     octree.add_argument("--slice", required=True, type=Path, help="the slice's directory")
     octree.add_argument("--out", required=True, type=Path,
                         help="a new directory to write the octree to")
+    octree.add_argument("--max-distance", type=float, metavar="PC",
+                        help="leave out stars the slice places farther than this many parsecs "
+                             "(default: none)")
     octree.add_argument("--capacity", type=int, default=gaia_octree.DEFAULT_CAPACITY,
                         help="stars a node holds at most, the deepest excepted (default: "
                              f"{gaia_octree.DEFAULT_CAPACITY:,})")
@@ -301,13 +308,15 @@ def main(argv: list[str] | None = None) -> int:
             tiles = ([gaia_tiles.Tile(*map(int, t.split(":"))) for t in args.tile]
                      if args.tile else None)
             summary = gaia_slice.run(
-                cfg, out=args.out, build=args.build, max_distance_pc=args.max_distance,
+                cfg, out=args.out, release=args.release, build=args.build,
+                max_distance_pc=args.max_distance,
                 min_parallax_over_error=args.min_parallax_over_error, tiles=tiles,
                 workers=args.workers)
             print(json.dumps(summary, indent=2))
         elif args.command == "gaia-octree":
             summary = gaia_octree.build(slice_dir=args.slice, out=args.out,
-                                        capacity=args.capacity)
+                                        capacity=args.capacity,
+                                        max_distance_pc=args.max_distance)
             print(json.dumps(summary, indent=2))
         elif args.command == "simbad":
             job = simbad.Simbad(full=args.full, host=args.host,

@@ -342,37 +342,63 @@ The Gaia app (`/apps/gaia`) is being built to draw the whole catalog in 3D. Its 
 developed against local files first, made by two commands. Neither touches the database.
 
 ```sh
-pnpm ingest gaia-slice --out G:/arcosmos-gaia/dr3-1kpc-poe5
-pnpm ingest gaia-octree --slice G:/arcosmos-gaia/dr3-1kpc-poe5 --out G:/arcosmos-gaia/octree-1kpc
+pnpm ingest gaia-slice --release dr4 --out G:/arcosmos-gaia/dr4-slice --workers 6
+pnpm ingest gaia-octree --slice G:/arcosmos-gaia/dr4-slice --out D:/arcosmos-gaia/octree-dr4-20kpc --max-distance 20000
 ```
 
-- **`gaia-slice`** reads a build of the subset on R2 (`--build`, default v2). It keeps the
-  stars a 3D map can place, in 11 columns.
-  - **The cut:** parallax ≥ 1000 / `--max-distance` (1,000 pc) and parallax ≥
-    `--min-parallax-over-error` (5) times its error. No parallax zero-point correction is
-    applied.
-  - **Output:** one Parquet shard per tile, under `shards/`. A rerun resumes, and other
-    settings need another directory.
-  - **Counts:** every row is counted by parallax and parallax over error, whatever the cut.
-    `summary.json` adds them up for the whole catalog, so the stars any other cut would
-    keep are known.
-  - **Speed:** about 30 minutes at 880 Mbps for all 2,016 tiles. A read that breaks mid-stream
-    is retried, and a rerun picks up any tile that still failed.
+- **`gaia-slice`** reads a build on R2 (`--release`, `dr3` or `dr4`; `--build`, default
+  the release's current one) and keeps the stars a 3D map can place, one Parquet shard per
+  tile under `shards/` ([gaia_slice.py](src/arcosmos_ingest/gaia_slice.py) documents both).
+  - **Gaia DR3:** parallax ≥ `--min-parallax-over-error` (5) times its error, with no
+    zero-point correction, in 11 columns.
+  - **Gaia DR4** (GAIA_DR4.md, "How the apps use it"): by the corrected parallax
+    (parallax − `tentative_parallax_bias`) where that is at least 5 times its error and the
+    astrometry isn't flagged unreliable; else by GSP-Phot's `distance_gspphot`, unless
+    DSC-Combmod classes the source as a quasar or a galaxy. It reads the core build and the
+    companion's GSP-Phot distances, extinctions and class probabilities, and adds
+    `distance`, `distance_lower`, `distance_upper` (pc) and `model_distance`.
+  - **`--max-distance`** drops stars placed farther; by default nothing is dropped, so the
+    octree can choose its own limit without a new download.
+  - **Resuming:** a rerun resumes, and other settings need another directory. A read that
+    breaks mid-stream is retried, and a rerun picks up any tile that still failed.
+  - **Counts:** every row is counted by parallax and parallax over error (DR4's corrected),
+    whatever the cut, and DR4's placed stars by distance and how they were placed.
+    `summary.json` adds them up for the whole catalog.
 - **`gaia-octree`** builds the octree the app streams ([gaia_octree.py](src/arcosmos_ingest/gaia_octree.py)
   documents the format).
   - **Frame:** heliocentric galactic cartesian, in parsecs, the map's own axes.
+  - **The root cube** has the Sun a third of the way along each axis, not at its middle, so
+    the Sun is never on a face of a node. Centered, it was a corner of eight nodes at every
+    level: each large node around the starting camera held a few stars beside it, the app
+    takes a node whole by its brightest star, and from there the full DR4 octree could draw
+    only stars brighter than about G = 3.3 (`gaia_octree.py`, `build`).
   - **Nodes:** each node holds the `--capacity` (32,768) most luminous stars of its cube
     that no ancestor holds, brightest first. A star is a 20-byte record in `nodes/<key>.bin`,
-    and its source_id is in `ids/<key>.bin`.
+    and its source_id is in `ids/<key>.bin`. A DR4 octree also has `dr3/<key>.bin`, each
+    star's DR3 counterpart, by which the app hides the stars it draws itself.
+  - **`--max-distance`** leaves out the slice's stars placed farther. The index records the
+    resulting cut (`cut`) beside the slice's (`source.cut`).
   - **Index:** `index.json` lists every node with its own and its subtree's totals.
   - **Out of core:** a subtree larger than 20 million stars is split on disk, so memory
     stays at a few GB whatever the slice's size. `test_gaia_octree.py` checks that this
-    gives exactly the in-memory result.
-  - **The 1 kpc build:** 64,481,316 stars in 7,029 nodes over 8 levels, 1.29 GB of records
-    plus a 478 KB index, in 1.3 minutes.
+    gives exactly the in-memory result, for both releases.
+  - **Disk:** the split files sit in the output directory's `_work/`, about 38 bytes a star
+    (Parquet's LZ4 hardly compresses them), and the octree takes about 36 (20 for the
+    record, 8 for each id). A star is in one or the other, so the output directory peaks
+    at about 38 bytes a star and ends at 36. Each level split on disk rewrites every star
+    below it, so put the output on an SSD: on a hard drive the seeking dominates. The slice
+    is read once, in order, and can stay on a hard drive.
 - **Drawing it:** put the octree's directory in `frontend/.env.local` as
-  `GAIA_OCTREE_DIR=G:/arcosmos-gaia/octree-1kpc`, and `pnpm dev` serves it to the Gaia app
-  at `/gaia-octree`.
+  `GAIA_OCTREE_DIR=D:/arcosmos-gaia/octree-dr4-20kpc`, and `pnpm dev` serves it to the Gaia
+  app at `/gaia-octree`. The app reads the release from `index.json`.
+
+The builds on the desktop:
+
+| | Gaia DR3, 1 kpc | Gaia DR4, 20 kpc |
+| --- | --- | --- |
+| Slice | 64,481,316 stars, 4.8 GB; about 30 min at 880 Mbps | 998,366,246 stars, 113 GB; 62 min at about 800 Mbps |
+| Octree | 64,481,316 stars, 7,029 nodes over 8 levels, 1.29 GB of records, a 478 KB index, 1.3 min | 968,637,492 stars, 100,331 nodes over 12 levels, 19.4 GB of records (34.9 GB with both ids' files), a 7.3 MB index, 62 min on an NVMe SSD |
+| Directories | `G:/arcosmos-gaia/dr3-1kpc-poe5`, `octree-1kpc` | `G:/arcosmos-gaia/dr4-slice` (a hard drive), `D:/arcosmos-gaia/octree-dr4-20kpc` (an NVMe SSD) |
 
 ## How a load works
 

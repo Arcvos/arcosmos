@@ -568,7 +568,7 @@ export function StarMap({
   }
 
   /**
-   * Names a hovered field star by its Gaia DR3 id, once the cursor has rested on it: its
+   * Names a hovered field star by its Gaia id, once the cursor has rested on it: its
    * node's ids are a fetch (field/loader.ts, sourceId), not worth making for every star the
    * cursor passes over.
    */
@@ -583,7 +583,7 @@ export function StarMap({
       loader
         .sourceId(entry.star.node, entry.star.index)
         .then((id) => {
-          entry.mapStar = fieldMapStar(entry.star, `Gaia DR3 ${id}`);
+          entry.mapStar = fieldMapStar(entry.star, `${loader.release ?? "Gaia DR3"} ${id}`);
           redraw.current();
         })
         .catch((error: unknown) => {
@@ -593,25 +593,27 @@ export function StarMap({
     }, NAME_DWELL_MS);
   }
 
-  /** A field star clicked: the star, and its Gaia DR3 id to come. */
+  /** A field star clicked: the star, and its Gaia id to come. */
   function fieldPickOf(key: string | null): FieldPick | null {
     const entry = isFieldKey(key) ? fieldStars.current.get(key) : undefined;
     const loader = loaderRef.current;
     if (!entry || !loader) return null;
+    // A field star is only drawn, so only picked, once the index has loaded.
+    const release = loader.release ?? "Gaia DR3";
     const sourceId = loader.sourceId(entry.star.node, entry.star.index);
     // The map names it too, as its hover would.
     if (!entry.named) {
       entry.named = true;
       sourceId
         .then((id) => {
-          entry.mapStar = fieldMapStar(entry.star, `Gaia DR3 ${id}`);
+          entry.mapStar = fieldMapStar(entry.star, `${release} ${id}`);
           redraw.current();
         })
         .catch(() => {
           entry.named = false;
         });
     }
-    return { star: entry.star, sourceId };
+    return { star: entry.star, release, sourceId };
   }
 
   // --- Camera -----------------------------------------------------------------------------

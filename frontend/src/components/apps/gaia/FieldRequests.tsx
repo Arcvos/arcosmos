@@ -48,6 +48,9 @@ export function FieldRequestsView({ log, base }: { log: FieldRequestLog; base: s
     ["Cancelled", number(totals.aborted)],
     ["Failed", number(totals.failed)],
     ["Node files", number(totals.byKind.nodes)],
+    ...(totals.byKind.dr3
+      ? ([["DR3 id files", number(totals.byKind.dr3)]] as [string, string][])
+      : []),
     ["Id files", number(totals.byKind.ids)],
   ];
   return (
@@ -57,9 +60,11 @@ export function FieldRequestsView({ log, base }: { log: FieldRequestLog; base: s
         as the camera moves: <code className="font-mono">index.json</code> once, then{" "}
         <code className="font-mono">nodes/&lt;key&gt;.bin</code>, 20 bytes per star, the brightest
         nodes in view first, and <code className="font-mono">ids/&lt;key&gt;.bin</code>, each
-        star&rsquo;s Gaia DR3 source_id, for the nodes whose stars the map hides or names. A node no
-        longer wanted is cancelled. In development they come from the directory{" "}
-        <code className="font-mono">GAIA_OCTREE_DIR</code> names, served at{" "}
+        star&rsquo;s Gaia source_id, for the nodes whose stars the map names. The map hides its own
+        stars by Gaia DR3 id: in a DR4 octree, from{" "}
+        <code className="font-mono">dr3/&lt;key&gt;.bin</code>, each star&rsquo;s DR3 counterpart,
+        else from its ids. A node no longer wanted is cancelled. In development they come from the
+        directory <code className="font-mono">GAIA_OCTREE_DIR</code> names, served at{" "}
         <code className="font-mono">{base}</code>; nothing hosts them in production yet.
       </p>
       <dl className="grid grid-cols-4 gap-x-4 gap-y-2 sm:grid-cols-7">

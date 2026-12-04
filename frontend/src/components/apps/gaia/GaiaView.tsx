@@ -115,7 +115,7 @@ export function nearbyQuery(query: GaiaResult["query"], cursor?: string) {
   return params.toString().replaceAll("+", "%20");
 }
 
-function Legend({ radius }: { radius: string }) {
+function Legend({ radius, sample }: { radius: string; sample: FieldSample | null }) {
   const item = "flex items-center gap-2.5";
   return (
     <section className="flex flex-col gap-3 text-xs leading-relaxed text-muted-foreground">
@@ -132,9 +132,13 @@ function Legend({ radius }: { radius: string }) {
       </ul>
       <p className="max-w-[80ch]">
         The Sun is the origin, and up is galactic north. Each star sits at its published position,
-        at 1000 / parallax, with no proper motion applied. Each is a point of light whose brightness
-        follows its apparent magnitude from the camera. Colors are the blackbody color of a
-        main-sequence star with that BP − RP: a picture, not a measurement.
+        with no proper motion applied,{" "}
+        {sample?.modelDistances
+          ? `at 1000 / its parallax less ESA's zero-point where that is at least ${sample.minParallaxOverError ?? 5} times its error, else at GSP-Phot's model distance, an estimate from its spectrum, parallax and photometry. Model distances lean on a prior, and a picked star says which it has.`
+          : "at 1000 / parallax."}{" "}
+        Each is a point of light whose brightness follows its apparent magnitude from the camera.
+        Colors are the blackbody color of a main-sequence star with that BP − RP, with no correction
+        for dust: a picture, not a measurement.
       </p>
       <p className="max-w-[80ch]">
         Gaia&rsquo;s stars stream in as the camera moves, the brightest as seen from it first, up to
@@ -257,7 +261,7 @@ export function GaiaView({
   );
 
   // The Gaia field (field/): every star of the octree, drawn around the map's own, which it
-  // leaves out by Gaia DR3 id. Its state is the app's; its counts and requests only what
+  // leaves out by Gaia DR3 id (a DR4 octree gives each star's DR3 counterpart). Its state is the app's; its counts and requests only what
   // shows them (field/status.ts, field/requests.ts).
   const [fieldStatus] = useState(fieldStatusStore);
   const [fieldLog] = useState(() => new FieldRequestLog());
@@ -389,8 +393,8 @@ export function GaiaView({
   }
 
   /**
-   * Picks a Gaia field star: shown at once from its record, then named by its Gaia DR3 id as
-   * its node's ids load, then by what the API knows of that designation.
+   * Picks a Gaia field star: shown at once from its record, then named by its Gaia id (the
+   * octree's release) as its node's ids load, then by what the API knows of that designation.
    */
   async function pickField(pick: FieldPick) {
     const run = ++lookupRun.current;
@@ -399,6 +403,7 @@ export function GaiaView({
       kind: "field",
       key,
       star: pick.star,
+      release: pick.release,
       sourceId: null,
       idError: null,
       lookup: null,
@@ -416,7 +421,7 @@ export function GaiaView({
     }
     if (run !== lookupRun.current) return;
     update((s) => ({ ...s, sourceId: id, lookup: { status: "pending" } }));
-    const designation = designationOf(id);
+    const designation = designationOf(pick.release, id);
     try {
       const { body } = await objectByDesignation({ data: { designation } });
       if (run !== lookupRun.current) return;
@@ -654,7 +659,7 @@ export function GaiaView({
     const object = selected.lookup?.status === "found" ? selected.lookup.body.data : null;
     header = {
       ...common,
-      eyebrow: "Gaia DR3 star",
+      eyebrow: `${selected.release} star`,
       title: fieldTitle(selected),
       badge: (
         <>
@@ -662,7 +667,10 @@ export function GaiaView({
           {close}
         </>
       ),
-      subtitle: object && selected.sourceId !== null ? designationOf(selected.sourceId) : undefined,
+      subtitle:
+        object && selected.sourceId !== null
+          ? designationOf(selected.release, selected.sourceId)
+          : undefined,
       note: fieldNote(selected),
       facts: fieldFacts(selected),
     };
@@ -738,39 +746,47 @@ export function GaiaView({
             {
               label: "Gaia stars",
               value: <FieldCount status={fieldStatus} of="total" />,
-              source: "Gaia DR3, as the map's octree holds them.",
+              source: `${sample?.release ?? "Gaia"}, as the map's octree holds them.`,
             },
             {
               label: "Drawn now",
               value: <FieldCount status={fieldStatus} of="drawn" />,
               source: "The brightest as seen from the camera, up to about two million at once.",
             },
-            ...(sample
+            ...(sample?.maxDistancePc != null
               ? [
                   {
                     label: "Out to",
                     value: `${sample.maxDistancePc.toLocaleString("en-US")} pc`,
                     extra: `${Math.round(sample.maxDistancePc * LY_PER_PC).toLocaleString("en-US")} ly`,
-                    source: "From the Sun, at 1000 / parallax.",
+                    source: sample.modelDistances
+                      ? "From the Sun, at the distance that placed each star: its parallax's, or GSP-Phot's."
+                      : "From the Sun, at 1000 / parallax.",
                   },
+                ]
+              : []),
+            ...(sample?.minParallaxOverError != null
+              ? [
                   {
                     label: "Parallax / error",
                     value: `≥ ${sample.minParallaxOverError}`,
-                    source: "The octree keeps the stars whose distance is known to 20% or better.",
+                    source: sample.modelDistances
+                      ? "A star whose corrected parallax is at least this many times its error is placed by it. Any other is placed by GSP-Phot's model distance, an estimate from its spectrum, parallax and photometry."
+                      : "The octree keeps the stars whose distance is known to 20% or better.",
                   },
                 ]
               : []),
           ];
     header = {
       ...common,
-      eyebrow: "Gaia DR3 around",
+      eyebrow: `${sample?.release ?? "Gaia DR3"} around`,
       title: center.object.canonical_name,
       badge: <TypeBadge type={center.object.object_type} />,
       facts,
     };
   }
 
-  const mapLabel = `A 3D map of the stars Gaia DR3 measured around the Sun, with the ${stars.length} stars of the nearby-stars catalogs within ${radius} named. The table below the map lists those.`;
+  const mapLabel = `A 3D map of the stars ${sample?.release ?? "Gaia DR3"} measured around the Sun, with the ${stars.length} stars of the nearby-stars catalogs within ${radius} named. The table below the map lists those.`;
 
   return (
     <AppPage>
@@ -839,7 +855,7 @@ export function GaiaView({
           </Card>
         </section>
 
-        <Legend radius={radius} />
+        <Legend radius={radius} sample={sample} />
 
         {stars.length > 0 && (
           <section className="flex flex-col gap-3">

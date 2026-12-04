@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { Vec3 } from "../stars";
 import { FieldLoader, hide, type FieldGpu } from "./loader";
 import type { FieldEye } from "./lod";
-import { FLAG_HIDDEN, parseIndex, RECORD_BYTES } from "./octree";
+import { FLAG_HIDDEN, parseIndex, RECORD_BYTES, type OctreeIndexJson } from "./octree";
 import { testIndex } from "./testIndex";
 
 const CAPACITY = 1000;
@@ -203,5 +203,79 @@ describe("hiding stars drawn elsewhere", () => {
     hide(bytes, ids, new Set([6n]));
     const flags = new Uint8Array(bytes);
     expect([flags[18], flags[38], flags[58]]).toEqual([0, FLAG_HIDDEN, 0]);
+  });
+});
+
+describe("a Gaia DR4 octree", () => {
+  it("hides the map's own stars by their DR3 ids, and names its stars by DR4's", async () => {
+    const dr4: OctreeIndexJson = {
+      ...testIndex(1, 3),
+      catalog: "gaia-dr4",
+      record: { bytes: RECORD_BYTES, dr3_ids: "dr3/<key>.bin" },
+      cut: {
+        max_distance_pc: 20_000,
+        min_parallax_over_error: 5,
+        model_distance: "distance_gspphot",
+      },
+    };
+    const files: Record<string, ArrayBuffer> = {
+      "/o/nodes/r.bin": new ArrayBuffer(3 * RECORD_BYTES),
+      "/o/ids/r.bin": new BigInt64Array([101n, 102n, 103n]).buffer,
+      "/o/dr3/r.bin": new BigInt64Array([5n, 6n, 0n]).buffer,
+    };
+    const asked: string[] = [];
+    const fetch = ((input: RequestInfo | URL) => {
+      const url = input instanceof URL ? input.href : typeof input === "string" ? input : input.url;
+      asked.push(url);
+      if (url === "/o/index.json") return Promise.resolve(Response.json(dr4));
+      const body = files[url];
+      return Promise.resolve(
+        body ? new Response(body.slice(0)) : new Response("", { status: 404 }),
+      );
+    }) as typeof globalThis.fetch;
+    let uploaded: Uint8Array | null = null;
+    const loader = new FieldLoader({
+      base: "/o",
+      gpu: { upload: (_id, bytes) => void (uploaded = new Uint8Array(bytes)), free: () => {} },
+      onChange: () => {},
+      fetch,
+    });
+    loader.setHidden({ spheres: [{ center: [0, 0, 0], radius: 10 }], ids: new Set([6n]) });
+    await loader.start();
+    expect(loader.release).toBe("Gaia DR4");
+    expect(loader.status().sample).toEqual({
+      release: "Gaia DR4",
+      maxDistancePc: 20_000,
+      minParallaxOverError: 5,
+      modelDistances: true,
+    });
+    loader.frame(eyeAt([0, 0, 0]), 50, 1000);
+    await flush();
+    loader.frame(eyeAt([0, 0, 0]), 50, 1016);
+    const flags = uploaded! as Uint8Array;
+    expect([flags[18], flags[38], flags[58]].map((f) => f & FLAG_HIDDEN)).toEqual([
+      0,
+      FLAG_HIDDEN,
+      0,
+    ]);
+    expect(asked).toContain("/o/dr3/r.bin");
+    // The DR3 ids hide; naming reads the octree's own.
+    expect(asked).not.toContain("/o/ids/r.bin");
+    expect(await loader.sourceId(0, 1)).toBe(102n);
+    expect(asked).toContain("/o/ids/r.bin");
+  });
+
+  it("reads a DR3 octree's sample from its slice's cut", () => {
+    const index = parseIndex({
+      ...testIndex(1, 3),
+      source: { cut: { max_distance_pc: 1000, min_parallax_over_error: 5 } },
+    });
+    expect(index.sample).toEqual({
+      release: "Gaia DR3",
+      maxDistancePc: 1000,
+      minParallaxOverError: 5,
+      modelDistances: false,
+    });
+    expect(index.dr3Ids).toBe(false);
   });
 });

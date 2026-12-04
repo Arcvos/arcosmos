@@ -1577,7 +1577,8 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
       (Vega) shows too.
   - **The pick shows in the panel**, in place of the origin: its title, type and key facts,
     with × (or Escape) to clear it. Unpicked, the panel gives the field's totals, and the cut
-    from `index.json` (`source.cut`, `FieldSample`). The card under the map has every value.
+    from `index.json` (`cut`, else `source.cut`; `FieldSample`, which also names the release).
+    The card under the map has every value.
   - **Every star is drawn alike**, as the field draws its stars (points of light, below). The
     map's own stars and the Sun are one more node of the field's records (`OWN_NODE` in
     `starlayer/renderer.ts`, `ownRecords` in `field/pick.ts`), drawn and picked with the
@@ -1598,17 +1599,27 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
       faint one a pixel nearer.
     - A field star counts only where its light shows (`FIELD_VISIBLE` in `psf.ts`). Its record
       is read back from its node's buffer.
-    - Its Gaia DR3 id comes from `ids/<key>.bin` (the loader's `sourceId`, last 24 nodes
-      kept). A hovered star asks for it only once the cursor rests 250 ms.
-    - Picked, it's named by `GET /objects/Gaia DR3 <id>` where the API knows the
-      designation (`objectByDesignation`), else by its designation.
+    - Its source id comes from `ids/<key>.bin` (the loader's `sourceId`, last 24 nodes
+      kept), in the octree's release (`index.json`'s `catalog`, the loader's `release`). A
+      hovered star asks for it only once the cursor rests 250 ms.
+    - Picked, it's named by `GET /objects/Gaia DR4 <id>` (or DR3, for a DR3 octree) where the
+      API knows the designation (`objectByDesignation`), else by its designation. A DR4
+      designation reaches a stored object through its DR3 counterpart.
+    - The card warns of what the record's flags say: a model distance, RUWE over 1.4, a
+      distance uncertain by over 10%, and ESA's unreliable astrometry and G photometry.
   - **The field's requests are listed with the API calls** (`field/requests.ts`,
     `FieldRequests.tsx`). They're octree files, not API calls. The calls button counts them
     live ("+ 130 Gaia"), and the sheet's "Gaia field" tab gives totals and the latest 120.
   - **The Gaia field** (`gaia/field/`) draws an octree of static files around the map's own
     stars. Each node holds its cube's most luminous stars that no ancestor holds, so
     detail adds as the camera nears. `pnpm ingest gaia-slice` and `gaia-octree` build it
-    (`ingest/README.md`), so far from the 1 kpc sphere of stars with parallax over error ≥ 5.
+    (`ingest/README.md`).
+    - **From Gaia DR4** (`--release dr4`, GAIA_DR4.md): every star DR4 can place within
+      20 kpc, by its corrected parallax (parallax − `tentative_parallax_bias`) where that is
+      at least 5 times its error and ESA doesn't flag the astrometry as unreliable, else by
+      GSP-Phot's model distance, flagged as such.
+    - The DR3 build before it held the 1 kpc sphere of stars with parallax over error ≥ 5.
+      The app reads either.
   - **Served in development only:** `pnpm dev` serves the directory GAIA_OCTREE_DIR names in
     `frontend/.env.local` at `/gaia-octree` (`vite.config.ts`). Nothing serves it in
     production yet, where the app draws no field and loads the nearby-stars catalogs' stars
@@ -1616,6 +1627,10 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
   - **Which nodes** (`lod.ts`): brightest first as seen from the camera, until a budget of 2M
     stars (600k on touch screens). Where the budget ends sets the cutoff magnitude. The next
     nodes past it are prefetched.
+    - A node is taken whole by its brightest star at the nearest point of its cube, so the
+      octree's root has the Sun a third of the way across (`gaia_octree.py`), never on a
+      node's face. With the root centered on it, the full DR4 octree's starting view drew
+      only stars brighter than G = 3.3; built off center, it reaches 8.7.
   - **The loader's bounds** (`loader.ts`), pinned by a fast fly-through in `loader.test.ts`:
     - at most 6 fetches in flight, and a fetch no longer wanted is aborted;
     - the GPU holds at most 1.5 times the budget, least recently drawn evicted first;
@@ -1642,11 +1657,14 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
     loading) re-rendered the whole page, about 45 ms in development, and dropped frames
     during flight. Each node has its own vertex array, so drawing it binds one object.
   - **No duplicates:** the field hides the map's own stars by Gaia DR3 id (`FieldHidden`).
-    Only the nodes touching one of its spheres fetch `ids/<key>.bin` to find them: the 20 ly
-    around the Sun, and 1 pc around each star searched beyond it. A drawn twice, a star would
-    be twice as bright. While the field is ready nothing is explored.
-  - **Not built yet:** glows for unloaded nodes, prefetching a flight's destination, and
-    decoding in a worker.
+    Only the nodes touching one of its spheres fetch their DR3 ids to find them: the 20 ly
+    around the Sun, and 1 pc around each star searched beyond it. A DR4 octree gives each
+    star's DR3 counterpart (`dr3_source_id`) in `dr3/<key>.bin`, 0 where it has none; a DR3
+    one, `ids/<key>.bin`. Drawn twice, a star would be twice as bright. While the field is
+    ready nothing is explored.
+  - **Not built yet:** glows for unloaded nodes, prefetching a flight's destination,
+    decoding in a worker, and an index read in parts: the DR4 octree's is 7.3 MB, read
+    whole before anything is drawn.
 - **Size comparison** (`/apps/sizes?a=…&b=…`) draws two stars or planets side by side at
   their true relative size, `a` on the left. Without a query it shows the Sun and Betelgeuse.
   - It calls `GET /objects/{q}` for each, then its `/classifications` by id

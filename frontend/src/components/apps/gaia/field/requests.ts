@@ -5,7 +5,7 @@
 // Kept outside React state, as the field's status is (status.ts). A flight makes hundreds of
 // requests, and only what shows them re-renders, at most every REFRESH_MS.
 
-export type FieldRequestKind = "index" | "nodes" | "ids";
+export type FieldRequestKind = "index" | "nodes" | "ids" | "dr3";
 
 export interface FieldRequest {
   /** The path asked for, as the loader asked for it. */
@@ -51,7 +51,7 @@ export class FieldRequestLog {
     failed: 0,
     inFlight: 0,
     bytes: 0,
-    byKind: { index: 0, nodes: 0, ids: 0 },
+    byKind: { index: 0, nodes: 0, ids: 0, dr3: 0 },
   };
   private recent: FieldRequest[] = [];
   private snapshot: FieldRequestSnapshot = { totals: { ...this.totals }, recent: [] };

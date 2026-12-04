@@ -2,20 +2,38 @@
 // record as the octree has it, and how it stands in the map's scene for its ring, its name
 // and a flight to it (map.ts). The field draws the star itself; the scene only marks it.
 import { starColor, starSize, type MapStar, type Vec3 } from "../stars";
-import { FLAG_POE_UNDER_10, FLAG_RUWE, NO_COLOR, RECORD_BYTES } from "./octree";
+import {
+  FLAG_MODEL_DISTANCE,
+  FLAG_POE_UNDER_10,
+  FLAG_RUWE,
+  FLAG_UNRELIABLE_ASTROMETRY,
+  FLAG_UNRELIABLE_G,
+  NO_COLOR,
+  RECORD_BYTES,
+  type GaiaRelease,
+} from "./octree";
 
 /** One star's record, as gaia_octree.py writes it. */
 export interface FieldRecord {
   /** Parsecs from the Sun, galactic axes (the map's, centered on the Sun). */
   position: Vec3;
-  /** From G and 1000 / parallax; NaN without a G. */
+  /** From G and the distance the star is placed at; NaN without a G. */
   absG: number;
   /** BP − RP, mag; null without one. */
   bpRp: number | null;
   /** RUWE over 1.4: the astrometry may be off (FLAG_RUWE). */
   ruwe: boolean;
-  /** Parallax over error under 10: the distance is uncertain by 10 to 20% (FLAG_POE_UNDER_10). */
-  poeUnder10: boolean;
+  /**
+   * The distance is uncertain by over 10% (FLAG_POE_UNDER_10): a parallax under 10 times its
+   * error, or a model distance whose percentiles reach more than 10% either side.
+   */
+  distanceUncertain: boolean;
+  /** Placed by GSP-Phot's model distance, not a parallax (FLAG_MODEL_DISTANCE, DR4). */
+  modelDistance: boolean;
+  /** ESA flags its astrometry as unreliable (FLAG_UNRELIABLE_ASTROMETRY, DR4). */
+  unreliableAstrometry: boolean;
+  /** ESA flags its G-band photometry as unreliable (FLAG_UNRELIABLE_G, DR4). */
+  unreliableG: boolean;
 }
 
 /** A field star, as the map's scene holds it once hovered or picked. */
@@ -49,7 +67,10 @@ export function readRecord(bytes: Uint8Array): FieldRecord {
     absG: view.getFloat32(12, true),
     bpRp: bpRp === NO_COLOR ? null : bpRp / 1000,
     ruwe: (flags & FLAG_RUWE) !== 0,
-    poeUnder10: (flags & FLAG_POE_UNDER_10) !== 0,
+    distanceUncertain: (flags & FLAG_POE_UNDER_10) !== 0,
+    modelDistance: (flags & FLAG_MODEL_DISTANCE) !== 0,
+    unreliableAstrometry: (flags & FLAG_UNRELIABLE_ASTROMETRY) !== 0,
+    unreliableG: (flags & FLAG_UNRELIABLE_G) !== 0,
   };
 }
 
@@ -100,8 +121,10 @@ export function ownRecords(stars: readonly MapStar[]) {
   return { bytes, count: drawn.length, index: drawn };
 }
 
-/** A field star clicked on the map: the star, and its Gaia DR3 source_id once its node's ids load. */
+/** A field star clicked on the map: the star, and its source_id once its node's ids load. */
 export interface FieldPick {
   star: FieldStar;
+  /** The release its source_id is from: the octree's. */
+  release: GaiaRelease;
   sourceId: Promise<bigint>;
 }

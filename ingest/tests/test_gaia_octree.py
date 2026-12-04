@@ -145,3 +145,104 @@ def test_key_of():
     assert go.key_of(0, 0, 0, 0) == "r"
     assert go.key_of(1, 1, 0, 1) == "r5"
     assert go.key_of(2, 3, 0, 2) == "r54"   # level 1: x1 y0 z1 = 5; level 2: x1 y0 z0 = 4
+
+
+def _dr4_slice(tmp: Path, n: int, seed: int = 2) -> Path:
+    """A synthetic DR4 slice: stars placed by parallax within 1 kpc, and by a model distance
+    out to 30 kpc, as gaia_slice writes them."""
+    rng = np.random.default_rng(seed)
+    model = rng.random(n) < 0.6
+    d = np.where(model, 30_000 * rng.random(n) ** 2 + 500, 1000 * rng.random(n) ** 2 + 1)
+    plx = 1000 / d
+    err = plx / np.where(model, rng.uniform(0.5, 4, n), rng.uniform(5, 50, n))
+    spread = np.where(model, d * rng.uniform(0.02, 0.3, n), 0)
+    dr3 = rng.choice(10 ** 15, n, replace=False).astype(np.int64)
+    g = rng.uniform(3, 20, n)
+    table = pa.table({
+        "source_id": rng.choice(10 ** 15, n, replace=False).astype(np.int64),
+        "dr3_source_id": pa.array(dr3, mask=np.arange(n) % 9 == 0),
+        "ra": rng.uniform(0, 360, n),
+        "dec": np.degrees(np.arcsin(rng.uniform(-1, 1, n))),
+        "parallax": plx, "parallax_error": err.astype(np.float32),
+        "tentative_parallax_bias": np.zeros(n, np.float32),
+        "phot_g_mean_mag": g.astype(np.float32),
+        "phot_bp_mean_mag": (g + 0.5).astype(np.float32),
+        "phot_rp_mean_mag": (g - 0.5).astype(np.float32),
+        "ruwe": rng.uniform(0.8, 2, n).astype(np.float32),
+        "unreliable_astrometry": pa.array(model & (np.arange(n) % 7 == 0)),
+        "unreliable_g_photometry": pa.array(np.arange(n) % 11 == 0, mask=np.arange(n) % 13 == 0),
+        "distance": d,
+        "distance_lower": np.where(model, d - spread, 1000 / (plx + err)),
+        "distance_upper": np.where(model, d + spread, 1000 / (plx - err)),
+        "model_distance": model,
+    })
+    shards = tmp / "dr4" / "shards"
+    shards.mkdir(parents=True)
+    pq.write_table(table.slice(0, n // 2), shards / "a.parquet")
+    pq.write_table(table.slice(n // 2), shards / "b.parquet")
+    (tmp / "dr4" / "summary.json").write_text(json.dumps({
+        "catalog": "gaia-dr4", "source": "test", "build": "test",
+        "cut": {"max_distance_pc": None, "min_parallax_mas": None,
+                "min_parallax_over_error": 5.0}, "kept": n}))
+    return tmp / "dr4"
+
+
+def test_dr4_octree_places_by_the_slices_distance(tmp_path):
+    src = _dr4_slice(tmp_path, 20_000)
+    summary = go.build(slice_dir=src, out=tmp_path / "out", capacity=100,
+                       max_distance_pc=20_000)
+    index, nodes = _read(tmp_path / "out")
+    table = pq.read_table(src / "shards")
+    near = table["distance"].to_numpy() <= 20_000
+    assert summary["stars"] == index["stars"] == int(near.sum())
+    assert summary["left_out"] == int((~near).sum()) > 0
+    assert index["catalog"] == "gaia-dr4" and index["epoch"] == "J2017.5"
+    assert index["cut"]["max_distance_pc"] == 20_000
+    assert index["source"]["cut"]["max_distance_pc"] is None
+    assert index["record"]["fields"][-1]["values"] == go.DR4_FLAGS
+
+    rec = np.concatenate([r for r, _ in nodes.values()])
+    ids = np.concatenate([i for _, i in nodes.values()])
+    dr3 = np.concatenate([np.fromfile(tmp_path / "out" / "dr3" / f"{k}.bin", "<i8")
+                          for k in nodes])
+    order = np.argsort(table["source_id"].to_numpy())
+    rows = order[np.searchsorted(table["source_id"].to_numpy()[order], ids)]
+    src_cols = {n: table[n].to_numpy(zero_copy_only=False)[rows]
+                for n in ("ra", "dec", "distance", "phot_g_mean_mag", "model_distance")}
+    want_dr3 = table["dr3_source_id"].fill_null(0).to_numpy()[rows]
+    assert (dr3 == want_dr3).all() and (dr3 == 0).any()
+
+    d = src_cols["distance"]
+    ra, dec = np.radians(src_cols["ra"]), np.radians(src_cols["dec"])
+    x, y, z = go.ICRS_TO_GALACTIC @ np.stack([d * np.cos(dec) * np.cos(ra),
+                                              d * np.cos(dec) * np.sin(ra), d * np.sin(dec)])
+    assert np.allclose(rec["x"], x, rtol=1e-6, atol=1e-2) and np.allclose(rec["z"], z, rtol=1e-6, atol=1e-2)
+    want = src_cols["phot_g_mean_mag"] + 5 - 5 * np.log10(d)
+    assert np.allclose(rec["abs_g"], want, atol=1e-4)
+
+    flags = rec["flags"]
+    model = src_cols["model_distance"]
+    assert (((flags & go.FLAG_MODEL_DISTANCE) != 0) == model).all()
+    assert ((flags & go.FLAG_UNRELIABLE_ASTROMETRY) != 0).any()
+    assert ((flags & go.FLAG_UNRELIABLE_ASTROMETRY) != 0)[~model].sum() == 0
+    assert ((flags & go.FLAG_UNRELIABLE_G) != 0).any()
+    # Every parallax here is 5 to 50 sigma; spreads are 2 to 30% of the model distance.
+    uncertain = (flags & go.FLAG_POE_UNDER_10) != 0
+    assert uncertain[model].any() and (~uncertain[model]).any()
+    assert uncertain[~model].any() and (~uncertain[~model]).any()
+
+
+def test_dr4_out_of_core_matches_in_memory(tmp_path, monkeypatch):
+    src = _dr4_slice(tmp_path, 20_000)
+    go.build(slice_dir=src, out=tmp_path / "mem", capacity=100)
+    monkeypatch.setattr(go, "IN_CORE", 1_500)
+    monkeypatch.setattr(go, "PART_ROWS", 3_000)
+    go.build(slice_dir=src, out=tmp_path / "disk", capacity=100)
+    a_index, a_nodes = _read(tmp_path / "mem")
+    b_index, _ = _read(tmp_path / "disk")
+    a_index.pop("ingest_version"), b_index.pop("ingest_version")
+    assert a_index == b_index
+    for key in a_nodes:
+        for kind in ("nodes", "ids", "dr3"):
+            a = (tmp_path / "mem" / kind / f"{key}.bin").read_bytes()
+            assert a == (tmp_path / "disk" / kind / f"{key}.bin").read_bytes(), (kind, key)

@@ -22,6 +22,7 @@ import {
   RECORD_BYTES,
   type FieldIndex,
   type FieldSample,
+  type GaiaRelease,
   type OctreeIndexJson,
 } from "./octree";
 import { inView, magnitudeOf, select, type FieldEye, type Selection } from "./lod";
@@ -59,7 +60,8 @@ export interface FieldSphere {
 
 /**
  * Stars the app draws itself, to leave out of the field, by Gaia DR3 id. They lie inside the
- * spheres, and only the nodes touching one fetch their ids to find them.
+ * spheres, and only the nodes touching one fetch their ids to find them: ids/<key>.bin in a DR3
+ * octree, dr3/<key>.bin (each star's DR3 counterpart) in a DR4 one.
  */
 export interface FieldHidden {
   spheres: readonly FieldSphere[];
@@ -91,7 +93,7 @@ export interface FieldStatus {
 }
 
 export interface FieldOptions {
-  /** Where index.json, nodes/ and ids/ are served. */
+  /** Where index.json, nodes/, ids/ and dr3/ are served. */
   base: string;
   gpu: FieldGpu;
   /** A node has arrived, or the index: draw a frame. */
@@ -146,7 +148,7 @@ interface Pending {
   controller: AbortController;
 }
 
-/** Nodes whose Gaia DR3 ids are kept, for naming the stars picked and hovered (sourceId). */
+/** Nodes whose source ids are kept, for naming the stars picked and hovered (sourceId). */
 const ID_CACHE = 24;
 
 export class FieldLoader {
@@ -232,9 +234,14 @@ export class FieldLoader {
     return this.index?.nodes[id]?.key ?? null;
   }
 
+  /** The release the octree's stars and their source ids are from, once the index loads. */
+  get release(): GaiaRelease | null {
+    return this.index?.sample.release ?? null;
+  }
+
   /**
-   * The Gaia DR3 source_id of a node's star, by its place in the node: from the node's ids
-   * file, fetched once and kept for the last ID_CACHE nodes asked about.
+   * The source_id of a node's star (the octree's release), by its place in the node: from the
+   * node's ids file, fetched once and kept for the last ID_CACHE nodes asked about.
    */
   async sourceId(id: number, star: number): Promise<bigint> {
     const key = this.nodeKey(id);
@@ -420,9 +427,11 @@ export class FieldLoader {
     const controller = new AbortController();
     this.pending.set(id, { controller });
     const hidden = this.hiding(node.center, node.half) ? this.hidden : null;
-    const get = (dir: "nodes" | "ids") =>
+    // The map's own stars are known by Gaia DR3 id: a DR4 octree gives each star's in dr3/.
+    const hideBy = index.dr3Ids ? "dr3" : "ids";
+    const get = (dir: "nodes" | "ids" | "dr3") =>
       this.request(`${this.o.base}/${dir}/${node.key}.bin`, dir, controller.signal);
-    Promise.all([get("nodes"), hidden ? get("ids") : Promise.resolve(null)])
+    Promise.all([get("nodes"), hidden ? get(hideBy) : Promise.resolve(null)])
       .then(([bytes, ids]) => {
         if (this.pending.get(id)?.controller !== controller) return;
         this.pending.delete(id);
@@ -436,7 +445,7 @@ export class FieldLoader {
           const all = new BigInt64Array(ids);
           hide(bytes, all, hidden.ids);
           // Kept, so naming one of its stars needs no second fetch.
-          if (!this.ids.has(id)) this.keepIds(id, Promise.resolve(all));
+          if (hideBy === "ids" && !this.ids.has(id)) this.keepIds(id, Promise.resolve(all));
         }
         this.arrived.push({ id, bytes, count: node.count });
         this.o.onChange();

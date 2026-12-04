@@ -244,6 +244,25 @@ Use concurrent ranged reads with retries, as the build's own reads of ESA do.
 
   The stars GSP-Phot adds lie at a median 2.9 to 4.3 kpc, out to about 9 kpc, with a median
   half-width of 8-10%.
+
+  As built (`gaia_slice.py`, `gaia_octree.py`; 2026-12-04):
+  - **A parallax ESA flags as unreliable** (`unreliable_astrometry`) places nothing, and
+    GSP-Phot's distance may place the star instead. In a crowded tile these were 12% of the
+    stars a parallax placed. Within 100 pc they were nearly all of them: in four test tiles
+    the rule cut such stars from 5,432 to 608, about what that volume should hold.
+  - **GSP-Phot fits every source as a star,** so a source DSC-Combmod classes as a quasar or
+    a galaxy (probability above 0.5) isn't placed by it.
+  - **The octree stops at 20 kpc.** GSP-Phot places 2-3% of its stars beyond 20 kpc, out to
+    its 100 kpc limit, with intervals as tight as nearer stars' and 97% of them classed as
+    stars. At G ≈ 19 that makes them giants at 30-60 kpc, far more than the halo holds. No
+    parallax places a star beyond about 19 kpc. The slice keeps them, so the limit can move
+    without a new download (`gaia-octree --max-distance`).
+  - **Each record's flags** say how it was placed: by a model distance; a distance uncertain
+    by over 10% (a parallax under 10σ, or GSP-Phot's percentiles over 10% either side); RUWE
+    over 1.4; ESA's unreliable astrometry or G photometry. The app's card turns each into a
+    warning.
+  - **Absolute G** is G + 5 − 5 log₁₀(d), with no extinction correction. The slice keeps
+    GSP-Phot's `ag_gspphot` and `ebpminrp_gspphot` for a later correction.
 - **The H-R diagram** can correct for dust with `ag` and `ebpminrp`, and use corrected
   parallaxes.
 
@@ -336,9 +355,38 @@ sources, under `catalogs/gaia/dr4/test-1` and `catalogs/gaia/dr4-ap/test-1`.
   Gaia-only objects are typed from DR4's classification (above): Gaia DR4
   5255978086921291648 is a star, drawn at 3333 K. The API now marks as ESA's preferred value
   the module's value that equals it, not GSP-Phot's whenever `ap_origin` is `ap_xp`.
-- **Next:**
-  - the viewer's octree rebuilt from DR4 distances;
-  - the exoplanet candidates.
+- **2026-12-04: the viewer's octree.** `pnpm ingest gaia-slice --release dr4` read the core
+  and companion builds in 62 minutes, at about 800 Mbps, into `G:/arcosmos-gaia/dr4-slice`
+  (113 GB). It placed 998,366,246 of DR4's 2,000,033,276 sources:
+
+  | Placed by | Stars | Within 100 pc | 1-5 kpc | Beyond 20 kpc |
+  | --- | --- | --- | --- | --- |
+  | Corrected parallax ≥ 5σ | 260,696,010 | 303,953 | 182,033,298 | 1,086 |
+  | GSP-Phot's model distance | 737,670,236 | 31,143 | 493,954,721 | 29,727,668 |
+
+  - 147,284,662 sources have no parallax, and 89,996,109 more have no zero-point.
+  - 25,459,710 placed stars carry ESA's unreliable-astrometry flag (all of them placed by
+    GSP-Phot, by the rule above); 22,555,065 have RUWE over 1.4.
+  - 1,234,813 model distances belong to sources DSC-Combmod classes as a quasar or a galaxy,
+    and place nothing.
+
+  `gaia-octree --max-distance 20000` built the app's octree from it in 62 minutes on an NVMe
+  SSD, into `D:/arcosmos-gaia/octree-dr4-20kpc`: 968,637,492 stars (29,728,754 placed
+  beyond 20 kpc left out) in 100,331 nodes over 12 levels, 34.9 GB with both ids' files,
+  and a 7.3 MB index. It is local only: nothing serves it in production.
+  - **The root cube has the Sun a third of the way across.** The first build centered it,
+    so the Sun was a corner of eight nodes at every level. Each large node around the
+    starting camera then held a few stars beside it, the app takes a node whole by its
+    brightest star, and from there the field could draw only stars brighter than about
+    G = 3.3: a black view. Built off center, the starting view's 2 million stars reach
+    G = 8.7 (600,000 on a touch screen reach 7.1), against 9.7 for the 1 kpc DR3 octree.
+    Choosing star by star, 2 million would reach 11.5.
+  - **Its index is 7.3 MB** (478 KB for the 1 kpc DR3 octree), and the app reads all of
+    it before drawing. To split before it's hosted.
+
+  The Gaia app reads DR4 octrees: it names picks `Gaia DR4 <id>`, hides its own stars by
+  their DR3 counterparts, and warns of model distances and ESA's flags.
+- **Next:** the exoplanet candidates.
 
 ## The v1 build
 
@@ -369,9 +417,5 @@ and uploads at about 350 Mbps. Three runs were needed, each resuming the last:
    that fails the checks is staged afresh, which a test covers.
 
 The logs are `G:/arcosmos-gaia/dr4-v1-build*.log`.
-- **Not built yet:**
-  - reading DR4 in the API;
-  - resolving DR3 ids to DR4;
-  - the model-radius evidence;
-  - the viewer's DR4 octree;
-  - the exoplanet candidates.
+- **Not built yet:** the exoplanet candidates. The API, DR3-to-DR4 resolution, the
+  model-radius evidence and the viewer's octree have been built on it since (Status, above).
