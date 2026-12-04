@@ -2,14 +2,12 @@
 // Each names its method and lists the measurements it was computed from, exactly as the
 // object's `measurements` list them, so a reader can check it and recompute it. The
 // methods are described on the Object schema's `derived` field.
+//
+// The arithmetic is @arcosmos/astronomy's: its units (the IAU's au, nominal solar radius and
+// temperature) and its first-order propagation of errors, so a client recomputing a value
+// with the package gets the same answer.
+import { NOMINAL_SOLAR_TEMPERATURE, type Quantity, q } from '@arcosmos/astronomy'
 import type { DerivedValue, Measurement } from './schemas.ts'
-
-/** The astronomical unit (IAU 2012 Resolution B2), in km. */
-export const AU_KM = 149_597_870.7
-/** The nominal solar radius (IAU 2015 Resolution B3), in km. */
-export const SOLAR_RADIUS_KM = 695_700
-/** The nominal solar effective temperature (IAU 2015 Resolution B3), in K. */
-export const SOLAR_TEMPERATURE_K = 5772
 
 /** A parallax must be at least this many times its error to give a distance. */
 export const MIN_PARALLAX_OVER_ERROR = 5
@@ -166,36 +164,48 @@ export function estimatedDiameter(rows: Measurement[][]): Measurement | null {
 
 type Method = DerivedValue['method']
 
+/** Exact factors: an error of 0 leaves the other operand's error as it is. */
+const AU = q(1, 'AU', { sigma: 0 })
+const RADIAN = q(1, 'rad', { sigma: 0 })
+const SOLAR_LUMINOSITY = q(1, 'L_sun', { sigma: 0 })
+const SOLAR_RADIUS = q(1, 'R_sun', { sigma: 0 })
+const SOLAR_TEMPERATURE = q(NOMINAL_SOLAR_TEMPERATURE, 'K', { sigma: 0 })
+
+/** A value and its one-sigma error (null when none is published) as a quantity. */
+const quantityOf = (v: { value: number; error: number | null }, unit: string) =>
+  q(v.value, unit, v.error === null ? {} : { sigma: v.error })
+
+/** A derived radius from a quantity of length, in solar radii, with its one sigma. */
+function radius(r: Quantity, method: Method, inputs: Measurement[]): DerivedValue {
+  const inSolarRadii = r.as('length').to('R_sun')
+  const sigma = inSolarRadii.sigma
+  return {
+    quantity: 'radius',
+    value: inSolarRadii.value,
+    unit: 'R_sun',
+    uncertainty: sigma === null ? null : { kind: 'symmetric', value: sigma },
+    method,
+    inputs,
+  }
+}
+
 /** R = (theta / 2) * d, in solar radii, with first-order errors; d from a parallax or a distance. */
 function radiusAt(diameter: Measurement, distance: Measurement, estimated: boolean): DerivedValue | null {
   const theta = measured(diameter, 'mas')
   if (!theta) return null
-  // theta / parallax in mas / mas, or theta in mas times d in kpc, is R in au times 2 (1 mas
-  // at 1 kpc is 1 au), so R in solar radii is that times au / (2 R_sun).
-  let ratio: number, relative: number, method: Method
+  const half = quantityOf(theta, 'mas').div(2)
   if (distance.quantity === 'parallax') {
     const plx = measured(distance, 'mas')
     if (!plx) return null
-    ratio = theta.value / plx.value
-    relative = Math.hypot(theta.error / theta.value, plx.error / plx.value)
-    method = estimated ? 'estimated_angular_diameter_and_parallax' : 'angular_diameter_and_parallax'
-  } else {
-    const d = withError(distance)
-    if (!d?.error) return null
-    const kpc = distance.unit === 'pc' ? 1e-3 : 1
-    ratio = theta.value * d.value * kpc
-    relative = Math.hypot(theta.error / theta.value, d.error / d.value)
-    method = estimated ? 'estimated_angular_diameter_and_distance' : 'angular_diameter_and_distance'
+    // An angle over a parallax is a length in au: 1 mas seen at a parallax of 1 mas is 1 au.
+    const method = estimated ? 'estimated_angular_diameter_and_parallax' : 'angular_diameter_and_parallax'
+    return radius(half.div(quantityOf(plx, 'mas')).times(AU), method, [diameter, distance])
   }
-  const value = ratio * AU_KM / (2 * SOLAR_RADIUS_KM)
-  return {
-    quantity: 'radius',
-    value,
-    unit: 'R_sun',
-    uncertainty: { kind: 'symmetric', value: value * relative },
-    method,
-    inputs: [diameter, distance],
-  }
+  const d = withError(distance)
+  if (!d?.error || (distance.unit !== 'pc' && distance.unit !== 'kpc')) return null
+  // Small angles: the radius is the angle in radians times the distance.
+  const method = estimated ? 'estimated_angular_diameter_and_distance' : 'angular_diameter_and_distance'
+  return radius(half.div(RADIAN).times(quantityOf(d, distance.unit)), method, [diameter, distance])
 }
 
 /**
@@ -213,7 +223,11 @@ export function radiusFromAngularDiameter(rows: Measurement[][]): DerivedValue |
   return estimate ? radiusAt(estimate, distance, true) : null
 }
 
-/** A luminosity in solar luminosities, from `luminosity` or `log_luminosity`, with its error. */
+/**
+ * A luminosity in solar luminosities, from `luminosity` or `log_luminosity`, with its error.
+ * A log luminosity is turned linear here, to first order: @arcosmos/astronomy doesn't convert
+ * between a logarithmic and a linear unit yet.
+ */
 function luminosityOf(m: Measurement): { value: number; error: number | null } | null {
   if (m.quantity === 'luminosity' && m.unit === 'L_sun') return withError(m)
   if (m.quantity === 'log_luminosity' && m.unit === 'log10(L_sun)' && typeof m.value === 'number' && !m.limit) {
@@ -246,21 +260,10 @@ export function radiusFromLuminosity(measurements: Measurement[]): DerivedValue 
   let best: { d: DerivedValue; relative: number } | null = null
   for (const { l, t } of byPaper.values()) {
     if (!l || !t) continue
-    const lum = luminosityOf(l)!
-    const temp = withError(t)!
-    const value = Math.sqrt(lum.value) * (SOLAR_TEMPERATURE_K / temp.value) ** 2
-    const relative = lum.error !== null && temp.error !== null
-      ? Math.hypot(lum.error / (2 * lum.value), 2 * temp.error / temp.value)
-      : null
-    const d: DerivedValue = {
-      quantity: 'radius',
-      value,
-      unit: 'R_sun',
-      uncertainty: relative === null ? null : { kind: 'symmetric', value: value * relative },
-      method: 'luminosity_and_temperature',
-      inputs: [l, t],
-    }
-    const rank = relative ?? Infinity
+    const lum = quantityOf(luminosityOf(l)!, 'L_sun').div(SOLAR_LUMINOSITY)
+    const temp = SOLAR_TEMPERATURE.div(quantityOf(withError(t)!, 'K'))
+    const d = radius(lum.pow(0.5).times(temp.pow(2)).times(SOLAR_RADIUS), 'luminosity_and_temperature', [l, t])
+    const rank = d.uncertainty === null ? Infinity : d.uncertainty.value / d.value
     if (!best || rank < best.relative) best = { d, relative: rank }
   }
   return best?.d ?? null

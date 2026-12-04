@@ -153,9 +153,10 @@ export interface FormatAngleOptions {
   readonly decimal?: boolean
   /**
    * The separators: "dms" or "hms" (one per field), ":" or " " (between fields), or
-   * "fromunit", the default: dms for degrees, hms for hours.
+   * "fromunit", the default: dms for degrees, hms for hours. As in Astropy, a list gives
+   * separators longer than a character: `["h ", "m ", "s"]` writes "14h 29m 42.95s".
    */
-  readonly sep?: string
+  readonly sep?: string | readonly string[]
   /** Decimal places of the last field (or of the number, with `decimal`). Default: as needed, up to 8. */
   readonly precision?: number
   /** A "+" on positive angles too. */
@@ -219,7 +220,7 @@ function sexagesimalString(
     sep = fields === 3 ? [c, c, ''] : fields === 2 ? [c, '', ''] : ['', '', '']
   } else if (sepChars.length === 2) sep = [sepChars[0] ?? '', sepChars[1] ?? '', '']
   else if (sepChars.length === 3) sep = [sepChars[0] ?? '', sepChars[1] ?? '', sepChars[2] ?? '']
-  else throw new TypeError('A separator gives one, two or three characters')
+  else throw new TypeError('Give one, two or three separators')
 
   // Rounding that reaches 60 carries upward; a hidden field rounds at its middle.
   const ndp = precision ?? 8

@@ -72,6 +72,15 @@ export const ErrorEllipseSchema = z.object({
   unit: z.string().openapi({ example: 'mas' }),
 }).openapi('ErrorEllipse', { description: 'An error ellipse.' })
 
+/**
+ * Every unit a measurement is written in, as @arcosmos/astronomy reads it: the API and its
+ * packages share one meaning for each (test/unit/units.test.ts holds every catalog to it).
+ */
+export const MEASUREMENT_UNITS = [
+  'deg', 'arcmin', 'mas', 'mas/yr', 'km/s', 'km', 'pc', 'kpc', 'AU', 'd', 'Gyr', 'K', 'mag', 'dex', 'R_earth', 'M_earth',
+  'R_sun', 'M_sun', 'L_sun', 'S_earth', 'log10(L_sun)', 'log10(cm/s^2)',
+] as const
+
 const SymmetricUncertaintySchema = z.object({
   kind: z.literal('symmetric'),
   value: z.number(),
@@ -130,9 +139,9 @@ export const MeasurementSchema = z.object({
   }),
   value: z.union([z.number(), z.string()]).openapi({ description: 'The value as published.', example: 768.0665 }),
   unit: z.string().nullable().openapi({
-    description: 'Written one way for every catalog: deg, arcmin, mas, mas/yr, km/s, pc, kpc, AU, d, Gyr, K, '
-      + 'mag, dex, R_earth, M_earth, R_sun, M_sun, L_sun, S_earth (flux relative to Earth\'s), '
-      + 'log10(L_sun), log10(cm/s^2). Null for a dimensionless value or a label.',
+    description: `Written one way for every catalog: ${
+      MEASUREMENT_UNITS.map((u) => (u === 'S_earth' ? 'S_earth (flux relative to Earth\'s)' : u)).join(', ')
+    }. Null for a dimensionless value or a label.`,
     example: 'mas',
   }),
   uncertainty: orNull(UncertaintySchema),

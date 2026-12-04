@@ -383,7 +383,7 @@ def angle_parsing_section() -> list[dict]:
 UNITS = {D: u.deg, H: u.hourangle}
 
 
-def fmt(x: float, unit: str, sep: str | None, precision: int | None, alwayssign: bool,
+def fmt(x: float, unit: str, sep: str | tuple[str, ...] | None, precision: int | None, alwayssign: bool,
         pad: bool, label: str) -> dict:
     a = Angle(x, u.deg)
     kwargs: dict = {"unit": UNITS[unit], "precision": precision, "alwayssign": alwayssign,
@@ -394,7 +394,7 @@ def fmt(x: float, unit: str, sep: str | None, precision: int | None, alwayssign:
         "label": label,
         "deg": float(x),
         "options": {
-            "unit": unit, "sep": sep, "precision": precision, "alwayssign": alwayssign,
+            "unit": unit, "sep": list(sep) if isinstance(sep, tuple) else sep, "precision": precision, "alwayssign": alwayssign,
             "pad": pad,
         },
         "value": float(a.to_value(UNITS[unit])),
@@ -468,6 +468,12 @@ def angle_formatting_section() -> list[dict]:
     out.append(fmt(720.5, D, None, None, False, False, "beyond 360, not wrapped"))
     out.append(fmt(-187.69, H, " ", None, True, True, "negative hours, padded"))
     out.append(fmt(5.0 + 5.0 / 60.0 + 5.5 / 3600.0, D, None, None, False, True, "5d05m05.5s"))
+    # Separators longer than a character, given as a tuple: the website writes positions so
+    out.append(fmt(217.39232147200883, H, ("h ", "m ", "s"), 2, False, True, "hours, spaced"))
+    out.append(fmt(hms, H, ("h ", "m ", "s"), 2, False, True, "hours, spaced, rounds up to 24h"))
+    out.append(fmt(-62.67607511676666, D, ("° ", "′ ", "″"), 1, True, True, "degrees with marks, signed"))
+    out.append(fmt(-0.01, D, ("° ", "′ ", "″"), 1, True, True, "marks, negative under one degree"))
+    out.append(fmt(1.5, D, ("d", "m"), 1, False, False, "two separators"))
     out += tie_cases()
     # Random angles and options
     rng = random.Random(SEED + 3)

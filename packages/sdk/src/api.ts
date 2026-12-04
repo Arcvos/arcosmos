@@ -99,7 +99,7 @@ export interface Schemas {
     quantity: string
     /** The value as published. */
     value: number | string
-    /** Written one way for every catalog: deg, arcmin, mas, mas/yr, km/s, pc, kpc, AU, d, Gyr, K, mag, dex, R_earth, M_earth, R_sun, M_sun, L_sun, S_earth (flux relative to Earth's), log10(L_sun), log10(cm/s^2). Null for a dimensionless value or a label. */
+    /** Written one way for every catalog: deg, arcmin, mas, mas/yr, km/s, km, pc, kpc, AU, d, Gyr, K, mag, dex, R_earth, M_earth, R_sun, M_sun, L_sun, S_earth (flux relative to Earth's), log10(L_sun), log10(cm/s^2). Null for a dimensionless value or a label. */
     unit: string | null
     uncertainty: Schemas['SymmetricUncertainty'] | Schemas['AsymmetricUncertainty'] | Schemas['ErrorEllipse'] | Schemas['PercentileUncertainty'] | null
     /** Set when the value is a limit rather than a measurement. */

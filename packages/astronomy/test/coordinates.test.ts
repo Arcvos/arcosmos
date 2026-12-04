@@ -2,10 +2,11 @@
 // oracle/generate_coords.py writes. Positions agree within 1e-12 degrees on the sky (Astropy
 // applies each step of a transform in turn; this composes them, which differs in the last
 // bits), and angle text exactly.
-import { seps } from '@arcosmos/erfa'
+import { c2s, s2c, seps } from '@arcosmos/erfa'
 import { describe, expect, it } from 'vitest'
 import {
-  type FrameName, type Quantity, QuantityParseError, type SkyCoord, formatAngle, parseAngle, q, skyCoord,
+  type FrameName, type Mat3, type Quantity, QuantityParseError, type SkyCoord, type Vec3, formatAngle, frameRotation,
+  parseAngle, q, skyCoord,
 } from '../src/index.ts'
 import fixture from './fixtures/astropy-coords.json' with { type: 'json' }
 import { expectClose } from './helpers.ts'
@@ -67,6 +68,45 @@ describe('frames against Astropy', () => {
     // Tens of milliarcseconds, as the module's notes say.
     expect(largest).toBeGreaterThan(10)
     expect(largest).toBeLessThan(50)
+  })
+})
+
+describe('frameRotation, for plain vectors', () => {
+  const turn = (m: Mat3, v: Vec3): Vec3 => [
+    m[0][0] * v[0] + m[0][1] * v[1] + m[0][2] * v[2],
+    m[1][0] * v[0] + m[1][1] * v[1] + m[1][2] * v[2],
+    m[2][0] * v[0] + m[2][1] * v[1] + m[2][2] * v[2],
+  ]
+
+  it(`turns ICRS into every frame as Astropy does (${fixture.transforms.length} directions)`, () => {
+    for (const entry of fixture.transforms) {
+      const icrs = s2c(entry.icrs.ra * DEG, entry.icrs.dec * DEG)
+      for (const [key, value] of Object.entries(entry)) {
+        if (key === 'label' || key === 'icrs' || key === 'galactic_erfa') continue
+        const { frame, equinox } = frameOf(key)
+        const [lonRad, latRad] = c2s(turn(frameRotation('icrs', frame, equinox ? { toEquinox: equinox } : {}), icrs))
+        const [lon, lat] = componentsOf(value as unknown as Record<string, number>)
+        const offset = seps(lonRad, latRad, lon * DEG, lat * DEG) / DEG
+        expect(offset <= SKY_TOLERANCE_DEG, `${JSON.stringify(entry.icrs)} to ${key}: ${offset} deg`).toBe(true)
+      }
+    }
+  })
+
+  it('is the same matrix SkyCoord uses, and its transpose turns back', () => {
+    const toGalactic = frameRotation('icrs', 'galactic')
+    const back = frameRotation('galactic', 'icrs')
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) expect(back[i]?.[j]).toBe(toGalactic[j]?.[i])
+    const c = skyCoord({ ra: q(217.39232147200883, 'deg'), dec: q(-62.67607511676666, 'deg') })
+    const [l, b] = c2s(turn(toGalactic, s2c(c.lonRad, c.latRad)))
+    expect(seps(l, b, c.galactic.lonRad, c.galactic.latRad) / DEG).toBeLessThan(1e-13)
+    const fk5 = frameRotation('fk5', 'fk5', { fromEquinox: 'J1975', toEquinox: 'J2000' })
+    const v = turn(fk5, s2c(1, 0.5))
+    const expected = skyCoord({ ra: q(1, 'rad'), dec: q(0.5, 'rad'), frame: 'fk5', equinox: 'J1975' }).transformTo('fk5')
+    expect(seps(...c2s(v), expected.lonRad, expected.latRad) / DEG).toBeLessThan(1e-13)
+  })
+
+  it('refuses an equinox for a frame that takes none', () => {
+    expect(() => frameRotation('icrs', 'galactic', { toEquinox: 'J2000' })).toThrow(/takes no equinox/)
   })
 })
 

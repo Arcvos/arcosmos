@@ -42,11 +42,15 @@ formatAngle(q(187.69, 'deg'), { unit: 'hourangle', precision: 1 }) // "12h30m45.
   through FK5 J2000; ERFA's own `icrs2g` uses the Hipparcos definition, up to about 25 mas away.
 - **Agreement with Astropy:** within 0.0004 microarcseconds for every frame, which is
   floating-point rounding.
+- **Many positions at once:** `frameRotation('icrs', 'galactic')` is the matrix a SkyCoord is
+  turned by, for cartesian vectors on plain numbers, where a SkyCoord per star would cost too
+  much (a map of 300,000 stars). Its transpose turns back.
 - **A coordinate may carry** a distance (or a parallax), proper motions, a radial velocity and
   an `obstime`, as below. Not yet an uncertainty: a quantity with one is refused.
 - **Angle text** follows Astropy's `Angle`: the same grammar, refusals and range checks when
   reading, and `to_string`'s rounding, carrying and padding when writing, so a string
-  written here is the one Astropy writes.
+  written here is the one Astropy writes. Separators longer than a character go in a list,
+  as Astropy's tuple: `{ sep: ['h ', 'm ', 's'] }` writes "14h 29m 34.16s".
 
 ## Space motion
 
@@ -154,6 +158,14 @@ SIMBAD gives a proper motion. It may also be an upper or lower limit.
   Its axes are in the value's unit (`fromMeasurement` converts them from the unit the API
   names), and `toJSON()` writes it back with that unit, as the API does.
 
+## Printing a computed value
+
+Published values are printed as published. A value computed from them is rounded to what
+its uncertainty allows, as results are quoted: `roundToUncertainty(46.3523, 0.8641)` gives
+`{ value: '46.35', error: '0.86' }`, the error to two significant digits and the value to the
+same place. A value whose inputs had no errors gets `roundToSignificant(value, 3)`, to be
+marked as approximate.
+
 ## Types
 
 A quantity is typed by its kind where the type system knows its unit: `q(10, 'ly')` is a
@@ -170,7 +182,7 @@ A quantity is typed by its kind where the type system knows its unit: `q(10, 'ly
   conversions, logarithmic conversions and constants, and first-order propagation by the
   `uncertainties` package.
 - `test/fixtures/astropy-coords.json`: every frame for 213 directions and back, 100
-  separations and position angles, 102 angle strings (21 of them refused) and 92 formatted
+  separations and position angles, 102 angle strings (21 of them refused) and 97 formatted
   angles.
 - `test/fixtures/astropy-time.json`: conversions between every scale and format, text read and
   refused, and arithmetic across leap seconds.

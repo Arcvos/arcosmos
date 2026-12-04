@@ -3,6 +3,7 @@
 // one of M7 and later is colored instead by its measured colors, or its class's: molecular
 // bands make it redder than any blackbody (spectral.ts). The portrait is an illustration;
 // `basis` lists what it was drawn from, so the page can say so.
+import { NOMINAL_SOLAR_TEMPERATURE } from "@arcosmos/astronomy";
 import { modelTemperature } from "#/components/apps/format";
 import type { Classification, ObjectData } from "#/components/apps/lookup/types";
 import {
@@ -81,7 +82,7 @@ const STELLAR = new Set(["star", "brown_dwarf", "multiple_star"]);
  */
 export const SUN = {
   spectralType: { value: "G2V", source: "NASA Sun Fact Sheet" },
-  temperature: { value: 5772, source: "IAU 2015 Resolution B3" },
+  temperature: { value: NOMINAL_SOLAR_TEMPERATURE, source: "IAU 2015 Resolution B3" },
 };
 
 export function isSun(object: Pick<ObjectData, "sources">) {

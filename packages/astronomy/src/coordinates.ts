@@ -29,9 +29,6 @@ import type { Unit } from './units.ts'
 /** The frames a coordinate may be given in, named as Astropy names them. */
 export type FrameName = 'icrs' | 'fk5' | 'galactic' | 'supergalactic' | 'barycentricmeanecliptic'
 
-/** The frames that take an equinox. */
-type EquinoxFrame = 'fk5' | 'barycentricmeanecliptic'
-
 /** An equinox: "J2000", "J1975.5", "B1950", or a Julian year as a number. Read on the TT scale, as Astropy reads it. */
 export type Equinox = string | number
 
@@ -530,6 +527,20 @@ export function moveStar(star: StarAt, from: Time, to: Time): StarAt {
     parallaxMas: moved.distancePc === null ? null : 1000 / moved.distancePc,
     radialVelocityKmS: moved.rv,
   }
+}
+
+/**
+ * The rotation from one frame to another, as `transformTo` turns a direction: a vector `v`
+ * (a direction or a cartesian position) in `from` is `M v` in `to`, and the transpose turns it
+ * back. For code that turns many positions on plain numbers, where a SkyCoord each would cost
+ * too much: `frameRotation('icrs', 'galactic')` is Astropy's ICRS-to-Galactic matrix. Each
+ * equinox defaults to J2000, and only FK5 and the ecliptic take one.
+ */
+export function frameRotation(
+  from: FrameName, to: FrameName, options: { readonly fromEquinox?: Equinox; readonly toEquinox?: Equinox } = {},
+): Mat3 {
+  const source = icrsTo(from, frameEquinox(from, options.fromEquinox))
+  return rxr(icrsTo(to, frameEquinox(to, options.toEquinox)), tr(source))
 }
 
 function frameEquinox(frame: FrameName, equinox: Equinox | undefined): ParsedEquinox | null {

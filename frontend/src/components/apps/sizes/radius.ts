@@ -5,6 +5,7 @@
 // temperature, and last Gaia DR4's model radius (FLAME's, else GSP-Phot's). The Sun is the
 // unit itself. A planet's is the one a paper published, as the NASA Exoplanet Archive lists
 // it.
+import { NOMINAL_EARTH_RADIUS, NOMINAL_SOLAR_RADIUS } from "@arcosmos/astronomy";
 import type { DerivedValue, Measurement } from "api/rpc";
 import {
   formatMeasurement,
@@ -16,14 +17,14 @@ import {
 import type { ObjectData } from "#/components/apps/lookup/types";
 
 /** The IAU's nominal solar radius (2015 Resolution B3), in km: the unit radii are given in. */
-export const SOLAR_RADIUS_KM = 695_700;
+export const SOLAR_RADIUS_KM = NOMINAL_SOLAR_RADIUS / 1000;
 
 /**
  * The IAU's nominal equatorial Earth radius (2015 Resolution B3), in km: the R⊕ the NASA
  * Exoplanet Archive gives radii in. Its Jupiter radius is 11.209 of them, 71,492 km over
  * 6,378.1, the IAU's equatorial values.
  */
-export const EARTH_RADIUS_KM = 6378.1;
+export const EARTH_RADIUS_KM = NOMINAL_EARTH_RADIUS / 1000;
 
 /**
  * A radius to draw. `value` is in solar radii, the one scale both sides share, whatever the

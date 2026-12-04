@@ -128,6 +128,9 @@ const STAR_SETS: RecordTable = {
   ],
 }
 
+/** The tables of published parameter sets, so tests can check them all. */
+export const SOLUTION_TABLES: readonly RecordTable[] = [PLANET_SETS, STAR_SETS]
+
 export type Solution = z.infer<typeof SolutionSchema>
 
 export async function loadSolutions(sql: Sql, objectId: string) {

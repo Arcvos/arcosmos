@@ -6,6 +6,8 @@
 // - Every package runs in any JavaScript runtime (browsers, Workers, Node, Deno, Bun): no Node
 //   built-ins in its src/.
 // - erfa and astronomy need no key and no network: no network calls.
+// - The API and the apps (api/, frontend/, monitor/) take their astronomy from the packages:
+//   no constant, frame matrix or rounding rule of their own (ASTRONOMY_RULES below).
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -85,6 +87,58 @@ for (const dir of readdirSync(packagesDir)) {
       if (match) problems.push(`${where}: ${name} needs no network, but uses ${match[0].trim()}`)
     }
   }
+}
+
+// The API and the apps take their astronomy from the packages, so a value means the same in
+// each: no constant, frame matrix or rounding rule of their own. Tests may spell out what they
+// expect. Each exception names the file, the rule it may break, and why.
+const ASTRONOMY_RULES = [
+  { name: 'frame matrix', pattern: /0\.05487556|0\.87343709|0\.48383501|0\.49410942|0\.86766614/, use: 'frameRotation' },
+  { name: 'au', pattern: /\b149_?597_?870/, use: 'ASTRONOMICAL_UNIT or unit("AU")' },
+  { name: 'solar radius', pattern: /\b695_?700\b|\b6\.957e8\b/, use: 'NOMINAL_SOLAR_RADIUS or unit("R_sun")' },
+  { name: 'earth radius', pattern: /\b6_?378\.1(?![0-9])/, use: 'NOMINAL_EARTH_RADIUS or unit("R_earth")' },
+  { name: 'jupiter radius', pattern: /\b71_?492\b/, use: 'NOMINAL_JUPITER_RADIUS or unit("R_jup")' },
+  { name: 'solar temperature', pattern: /\b5_?772\b/, use: 'NOMINAL_SOLAR_TEMPERATURE' },
+  { name: 'solar luminosity', pattern: /\b3\.828e26\b/, use: 'NOMINAL_SOLAR_LUMINOSITY or unit("L_sun")' },
+  { name: 'solar irradiance', pattern: /\b1_?361\b/, use: 'NOMINAL_SOLAR_IRRADIANCE or unit("S_earth")' },
+  { name: 'distance unit', pattern: /3\.26156|0\.306601|206_?264\.8|3\.0856775|9\.4607/, use: 'unit("pc").to(unit("ly"))' },
+  { name: 'rounding rule', pattern: /function roundTo(?:Uncertainty|Significant)\b/, use: 'roundToUncertainty, roundToSignificant' },
+]
+const ASTRONOMY_EXCEPTIONS = [
+  { file: 'api/src/v1/schemas.ts', rule: 'solar temperature', why: 'the derived field\'s description writes out the formula' },
+  { file: 'frontend/src/components/apps/gaia/stars.ts', rule: 'frame matrix', why: 'the Gaia app moves once its open changes are committed' },
+  { file: 'frontend/src/components/apps/gaia/stars.ts', rule: 'distance unit', why: 'as above' },
+]
+const APP_SOURCES = ['api/src', 'frontend/src', 'monitor/src']
+
+function appFiles(dir) {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name)
+    if (statSync(path).isDirectory()) return appFiles(path)
+    return /\.(?:ts|tsx|mts|js|mjs)$/.test(name) && !/\.test\.tsx?$|\.d\.ts$/.test(name) ? [path] : []
+  })
+}
+
+const used = new Set()
+for (const dir of APP_SOURCES) {
+  for (const file of appFiles(join(root, dir))) {
+    const where = relative(root, file).split(sep).join('/')
+    const text = readFileSync(file, 'utf8')
+    for (const rule of ASTRONOMY_RULES) {
+      const match = rule.pattern.exec(text)
+      if (!match) continue
+      const exception = ASTRONOMY_EXCEPTIONS.find((e) => e.file === where && e.rule === rule.name)
+      if (exception) {
+        used.add(exception)
+        continue
+      }
+      const line = text.slice(0, match.index).split('\n').length
+      problems.push(`${where}:${line}: its own ${rule.name} (${match[0]}); use @arcosmos/astronomy's ${rule.use}`)
+    }
+  }
+}
+for (const e of ASTRONOMY_EXCEPTIONS) {
+  if (!used.has(e)) problems.push(`scripts/check-packages.mjs: the exception for ${e.file} (${e.rule}) is no longer needed`)
 }
 
 if (problems.length) {

@@ -13,6 +13,7 @@
     "deploy": "pnpm run build && wrangler deploy"
   },
   "dependencies": {
+    "@arcosmos/astronomy": "workspace:*",
     "@scalar/api-reference-react": "0.9.87",
     "@tailwindcss/vite": "^4.1.18",
     "@tanstack/react-devtools": "0.10.14",

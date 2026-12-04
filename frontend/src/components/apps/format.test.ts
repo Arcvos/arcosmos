@@ -1,40 +1,21 @@
 import { describe, expect, it } from "vite-plus/test";
-import { quantityInfo, quantityRank, roundToUncertainty } from "./format";
+import { formatDec, formatRa, quantityInfo, quantityRank } from "./format";
 
-describe("roundToUncertainty", () => {
-  it("rounds the error to two significant digits and the value to the same place", () => {
-    expect(roundToUncertainty(46.3523033560777, 0.8641368746830882)).toEqual({
-      value: "46.35",
-      error: "0.86",
-    });
-    expect(roundToUncertainty(694.0121787595996, 88.20066442590185)).toEqual({
-      value: "694",
-      error: "88",
-    });
-    expect(roundToUncertainty(74.12351821130252, 6.672107401951551)).toEqual({
-      value: "74.1",
-      error: "6.7",
-    });
-    expect(roundToUncertainty(1.6991742160459797, 0.03142863847052531)).toEqual({
-      value: "1.699",
-      error: "0.031",
-    });
+// roundToUncertainty and roundToSignificant are @arcosmos/astronomy's, tested there.
+
+describe("positions", () => {
+  // Proxima Centauri's Gaia DR3 position; the strings are Astropy's to_string.
+  it("writes right ascension and declination as Astropy does", () => {
+    expect(formatRa(217.39232147200883)).toBe("14h 29m 34.16s");
+    expect(formatDec(-62.67607511676666)).toBe("-62° 40′ 33.9″");
+    expect(formatDec(38.78368896)).toBe("+38° 47′ 01.3″");
+    expect(formatDec(-0.01)).toBe("-00° 00′ 36.0″");
   });
 
-  it("rounds to tens and beyond when the error is 100 or more", () => {
-    expect(roundToUncertainty(1234.5, 156)).toEqual({ value: "1230", error: "160" });
-    expect(roundToUncertainty(18600, 4300)).toEqual({ value: "18600", error: "4300" });
-  });
-
-  it("keeps trailing zeros, which say how precise the value is", () => {
-    expect(roundToUncertainty(2, 0.1)).toEqual({ value: "2.00", error: "0.10" });
-  });
-
-  it("gives nothing for an error it can't round to", () => {
-    expect(roundToUncertainty(1, 0)).toBeNull();
-    expect(roundToUncertainty(1, -0.1)).toBeNull();
-    expect(roundToUncertainty(1, Number.NaN)).toBeNull();
-    expect(roundToUncertainty(Number.POSITIVE_INFINITY, 0.1)).toBeNull();
+  it("keeps right ascension from 0h up to 24h", () => {
+    expect(formatRa(359.99999958333336)).toBe("00h 00m 00.00s");
+    expect(formatRa(-15)).toBe("23h 00m 00.00s");
+    expect(formatRa(0)).toBe("00h 00m 00.00s");
   });
 });
 

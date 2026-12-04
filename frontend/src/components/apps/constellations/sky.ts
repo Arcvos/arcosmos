@@ -3,6 +3,7 @@
 // map is the stellar neighborhood's (public/sky/gaia-edr3, built by
 // frontend/scripts/build-sky-map.py; ESA/Gaia/DPAC, CC BY-SA 3.0 IGO). Nothing here draws;
 // SkyBackdrop does.
+import { frameRotation } from "@arcosmos/astronomy";
 import { basisOf, unproject, type Size, type SkyPoint, type Vec } from "./chart";
 
 const RAD = Math.PI / 180;
@@ -23,12 +24,8 @@ export const SKY_MAP = {
 const MAP_WIDTH = SKY_MAP.columns * SKY_MAP.tile;
 const MAP_HEIGHT = SKY_MAP.rows * SKY_MAP.tile;
 
-/** ICRS to galactic coordinates (the IAU's 1958 system, as rotated to J2000). */
-const TO_GALACTIC = [
-  [-0.0548755604162154, -0.873437090234885, -0.4838350155487132],
-  [0.4941094278755837, -0.4448296299600112, 0.746982244497219],
-  [-0.8676661490190047, -0.1980763734312015, 0.4559837761750669],
-] as const;
+/** ICRS to galactic coordinates: Astropy's rotation, as @arcosmos/astronomy turns a SkyCoord. */
+const TO_GALACTIC = frameRotation("icrs", "galactic");
 
 /** A direction in ICRS as galactic longitude (−180° to 180°) and latitude, in degrees. */
 export function galactic(v: Vec) {

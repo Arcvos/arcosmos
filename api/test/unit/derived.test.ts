@@ -1,9 +1,13 @@
+import { NOMINAL_SOLAR_TEMPERATURE, unit } from '@arcosmos/astronomy'
 import { describe, expect, it } from 'vitest'
 import {
-  AU_KM, SOLAR_RADIUS_KM, SOLAR_TEMPERATURE_K, derivedValues, estimatedDiameter, radiusDiameter,
+  derivedValues, estimatedDiameter, radiusDiameter,
   radiusDistance, radiusFromAngularDiameter, radiusFromLuminosity, radiusParallax,
 } from '../../src/v1/derived.ts'
 import type { Measurement } from '../../src/v1/schemas.ts'
+
+/** Half an au in nominal solar radii: an angle in mas over a parallax in mas, as a radius. */
+const HALF_AU_IN_R_SUN = unit('AU').to(unit('R_sun')) / 2
 
 const jmdc = { catalog: 'jmdc', release: '2026-11-19', record: 'HD29139' }
 
@@ -51,14 +55,15 @@ describe('radius from angular diameter and parallax', () => {
   it('computes R = theta / parallax * au / (2 R_sun), with first-order errors', () => {
     const rows = [row(21.099, 19.626, 0.211), [SIMBAD_PLX]]
     const r = radiusFromAngularDiameter(rows)!
-    const value = (21.099 / 48.94) * AU_KM / (2 * SOLAR_RADIUS_KM)
+    const value = (21.099 / 48.94) * HALF_AU_IN_R_SUN
     expect(r.value).toBeCloseTo(value, 12)
     expect(r.value).toBeCloseTo(46.35, 2)
     expect(r.unit).toBe('R_sun')
     expect(r.method).toBe('angular_diameter_and_parallax')
-    expect(r.uncertainty).toEqual({ kind: 'symmetric', value: value * Math.hypot(0.211 / 21.099, 0.77 / 48.94) })
+    expect(r.uncertainty?.kind).toBe('symmetric')
+    expect(r.uncertainty!.value).toBeCloseTo(value * Math.hypot(0.211 / 21.099, 0.77 / 48.94), 12)
     expect(r.inputs).toEqual([rows[0][0], SIMBAD_PLX])
-    expect(AU_KM / (2 * SOLAR_RADIUS_KM)).toBeCloseTo(107.516, 3)
+    expect(HALF_AU_IN_R_SUN).toBeCloseTo(107.516, 3)
   })
 
   it('takes the most precise limb-darkened diameter, the first of equals', () => {
@@ -119,7 +124,7 @@ describe('radius from angular diameter and parallax', () => {
     const gaia = m('parallax', 0.5166, 0.0494, 'simbad')
     const r = radiusFromAngularDiameter([uySct, [gaia]])!
     expect(r.method).toBe('estimated_angular_diameter_and_parallax')
-    expect(r.value).toBeCloseTo((5.779068 / 0.5166) * AU_KM / (2 * SOLAR_RADIUS_KM), 9)
+    expect(r.value).toBeCloseTo((5.779068 / 0.5166) * HALF_AU_IN_R_SUN, 9)
     expect(r.value).toBeCloseTo(1202.75, 1)
     expect(r.uncertainty!.value / r.value).toBeCloseTo(Math.hypot(0.533145 / 5.779068, 0.0494 / 0.5166), 12)
     expect(r.inputs).toEqual([uySct[0], gaia])
@@ -172,7 +177,7 @@ describe('radius from angular diameter and parallax', () => {
     const poorPlx = m('parallax', 0.4192, 0.4079, 'simbad')
     const r = radiusFromAngularDiameter([[diameter], [distance], [poorPlx]])!
     expect(r.method).toBe('angular_diameter_and_distance')
-    const value = 11.3 * 1.17 * AU_KM / (2 * SOLAR_RADIUS_KM)
+    const value = 11.3 * 1.17 * HALF_AU_IN_R_SUN
     expect(r.value).toBeCloseTo(value, 9)
     expect(r.value).toBeCloseTo(1421.5, 1) // the paper's 1420 ± 120
     // An asymmetric error counts as its larger side.
@@ -218,13 +223,13 @@ describe('radius from luminosity and temperature', () => {
     const t = lit('effective_temperature', 3200, null, 'K', { reference: ref(FOK) })
     const r = radiusFromLuminosity([l, t])!
     expect(r.method).toBe('luminosity_and_temperature')
-    expect(r.value).toBeCloseTo(Math.sqrt(440_000) * (SOLAR_TEMPERATURE_K / 3200) ** 2, 9)
+    expect(r.value).toBeCloseTo(Math.sqrt(440_000) * (NOMINAL_SOLAR_TEMPERATURE / 3200) ** 2, 9)
     expect(r.value).toBeCloseTo(2158, 0)
     expect(r.uncertainty).toBeNull() // no errors published
     expect(r.inputs).toEqual([l, t])
     expect(radiusFromLuminosity([
       lit('luminosity', 1, null, 'L_sun', { reference: ref(FOK) }),
-      lit('effective_temperature', SOLAR_TEMPERATURE_K, null, 'K', { reference: ref(FOK) }),
+      lit('effective_temperature', NOMINAL_SOLAR_TEMPERATURE, null, 'K', { reference: ref(FOK) }),
     ])!.value).toBe(1)
   })
 
@@ -238,7 +243,7 @@ describe('radius from luminosity and temperature', () => {
     const r = radiusFromLuminosity([...loose, ...tight])!
     expect(r.inputs).toEqual(tight)
     const L = 10 ** 5.51
-    const value = Math.sqrt(L) * (SOLAR_TEMPERATURE_K / 3200) ** 2
+    const value = Math.sqrt(L) * (NOMINAL_SOLAR_TEMPERATURE / 3200) ** 2
     expect(r.value).toBeCloseTo(value, 6)
     expect(r.uncertainty!.value).toBeCloseTo(value * Math.hypot(Math.LN10 * 0.05 / 2, 2 * 100 / 3200), 6)
   })

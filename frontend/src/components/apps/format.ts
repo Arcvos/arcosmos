@@ -4,6 +4,7 @@
 // shown beside the decimal degrees they come from. A value the API computes is rounded to
 // its uncertainty (roundToUncertainty), since its further digits mean nothing; the page
 // shows the full value on hover.
+import { formatAngle, q } from "@arcosmos/astronomy";
 import type { CatalogInfo, Measurement, Uncertainty } from "api/rpc";
 
 /** A published value, in full. */
@@ -75,32 +76,9 @@ export function formatMeasurement(m: Pick<Measurement, "value" | "unit" | "limit
   return unit.attached ? `${value}${unit.text}` : `${value} ${unit.text}`;
 }
 
-/**
- * A computed value and its one-sigma error, rounded as results are usually quoted: the error
- * to two significant digits and the value to the same place. 46.3523 ± 0.8641 becomes
- * "46.35" and "0.86", 694.01 ± 88.20 becomes "694" and "88", 1234.5 ± 156 becomes "1230"
- * and "160". Null when the error isn't a positive finite number, for the caller to print
- * the value in full.
- */
-export function roundToUncertainty(value: number, error: number) {
-  if (!Number.isFinite(value) || !Number.isFinite(error) || !(error > 0)) return null;
-  // The place of the error's second significant digit: 0.86 -> 2 decimals, 88 -> 0, 156 -> -1.
-  const decimals = 1 - Math.floor(Math.log10(error));
-  const round = (x: number) => {
-    if (decimals >= 0) return x.toFixed(decimals);
-    const step = 10 ** -decimals;
-    return String(Math.round(x / step) * step);
-  };
-  return { value: round(value), error: round(error) };
-}
-
-/**
- * A computed value with no error to round to, to a few significant digits, for a value whose
- * inputs were published without errors: 2158.38 becomes "2160". Mark it as approximate.
- */
-export function roundToSignificant(value: number, digits = 3) {
-  return String(Number(value.toPrecision(digits)));
-}
+// How a computed value is rounded is @arcosmos/astronomy's rule, so every client of the API
+// rounds the same way: the error to two significant digits, the value to the same place.
+export { roundToSignificant, roundToUncertainty } from "@arcosmos/astronomy";
 
 /** An uncertainty in the form its catalog publishes it, or null when none is given. */
 export function formatUncertainty(u: Uncertainty | null) {
@@ -450,24 +428,31 @@ function sentenceCase(text: string) {
 
 // --- Coordinates ----------------------------------------------------------------------
 
-/** Right ascension in degrees as hours, minutes and seconds, to 0.01 s. */
+// Written by @arcosmos/astronomy's formatAngle, which rounds and carries as Astropy's
+// Angle.to_string does, so a position reads here as it does in Astropy.
+
+/**
+ * Right ascension in degrees as hours, minutes and seconds, to 0.01 s: "14h 29m 34.16s".
+ * One that rounds up to 24h is written 00h, as a right ascension runs from 0h up to 24h
+ * (Astropy would write 24h 00m 00.00s).
+ */
 export function formatRa(deg: number) {
-  const hundredths = Math.round((((deg % 360) + 360) % 360) * 240 * 100);
-  const h = Math.floor(hundredths / 360_000) % 24;
-  const m = Math.floor(hundredths / 6_000) % 60;
-  const s = (hundredths % 6_000) / 100;
-  return `${pad(h)}h ${pad(m)}m ${s.toFixed(2).padStart(5, "0")}s`;
+  const text = formatAngle(q(((deg % 360) + 360) % 360, "deg"), {
+    unit: "hourangle",
+    sep: ["h ", "m ", "s"],
+    precision: 2,
+    pad: true,
+  });
+  return text.startsWith("24h") ? `00h${text.slice(3)}` : text;
 }
 
-/** Declination in degrees as degrees, arcminutes and arcseconds, to 0.1″. */
+/** Declination in degrees as degrees, arcminutes and arcseconds, to 0.1″: "-62° 40′ 33.9″". */
 export function formatDec(deg: number) {
-  const tenths = Math.round(Math.abs(deg) * 36_000);
-  const d = Math.floor(tenths / 36_000);
-  const m = Math.floor(tenths / 600) % 60;
-  const s = (tenths % 600) / 10;
-  return `${deg < 0 ? "-" : "+"}${pad(d)}° ${pad(m)}′ ${s.toFixed(1).padStart(4, "0")}″`;
-}
-
-function pad(n: number) {
-  return String(n).padStart(2, "0");
+  return formatAngle(q(deg, "deg"), {
+    unit: "deg",
+    sep: ["° ", "′ ", "″"],
+    precision: 1,
+    pad: true,
+    alwaysSign: true,
+  });
 }

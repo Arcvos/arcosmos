@@ -3,24 +3,21 @@
 // parallax, which the API derives), turned to face the galactic plane and moved so the
 // center is at the origin. Colors and sizes are only a picture of the photometry: the
 // values themselves are printed elsewhere, as the API gives them.
+import { frameRotation, unit } from "@arcosmos/astronomy";
 import { blackbodyColor, displayColor } from "#/components/apps/portrait/spectral";
 import { isPopular } from "./names";
 import type { NearbyCenter, NearbyStar } from "./types";
 
 export type Vec3 = [number, number, number];
 
-export const LY_PER_PC = 3.261563777;
+/** Light years in a parsec, as @arcosmos/astronomy defines both (IAU 2015 B2, and c times a Julian year). */
+export const LY_PER_PC = unit("pc").to(unit("ly"));
 
 /**
- * ICRS to galactic coordinates: the rotation the Hipparcos catalogue defines (ESA 1997,
- * vol. 1, sec. 1.5.3). x points to the galactic center, y along the Sun's orbit, z to the
- * north galactic pole.
+ * ICRS to galactic coordinates: Astropy's rotation, as @arcosmos/astronomy turns a SkyCoord.
+ * x points to the galactic center, y along the Sun's orbit, z to the north galactic pole.
  */
-const ICRS_TO_GALACTIC = [
-  [-0.0548755604162154, -0.873437090234885, -0.4838350155487132],
-  [0.4941094278755837, -0.4448296299600112, 0.746982244497219],
-  [-0.8676661490190047, -0.1980763734312015, 0.4559837761750669],
-] as const;
+const ICRS_TO_GALACTIC = frameRotation("icrs", "galactic");
 
 /** A star's place relative to the Sun, in parsecs, galactic axes. The Sun has no position: it's the origin. */
 export function heliocentric(

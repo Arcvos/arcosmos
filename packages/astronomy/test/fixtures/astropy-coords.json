@@ -5,7 +5,7 @@
   "erfa": "2.0.1",
   "numpy": "2.5.5",
   "python": "3.13.18",
-  "generated": "2026-12-02",
+  "generated": "2026-12-04",
   "command": "uv run --project packages/astronomy/oracle python packages/astronomy/oracle/generate_coords.py",
   "seed": 20261202,
   "units": "Angles in degrees. Longitudes are Astropy's Longitude, wrapped to [0, 360) by Angle.wrap_at (subtract floor((x - 0) / 360) * 360, then fix a result that rounding left at 360 or below 0). Latitudes in [-90, 90].",
@@ -11832,6 +11832,90 @@
    },
    "value": 5.084861111111111,
    "string": "05d05m05.5s"
+  },
+  {
+   "label": "hours, spaced",
+   "deg": 217.39232147200883,
+   "options": {
+    "unit": "hourangle",
+    "sep": [
+     "h ",
+     "m ",
+     "s"
+    ],
+    "precision": 2,
+    "alwayssign": false,
+    "pad": true
+   },
+   "value": 14.492821431467258,
+   "string": "14h 29m 34.16s"
+  },
+  {
+   "label": "hours, spaced, rounds up to 24h",
+   "deg": 359.99999958333336,
+   "options": {
+    "unit": "hourangle",
+    "sep": [
+     "h ",
+     "m ",
+     "s"
+    ],
+    "precision": 2,
+    "alwayssign": false,
+    "pad": true
+   },
+   "value": 23.99999997222223,
+   "string": "24h 00m 00.00s"
+  },
+  {
+   "label": "degrees with marks, signed",
+   "deg": -62.67607511676666,
+   "options": {
+    "unit": "deg",
+    "sep": [
+     "\u00b0 ",
+     "\u2032 ",
+     "\u2033"
+    ],
+    "precision": 1,
+    "alwayssign": true,
+    "pad": true
+   },
+   "value": -62.67607511676666,
+   "string": "-62\u00b0 40\u2032 33.9\u2033"
+  },
+  {
+   "label": "marks, negative under one degree",
+   "deg": -0.01,
+   "options": {
+    "unit": "deg",
+    "sep": [
+     "\u00b0 ",
+     "\u2032 ",
+     "\u2033"
+    ],
+    "precision": 1,
+    "alwayssign": true,
+    "pad": true
+   },
+   "value": -0.01,
+   "string": "-00\u00b0 00\u2032 36.0\u2033"
+  },
+  {
+   "label": "two separators",
+   "deg": 1.5,
+   "options": {
+    "unit": "deg",
+    "sep": [
+     "d",
+     "m"
+    ],
+    "precision": 1,
+    "alwayssign": false,
+    "pad": false
+   },
+   "value": 1.5,
+   "string": "1d30m00.0"
   },
   {
    "label": "tie at precision 6",

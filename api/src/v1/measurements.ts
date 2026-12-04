@@ -367,6 +367,11 @@ export function recordTable(catalog: string, recordKey: string): { spec: RecordT
   }
 }
 
+/** Every catalog's record table (companions are read through their table), so tests can check them all. */
+export const RECORD_TABLES: readonly RecordTable[] = [
+  SIMBAD, ARCHIVE_PLANET, ARCHIVE_HOST, CNS5, GCNS, JMDC, JSDC, LITERATURE, SOLAR_SYSTEM, HIPPARCOS,
+]
+
 /** A record key as its catalog writes it (the archive's keys carry a planet:/host: prefix). */
 export function recordLabel(catalog: string, recordKey: string): string {
   return catalog === ARCHIVE_ID ? recordKey.replace(/^(planet|host):/, '') : recordKey

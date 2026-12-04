@@ -303,8 +303,9 @@ this file win.
       `pmsafe`), and `moveStar` does the same on plain numbers for many stars.
     - One deliberate difference: a radial velocity that wasn't given stays unknown after a
       move, where Astropy reports pmsafe's artifact of up to about 1 km/s.
-    - The API's `quantities.ts` takes its units and factors from it, keeping its own Zod and
-      OpenAPI parts, and the cross-match moves SIMBAD's stars with `moveStar`.
+    - `frameRotation('icrs', 'galactic')` is the matrix a SkyCoord turns by, for code that
+      turns many positions on plain numbers. `roundToUncertainty` and `roundToSignificant`
+      are how a computed value is printed.
   - `@arcosmos/erfa` (`packages/erfa/README.md`): the 90 ERFA functions those need, translated
     line for line, one module each, with ERFA's leap-second table replaceable at run time
     (`setLeapSeconds`). More are translated as the library needs them, with ERFA's own tests
@@ -328,6 +329,30 @@ this file win.
   imports point `sdk` → `astronomy` → `erfa`; none reaches into `api/` or `frontend/`; no
   package's source uses Node built-ins, so each runs in a browser or a Worker; and `erfa` and
   `astronomy` use no network. A package's scripts and tests may (the SDK's read `api/src`).
+- **The API and the apps use `@arcosmos/astronomy` too** (`workspace:*`, nothing published),
+  so a value means the same in each:
+  - The API's `quantities.ts` takes its units and factors from it, keeping its own Zod and
+    OpenAPI parts. `derived.ts` computes radii with its quantities: the IAU's au, nominal
+    solar radius and temperature, and its first-order propagation. The cross-match moves
+    SIMBAD's stars with `moveStar`.
+  - **Every unit a measurement is written in** is in `MEASUREMENT_UNITS` (`schemas.ts`), which
+    the Measurement schema's description lists. `test/unit/units.test.ts` holds every record
+    table, the parameter sets and Gaia's measurements to it, and each must parse in the
+    package; `test/integration/units.test.ts` does the same for units read from a column
+    (the literature and Solar System compilations). Adding `km` (the Solar System's radii)
+    came from this.
+  - The frontend's galactic frame is the package's (`frameRotation`) in the neighborhood map
+    and the constellations' sky, so Astropy's, 25 mas from the Hipparcos matrix they had.
+    Its positions are written by `formatAngle` (`formatRa`, `formatDec` in `format.ts`), and
+    its constants (light years in a parsec, the IAU's radii and solar temperature) are the
+    package's.
+  - **`pnpm check:packages` fails** where `api/`, `frontend/` or `monitor/` defines such a
+    constant, a frame matrix or a rounding rule of its own (`ASTRONOMY_RULES`), outside tests.
+    Each exception names its file, its rule and why (`ASTRONOMY_EXCEPTIONS`).
+  - **Not moved yet:** the Gaia app (`gaia/stars.ts`, an exception) and the octree builder
+    (`ingest/.../gaia_octree.py`, Python) still use the Hipparcos rotation, until their open
+    changes are committed. PostgreSQL's math (absolute G, the cone's haversine, HEALPix) can't
+    import the package, and the cross-match's haversine copies the SQL's on purpose.
 
 **Production** is `https://arcosmos.space` (the frontend) and `https://api.arcosmos.space` (the API),
 each a Custom Domain declared in its package's `wrangler.jsonc` (`routes`). The workers.dev addresses
@@ -1195,8 +1220,8 @@ API client:
 - It shows the calls it made, as curl and JSON (`ApiCallsSheet`). The curl command sends
   `$ARCOSMOS_API_KEY`, never the site's key.
 - It prints values as published, never rounded. A value the API computes (in `derived`) is
-  rounded to its uncertainty, with the value as computed on hover (`roundToUncertainty` in
-  `format.ts`). The API itself returns it in full.
+  rounded to its uncertainty, with the value as computed on hover (`roundToUncertainty`,
+  `@arcosmos/astronomy`'s, through `format.ts`). The API itself returns it in full.
 
 **The search boxes complete names as they are typed** (`NameCompletionBox` in
 `components/apps/NameCompletion.tsx`, `completeNames` in `server/names.ts`, `GET /names`):
@@ -2002,7 +2027,7 @@ pnpm dev:frontend   # frontend only, on port 3000
 pnpm build
 pnpm deploy         # the API, the frontend and the monitor
 pnpm test           # the API's suite, the monitor's and the npm packages' (pnpm --filter api test:watch to rerun on change)
-pnpm check:packages # the rules between the npm packages
+pnpm check:packages # the rules between the npm packages, and that the API and apps use them
 pnpm changeset      # describe a change to an npm package, for its version and changelog
 uv --directory packages/python-sdk run pytest   # the Python SDK's tests (and `run mypy`)
 pnpm ingest <command>   # catalog ingestion; `pnpm ingest --help` lists commands
