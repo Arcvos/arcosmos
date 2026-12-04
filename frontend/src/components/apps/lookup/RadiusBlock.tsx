@@ -9,6 +9,8 @@ import {
 } from "#/components/apps/format";
 import { Hint, ReferenceLink, SourceLabel } from "#/components/apps/parts";
 import {
+  modelPipeline,
+  modelRadii,
   radiusEvidence,
   radiusMethodLabel,
   type RadiusEvidence,
@@ -36,20 +38,28 @@ export const RADIUS_HINTS: Record<RadiusEvidence, string> = {
     "angular size. The luminosity depends on the distance and the dust its paper assumed, " +
     "and the temperature on a model atmosphere, so published values can differ widely. " +
     "Rounded to its uncertainty, or to three digits when the paper gives no errors.",
+  model:
+    "A model estimate from Gaia DR4, not a measurement: no one has measured or estimated " +
+    "this star's angular diameter, so this is the radius ESA's pipelines fit. FLAME's comes " +
+    "from stellar evolution models, given the star's luminosity and GSP-Phot's temperature; " +
+    "GSP-Phot's from model spectra fitted to its BP/RP spectrum, parallax and photometry. " +
+    "The range is the fit's 16th to 84th percentile, as ESA publishes it, and leaves out " +
+    "the models' own errors. Each assumes a single star.",
 };
 
 const ASIDE: Record<RadiusEvidence, string> = {
   measured: "Computed",
   estimated: "Estimated",
   inferred: "Inferred",
+  model: "Model",
 };
 
 /**
  * The object's size, when one is known, best evidence first: a radius the API derives from
  * a measured angular diameter, with the two measurements it was computed from; else a
  * radius a catalog publishes; else a radius the API derives from an estimated diameter or
- * infers from a luminosity and a temperature. Every other radius follows, so a reader sees
- * where they differ.
+ * infers from a luminosity and a temperature; else Gaia DR4's model radius, FLAME's before
+ * GSP-Phot's. Every other radius follows, so a reader sees where they differ.
  */
 export function RadiusBlock({ object, catalogs }: { object: ObjectData; catalogs: CatalogInfo[] }) {
   const derived = object.derived.find((d) => d.quantity === "radius");
@@ -58,6 +68,11 @@ export function RadiusBlock({ object, catalogs }: { object: ObjectData; catalogs
   const shape = object.measurements.filter(
     (m) => m.quantity === "equatorial_radius" || m.quantity === "polar_radius",
   );
+  // Gaia DR4's model radii, FLAME's first: the lead only when nothing else is known.
+  const models = modelRadii(object.measurements);
+  if (!derived && published.length === 0 && models.length > 0) {
+    return <ModelLead model={models[0]} others={models.slice(1)} catalogs={catalogs} />;
+  }
   if (!derived && published.length === 0 && shape.length === 0) return null;
   if (!derived && published.length === 0) {
     return (
@@ -97,7 +112,7 @@ export function RadiusBlock({ object, catalogs }: { object: ObjectData; catalogs
           <Provenance measurement={published[0]} catalogs={catalogs} />
         </p>
       )}
-      {(others.length > 0 || aside) && (
+      {(others.length > 0 || aside || models.length > 0) && (
         <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
           {others.map((m, i) => (
             <li key={i} className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -114,10 +129,61 @@ export function RadiusBlock({ object, catalogs }: { object: ObjectData; catalogs
               <Hint label="About this radius">{RADIUS_HINTS[evidence]}</Hint>
             </li>
           )}
+          {models.map((m, i) => (
+            <ModelItem key={`model-${i}`} model={m} catalogs={catalogs} />
+          ))}
         </ul>
       )}
       {shape.length > 0 && <ShapeList shape={shape} catalogs={catalogs} />}
     </div>
+  );
+}
+
+/**
+ * Gaia DR4's model radius as the only radius known, with its pipeline's note (FLAME's flags
+ * among it), and any other pipeline's below.
+ */
+function ModelLead({
+  model,
+  others,
+  catalogs,
+}: {
+  model: Measurement;
+  others: Measurement[];
+  catalogs: CatalogInfo[];
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        Radius (model estimate, {modelPipeline(model)})
+        <Hint label="About the radius">{RADIUS_HINTS.model}</Hint>
+      </span>
+      <PublishedValue value={model} large />
+      <p className="text-xs text-muted-foreground">
+        <Provenance measurement={model} catalogs={catalogs} />
+      </p>
+      {model.note && <p className="text-xs text-muted-foreground/80 italic">{model.note}</p>}
+      {others.length > 0 && (
+        <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
+          {others.map((m, i) => (
+            <ModelItem key={i} model={m} catalogs={catalogs} />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** A model radius listed under a better one: "Model 0.15 R☉ … FLAME, Gaia DR4". */
+function ModelItem({ model, catalogs }: { model: Measurement; catalogs: CatalogInfo[] }) {
+  return (
+    <li className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+      <span>{ASIDE.model}</span>
+      <PublishedValue value={model} />
+      <span>{modelPipeline(model)}</span>
+      <Provenance measurement={model} catalogs={catalogs} />
+      <Hint label="About this radius">{RADIUS_HINTS.model}</Hint>
+    </li>
   );
 }
 

@@ -10,7 +10,7 @@ import { derivedValues } from './derived.ts'
 import { ApiError } from './envelope.ts'
 import {
   DR4_EPOCH, GAIA_DR3, GAIA_DR4, gaiaDesignation, gaiaDesignationId, gaiaDr4Designation, gaiaDr4DesignationId,
-  gaiaDr4Measurements, gaiaDr4SourceOfObjectId, gaiaDr4Summary, gaiaMeasurements, gaiaPosition, gaiaSourceOfObjectId,
+  gaiaDr4Measurements, gaiaDr4SourceOfObjectId, gaiaDr4Summary, gaiaDr4Type, gaiaMeasurements, gaiaPosition, gaiaSourceOfObjectId,
   gaiaSummary,
 } from './gaia-objects.ts'
 import { gaia } from './gaia-sources.ts'
@@ -46,7 +46,9 @@ export const getObjectRoute = apiRoute({
     + '**Gaia DR4.** `Gaia DR4 <source id>` resolves for every one of the 2.0 billion sources in DR4\'s main '
     + 'catalogue. DR4 numbered its sources afresh, so the same number can name another star in DR3: DR4\'s '
     + 'own cross-match (dr3_neighbourhood) links them. A DR4 source whose DR3 counterpart has an object '
-    + 'resolves to that object. Otherwise it is an object of its own, with an id beginning `67616961-0004`. '
+    + 'resolves to that object. Otherwise it is an object of its own, with an id beginning `67616961-0004`, '
+    + 'typed from DR4\'s class probabilities (`GET /types` gives the rule; `object_type_source` is then '
+    + '`gaia-dr4`). '
     + 'DR4 is the default for such stars: a DR3 designation or id with a probable DR4 counterpart resolves '
     + 'to the DR4 object (an id with `merged_from`), listing the DR3 designation among its identifiers. '
     + 'A stored object whose Gaia DR3 source has a DR4 counterpart lists its DR4 designation and DR4\'s '
@@ -287,7 +289,7 @@ async function gaiaOutcome(sql: Sql, query: string): Promise<Outcome | null> {
   if (dr4 !== null) {
     return {
       status: 'resolved',
-      object: gaiaDr4Summary(dr4),
+      object: await gaiaDr4Object(dr4),
       resolution: fromId !== null
         ? { query, method: 'object_id', merged_from: query }
         : {
@@ -353,7 +355,7 @@ async function gaiaDr4Outcome(sql: Sql, query: string, sourceId: bigint, fromId:
   }
   return {
     status: 'resolved',
-    object: gaiaDr4Summary(sourceId),
+    object: await gaiaDr4Object(sourceId),
     resolution: fromId ? { query, method: 'object_id' } : byDesignation('catalog_record'),
   }
 }
@@ -519,7 +521,7 @@ async function loadGaiaObject(sql: Sql, sourceId: bigint) {
  */
 async function loadGaiaDr4Object(sql: Sql, sourceId: bigint) {
   const [row, catalogs] = await Promise.all([gaia().dr4(sourceId), catalogInfo(sql, [GAIA_DR4, GAIA_DR3])])
-  const summary = gaiaDr4Summary(sourceId)
+  const summary = gaiaDr4Summary(sourceId, gaiaDr4Type(row))
   if (!row) throw new ApiError(404, 'not_found', `No object has id ${summary.id}.`)
   const releaseOf = (catalog: string) => catalogs.find((c) => c.id === catalog)?.release ?? null
   const release = releaseOf(GAIA_DR4)
@@ -528,7 +530,7 @@ async function loadGaiaDr4Object(sql: Sql, sourceId: bigint) {
   return {
     data: {
       ...summary,
-      object_type_source: null,
+      object_type_source: summary.object_type ? { catalog: GAIA_DR4, release } : null,
       position: gaiaPosition(row, { catalog: GAIA_DR4, release }, DR4_EPOCH),
       identifiers: [
         {
@@ -768,12 +770,20 @@ export async function catalogInfo(sql: Sql, ids: Iterable<string>): Promise<Cata
     order by c.id`
 }
 
+/**
+ * A Gaia DR4 source that no stored object stands for, as an object's id, name and type: its
+ * class columns alone are read for the type (gaiaDr4Type), unless its row was read already.
+ */
+async function gaiaDr4Object(sourceId: bigint): Promise<ObjectSummary> {
+  return gaiaDr4Summary(sourceId, gaiaDr4Type(await gaia().dr4Class(sourceId)))
+}
+
 /** An object's id, name and type. */
 export async function objectSummary(sql: Sql, id: string): Promise<ObjectSummary> {
   const dr4Source = gaiaDr4SourceOfObjectId(id)
   if (dr4Source !== null) {
     if (!(await gaia().dr4Link(dr4Source))) throw new ApiError(404, 'not_found', `No object has id ${id}.`)
-    return gaiaDr4Summary(dr4Source)
+    return gaiaDr4Object(dr4Source)
   }
   const gaiaSource = gaiaSourceOfObjectId(id)
   if (gaiaSource !== null) {

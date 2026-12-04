@@ -33,6 +33,15 @@ export const GAIA_PREFIXES = {
   dr4Links: `catalogs/gaia/dr4-links/${GAIA_DR4_LINKS_BUILD}`,
 } as const
 
+/**
+ * The companion's columns that classify a DR4 source (gaiaDr4Type): DSC-Combmod's three
+ * probabilities and ESA's two candidate tables. They sit side by side in its files.
+ */
+export const DR4_CLASS_COLUMNS = [
+  'classprob_dsc_combmod_star', 'classprob_dsc_combmod_quasar', 'classprob_dsc_combmod_galaxy',
+  'in_qso_candidates', 'in_galaxy_candidates',
+]
+
 /** A Gaia DR4 source that exists, and the DR3 source it probably is (dr3_source_id), if any. */
 export interface Dr4Link {
   dr3: bigint | null
@@ -51,6 +60,12 @@ export interface GaiaLookup {
   /** Whether Gaia DR4 has the source, and its DR3 counterpart, from its ids' row group alone. */
   dr4Link(sourceId: bigint): Promise<Dr4Link | null>
   /**
+   * The source's DR4_CLASS_COLUMNS, from its row when that was read, else from the
+   * companion's chunks of those columns alone (about 0.25 MB). Null when Gaia DR4 has no
+   * such source; all null without a companion build.
+   */
+  dr4Class(sourceId: bigint): Promise<Row | null>
+  /**
    * The Gaia DR4 source a DR3 source probably is: the same number when that DR4 source's
    * dr3_source_id names it (97% of them), else the links build's, confirmed the same way.
    * Null when there is none, or no build can be read.
@@ -65,7 +80,8 @@ export interface GaiaLookup {
 
 const NONE: GaiaLookup = {
   dr3: async () => null, exists: async () => false,
-  dr4: async () => null, dr4Link: async () => null, dr4Of: async () => null, dr3Cone: async () => null,
+  dr4: async () => null, dr4Link: async () => null, dr4Class: async () => null, dr4Of: async () => null,
+  dr3Cone: async () => null,
 }
 const request = new AsyncLocalStorage<GaiaLookup>()
 
@@ -81,6 +97,7 @@ interface Kept {
   rows: Map<bigint, Promise<Row | null>>
   dr4Locations: Map<bigint, Promise<Located | null>>
   dr4Rows: Map<bigint, Promise<Row | null>>
+  dr4Classes: Map<bigint, Promise<Row | null>>
   dr4Of: Map<bigint, Promise<bigint | null>>
 }
 
@@ -91,7 +108,7 @@ function keptFor(bucket: R2Bucket): Kept {
   if (!found) {
     kept.set(bucket, found = {
       locations: new Map(), rows: new Map(),
-      dr4Locations: new Map(), dr4Rows: new Map(), dr4Of: new Map(),
+      dr4Locations: new Map(), dr4Rows: new Map(), dr4Classes: new Map(), dr4Of: new Map(),
     })
   }
   return found
@@ -154,7 +171,7 @@ const sourceIdOf = (value: unknown): bigint | null =>
  */
 export function gaiaLookup(bucket: R2Bucket | undefined): GaiaLookup {
   if (!bucket) return NONE
-  const { locations, rows, dr4Locations, dr4Rows, dr4Of } = keptFor(bucket)
+  const { locations, rows, dr4Locations, dr4Rows, dr4Classes, dr4Of } = keptFor(bucket)
   const locate = (catalog: GaiaCatalog, sourceId: bigint) =>
     remember(locations, sourceId, LOCATIONS_KEPT, () => tiles(() => catalog.locate(sourceId)))
   // A DR4 source's location comes with its dr3_source_id, read with the ids.
@@ -203,6 +220,23 @@ export function gaiaLookup(bucket: R2Bucket | undefined): GaiaLookup {
       })
     },
     dr4Link: link,
+    async dr4Class(sourceId) {
+      const read = dr4Rows.get(sourceId)
+      if (read) {
+        const row = await read
+        return row && Object.fromEntries(DR4_CLASS_COLUMNS.map((c) => [c, row[c] ?? null]))
+      }
+      const catalog = await build(bucket, GAIA_PREFIXES.dr4)
+      if (!catalog) return null
+      return remember(dr4Classes, sourceId, LOCATIONS_KEPT, async () => {
+        const location = await locateDr4(catalog, sourceId)
+        if (!location) return null
+        const companion = await build(bucket, GAIA_PREFIXES.dr4Companion)
+        if (!companion) return Object.fromEntries(DR4_CLASS_COLUMNS.map((c) => [c, null]))
+        const where: SourceLocation = { path: location.path, group: location.group, index: location.index }
+        return tiles(() => companion.columnsAt(where, DR4_CLASS_COLUMNS))
+      })
+    },
     dr4Of(dr3SourceId) {
       return remember(dr4Of, dr3SourceId, LOCATIONS_KEPT, async () => {
         // The same number, when DR4 says that source is this one.

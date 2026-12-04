@@ -138,7 +138,10 @@ Both builds use DR3's layout ([ARCHITECTURE_PROPOSAL.md](ARCHITECTURE_PROPOSAL.m
 
 - **ESA's preferred values** equal GSP-Phot's wherever `ap_origin` is `ap_xp` (99.6% for
   `teff`, 100% for the others). They differ where ESA preferred another module: `ap_rvs`,
-  `ap_hot` or `vari_rrlyrae`, about 0.5% of rows, mostly bright or hot stars.
+  `ap_hot` or `vari_rrlyrae`, about 0.5% of rows, mostly bright or hot stars. `ap_xp` names
+  a table, not a module: for an ultracool dwarf such as Proxima Centauri, ESA's `teff` is
+  ESP-UCD's and its `logg` and `mh` are empty. So the API compares values, not origins, to
+  say which module's value is the preferred one.
 - **Left out, with what each would add:** infrared extinctions and absolute magnitudes (127
   GB), FLAME model extras (45 GB), A0/A_BP/A_RP (39 GB), A_V and E(B-V) (26 GB), GSP-Phot mass
   and age (25 GB; FLAME's are preferred), fit diagnostics (19 GB), [Fe/H] (14 GB), GSP-Phot
@@ -213,14 +216,20 @@ Use concurrent ranged reads with retries, as the build's own reads of ESA do.
 
 - **Gaia-only objects** (lookup) show DR4's measurements, and from the companion a
   temperature, gravity, metallicity, distance, radius, luminosity, mass and age where ESA
-  gives them, each labelled as a model estimate. Whether a class probability may type an
-  object (and so draw a portrait, which is gated on the canonical type) is still to decide.
-- **Radius, best evidence first:**
+  gives them, each labelled as a model estimate.
+- **Their type comes from Gaia's classification** (decided 2026-12-04): `star` when
+  DSC-Combmod's star probability is above 0.5, as DR3's `classlabel_dsc` took a class;
+  `galaxy` when the quasar or galaxy probability is above 0.5 and ESA's candidate table for
+  that class lists it too; else untyped. A typed star gets the lookup's portrait, colored by
+  its model temperature when nothing else gives one, and the size comparison draws it at
+  its model radius.
+- **Radius, best evidence first** (`starRadius` in `frontend/src/components/apps/sizes/radius.ts`):
   1. derived from a measured angular diameter;
-  2. derived from JSDC's estimated diameter;
-  3. the literature compilation's, from a luminosity and a temperature, since a person
+  2. a radius a catalog publishes (the NASA Exoplanet Archive's);
+  3. derived from JSDC's estimated diameter;
+  4. the literature compilation's, from a luminosity and a temperature, since a person
      chose it;
-  4. Gaia's model radius: FLAME's, else GSP-Phot's.
+  5. Gaia's model radius: FLAME's, else GSP-Phot's.
 
   A Gaia model radius is its own kind of evidence ("model"), not a published radius, so it
   never outranks an estimate.
@@ -319,8 +328,15 @@ sources, under `catalogs/gaia/dr4/test-1` and `catalogs/gaia/dr4-ap/test-1`.
     Tested on a fixture of real rows, and run against the real bucket through `wrangler dev`.
 - **Production needs:** `pnpm ingest:prod gaia-release --release dr4 --build v1 --links v1`,
   then an API deploy. Both wait for the user.
+- **2026-12-04: the apps.** The lookup, the size comparison and the constellations' star
+  card fall back on Gaia's model radius last. The lookup's key facts take DR4's model
+  temperature, radius and mass last, labelled "(model)". The Measurements tab lists the
+  model estimates in a group of their own under the warnings above, each with its pipeline
+  and note. Checked on GJ 1245 A (G 208-44), whose only radius is FLAME's (0.153 R☉).
+  Gaia-only objects are typed from DR4's classification (above): Gaia DR4
+  5255978086921291648 is a star, drawn at 3333 K. The API now marks as ESA's preferred value
+  the module's value that equals it, not GSP-Phot's whenever `ap_origin` is `ap_xp`.
 - **Next:**
-  - the apps: the model radius as the last fallback, the warnings shown;
   - the viewer's octree rebuilt from DR4 distances;
   - the exoplanet candidates.
 

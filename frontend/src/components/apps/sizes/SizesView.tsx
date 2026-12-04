@@ -36,6 +36,7 @@ import {
   SOLAR_RADIUS_KM,
   missingPlanetRadiusReason,
   missingRadiusReason,
+  modelPipeline,
   planetRadius,
   radiusEvidence,
   radiusText,
@@ -376,6 +377,8 @@ function radiusSource(r: Radius, catalogs: CatalogInfo[]) {
       const { catalog, release } = r.measurement.source;
       return `${catalogShortName(catalog, catalogs)}${release ? ` ${release}` : ""}, as published`;
     }
+    case "model":
+      return `A model estimate, not a measurement: ${modelPipeline(r.measurement)}'s radius from ${catalogShortName(r.measurement.source.catalog, catalogs)}, fitted with stellar models. No measured or estimated angular diameter is known. Printed as published, with the fit's 16th and 84th percentiles.`;
   }
 }
 

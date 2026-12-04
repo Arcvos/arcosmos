@@ -4,6 +4,7 @@ import { Card } from "#/components/ui/card";
 import { Table, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
 import {
+  GROUP_NOTES,
   QUANTITY_GROUPS,
   formatMeasurement,
   formatUncertainty,
@@ -70,6 +71,7 @@ export function MeasurementsPanel({
       {groups.map(({ group, quantities }) => (
         <section key={group} className="flex flex-col gap-3">
           <PanelHeading>{group}</PanelHeading>
+          {GROUP_NOTES[group] && <PanelNote>{GROUP_NOTES[group]}</PanelNote>}
           <Card className="py-0">
             <Table className="table-fixed min-w-180">
               <colgroup>

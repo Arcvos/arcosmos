@@ -14,7 +14,7 @@ import {
   type SimbadTypeRef,
 } from './classifications-schemas.ts'
 import { ApiError, bibcodeReference } from './envelope.ts'
-import { isGaiaObjectId } from './gaia-objects.ts'
+import { CLASS_PROBABILITY_MIN, GAIA_DR4, isGaiaObjectId } from './gaia-objects.ts'
 import { catalogInfo, objectSummary, resolveObject } from './objects.ts'
 import { apiRoute, createRouter, resolutionCatalogs } from './router.ts'
 import {
@@ -69,7 +69,13 @@ const TYPES_DESCRIPTION =
   + 'type in its `path`) when SIMBAD also gives it a confirmed type that maps to the same. Aldebaran\'s main type '
   + 'is `LP?`, a candidate long-period variable, and SIMBAD also types it `*`, so it is a `star`: the doubt is '
   + 'which kind of star, not whether it is one. A planet candidate stays untyped unless SIMBAD also types it a '
-  + 'planet.'
+  + 'planet.\n\n'
+  + 'A Gaia DR4 source that no stored object stands for is typed from Gaia DR4\'s classification: `star` when '
+  + `DSC-Combmod's star probability is above ${CLASS_PROBABILITY_MIN}, as Gaia DR3's \`classlabel_dsc\` took a `
+  + 'class, and `galaxy` when its quasar or galaxy probability is and ESA\'s candidate table for that class also '
+  + 'lists it (a quasar is typed as SIMBAD types `QSO`, under `G`). Otherwise it stays untyped, as a source with '
+  + 'no probabilities does, and as a Gaia DR3 source does: the Gaia DR3 subset holds no probabilities. The '
+  + 'type\'s catalog is then `gaia-dr4`.'
 
 const listTypesRoute = apiRoute({
   method: 'get',
@@ -266,9 +272,11 @@ export async function loadClassifications(sql: Sql, id: string) {
       where r.object_id = ${id} and r.catalog_id = 'simbad'
       order by r.confidence desc, r.record_key`,
   ])
-  // A Gaia source with no stored object has no SIMBAD record, so no classifications either.
-  const object = stored ?? (isGaiaObjectId(id)
-    ? { ...(await objectSummary(sql, id)), object_type_catalog_id: null }
+  // A Gaia source with no stored object has no SIMBAD record, so no classifications either,
+  // but a DR4 source can be typed from Gaia's classification (gaiaDr4Type).
+  const gaiaObject = !stored && isGaiaObjectId(id) ? await objectSummary(sql, id) : null
+  const object = stored ?? (gaiaObject
+    ? { ...gaiaObject, object_type_catalog_id: gaiaObject.object_type ? GAIA_DR4 : null }
     : undefined)
   if (!object) throw new ApiError(404, 'not_found', `No object has id ${id}.`)
 

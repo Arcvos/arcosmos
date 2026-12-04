@@ -2,8 +2,9 @@
 // order is the object lookup's, best evidence first: a radius the API derives from a
 // measured angular diameter, then one a catalog publishes, then one the API derives from an
 // estimated diameter (JSDC's, from photometry) or infers from a luminosity and a
-// temperature. The Sun is the unit itself. A planet's is the one a paper published, as the
-// NASA Exoplanet Archive lists it.
+// temperature, and last Gaia DR4's model radius (FLAME's, else GSP-Phot's). The Sun is the
+// unit itself. A planet's is the one a paper published, as the NASA Exoplanet Archive lists
+// it.
 import type { DerivedValue, Measurement } from "api/rpc";
 import {
   formatMeasurement,
@@ -32,9 +33,14 @@ export const EARTH_RADIUS_KM = 6378.1;
 export type Radius =
   | { kind: "sun"; value: 1; relativeError: 0 }
   | { kind: "derived"; value: number; relativeError: number | null; derived: DerivedValue }
-  | { kind: "published"; value: number; relativeError: number | null; measurement: Measurement };
+  | { kind: "published"; value: number; relativeError: number | null; measurement: Measurement }
+  | { kind: "model"; value: number; relativeError: number | null; measurement: Measurement };
 
-/** A published value's one-sigma error over the value; the larger side of an asymmetric one. */
+/**
+ * A published value's one-sigma error over the value; the larger side of an asymmetric one.
+ * For percentiles, the larger distance from the median to its 16th or 84th, which is one
+ * sigma for a normal distribution.
+ */
 function relativeError(m: Measurement, value: number): number | null {
   const u = m.uncertainty;
   if (u?.kind === "symmetric") return u.value / value;
@@ -42,16 +48,55 @@ function relativeError(m: Measurement, value: number): number | null {
     const sides = [u.plus, u.minus].filter((s): s is number => s !== null).map(Math.abs);
     return sides.length > 0 ? Math.max(...sides) / value : null;
   }
+  if (u?.kind === "percentiles") {
+    const sides = [u.p16, u.p84].filter((p): p is number => p !== null).map((p) => p - value);
+    return sides.length > 0 ? Math.max(...sides.map(Math.abs)) / value : null;
+  }
   return null;
 }
 
 /**
- * How directly a derived radius was obtained: from a measured angular diameter, from an
- * estimated one (JSDC's, from photometry), or inferred from a luminosity and a temperature.
+ * How directly a radius was obtained: derived from a measured angular diameter, from an
+ * estimated one (JSDC's, from photometry), or inferred from a luminosity and a temperature;
+ * or a model's, Gaia DR4's estimate from fitting stellar models (never derived, so
+ * radiusEvidence never returns it).
  */
-export type RadiusEvidence = "measured" | "estimated" | "inferred";
+export type RadiusEvidence = "measured" | "estimated" | "inferred" | "model";
 
-export function radiusEvidence(d: Pick<DerivedValue, "method">): RadiusEvidence {
+/** Gaia DR4's model radii, from its pipelines in the order trusted: FLAME, then GSP-Phot. */
+const MODEL_PIPELINES = ["FLAME", "GSP-Phot"];
+
+/** Gaia DR4's model radii in solar radii, FLAME's first, then GSP-Phot's. */
+export function modelRadii(measurements: Measurement[]): Measurement[] {
+  const rank = (m: Measurement) => {
+    const i = MODEL_PIPELINES.findIndex((p) => m.basis?.startsWith(p));
+    return i === -1 ? MODEL_PIPELINES.length : i;
+  };
+  return measurements
+    .filter(
+      (m) =>
+        m.quantity === "radius_estimated" &&
+        m.unit === "R_sun" &&
+        typeof m.value === "number" &&
+        m.value > 0,
+    )
+    .sort((a, b) => rank(a) - rank(b));
+}
+
+/**
+ * Gaia DR4's model radius: FLAME's, which fits stellar evolution models to GSP-Phot's
+ * parameters and the star's luminosity, else GSP-Phot's own. Null when DR4 gives neither.
+ */
+export function modelRadius(measurements: Measurement[]): Measurement | null {
+  return modelRadii(measurements)[0] ?? null;
+}
+
+/** The pipeline a model radius came from, as its `basis` names it: "FLAME", "GSP-Phot". */
+export function modelPipeline(m: Measurement) {
+  return MODEL_PIPELINES.find((p) => m.basis?.startsWith(p)) ?? m.basis ?? "a model";
+}
+
+export function radiusEvidence(d: Pick<DerivedValue, "method">): Exclude<RadiusEvidence, "model"> {
   if (d.method === "luminosity_and_temperature") return "inferred";
   return d.method.startsWith("estimated_") ? "estimated" : "measured";
 }
@@ -103,7 +148,11 @@ export function starRadius(
       measurement: published,
     };
   }
-  return derived ? fromDerived(derived) : null;
+  if (derived) return fromDerived(derived);
+  const model = modelRadius(object.measurements);
+  if (!model) return null;
+  const value = Number(model.value);
+  return { kind: "model", value, relativeError: relativeError(model, value), measurement: model };
 }
 
 /** A planet's radius in Earth radii, as published, whether or not it can be drawn. */
@@ -180,7 +229,7 @@ const DIAMETERS = ["angular_diameter_limb_darkened", "angular_diameter_limb_dark
 export function missingRadiusReason(object: Pick<ObjectData, "measurements">): string {
   const diameter = object.measurements.some((m) => DIAMETERS.includes(m.quantity));
   if (!diameter) {
-    return "No catalog Arcosmos hosts has measured or estimated its angular diameter, and none publishes its radius. Measured diameters come from JMDC, estimates from photometry from JSDC (most Hipparcos and Tycho stars), and published radii from the NASA Exoplanet Archive.";
+    return "No catalog Arcosmos hosts has measured or estimated its angular diameter, none publishes its radius, and Gaia DR4 gives no model radius for it. Measured diameters come from JMDC, estimates from photometry from JSDC (most Hipparcos and Tycho stars), published radii from the NASA Exoplanet Archive, and model radii from Gaia DR4's FLAME and GSP-Phot.";
   }
   const parallaxes = object.measurements.flatMap((m) => {
     const u = m.uncertainty;
@@ -197,8 +246,8 @@ export function missingRadiusReason(object: Pick<ObjectData, "measurements">): s
 
 /**
  * A radius as the page prints it: a derived one rounded to its uncertainty, or without one
- * to three significant digits and marked as approximate; a published one as published; the
- * Sun's as the unit.
+ * to three significant digits and marked as approximate; a published one as published, a
+ * model's too, with its percentiles; the Sun's as the unit.
  */
 export function radiusText(r: Radius): { value: string; uncertainty: string | null } {
   switch (r.kind) {
@@ -217,6 +266,16 @@ export function radiusText(r: Radius): { value: string; uncertainty: string | nu
         value: formatMeasurement(r.measurement),
         uncertainty: formatUncertainty(r.measurement.uncertainty),
       };
+    case "model": {
+      const u = r.measurement.uncertainty;
+      return {
+        value: formatMeasurement(r.measurement),
+        uncertainty:
+          u?.kind === "percentiles"
+            ? `16th–84th: ${u.p16 ?? "?"} to ${u.p84 ?? "?"}`
+            : formatUncertainty(u),
+      };
+    }
   }
 }
 

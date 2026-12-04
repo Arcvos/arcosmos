@@ -3,6 +3,7 @@
 // one of M7 and later is colored instead by its measured colors, or its class's: molecular
 // bands make it redder than any blackbody (spectral.ts). The portrait is an illustration;
 // `basis` lists what it was drawn from, so the page can say so.
+import { modelTemperature } from "#/components/apps/format";
 import type { Classification, ObjectData } from "#/components/apps/lookup/types";
 import {
   blackbodyColor,
@@ -263,6 +264,12 @@ export function portraitOf(
   const vi = hipparcos("color_cousins_v_i");
   const measuredColors =
     components.length <= 1 && bv && vi ? { bv: Number(bv.value), vi: Number(vi.value) } : null;
+  // Last, Gaia DR4's model temperature, for a star nothing else gives one: a star known only
+  // to Gaia, or one SIMBAD has no spectral type or telling type for.
+  const model =
+    !published && components.length === 0 && !temperatureType
+      ? modelTemperature(measurements)
+      : null;
   let colorBasis: Basis | null = null;
 
   const stars = (components.length > 0 ? components : [null]).map((c, i) => {
@@ -271,7 +278,7 @@ export function portraitOf(
         ? published.value
         : c
           ? typicalTemperature(c)
-          : (temperatureType?.[1] ?? null);
+          : (temperatureType?.[1] ?? (i === 0 && model ? model.value : null));
     const size =
       c?.size ??
       (i === 0 ? sizeType?.[1] : undefined) ??
@@ -322,6 +329,13 @@ export function portraitOf(
       label: "effective temperature",
       value: `${published.value} K`,
       catalog: published.source,
+    });
+  }
+  if (model) {
+    basis.push({
+      label: "model temperature",
+      value: `${model.value} K`,
+      catalog: catalogName(model.source.catalog),
     });
   }
   if (colorBasis) basis.push(colorBasis);

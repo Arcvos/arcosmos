@@ -20,6 +20,7 @@ const UNITS: Record<string, string> = {
   M_earth: "M⊕",
   R_sun: "R☉",
   M_sun: "M☉",
+  L_sun: "L☉",
   S_earth: "S⊕",
   "log10(L_sun)": "log₁₀ L☉",
   "log10(cm/s^2)": "log₁₀ cm s⁻²",
@@ -32,6 +33,29 @@ const UNITS: Record<string, string> = {
  */
 export function isCalculated(m: Pick<Measurement, "reference">) {
   return m.reference?.label === "Calculated Value" || !!m.reference?.url?.includes("pscp_calc");
+}
+
+/**
+ * Whether a Gaia DR4 model value is the one ESA prefers for the source, among the pipelines
+ * that give the quantity (GSP-Phot's or another module's), as the API's note says.
+ */
+export function isPreferredModelValue(m: Pick<Measurement, "note">) {
+  return m.note?.includes("ESA's preferred value") ?? false;
+}
+
+/**
+ * Gaia DR4's model temperature for a source: ESA's preferred value, else the first a
+ * pipeline gives. Null when DR4 gives none.
+ */
+export function modelTemperature(measurements: Measurement[]) {
+  const temperatures = measurements.filter(
+    (m): m is Measurement & { value: number } =>
+      m.quantity === "effective_temperature_estimated" &&
+      m.unit === "K" &&
+      typeof m.value === "number" &&
+      m.value > 0,
+  );
+  return temperatures.find(isPreferredModelValue) ?? temperatures[0] ?? null;
 }
 
 /** Units written against the number, with no space: 66′, 90°. */
@@ -102,6 +126,7 @@ export function formatUncertainty(u: Uncertainty | null) {
 export const QUANTITY_GROUPS = [
   "Astrometry",
   "Physical properties",
+  "Model estimates",
   "Orbit",
   "Photometry",
   "Apparent size",
@@ -111,6 +136,16 @@ export const QUANTITY_GROUPS = [
 ] as const;
 
 export type QuantityGroup = (typeof QUANTITY_GROUPS)[number];
+
+/** What a group's values are, where a reader must know it before reading them. */
+export const GROUP_NOTES: Partial<Record<QuantityGroup, string>> = {
+  "Model estimates":
+    "Gaia DR4's model estimates: values its pipelines (GSP-Phot, FLAME, ESP-UCD and others) " +
+    "fit with stellar models and priors to the star's spectrum, parallax and photometry. They " +
+    "aren't measurements, and can differ from a measurement of the same quantity. Most are " +
+    "a median with its 16th and 84th percentiles, which can sit unevenly about it. ESA's " +
+    "preferred values from other modules, and ESP-ELS's class, come with no uncertainty.",
+};
 
 interface QuantityInfo {
   label: string;
@@ -131,6 +166,11 @@ const QUANTITIES: Record<string, QuantityInfo> = {
   proper_motion_dec: { label: "Proper motion in Dec", group: "Astrometry" },
   radial_velocity: { label: "Radial velocity", group: "Astrometry" },
   redshift: { label: "Redshift", group: "Astrometry" },
+  parallax_zero_point: {
+    label: "Parallax zero-point",
+    group: "Astrometry",
+    hint: "Gaia DR4's tentative zero-point for this source's parallax (tentative_parallax_bias). Subtract it from Gaia DR4's parallax before computing a distance: uncorrected, its parallaxes are biased by a few hundredths of a mas, which makes distant stars' distances several percent too long.",
+  },
   ruwe: {
     label: "RUWE",
     group: "Astrometry",
@@ -159,6 +199,54 @@ const QUANTITIES: Record<string, QuantityInfo> = {
   log_luminosity: { label: "Luminosity", group: "Physical properties" },
   log_surface_gravity: { label: "Surface gravity", group: "Physical properties" },
   age: { label: "Age", group: "Physical properties" },
+  distance_estimated: {
+    label: "Distance (model)",
+    group: "Model estimates",
+    hint: "GSP-Phot's distance, fitted together with the star's temperature, gravity, metallicity and extinction. Where the parallax is precise, the distance from the parallax (less its zero-point) is the more direct; GSP-Phot's also places stars whose parallax alone can't.",
+  },
+  effective_temperature_estimated: { label: "Temperature (model)", group: "Model estimates" },
+  log_surface_gravity_estimated: { label: "Surface gravity (model)", group: "Model estimates" },
+  metallicity_estimated: {
+    label: "Metallicity (model)",
+    group: "Model estimates",
+    hint: "[M/H]: the star's abundance of elements heavier than helium, relative to the Sun's, on a log scale.",
+  },
+  radius_estimated: {
+    label: "Radius (model)",
+    group: "Model estimates",
+    hint: "FLAME's radius comes from the star's luminosity and GSP-Phot's temperature; GSP-Phot's from its fit to the BP/RP spectrum. Arcosmos uses one only when no measured or estimated angular diameter gives a radius, FLAME's first.",
+  },
+  luminosity_estimated: { label: "Luminosity (model)", group: "Model estimates" },
+  mass_estimated: {
+    label: "Mass (model)",
+    group: "Model estimates",
+    hint: "FLAME's, from stellar evolution models: the mass of a single star with this luminosity and temperature.",
+  },
+  age_estimated: {
+    label: "Age (model)",
+    group: "Model estimates",
+    hint: "FLAME's, from stellar evolution models. Ages are poorly constrained for most main-sequence stars, whose luminosity and temperature change slowly.",
+  },
+  evolutionary_stage_estimated: {
+    label: "Evolutionary stage (model)",
+    group: "Model estimates",
+    hint: "FLAME's place for the star along its evolution tracks, as a number: lower on the main sequence, higher for subgiants and giants.",
+  },
+  extinction_gaia_g_estimated: {
+    label: "Extinction in G (model)",
+    group: "Model estimates",
+    hint: "A_G: how much dust between us and the star dims it in Gaia's G band, in magnitudes.",
+  },
+  reddening_gaia_bp_rp_estimated: {
+    label: "Reddening in BP − RP (model)",
+    group: "Model estimates",
+    hint: "E(BP − RP): how much that dust reddens the star's BP − RP color, in magnitudes.",
+  },
+  spectral_type_estimated: {
+    label: "Emission-line class (model)",
+    group: "Model estimates",
+    hint: "ESP-ELS's class for an emission-line star (such as a Be star or a T Tauri star), from its RP spectrum. A class tag, with no uncertainty.",
+  },
   orbital_period: { label: "Orbital period", group: "Orbit" },
   semi_major_axis: { label: "Semi-major axis", group: "Orbit" },
   eccentricity: { label: "Eccentricity", group: "Orbit" },
@@ -206,12 +294,32 @@ const QUANTITIES: Record<string, QuantityInfo> = {
     group: "Photometry",
     hint: "The star's magnitude in yellow-green light less that in the near infrared: larger for a redder star.",
   },
+  photometric_variability: {
+    label: "Variability",
+    group: "Photometry",
+    hint: "Gaia's photometric variability flag: whether its pipeline found the source's brightness to vary.",
+  },
   spectral_type: { label: "Spectral type", group: "Classification" },
   morphological_type: { label: "Morphological type", group: "Classification" },
   classification: {
-    label: "SIMBAD main type",
+    label: "Type",
     group: "Classification",
-    hint: "SIMBAD's code. The Classifications tab defines it.",
+    hint: "SIMBAD's main type, as its code (the Classifications tab defines it), or a Gaia DR4 candidate table the source is in: a quasar or galaxy candidate, not a confirmed one.",
+  },
+  class_probability_star: {
+    label: "Star probability",
+    group: "Classification",
+    hint: "Gaia DR4's probability (DSC-Combmod) that the source is a star, from its BP/RP spectrum, photometry and astrometry. A probability, not a classification, published with no uncertainty.",
+  },
+  class_probability_quasar: {
+    label: "Quasar probability",
+    group: "Classification",
+    hint: "Gaia DR4's probability (DSC-Combmod) that the source is a quasar. A probability, not a classification, published with no uncertainty. On its own it gives an impure sample: ESA's quasar candidate table is the cleaner list.",
+  },
+  class_probability_galaxy: {
+    label: "Galaxy probability",
+    group: "Classification",
+    hint: "Gaia DR4's probability (DSC-Combmod) that the source is a galaxy. A probability, not a classification, published with no uncertainty. On its own it gives an impure sample: ESA's galaxy candidate table is the cleaner list.",
   },
   discovery_method: { label: "Method", group: "Discovery" },
   discovery_year: { label: "Year", group: "Discovery" },
@@ -267,6 +375,7 @@ const NAMESPACES: Record<string, string> = {
   gaia_dr1: "Gaia DR1",
   gaia_dr2: "Gaia DR2",
   gaia_dr3: "Gaia DR3",
+  gaia_dr4: "Gaia DR4",
   hip: "Hipparcos",
 };
 
@@ -279,6 +388,7 @@ const METHODS: Record<string, string> = {
   simbad_identifier: "SIMBAD identifier",
   shared_gaia_dr2: "Shared Gaia DR2 source",
   shared_gaia_dr3: "Shared Gaia DR3 source",
+  dr3_neighbourhood: "Gaia DR4's match to Gaia DR3",
 };
 
 /** How a record, identifier or relation was linked to the object. */

@@ -3,10 +3,10 @@
 // of real rows (fixtures/gaia-dr4-build.ts).
 import { describe, expect, it } from 'vitest'
 import {
-  gaiaDesignationId, gaiaDr4DesignationId, gaiaDr4Measurements, gaiaDr4ObjectId, gaiaDr4SourceOfObjectId,
+  gaiaDesignationId, gaiaDr4DesignationId, gaiaDr4Measurements, gaiaDr4ObjectId, gaiaDr4SourceOfObjectId, gaiaDr4Type,
   gaiaObjectId, gaiaSourceOfObjectId, isGaiaObjectId,
 } from '../../src/v1/gaia-objects.ts'
-import { gaiaLookup } from '../../src/v1/gaia-sources.ts'
+import { DR4_CLASS_COLUMNS, gaiaLookup } from '../../src/v1/gaia-sources.ts'
 import {
   DR4_ONLY, PROXIMA_DR4, PROXIMA_SOURCE, RENUMBERED_DR3, RENUMBERED_DR4, UNNAMED_DR4, UNNAMED_SOURCE, fixtureBucket,
 } from '../gaia-fixture.ts'
@@ -62,11 +62,49 @@ describe('the request\'s Gaia DR4 lookup', () => {
     expect(await gaiaLookup(bucket()).dr4Of(PROXIMA_SOURCE + 1n)).toBeNull()
   })
 
+  it('reads a source\'s class columns alone, or from its row once read', async () => {
+    const alone = await gaiaLookup(bucket()).dr4Class(PROXIMA_DR4)
+    expect(Object.keys(alone!).sort()).toEqual([...DR4_CLASS_COLUMNS].sort())
+    const lookup = gaiaLookup(bucket())
+    const row = (await lookup.dr4(PROXIMA_DR4))!
+    expect(alone).toEqual(Object.fromEntries(DR4_CLASS_COLUMNS.map((c) => [c, row[c]])))
+    expect(await lookup.dr4Class(PROXIMA_DR4)).toEqual(alone)
+    expect(await gaiaLookup(bucket()).dr4Class(DR4_ONLY + 1n)).toBeNull()
+  })
+
   it('finds nothing where no DR4 build is published', async () => {
     const dr3Only = gaiaLookup(fixtureBucket())
     expect(await dr3Only.dr4(PROXIMA_DR4)).toBeNull()
     expect(await dr3Only.dr4Of(PROXIMA_SOURCE)).toBeNull()
     expect(await dr3Only.exists(PROXIMA_SOURCE)).toBe(true)
+  })
+})
+
+describe('a Gaia DR4 source\'s type', () => {
+  const row = (star: number | null, quasar: number | null, galaxy: number | null, inQso = false, inGalaxy = false) => ({
+    classprob_dsc_combmod_star: star, classprob_dsc_combmod_quasar: quasar, classprob_dsc_combmod_galaxy: galaxy,
+    in_qso_candidates: inQso, in_galaxy_candidates: inGalaxy,
+  })
+
+  it('is a star when DSC-Combmod says so with a probability above one half', () => {
+    expect(gaiaDr4Type(row(0.97, 0.02, 0.01))).toBe('star')
+    expect(gaiaDr4Type(row(0.5, 0.5, 0))).toBeNull()
+  })
+
+  it('is a galaxy, quasars included, only when ESA\'s candidate table agrees', () => {
+    expect(gaiaDr4Type(row(0.1, 0.8, 0.1, true))).toBe('galaxy')
+    expect(gaiaDr4Type(row(0.1, 0.8, 0.1))).toBeNull()
+    expect(gaiaDr4Type(row(0.2, 0.1, 0.7, false, true))).toBe('galaxy')
+    expect(gaiaDr4Type(row(0.2, 0.1, 0.7, true, false))).toBeNull()
+  })
+
+  it('is unknown without probabilities', async () => {
+    expect(gaiaDr4Type(row(null, null, null))).toBeNull()
+    expect(gaiaDr4Type(null)).toBeNull()
+    // Real rows: Proxima Centauri is a star; this source has no BP/RP classification.
+    const lookup = gaiaLookup(fixtureBucket({ dr4: true }))
+    expect(gaiaDr4Type(await lookup.dr4Class(PROXIMA_DR4))).toBe('star')
+    expect(gaiaDr4Type(await lookup.dr4Class(DR4_ONLY))).toBeNull()
   })
 })
 
@@ -109,5 +147,22 @@ describe('a Gaia DR4 source\'s measurements', () => {
       .filter((m) => m.quantity === 'effective_temperature_estimated')
     expect(fromXp).toHaveLength(1)
     expect(fromXp[0].note).toMatch(/preferred/)
+  })
+
+  it('mark as preferred the module whose value is ESA\'s, not the table it names', async () => {
+    // Proxima Centauri: ap_origin is ap_xp, but ESA's temperature is ESP-UCD's, and it
+    // gives no preferred gravity or metallicity.
+    const row = (await gaiaLookup(fixtureBucket({ dr4: true })).dr4(PROXIMA_DR4))!
+    expect(row.ap_origin).toBe('ap_xp')
+    expect(row.teff).toBe(row.teff_espucd)
+    const measured = gaiaDr4Measurements(row, source)
+    const preferred = measured.filter((m) => m.note?.includes('preferred'))
+    expect(preferred.map((m) => [m.quantity, m.basis])).toEqual([
+      ['extinction_gaia_g_estimated', 'GSP-Phot (MARCS library)'],
+      ['reddening_gaia_bp_rp_estimated', 'GSP-Phot (MARCS library)'],
+      ['effective_temperature_estimated', 'ESP-UCD'],
+    ])
+    // Nothing is added for ESA's value either: it is ESP-UCD's, or there is none.
+    expect(measured.filter((m) => m.basis === 'ap_xp')).toEqual([])
   })
 })

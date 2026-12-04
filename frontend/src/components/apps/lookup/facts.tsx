@@ -6,13 +6,19 @@ import {
   catalogShortName,
   formatMeasurement,
   formatUncertainty,
+  isPreferredModelValue,
   quantityInfo,
   roundToSignificant,
   roundToUncertainty,
 } from "#/components/apps/format";
 import { CompactUncertainty } from "#/components/apps/parts";
 import { isSun, SUN } from "#/components/apps/portrait/portrait";
-import { radiusEvidence, SOLAR_RADIUS_KM } from "#/components/apps/sizes/radius";
+import {
+  modelPipeline,
+  modelRadii,
+  radiusEvidence,
+  SOLAR_RADIUS_KM,
+} from "#/components/apps/sizes/radius";
 import type { Fact } from "#/components/apps/viewport/overlay";
 import type { ObjectData } from "./types";
 
@@ -26,7 +32,11 @@ const MAX_FACTS = 4;
  */
 const CATALOG_ORDER = ["simbad", "nasa-exoplanet-archive", "cns5", "jmdc", "gcns"];
 
-/** The quantities a fact can show, in the order tried; a slot takes the first one present. */
+/**
+ * The quantities a fact can show, in the order tried; a slot takes the first one present.
+ * Gaia DR4's model estimates (`_estimated`) come last in theirs: a measurement, or a value
+ * derived from one, always wins.
+ */
 const FOR_PLANETS: string[][] = [
   ["radius"],
   ["mass", "minimum_mass"],
@@ -39,10 +49,10 @@ const FOR_PLANETS: string[][] = [
 const FOR_OTHERS: string[][] = [
   ["spectral_type"],
   ["morphological_type"],
-  ["effective_temperature"],
-  ["radius"],
+  ["effective_temperature", "effective_temperature_estimated"],
+  ["radius", "radius_estimated"],
   ["distance", "parallax"],
-  ["mass"],
+  ["mass", "mass_estimated"],
   ["angular_size_major_axis"],
   ["radial_velocity"],
   ["redshift"],
@@ -57,6 +67,9 @@ const SHORT_LABELS: Record<string, string> = {
   orbital_period: "Period",
   angular_size_major_axis: "Angular size",
   discovery_year: "Discovered",
+  effective_temperature_estimated: "Temp. (model)",
+  radius_estimated: "Radius (model)",
+  mass_estimated: "Mass (model)",
 };
 
 function labelOf(quantity: string) {
@@ -92,10 +105,17 @@ function factFor(
 ): Fact | null {
   const label = labelOf(quantity);
   const derived = object.derived.find((d) => d.quantity === quantity);
-  const published = object.measurements
-    .filter((m) => m.quantity === quantity)
-    // Stable: within a catalog, the API's order.
-    .sort((a, b) => rank(a) - rank(b))[0];
+  const published =
+    quantity === "radius_estimated"
+      ? modelRadii(object.measurements)[0]
+      : object.measurements
+          .filter((m) => m.quantity === quantity)
+          // Stable: within a catalog, the API's order, ESA's preferred model value first.
+          .sort(
+            (a, b) =>
+              rank(a) - rank(b) ||
+              Number(isPreferredModelValue(b)) - Number(isPreferredModelValue(a)),
+          )[0];
   // A published value beats one derived from an estimate or inferred, as in the radius block.
   const indirect = derived !== undefined && radiusEvidence(derived) !== "measured";
   if (derived && !(indirect && published)) return derivedFact(label, derived);
@@ -109,12 +129,14 @@ function publishedFact(label: string, m: Measurement, catalogs: CatalogInfo[]): 
   const short = u?.kind === "symmetric" || u?.kind === "asymmetric";
   const full = formatUncertainty(u);
   const release = m.source.release ? ` ${m.source.release}` : "";
+  const model = m.quantity.endsWith("_estimated");
   return {
     label,
     value: formatMeasurement(m),
     extra: short ? <CompactUncertainty u={u} /> : undefined,
     source: (
       <>
+        {model && `A model estimate (${modelPipeline(m)}), not a measurement. `}
         {catalogShortName(m.source.catalog, catalogs)}
         {release}
         {!short && full && <> · {full}</>}

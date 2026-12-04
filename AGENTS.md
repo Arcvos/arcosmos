@@ -458,6 +458,19 @@ and the frontend shows the same reference inside the site at `/docs/api`.
     (`gaiaDr4Outcome`). The DR4 row's `dr3_source_id` (DR4's own cross-match) leads to the
     stored object of its DR3 counterpart when there is one (`matched_by: dr3_neighbourhood`);
     otherwise the source is an object of its own.
+  - **A DR4 object is typed from Gaia's classification** (`gaiaDr4Type`, decided by the user
+    on 2026-12-04):
+    - `star` when DSC-Combmod's star probability is above 0.5 (`CLASS_PROBABILITY_MIN`),
+      as DR3's `classlabel_dsc` took a class;
+    - `galaxy` when the quasar or galaxy probability is above 0.5 and ESA's candidate table
+      for that class lists it too (a quasar is filed as SIMBAD files `QSO`, under `G`);
+    - else untyped, as a source with no probabilities is. DR3-only objects stay untyped: the
+      DR3 subset has no probabilities.
+
+    `object_type_source` and `/classifications`' `current_types` then name `gaia-dr4`. A
+    route that only needs the summary reads the five class columns alone (`gaia().dr4Class`,
+    `columnsAt` in `catalog.ts`, about 0.25 MB), unless the row was read already. The
+    lookup then draws a portrait, colored by the model temperature (below).
   - **DR4 is the default for Gaia-only stars.** A DR3 designation or computed id that no stored
     object answers to resolves to the DR4 source it probably is (`gaia().dr4Of`), the DR3 id
     as `merged_from`. Where DR4 has none, it stays a DR3 object.
@@ -480,10 +493,19 @@ and the frontend shows the same reference inside the site at `/docs/api`.
     - the astrophysical parameters are model estimates under `_estimated` quantities
       (`radius_estimated`, never `radius`), with the 16th and 84th percentiles as
       `percentiles` uncertainties;
-    - ESA's preferred value appears separately, without an uncertainty, only where it came
-      from a module other than GSP-Phot;
+    - ESA's preferred value (`teff`, `logg`, `mh`, `ag`, `ebpminrp`) is a copy of one
+      module's, and `ap_origin` names only the table it came from (`ap_xp` holds GSP-Phot and
+      ESP-UCD alike). So the module whose value equals ESA's is noted as preferred, and
+      ESA's appears on its own, without an uncertainty, only where no module's here equals
+      it. Proxima Centauri's preferred temperature is ESP-UCD's, with no preferred gravity
+      or metallicity;
     - the class probabilities, plus `classification` for membership of the quasar and galaxy
       candidate tables.
+  - **In the apps** (`format.ts`): the Measurements tab lists the `_estimated` quantities in
+    a group of their own, "Model estimates", headed by what they are and what they lack
+    (`GROUP_NOTES`). Each row shows its pipeline (`basis`) and ESA's note. The class
+    probabilities and the parallax zero-point have labels and hints of their own, and
+    `classification` is labelled "Type", since it is no longer only SIMBAD's.
   - **`GET /catalogs/gaia-dr4/records/{id}`** gives all 98 columns, core first. The reader's
     `Row` carries booleans as booleans.
   - **The builds read** are `GAIA_DR4_BUILD` and `GAIA_DR4_LINKS_BUILD` (`v1`, `v1`) in
@@ -1222,20 +1244,26 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
     object has, one list for planets and one for everything else. Where several catalogs
     publish one, SIMBAD's is shown, then the archive's, CNS5's, JMDC's and GCNS's. A derived
     value comes first, rounded, unless it was derived from an estimate and a catalog
-    publishes the quantity. The Sun falls back to its reference values.
+    publishes the quantity. Gaia DR4's model temperature, radius and mass come last in
+    their slots, labelled "(model)": FLAME's radius before GSP-Phot's, and for the others
+    ESA's preferred value first. The Sun falls back to its reference values.
   - **The overview shows a radius under the position** (`RadiusBlock.tsx`), best evidence first:
     1. one derived from a measured diameter (rounded), with its two inputs;
     2. else a published one;
     3. else one derived from an estimated diameter, or inferred from a luminosity and a
-       temperature, labeled as such (`radiusEvidence`: measured, estimated, inferred).
+       temperature, labeled as such (`radiusEvidence`: measured, estimated, inferred);
+    4. else Gaia DR4's model radius, FLAME's before GSP-Phot's (`modelRadii`), as a model
+       estimate with its percentiles and FLAME's note and flags (evidence `model`).
 
-    Every other radius follows below it, an estimate passed over included. A derived value
-    with no uncertainty (its inputs were published without errors) is printed to three
-    significant digits after "≈" (`roundToSignificant`). The size comparison and the
+    Every other radius follows below it, an estimate or a model passed over included. A
+    derived value with no uncertainty (its inputs were published without errors) is printed
+    to three significant digits after "≈" (`roundToSignificant`). The size comparison and the
     constellations' star card rank radii the same way (`starRadius`, `radiusEvidence` in
     `sizes/radius.ts`).
   - The portrait is drawn from the spectral type, SIMBAD types and any published temperature,
-    and its caption, over the frame's bottom, names them.
+    and its caption, over the frame's bottom, names them. With none of those, Gaia DR4's
+    model temperature colors it (ESA's preferred value, `modelTemperature` in `format.ts`),
+    as for a star known only to Gaia; the caption says "model temperature".
   - **Stars with strong molecular bands aren't colored as blackbodies** (`molecularClass` in
     `spectral.ts`): carbon stars, S stars and M7 or later. Their C₂, CN, ZrO and TiO absorb
     blue and green, so a blackbody at their temperature looks orange like Betelgeuse's,
@@ -1585,7 +1613,8 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
     star), at the radius the lookup shows (`sizes/radius.ts`):
     - a radius derived from a measured diameter, else a published one in R☉, else one
       derived from JSDC's estimated diameter or inferred from a luminosity and a
-      temperature (the tooltip and card say which);
+      temperature, else Gaia DR4's model radius (the tooltip and card say which). A model
+      radius's error, for rounding the ratio, is the wider side of its percentiles;
     - for the Sun, 1 R☉, the IAU's nominal radius.
   - It draws what the lookup draws a portrait of: an untyped object isn't a star here
     either. Aldebaran (`LP?`) is typed a star by its confirmed SIMBAD types (see Types).

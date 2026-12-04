@@ -415,6 +415,21 @@ export class GaiaCatalog {
     return this.readRow(location, io, io)
   }
 
+  /**
+   * Some columns of the row at a location: one read covering only their chunks, which is
+   * small when the columns sit side by side in the file.
+   */
+  async columnsAt(location: SourceLocation, columns: string[]): Promise<Row> {
+    const info = this.tilesByPath.get(location.path)
+    if (!info) throw new Error(`no tile ${location.path} in this build`)
+    const io: IoStats = { requests: 0, bytes: 0 }
+    const footer = await this.footer(info, io)
+    const group = await this.openGroup(info, footer, location.group, io, columns)
+    const row: Row = {}
+    for (const column of columns) row[column] = toJsonValue((await group.read(column))[location.index])
+    return row
+  }
+
   private async search(sourceId: bigint, stats: QueryStats, footerIo: IoStats,
                        dataIo: IoStats, extra: string[] = []): Promise<SourceLocation | null> {
     const pixel = Number(sourceId >> SOURCE_ID_SHIFT)

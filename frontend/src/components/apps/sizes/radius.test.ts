@@ -5,6 +5,8 @@ import {
   SOLAR_RADIUS_KM,
   missingPlanetRadiusReason,
   missingRadiusReason,
+  modelPipeline,
+  modelRadius,
   planetRadius,
   radiusEvidence,
   radiusMethodLabel,
@@ -96,6 +98,61 @@ describe("a star's radius for the size comparison", () => {
     expect(radiusText(starRadius({ derived: [inferred], measurements: [] }, false)!)).toEqual({
       value: "≈ 2160 R☉",
       uncertainty: null,
+    });
+  });
+
+  describe("Gaia DR4's model radius", () => {
+    const dr4 = { catalog: "gaia-dr4", release: "v1", record: "5853498713190525696" };
+    const model = (basis: string, value: number, p16: number, p84: number): Measurement => ({
+      quantity: "radius_estimated",
+      value,
+      unit: "R_sun",
+      uncertainty: { kind: "percentiles", p16, p84 },
+      basis,
+      note: "A model estimate.",
+      source: dr4,
+    });
+    const gspPhot = model("GSP-Phot (MARCS library)", 0.162, 0.155, 0.171);
+    const flame = model("FLAME", 0.1497, 0.1441, 0.1569);
+
+    it("comes last: after a measured, published, estimated or inferred radius", () => {
+      const estimated: DerivedValue = {
+        ...derived,
+        method: "estimated_angular_diameter_and_parallax",
+      };
+      const inferred: DerivedValue = { ...derived, method: "luminosity_and_temperature" };
+      const models = [gspPhot, flame];
+      expect(starRadius({ derived: [derived], measurements: models }, false)?.kind).toBe("derived");
+      expect(starRadius({ derived: [], measurements: [...models, published] }, false)?.kind).toBe(
+        "published",
+      );
+      expect(starRadius({ derived: [estimated], measurements: models }, false)?.kind).toBe(
+        "derived",
+      );
+      expect(starRadius({ derived: [inferred], measurements: models }, false)?.kind).toBe(
+        "derived",
+      );
+    });
+
+    it("is FLAME's, else GSP-Phot's", () => {
+      expect(starRadius({ derived: [], measurements: [gspPhot, flame] }, false)).toMatchObject({
+        kind: "model",
+        value: 0.1497,
+        measurement: flame,
+      });
+      expect(modelRadius([gspPhot, flame])).toBe(flame);
+      expect(modelRadius([gspPhot])).toBe(gspPhot);
+      expect(modelPipeline(gspPhot)).toBe("GSP-Phot");
+      expect(modelRadius([{ ...flame, unit: "km" }])).toBeNull();
+    });
+
+    it("takes the wider side of its percentiles as its error, and prints them as published", () => {
+      const r = starRadius({ derived: [], measurements: [flame] }, false)!;
+      expect(r.relativeError).toBeCloseTo((0.1569 - 0.1497) / 0.1497, 12);
+      expect(radiusText(r)).toEqual({
+        value: "0.1497 R☉",
+        uncertainty: "16th–84th: 0.1441 to 0.1569",
+      });
     });
   });
 

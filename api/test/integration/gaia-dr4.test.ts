@@ -114,6 +114,24 @@ describeWithDatabase('DR4 as the default for Gaia sources with no stored object'
     expect(body.data.canonical_name).toBe(`Gaia DR4 ${RENUMBERED_DR4}`)
   })
 
+  it('is typed from DR4\'s classification, in every route that names it', async () => {
+    // The fixture's unnamed star: DSC-Combmod gives it a star probability of 1.
+    const id = gaiaDr4ObjectId(UNNAMED_DR4)
+    const { status, body } = await withTiles(`/api/v1/objects/${enc(`Gaia DR4  ${UNNAMED_DR4}`)}`)
+    expect(status, JSON.stringify(body?.error)).toBe(200)
+    expect(body.data).toMatchObject({ id, object_type: 'star', object_type_source: { catalog: 'gaia-dr4' } })
+    // A route that reads only the class columns, not the row, agrees.
+    const types = await withTiles(`/api/v1/objects/${id}/classifications`)
+    expect(types.status, JSON.stringify(types.body?.error)).toBe(200)
+    expect(types.body.data).toEqual([])
+    expect(types.body.metadata.target).toMatchObject({ id, object_type: 'star' })
+    expect(types.body.metadata.current_types.canonical).toMatchObject({ type: 'star', source: { catalog: 'gaia-dr4' } })
+    expect(types.body.metadata.catalogs.map((c: any) => c.id)).toContain('gaia-dr4')
+    // A source with no classification stays untyped.
+    const untyped = await withTiles(`/api/v1/objects/${gaiaDr4ObjectId(DR4_ONLY)}/parents`)
+    expect(untyped.body.metadata.target).toMatchObject({ object_type: null })
+  })
+
   it('keeps DR3 objects where no DR4 build is published', async () => {
     const { response, body } = await apiWithBindings(`/api/v1/objects/${enc(`GAIA DR3 ${UNNAMED_SOURCE}`)}`,
       withKey(TEST_KEY, {}), { CATALOGS: fixtureBucket() })

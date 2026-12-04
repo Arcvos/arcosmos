@@ -191,6 +191,44 @@ describe("portraitOf", () => {
     expect(secondary?.kind === "stars" && secondary.stars[0].size).not.toBe("supergiant");
   });
 
+  it("colors a star known only to Gaia by DR4's model temperature, ESA's preferred first", () => {
+    const model = (value: number, basis: string, note: string) =>
+      ({
+        ...measurement("effective_temperature_estimated", value, "gaia-dr4"),
+        basis,
+        note,
+      }) as Measurement;
+    const gspPhot = model(2831.86, "GSP-Phot (MARCS library)", "A model estimate.");
+    const ucd = model(
+      2837.0964,
+      "ESP-UCD",
+      "A model estimate. ESA's preferred value for this source.",
+    );
+    const portrait = portraitOf(object("star", [gspPhot, ucd]), [], name);
+    expect(portrait?.kind).toBe("stars");
+    if (portrait?.kind !== "stars") return;
+    expect(portrait.stars[0].color).toEqual(blackbodyColor(2837.0964));
+    expect(portrait.basis).toEqual([
+      { label: "model temperature", value: "2837.0964 K", catalog: "gaia-dr4" },
+    ]);
+    expect(portrait.title).toBe("A star");
+    // A spectral type, a published temperature or a telling SIMBAD type comes first.
+    const typed = portraitOf(object("star", [spectralType("M5.5Ve"), ucd]), [], name);
+    expect(typed?.basis.map((b) => b.label)).toEqual(["spectral type"]);
+    const published = portraitOf(
+      object("star", [measurement("effective_temperature", 3000), ucd]),
+      [],
+      name,
+    );
+    expect(published?.basis.map((b) => b.label)).toEqual(["effective temperature"]);
+    const dwarf = portraitOf(
+      object("star", [ucd]),
+      [type("WD*", ["*", "WD*"], { main: true })],
+      name,
+    );
+    expect(dwarf?.basis.map((b) => b.label)).toEqual(["SIMBAD type"]);
+  });
+
   it("draws nothing for an object whose canonical type isn't stellar", () => {
     // SIMBAD files planets under `*`, and M31 carries a stray `*`.
     expect(

@@ -82,17 +82,46 @@ export const gaiaDr4DesignationId = (query: string) => designationIdOf('dr4', qu
 export const gaiaDesignation = (sourceId: bigint) => `Gaia DR3 ${sourceId}`
 export const gaiaDr4Designation = (sourceId: bigint) => `Gaia DR4 ${sourceId}`
 
-/** Gaia classifies no source as a star, a galaxy or a quasar in these columns, so the type is unknown. */
+/** The Gaia DR3 subset holds none of Gaia's class probabilities, so a DR3 source's type is unknown. */
 export function gaiaSummary(sourceId: bigint): ObjectSummary {
   return { id: gaiaObjectId(sourceId), canonical_name: gaiaDesignation(sourceId), object_type: null }
 }
 
+/** A Gaia DR4 source as an object, typed by gaiaDr4Type from its class columns. */
+export function gaiaDr4Summary(sourceId: bigint, type: GaiaDr4Type | null): ObjectSummary {
+  return { id: gaiaDr4ObjectId(sourceId), canonical_name: gaiaDr4Designation(sourceId), object_type: type }
+}
+
+/** The canonical types DR4's classification can give. */
+export type GaiaDr4Type = 'star' | 'galaxy'
+
 /**
- * A Gaia DR4 source as an object. Its class probabilities aren't a type: nothing is typed
- * as what it only probably is.
+ * The probability above which a class is taken, DSC-Combmod's: as Gaia DR3's `classlabel_dsc`
+ * took its class. The three classes' probabilities sum to 1, so at most one passes.
  */
-export function gaiaDr4Summary(sourceId: bigint): ObjectSummary {
-  return { id: gaiaDr4ObjectId(sourceId), canonical_name: gaiaDr4Designation(sourceId), object_type: null }
+export const CLASS_PROBABILITY_MIN = 0.5
+
+/**
+ * The canonical type of a Gaia DR4 source that no stored object stands for, from DR4's
+ * classification (DR4_CLASS_COLUMNS, from its companion row):
+ *
+ * - `star` when DSC-Combmod's star probability passes CLASS_PROBABILITY_MIN;
+ * - `galaxy` when its quasar or galaxy probability does and ESA's candidate table for that
+ *   class also lists it. A quasar is a galaxy's nucleus, and SIMBAD files `QSO` under `G`,
+ *   so it is typed as SIMBAD's are. The probabilities alone give impure samples of these
+ *   rare classes, which the candidate tables are cleaner lists of;
+ * - else null: no probabilities (no BP/RP spectrum), or none decisive.
+ */
+export function gaiaDr4Type(row: Row | null): GaiaDr4Type | null {
+  if (!row) return null
+  const passes = (column: string) => {
+    const p = row[column]
+    return typeof p === 'number' && p > CLASS_PROBABILITY_MIN
+  }
+  if (passes('classprob_dsc_combmod_star')) return 'star'
+  if (passes('classprob_dsc_combmod_quasar') && row.in_qso_candidates === true) return 'galaxy'
+  if (passes('classprob_dsc_combmod_galaxy') && row.in_galaxy_candidates === true) return 'galaxy'
+  return null
 }
 
 const number = (row: Row, column: string): number | null => {
@@ -194,9 +223,8 @@ const PREFERRED = 'ESA\'s preferred value for this source.'
  *
  * The astrophysical parameters are model estimates, never measurements: each takes a quantity
  * ending in `_estimated`, names its pipeline in `basis`, and carries the 16th and 84th
- * percentiles ESA gives as its uncertainty. ESA's preferred value for a source repeats
- * GSP-Phot's (and says so) unless it came from another module, which publishes no
- * uncertainty with it.
+ * percentiles ESA gives as its uncertainty. ESA's preferred value for a source repeats one
+ * module's, whose value says so, or else appears on its own, with no uncertainty.
  */
 export function gaiaDr4Measurements(row: Row, source: Source): Measurement[] {
   const result: Measurement[] = []
@@ -243,31 +271,37 @@ export function gaiaDr4Measurements(row: Row, source: Source): Measurement[] {
   const variability = text(row, 'phot_variable_flag')
   if (variability) result.push({ quantity: 'photometric_variability', value: variability, unit: null, uncertainty: null, source })
 
-  // Astrophysical parameters: GSP-Phot, then ESA's preferred value where another module gave it.
+  // Astrophysical parameters: GSP-Phot's, then ESA's preferred value where no module's here
+  // is it. ESA's value (teff, logg, mh, ag, ebpminrp) is a copy of one module's, and its
+  // origin names only the table (ap_xp holds GSP-Phot and ESP-UCD alike), so a module's
+  // value is marked as preferred where it equals ESA's. Proxima Centauri's preferred
+  // temperature is ESP-UCD's, and ESA gives it no preferred gravity or metallicity.
   const apOrigin = text(row, 'ap_origin'), extinctionOrigin = text(row, 'extinction_origin')
+  const isPreferred = (esa: string, column: string) =>
+    typeof row[esa] === 'number' && row[esa] === row[column]
   const library = text(row, 'libname_gspphot')
   const gspPhot = library ? `GSP-Phot (${library} library)` : 'GSP-Phot'
-  const gsp = (quantity: string, column: string, unit: string, preferredBy: string | null) =>
+  const gsp = (quantity: string, column: string, unit: string, esa: string | null) =>
     add(quantity, column, unit, {
       basis: gspPhot, percentiles: true,
-      note: preferredBy === 'ap_xp' ? `${FROM_GSP_PHOT} ${PREFERRED}` : FROM_GSP_PHOT,
+      note: esa && isPreferred(esa, column) ? `${FROM_GSP_PHOT} ${PREFERRED}` : FROM_GSP_PHOT,
     })
-  gsp('effective_temperature_estimated', 'teff_gspphot', 'K', apOrigin)
-  gsp('log_surface_gravity_estimated', 'logg_gspphot', 'log10(cm/s^2)', apOrigin)
-  gsp('metallicity_estimated', 'mh_gspphot', 'dex', apOrigin)
+  gsp('effective_temperature_estimated', 'teff_gspphot', 'K', 'teff')
+  gsp('log_surface_gravity_estimated', 'logg_gspphot', 'log10(cm/s^2)', 'logg')
+  gsp('metallicity_estimated', 'mh_gspphot', 'dex', 'mh')
   gsp('distance_estimated', 'distance_gspphot', 'pc', null)
-  gsp('extinction_gaia_g_estimated', 'ag_gspphot', 'mag', extinctionOrigin)
-  gsp('reddening_gaia_bp_rp_estimated', 'ebpminrp_gspphot', 'mag', extinctionOrigin)
+  gsp('extinction_gaia_g_estimated', 'ag_gspphot', 'mag', 'ag')
+  gsp('reddening_gaia_bp_rp_estimated', 'ebpminrp_gspphot', 'mag', 'ebpminrp')
   gsp('radius_estimated', 'radius_gspphot', 'R_sun', null)
-  const preferred = (quantity: string, column: string, unit: string, origin: string | null) => {
-    if (!origin || origin === 'ap_xp') return
-    add(quantity, column, unit, { basis: origin, note: `${PREFERRED} No uncertainty is published with it.` })
+  const preferred = (quantity: string, esa: string, unit: string, origin: string | null, modules: string[]) => {
+    if (modules.some((column) => isPreferred(esa, column))) return
+    add(quantity, esa, unit, { basis: origin, note: `${PREFERRED} No uncertainty is published with it.` })
   }
-  preferred('effective_temperature_estimated', 'teff', 'K', apOrigin)
-  preferred('log_surface_gravity_estimated', 'logg', 'log10(cm/s^2)', apOrigin)
-  preferred('metallicity_estimated', 'mh', 'dex', apOrigin)
-  preferred('extinction_gaia_g_estimated', 'ag', 'mag', extinctionOrigin)
-  preferred('reddening_gaia_bp_rp_estimated', 'ebpminrp', 'mag', extinctionOrigin)
+  preferred('effective_temperature_estimated', 'teff', 'K', apOrigin, ['teff_gspphot', 'teff_espucd'])
+  preferred('log_surface_gravity_estimated', 'logg', 'log10(cm/s^2)', apOrigin, ['logg_gspphot'])
+  preferred('metallicity_estimated', 'mh', 'dex', apOrigin, ['mh_gspphot'])
+  preferred('extinction_gaia_g_estimated', 'ag', 'mag', extinctionOrigin, ['ag_gspphot'])
+  preferred('reddening_gaia_bp_rp_estimated', 'ebpminrp', 'mag', extinctionOrigin, ['ebpminrp_gspphot'])
 
   const flameFlags = text(row, 'flags_flame')
   const flameNote = flameFlags ? `${FROM_FLAME} FLAME's flags: ${flameFlags}.` : FROM_FLAME
@@ -281,7 +315,8 @@ export function gaiaDr4Measurements(row: Row, source: Source): Measurement[] {
   add('effective_temperature_estimated', 'teff_espucd', 'K', {
     error: 'teff_espucd_uncertainty', basis: 'ESP-UCD',
     note: 'A model estimate for an ultracool dwarf, from its RP spectrum.'
-      + (ucdFlags ? ` ESP-UCD's flags: ${ucdFlags}.` : ''),
+      + (ucdFlags ? ` ESP-UCD's flags: ${ucdFlags}.` : '')
+      + (isPreferred('teff', 'teff_espucd') ? ` ${PREFERRED}` : ''),
   })
   const spectralType = text(row, 'spectraltype_espels')
   if (spectralType) {
