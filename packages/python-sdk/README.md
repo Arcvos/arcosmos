@@ -92,9 +92,19 @@ to the website (they need a signed-in person), so they have no method.
   - The uncertainty keeps its published form: `Symmetric(sigma)`, `Asymmetric(plus, minus)`,
     `Percentiles(p16, p84)`, or the `ErrorEllipse(major, minor, angle)` SIMBAD gives a proper
     motion. `.sigma` is the symmetric error, else None.
-  - `.to(unit)` converts the value and its errors together, between linear units.
   - Logarithmic values keep Astropy's logarithmic units: `log10(cm/s^2)` is `dex(cm / s2)`,
-    with its error in dex. A label (a spectral type) raises.
+    with its error in dex, and a magnitude is a `Magnitude`. A label (a spectral type) raises.
+  - `.to(unit)` converts the value and its uncertainty together, as `@arcosmos/astronomy`
+    does, and is tested on the same cases:
+    - Between linear units, or between logarithmic ones, an error scales with the value.
+    - Between a logarithm and its unit (`log10(L_sun)` and `L_sun`, or `mag` and `dex` and a
+      plain number) the map isn't linear, so each end of the error converts: a symmetric error
+      becomes an `Asymmetric` one, exactly, and percentiles convert as points.
+      `log10(L_sun)` 5.25 ± 0.1 is 177,828 +46,044 −36,574 L_sun.
+    - A magnitude runs the other way: to or from one, plus and minus swap, as do the
+      percentiles and an upper and a lower limit.
+    - A ValueError for a value, or an end of its error, at zero or below going into a
+      logarithm, and for an error ellipse going into or out of one.
 - **A bound has no uncertainty**, so a `Measured` is refused as a query value: pass its
   `.value`.
 - **`unit(text)`** is the Astropy unit for a unit as the API writes it. Astropy reads most as

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+import math
+from pathlib import Path
 from typing import Any
 
 import astropy.units as u
@@ -11,6 +14,11 @@ from astropy.time import Time
 
 from arcosmos import Asymmetric, ErrorEllipse, Measured, Percentiles, Symmetric, quantity, sky_coord, unit
 from arcosmos.types import Measurement, Position
+
+# The cases @arcosmos/astronomy is tested against, written by Astropy (packages/astronomy/oracle).
+ASTROPY = json.loads(
+    (Path(__file__).parents[2] / "astronomy" / "test" / "fixtures" / "astropy.json").read_text(encoding="utf-8")
+)
 
 SOURCE: Any = {"catalog": "gaia-dr3", "release": "DR3", "record": "5853498713190525696"}
 
@@ -110,9 +118,9 @@ class TestQuantity:
         logg = quantity({"value": 5.2, "unit": "log10(cm/s^2)", "uncertainty": {"kind": "symmetric", "value": 0.1}})
         assert logg.value.physical.to_value(u.cm / u.s**2) == pytest.approx(10**5.2)
         assert logg.uncertainty == Symmetric(0.1 * u.dex)
-        assert logg.to("log10(cm/s^2)") is logg
-        with pytest.raises(ValueError, match="logarithmic"):
-            logg.to("m/s^2")
+        assert logg.to("log10(cm/s^2)") == logg
+        g = quantity({"value": 12.3, "unit": "mag", "uncertainty": {"kind": "symmetric", "value": 0.02}})
+        assert isinstance(g.value, u.Magnitude) and g.uncertainty == Symmetric(0.02 * u.mag)
 
     def test_keeps_a_proper_motions_error_ellipse(self) -> None:
         # SIMBAD's proper motion of Proxima Centauri, as GET /objects/{identifier} gives it.
@@ -133,6 +141,100 @@ class TestQuantity:
             quantity({"value": "M5.5Ve", "unit": None})
         with pytest.raises(TypeError, match="sky_coord"):
             quantity(POSITION)
+
+
+def _measured(value: float, of: str, uncertainty: Any = None, limit: str | None = None) -> Measured:
+    return quantity({"value": value, "unit": of or None, "uncertainty": uncertainty, "limit": limit})
+
+
+def _symmetric(sigma: float) -> Any:
+    return {"kind": "symmetric", "value": sigma}
+
+
+class TestLogarithmicConversion:
+    """Between a logarithm and its unit each end of an error converts, as in @arcosmos/astronomy."""
+
+    def test_turns_a_symmetric_error_into_an_asymmetric_one(self) -> None:
+        luminosity = _measured(5.25, "log10(L_sun)", _symmetric(0.1)).to("L_sun")
+        assert luminosity.value.unit == u.L_sun
+        assert luminosity.value.value == pytest.approx(10**5.25, rel=1e-14)
+        e = luminosity.uncertainty
+        assert isinstance(e, Asymmetric) and e.plus is not None and e.minus is not None
+        assert e.plus.to_value(u.L_sun) == pytest.approx(10**5.35 - 10**5.25, rel=1e-12)
+        assert e.minus.to_value(u.L_sun) == pytest.approx(10**5.15 - 10**5.25, rel=1e-12)
+
+    def test_converts_each_end_back(self) -> None:
+        back = _measured(5.25, "log10(L_sun)", _symmetric(0.1)).to("L_sun").to("log10(L_sun)")
+        assert back.value.value == pytest.approx(5.25, rel=1e-14)
+        e = back.uncertainty
+        assert isinstance(e, Asymmetric) and e.plus is not None and e.minus is not None
+        assert (e.plus.to_value(u.dex), e.minus.to_value(u.dex)) == (pytest.approx(0.1), pytest.approx(-0.1))
+
+    def test_converts_percentiles_as_points(self) -> None:
+        teff = _measured(3.5, "log10(K)", {"kind": "percentiles", "p16": 3.4, "p84": 3.6})
+        e = teff.to("K").uncertainty
+        assert isinstance(e, Percentiles) and e.p16 is not None and e.p84 is not None
+        assert (e.p16.to_value(u.K), e.p84.to_value(u.K)) == (pytest.approx(10**3.4), pytest.approx(10**3.6))
+
+    def test_swaps_the_sides_and_the_limit_of_a_magnitude(self) -> None:
+        # A fainter magnitude is less flux, so a magnitude's upper error is the flux's lower one.
+        flux = _measured(2.5, "mag", {"kind": "asymmetric", "plus": 0.2, "minus": -0.1}, "upper").to(u.one)
+        assert flux.value.value == pytest.approx(0.1, rel=1e-14)
+        e = flux.uncertainty
+        assert isinstance(e, Asymmetric) and e.plus is not None and e.minus is not None
+        assert e.plus.value == pytest.approx(10 ** (-0.4 * 2.4) - 0.1)
+        assert e.minus.value == pytest.approx(10 ** (-0.4 * 2.7) - 0.1)
+        assert flux.limit == "lower"
+        ratio = _measured(1.0, "", {"kind": "percentiles", "p16": 0.5, "p84": 2.0}).to("mag")
+        p = ratio.uncertainty
+        assert isinstance(p, Percentiles) and p.p16 is not None and p.p84 is not None
+        assert (p.p16.value, p.p84.value) == (pytest.approx(-2.5 * math.log10(2)), pytest.approx(2.5 * math.log10(2)))
+
+    def test_scales_an_error_between_logarithms(self) -> None:
+        mag = _measured(1.0, "dex", _symmetric(0.1), "upper").to("mag")
+        assert mag.value.value == pytest.approx(-2.5)
+        assert isinstance(mag.uncertainty, Symmetric) and mag.uncertainty.sigma.to_value(u.mag) == pytest.approx(0.25)
+        assert mag.limit == "lower"
+        watts = _measured(5.25, "log10(L_sun)", _symmetric(0.1)).to("log10(W)")
+        assert watts.value.value == pytest.approx(5.25 + math.log10(3.828e26))
+        assert isinstance(watts.uncertainty, Symmetric) and watts.uncertainty.sigma.to_value(u.dex) == pytest.approx(0.1)
+
+    def test_keeps_an_exact_zero_error_exact(self) -> None:
+        assert _measured(2.0, "L_sun", _symmetric(0.0)).to("log10(L_sun)").uncertainty == Symmetric(0 * u.dex)
+
+    def test_refuses_what_has_no_logarithm(self) -> None:
+        with pytest.raises(ValueError, match="no logarithm"):
+            _measured(0.0, "L_sun").to("log10(L_sun)")
+        with pytest.raises(ValueError, match="reaches"):
+            _measured(1.0, "L_sun", _symmetric(1.5)).to("log10(L_sun)")
+        with pytest.raises(ValueError, match="percentile"):
+            _measured(1.0, "L_sun", {"kind": "percentiles", "p16": -0.5, "p84": 2.0}).to("log10(L_sun)")
+
+    def test_refuses_an_error_ellipse(self) -> None:
+        ellipse = {"kind": "error_ellipse", "major": 1.0, "minor": 0.5, "angle_deg": 0, "unit": None}
+        with pytest.raises(ValueError, match="ellipse"):
+            _measured(1.0, "", ellipse).to("dex")
+
+    @pytest.mark.parametrize("case", ASTROPY["log_linear"], ids=lambda c: f"{c['value']} {c['from']} to {c['to']}")
+    def test_converts_as_the_typescript_package_does(self, case: dict[str, Any]) -> None:
+        converted = _measured(case["value"], case["from"], _symmetric(case["sigma"])).to(case["to"])
+        assert float(converted.value.value) == pytest.approx(case["expected"], rel=1e-14, abs=1e-13)
+        e = converted.uncertainty
+        assert isinstance(e, Asymmetric) and e.plus is not None and e.minus is not None
+        assert float(e.plus.value) == pytest.approx(case["plus"], rel=1e-13, abs=1e-13)
+        assert float(e.minus.value) == pytest.approx(case["minus"], rel=1e-13, abs=1e-13)
+
+    @pytest.mark.parametrize(
+        "case", ASTROPY["log_conversions"], ids=lambda c: f"{c['value']} {c['from']} to {c['to']}"
+    )
+    def test_converts_between_logarithms_as_the_typescript_package_does(self, case: dict[str, Any]) -> None:
+        converted = _measured(case["value"], case["from"]).to(case["to"])
+        assert float(converted.value.value) == pytest.approx(case["expected"], abs=1e-13)
+
+    @pytest.mark.parametrize("case", ASTROPY["log_linear_incompatible"], ids=lambda c: f"{c['from']} to {c['to']}")
+    def test_refuses_a_logarithm_of_another_kind(self, case: dict[str, Any]) -> None:
+        with pytest.raises(u.UnitConversionError):
+            _measured(1.0, case["from"]).to(case["to"])
 
 
 class TestSkyCoord:

@@ -283,9 +283,11 @@ this file win.
     - **Astropy is optional** (the `astropy` extra). `quantity(m)` gives a `Measured`: an
       Astropy Quantity with its uncertainty and limit beside it, since a Quantity holds none.
       The uncertainty keeps its form: symmetric, asymmetric, percentiles, or the error ellipse
-      SIMBAD gives a proper motion. `sky_coord(position)` gives a SkyCoord at the position's
-      epoch, and a query takes a Quantity where it takes text with a unit. `unit()` reads the
-      API's units (`ly`, `log10(X)`, and `S_earth`, defined at 1361 W/m²).
+      SIMBAD gives a proper motion. `.to()` converts it as `@arcosmos/astronomy`'s `to()` does,
+      log10 of a unit to the unit by each end of its error, and is tested on the package's
+      Astropy fixture. `sky_coord(position)` gives a SkyCoord at the position's epoch, and a
+      query takes a Quantity where it takes text with a unit. `unit()` reads the API's units
+      (`ly`, `log10(X)`, and `S_earth`, defined at 1361 W/m²).
     - **Its typed modules are generated** from `packages/sdk/openapi.json` by
       `scripts/generate.py` (no dependencies). **After the TypeScript SDK's generate, run
       `uv run python scripts/generate.py` in `packages/python-sdk`**;
