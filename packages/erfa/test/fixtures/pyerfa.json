@@ -6,11 +6,11 @@
   "numpy": "2.5.5",
   "python": "3.13.18",
   "platform": "Windows-11-10.0.26300-SP0",
-  "generated": "2026-12-02",
+  "generated": "2026-12-03",
   "command": "uv run --project packages/astronomy/oracle python packages/astronomy/oracle/generate_erfa.py",
   "seed": 20261202,
-  "format": "cases: one per call. function is pyerfa's name (eraBp06 is bp06). inputs are in ERFA's argument order: vectors as lists, matrices as lists of rows, a sign as \"+\" or \"-\". outputs is always a list, one entry per ERFA output in ERFA's argument order, as pyerfa returns them: a single output is a one-element list. a2af, a2tf and d2tf give their sign as \"+\" or \"-\" and their four fields as a list of ints. A -0.0 is written as -0.0.",
-  "status": "pyerfa never returns ERFA's status: a negative status raises ErfaError, a positive one is an ErfaWarning with the value still returned (af2a, tf2a out of range). Warnings were made errors here, so every case is within its function's valid range, and af2a and tf2a outputs are the value alone.",
+  "format": "cases: one per call. function is pyerfa's name (eraBp06 is bp06). inputs are in ERFA's argument order: vectors as lists, matrices as lists of rows, a sign as \"+\" or \"-\". outputs is always a list, one entry per ERFA output in ERFA's argument order, as pyerfa returns them: a single output is a one-element list. a2af, a2tf and d2tf give their sign as \"+\" or \"-\" and their four fields as a list of ints. A -0.0 is written as -0.0. dtf2d and d2dtf take the time scale as a string (\"UTC\", \"TT\"); d2dtf gives its four fields (h, m, s, f) and jdcalf its (y, m, d, f) as a list of ints.",
+  "status": "pyerfa's functions never return ERFA's status: a negative status raises ErfaError, a positive one is an ErfaWarning with the value still returned (af2a, tf2a out of range; dat's dubious year), and pyerfa turns cal2jd's -3 (bad day, JD computed) into a warning. The functions before dat (anp to tf2a) were called through those wrappers with warnings made errors, so each of their cases is within its function's valid range, has no status field, and af2a and tf2a outputs are the value alone. The calendar and time-scale functions that return a status in C (dat to ttut1, all but dtdb, era00 and gmst06) were called through pyerfa's ufunc layer (erfa.ufunc), which returns ERFA's status after the outputs: each case has status, ERFA's own (cal2jd's bad day is -3), and outputs without it. Where C leaves the outputs unset (a negative status) outputs is null, except dat (zero, its Note 6) and cal2jd's -3 (the JD is computed).",
   "inputs": {
    "angles": "uniform in [-4 pi, 4 pi]",
    "directions": "uniform on the sphere: longitude in [0, 2 pi), latitude asin(2u - 1)",
@@ -19,10 +19,12 @@
    "dates": "TT, two-part: (2451545.0, d) or (2400000.5, 51544.5 + d), d uniform within 100 Julian years (36525 days) of J2000; plus J2000 itself",
    "epochs": "Julian and Besselian epochs uniform in [1900, 2100]",
    "ndp": "a2af, a2tf, d2tf: cycling -2 to 9, plus edges that round up",
-   "fw2m": "even cases: pfw06's angles at a random date; odd: uniform in +-pi"
+   "fw2m": "even cases: pfw06's angles at a random date; odd: uniform in +-pi",
+   "time": "dates as above for the scale shifts (taitt to ttut1), dtdb, era00 (odd cases with the parts swapped) and gmst06 (TT = UT1 + 30 to 120 s). For the UTC functions (utctai, taiutc, utcut1, ut1utc, d2dtf), even cases are such dates (UTC before 1960 or after 2028 is a dubious year, status 1) and odd ones uniform from 1960 to 2028, the years dat trusts. dat and dtf2d: years 1955 to 2035 (dtf2d's TT cases 1900 to 2100), days 1 to 28, times uniform; cal2jd: even cases 1900 to 2100, odd -4799 to 3000, days 1 to 31 (some invalid: -3); jd2cal: every fourth case a JD from -68569.5 to year 1. Differences in seconds: tttdb/tdbtt dtr in +-0.0017, taiut1/ut1tai UT1-TAI in [-45, 5], ut1tt/ttut1 TT-UT1 in [-5, 200], utcut1/ut1utc UT1-UTC in +-0.9; dtdb's site ut in [0, 1), elong in +-pi, u in [0, 6400] km and v in +-6000 km. ndp: jdcalf and d2dtf cycle 0 to 9, d2dtf's scale UTC or TT."
   },
-  "edges": "Besides the random cases: anp/anpm at 0, -0, +-pi, +-2 pi and beyond (anp(-1e-17) is 2 pi, outside [0, 2 pi); anpm(pi) is -pi, anpm(-pi) is pi); c2s of zero, polar and (-1, -0, 0) vectors; pn and pm of zero; sepp, seps, pap and pas of identical points; a2af/a2tf/d2tf values that round up across fields and exact ties (ERFA's dnint rounds half away from zero).",
-  "precision": "pyerfa runs the C library ERFA, built here with MSVC's math library. A line-for-line port matches to within a few ulp; compare with ERFA's own test tolerances, and integer fields exactly."
+  "edges": "Besides the random cases: anp/anpm at 0, -0, +-pi, +-2 pi and beyond (anp(-1e-17) is 2 pi, outside [0, 2 pi); anpm(pi) is -pi, anpm(-pi) is pi); c2s of zero, polar and (-1, -0, 0) vectors; pn and pm of zero; sepp, seps, pap and pas of identical points; a2af/a2tf/d2tf values that round up across fields and exact ties (ERFA's dnint rounds half away from zero). Calendars and time scales: ERFA's own test inputs; each part of a two-part date the larger in turn; UTC at and around the leap second of 2016 December 31 (23:59:59, :60.0, :60.5, :61, 2017 January 1), the start of leap seconds (1972), the jumps of the drift era (1961 August 1, -0.05 s; 1972 January 1, +0.107758 s), UTC's start (1960), before it (1959) and after IYV + 5 (2029 on: dubious); d2dtf times that round up to 60 s, to the next day, and with ndp < 0; dtf2d's scale in lower case (not UTC to ERFA), past the day's end, and each bad field; cal2jd's leap years and negative years (C's integer division truncates toward zero); jd2cal's extremes (-68569.5 and 5e8: past about 5.4e8 eraJd2cal overflows a 32-bit long, as on Windows) and fractions next to 0.5 and 1; ut1utc with UT1-UTC from either side of a leap second.",
+  "precision": "pyerfa runs the C library ERFA, built here with MSVC's math library. A line-for-line port matches to within a few ulp; compare with ERFA's own test tolerances, and integer fields exactly.",
+  "leap_seconds": "leap_seconds.built_in is ERFA's built-in table (erfa.leap_seconds.get()) as rows of year, month, TAI-UTC in seconds: the cases above use it. leap_seconds.replaced has a table with one more leap second, at the start of 2027 (38 s), set through erfa.leap_seconds.set (eraSetLeapSeconds), and cases computed while it was in use, in the format above; the built-in table was restored after."
  },
  "cases": [
   {
@@ -18543,6 +18545,10690 @@
    "outputs": [
     1.3970208291175836
    ]
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    2003,
+    6,
+    1,
+    0.0
+   ],
+   "outputs": [
+    32.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    2017,
+    9,
+    1,
+    0.0
+   ],
+   "outputs": [
+    37.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    1959,
+    12,
+    31,
+    0.5
+   ],
+   "outputs": [
+    0.0
+   ],
+   "status": 1
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    1960,
+    1,
+    1,
+    0.0
+   ],
+   "outputs": [
+    0.9434819999999999
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    1961,
+    1,
+    1,
+    0.0
+   ],
+   "outputs": [
+    1.422818
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    1961,
+    7,
+    31,
+    0.999
+   ],
+   "outputs": [
+    1.6975687040000045
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    1961,
+    8,
+    1,
+    0.0
+   ],
+   "outputs": [
+    1.64757
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    1965,
+    3,
+    15,
+    0.25
+   ],
+   "outputs": [
+    3.735062
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    1968,
+    2,
+    1,
+    0.5
+   ],
+   "outputs": [
+    6.186978
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    1971,
+    12,
+    31,
+    1.0
+   ],
+   "outputs": [
+    9.892242
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    1972,
+    1,
+    1,
+    0.0
+   ],
+   "outputs": [
+    10.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    1972,
+    6,
+    30,
+    0.75
+   ],
+   "outputs": [
+    10.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    1972,
+    7,
+    1,
+    0.0
+   ],
+   "outputs": [
+    11.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    2016,
+    12,
+    31,
+    0.0
+   ],
+   "outputs": [
+    36.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    2017,
+    1,
+    1,
+    0.0
+   ],
+   "outputs": [
+    37.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    2028,
+    12,
+    31,
+    0.0
+   ],
+   "outputs": [
+    37.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    2029,
+    1,
+    1,
+    0.0
+   ],
+   "outputs": [
+    37.0
+   ],
+   "status": 1
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    2100,
+    7,
+    1,
+    0.5
+   ],
+   "outputs": [
+    37.0
+   ],
+   "status": 1
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    2004,
+    2,
+    29,
+    0.0
+   ],
+   "outputs": [
+    32.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    2003,
+    6,
+    1,
+    -0.1
+   ],
+   "outputs": [
+    0.0
+   ],
+   "status": -4
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    2003,
+    6,
+    1,
+    1.5
+   ],
+   "outputs": [
+    0.0
+   ],
+   "status": -4
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    2003,
+    13,
+    1,
+    0.0
+   ],
+   "outputs": [
+    0.0
+   ],
+   "status": -2
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    2003,
+    0,
+    1,
+    0.0
+   ],
+   "outputs": [
+    0.0
+   ],
+   "status": -2
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    2003,
+    2,
+    29,
+    0.0
+   ],
+   "outputs": [
+    0.0
+   ],
+   "status": -3
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    2003,
+    4,
+    31,
+    0.0
+   ],
+   "outputs": [
+    0.0
+   ],
+   "status": -3
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    -5000,
+    1,
+    1,
+    0.0
+   ],
+   "outputs": [
+    0.0
+   ],
+   "status": -1
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    2033,
+    12,
+    12,
+    0.5438621217956556
+   ],
+   "outputs": [
+    37.0
+   ],
+   "status": 1
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    1992,
+    11,
+    12,
+    0.20211505739974955
+   ],
+   "outputs": [
+    27.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    1976,
+    8,
+    18,
+    0.9436532711073369
+   ],
+   "outputs": [
+    15.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    1997,
+    1,
+    1,
+    0.17077718328074432
+   ],
+   "outputs": [
+    30.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    1988,
+    1,
+    19,
+    0.17904377602431276
+   ],
+   "outputs": [
+    24.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    2007,
+    11,
+    22,
+    0.7147000580051125
+   ],
+   "outputs": [
+    33.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    1961,
+    6,
+    17,
+    0.38130926148746214
+   ],
+   "outputs": [
+    1.6397441768028875
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    1992,
+    9,
+    7,
+    0.9566358144703382
+   ],
+   "outputs": [
+    27.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    1971,
+    2,
+    14,
+    0.08197190954720401
+   ],
+   "outputs": [
+    9.060422471189542
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    1967,
+    8,
+    8,
+    0.6716609277189115
+   ],
+   "outputs": [
+    5.828638945124653
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    1961,
+    9,
+    8,
+    0.5136713073229063
+   ],
+   "outputs": [
+    1.69748371801429
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    2011,
+    4,
+    26,
+    0.02068877218172338
+   ],
+   "outputs": [
+    34.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    2007,
+    12,
+    4,
+    0.1382591620234742
+   ],
+   "outputs": [
+    33.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    1991,
+    5,
+    13,
+    0.5999012469973373
+   ],
+   "outputs": [
+    26.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    1986,
+    10,
+    23,
+    0.357228244827102
+   ],
+   "outputs": [
+    23.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    2006,
+    12,
+    19,
+    0.4352630001080007
+   ],
+   "outputs": [
+    33.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    1965,
+    8,
+    1,
+    0.21582916156421628
+   ],
+   "outputs": [
+    4.015161714593386
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    2002,
+    8,
+    8,
+    0.16451075713204222
+   ],
+   "outputs": [
+    32.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    1966,
+    10,
+    25,
+    0.5001113416609738
+   ],
+   "outputs": [
+    5.084290288597579
+   ],
+   "status": 0
+  },
+  {
+   "function": "dat",
+   "inputs": [
+    2035,
+    5,
+    17,
+    0.9843889004435785
+   ],
+   "outputs": [
+    37.0
+   ],
+   "status": 1
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    2003,
+    6,
+    1
+   ],
+   "outputs": [
+    2400000.5,
+    52791.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    2000,
+    2,
+    29
+   ],
+   "outputs": [
+    2400000.5,
+    51603.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    1900,
+    2,
+    29
+   ],
+   "outputs": [
+    2400000.5,
+    15079.0
+   ],
+   "status": -3
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    2100,
+    2,
+    29
+   ],
+   "outputs": [
+    2400000.5,
+    88128.0
+   ],
+   "status": -3
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    2400,
+    2,
+    29
+   ],
+   "outputs": [
+    2400000.5,
+    197700.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    1582,
+    10,
+    10
+   ],
+   "outputs": [
+    2400000.5,
+    -100845.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    0,
+    1,
+    1
+   ],
+   "outputs": [
+    2400000.5,
+    -678941.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    -1,
+    3,
+    1
+   ],
+   "outputs": [
+    2400000.5,
+    -679247.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    -1,
+    12,
+    31
+   ],
+   "outputs": [
+    2400000.5,
+    -678942.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    -4,
+    2,
+    29
+   ],
+   "outputs": [
+    2400000.5,
+    -680343.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    -100,
+    2,
+    29
+   ],
+   "outputs": [
+    2400000.5,
+    -715406.0
+   ],
+   "status": -3
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    -400,
+    2,
+    29
+   ],
+   "outputs": [
+    2400000.5,
+    -824979.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    -4799,
+    1,
+    1
+   ],
+   "outputs": [
+    2400000.5,
+    -2431739.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    -4800,
+    12,
+    31
+   ],
+   "outputs": null,
+   "status": -1
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    2000,
+    0,
+    1
+   ],
+   "outputs": null,
+   "status": -2
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    2000,
+    13,
+    1
+   ],
+   "outputs": null,
+   "status": -2
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    2000,
+    1,
+    0
+   ],
+   "outputs": [
+    2400000.5,
+    51543.0
+   ],
+   "status": -3
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    2000,
+    1,
+    32
+   ],
+   "outputs": [
+    2400000.5,
+    51575.0
+   ],
+   "status": -3
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    9999,
+    12,
+    31
+   ],
+   "outputs": [
+    2400000.5,
+    2973483.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    1970,
+    12,
+    29
+   ],
+   "outputs": [
+    2400000.5,
+    40949.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    1594,
+    6,
+    4
+   ],
+   "outputs": [
+    2400000.5,
+    -96590.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    2082,
+    8,
+    15
+   ],
+   "outputs": [
+    2400000.5,
+    81721.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    -4198,
+    4,
+    23
+   ],
+   "outputs": [
+    2400000.5,
+    -2212117.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    2069,
+    10,
+    7
+   ],
+   "outputs": [
+    2400000.5,
+    77026.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    -4398,
+    12,
+    14
+   ],
+   "outputs": [
+    2400000.5,
+    -2284930.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    1932,
+    10,
+    9
+   ],
+   "outputs": [
+    2400000.5,
+    26989.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    481,
+    1,
+    31
+   ],
+   "outputs": [
+    2400000.5,
+    -503228.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    1974,
+    1,
+    16
+   ],
+   "outputs": [
+    2400000.5,
+    42063.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    -4412,
+    7,
+    1
+   ],
+   "outputs": [
+    2400000.5,
+    -2290209.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    2035,
+    2,
+    6
+   ],
+   "outputs": [
+    2400000.5,
+    64364.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    -294,
+    1,
+    19
+   ],
+   "outputs": [
+    2400000.5,
+    -786304.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    2057,
+    5,
+    24
+   ],
+   "outputs": [
+    2400000.5,
+    72507.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    -4746,
+    8,
+    30
+   ],
+   "outputs": [
+    2400000.5,
+    -2412140.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    2066,
+    9,
+    1
+   ],
+   "outputs": [
+    2400000.5,
+    75894.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    -3008,
+    10,
+    5
+   ],
+   "outputs": [
+    2400000.5,
+    -1777312.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    2010,
+    3,
+    29
+   ],
+   "outputs": [
+    2400000.5,
+    55284.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    1230,
+    5,
+    8
+   ],
+   "outputs": [
+    2400000.5,
+    -229565.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    2005,
+    6,
+    5
+   ],
+   "outputs": [
+    2400000.5,
+    53526.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "cal2jd",
+   "inputs": [
+    -3953,
+    12,
+    5
+   ],
+   "outputs": [
+    2400000.5,
+    -2122406.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    2400000.5,
+    50123.9999
+   ],
+   "outputs": [
+    1996,
+    2,
+    10,
+    0.9999000000025262
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    2451545.0,
+    0.0
+   ],
+   "outputs": [
+    2000,
+    1,
+    1,
+    0.5
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    2451544.5,
+    0.0
+   ],
+   "outputs": [
+    2000,
+    1,
+    1,
+    0.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    0.0,
+    2451545.0
+   ],
+   "outputs": [
+    2000,
+    1,
+    1,
+    0.5
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    2451545.0,
+    -0.5
+   ],
+   "outputs": [
+    2000,
+    1,
+    1,
+    0.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    2451545.0,
+    0.49999999999999994
+   ],
+   "outputs": [
+    2000,
+    1,
+    2,
+    0.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    2451545.0,
+    -0.5000000000000001
+   ],
+   "outputs": [
+    1999,
+    12,
+    31,
+    0.9999999999999999
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    2451544.5,
+    0.9999999999999999
+   ],
+   "outputs": [
+    2000,
+    1,
+    1,
+    0.9999999999999999
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    2451545.5,
+    -1e-17
+   ],
+   "outputs": [
+    2000,
+    1,
+    2,
+    0.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    2400000.5,
+    -0.0
+   ],
+   "outputs": [
+    1858,
+    11,
+    17,
+    0.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    0.0,
+    0.0
+   ],
+   "outputs": [
+    -4713,
+    11,
+    24,
+    0.5
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    -1000.3,
+    0.0
+   ],
+   "outputs": [
+    -4715,
+    2,
+    27,
+    0.20000000000004547
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    -68569.5,
+    0.0
+   ],
+   "outputs": [
+    -4900,
+    3,
+    1,
+    0.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    -68569.5,
+    -1e-09
+   ],
+   "outputs": null,
+   "status": -1
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    -68570.0,
+    0.0
+   ],
+   "outputs": null,
+   "status": -1
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    2451545.0,
+    1000000000.0
+   ],
+   "outputs": null,
+   "status": -1
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    500000000.0,
+    0.25
+   ],
+   "outputs": [
+    1364241,
+    5,
+    27,
+    0.75
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    2400000.5,
+    42968.506915134334
+   ],
+   "outputs": [
+    1976,
+    7,
+    9,
+    0.5069151343341218
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    2400000.5,
+    65262.532911859926
+   ],
+   "outputs": [
+    2037,
+    7,
+    23,
+    0.5329118599256617
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    2400000.5,
+    38675.304762702115
+   ],
+   "outputs": [
+    1964,
+    10,
+    7,
+    0.3047627021151129
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    1459631.0868874711,
+    0.0
+   ],
+   "outputs": [
+    -716,
+    3,
+    25,
+    0.5868874711450189
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    2400000.5,
+    56661.43064617343
+   ],
+   "outputs": [
+    2014,
+    1,
+    4,
+    0.4306461734304321
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    2400000.5,
+    45087.35377708626
+   ],
+   "outputs": [
+    1982,
+    4,
+    28,
+    0.3537770862603793
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    2400000.5,
+    31920.435764123446
+   ],
+   "outputs": [
+    1946,
+    4,
+    10,
+    0.4357641234455514
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    557255.3717863588,
+    0.0
+   ],
+   "outputs": [
+    -3187,
+    8,
+    11,
+    0.8717863587662578
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    2400000.5,
+    43616.06463393722
+   ],
+   "outputs": [
+    1978,
+    4,
+    18,
+    0.06463393721787725
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    2451545.0,
+    -2494.823687090371
+   ],
+   "outputs": [
+    1993,
+    3,
+    3,
+    0.6763129096289049
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    2451545.0,
+    30465.190671236152
+   ],
+   "outputs": [
+    2083,
+    5,
+    30,
+    0.6906712361524114
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    333407.2219892847,
+    0.0
+   ],
+   "outputs": [
+    -3800,
+    9,
+    26,
+    0.7219892846769653
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    2400000.5,
+    30679.913571202524
+   ],
+   "outputs": [
+    1942,
+    11,
+    16,
+    0.9135712025235989
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    2400000.5,
+    87043.60205174456
+   ],
+   "outputs": [
+    2097,
+    3,
+    11,
+    0.6020517445576843
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    2400000.5,
+    37986.43938511065
+   ],
+   "outputs": [
+    1962,
+    11,
+    18,
+    0.439385110650619
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    1506652.1529471788,
+    0.0
+   ],
+   "outputs": [
+    -588,
+    12,
+    21,
+    0.6529471788089722
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    2400000.5,
+    71213.21552132208
+   ],
+   "outputs": [
+    2053,
+    11,
+    7,
+    0.2155213220830774
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    2451545.0,
+    13192.25928291832
+   ],
+   "outputs": [
+    2036,
+    2,
+    13,
+    0.7592829183195136
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    2451545.0,
+    -6743.826273783103
+   ],
+   "outputs": [
+    1981,
+    7,
+    15,
+    0.6737262168971938
+   ],
+   "status": 0
+  },
+  {
+   "function": "jd2cal",
+   "inputs": [
+    453944.6726899885,
+    0.0
+   ],
+   "outputs": [
+    -3470,
+    10,
+    4,
+    0.17268998851068318
+   ],
+   "status": 0
+  },
+  {
+   "function": "jdcalf",
+   "inputs": [
+    4,
+    2400000.5,
+    50123.9999
+   ],
+   "outputs": [
+    [
+     1996,
+     2,
+     10,
+     9999
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "jdcalf",
+   "inputs": [
+    0,
+    2451545.0,
+    0.0
+   ],
+   "outputs": [
+    [
+     2000,
+     1,
+     2,
+     0
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "jdcalf",
+   "inputs": [
+    9,
+    2451545.0,
+    0.123456789
+   ],
+   "outputs": [
+    [
+     2000,
+     1,
+     1,
+     623456789
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "jdcalf",
+   "inputs": [
+    4,
+    2400000.5,
+    50123.99999999
+   ],
+   "outputs": [
+    [
+     1996,
+     2,
+     11,
+     0
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "jdcalf",
+   "inputs": [
+    3,
+    2451544.5,
+    0.9999999
+   ],
+   "outputs": [
+    [
+     2000,
+     1,
+     2,
+     0
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "jdcalf",
+   "inputs": [
+    2,
+    0.25,
+    2451545.0
+   ],
+   "outputs": [
+    [
+     2000,
+     1,
+     1,
+     75
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "jdcalf",
+   "inputs": [
+    10,
+    2451545.0,
+    0.25
+   ],
+   "outputs": [
+    [
+     2000,
+     1,
+     2,
+     0
+    ]
+   ],
+   "status": 1
+  },
+  {
+   "function": "jdcalf",
+   "inputs": [
+    -1,
+    2451545.0,
+    0.25
+   ],
+   "outputs": [
+    [
+     2000,
+     1,
+     2,
+     0
+    ]
+   ],
+   "status": 1
+  },
+  {
+   "function": "jdcalf",
+   "inputs": [
+    4,
+    -68570.0,
+    0.0
+   ],
+   "outputs": null,
+   "status": -1
+  },
+  {
+   "function": "jdcalf",
+   "inputs": [
+    0,
+    2451545.0,
+    -23756.671879969173
+   ],
+   "outputs": [
+    [
+     1934,
+     12,
+     17,
+     0
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "jdcalf",
+   "inputs": [
+    1,
+    2451545.0,
+    -27816.419551224884
+   ],
+   "outputs": [
+    [
+     1923,
+     11,
+     5,
+     1
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "jdcalf",
+   "inputs": [
+    2,
+    2451545.0,
+    20941.27527902119
+   ],
+   "outputs": [
+    [
+     2057,
+     5,
+     2,
+     78
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "jdcalf",
+   "inputs": [
+    3,
+    2400000.5,
+    24754.32326075844
+   ],
+   "outputs": [
+    [
+     1926,
+     8,
+     27,
+     323
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "jdcalf",
+   "inputs": [
+    4,
+    2451545.0,
+    -30231.887070361518
+   ],
+   "outputs": [
+    [
+     1917,
+     3,
+     25,
+     6129
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "jdcalf",
+   "inputs": [
+    5,
+    2451545.0,
+    29182.579822038824
+   ],
+   "outputs": [
+    [
+     2079,
+     11,
+     25,
+     7982
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "jdcalf",
+   "inputs": [
+    6,
+    2451545.0,
+    18013.39356840549
+   ],
+   "outputs": [
+    [
+     2049,
+     4,
+     26,
+     893568
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "jdcalf",
+   "inputs": [
+    7,
+    2451545.0,
+    286.73503830016125
+   ],
+   "outputs": [
+    [
+     2000,
+     10,
+     14,
+     2350383
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "jdcalf",
+   "inputs": [
+    8,
+    2400000.5,
+    55163.02133652552
+   ],
+   "outputs": [
+    [
+     2009,
+     11,
+     28,
+     2133653
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "jdcalf",
+   "inputs": [
+    9,
+    2400000.5,
+    62999.91744197755
+   ],
+   "outputs": [
+    [
+     2031,
+     5,
+     13,
+     917441978
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "jdcalf",
+   "inputs": [
+    0,
+    2400000.5,
+    70269.55681031928
+   ],
+   "outputs": [
+    [
+     2051,
+     4,
+     9,
+     0
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "jdcalf",
+   "inputs": [
+    1,
+    2451545.0,
+    29914.08947077232
+   ],
+   "outputs": [
+    [
+     2081,
+     11,
+     25,
+     6
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "jdcalf",
+   "inputs": [
+    2,
+    2400000.5,
+    28610.568213927178
+   ],
+   "outputs": [
+    [
+     1937,
+     3,
+     18,
+     57
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "jdcalf",
+   "inputs": [
+    3,
+    2400000.5,
+    84095.16908540617
+   ],
+   "outputs": [
+    [
+     2089,
+     2,
+     13,
+     169
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "jdcalf",
+   "inputs": [
+    4,
+    2400000.5,
+    61091.34960733906
+   ],
+   "outputs": [
+    [
+     2026,
+     2,
+     20,
+     3496
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "jdcalf",
+   "inputs": [
+    5,
+    2400000.5,
+    85835.75085697068
+   ],
+   "outputs": [
+    [
+     2093,
+     11,
+     19,
+     75086
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "jdcalf",
+   "inputs": [
+    6,
+    2451545.0,
+    16499.44174516324
+   ],
+   "outputs": [
+    [
+     2045,
+     3,
+     4,
+     941745
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "jdcalf",
+   "inputs": [
+    7,
+    2451545.0,
+    15576.846808563256
+   ],
+   "outputs": [
+    [
+     2042,
+     8,
+     25,
+     3468086
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "jdcalf",
+   "inputs": [
+    8,
+    2451545.0,
+    -4944.599541886386
+   ],
+   "outputs": [
+    [
+     1986,
+     6,
+     18,
+     90045811
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "jdcalf",
+   "inputs": [
+    9,
+    2400000.5,
+    50213.39035082224
+   ],
+   "outputs": [
+    [
+     1996,
+     5,
+     10,
+     390350822
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    1994,
+    6,
+    30,
+    23,
+    59,
+    60.13599
+   ],
+   "outputs": [
+    2449533.5,
+    0.9999899999999999
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    2016,
+    12,
+    31,
+    23,
+    59,
+    60.0
+   ],
+   "outputs": [
+    2457753.5,
+    0.9999884260598836
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    2016,
+    12,
+    31,
+    23,
+    59,
+    60.5
+   ],
+   "outputs": [
+    2457753.5,
+    0.9999942130299417
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    2016,
+    12,
+    31,
+    23,
+    59,
+    60.999999
+   ],
+   "outputs": [
+    2457753.5,
+    0.9999999999884261
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    2016,
+    12,
+    31,
+    23,
+    59,
+    61.0
+   ],
+   "outputs": [
+    2457753.5,
+    1.0
+   ],
+   "status": 2
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    2016,
+    12,
+    31,
+    12,
+    0,
+    0.0
+   ],
+   "outputs": [
+    2457753.5,
+    0.4999942130299418
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    2017,
+    1,
+    1,
+    0,
+    0,
+    0.0
+   ],
+   "outputs": [
+    2457754.5,
+    0.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "TT",
+    2016,
+    12,
+    31,
+    23,
+    59,
+    60.5
+   ],
+   "outputs": [
+    2457753.5,
+    1.0000057870370371
+   ],
+   "status": 2
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "TT",
+    2016,
+    12,
+    31,
+    23,
+    59,
+    59.5
+   ],
+   "outputs": [
+    2457753.5,
+    0.999994212962963
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "utc",
+    2016,
+    12,
+    31,
+    23,
+    59,
+    60.5
+   ],
+   "outputs": [
+    2457753.5,
+    1.0000057870370371
+   ],
+   "status": 2
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "TAI",
+    2017,
+    1,
+    1,
+    0,
+    0,
+    0.0
+   ],
+   "outputs": [
+    2457754.5,
+    0.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    1971,
+    12,
+    31,
+    23,
+    59,
+    60.05
+   ],
+   "outputs": [
+    2441316.5,
+    0.9999993315054634
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    1971,
+    12,
+    31,
+    23,
+    59,
+    60.2
+   ],
+   "outputs": [
+    2441316.5,
+    1.000001067614409
+   ],
+   "status": 2
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    1972,
+    1,
+    1,
+    0,
+    0,
+    0.0
+   ],
+   "outputs": [
+    2441317.5,
+    0.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    1961,
+    7,
+    31,
+    23,
+    59,
+    59.9
+   ],
+   "outputs": [
+    2437511.5,
+    0.9999994212959613
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    1961,
+    7,
+    31,
+    23,
+    59,
+    59.96
+   ],
+   "outputs": [
+    2437511.5,
+    1.0000001157408078
+   ],
+   "status": 2
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    1961,
+    7,
+    15,
+    6,
+    30,
+    15.0
+   ],
+   "outputs": [
+    2437495.5,
+    0.27100694444444445
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    1959,
+    6,
+    1,
+    12,
+    0,
+    0.0
+   ],
+   "outputs": [
+    2436720.5,
+    0.5
+   ],
+   "status": 1
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    2030,
+    1,
+    1,
+    0,
+    0,
+    0.0
+   ],
+   "outputs": [
+    2462502.5,
+    0.0
+   ],
+   "status": 1
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    2030,
+    6,
+    30,
+    23,
+    59,
+    60.5
+   ],
+   "outputs": [
+    2462682.5,
+    1.0000057870370371
+   ],
+   "status": 3
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    2017,
+    1,
+    1,
+    24,
+    0,
+    0.0
+   ],
+   "outputs": null,
+   "status": -4
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    2017,
+    1,
+    1,
+    -1,
+    0,
+    0.0
+   ],
+   "outputs": null,
+   "status": -4
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    2017,
+    1,
+    1,
+    12,
+    60,
+    0.0
+   ],
+   "outputs": null,
+   "status": -5
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    2017,
+    1,
+    1,
+    12,
+    0,
+    -0.5
+   ],
+   "outputs": null,
+   "status": -6
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    2017,
+    13,
+    1,
+    0,
+    0,
+    0.0
+   ],
+   "outputs": null,
+   "status": -2
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "TT",
+    2017,
+    2,
+    29,
+    0,
+    0,
+    0.0
+   ],
+   "outputs": null,
+   "status": -3
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    -4800,
+    1,
+    1,
+    0,
+    0,
+    0.0
+   ],
+   "outputs": null,
+   "status": -1
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    1978,
+    11,
+    7,
+    23,
+    29,
+    1.0495770498418278
+   ],
+   "outputs": [
+    2443819.5,
+    0.9784843701047435
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "TT",
+    2078,
+    5,
+    24,
+    13,
+    35,
+    0.14773821205291027
+   ],
+   "outputs": [
+    2480177.5,
+    0.5659739321552321
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    1969,
+    1,
+    27,
+    5,
+    4,
+    57.510083331149225
+   ],
+   "outputs": [
+    2440248.5,
+    0.211776737075592
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "TT",
+    2069,
+    12,
+    17,
+    8,
+    54,
+    27.7217749004955
+   ],
+   "outputs": [
+    2477097.5,
+    0.3711541872094965
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    2018,
+    4,
+    1,
+    23,
+    52,
+    47.539368113783254
+   ],
+   "outputs": [
+    2458209.5,
+    0.994994668612428
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "TT",
+    2096,
+    4,
+    3,
+    3,
+    43,
+    13.925334407489618
+   ],
+   "outputs": [
+    2486701.5,
+    0.15502228396304965
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    2007,
+    2,
+    16,
+    8,
+    20,
+    13.829949326540687
+   ],
+   "outputs": [
+    2454147.5,
+    0.34738229108016827
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "TT",
+    2016,
+    1,
+    19,
+    13,
+    27,
+    59.7309194397674
+   ],
+   "outputs": [
+    2457406.5,
+    0.5611079967527751
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    1970,
+    8,
+    18,
+    14,
+    9,
+    26.543767921689312
+   ],
+   "outputs": [
+    2440816.5,
+    0.589890552869464
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "TT",
+    1928,
+    8,
+    17,
+    5,
+    57,
+    23.413646281680844
+   ],
+   "outputs": [
+    2425475.5,
+    0.248187657943075
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    2003,
+    1,
+    12,
+    5,
+    1,
+    56.58222216149628
+   ],
+   "outputs": [
+    2452651.5,
+    0.20968266460835067
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "TT",
+    1971,
+    11,
+    1,
+    20,
+    41,
+    6.993081018636782
+   ],
+   "outputs": [
+    2441256.5,
+    0.8618864939932712
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    2019,
+    2,
+    7,
+    12,
+    42,
+    13.76474034498889
+   ],
+   "outputs": [
+    2458521.5,
+    0.52932598079103
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "TT",
+    2057,
+    6,
+    5,
+    5,
+    3,
+    23.506929635391927
+   ],
+   "outputs": [
+    2472519.5,
+    0.2106887376115207
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    1957,
+    2,
+    6,
+    22,
+    14,
+    23.104559990695975
+   ],
+   "outputs": [
+    2435875.5,
+    0.9266563027776701
+   ],
+   "status": 1
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "TT",
+    2036,
+    1,
+    19,
+    12,
+    4,
+    15.67239133695989
+   ],
+   "outputs": [
+    2464711.5,
+    0.5029591711960296
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    2004,
+    12,
+    11,
+    18,
+    25,
+    49.28569007986123
+   ],
+   "outputs": [
+    2453350.5,
+    0.7679315473388874
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "TT",
+    1990,
+    5,
+    9,
+    9,
+    1,
+    20.26294966850966
+   ],
+   "outputs": [
+    2448020.5,
+    0.375928969324867
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "UTC",
+    1980,
+    12,
+    10,
+    22,
+    38,
+    5.053408411445126
+   ],
+   "outputs": [
+    2444583.5,
+    0.9431140440788363
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtf2d",
+   "inputs": [
+    "TT",
+    2078,
+    11,
+    5,
+    22,
+    32,
+    55.62800708905827
+   ],
+   "outputs": [
+    2480342.5,
+    0.9395327315635308
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "UTC",
+    5,
+    2400000.5,
+    49533.99999
+   ],
+   "outputs": [
+    1994,
+    6,
+    30,
+    [
+     23,
+     59,
+     60,
+     13599
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "UTC",
+    0,
+    2457753.5,
+    0.9999942130299417
+   ],
+   "outputs": [
+    2016,
+    12,
+    31,
+    [
+     23,
+     59,
+     60,
+     0
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "UTC",
+    3,
+    2457753.5,
+    0.9999942130299417
+   ],
+   "outputs": [
+    2016,
+    12,
+    31,
+    [
+     23,
+     59,
+     60,
+     500
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "UTC",
+    -1,
+    2457753.5,
+    0.9999942130299417
+   ],
+   "outputs": [
+    2017,
+    1,
+    1,
+    [
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "TT",
+    3,
+    2457753.5,
+    0.9999942130299417
+   ],
+   "outputs": [
+    2016,
+    12,
+    31,
+    [
+     23,
+     59,
+     59,
+     500
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "UTC",
+    0,
+    2457753.5,
+    0.9999884260598836
+   ],
+   "outputs": [
+    2016,
+    12,
+    31,
+    [
+     23,
+     59,
+     60,
+     0
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "UTC",
+    3,
+    2457753.5,
+    0.9999999988426059
+   ],
+   "outputs": [
+    2017,
+    1,
+    1,
+    [
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "UTC",
+    0,
+    2457753.5,
+    0.9999837964838371
+   ],
+   "outputs": [
+    2016,
+    12,
+    31,
+    [
+     23,
+     59,
+     60,
+     0
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "UTC",
+    3,
+    2457754.5,
+    0.0
+   ],
+   "outputs": [
+    2017,
+    1,
+    1,
+    [
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "UTC",
+    2,
+    2441316.5,
+    0.9999993315054634
+   ],
+   "outputs": [
+    1971,
+    12,
+    31,
+    [
+     23,
+     59,
+     59,
+     94
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "UTC",
+    3,
+    2437511.5,
+    0.9999994212959613
+   ],
+   "outputs": [
+    1961,
+    7,
+    31,
+    [
+     23,
+     59,
+     59,
+     950
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "UTC",
+    3,
+    2400000.5,
+    35898.3
+   ],
+   "outputs": [
+    1957,
+    3,
+    1,
+    [
+     7,
+     12,
+     0,
+     0
+    ]
+   ],
+   "status": 1
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "UTC",
+    3,
+    2400000.5,
+    62574.5
+   ],
+   "outputs": [
+    2030,
+    3,
+    14,
+    [
+     12,
+     0,
+     0,
+     0
+    ]
+   ],
+   "status": 1
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "UTC",
+    0,
+    2400000.5,
+    62574.99999884259
+   ],
+   "outputs": [
+    2030,
+    3,
+    15,
+    [
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "TT",
+    9,
+    2451545.0,
+    0.0
+   ],
+   "outputs": [
+    2000,
+    1,
+    1,
+    [
+     12,
+     0,
+     0,
+     0
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "TT",
+    0,
+    2451544.5,
+    0.99999999999
+   ],
+   "outputs": [
+    2000,
+    1,
+    2,
+    [
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "TT",
+    -2,
+    2451545.0,
+    0.25
+   ],
+   "outputs": [
+    2000,
+    1,
+    1,
+    [
+     18,
+     0,
+     0,
+     0
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "UTC",
+    4,
+    0.25,
+    2457753.5
+   ],
+   "outputs": [
+    2016,
+    12,
+    31,
+    [
+     6,
+     0,
+     0,
+     2500
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "UTC",
+    3,
+    -68570.0,
+    0.0
+   ],
+   "outputs": null,
+   "status": -1
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "TT",
+    3,
+    2451545.0,
+    1000000000.0
+   ],
+   "outputs": null,
+   "status": -1
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "UTC",
+    0,
+    2400000.5,
+    59196.13492515817
+   ],
+   "outputs": [
+    2020,
+    12,
+    13,
+    [
+     3,
+     14,
+     18,
+     0
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "UTC",
+    1,
+    2400000.5,
+    50734.5325164902
+   ],
+   "outputs": [
+    1997,
+    10,
+    13,
+    [
+     12,
+     46,
+     49,
+     4
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "TT",
+    2,
+    2451545.0,
+    -5581.4057229358
+   ],
+   "outputs": [
+    1984,
+    9,
+    20,
+    [
+     2,
+     15,
+     45,
+     54
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "TT",
+    3,
+    2400000.5,
+    59421.59491981473
+   ],
+   "outputs": [
+    2021,
+    7,
+    26,
+    [
+     14,
+     16,
+     41,
+     72
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "UTC",
+    4,
+    2400000.5,
+    45853.342442260386
+   ],
+   "outputs": [
+    1984,
+    6,
+    2,
+    [
+     8,
+     13,
+     7,
+     113
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "UTC",
+    5,
+    2451545.0,
+    -5162.753099352121
+   ],
+   "outputs": [
+    1985,
+    11,
+    12,
+    [
+     17,
+     55,
+     32,
+     21598
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "TT",
+    6,
+    2451545.0,
+    -380.2587032549636
+   ],
+   "outputs": [
+    1998,
+    12,
+    17,
+    [
+     5,
+     47,
+     28,
+     38771
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "TT",
+    7,
+    2451545.0,
+    1408.6554722585715
+   ],
+   "outputs": [
+    2003,
+    11,
+    10,
+    [
+     3,
+     43,
+     52,
+     8031406
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "UTC",
+    8,
+    2400000.5,
+    27390.44070095488
+   ],
+   "outputs": [
+    1933,
+    11,
+    14,
+    [
+     10,
+     34,
+     36,
+     56250175
+    ]
+   ],
+   "status": 1
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "UTC",
+    9,
+    2400000.5,
+    59475.00422815932
+   ],
+   "outputs": [
+    2021,
+    9,
+    18,
+    [
+     0,
+     6,
+     5,
+     312965214
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "TT",
+    0,
+    2451545.0,
+    6358.042581117596
+   ],
+   "outputs": [
+    2017,
+    5,
+    29,
+    [
+     13,
+     1,
+     19,
+     0
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "TT",
+    1,
+    2400000.5,
+    56167.58960298868
+   ],
+   "outputs": [
+    2012,
+    8,
+    28,
+    [
+     14,
+     9,
+     1,
+     7
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "UTC",
+    2,
+    2400000.5,
+    39519.374925276876
+   ],
+   "outputs": [
+    1967,
+    1,
+    29,
+    [
+     8,
+     59,
+     53,
+     54
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "UTC",
+    3,
+    2400000.5,
+    52324.77626766078
+   ],
+   "outputs": [
+    2002,
+    2,
+    19,
+    [
+     18,
+     37,
+     49,
+     526
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "TT",
+    4,
+    2400000.5,
+    25095.74664414131
+   ],
+   "outputs": [
+    1927,
+    8,
+    3,
+    [
+     17,
+     55,
+     10,
+     538
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "TT",
+    5,
+    2451545.0,
+    4913.834130822215
+   ],
+   "outputs": [
+    2013,
+    6,
+    15,
+    [
+     8,
+     1,
+     8,
+     90304
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "UTC",
+    6,
+    2451545.0,
+    5035.853019522205
+   ],
+   "outputs": [
+    2013,
+    10,
+    15,
+    [
+     8,
+     28,
+     20,
+     886718
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "UTC",
+    7,
+    2451545.0,
+    -5517.784397316165
+   ],
+   "outputs": [
+    1984,
+    11,
+    22,
+    [
+     17,
+     10,
+     28,
+     718833
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "TT",
+    8,
+    2451545.0,
+    5429.814833619595
+   ],
+   "outputs": [
+    2014,
+    11,
+    13,
+    [
+     7,
+     33,
+     21,
+     62473305
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "d2dtf",
+   "inputs": [
+    "TT",
+    9,
+    2451545.0,
+    -5031.009623241145
+   ],
+   "outputs": [
+    1986,
+    3,
+    24,
+    [
+     11,
+     46,
+     8,
+     551965058
+    ]
+   ],
+   "status": 0
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2453750.5,
+    0.892100694
+   ],
+   "outputs": [
+    2453750.5,
+    0.8924826384444444
+   ],
+   "status": 0
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    0.892100694,
+    2453750.5
+   ],
+   "outputs": [
+    0.8924826384444444,
+    2453750.5
+   ],
+   "status": 0
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2457753.5,
+    0.0
+   ],
+   "outputs": [
+    2457753.5,
+    0.0004166666666666667
+   ],
+   "status": 0
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2457753.5,
+    0.4999942130299418
+   ],
+   "outputs": [
+    2457753.5,
+    0.5004166666666666
+   ],
+   "status": 0
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2457753.5,
+    0.9999768521197672
+   ],
+   "outputs": [
+    2457753.5,
+    1.0004050925925927
+   ],
+   "status": 0
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2457753.5,
+    0.9999884260598836
+   ],
+   "outputs": [
+    2457753.5,
+    1.0004166666666667
+   ],
+   "status": 0
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2457753.5,
+    0.9999942130299417
+   ],
+   "outputs": [
+    2457753.5,
+    1.0004224537037036
+   ],
+   "status": 0
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2457754.5,
+    0.0
+   ],
+   "outputs": [
+    2457754.5,
+    0.00042824074074074075
+   ],
+   "status": 0
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2441317.5,
+    0.0
+   ],
+   "outputs": [
+    2441317.5,
+    0.00011574074074074075
+   ],
+   "status": 0
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2441316.5,
+    0.9999993315054634
+   ],
+   "outputs": [
+    2441316.5,
+    1.0001150722453878
+   ],
+   "status": 0
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2437511.5,
+    0.9999994212959613
+   ],
+   "outputs": [
+    2437511.5,
+    1.0000184903935012
+   ],
+   "status": 0
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2437359.5,
+    0.5
+   ],
+   "outputs": [
+    2437359.5,
+    0.500017360300926
+   ],
+   "status": 0
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2436934.5,
+    0.0
+   ],
+   "outputs": [
+    2436934.5,
+    1.0919930555555555e-05
+   ],
+   "status": 0
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2436720.5,
+    0.5
+   ],
+   "outputs": [
+    2436720.5,
+    0.5
+   ],
+   "status": 1
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2462137.5,
+    0.0
+   ],
+   "outputs": [
+    2462137.5,
+    0.00042824074074074075
+   ],
+   "status": 1
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    -68570.0,
+    0.0
+   ],
+   "outputs": null,
+   "status": -1
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2451545.0,
+    -22264.84934072346
+   ],
+   "outputs": [
+    2451545.0,
+    -22264.84934072346
+   ],
+   "status": 1
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2451545.0,
+    -12971.725810374599
+   ],
+   "outputs": [
+    2451545.0,
+    -12971.725774539074
+   ],
+   "status": 0
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2451545.0,
+    -2934.663205202858
+   ],
+   "outputs": [
+    2451545.0,
+    -2934.6629042769323
+   ],
+   "status": 0
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2400000.5,
+    47683.12011983013
+   ],
+   "outputs": [
+    2400000.5,
+    47683.120397607905
+   ],
+   "status": 0
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2451545.0,
+    -17808.022903871308
+   ],
+   "outputs": [
+    2451545.0,
+    -17808.022903871308
+   ],
+   "status": 1
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2400000.5,
+    40636.29710966395
+   ],
+   "outputs": [
+    2400000.5,
+    40636.29720373641
+   ],
+   "status": 0
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2400000.5,
+    46793.01967626412
+   ],
+   "outputs": [
+    2400000.5,
+    46793.01994246782
+   ],
+   "status": 0
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2451545.0,
+    -13776.922941572033
+   ],
+   "outputs": [
+    2451545.0,
+    -13776.922918874434
+   ],
+   "status": 0
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2400000.5,
+    65426.66109369685
+   ],
+   "outputs": [
+    2400000.5,
+    65426.66152193759
+   ],
+   "status": 1
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2451545.0,
+    8974.277245867532
+   ],
+   "outputs": [
+    2451545.0,
+    8974.277674108273
+   ],
+   "status": 0
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2400000.5,
+    75504.20658870542
+   ],
+   "outputs": [
+    2400000.5,
+    75504.20701694617
+   ],
+   "status": 1
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2451545.0,
+    -9550.131170537323
+   ],
+   "outputs": [
+    2451545.0,
+    -9550.131031648434
+   ],
+   "status": 0
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2451545.0,
+    25158.619694053734
+   ],
+   "outputs": [
+    2451545.0,
+    25158.620122294473
+   ],
+   "status": 1
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2451545.0,
+    2113.2751697273925
+   ],
+   "outputs": [
+    2451545.0,
+    2113.275540097763
+   ],
+   "status": 0
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2451545.0,
+    4768.774897528325
+   ],
+   "outputs": [
+    2451545.0,
+    4768.7753026209175
+   ],
+   "status": 0
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2400000.5,
+    54734.35534987645
+   ],
+   "outputs": [
+    2400000.5,
+    54734.3557318209
+   ],
+   "status": 0
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2451545.0,
+    -33551.09025667222
+   ],
+   "outputs": [
+    2451545.0,
+    -33551.09025667222
+   ],
+   "status": 1
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2451545.0,
+    7428.2306554289535
+   ],
+   "outputs": [
+    2451545.0,
+    7428.231083669694
+   ],
+   "status": 0
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2400000.5,
+    18287.9783161972
+   ],
+   "outputs": [
+    2400000.5,
+    18287.9783161972
+   ],
+   "status": 1
+  },
+  {
+   "function": "utctai",
+   "inputs": [
+    2451545.0,
+    2397.694625787437
+   ],
+   "outputs": [
+    2451545.0,
+    2397.6950077318816
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2453750.5,
+    0.892482639
+   ],
+   "outputs": [
+    2453750.5,
+    0.8921006945555556
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    0.892482639,
+    2453750.5
+   ],
+   "outputs": [
+    0.8921006945555556,
+    2453750.5
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2457753.5,
+    0.0004166666666666667
+   ],
+   "outputs": [
+    2457753.5,
+    4.683753385137379e-17
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2457753.5,
+    0.5004166666666666
+   ],
+   "outputs": [
+    2457753.5,
+    0.49999421302994185
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2457753.5,
+    1.0004050925925927
+   ],
+   "outputs": [
+    2457753.5,
+    0.9999768521197672
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2457753.5,
+    1.0004166666666667
+   ],
+   "outputs": [
+    2457753.5,
+    0.9999884260598837
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2457753.5,
+    1.0004224537037036
+   ],
+   "outputs": [
+    2457753.5,
+    0.9999942130299417
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2457754.5,
+    0.00042824074074074075
+   ],
+   "outputs": [
+    2457754.5,
+    0.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2441317.5,
+    0.00011574074074074075
+   ],
+   "outputs": [
+    2441317.5,
+    0.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2441316.5,
+    1.0001150722453878
+   ],
+   "outputs": [
+    2441316.5,
+    0.9999993315054634
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2437511.5,
+    1.0000184903935012
+   ],
+   "outputs": [
+    2437511.5,
+    0.9999994212959613
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2437359.5,
+    0.500017360300926
+   ],
+   "outputs": [
+    2437359.5,
+    0.5
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2436934.5,
+    1.0919930555555555e-05
+   ],
+   "outputs": [
+    2436934.5,
+    0.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2436720.5,
+    0.5
+   ],
+   "outputs": [
+    2436720.5,
+    0.5
+   ],
+   "status": 1
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2462137.5,
+    0.00042824074074074075
+   ],
+   "outputs": [
+    2462137.5,
+    0.0
+   ],
+   "status": 1
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    -68570.0,
+    0.0
+   ],
+   "outputs": null,
+   "status": -1
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2451545.0,
+    7123.571387789772
+   ],
+   "outputs": [
+    2451545.0,
+    7123.570959549032
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2451545.0,
+    -5112.332871319726
+   ],
+   "outputs": [
+    2451545.0,
+    -5112.33313752343
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2400000.5,
+    49012.958987675134
+   ],
+   "outputs": [
+    2400000.5,
+    49012.958675175134
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2400000.5,
+    47415.83982332982
+   ],
+   "outputs": [
+    2400000.5,
+    47415.839545552044
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2400000.5,
+    65238.485418984645
+   ],
+   "outputs": [
+    2400000.5,
+    65238.484990743906
+   ],
+   "status": 1
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2400000.5,
+    53386.27593215881
+   ],
+   "outputs": [
+    2400000.5,
+    53386.27556178844
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2400000.5,
+    48160.14702704324
+   ],
+   "outputs": [
+    2400000.5,
+    48160.146737691386
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2400000.5,
+    53011.6098638461
+   ],
+   "outputs": [
+    2400000.5,
+    53011.60949347573
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2400000.5,
+    20951.82959368487
+   ],
+   "outputs": [
+    2400000.5,
+    20951.82959368487
+   ],
+   "status": 1
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2400000.5,
+    43976.61201569624
+   ],
+   "outputs": [
+    2400000.5,
+    43976.61180736291
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2451545.0,
+    35315.17656834735
+   ],
+   "outputs": [
+    2451545.0,
+    35315.17614010661
+   ],
+   "status": 1
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2400000.5,
+    51119.71376733016
+   ],
+   "outputs": [
+    2400000.5,
+    51119.71340853387
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2451545.0,
+    -18779.351118998155
+   ],
+   "outputs": [
+    2451545.0,
+    -18779.351118998155
+   ],
+   "status": 1
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2400000.5,
+    60378.278812428005
+   ],
+   "outputs": [
+    2400000.5,
+    60378.278384187266
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2451545.0,
+    -3457.138196126769
+   ],
+   "outputs": [
+    2451545.0,
+    -3457.1384854786206
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2451545.0,
+    -2666.942096996121
+   ],
+   "outputs": [
+    2451545.0,
+    -2666.942409496121
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2400000.5,
+    74408.7175913256
+   ],
+   "outputs": [
+    2400000.5,
+    74408.71716308486
+   ],
+   "status": 1
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2451545.0,
+    -12047.383286451455
+   ],
+   "outputs": [
+    2451545.0,
+    -12047.383347505904
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2451545.0,
+    -19958.901664156416
+   ],
+   "outputs": [
+    2451545.0,
+    -19958.901664156416
+   ],
+   "status": 1
+  },
+  {
+   "function": "taiutc",
+   "inputs": [
+    2400000.5,
+    49520.50452010287
+   ],
+   "outputs": [
+    2400000.5,
+    49520.50419602879
+   ],
+   "status": 0
+  },
+  {
+   "function": "utcut1",
+   "inputs": [
+    2453750.5,
+    0.892100694,
+    0.3341
+   ],
+   "outputs": [
+    2453750.5,
+    0.8921045608981482
+   ],
+   "status": 0
+  },
+  {
+   "function": "utcut1",
+   "inputs": [
+    0.892100694,
+    2453750.5,
+    0.3341
+   ],
+   "outputs": [
+    0.8921045608981482,
+    2453750.5
+   ],
+   "status": 0
+  },
+  {
+   "function": "utcut1",
+   "inputs": [
+    2457753.5,
+    0.9999942130299417,
+    -0.4084
+   ],
+   "outputs": [
+    2457753.5,
+    1.0000010601851852
+   ],
+   "status": 0
+  },
+  {
+   "function": "utcut1",
+   "inputs": [
+    2457753.5,
+    0.9999768521197672,
+    -0.4084
+   ],
+   "outputs": [
+    2457753.5,
+    0.9999836990740741
+   ],
+   "status": 0
+  },
+  {
+   "function": "utcut1",
+   "inputs": [
+    2457754.5,
+    5.787037037037037e-06,
+    0.5916
+   ],
+   "outputs": [
+    2457754.5,
+    1.2634259259259272e-05
+   ],
+   "status": 0
+  },
+  {
+   "function": "utcut1",
+   "inputs": [
+    2441317.5,
+    0.0,
+    -0.04
+   ],
+   "outputs": [
+    2441317.5,
+    -4.629629629629466e-07
+   ],
+   "status": 0
+  },
+  {
+   "function": "utcut1",
+   "inputs": [
+    2437511.5,
+    0.9999994212959613,
+    0.0
+   ],
+   "outputs": [
+    2437511.5,
+    0.9999988575925753
+   ],
+   "status": 0
+  },
+  {
+   "function": "utcut1",
+   "inputs": [
+    2436720.5,
+    0.5,
+    0.0
+   ],
+   "outputs": [
+    2436720.5,
+    0.5
+   ],
+   "status": 1
+  },
+  {
+   "function": "utcut1",
+   "inputs": [
+    2462502.5,
+    0.0,
+    0.1
+   ],
+   "outputs": [
+    2462502.5,
+    1.1574074074074546e-06
+   ],
+   "status": 1
+  },
+  {
+   "function": "utcut1",
+   "inputs": [
+    -68570.0,
+    0.0,
+    0.0
+   ],
+   "outputs": null,
+   "status": -1
+  },
+  {
+   "function": "utcut1",
+   "inputs": [
+    2451545.0,
+    22002.387986260394,
+    -0.12217417377744244
+   ],
+   "outputs": [
+    2451545.0,
+    22002.38798484634
+   ],
+   "status": 1
+  },
+  {
+   "function": "utcut1",
+   "inputs": [
+    2451545.0,
+    -11067.3386061606,
+    0.5754254458530043
+   ],
+   "outputs": [
+    2451545.0,
+    -11067.338599495743
+   ],
+   "status": 0
+  },
+  {
+   "function": "utcut1",
+   "inputs": [
+    2400000.5,
+    62586.71478900123,
+    -0.3840429495209329
+   ],
+   "outputs": [
+    2400000.5,
+    62586.71478455629
+   ],
+   "status": 1
+  },
+  {
+   "function": "utcut1",
+   "inputs": [
+    2451545.0,
+    -13358.674872049596,
+    -0.23413498367604135
+   ],
+   "outputs": [
+    2451545.0,
+    -13358.674874748765
+   ],
+   "status": 0
+  },
+  {
+   "function": "utcut1",
+   "inputs": [
+    2400000.5,
+    30737.63467881408,
+    0.5633755154295866
+   ],
+   "outputs": [
+    2400000.5,
+    30737.63468533463
+   ],
+   "status": 1
+  },
+  {
+   "function": "utcut1",
+   "inputs": [
+    2451545.0,
+    -11480.402362694964,
+    -0.800666427395451
+   ],
+   "outputs": [
+    2451545.0,
+    -11480.402371959008
+   ],
+   "status": 0
+  },
+  {
+   "function": "utcut1",
+   "inputs": [
+    2400000.5,
+    46686.391599074064,
+    -0.6089709147012508
+   ],
+   "outputs": [
+    2400000.5,
+    46686.391592025786
+   ],
+   "status": 0
+  },
+  {
+   "function": "utcut1",
+   "inputs": [
+    2451545.0,
+    -7656.669116306119,
+    0.7303952891814288
+   ],
+   "outputs": [
+    2451545.0,
+    -7656.66910785247
+   ],
+   "status": 0
+  },
+  {
+   "function": "utcut1",
+   "inputs": [
+    2451545.0,
+    22683.432939020182,
+    0.04490894583065319
+   ],
+   "outputs": [
+    2451545.0,
+    22683.432939539958
+   ],
+   "status": 1
+  },
+  {
+   "function": "utcut1",
+   "inputs": [
+    2451545.0,
+    806.4354063468054,
+    -0.23314333126934694
+   ],
+   "outputs": [
+    2451545.0,
+    806.4354036483871
+   ],
+   "status": 0
+  },
+  {
+   "function": "utcut1",
+   "inputs": [
+    2400000.5,
+    65537.70021019172,
+    -0.7375550578682062
+   ],
+   "outputs": [
+    2400000.5,
+    65537.7002016552
+   ],
+   "status": 1
+  },
+  {
+   "function": "utcut1",
+   "inputs": [
+    2451545.0,
+    -12722.569744520355,
+    0.19206225939059707
+   ],
+   "outputs": [
+    2451545.0,
+    -12722.569742283458
+   ],
+   "status": 0
+  },
+  {
+   "function": "utcut1",
+   "inputs": [
+    2400000.5,
+    87335.30047487702,
+    -0.7569814648671871
+   ],
+   "outputs": [
+    2400000.5,
+    87335.30046611566
+   ],
+   "status": 1
+  },
+  {
+   "function": "utcut1",
+   "inputs": [
+    2451545.0,
+    10271.745854008012,
+    0.2639836382843924
+   ],
+   "outputs": [
+    2451545.0,
+    10271.745857063377
+   ],
+   "status": 0
+  },
+  {
+   "function": "utcut1",
+   "inputs": [
+    2451545.0,
+    19040.462233198945,
+    0.8326089281761412
+   ],
+   "outputs": [
+    2451545.0,
+    19040.46224283562
+   ],
+   "status": 1
+  },
+  {
+   "function": "utcut1",
+   "inputs": [
+    2400000.5,
+    37668.317888641264,
+    0.14603669164735467
+   ],
+   "outputs": [
+    2400000.5,
+    37668.31789033563
+   ],
+   "status": 0
+  },
+  {
+   "function": "utcut1",
+   "inputs": [
+    2451545.0,
+    34354.82324548716,
+    0.6599628953283773
+   ],
+   "outputs": [
+    2451545.0,
+    34354.82325312562
+   ],
+   "status": 1
+  },
+  {
+   "function": "utcut1",
+   "inputs": [
+    2400000.5,
+    55603.820660481695,
+    -0.07655981358013941
+   ],
+   "outputs": [
+    2400000.5,
+    55603.820659595585
+   ],
+   "status": 0
+  },
+  {
+   "function": "utcut1",
+   "inputs": [
+    2451545.0,
+    -9872.225268524304,
+    -0.4063347681854192
+   ],
+   "outputs": [
+    2451545.0,
+    -9872.225273227252
+   ],
+   "status": 0
+  },
+  {
+   "function": "utcut1",
+   "inputs": [
+    2400000.5,
+    55926.000901004765,
+    0.7075900403561529
+   ],
+   "outputs": [
+    2400000.5,
+    55926.00090919446
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2453750.5,
+    0.892104561,
+    0.3341
+   ],
+   "outputs": [
+    2453750.5,
+    0.8921006941018519
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    0.892104561,
+    2453750.5,
+    0.3341
+   ],
+   "outputs": [
+    0.8921006941018519,
+    2453750.5
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2400000.5,
+    57753.5,
+    -0.4084
+   ],
+   "outputs": [
+    2400000.5,
+    57753.49999893983
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2400000.5,
+    57753.999994212965,
+    -0.4084
+   ],
+   "outputs": [
+    2400000.5,
+    57753.99998736589
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2400000.5,
+    57753.999994212965,
+    0.5916
+   ],
+   "outputs": [
+    2400000.5,
+    57753.99998736589
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2400000.5,
+    57754.00000231482,
+    0.5916
+   ],
+   "outputs": [
+    2400000.5,
+    57753.999995467646
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2400000.5,
+    57754.00000231482,
+    -0.4084
+   ],
+   "outputs": [
+    2400000.5,
+    57753.999995467646
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2457753.5,
+    1.0000010601851852,
+    -0.4084
+   ],
+   "outputs": [
+    2457753.5,
+    0.9999942130299417
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2400000.5,
+    41317.0,
+    -0.04
+   ],
+   "outputs": [
+    2400000.5,
+    41317.00000046296
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2400000.5,
+    37511.99999,
+    0.0
+   ],
+   "outputs": [
+    2400000.5,
+    37511.99999
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2400000.5,
+    36934.25,
+    0.0
+   ],
+   "outputs": [
+    2400000.5,
+    36934.25
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2400000.5,
+    35898.25,
+    0.0
+   ],
+   "outputs": [
+    2400000.5,
+    35898.25
+   ],
+   "status": 1
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2400000.5,
+    62574.25,
+    0.1
+   ],
+   "outputs": [
+    2400000.5,
+    62574.24999884259
+   ],
+   "status": 1
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    -68570.0,
+    0.0,
+    0.0
+   ],
+   "outputs": null,
+   "status": -1
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2400000.5,
+    18489.59489997651,
+    0.7027239789495138
+   ],
+   "outputs": [
+    2400000.5,
+    18489.59489184313
+   ],
+   "status": 1
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2451545.0,
+    -14209.825682395604,
+    0.08103936856966032
+   ],
+   "outputs": [
+    2451545.0,
+    -14209.82568333356
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2451545.0,
+    15327.378996326093,
+    -0.2927513810324983
+   ],
+   "outputs": [
+    2451545.0,
+    15327.37899971442
+   ],
+   "status": 1
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2400000.5,
+    40317.42322012689,
+    -0.7273737096581536
+   ],
+   "outputs": [
+    2400000.5,
+    40317.423228545566
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2400000.5,
+    38008.788356108285,
+    0.6484719370083568
+   ],
+   "outputs": [
+    2400000.5,
+    38008.78834860282
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2400000.5,
+    43359.021460038144,
+    0.16153440203189973
+   ],
+   "outputs": [
+    2400000.5,
+    43359.021458168536
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2400000.5,
+    74196.13030447051,
+    0.7426507456953947
+   ],
+   "outputs": [
+    2400000.5,
+    74196.13029587502
+   ],
+   "status": 1
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2400000.5,
+    51814.7503436734,
+    -0.4180413160827025
+   ],
+   "outputs": [
+    2400000.5,
+    51814.750348511836
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2400000.5,
+    47167.89560644472,
+    0.5480421797238985
+   ],
+   "outputs": [
+    2400000.5,
+    47167.89560010164
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2400000.5,
+    39881.049746393226,
+    0.11377518962900324
+   ],
+   "outputs": [
+    2400000.5,
+    39881.04974507639
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2451545.0,
+    -20013.45499696001,
+    -0.6279737130520218
+   ],
+   "outputs": [
+    2451545.0,
+    -20013.454989691792
+   ],
+   "status": 1
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2400000.5,
+    45386.51792718703,
+    0.5663693775528508
+   ],
+   "outputs": [
+    2400000.5,
+    45386.51792063183
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2400000.5,
+    43350.413245717915,
+    -0.7645592079855942
+   ],
+   "outputs": [
+    2400000.5,
+    43350.41325456698
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2400000.5,
+    44433.76624144474,
+    0.8019624608751413
+   ],
+   "outputs": [
+    2400000.5,
+    44433.766232162765
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2400000.5,
+    43999.34704748422,
+    -0.463800142720637
+   ],
+   "outputs": [
+    2400000.5,
+    43999.347052852274
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2451545.0,
+    -13004.716021944303,
+    -0.358659872232711
+   ],
+   "outputs": [
+    2451545.0,
+    -13004.716017793147
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2400000.5,
+    17751.45877884223,
+    0.005959642543807986
+   ],
+   "outputs": [
+    2400000.5,
+    17751.458778773253
+   ],
+   "status": 1
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2451545.0,
+    92.94080625241622,
+    0.5353200971615785
+   ],
+   "outputs": [
+    2451545.0,
+    92.94080005658176
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2400000.5,
+    42584.6943576176,
+    -0.5983421685328347
+   ],
+   "outputs": [
+    2400000.5,
+    42584.694364542855
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1utc",
+   "inputs": [
+    2451545.0,
+    -4028.8803088599816,
+    0.5451933825228691
+   ],
+   "outputs": [
+    2451545.0,
+    -4028.8803151700904
+   ],
+   "status": 0
+  },
+  {
+   "function": "taitt",
+   "inputs": [
+    2453750.5,
+    0.892482639
+   ],
+   "outputs": [
+    2453750.5,
+    0.892855139
+   ],
+   "status": 0
+  },
+  {
+   "function": "taitt",
+   "inputs": [
+    0.892482639,
+    2453750.5
+   ],
+   "outputs": [
+    0.892855139,
+    2453750.5
+   ],
+   "status": 0
+  },
+  {
+   "function": "taitt",
+   "inputs": [
+    2451545.0,
+    0.0
+   ],
+   "outputs": [
+    2451545.0,
+    0.00037249999999999995
+   ],
+   "status": 0
+  },
+  {
+   "function": "taitt",
+   "inputs": [
+    0.0,
+    2451545.0
+   ],
+   "outputs": [
+    0.00037249999999999995,
+    2451545.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "taitt",
+   "inputs": [
+    2443144.5,
+    0.0003725
+   ],
+   "outputs": [
+    2443144.5,
+    0.000745
+   ],
+   "status": 0
+  },
+  {
+   "function": "taitt",
+   "inputs": [
+    2451545.0,
+    -1599.238485053218
+   ],
+   "outputs": [
+    2451545.0,
+    -1599.2381125532181
+   ],
+   "status": 0
+  },
+  {
+   "function": "taitt",
+   "inputs": [
+    2400000.5,
+    59017.613016146075
+   ],
+   "outputs": [
+    2400000.5,
+    59017.613388646074
+   ],
+   "status": 0
+  },
+  {
+   "function": "taitt",
+   "inputs": [
+    2400000.5,
+    77955.38801266666
+   ],
+   "outputs": [
+    2400000.5,
+    77955.38838516666
+   ],
+   "status": 0
+  },
+  {
+   "function": "taitt",
+   "inputs": [
+    2400000.5,
+    29208.85305664815
+   ],
+   "outputs": [
+    2400000.5,
+    29208.85342914815
+   ],
+   "status": 0
+  },
+  {
+   "function": "taitt",
+   "inputs": [
+    2400000.5,
+    65129.45213367848
+   ],
+   "outputs": [
+    2400000.5,
+    65129.45250617848
+   ],
+   "status": 0
+  },
+  {
+   "function": "taitt",
+   "inputs": [
+    2451545.0,
+    28278.1975131032
+   ],
+   "outputs": [
+    2451545.0,
+    28278.1978856032
+   ],
+   "status": 0
+  },
+  {
+   "function": "taitt",
+   "inputs": [
+    2451545.0,
+    -28814.611626989994
+   ],
+   "outputs": [
+    2451545.0,
+    -28814.611254489995
+   ],
+   "status": 0
+  },
+  {
+   "function": "taitt",
+   "inputs": [
+    2451545.0,
+    -1424.3993831641928
+   ],
+   "outputs": [
+    2451545.0,
+    -1424.399010664193
+   ],
+   "status": 0
+  },
+  {
+   "function": "taitt",
+   "inputs": [
+    2400000.5,
+    72219.89164302718
+   ],
+   "outputs": [
+    2400000.5,
+    72219.89201552718
+   ],
+   "status": 0
+  },
+  {
+   "function": "taitt",
+   "inputs": [
+    2451545.0,
+    14857.423286985802
+   ],
+   "outputs": [
+    2451545.0,
+    14857.423659485803
+   ],
+   "status": 0
+  },
+  {
+   "function": "taitt",
+   "inputs": [
+    2451545.0,
+    -18182.107863355723
+   ],
+   "outputs": [
+    2451545.0,
+    -18182.107490855724
+   ],
+   "status": 0
+  },
+  {
+   "function": "taitt",
+   "inputs": [
+    2400000.5,
+    63954.49758615477
+   ],
+   "outputs": [
+    2400000.5,
+    63954.49795865477
+   ],
+   "status": 0
+  },
+  {
+   "function": "taitt",
+   "inputs": [
+    2400000.5,
+    83616.87305157103
+   ],
+   "outputs": [
+    2400000.5,
+    83616.87342407103
+   ],
+   "status": 0
+  },
+  {
+   "function": "taitt",
+   "inputs": [
+    2451545.0,
+    7505.816226542491
+   ],
+   "outputs": [
+    2451545.0,
+    7505.81659904249
+   ],
+   "status": 0
+  },
+  {
+   "function": "taitt",
+   "inputs": [
+    2451545.0,
+    13943.911585927926
+   ],
+   "outputs": [
+    2451545.0,
+    13943.911958427927
+   ],
+   "status": 0
+  },
+  {
+   "function": "taitt",
+   "inputs": [
+    2400000.5,
+    68706.81121400505
+   ],
+   "outputs": [
+    2400000.5,
+    68706.81158650505
+   ],
+   "status": 0
+  },
+  {
+   "function": "taitt",
+   "inputs": [
+    2451545.0,
+    22406.17504778008
+   ],
+   "outputs": [
+    2451545.0,
+    22406.17542028008
+   ],
+   "status": 0
+  },
+  {
+   "function": "taitt",
+   "inputs": [
+    2451545.0,
+    12942.07609003895
+   ],
+   "outputs": [
+    2451545.0,
+    12942.076462538951
+   ],
+   "status": 0
+  },
+  {
+   "function": "taitt",
+   "inputs": [
+    2451545.0,
+    -30368.133661126354
+   ],
+   "outputs": [
+    2451545.0,
+    -30368.133288626355
+   ],
+   "status": 0
+  },
+  {
+   "function": "taitt",
+   "inputs": [
+    2451545.0,
+    -12867.116738436805
+   ],
+   "outputs": [
+    2451545.0,
+    -12867.116365936805
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttai",
+   "inputs": [
+    2453750.5,
+    0.892482639
+   ],
+   "outputs": [
+    2453750.5,
+    0.892110139
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttai",
+   "inputs": [
+    0.892482639,
+    2453750.5
+   ],
+   "outputs": [
+    0.892110139,
+    2453750.5
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttai",
+   "inputs": [
+    2451545.0,
+    0.0
+   ],
+   "outputs": [
+    2451545.0,
+    -0.00037249999999999995
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttai",
+   "inputs": [
+    0.0,
+    2451545.0
+   ],
+   "outputs": [
+    -0.00037249999999999995,
+    2451545.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttai",
+   "inputs": [
+    2443144.5,
+    0.0003725
+   ],
+   "outputs": [
+    2443144.5,
+    5.421010862427522e-20
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttai",
+   "inputs": [
+    2451545.0,
+    -32985.00265985022
+   ],
+   "outputs": [
+    2451545.0,
+    -32985.00303235022
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttai",
+   "inputs": [
+    2400000.5,
+    80380.9317177129
+   ],
+   "outputs": [
+    2400000.5,
+    80380.9313452129
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttai",
+   "inputs": [
+    2451545.0,
+    16739.074004970993
+   ],
+   "outputs": [
+    2451545.0,
+    16739.073632470994
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttai",
+   "inputs": [
+    2400000.5,
+    48212.066879675884
+   ],
+   "outputs": [
+    2400000.5,
+    48212.066507175885
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttai",
+   "inputs": [
+    2451545.0,
+    34804.09169856699
+   ],
+   "outputs": [
+    2451545.0,
+    34804.09132606699
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttai",
+   "inputs": [
+    2451545.0,
+    23456.693613264484
+   ],
+   "outputs": [
+    2451545.0,
+    23456.693240764485
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttai",
+   "inputs": [
+    2400000.5,
+    15877.393359085567
+   ],
+   "outputs": [
+    2400000.5,
+    15877.392986585566
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttai",
+   "inputs": [
+    2451545.0,
+    -15159.725032407943
+   ],
+   "outputs": [
+    2451545.0,
+    -15159.725404907944
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttai",
+   "inputs": [
+    2451545.0,
+    14059.337432327702
+   ],
+   "outputs": [
+    2451545.0,
+    14059.337059827702
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttai",
+   "inputs": [
+    2400000.5,
+    67020.11175730595
+   ],
+   "outputs": [
+    2400000.5,
+    67020.11138480595
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttai",
+   "inputs": [
+    2451545.0,
+    18086.42280848629
+   ],
+   "outputs": [
+    2451545.0,
+    18086.422435986293
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttai",
+   "inputs": [
+    2400000.5,
+    26793.75681039378
+   ],
+   "outputs": [
+    2400000.5,
+    26793.756437893782
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttai",
+   "inputs": [
+    2451545.0,
+    -36510.09989241792
+   ],
+   "outputs": [
+    2451545.0,
+    -36510.10026491792
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttai",
+   "inputs": [
+    2400000.5,
+    65709.88130655454
+   ],
+   "outputs": [
+    2400000.5,
+    65709.88093405454
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttai",
+   "inputs": [
+    2400000.5,
+    21254.277511345503
+   ],
+   "outputs": [
+    2400000.5,
+    21254.277138845504
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttai",
+   "inputs": [
+    2400000.5,
+    22805.827913324818
+   ],
+   "outputs": [
+    2400000.5,
+    22805.82754082482
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttai",
+   "inputs": [
+    2451545.0,
+    30930.163088857604
+   ],
+   "outputs": [
+    2451545.0,
+    30930.162716357605
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttai",
+   "inputs": [
+    2400000.5,
+    67489.48324652792
+   ],
+   "outputs": [
+    2400000.5,
+    67489.48287402792
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttai",
+   "inputs": [
+    2400000.5,
+    45290.63491209681
+   ],
+   "outputs": [
+    2400000.5,
+    45290.63453959681
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttai",
+   "inputs": [
+    2400000.5,
+    57051.70426774795
+   ],
+   "outputs": [
+    2400000.5,
+    57051.70389524795
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttcg",
+   "inputs": [
+    2453750.5,
+    0.892482639
+   ],
+   "outputs": [
+    2453750.5,
+    0.8924900312508587
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttcg",
+   "inputs": [
+    0.892482639,
+    2453750.5
+   ],
+   "outputs": [
+    0.8924900312508587,
+    2453750.5
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttcg",
+   "inputs": [
+    2451545.0,
+    0.0
+   ],
+   "outputs": [
+    2451545.0,
+    5.85455192154085e-06
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttcg",
+   "inputs": [
+    0.0,
+    2451545.0
+   ],
+   "outputs": [
+    5.85455192154085e-06,
+    2451545.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttcg",
+   "inputs": [
+    2443144.5,
+    0.0003725
+   ],
+   "outputs": [
+    2443144.5,
+    0.0003725
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttcg",
+   "inputs": [
+    2451545.0,
+    -8635.099405911766
+   ],
+   "outputs": [
+    2451545.0,
+    -8635.099406075266
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttcg",
+   "inputs": [
+    2400000.5,
+    68568.09494937182
+   ],
+   "outputs": [
+    2400000.5,
+    68568.09496709061
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttcg",
+   "inputs": [
+    2400000.5,
+    62335.52687949982
+   ],
+   "outputs": [
+    2400000.5,
+    62335.52689287495
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttcg",
+   "inputs": [
+    2400000.5,
+    80377.426172062
+   ],
+   "outputs": [
+    2400000.5,
+    80377.42619801105
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttcg",
+   "inputs": [
+    2451545.0,
+    18325.394882055472
+   ],
+   "outputs": [
+    2451545.0,
+    18325.394900681524
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttcg",
+   "inputs": [
+    2451545.0,
+    -6196.812282222643
+   ],
+   "outputs": [
+    2451545.0,
+    -6196.81228068683
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttcg",
+   "inputs": [
+    2400000.5,
+    50486.701797815826
+   ],
+   "outputs": [
+    2400000.5,
+    50486.70180293317
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttcg",
+   "inputs": [
+    2451545.0,
+    27681.12118838862
+   ],
+   "outputs": [
+    2451545.0,
+    27681.12121353495
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttcg",
+   "inputs": [
+    2400000.5,
+    51600.58952721662
+   ],
+   "outputs": [
+    2400000.5,
+    51600.589533110266
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttcg",
+   "inputs": [
+    2400000.5,
+    25351.700510543335
+   ],
+   "outputs": [
+    2400000.5,
+    25351.700498143364
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttcg",
+   "inputs": [
+    2451545.0,
+    32066.115221984
+   ],
+   "outputs": [
+    2451545.0,
+    32066.115250186358
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttcg",
+   "inputs": [
+    2400000.5,
+    20388.05833671615
+   ],
+   "outputs": [
+    2400000.5,
+    20388.05832085687
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttcg",
+   "inputs": [
+    2451545.0,
+    -33820.79258465322
+   ],
+   "outputs": [
+    2451545.0,
+    -33820.792602369365
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttcg",
+   "inputs": [
+    2451545.0,
+    -7672.50366295037
+   ],
+   "outputs": [
+    2451545.0,
+    -7672.503662443009
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttcg",
+   "inputs": [
+    2400000.5,
+    30377.414202563632
+   ],
+   "outputs": [
+    2400000.5,
+    30377.414193666227
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttcg",
+   "inputs": [
+    2400000.5,
+    32262.125114784958
+   ],
+   "outputs": [
+    2400000.5,
+    32262.125107201064
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttcg",
+   "inputs": [
+    2451545.0,
+    15584.352868306916
+   ],
+   "outputs": [
+    2451545.0,
+    15584.352885022656
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttcg",
+   "inputs": [
+    2400000.5,
+    58142.74093234812
+   ],
+   "outputs": [
+    2400000.5,
+    58142.740942801174
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttcg",
+   "inputs": [
+    2451545.0,
+    -31838.977980063017
+   ],
+   "outputs": [
+    2451545.0,
+    -31838.97799639797
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttcg",
+   "inputs": [
+    2400000.5,
+    24521.592891380627
+   ],
+   "outputs": [
+    2400000.5,
+    24521.59287840213
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcgtt",
+   "inputs": [
+    2453750.5,
+    0.892482639
+   ],
+   "outputs": [
+    2453750.5,
+    0.8924752467491465
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcgtt",
+   "inputs": [
+    0.892482639,
+    2453750.5
+   ],
+   "outputs": [
+    0.8924752467491465,
+    2453750.5
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcgtt",
+   "inputs": [
+    2451545.0,
+    0.0
+   ],
+   "outputs": [
+    2451545.0,
+    -5.854551917460643e-06
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcgtt",
+   "inputs": [
+    0.0,
+    2451545.0
+   ],
+   "outputs": [
+    -5.854551917460643e-06,
+    2451545.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcgtt",
+   "inputs": [
+    2443144.5,
+    0.0003725
+   ],
+   "outputs": [
+    2443144.5,
+    0.0003725
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcgtt",
+   "inputs": [
+    2451545.0,
+    -12907.55247736082
+   ],
+   "outputs": [
+    2451545.0,
+    -12907.552474219723
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcgtt",
+   "inputs": [
+    2400000.5,
+    81471.08295119164
+   ],
+   "outputs": [
+    2400000.5,
+    81471.08292448038
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcgtt",
+   "inputs": [
+    2400000.5,
+    17051.132726206786
+   ],
+   "outputs": [
+    2400000.5,
+    17051.132744391663
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcgtt",
+   "inputs": [
+    2451545.0,
+    15111.136179275454
+   ],
+   "outputs": [
+    2451545.0,
+    15111.136162889514
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcgtt",
+   "inputs": [
+    2451545.0,
+    -33576.333890065674
+   ],
+   "outputs": [
+    2451545.0,
+    -33576.33387251991
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcgtt",
+   "inputs": [
+    2451545.0,
+    22605.539708250093
+   ],
+   "outputs": [
+    2451545.0,
+    22605.539686641085
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcgtt",
+   "inputs": [
+    2400000.5,
+    66108.69836084286
+   ],
+   "outputs": [
+    2400000.5,
+    66108.69834483809
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcgtt",
+   "inputs": [
+    2400000.5,
+    59742.32822875106
+   ],
+   "outputs": [
+    2400000.5,
+    59742.3282171832
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcgtt",
+   "inputs": [
+    2400000.5,
+    56955.8259187756
+   ],
+   "outputs": [
+    2400000.5,
+    56955.82590914974
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcgtt",
+   "inputs": [
+    2400000.5,
+    71641.7869368725
+   ],
+   "outputs": [
+    2400000.5,
+    71641.78691701156
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcgtt",
+   "inputs": [
+    2451545.0,
+    -7396.738497028669
+   ],
+   "outputs": [
+    2451545.0,
+    -7396.73849772822
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcgtt",
+   "inputs": [
+    2400000.5,
+    40364.83958829896
+   ],
+   "outputs": [
+    2400000.5,
+    40364.83959023583
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcgtt",
+   "inputs": [
+    2400000.5,
+    20119.98968550021
+   ],
+   "outputs": [
+    2400000.5,
+    20119.989701546314
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcgtt",
+   "inputs": [
+    2400000.5,
+    32258.41867606385
+   ],
+   "outputs": [
+    2400000.5,
+    32258.41868365033
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcgtt",
+   "inputs": [
+    2400000.5,
+    19337.231887511873
+   ],
+   "outputs": [
+    2400000.5,
+    19337.2319041035
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcgtt",
+   "inputs": [
+    2451545.0,
+    21483.497423474073
+   ],
+   "outputs": [
+    2451545.0,
+    21483.497402647048
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcgtt",
+   "inputs": [
+    2400000.5,
+    37044.67808193439
+   ],
+   "outputs": [
+    2400000.5,
+    37044.67808618519
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcgtt",
+   "inputs": [
+    2451545.0,
+    -36045.02919583948
+   ],
+   "outputs": [
+    2451545.0,
+    -36045.0291765732
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcgtt",
+   "inputs": [
+    2400000.5,
+    52871.23802117376
+   ],
+   "outputs": [
+    2400000.5,
+    52871.23801439457
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcgtt",
+   "inputs": [
+    2451545.0,
+    -20491.4540664277
+   ],
+   "outputs": [
+    2451545.0,
+    -20491.454058001164
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtcb",
+   "inputs": [
+    2453750.5,
+    0.892482639
+   ],
+   "outputs": [
+    2453750.5,
+    0.8926471017195899
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtcb",
+   "inputs": [
+    0.892482639,
+    2453750.5
+   ],
+   "outputs": [
+    0.8926471017195899,
+    2453750.5
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtcb",
+   "inputs": [
+    2451545.0,
+    0.0
+   ],
+   "outputs": [
+    2451545.0,
+    0.00013025216745659132
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtcb",
+   "inputs": [
+    0.0,
+    2451545.0
+   ],
+   "outputs": [
+    0.00013025216745659132,
+    2451545.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtcb",
+   "inputs": [
+    2443144.5,
+    0.0003725
+   ],
+   "outputs": [
+    2443144.5,
+    0.0003725007581018636
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtcb",
+   "inputs": [
+    2400000.5,
+    62594.926454348315
+   ],
+   "outputs": [
+    2400000.5,
+    62594.92675593953
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtcb",
+   "inputs": [
+    2451545.0,
+    -5316.227471007245
+   ],
+   "outputs": [
+    2451545.0,
+    -5316.227423184237
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtcb",
+   "inputs": [
+    2400000.5,
+    76878.67270987123
+   ],
+   "outputs": [
+    2400000.5,
+    76878.67323293476
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtcb",
+   "inputs": [
+    2451545.0,
+    8649.368280661118
+   ],
+   "outputs": [
+    2451545.0,
+    8649.368545023453
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtcb",
+   "inputs": [
+    2400000.5,
+    86976.2561366524
+   ],
+   "outputs": [
+    2400000.5,
+    86976.25681628096
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtcb",
+   "inputs": [
+    2400000.5,
+    52592.47678477084
+   ],
+   "outputs": [
+    2400000.5,
+    52592.4769312721
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtcb",
+   "inputs": [
+    2400000.5,
+    34695.81501833197
+   ],
+   "outputs": [
+    2400000.5,
+    34695.814887341934
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtcb",
+   "inputs": [
+    2451545.0,
+    -35594.08488176702
+   ],
+   "outputs": [
+    2451545.0,
+    -35594.08530340818
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtcb",
+   "inputs": [
+    2400000.5,
+    83694.91703161431
+   ],
+   "outputs": [
+    2400000.5,
+    83694.91766036506
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtcb",
+   "inputs": [
+    2451545.0,
+    -1320.4043116645043
+   ],
+   "outputs": [
+    2451545.0,
+    -1320.404201885467
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtcb",
+   "inputs": [
+    2400000.5,
+    62345.98565576075
+   ],
+   "outputs": [
+    2400000.5,
+    62345.98595349209
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtcb",
+   "inputs": [
+    2400000.5,
+    57921.15451332714
+   ],
+   "outputs": [
+    2400000.5,
+    57921.1547424506
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtcb",
+   "inputs": [
+    2400000.5,
+    17721.143396223022
+   ],
+   "outputs": [
+    2400000.5,
+    17721.14300203735
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtcb",
+   "inputs": [
+    2400000.5,
+    42555.41308769108
+   ],
+   "outputs": [
+    2400000.5,
+    42555.413078565674
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtcb",
+   "inputs": [
+    2451545.0,
+    13261.226807436069
+   ],
+   "outputs": [
+    2451545.0,
+    13261.227143306183
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtcb",
+   "inputs": [
+    2451545.0,
+    -5629.7727148065605
+   ],
+   "outputs": [
+    2451545.0,
+    -5629.772671845133
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtcb",
+   "inputs": [
+    2400000.5,
+    31328.30750441028
+   ],
+   "outputs": [
+    2400000.5,
+    31328.30732120638
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtcb",
+   "inputs": [
+    2451545.0,
+    23637.117588167617
+   ],
+   "outputs": [
+    2451545.0,
+    23637.11808491797
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtcb",
+   "inputs": [
+    2451545.0,
+    25713.721991350416
+   ],
+   "outputs": [
+    2451545.0,
+    25713.722520298932
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtcb",
+   "inputs": [
+    2400000.5,
+    77824.02487765852
+   ],
+   "outputs": [
+    2400000.5,
+    77824.02541537992
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcbtdb",
+   "inputs": [
+    2453750.5,
+    0.892482639
+   ],
+   "outputs": [
+    2453750.5,
+    0.8923181762829601
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcbtdb",
+   "inputs": [
+    0.892482639,
+    2453750.5
+   ],
+   "outputs": [
+    0.8923181762829601,
+    2453750.5
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcbtdb",
+   "inputs": [
+    2451545.0,
+    0.0
+   ],
+   "outputs": [
+    2451545.0,
+    -0.00013025216543700573
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcbtdb",
+   "inputs": [
+    0.0,
+    2451545.0
+   ],
+   "outputs": [
+    -0.00013025216543700573,
+    2451545.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcbtdb",
+   "inputs": [
+    2443144.5,
+    0.0003725
+   ],
+   "outputs": [
+    2443144.5,
+    0.00037249924189814814
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcbtdb",
+   "inputs": [
+    2400000.5,
+    64776.04270765761
+   ],
+   "outputs": [
+    2400000.5,
+    64776.04237224776
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcbtdb",
+   "inputs": [
+    2451545.0,
+    1039.940622221322
+   ],
+   "outputs": [
+    2451545.0,
+    1039.9404758446717
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcbtdb",
+   "inputs": [
+    2451545.0,
+    -22206.19094113654
+   ],
+   "outputs": [
+    2451545.0,
+    -22206.190727077326
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcbtdb",
+   "inputs": [
+    2400000.5,
+    84157.7384817899
+   ],
+   "outputs": [
+    2400000.5,
+    84157.73784586303
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcbtdb",
+   "inputs": [
+    2400000.5,
+    60238.75189573567
+   ],
+   "outputs": [
+    2400000.5,
+    60238.75163067741
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcbtdb",
+   "inputs": [
+    2451545.0,
+    -19961.05315045476
+   ],
+   "outputs": [
+    2451545.0,
+    -19961.05297120685
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcbtdb",
+   "inputs": [
+    2451545.0,
+    10154.101758442535
+   ],
+   "outputs": [
+    2451545.0,
+    10154.101470749014
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcbtdb",
+   "inputs": [
+    2400000.5,
+    46845.75680450583
+   ],
+   "outputs": [
+    2400000.5,
+    46845.75674710861
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcbtdb",
+   "inputs": [
+    2451545.0,
+    29662.064413184024
+   ],
+   "outputs": [
+    2451545.0,
+    29662.063823015687
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcbtdb",
+   "inputs": [
+    2451545.0,
+    -29875.54933785498
+   ],
+   "outputs": [
+    2451545.0,
+    -29875.549004880846
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcbtdb",
+   "inputs": [
+    2451545.0,
+    12698.522367457794
+   ],
+   "outputs": [
+    2451545.0,
+    12698.522040312528
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcbtdb",
+   "inputs": [
+    2451545.0,
+    -8657.237532113355
+   ],
+   "outputs": [
+    2451545.0,
+    -8657.23752813334
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcbtdb",
+   "inputs": [
+    2400000.5,
+    23083.262163615753
+   ],
+   "outputs": [
+    2400000.5,
+    23083.262474660707
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcbtdb",
+   "inputs": [
+    2400000.5,
+    45761.800468522386
+   ],
+   "outputs": [
+    2400000.5,
+    45761.800427932125
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcbtdb",
+   "inputs": [
+    2451545.0,
+    16134.784773591673
+   ],
+   "outputs": [
+    2451545.0,
+    16134.78439316648
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcbtdb",
+   "inputs": [
+    2400000.5,
+    74583.75591153113
+   ],
+   "outputs": [
+    2400000.5,
+    74583.75542405075
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcbtdb",
+   "inputs": [
+    2451545.0,
+    -6448.7265311576775
+   ],
+   "outputs": [
+    2451545.0,
+    -6448.726561421064
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcbtdb",
+   "inputs": [
+    2451545.0,
+    18678.79197307949
+   ],
+   "outputs": [
+    2451545.0,
+    18678.791553208965
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcbtdb",
+   "inputs": [
+    2400000.5,
+    44419.71563431619
+   ],
+   "outputs": [
+    2400000.5,
+    44419.71561453522
+   ],
+   "status": 0
+  },
+  {
+   "function": "tcbtdb",
+   "inputs": [
+    2400000.5,
+    51230.517449075945
+   ],
+   "outputs": [
+    2400000.5,
+    51230.51732369214
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttdb",
+   "inputs": [
+    2453750.5,
+    0.892482639,
+    -0.000201
+   ],
+   "outputs": [
+    2453750.5,
+    0.8924826366736112
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttdb",
+   "inputs": [
+    0.892482639,
+    2453750.5,
+    -0.000201
+   ],
+   "outputs": [
+    0.8924826366736112,
+    2453750.5
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttdb",
+   "inputs": [
+    2451545.0,
+    0.0,
+    -0.000201
+   ],
+   "outputs": [
+    2451545.0,
+    -2.326388888888889e-09
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttdb",
+   "inputs": [
+    0.0,
+    2451545.0,
+    -0.000201
+   ],
+   "outputs": [
+    -2.326388888888889e-09,
+    2451545.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttdb",
+   "inputs": [
+    2443144.5,
+    0.0003725,
+    -0.000201
+   ],
+   "outputs": [
+    2443144.5,
+    0.0003724976736111111
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttdb",
+   "inputs": [
+    2451545.0,
+    626.2112362398839,
+    6.430770041815402e-05
+   ],
+   "outputs": [
+    2451545.0,
+    626.2112362406282
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttdb",
+   "inputs": [
+    2400000.5,
+    18725.296623043607,
+    0.0011252582802708988
+   ],
+   "outputs": [
+    2400000.5,
+    18725.29662305663
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttdb",
+   "inputs": [
+    2400000.5,
+    42948.24204354167,
+    -0.0003208311876365783
+   ],
+   "outputs": [
+    2400000.5,
+    42948.24204353796
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttdb",
+   "inputs": [
+    2451545.0,
+    7638.557520931485,
+    -0.0014502425987291821
+   ],
+   "outputs": [
+    2451545.0,
+    7638.557520914699
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttdb",
+   "inputs": [
+    2400000.5,
+    73357.34447061282,
+    0.0005515312728860665
+   ],
+   "outputs": [
+    2400000.5,
+    73357.34447061921
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttdb",
+   "inputs": [
+    2451545.0,
+    -22830.57932685926,
+    0.001390298577036777
+   ],
+   "outputs": [
+    2451545.0,
+    -22830.57932684317
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttdb",
+   "inputs": [
+    2451545.0,
+    -10791.561971356263,
+    -0.0005128458784521587
+   ],
+   "outputs": [
+    2451545.0,
+    -10791.561971362198
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttdb",
+   "inputs": [
+    2400000.5,
+    32094.791336493498,
+    0.0004377418072267945
+   ],
+   "outputs": [
+    2400000.5,
+    32094.791336498565
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttdb",
+   "inputs": [
+    2400000.5,
+    75441.63457860408,
+    0.0006736484659899016
+   ],
+   "outputs": [
+    2400000.5,
+    75441.63457861188
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttdb",
+   "inputs": [
+    2400000.5,
+    58796.15318828801,
+    0.0004319295011783275
+   ],
+   "outputs": [
+    2400000.5,
+    58796.15318829301
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttdb",
+   "inputs": [
+    2451545.0,
+    2144.0951800352486,
+    0.0002363658472556453
+   ],
+   "outputs": [
+    2451545.0,
+    2144.0951800379844
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttdb",
+   "inputs": [
+    2400000.5,
+    54386.2142039657,
+    -0.001476395066521763
+   ],
+   "outputs": [
+    2400000.5,
+    54386.214203948606
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttdb",
+   "inputs": [
+    2451545.0,
+    -9488.616231903907,
+    0.0008894984701146127
+   ],
+   "outputs": [
+    2451545.0,
+    -9488.616231893611
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttdb",
+   "inputs": [
+    2451545.0,
+    18723.95581975799,
+    0.001573325130193166
+   ],
+   "outputs": [
+    2451545.0,
+    18723.955819776198
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttdb",
+   "inputs": [
+    2451545.0,
+    13795.62410269396,
+    -0.0008897370712145963
+   ],
+   "outputs": [
+    2451545.0,
+    13795.624102683663
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttdb",
+   "inputs": [
+    2400000.5,
+    68299.56728319215,
+    -0.0014943924917941288
+   ],
+   "outputs": [
+    2400000.5,
+    68299.56728317485
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttdb",
+   "inputs": [
+    2400000.5,
+    27384.767712313427,
+    -0.0006939995063964918
+   ],
+   "outputs": [
+    2400000.5,
+    27384.767712305395
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttdb",
+   "inputs": [
+    2451545.0,
+    -10365.399386630172,
+    0.001617403205817872
+   ],
+   "outputs": [
+    2451545.0,
+    -10365.399386611452
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttdb",
+   "inputs": [
+    2400000.5,
+    25473.5770487575,
+    0.0010144340545725045
+   ],
+   "outputs": [
+    2400000.5,
+    25473.57704876924
+   ],
+   "status": 0
+  },
+  {
+   "function": "tttdb",
+   "inputs": [
+    2400000.5,
+    43080.244367549414,
+    -0.0005520376564707283
+   ],
+   "outputs": [
+    2400000.5,
+    43080.244367543026
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtt",
+   "inputs": [
+    2453750.5,
+    0.892482639,
+    -0.000201
+   ],
+   "outputs": [
+    2453750.5,
+    0.8924826413263889
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtt",
+   "inputs": [
+    0.892482639,
+    2453750.5,
+    -0.000201
+   ],
+   "outputs": [
+    0.8924826413263889,
+    2453750.5
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtt",
+   "inputs": [
+    2451545.0,
+    0.0,
+    -0.000201
+   ],
+   "outputs": [
+    2451545.0,
+    2.326388888888889e-09
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtt",
+   "inputs": [
+    0.0,
+    2451545.0,
+    -0.000201
+   ],
+   "outputs": [
+    2.326388888888889e-09,
+    2451545.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtt",
+   "inputs": [
+    2443144.5,
+    0.0003725,
+    -0.000201
+   ],
+   "outputs": [
+    2443144.5,
+    0.0003725023263888889
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtt",
+   "inputs": [
+    2451545.0,
+    1853.9177400708504,
+    0.0010243847801795476
+   ],
+   "outputs": [
+    2451545.0,
+    1853.917740058994
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtt",
+   "inputs": [
+    2400000.5,
+    80530.9342965977,
+    -0.0013735190966714906
+   ],
+   "outputs": [
+    2400000.5,
+    80530.93429661359
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtt",
+   "inputs": [
+    2400000.5,
+    30938.547349218366,
+    -0.0016042904218927106
+   ],
+   "outputs": [
+    2400000.5,
+    30938.547349236935
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtt",
+   "inputs": [
+    2451545.0,
+    32586.22767877947,
+    -0.0007252230603812238
+   ],
+   "outputs": [
+    2451545.0,
+    32586.22767878786
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtt",
+   "inputs": [
+    2400000.5,
+    24371.51675136172,
+    0.0007404900740746562
+   ],
+   "outputs": [
+    2400000.5,
+    24371.51675135315
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtt",
+   "inputs": [
+    2400000.5,
+    22294.359638329704,
+    -0.0005262072199902251
+   ],
+   "outputs": [
+    2400000.5,
+    22294.359638335794
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtt",
+   "inputs": [
+    2400000.5,
+    83445.02498547066,
+    0.0007699105905103413
+   ],
+   "outputs": [
+    2400000.5,
+    83445.02498546176
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtt",
+   "inputs": [
+    2451545.0,
+    7255.296480770339,
+    -0.0002643461576675335
+   ],
+   "outputs": [
+    2451545.0,
+    7255.296480773399
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtt",
+   "inputs": [
+    2400000.5,
+    59393.907893971256,
+    -0.0009615294081797896
+   ],
+   "outputs": [
+    2400000.5,
+    59393.90789398239
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtt",
+   "inputs": [
+    2451545.0,
+    1456.984670798658,
+    -0.0014254234887252752
+   ],
+   "outputs": [
+    2451545.0,
+    1456.984670815156
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtt",
+   "inputs": [
+    2451545.0,
+    -1736.0633032312326,
+    -0.001407671572460822
+   ],
+   "outputs": [
+    2451545.0,
+    -1736.06330321494
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtt",
+   "inputs": [
+    2400000.5,
+    64840.59947567455,
+    0.0007567705206864711
+   ],
+   "outputs": [
+    2400000.5,
+    64840.59947566579
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtt",
+   "inputs": [
+    2400000.5,
+    21939.194395065377,
+    0.0005264409190243564
+   ],
+   "outputs": [
+    2400000.5,
+    21939.194395059283
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtt",
+   "inputs": [
+    2400000.5,
+    34433.33760259841,
+    -0.0009373000527065249
+   ],
+   "outputs": [
+    2400000.5,
+    34433.33760260926
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtt",
+   "inputs": [
+    2451545.0,
+    -11096.969262952683,
+    4.743153328372546e-05
+   ],
+   "outputs": [
+    2451545.0,
+    -11096.969262953233
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtt",
+   "inputs": [
+    2451545.0,
+    10012.21085670458,
+    0.0016463924025155805
+   ],
+   "outputs": [
+    2451545.0,
+    10012.210856685524
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtt",
+   "inputs": [
+    2400000.5,
+    74127.31953174571,
+    -0.00011473526966085824
+   ],
+   "outputs": [
+    2400000.5,
+    74127.31953174704
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtt",
+   "inputs": [
+    2400000.5,
+    59620.169394569086,
+    0.0014333927868058
+   ],
+   "outputs": [
+    2400000.5,
+    59620.1693945525
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtt",
+   "inputs": [
+    2400000.5,
+    59565.16211841535,
+    0.00044386075630308843
+   ],
+   "outputs": [
+    2400000.5,
+    59565.16211841021
+   ],
+   "status": 0
+  },
+  {
+   "function": "tdbtt",
+   "inputs": [
+    2400000.5,
+    70061.74961921868,
+    -0.00016002203384343143
+   ],
+   "outputs": [
+    2400000.5,
+    70061.74961922053
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiut1",
+   "inputs": [
+    2453750.5,
+    0.892482639,
+    -32.6659
+   ],
+   "outputs": [
+    2453750.5,
+    0.8921045614537038
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiut1",
+   "inputs": [
+    0.892482639,
+    2453750.5,
+    -32.6659
+   ],
+   "outputs": [
+    0.8921045614537038,
+    2453750.5
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiut1",
+   "inputs": [
+    2451545.0,
+    0.0,
+    -32.6659
+   ],
+   "outputs": [
+    2451545.0,
+    -0.0003780775462962963
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiut1",
+   "inputs": [
+    0.0,
+    2451545.0,
+    -32.6659
+   ],
+   "outputs": [
+    -0.0003780775462962963,
+    2451545.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiut1",
+   "inputs": [
+    2443144.5,
+    0.0003725,
+    -32.6659
+   ],
+   "outputs": [
+    2443144.5,
+    -5.577546296296277e-06
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiut1",
+   "inputs": [
+    2400000.5,
+    28517.541382993742,
+    -0.2839617278495652
+   ],
+   "outputs": [
+    2400000.5,
+    28517.54137970715
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiut1",
+   "inputs": [
+    2400000.5,
+    18669.45766424835,
+    -37.70209181950041
+   ],
+   "outputs": [
+    2400000.5,
+    18669.457227881547
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiut1",
+   "inputs": [
+    2451545.0,
+    -28705.427337490946,
+    -37.51275816705656
+   ],
+   "outputs": [
+    2451545.0,
+    -28705.42777166639
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiut1",
+   "inputs": [
+    2451545.0,
+    17746.047458955974,
+    -2.041450140095968
+   ],
+   "outputs": [
+    2451545.0,
+    17746.04743532808
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiut1",
+   "inputs": [
+    2400000.5,
+    78723.859398938,
+    -7.589058032509662
+   ],
+   "outputs": [
+    2400000.5,
+    78723.85931110168
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiut1",
+   "inputs": [
+    2400000.5,
+    45656.703249522136,
+    -40.63020097894389
+   ],
+   "outputs": [
+    2400000.5,
+    45656.70277926518
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiut1",
+   "inputs": [
+    2400000.5,
+    41356.35466280147,
+    -20.49361690417754
+   ],
+   "outputs": [
+    2400000.5,
+    41356.35442560683
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiut1",
+   "inputs": [
+    2400000.5,
+    76388.7651603402,
+    -26.598081261615928
+   ],
+   "outputs": [
+    2400000.5,
+    76388.76485249204
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiut1",
+   "inputs": [
+    2451545.0,
+    -8696.147089493941,
+    -13.150623807114584
+   ],
+   "outputs": [
+    2451545.0,
+    -8696.147241700235
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiut1",
+   "inputs": [
+    2451545.0,
+    -23277.43336884436,
+    -10.725905034627267
+   ],
+   "outputs": [
+    2451545.0,
+    -23277.433492986776
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiut1",
+   "inputs": [
+    2451545.0,
+    14668.628867526037,
+    -35.742305450723606
+   ],
+   "outputs": [
+    2451545.0,
+    14668.628453841946
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiut1",
+   "inputs": [
+    2451545.0,
+    -31101.65644230379,
+    -4.598636544068675
+   ],
+   "outputs": [
+    2451545.0,
+    -31101.65649552875
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiut1",
+   "inputs": [
+    2400000.5,
+    73525.18166974219,
+    -27.014917348237265
+   ],
+   "outputs": [
+    2400000.5,
+    73525.18135706954
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiut1",
+   "inputs": [
+    2451545.0,
+    25351.76694340128,
+    -3.5665969444494365
+   ],
+   "outputs": [
+    2451545.0,
+    25351.76690212122
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiut1",
+   "inputs": [
+    2400000.5,
+    45421.55222222297,
+    4.954806852524072
+   ],
+   "outputs": [
+    2400000.5,
+    45421.55227957027
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiut1",
+   "inputs": [
+    2400000.5,
+    32397.348330573044,
+    -34.25340341700956
+   ],
+   "outputs": [
+    2400000.5,
+    32397.347934121615
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiut1",
+   "inputs": [
+    2400000.5,
+    48023.3739864673,
+    4.75166756753066
+   ],
+   "outputs": [
+    2400000.5,
+    48023.37404146345
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiut1",
+   "inputs": [
+    2451545.0,
+    34708.09627423469,
+    -27.138273799604416
+   ],
+   "outputs": [
+    2451545.0,
+    34708.0959601343
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiut1",
+   "inputs": [
+    2400000.5,
+    68909.3264578123,
+    -19.098403763394927
+   ],
+   "outputs": [
+    2400000.5,
+    68909.32623676596
+   ],
+   "status": 0
+  },
+  {
+   "function": "taiut1",
+   "inputs": [
+    2400000.5,
+    15390.04130421613,
+    -31.378861434862962
+   ],
+   "outputs": [
+    2400000.5,
+    15390.040941034864
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tai",
+   "inputs": [
+    2453750.5,
+    0.892482639,
+    -32.6659
+   ],
+   "outputs": [
+    2453750.5,
+    0.8928607165462963
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tai",
+   "inputs": [
+    0.892482639,
+    2453750.5,
+    -32.6659
+   ],
+   "outputs": [
+    0.8928607165462963,
+    2453750.5
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tai",
+   "inputs": [
+    2451545.0,
+    0.0,
+    -32.6659
+   ],
+   "outputs": [
+    2451545.0,
+    0.0003780775462962963
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tai",
+   "inputs": [
+    0.0,
+    2451545.0,
+    -32.6659
+   ],
+   "outputs": [
+    0.0003780775462962963,
+    2451545.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tai",
+   "inputs": [
+    2443144.5,
+    0.0003725,
+    -32.6659
+   ],
+   "outputs": [
+    2443144.5,
+    0.0007505775462962963
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tai",
+   "inputs": [
+    2400000.5,
+    59096.59230278729,
+    -16.438086673654617
+   ],
+   "outputs": [
+    2400000.5,
+    59096.592493042925
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tai",
+   "inputs": [
+    2400000.5,
+    78611.55823495651,
+    -7.348854238828018
+   ],
+   "outputs": [
+    2400000.5,
+    78611.55832001269
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tai",
+   "inputs": [
+    2400000.5,
+    51287.965201250256,
+    4.888050548749931
+   ],
+   "outputs": [
+    2400000.5,
+    51287.965144675596
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tai",
+   "inputs": [
+    2451545.0,
+    6439.4088496039185,
+    -19.215424672461644
+   ],
+   "outputs": [
+    2451545.0,
+    6439.409072004667
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tai",
+   "inputs": [
+    2400000.5,
+    43790.38674312127,
+    -21.363150200156372
+   ],
+   "outputs": [
+    2400000.5,
+    43790.38699037996
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tai",
+   "inputs": [
+    2451545.0,
+    -9433.402508357009,
+    -21.539937571442206
+   ],
+   "outputs": [
+    2451545.0,
+    -9433.402259052176
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tai",
+   "inputs": [
+    2451545.0,
+    26630.36889569475,
+    -37.38820888349857
+   ],
+   "outputs": [
+    2451545.0,
+    26630.36932842865
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tai",
+   "inputs": [
+    2451545.0,
+    7633.904465800631,
+    -43.8955872637024
+   ],
+   "outputs": [
+    2451545.0,
+    7633.9049738514095
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tai",
+   "inputs": [
+    2400000.5,
+    24254.529870764753,
+    -2.0037559370250904
+   ],
+   "outputs": [
+    2400000.5,
+    24254.529893956373
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tai",
+   "inputs": [
+    2451545.0,
+    -18057.695403542697,
+    -35.725821968918105
+   ],
+   "outputs": [
+    2451545.0,
+    -18057.694990049386
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tai",
+   "inputs": [
+    2400000.5,
+    28742.337841745633,
+    -27.164414685064223
+   ],
+   "outputs": [
+    2400000.5,
+    28742.33815614858
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tai",
+   "inputs": [
+    2400000.5,
+    45357.39297498793,
+    -23.629188529842292
+   ],
+   "outputs": [
+    2400000.5,
+    45357.39324847391
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tai",
+   "inputs": [
+    2451545.0,
+    25064.646226498946,
+    -2.215466464443608
+   ],
+   "outputs": [
+    2451545.0,
+    25064.64625214092
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tai",
+   "inputs": [
+    2451545.0,
+    -36434.3580473028,
+    -14.744073830943933
+   ],
+   "outputs": [
+    2451545.0,
+    -36434.3578766538
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tai",
+   "inputs": [
+    2451545.0,
+    -29483.851097719395,
+    -23.667839596301807
+   ],
+   "outputs": [
+    2451545.0,
+    -29483.850823786066
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tai",
+   "inputs": [
+    2451545.0,
+    -36282.578318710075,
+    -16.860285234446685
+   ],
+   "outputs": [
+    2451545.0,
+    -36282.57812356789
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tai",
+   "inputs": [
+    2400000.5,
+    22826.202017928208,
+    -29.15182953818708
+   ],
+   "outputs": [
+    2400000.5,
+    22826.202355333644
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tai",
+   "inputs": [
+    2400000.5,
+    19567.128564061662,
+    -35.31051150642405
+   ],
+   "outputs": [
+    2400000.5,
+    19567.128972748138
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tai",
+   "inputs": [
+    2451545.0,
+    33537.63505520768,
+    -30.83973537497784
+   ],
+   "outputs": [
+    2451545.0,
+    33537.63541214906
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tai",
+   "inputs": [
+    2400000.5,
+    25233.07961038516,
+    -0.8708794275298928
+   ],
+   "outputs": [
+    2400000.5,
+    25233.079620464785
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tt",
+   "inputs": [
+    2453750.5,
+    0.892482639,
+    64.8499
+   ],
+   "outputs": [
+    2453750.5,
+    0.8932332165462963
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tt",
+   "inputs": [
+    0.892482639,
+    2453750.5,
+    64.8499
+   ],
+   "outputs": [
+    0.8932332165462963,
+    2453750.5
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tt",
+   "inputs": [
+    2451545.0,
+    0.0,
+    64.8499
+   ],
+   "outputs": [
+    2451545.0,
+    0.0007505775462962964
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tt",
+   "inputs": [
+    0.0,
+    2451545.0,
+    64.8499
+   ],
+   "outputs": [
+    0.0007505775462962964,
+    2451545.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tt",
+   "inputs": [
+    2443144.5,
+    0.0003725,
+    64.8499
+   ],
+   "outputs": [
+    2443144.5,
+    0.0011230775462962965
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tt",
+   "inputs": [
+    2400000.5,
+    46065.172087325016,
+    6.166348962727412
+   ],
+   "outputs": [
+    2400000.5,
+    46065.1721586948
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tt",
+   "inputs": [
+    2451545.0,
+    7896.838586586986,
+    38.358229791907476
+   ],
+   "outputs": [
+    2451545.0,
+    7896.839030547979
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tt",
+   "inputs": [
+    2451545.0,
+    18611.982967098018,
+    186.36949572367334
+   ],
+   "outputs": [
+    2451545.0,
+    18611.98512415237
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tt",
+   "inputs": [
+    2400000.5,
+    52402.41723083147,
+    95.44425269976445
+   ],
+   "outputs": [
+    2400000.5,
+    52402.418335510316
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tt",
+   "inputs": [
+    2451545.0,
+    14398.934282380324,
+    15.722940956132867
+   ],
+   "outputs": [
+    2451545.0,
+    14398.934464358807
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tt",
+   "inputs": [
+    2451545.0,
+    5146.424566426911,
+    11.02944249489871
+   ],
+   "outputs": [
+    2451545.0,
+    5146.424694082495
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tt",
+   "inputs": [
+    2400000.5,
+    61484.75568042019,
+    169.0597676990229
+   ],
+   "outputs": [
+    2400000.5,
+    61484.75763713046
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tt",
+   "inputs": [
+    2451545.0,
+    30918.222934922494,
+    118.10837467253889
+   ],
+   "outputs": [
+    2451545.0,
+    30918.224301917573
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tt",
+   "inputs": [
+    2451545.0,
+    -6106.557653175743,
+    182.48788445328972
+   ],
+   "outputs": [
+    2451545.0,
+    -6106.555541047451
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tt",
+   "inputs": [
+    2451545.0,
+    11999.977880878228,
+    69.73623305872735
+   ],
+   "outputs": [
+    2451545.0,
+    11999.978688010555
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tt",
+   "inputs": [
+    2451545.0,
+    -35095.69435609939,
+    31.543814551837073
+   ],
+   "outputs": [
+    2451545.0,
+    -35095.69399100894
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tt",
+   "inputs": [
+    2451545.0,
+    33921.615112095344,
+    160.67984159874317
+   ],
+   "outputs": [
+    2451545.0,
+    33921.61697181573
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tt",
+   "inputs": [
+    2451545.0,
+    22197.81676880532,
+    99.96888106640209
+   ],
+   "outputs": [
+    2451545.0,
+    22197.817925852556
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tt",
+   "inputs": [
+    2400000.5,
+    47803.278012523915,
+    151.8549826075366
+   ],
+   "outputs": [
+    2400000.5,
+    47803.27977010473
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tt",
+   "inputs": [
+    2400000.5,
+    71718.8540891108,
+    147.65431378824735
+   ],
+   "outputs": [
+    2400000.5,
+    71718.85579807276
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tt",
+   "inputs": [
+    2451545.0,
+    30712.281740186256,
+    103.60936543184809
+   ],
+   "outputs": [
+    2451545.0,
+    30712.282939368724
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tt",
+   "inputs": [
+    2400000.5,
+    46036.015271987155,
+    159.84210472938486
+   ],
+   "outputs": [
+    2400000.5,
+    46036.017122011515
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tt",
+   "inputs": [
+    2451545.0,
+    -2154.1812982769916,
+    1.416619092285865
+   ],
+   "outputs": [
+    2451545.0,
+    -2154.181281880937
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tt",
+   "inputs": [
+    2451545.0,
+    473.41529221236124,
+    34.77855630465589
+   ],
+   "outputs": [
+    2451545.0,
+    473.4156947419481
+   ],
+   "status": 0
+  },
+  {
+   "function": "ut1tt",
+   "inputs": [
+    2451545.0,
+    -1843.6559925038164,
+    172.98445823122452
+   ],
+   "outputs": [
+    2451545.0,
+    -1843.6539903688831
+   ],
+   "status": 0
+  },
+  {
+   "function": "ttut1",
+   "inputs": [
+    2453750.5,
+    0.892482639,
+    64.8499
+   ],
+   "outputs": [
+    2453750.5,
+    0.8917320614537038
+   ],
+   "status": 0
+  },
+  {
+   "function": "ttut1",
+   "inputs": [
+    0.892482639,
+    2453750.5,
+    64.8499
+   ],
+   "outputs": [
+    0.8917320614537038,
+    2453750.5
+   ],
+   "status": 0
+  },
+  {
+   "function": "ttut1",
+   "inputs": [
+    2451545.0,
+    0.0,
+    64.8499
+   ],
+   "outputs": [
+    2451545.0,
+    -0.0007505775462962964
+   ],
+   "status": 0
+  },
+  {
+   "function": "ttut1",
+   "inputs": [
+    0.0,
+    2451545.0,
+    64.8499
+   ],
+   "outputs": [
+    -0.0007505775462962964,
+    2451545.0
+   ],
+   "status": 0
+  },
+  {
+   "function": "ttut1",
+   "inputs": [
+    2443144.5,
+    0.0003725,
+    64.8499
+   ],
+   "outputs": [
+    2443144.5,
+    -0.0003780775462962964
+   ],
+   "status": 0
+  },
+  {
+   "function": "ttut1",
+   "inputs": [
+    2400000.5,
+    23908.81760329449,
+    59.24354619643799
+   ],
+   "outputs": [
+    2400000.5,
+    23908.816917605298
+   ],
+   "status": 0
+  },
+  {
+   "function": "ttut1",
+   "inputs": [
+    2400000.5,
+    51195.97348412159,
+    196.97951424607768
+   ],
+   "outputs": [
+    2400000.5,
+    51195.971204266105
+   ],
+   "status": 0
+  },
+  {
+   "function": "ttut1",
+   "inputs": [
+    2451545.0,
+    18274.93277584185,
+    182.88552102831022
+   ],
+   "outputs": [
+    2451545.0,
+    18274.930659111284
+   ],
+   "status": 0
+  },
+  {
+   "function": "ttut1",
+   "inputs": [
+    2400000.5,
+    27521.10934511552,
+    90.68646315339458
+   ],
+   "outputs": [
+    2400000.5,
+    27521.10829550368
+   ],
+   "status": 0
+  },
+  {
+   "function": "ttut1",
+   "inputs": [
+    2400000.5,
+    48330.39133927706,
+    170.54264353341247
+   ],
+   "outputs": [
+    2400000.5,
+    48330.38936540388
+   ],
+   "status": 0
+  },
+  {
+   "function": "ttut1",
+   "inputs": [
+    2400000.5,
+    66131.82588231123,
+    19.865399381943632
+   ],
+   "outputs": [
+    2400000.5,
+    66131.82565238762
+   ],
+   "status": 0
+  },
+  {
+   "function": "ttut1",
+   "inputs": [
+    2451545.0,
+    -3685.2691264858513,
+    67.25760021760047
+   ],
+   "outputs": [
+    2451545.0,
+    -3685.2699049302983
+   ],
+   "status": 0
+  },
+  {
+   "function": "ttut1",
+   "inputs": [
+    2451545.0,
+    -17715.609578190495,
+    15.542143326794537
+   ],
+   "outputs": [
+    2451545.0,
+    -17715.609758076414
+   ],
+   "status": 0
+  },
+  {
+   "function": "ttut1",
+   "inputs": [
+    2451545.0,
+    -20698.889667639414,
+    100.28284167244823
+   ],
+   "outputs": [
+    2451545.0,
+    -20698.89082832045
+   ],
+   "status": 0
+  },
+  {
+   "function": "ttut1",
+   "inputs": [
+    2451545.0,
+    36123.635673069584,
+    166.30813586536954
+   ],
+   "outputs": [
+    2451545.0,
+    36123.6337482069
+   ],
+   "status": 0
+  },
+  {
+   "function": "ttut1",
+   "inputs": [
+    2400000.5,
+    41944.39543980133,
+    17.88056048158479
+   ],
+   "outputs": [
+    2400000.5,
+    41944.3952328504
+   ],
+   "status": 0
+  },
+  {
+   "function": "ttut1",
+   "inputs": [
+    2451545.0,
+    -1689.7732457008897,
+    135.670445660665
+   ],
+   "outputs": [
+    2451545.0,
+    -1689.7748159606774
+   ],
+   "status": 0
+  },
+  {
+   "function": "ttut1",
+   "inputs": [
+    2451545.0,
+    -1038.005235131248,
+    70.9924955260365
+   ],
+   "outputs": [
+    2451545.0,
+    -1038.00605680365
+   ],
+   "status": 0
+  },
+  {
+   "function": "ttut1",
+   "inputs": [
+    2400000.5,
+    72777.41374720488,
+    124.70665562384971
+   ],
+   "outputs": [
+    2400000.5,
+    72777.4123038408
+   ],
+   "status": 0
+  },
+  {
+   "function": "ttut1",
+   "inputs": [
+    2451545.0,
+    28016.29261863647,
+    130.9512342541357
+   ],
+   "outputs": [
+    2451545.0,
+    28016.291102997187
+   ],
+   "status": 0
+  },
+  {
+   "function": "ttut1",
+   "inputs": [
+    2451545.0,
+    -30647.953320385743,
+    14.057986378055357
+   ],
+   "outputs": [
+    2451545.0,
+    -30647.95348309392
+   ],
+   "status": 0
+  },
+  {
+   "function": "ttut1",
+   "inputs": [
+    2400000.5,
+    65705.20434680201,
+    148.89612758138514
+   ],
+   "outputs": [
+    2400000.5,
+    65705.20262346721
+   ],
+   "status": 0
+  },
+  {
+   "function": "ttut1",
+   "inputs": [
+    2451545.0,
+    35938.721963388816,
+    2.5006046310471834
+   ],
+   "outputs": [
+    2451545.0,
+    35938.721934446636
+   ],
+   "status": 0
+  },
+  {
+   "function": "ttut1",
+   "inputs": [
+    2400000.5,
+    23749.505478995947,
+    124.47695174015342
+   ],
+   "outputs": [
+    2400000.5,
+    23749.504038290488
+   ],
+   "status": 0
+  },
+  {
+   "function": "ttut1",
+   "inputs": [
+    2451545.0,
+    -8221.750155043133,
+    199.13502302188047
+   ],
+   "outputs": [
+    2451545.0,
+    -8221.75245984664
+   ],
+   "status": 0
+  },
+  {
+   "function": "dtdb",
+   "inputs": [
+    2448939.5,
+    0.123,
+    0.76543,
+    5.0123,
+    5525.242,
+    3190.0
+   ],
+   "outputs": [
+    -0.0012803680059370025
+   ]
+  },
+  {
+   "function": "dtdb",
+   "inputs": [
+    2451545.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "outputs": [
+    -9.930719894379447e-05
+   ]
+  },
+  {
+   "function": "dtdb",
+   "inputs": [
+    0.123,
+    2448939.5,
+    0.76543,
+    5.0123,
+    5525.242,
+    3190.0
+   ],
+   "outputs": [
+    -0.0012803680059345153
+   ]
+  },
+  {
+   "function": "dtdb",
+   "inputs": [
+    2451545.0,
+    0.0,
+    1.25,
+    -1.0,
+    6378.0,
+    0.0
+   ],
+   "outputs": [
+    -9.81213477550722e-05
+   ]
+  },
+  {
+   "function": "dtdb",
+   "inputs": [
+    2451545.0,
+    0.0,
+    -0.3,
+    1.0,
+    0.0,
+    -6357.0
+   ],
+   "outputs": [
+    -9.915300324663002e-05
+   ]
+  },
+  {
+   "function": "dtdb",
+   "inputs": [
+    2451545.0,
+    29314.90582514103,
+    0.331310711319181,
+    1.9228355801016068,
+    4618.833570472022,
+    -5335.309811784367
+   ],
+   "outputs": [
+    0.0016721991685587807
+   ]
+  },
+  {
+   "function": "dtdb",
+   "inputs": [
+    2400000.5,
+    19639.20672318113,
+    0.7588178956251074,
+    0.4060690288704558,
+    3388.6824283901988,
+    3022.491618418442
+   ],
+   "outputs": [
+    -0.0013111091143334721
+   ]
+  },
+  {
+   "function": "dtdb",
+   "inputs": [
+    2400000.5,
+    55754.18836750162,
+    0.8269832716956701,
+    2.112030049850514,
+    5595.2350510165,
+    -683.4768191766016
+   ],
+   "outputs": [
+    -0.00016251498194612608
+   ]
+  },
+  {
+   "function": "dtdb",
+   "inputs": [
+    2451545.0,
+    -23743.464238678403,
+    0.41778176289022295,
+    2.6916488843058044,
+    4843.12753200186,
+    983.8071353002506
+   ],
+   "outputs": [
+    -0.00011303812868796119
+   ]
+  },
+  {
+   "function": "dtdb",
+   "inputs": [
+    2451545.0,
+    10630.461304673605,
+    0.7588386663293665,
+    1.674696184712178,
+    62.029172403126154,
+    -1489.6188612458054
+   ],
+   "outputs": [
+    0.0009676232464702205
+   ]
+  },
+  {
+   "function": "dtdb",
+   "inputs": [
+    2400000.5,
+    48079.37653878885,
+    0.28434243539229376,
+    0.47785947133472506,
+    6032.320233678452,
+    4662.427759219439
+   ],
+   "outputs": [
+    -5.907979916125534e-05
+   ]
+  },
+  {
+   "function": "dtdb",
+   "inputs": [
+    2451545.0,
+    34285.29613994593,
+    0.2570210270334825,
+    1.8500657015924888,
+    5503.172939553913,
+    -1727.830373865595
+   ],
+   "outputs": [
+    -0.001311223764925576
+   ]
+  },
+  {
+   "function": "dtdb",
+   "inputs": [
+    2400000.5,
+    21540.490866340006,
+    0.7162185214565554,
+    0.670389241766904,
+    2548.2913553589633,
+    -4038.6260244850855
+   ],
+   "outputs": [
+    -0.0013516999287275602
+   ]
+  },
+  {
+   "function": "dtdb",
+   "inputs": [
+    2400000.5,
+    85137.39406644646,
+    0.1718082055931145,
+    2.4127732177126564,
+    6033.008638435673,
+    1034.1825788340439
+   ],
+   "outputs": [
+    -0.0004058246411679465
+   ]
+  },
+  {
+   "function": "dtdb",
+   "inputs": [
+    2451545.0,
+    20935.60538931968,
+    0.9547527551801819,
+    -2.0186349933209264,
+    2977.1347339019135,
+    -1428.4844431742995
+   ],
+   "outputs": [
+    0.0015391070115511301
+   ]
+  },
+  {
+   "function": "dtdb",
+   "inputs": [
+    2400000.5,
+    75438.20004546648,
+    0.28125114995432987,
+    -0.49679635931038746,
+    4035.5768064594445,
+    -5710.305901042864
+   ],
+   "outputs": [
+    0.0008665483567414825
+   ]
+  },
+  {
+   "function": "dtdb",
+   "inputs": [
+    2400000.5,
+    72532.7966694502,
+    0.41394587622759726,
+    0.5865659225224471,
+    2219.4169299558275,
+    3874.3438954762078
+   ],
+   "outputs": [
+    0.00047712595862019886
+   ]
+  },
+  {
+   "function": "dtdb",
+   "inputs": [
+    2451545.0,
+    13880.608242113864,
+    0.5211425461111324,
+    -1.2691738948457485,
+    5236.056362611049,
+    -3194.765358395314
+   ],
+   "outputs": [
+    -3.977464597050599e-05
+   ]
+  },
+  {
+   "function": "dtdb",
+   "inputs": [
+    2400000.5,
+    56726.188634083854,
+    0.11723605155594241,
+    2.72868593488061,
+    1098.523689151574,
+    2710.741417784875
+   ],
+   "outputs": [
+    0.0014960194214950094
+   ]
+  },
+  {
+   "function": "dtdb",
+   "inputs": [
+    2451545.0,
+    21777.166779756393,
+    0.5075741140786625,
+    3.1152664094043194,
+    2082.793277513406,
+    -315.01271638689286
+   ],
+   "outputs": [
+    -0.001045627666492864
+   ]
+  },
+  {
+   "function": "dtdb",
+   "inputs": [
+    2400000.5,
+    71133.75065299413,
+    0.20030328977744427,
+    1.2005663293486242,
+    5609.886050181163,
+    3168.147629010904
+   ],
+   "outputs": [
+    -0.001173872887477233
+   ]
+  },
+  {
+   "function": "dtdb",
+   "inputs": [
+    2451545.0,
+    36479.26027922926,
+    0.3288664506398512,
+    -0.21267195874884504,
+    4075.027421815336,
+    5882.349210447102
+   ],
+   "outputs": [
+    -0.0012287020906685939
+   ]
+  },
+  {
+   "function": "dtdb",
+   "inputs": [
+    2400000.5,
+    41619.88290476232,
+    0.24043827267244633,
+    -2.138952426643204,
+    676.2812144839302,
+    1661.7477881065015
+   ],
+   "outputs": [
+    -0.0015301205755141323
+   ]
+  },
+  {
+   "function": "dtdb",
+   "inputs": [
+    2400000.5,
+    22986.79444822897,
+    0.6244897817632059,
+    -2.2302156870300633,
+    456.7206281895494,
+    -4672.074707180205
+   ],
+   "outputs": [
+    -0.00154213070450538
+   ]
+  },
+  {
+   "function": "dtdb",
+   "inputs": [
+    2400000.5,
+    70532.74908605378,
+    0.6579115109068651,
+    -0.6630228026801093,
+    4194.066457298969,
+    -1294.756500087572
+   ],
+   "outputs": [
+    -0.00021162392241976536
+   ]
+  },
+  {
+   "function": "era00",
+   "inputs": [
+    2400000.5,
+    54388.0
+   ],
+   "outputs": [
+    0.40228372400281387
+   ]
+  },
+  {
+   "function": "era00",
+   "inputs": [
+    54388.0,
+    2400000.5
+   ],
+   "outputs": [
+    0.40228372400281387
+   ]
+  },
+  {
+   "function": "era00",
+   "inputs": [
+    2451545.0,
+    0.0
+   ],
+   "outputs": [
+    4.894961212823756
+   ]
+  },
+  {
+   "function": "era00",
+   "inputs": [
+    0.0,
+    2451545.0
+   ],
+   "outputs": [
+    4.894961212823756
+   ]
+  },
+  {
+   "function": "era00",
+   "inputs": [
+    2454388.5,
+    0.0
+   ],
+   "outputs": [
+    0.40228372400281387
+   ]
+  },
+  {
+   "function": "era00",
+   "inputs": [
+    2451545.0,
+    -36525.0
+   ],
+   "outputs": [
+    4.903882945005279
+   ]
+  },
+  {
+   "function": "era00",
+   "inputs": [
+    2451545.0,
+    -27527.815813796642
+   ],
+   "outputs": [
+    3.7527043548527956
+   ]
+  },
+  {
+   "function": "era00",
+   "inputs": [
+    29923.77304063701,
+    2451545.0
+   ],
+   "outputs": [
+    3.0018557031077577
+   ]
+  },
+  {
+   "function": "era00",
+   "inputs": [
+    2451545.0,
+    -17926.255397804733
+   ],
+   "outputs": [
+    2.795665065722254
+   ]
+  },
+  {
+   "function": "era00",
+   "inputs": [
+    26575.6902119815,
+    2451545.0
+   ],
+   "outputs": [
+    1.4357736250783688
+   ]
+  },
+  {
+   "function": "era00",
+   "inputs": [
+    2451545.0,
+    -15250.505232958167
+   ],
+   "outputs": [
+    3.2723421843696627
+   ]
+  },
+  {
+   "function": "era00",
+   "inputs": [
+    30511.172013523268,
+    2400000.5
+   ],
+   "outputs": [
+    5.439824129312022
+   ]
+  },
+  {
+   "function": "era00",
+   "inputs": [
+    2400000.5,
+    63460.60369731308
+   ],
+   "outputs": [
+    3.184351148260575
+   ]
+  },
+  {
+   "function": "era00",
+   "inputs": [
+    5379.8799546323935,
+    2451545.0
+   ],
+   "outputs": [
+    2.438575388030287
+   ]
+  },
+  {
+   "function": "era00",
+   "inputs": [
+    2451545.0,
+    35355.943175386536
+   ],
+   "outputs": [
+    3.2682303951102796
+   ]
+  },
+  {
+   "function": "era00",
+   "inputs": [
+    -15126.009870607893,
+    2451545.0
+   ],
+   "outputs": [
+    2.243201897592023
+   ]
+  },
+  {
+   "function": "era00",
+   "inputs": [
+    2451545.0,
+    -33895.81386045353
+   ],
+   "outputs": [
+    1.035681860272966
+   ]
+  },
+  {
+   "function": "era00",
+   "inputs": [
+    -17935.727804122722,
+    2451545.0
+   ],
+   "outputs": [
+    5.947687902201423
+   ]
+  },
+  {
+   "function": "era00",
+   "inputs": [
+    2451545.0,
+    29576.402200034005
+   ],
+   "outputs": [
+    0.9794452029213545
+   ]
+  },
+  {
+   "function": "era00",
+   "inputs": [
+    57961.39292740709,
+    2400000.5
+   ],
+   "outputs": [
+    1.5094131933895127
+   ]
+  },
+  {
+   "function": "era00",
+   "inputs": [
+    2451545.0,
+    24615.931780054998
+   ],
+   "outputs": [
+    0.6574006609734013
+   ]
+  },
+  {
+   "function": "era00",
+   "inputs": [
+    40573.59853431778,
+    2400000.5
+   ],
+   "outputs": [
+    5.286212690980413
+   ]
+  },
+  {
+   "function": "era00",
+   "inputs": [
+    2400000.5,
+    22497.0045794244
+   ],
+   "outputs": [
+    4.756734069893163
+   ]
+  },
+  {
+   "function": "era00",
+   "inputs": [
+    56994.43703341483,
+    2400000.5
+   ],
+   "outputs": [
+    4.002346404941093
+   ]
+  },
+  {
+   "function": "era00",
+   "inputs": [
+    2400000.5,
+    69493.29279364288
+   ],
+   "outputs": [
+    4.475322017467548
+   ]
+  },
+  {
+   "function": "era00",
+   "inputs": [
+    37186.65079003965,
+    2400000.5
+   ],
+   "outputs": [
+    3.9003295303935346
+   ]
+  },
+  {
+   "function": "gmst06",
+   "inputs": [
+    2400000.5,
+    53736.0,
+    2400000.5,
+    53736.0
+   ],
+   "outputs": [
+    1.7541749718700876
+   ]
+  },
+  {
+   "function": "gmst06",
+   "inputs": [
+    2451545.0,
+    0.0,
+    2451545.0,
+    0.0007428703703703703
+   ],
+   "outputs": [
+    4.89496128360561
+   ]
+  },
+  {
+   "function": "gmst06",
+   "inputs": [
+    0.25,
+    2451544.5,
+    2451544.5,
+    0.25074287037037035
+   ],
+   "outputs": [
+    3.319864258868538
+   ]
+  },
+  {
+   "function": "gmst06",
+   "inputs": [
+    2451545.0,
+    -20426.246719102448,
+    2451545.0,
+    -20426.245371831443
+   ],
+   "outputs": [
+    3.8146898317619393
+   ]
+  },
+  {
+   "function": "gmst06",
+   "inputs": [
+    2400000.5,
+    49576.422900652215,
+    2400000.5,
+    49576.42345340849
+   ],
+   "outputs": [
+    1.9700378249559967
+   ]
+  },
+  {
+   "function": "gmst06",
+   "inputs": [
+    2451545.0,
+    821.210484424686,
+    2451545.0,
+    821.2112838530846
+   ],
+   "outputs": [
+    1.4950309719176083
+   ]
+  },
+  {
+   "function": "gmst06",
+   "inputs": [
+    2400000.5,
+    30112.926668776097,
+    2400000.5,
+    30112.927164544348
+   ],
+   "outputs": [
+    3.3176571150585676
+   ]
+  },
+  {
+   "function": "gmst06",
+   "inputs": [
+    2451545.0,
+    -29981.154842997923,
+    2451545.0,
+    -29981.1537055279
+   ],
+   "outputs": [
+    3.383690019582426
+   ]
+  },
+  {
+   "function": "gmst06",
+   "inputs": [
+    2400000.5,
+    19206.90811135838,
+    2400000.5,
+    19206.908927234803
+   ],
+   "outputs": [
+    4.082653332973073
+   ]
+  },
+  {
+   "function": "gmst06",
+   "inputs": [
+    2451545.0,
+    -3185.3549335235875,
+    2451545.0,
+    -3185.3545309135957
+   ],
+   "outputs": [
+    4.41651836809777
+   ]
+  },
+  {
+   "function": "gmst06",
+   "inputs": [
+    2451545.0,
+    -28444.45961412148,
+    2451545.0,
+    -28444.45844716929
+   ],
+   "outputs": [
+    2.771462925586966
+   ]
+  },
+  {
+   "function": "gmst06",
+   "inputs": [
+    2400000.5,
+    81533.7990231822,
+    2400000.5,
+    81533.80011949745
+   ],
+   "outputs": [
+    1.169069785924381
+   ]
+  },
+  {
+   "function": "gmst06",
+   "inputs": [
+    2400000.5,
+    67819.73544030116,
+    2400000.5,
+    67819.73655603339
+   ],
+   "outputs": [
+    3.610425107247727
+   ]
+  },
+  {
+   "function": "gmst06",
+   "inputs": [
+    2400000.5,
+    26622.232218349513,
+    2400000.5,
+    26622.23291134633
+   ],
+   "outputs": [
+    1.736460529522705
+   ]
+  },
+  {
+   "function": "gmst06",
+   "inputs": [
+    2400000.5,
+    42547.934414029194,
+    2400000.5,
+    42547.935359858486
+   ],
+   "outputs": [
+    3.6548685019399096
+   ]
+  },
+  {
+   "function": "gmst06",
+   "inputs": [
+    2451545.0,
+    -33783.534162824784,
+    2451545.0,
+    -33783.53304544552
+   ],
+   "outputs": [
+    4.7038531972050865
+   ]
+  },
+  {
+   "function": "gmst06",
+   "inputs": [
+    2451545.0,
+    -12666.94416764512,
+    2451545.0,
+    -12666.943457416743
+   ],
+   "outputs": [
+    0.9672647092483956
+   ]
+  },
+  {
+   "function": "gmst06",
+   "inputs": [
+    2400000.5,
+    30495.526617441516,
+    2400000.5,
+    30495.527710233473
+   ],
+   "outputs": [
+    1.102662306095224
+   ]
+  },
+  {
+   "function": "gmst06",
+   "inputs": [
+    2451545.0,
+    3964.2531397188795,
+    2451545.0,
+    3964.253527117554
+   ],
+   "outputs": [
+    5.566668027200285
+   ]
+  },
+  {
+   "function": "gmst06",
+   "inputs": [
+    2400000.5,
+    32052.745549170857,
+    2400000.5,
+    32052.746485193467
+   ],
+   "outputs": [
+    4.134022403910871
+   ]
+  },
+  {
+   "function": "gmst06",
+   "inputs": [
+    2451545.0,
+    -36005.610664795335,
+    2451545.0,
+    -36005.60976267228
+   ],
+   "outputs": [
+    3.6963704095159313
+   ]
+  },
+  {
+   "function": "gmst06",
+   "inputs": [
+    2400000.5,
+    80502.28324634876,
+    2400000.5,
+    80502.2843490297
+   ],
+   "outputs": [
+    5.316138170471727
+   ]
+  },
+  {
+   "function": "gmst06",
+   "inputs": [
+    2451545.0,
+    -2136.830852137369,
+    2451545.0,
+    -2136.8294915187334
+   ],
+   "outputs": [
+    0.6142190139493117
+   ]
   }
- ]
+ ],
+ "leap_seconds": {
+  "built_in": [
+   [
+    1960,
+    1,
+    1.417818
+   ],
+   [
+    1961,
+    1,
+    1.422818
+   ],
+   [
+    1961,
+    8,
+    1.372818
+   ],
+   [
+    1962,
+    1,
+    1.845858
+   ],
+   [
+    1963,
+    11,
+    1.945858
+   ],
+   [
+    1964,
+    1,
+    3.24013
+   ],
+   [
+    1964,
+    4,
+    3.34013
+   ],
+   [
+    1964,
+    9,
+    3.44013
+   ],
+   [
+    1965,
+    1,
+    3.54013
+   ],
+   [
+    1965,
+    3,
+    3.64013
+   ],
+   [
+    1965,
+    7,
+    3.74013
+   ],
+   [
+    1965,
+    9,
+    3.84013
+   ],
+   [
+    1966,
+    1,
+    4.31317
+   ],
+   [
+    1968,
+    2,
+    4.21317
+   ],
+   [
+    1972,
+    1,
+    10.0
+   ],
+   [
+    1972,
+    7,
+    11.0
+   ],
+   [
+    1973,
+    1,
+    12.0
+   ],
+   [
+    1974,
+    1,
+    13.0
+   ],
+   [
+    1975,
+    1,
+    14.0
+   ],
+   [
+    1976,
+    1,
+    15.0
+   ],
+   [
+    1977,
+    1,
+    16.0
+   ],
+   [
+    1978,
+    1,
+    17.0
+   ],
+   [
+    1979,
+    1,
+    18.0
+   ],
+   [
+    1980,
+    1,
+    19.0
+   ],
+   [
+    1981,
+    7,
+    20.0
+   ],
+   [
+    1982,
+    7,
+    21.0
+   ],
+   [
+    1983,
+    7,
+    22.0
+   ],
+   [
+    1985,
+    7,
+    23.0
+   ],
+   [
+    1988,
+    1,
+    24.0
+   ],
+   [
+    1990,
+    1,
+    25.0
+   ],
+   [
+    1991,
+    1,
+    26.0
+   ],
+   [
+    1992,
+    7,
+    27.0
+   ],
+   [
+    1993,
+    7,
+    28.0
+   ],
+   [
+    1994,
+    7,
+    29.0
+   ],
+   [
+    1996,
+    1,
+    30.0
+   ],
+   [
+    1997,
+    7,
+    31.0
+   ],
+   [
+    1999,
+    1,
+    32.0
+   ],
+   [
+    2006,
+    1,
+    33.0
+   ],
+   [
+    2009,
+    1,
+    34.0
+   ],
+   [
+    2012,
+    7,
+    35.0
+   ],
+   [
+    2015,
+    7,
+    36.0
+   ],
+   [
+    2017,
+    1,
+    37.0
+   ]
+  ],
+  "replaced": {
+   "table": [
+    [
+     1960,
+     1,
+     1.417818
+    ],
+    [
+     1961,
+     1,
+     1.422818
+    ],
+    [
+     1961,
+     8,
+     1.372818
+    ],
+    [
+     1962,
+     1,
+     1.845858
+    ],
+    [
+     1963,
+     11,
+     1.945858
+    ],
+    [
+     1964,
+     1,
+     3.24013
+    ],
+    [
+     1964,
+     4,
+     3.34013
+    ],
+    [
+     1964,
+     9,
+     3.44013
+    ],
+    [
+     1965,
+     1,
+     3.54013
+    ],
+    [
+     1965,
+     3,
+     3.64013
+    ],
+    [
+     1965,
+     7,
+     3.74013
+    ],
+    [
+     1965,
+     9,
+     3.84013
+    ],
+    [
+     1966,
+     1,
+     4.31317
+    ],
+    [
+     1968,
+     2,
+     4.21317
+    ],
+    [
+     1972,
+     1,
+     10.0
+    ],
+    [
+     1972,
+     7,
+     11.0
+    ],
+    [
+     1973,
+     1,
+     12.0
+    ],
+    [
+     1974,
+     1,
+     13.0
+    ],
+    [
+     1975,
+     1,
+     14.0
+    ],
+    [
+     1976,
+     1,
+     15.0
+    ],
+    [
+     1977,
+     1,
+     16.0
+    ],
+    [
+     1978,
+     1,
+     17.0
+    ],
+    [
+     1979,
+     1,
+     18.0
+    ],
+    [
+     1980,
+     1,
+     19.0
+    ],
+    [
+     1981,
+     7,
+     20.0
+    ],
+    [
+     1982,
+     7,
+     21.0
+    ],
+    [
+     1983,
+     7,
+     22.0
+    ],
+    [
+     1985,
+     7,
+     23.0
+    ],
+    [
+     1988,
+     1,
+     24.0
+    ],
+    [
+     1990,
+     1,
+     25.0
+    ],
+    [
+     1991,
+     1,
+     26.0
+    ],
+    [
+     1992,
+     7,
+     27.0
+    ],
+    [
+     1993,
+     7,
+     28.0
+    ],
+    [
+     1994,
+     7,
+     29.0
+    ],
+    [
+     1996,
+     1,
+     30.0
+    ],
+    [
+     1997,
+     7,
+     31.0
+    ],
+    [
+     1999,
+     1,
+     32.0
+    ],
+    [
+     2006,
+     1,
+     33.0
+    ],
+    [
+     2009,
+     1,
+     34.0
+    ],
+    [
+     2012,
+     7,
+     35.0
+    ],
+    [
+     2015,
+     7,
+     36.0
+    ],
+    [
+     2017,
+     1,
+     37.0
+    ],
+    [
+     2027,
+     1,
+     38.0
+    ]
+   ],
+   "cases": [
+    {
+     "function": "dat",
+     "inputs": [
+      2026,
+      12,
+      31,
+      0.0
+     ],
+     "outputs": [
+      37.0
+     ],
+     "status": 0
+    },
+    {
+     "function": "dat",
+     "inputs": [
+      2027,
+      1,
+      1,
+      0.0
+     ],
+     "outputs": [
+      38.0
+     ],
+     "status": 0
+    },
+    {
+     "function": "dat",
+     "inputs": [
+      2027,
+      6,
+      1,
+      0.5
+     ],
+     "outputs": [
+      38.0
+     ],
+     "status": 0
+    },
+    {
+     "function": "dat",
+     "inputs": [
+      2016,
+      12,
+      31,
+      0.0
+     ],
+     "outputs": [
+      36.0
+     ],
+     "status": 0
+    },
+    {
+     "function": "dat",
+     "inputs": [
+      1965,
+      3,
+      1,
+      0.5
+     ],
+     "outputs": [
+      3.717242
+     ],
+     "status": 0
+    },
+    {
+     "function": "dat",
+     "inputs": [
+      2035,
+      1,
+      1,
+      0.0
+     ],
+     "outputs": [
+      38.0
+     ],
+     "status": 1
+    },
+    {
+     "function": "dtf2d",
+     "inputs": [
+      "UTC",
+      2026,
+      12,
+      31,
+      23,
+      59,
+      60.5
+     ],
+     "outputs": [
+      2461405.5,
+      0.9999942130299417
+     ],
+     "status": 0
+    },
+    {
+     "function": "dtf2d",
+     "inputs": [
+      "UTC",
+      2026,
+      12,
+      31,
+      23,
+      59,
+      61.0
+     ],
+     "outputs": [
+      2461405.5,
+      1.0
+     ],
+     "status": 2
+    },
+    {
+     "function": "dtf2d",
+     "inputs": [
+      "UTC",
+      2027,
+      1,
+      1,
+      0,
+      0,
+      0.0
+     ],
+     "outputs": [
+      2461406.5,
+      0.0
+     ],
+     "status": 0
+    },
+    {
+     "function": "d2dtf",
+     "inputs": [
+      "UTC",
+      3,
+      2461405.5,
+      0.9999942130299417
+     ],
+     "outputs": [
+      2026,
+      12,
+      31,
+      [
+       23,
+       59,
+       60,
+       500
+      ]
+     ],
+     "status": 0
+    },
+    {
+     "function": "d2dtf",
+     "inputs": [
+      "UTC",
+      0,
+      2461405.5,
+      0.9999942130299417
+     ],
+     "outputs": [
+      2026,
+      12,
+      31,
+      [
+       23,
+       59,
+       60,
+       0
+      ]
+     ],
+     "status": 0
+    },
+    {
+     "function": "utctai",
+     "inputs": [
+      2461405.5,
+      0.9999942130299417
+     ],
+     "outputs": [
+      2461405.5,
+      1.0004340277777777
+     ],
+     "status": 0
+    },
+    {
+     "function": "utctai",
+     "inputs": [
+      2461406.5,
+      0.0
+     ],
+     "outputs": [
+      2461406.5,
+      0.0004398148148148148
+     ],
+     "status": 0
+    },
+    {
+     "function": "taiutc",
+     "inputs": [
+      2461405.5,
+      1.0004340277777777
+     ],
+     "outputs": [
+      2461405.5,
+      0.9999942130299417
+     ],
+     "status": 0
+    },
+    {
+     "function": "utcut1",
+     "inputs": [
+      2461405.5,
+      0.9999942130299417,
+      -0.2
+     ],
+     "outputs": [
+      2461405.5,
+      1.0000034722222222
+     ],
+     "status": 0
+    },
+    {
+     "function": "ut1utc",
+     "inputs": [
+      2400000.5,
+      61405.999994212965,
+      -0.2
+     ],
+     "outputs": [
+      2400000.5,
+      61405.99998495388
+     ],
+     "status": 0
+    },
+    {
+     "function": "ut1utc",
+     "inputs": [
+      2400000.5,
+      61406.000005787035,
+      0.8
+     ],
+     "outputs": [
+      2400000.5,
+      61405.99999652782
+     ],
+     "status": 0
+    }
+   ]
+  }
+ }
 }

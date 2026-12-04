@@ -20,3 +20,8 @@ export class UncertaintyError extends Error {
 export class QuantityParseError extends Error {
   override readonly name = 'QuantityParseError'
 }
+
+/** Text that isn't a time: not ISO 8601, not a J or B year, or an impossible date. */
+export class TimeParseError extends Error {
+  override readonly name = 'TimeParseError'
+}

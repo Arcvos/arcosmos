@@ -29,3 +29,18 @@ export function dsign(a: number, b: number): number {
 export function fmod(a: number, b: number): number {
   return a % b
 }
+
+/** ERFA_GMAX: the larger of two numbers, as the macro compares them. */
+export function gmax(a: number, b: number): number {
+  return a > b ? a : b
+}
+
+/**
+ * C's integer division (int or long operands): the quotient truncated toward zero, so -7/2 is
+ * -3. Exact for |a| < 2^53, and never -0. C's long is 32 bits on Windows and 64 elsewhere;
+ * this is the 64-bit result.
+ */
+export function idiv(a: number, b: number): number {
+  const q = Math.trunc(a / b)
+  return q === 0 ? 0 : q
+}

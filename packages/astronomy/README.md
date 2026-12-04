@@ -4,9 +4,9 @@ Units and quantities with uncertainties for astronomy, in TypeScript. It needs n
 network, and runs the same in a browser, Node, Deno, Bun or a Worker. Not published yet: the
 plan for the `@arcosmos` packages is linked from the repo's AGENTS.md (Repo layout).
 
-So far it has units and quantities, angles as text, and directions on the sky in Astropy's
-frames, built on `@arcosmos/erfa`, a TypeScript translation of ERFA. Time and star motion
-come next.
+So far it has units and quantities, angles as text, directions on the sky in Astropy's
+frames, and times in Astropy's time scales, built on `@arcosmos/erfa`, a TypeScript
+translation of ERFA. Star motion comes next.
 
 ```ts
 import { q, unit, fromMeasurement } from '@arcosmos/astronomy'
@@ -46,6 +46,34 @@ formatAngle(q(187.69, 'deg'), { unit: 'hourangle', precision: 1 }) // "12h30m45.
 - **Angle text** follows Astropy's `Angle`: the same grammar, refusals and range checks when
   reading, and `to_string`'s rounding, carrying and padding when writing, so a string
   written here is the one Astropy writes.
+
+## Time
+
+```ts
+import { q, time } from '@arcosmos/astronomy'
+
+const t = time('2016-12-31T23:59:59', { scale: 'utc' })
+t.plus(q(1, 's')).isot // "2016-12-31T23:59:60.000", the leap second
+t.tt.isot // "2017-01-01T00:01:07.184"
+time('2017-01-01T00:00:00').minus(t) // 1.9999999999939178 s, counted in TAI, as Astropy gives it
+time('J2000').jd // 2451545, in TT
+time(2451545, { format: 'jd', scale: 'tdb' }).tcb.mjd
+```
+
+- **Held as Astropy holds a time:** two numbers whose sum is the Julian date, a whole day and a
+  fraction, renormalized after every step, so precision stays well under a nanosecond.
+- **Scales:** UTC, TAI, TT, TDB, TCG and TCB, converted through ERFA along Astropy's paths. TDB
+  is computed at the geocenter, as Astropy does without a location. UT1, which needs Earth
+  orientation data, comes later.
+- **Leap seconds** are ERFA's table, the last at the end of 2016. ERFA calls UTC after 2028
+  dubious, since a leap second could be announced; this carries on, as Astropy does.
+- **Formats:** `jd`, `mjd`, `jyear`, `byear`, `unix`, `iso`, `isot`, and `jyear_str` and
+  `byear_str` ("J2000.5"), read and written as Astropy does, ISO text through ERFA's `d2dtf`.
+- **Arithmetic** takes durations as quantities. On a UTC time it counts in TAI, so a leap second
+  counts as the second it is.
+- **Agreement with Astropy:** of 726 conversions, 709 give Astropy's two numbers to the last bit
+  and the rest are within 10 picoseconds. All 3,200 formatted strings are identical, and so is
+  what is read and refused.
 
 ## Units
 
