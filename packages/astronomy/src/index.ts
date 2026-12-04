@@ -13,10 +13,10 @@ export {
 } from './kinds.ts'
 export { parseUnit, unit } from './parse-unit.ts'
 export {
-  type AsymmetricUncertainty, type KindOfQuantity, type Limit, type MeasurementLike, type PercentileUncertainty,
-  Quantity, type QuantityJSON,
-  type QuantityOptions, type SymmetricUncertainty, type SymmetrizeRule, type Uncertainty, fromMeasurement,
-  parseQuantity, q,
+  type AsymmetricUncertainty, type EllipseUncertainty, type EllipseUncertaintyJSON, type KindOfQuantity, type Limit,
+  type MeasurementLike, type PercentileUncertainty, Quantity, type QuantityJSON,
+  type QuantityOptions, type SymmetricUncertainty, type SymmetrizeRule, type Uncertainty, type UncertaintyJSON,
+  fromMeasurement, parseQuantity, q,
 } from './quantity.ts'
 export { Time, type TimeFormat, type TimeInput, type TimeOptions, type TimeScale, time } from './time.ts'
 export {

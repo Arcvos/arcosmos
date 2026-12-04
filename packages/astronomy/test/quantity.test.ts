@@ -137,9 +137,57 @@ describe('the API\'s measurements', () => {
     expect(fromMeasurement({ value: 0.3, unit: null }).toJSON()).toEqual({ value: 0.3, unit: null, uncertainty: null })
   })
 
-  it('refuses a label or an error ellipse', () => {
+  it('refuses a label', () => {
     expect(() => fromMeasurement({ value: 'M5.5Ve', unit: null })).toThrow(/label/)
-    expect(() => fromMeasurement({ value: 1, unit: 'deg', uncertainty: { kind: 'error_ellipse' } })).toThrow(/position/)
+  })
+})
+
+describe('an error ellipse', () => {
+  // SIMBAD's proper motion of Proxima Centauri in right ascension, as the API gives it.
+  const pmRa = {
+    quantity: 'proper_motion_ra', value: -3781.741, unit: 'mas/yr',
+    uncertainty: { kind: 'error_ellipse' as const, major: 1.5, minor: 1.2, angle_deg: 90, unit: 'mas/yr' },
+    source: { catalog: 'simbad' },
+  }
+
+  it('is read from a measurement and written back in the same shape', () => {
+    const pm = fromMeasurement(pmRa)
+    expect(pm.kind).toBe('angular speed')
+    expect(pm.uncertainty).toEqual({ kind: 'error_ellipse', major: 1.5, minor: 1.2, angle_deg: 90 })
+    expect(pm.sigma).toBeNull()
+    expect(pm.toJSON()).toEqual({ value: -3781.741, unit: 'mas/yr', uncertainty: pmRa.uncertainty })
+    expect(fromMeasurement(pm.toJSON()).toJSON()).toEqual(pm.toJSON())
+    expect(pm.toString()).toBe('-3781.741 (error ellipse 1.5 × 1.2 at 90 deg) mas/yr')
+  })
+
+  it('takes its axes into the value\'s unit, and keeps unknown parts unknown', () => {
+    const pm = fromMeasurement({ ...pmRa, uncertainty: { ...pmRa.uncertainty, major: 0.0015, minor: null, unit: 'arcsec/yr' } })
+    expect(pm.uncertainty).toEqual({ kind: 'error_ellipse', major: 0.0015 * unit('arcsec/yr').to(unit('mas/yr')), minor: null, angle_deg: 90 })
+    expect(() => fromMeasurement({ ...pmRa, uncertainty: { ...pmRa.uncertainty, unit: 'km/s' } })).toThrow(UnitConversionError)
+  })
+
+  it('follows a change of unit, its angle kept', () => {
+    const pm = fromMeasurement(pmRa).to('arcsec/yr')
+    expect(pm.value).toBeCloseTo(-3.781741, 15)
+    expect(pm.uncertainty).toEqual({ kind: 'error_ellipse', major: 1.5 * 0.001, minor: 1.2 * 0.001, angle_deg: 90 })
+    expect(pm.toJSON().uncertainty).toEqual({ kind: 'error_ellipse', major: 1.5 * 0.001, minor: 1.2 * 0.001, angle_deg: 90, unit: 'arcsec/yr' })
+  })
+
+  it('refuses scaling, arithmetic and symmetrizing, which would distort it', () => {
+    const pm = fromMeasurement(pmRa)
+    expect(() => pm.times(2)).toThrow(/error ellipse/)
+    expect(() => pm.negate()).toThrow(UncertaintyError)
+    expect(() => pm.plus(q(1, 'mas/yr', { sigma: 0.1 }))).toThrow(/error ellipse/)
+    expect(() => pm.times(q(10, 'yr'))).toThrow(UncertaintyError)
+    expect(() => pm.symmetrized()).toThrow(/error ellipse/)
+  })
+
+  it('is checked like the other forms', () => {
+    const ellipse = (major: number, angle = 0) => ({ kind: 'error_ellipse' as const, major, minor: 1, angle_deg: angle })
+    expect(q(1, 'mas', { uncertainty: ellipse(2, 45) }).uncertainty).toEqual(ellipse(2, 45))
+    expect(() => q(1, 'mas', { uncertainty: ellipse(-1) })).toThrow(/axis/)
+    expect(() => q(1, 'mas', { uncertainty: ellipse(1, Number.NaN) })).toThrow(/angle/)
+    expect(() => q(1, 'mag', { uncertainty: ellipse(1) })).toThrow(/logarithmic/)
   })
 })
 

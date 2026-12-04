@@ -135,19 +135,24 @@ time(2451545, { format: 'jd', scale: 'tdb' }).tcb.mjd
 ## Uncertainties
 
 A quantity's uncertainty takes the forms the Arcosmos API publishes: a symmetric sigma,
-asymmetric errors (plus >= 0, minus <= 0), or 16th and 84th percentiles. It may also be an
-upper or lower limit.
+asymmetric errors (plus >= 0, minus <= 0), 16th and 84th percentiles, or the error ellipse
+SIMBAD gives a proper motion. It may also be an upper or lower limit.
 
 - **None given means none known.** Anything computed from it has none either. An exact value
   has `sigma: 0`.
-- **Converting units and scaling by a number are exact**, for every form of uncertainty and
-  for limits. A factor that reverses order (mag to dex, negation) swaps plus and minus, and
+- **Converting units and scaling by a number are exact**, for limits and for every form of
+  uncertainty, except that scaling refuses an error ellipse (below). A factor that reverses order (mag to dex, negation) swaps plus and minus, and
   upper and lower.
 - **Arithmetic between quantities propagates symmetric errors to first order**, treating the
   operands as independent, so `a.minus(a)` has sigma × √2.
 - **Asymmetric errors, percentiles and limits are refused in arithmetic.** First-order
   propagation doesn't define them, so `symmetrized("larger")` or `symmetrized("mean")` says how
   to turn them into one sigma first.
+- **An error ellipse only follows a change of unit.** It is the error of a vector, a proper
+  motion's two components together, and both components carry it. What it means for one
+  component after scaling, arithmetic or symmetrizing depends on the other, so those refuse it.
+  Its axes are in the value's unit (`fromMeasurement` converts them from the unit the API
+  names), and `toJSON()` writes it back with that unit, as the API does.
 
 ## Types
 

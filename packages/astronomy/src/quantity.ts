@@ -1,16 +1,20 @@
 // Quantities: a value, its unit, its uncertainty and whether it is a limit.
 //
 // Uncertainties take the forms the Arcosmos API publishes: a symmetric one-sigma error,
-// asymmetric errors (plus >= 0, minus <= 0), or 16th and 84th percentiles. Missing (null)
-// means none is known, and anything computed from it has none either; an exact value has
-// sigma 0.
+// asymmetric errors (plus >= 0, minus <= 0), 16th and 84th percentiles, or the error ellipse
+// SIMBAD gives a proper motion. Missing (null) means none is known, and anything computed
+// from it has none either; an exact value has sigma 0.
 //
 // - Converting units and scaling by a number are exact, and carry every form of uncertainty
-//   and any limit along. A negative factor swaps plus and minus, and upper and lower.
+//   (but scaling an ellipse, below) and any limit along. A negative factor swaps plus and
+//   minus, and upper and lower.
 // - Arithmetic between quantities propagates symmetric errors to first order, treating the
 //   operands as independent: `a.minus(a)` has sigma times sqrt(2), not 0. Asymmetric errors,
 //   percentiles and limits are refused there, since first-order propagation doesn't define
 //   them: call `symmetrized()` first, saying how.
+// - An error ellipse belongs to a vector, a proper motion's two components together, so it
+//   only follows a change of unit. Scaling by a number, arithmetic and `symmetrized()` refuse
+//   it: what it means for one component depends on what is done to the other.
 import { QuantityParseError, UncertaintyError, UnitConversionError } from './errors.ts'
 import type { ConvertibleKind, KindOf, TargetKind, UnitTarget } from './kinds.ts'
 import { parseUnit } from './parse-unit.ts'
@@ -36,8 +40,29 @@ export interface PercentileUncertainty {
   readonly p84: number | null
 }
 
+/**
+ * An error ellipse, as SIMBAD gives for a proper motion: the uncertainty of the motion as a
+ * vector, so both of its components carry the same ellipse. Its axes are one-sigma errors in
+ * the value's unit, and `angle_deg` is the major axis's position angle, east of north, in
+ * degrees. Any part may be unknown.
+ */
+export interface EllipseUncertainty {
+  readonly kind: 'error_ellipse'
+  readonly major: number | null
+  readonly minor: number | null
+  readonly angle_deg: number | null
+}
+
 /** An uncertainty in the form its source publishes it. */
-export type Uncertainty = SymmetricUncertainty | AsymmetricUncertainty | PercentileUncertainty
+export type Uncertainty = SymmetricUncertainty | AsymmetricUncertainty | PercentileUncertainty | EllipseUncertainty
+
+/** An error ellipse as the API writes it: its axes in `unit`, which may differ from the value's. */
+export interface EllipseUncertaintyJSON extends EllipseUncertainty {
+  readonly unit: string | null
+}
+
+/** An uncertainty as the API writes it. */
+export type UncertaintyJSON = Exclude<Uncertainty, EllipseUncertainty> | EllipseUncertaintyJSON
 
 /** Set when a value is a limit rather than a measurement. */
 export type Limit = 'upper' | 'lower'
@@ -54,7 +79,7 @@ export interface QuantityOptions {
 export interface QuantityJSON {
   readonly value: number
   readonly unit: string | null
-  readonly uncertainty: Uncertainty | null
+  readonly uncertainty: UncertaintyJSON | null
   readonly limit?: Limit
 }
 
@@ -66,10 +91,16 @@ const symmetric = (value: number): SymmetricUncertainty => ({ kind: 'symmetric',
 /** Normalizes -0 to 0, which would otherwise print as "-0". */
 const plain = (x: number) => x + 0
 
-function checkUncertainty(u: Uncertainty | null): void {
+function checkUncertainty(u: Uncertainty | null, unit: Unit<string>): void {
   if (!u) return
   const bad = (message: string) => new RangeError(`Invalid uncertainty: ${message}`)
-  if (u.kind === 'symmetric') {
+  if (u.kind === 'error_ellipse') {
+    for (const axis of [u.major, u.minor]) {
+      if (axis !== null && (!(axis >= 0) || !Number.isFinite(axis))) throw bad(`an axis must be a finite number >= 0, not ${axis}`)
+    }
+    if (u.angle_deg !== null && !Number.isFinite(u.angle_deg)) throw bad(`the angle must be finite, not ${u.angle_deg}`)
+    if (unit.log) throw bad(`an error ellipse can't be in a logarithmic unit (${unit})`)
+  } else if (u.kind === 'symmetric') {
     if (!(u.value >= 0) || !Number.isFinite(u.value)) throw bad(`sigma must be a finite number >= 0, not ${u.value}`)
   } else if (u.kind === 'asymmetric') {
     if (u.plus !== null && (!(u.plus >= 0) || !Number.isFinite(u.plus))) throw bad(`plus must be >= 0, not ${u.plus}`)
@@ -102,6 +133,10 @@ function transform<K extends string>(
     uncertainty = flip
       ? { kind: 'percentiles', p16: point(u.p84), p84: point(u.p16) }
       : { kind: 'percentiles', p16: point(u.p16), p84: point(u.p84) }
+  } else if (u?.kind === 'error_ellipse') {
+    // Only a change of unit reaches here (scaled() refuses an ellipse), which keeps its angle.
+    const axis = (x: number | null) => (x === null ? null : plain(Math.abs(scale(x))))
+    uncertainty = { kind: 'error_ellipse', major: axis(u.major), minor: axis(u.minor), angle_deg: u.angle_deg }
   }
   const limit = q.limit && flip ? (q.limit === 'upper' ? 'lower' : 'upper') : q.limit
   return new Quantity(map(q.value), unit, uncertainty, limit)
@@ -136,7 +171,7 @@ export class Quantity<K extends string = Kind> {
 
   constructor(value: number, unit: Unit<K>, uncertainty: Uncertainty | null = null, limit: Limit | null = null) {
     if (!Number.isFinite(value)) throw new RangeError(`A quantity's value must be a finite number, not ${value}`)
-    checkUncertainty(uncertainty)
+    checkUncertainty(uncertainty, unit)
     if (limit !== null && limit !== 'upper' && limit !== 'lower') throw new RangeError(`Invalid limit "${limit}"`)
     this.value = value
     this.unit = unit
@@ -250,11 +285,13 @@ export class Quantity<K extends string = Kind> {
   /**
    * The quantity with a symmetric sigma in place of asymmetric errors or percentiles: the
    * larger side (the API's rule for its derived values), or the mean of the two. Null when
-   * either side is unknown.
+   * either side is unknown. An error ellipse is refused: its error along one component
+   * depends on which component this is, which the quantity doesn't know.
    */
   symmetrized(rule: SymmetrizeRule = 'larger'): Quantity<K> {
     const u = this.uncertainty
     if (!u || u.kind === 'symmetric') return this
+    if (u.kind === 'error_ellipse') throw ellipseError(this, 'symmetrized')
     const [up, down] = u.kind === 'asymmetric'
       ? [u.plus, u.minus === null ? null : -u.minus]
       : [u.p84 === null ? null : u.p84 - this.value, u.p16 === null ? null : this.value - u.p16]
@@ -281,33 +318,54 @@ export class Quantity<K extends string = Kind> {
     if (u?.kind === 'symmetric') error = ` ± ${u.value}`
     else if (u?.kind === 'asymmetric') error = ` +${u.plus ?? '?'} ${u.minus === null ? '-?' : plain(u.minus) === 0 ? '-0' : u.minus}`
     else if (u?.kind === 'percentiles') error = ` (p16 ${u.p16 ?? '?'}, p84 ${u.p84 ?? '?'})`
+    else if (u?.kind === 'error_ellipse') {
+      error = ` (error ellipse ${u.major ?? '?'} × ${u.minor ?? '?'} at ${u.angle_deg ?? '?'} deg)`
+    }
     const limit = this.limit === 'upper' ? '< ' : this.limit === 'lower' ? '> ' : ''
     const unit = this.unit.toString()
     return `${limit}${this.value}${error}${unit ? ` ${unit}` : ''}`
   }
 
+  /** The quantity in the API's shape. An error ellipse names its unit, the value's. */
   toJSON(): QuantityJSON {
-    const unit = this.unit.toString()
+    const text = this.unit.toString()
+    const unit = text === '' ? null : text
+    const u = this.uncertainty
     return {
       value: this.value,
-      unit: unit === '' ? null : unit,
-      uncertainty: this.uncertainty,
+      unit,
+      uncertainty: u?.kind === 'error_ellipse' ? { ...u, unit } : u,
       ...(this.limit ? { limit: this.limit } : {}),
     }
   }
 
-  /** Scaled by a number: exact, carrying every form of uncertainty and the limit. */
+  /** Scaled by a number: exact, carrying every form of uncertainty but an ellipse, and the limit. */
   private scaled(factor: number, map: (x: number) => number): Quantity<K> {
     if (!Number.isFinite(factor)) throw new RangeError(`A quantity can only be scaled by a finite number, not ${factor}`)
     if (this.unit.log) throw new UnitConversionError(`${this.unit} is logarithmic: scaling it by a number isn't defined`)
+    if (this.uncertainty?.kind === 'error_ellipse') throw ellipseError(this, 'scaled by a number')
     return transform(this, this.unit, map, (dx) => map(dx), factor < 0)
   }
+}
+
+/**
+ * An ellipse describes a vector: scaling or combining one of its components distorts it in a
+ * way that depends on the other, so only a change of unit keeps it.
+ */
+function ellipseError(q: Quantity<string>, verb: string): UncertaintyError {
+  return new UncertaintyError(
+    `${q} has an error ellipse and can't be ${verb}: the ellipse is the error of a vector (a proper motion's two `
+      + 'components), so its error along this one depends on which it is. Make a quantity with the sigma you take for it',
+  )
 }
 
 /** The kind of a quantity type: KindOfQuantity<Quantity<"length">> is "length". */
 export type KindOfQuantity<Q> = Q extends Quantity<infer K> ? K : never
 
-/** Refuses limits, asymmetric errors and percentiles, which first-order propagation doesn't define. */
+/**
+ * Refuses limits, asymmetric errors, percentiles and error ellipses, which first-order
+ * propagation doesn't define.
+ */
 function requireArithmetic(q: Quantity<string>, verb: string): void {
   if (q.limit) {
     throw new UncertaintyError(
@@ -316,6 +374,7 @@ function requireArithmetic(q: Quantity<string>, verb: string): void {
     )
   }
   const u = q.uncertainty
+  if (u?.kind === 'error_ellipse') throw ellipseError(q, verb)
   if (u && u.kind !== 'symmetric') {
     throw new UncertaintyError(
       `${q} has ${u.kind === 'asymmetric' ? 'asymmetric errors' : 'percentiles'} and can't be ${verb}: `
@@ -371,21 +430,28 @@ export function q(value: number, unit: string | Unit, options: QuantityOptions =
 export interface MeasurementLike {
   readonly value: number | string
   readonly unit: string | null
-  readonly uncertainty?: Uncertainty | { readonly kind: 'error_ellipse' } | null
+  readonly uncertainty?: Uncertainty | UncertaintyJSON | null
   readonly limit?: Limit | null
 }
 
 /**
- * A quantity from one of the API's measurements, with its uncertainty and limit. A label
- * (such as a spectral type) and a position's error ellipse aren't quantities, and throw.
+ * A quantity from one of the API's measurements, with its uncertainty and limit. An error
+ * ellipse (SIMBAD's proper motions) is kept, its axes in the value's unit. A label (such as a
+ * spectral type) isn't a quantity, and throws.
  */
 export function fromMeasurement(measurement: MeasurementLike): Quantity {
   if (typeof measurement.value !== 'number') {
     throw new TypeError(`"${measurement.value}" is a label, not a number`)
   }
-  const u = measurement.uncertainty ?? null
-  if (u?.kind === 'error_ellipse') throw new TypeError('An error ellipse belongs to a position, not to one value')
-  return new Quantity(measurement.value, parseUnit(measurement.unit ?? ''), u, measurement.limit ?? null)
+  const unit = parseUnit(measurement.unit ?? '')
+  let u: Uncertainty | null = measurement.uncertainty ?? null
+  if (u?.kind === 'error_ellipse') {
+    const axes = 'unit' in u && typeof u.unit === 'string' ? parseUnit(u.unit) : unit
+    const factor = axes.to(unit)
+    const axis = (x: number | null) => (x === null ? null : x * factor)
+    u = { kind: 'error_ellipse', major: axis(u.major), minor: axis(u.minor), angle_deg: u.angle_deg }
+  }
+  return new Quantity(measurement.value, unit, u, measurement.limit ?? null)
 }
 
 const NUMBER = String.raw`(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?`

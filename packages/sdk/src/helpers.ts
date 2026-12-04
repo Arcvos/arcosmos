@@ -13,8 +13,9 @@ import {
  * parallax.to('arcsec')
  * ```
  *
- * Give the kind to have the type say what it is; it is checked when it runs. A label (a
- * spectral type) and a position's error ellipse aren't quantities, and throw.
+ * Give the kind to have the type say what it is; it is checked when it runs. The error
+ * ellipse SIMBAD gives a proper motion is kept, and follows a change of unit. A label (a
+ * spectral type) isn't a quantity, and throws.
  */
 export function quantity(measurement: MeasurementLike): Quantity
 export function quantity<K extends Kind>(measurement: MeasurementLike, kind: K): Quantity<K>

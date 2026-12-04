@@ -71,9 +71,10 @@ person), so they have no method.
 - **Numbers** are sent in full, never in exponent form, and lists joined with commas.
 - **Responses** are the API's JSON, unrounded and unconverted, with every uncertainty, limit,
   reference and source as published. Nothing is parsed into objects for you.
-- **`quantity(measurement, kind?)`** makes a `Quantity` of a measurement, with its symmetric,
-  asymmetric or percentile uncertainty and its limit. With a kind (`'angle'`), the type says
-  so and it is checked. A label (a spectral type) throws.
+- **`quantity(measurement, kind?)`** makes a `Quantity` of a measurement, with its limit and
+  its uncertainty in the form published: symmetric, asymmetric, percentiles, or the error
+  ellipse SIMBAD gives a proper motion. With a kind (`'angle'`), the type says so and it is
+  checked. A label (a spectral type) throws.
 - **`skyCoord(position, motion?)`** makes a `SkyCoord` in ICRS, its `obstime` the position's
   epoch as a Julian year in TT. Give it a distance or parallax, proper motions and a radial
   velocity, chosen from the object's measurements, to move it with `applySpaceMotion`. A

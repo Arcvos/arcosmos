@@ -294,8 +294,6 @@ this file win.
     - `uv run pytest` and `uv run mypy` (strict, over the package, the generator and the
       tests), on Python 3.11 and 3.13 in CI. Not on PyPI; whether `arcosmos` is free there
       isn't checked yet.
-    - The TypeScript `quantity()` (`fromMeasurement` in `@arcosmos/astronomy`) still throws on
-      an error ellipse, so on SIMBAD's proper motions. Not fixed yet.
   - `@arcosmos/astronomy` (`packages/astronomy/README.md`): units and quantities, angles as text,
     positions on the sky in Astropy's frames (ICRS, FK5, Galactic, Supergalactic, the
     barycentric mean ecliptic) with their distance, proper motion and radial velocity, and

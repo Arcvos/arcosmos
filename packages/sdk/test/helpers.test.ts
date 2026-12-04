@@ -32,6 +32,18 @@ describe('quantity', () => {
     expect([radius.uncertainty, radius.limit]).toEqual([{ kind: 'asymmetric', plus: 0.2, minus: -0.1 }, 'upper'])
   })
 
+  it('keeps the error ellipse of a SIMBAD proper motion', () => {
+    const pmRa: Schemas['Measurement'] = {
+      quantity: 'proper_motion_ra', value: -3781.741, unit: 'mas/yr',
+      uncertainty: { kind: 'error_ellipse', major: 1.5, minor: 1.2, angle_deg: 90, unit: 'mas/yr' },
+      source: { catalog: 'simbad', release: '2026-12-01', record: '1076714' },
+    }
+    const pm = quantity(pmRa, 'angular speed').to('arcsec/yr')
+    expect(pm.value).toBeCloseTo(-3.781741, 15)
+    expect(pm.uncertainty).toEqual({ kind: 'error_ellipse', major: 1.5 * 0.001, minor: 1.2 * 0.001, angle_deg: 90 })
+    expect(pm.sigma).toBeNull()
+  })
+
   it('refuses a label', () => {
     expect(() => quantity({ value: 'M5.5Ve', unit: null })).toThrow(/label/)
   })
