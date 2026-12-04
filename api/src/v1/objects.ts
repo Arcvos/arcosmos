@@ -14,7 +14,9 @@ import {
   gaiaSummary,
 } from './gaia-objects.ts'
 import { gaia } from './gaia-sources.ts'
-import { measurementsFrom, num, readRecord, recordLabel, recordTable, reference, text, type Row } from './measurements.ts'
+import {
+  measurementsFrom, num, readCompanions, readRecord, recordLabel, recordTable, reference, text, type Row,
+} from './measurements.ts'
 import {
   AmbiguousSchema, IdentifierSchema, InvalidRequestSchema, UnknownIdentifierSchema, ObjectResponseSchema, json, commonErrors,
   type Candidate, type CatalogInfo, type Measurement, type ObjectSummary, type Position, type Resolution, type Source,
@@ -699,14 +701,21 @@ interface RecordRef {
 /**
  * Each catalog record's row, read from the catalog's active release, with its measurements.
  * A JMDC record has a row per measurement: `row` is its first, and the measurements are all
- * of them. `byRow` keeps them by row, so a row's values can be read together.
+ * of them. `byRow` keeps them by row, so a row's values can be read together. The rows of a
+ * record's companion tables (SIMBAD's magnitudes) follow, under the same source.
  */
 export function readRecords<R extends RecordRef>(sql: Sql, records: R[]) {
   return Promise.all(records.map(async (r) => {
     const target = recordTable(r.catalog_id, r.record_key)
-    const rows = target ? await readRecord(sql, target.spec, target.key) : []
     const source: Source = { catalog: r.catalog_id, release: r.release, record: recordLabel(r.catalog_id, r.record_key) }
-    const byRow = target ? rows.map((row) => measurementsFrom(target.spec, row, source)) : []
+    if (!target) return { record: r, row: null, source, byRow: [], measurements: [] }
+    const [rows, companions] = await Promise.all([
+      readRecord(sql, target.spec, target.key), readCompanions(sql, target.spec, target.key),
+    ])
+    const byRow = [
+      ...rows.map((row) => measurementsFrom(target.spec, row, source)),
+      ...companions.flatMap((c) => c.rows.map((row) => measurementsFrom(c.spec, row, source))),
+    ]
     return { record: r, row: rows[0] ?? null, source, byRow, measurements: byRow.flat() }
   }))
 }

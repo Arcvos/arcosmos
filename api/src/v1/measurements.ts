@@ -50,9 +50,13 @@ export interface RecordTable {
    * per published measurement). Otherwise a record is one row.
    */
   rows?: 'all'
+  /** Rows in the order of these values of a column (SIMBAD's magnitudes, U to K). */
+  rank?: { column: string; values: readonly string[] }
   /** Further columns the caller reads from the row. */
   extra?: string[]
   quantities: QuantitySpec[]
+  /** Tables holding more of the record's values, a row per value, read by the same key. */
+  companions?: RecordTable[]
 }
 
 const symmetric = (column: string): UncertaintySpec => ({ kind: 'symmetric', column })
@@ -67,6 +71,34 @@ function archive(quantity: string, column: string, unit: string | null,
     reference: { column: `${column}_reflink`, format: 'html_link' },
     ...more,
   }
+}
+
+// SIMBAD's magnitudes, its flux table: a row per object and band, each from the paper its
+// bibcode names. Only these bands are harvested (FLUX_FILTERS in the SIMBAD ingest). A
+// band's system varies with the paper (R and I may be Johnson's or Cousins', J, H and K
+// 2MASS's or another survey's), so each band is one quantity, magnitude_<band>, and
+// `basis` says whether the magnitude is Vega- or AB-based, as SIMBAD's `system` does. Many
+// rows (2MASS's among them) have no system, and then no basis.
+export const SIMBAD_BANDS = ['U', 'B', 'V', 'R', 'I', 'J', 'H', 'K'] as const
+const SIMBAD_SYSTEMS: Record<string, string> = { V: 'Vega', A: 'AB' }
+
+export function simbadSystem(row: Row): string | null {
+  const system = text(row.system)
+  return system === null ? null : SIMBAD_SYSTEMS[system] ?? system
+}
+
+const SIMBAD_FLUX: RecordTable = {
+  table: 'simbad.flux',
+  key: 'oidref',
+  rows: 'all',
+  rank: { column: 'filter', values: SIMBAD_BANDS },
+  quantities: SIMBAD_BANDS.map((band): QuantitySpec => ({
+    quantity: `magnitude_${band.toLowerCase()}`, value: 'flux', unit: 'mag',
+    uncertainty: symmetric('flux_err'),
+    basis: { columns: ['system'], text: simbadSystem },
+    quality: 'qual', reference: { column: 'bibcode', format: 'bibcode' },
+    when: { column: 'filter', in: [band] },
+  })),
 }
 
 // SIMBAD's basic table. Its radial velocity and redshift are one measurement: rvz_type
@@ -109,6 +141,7 @@ const SIMBAD: RecordTable = {
       reference: { column: 'galdim_bibcode', format: 'bibcode' },
     })),
   ],
+  companions: [SIMBAD_FLUX],
 }
 
 // The archive's composite table: one row per planet, each parameter from the reference
@@ -355,6 +388,7 @@ export function columnsOf(spec: RecordTable): string[] {
     for (const c of [q.limit, ...basis, q.quality, q.note, q.reference?.column, q.when?.column,
                      ...(q.placeholder?.columns ?? [])]) if (c) columns.add(c)
   }
+  if (spec.rank) columns.add(spec.rank.column)
   return [...columns]
 }
 
@@ -362,9 +396,34 @@ export function columnsOf(spec: RecordTable): string[] {
 export async function readRecord(sql: Sql, spec: RecordTable, key: string): Promise<Row[]> {
   const order = spec.order ? sql`order by ${sql(spec.order)}` : sql``
   const limit = spec.rows === 'all' ? sql`` : sql`limit 1`
-  return sql<Row[]>`
+  const rows = await sql<Row[]>`
     select ${sql(columnsOf(spec))} from ${sql(spec.table)}
     where ${sql(spec.key)} = ${key} ${order} ${limit}`
+  return spec.rank ? inRankOrder(rows, spec.rank) : rows
+}
+
+/** The rows in the order of their values of `rank.column`, any other value last. */
+export function inRankOrder(rows: Row[], rank: NonNullable<RecordTable['rank']>): Row[] {
+  const place = (row: Row) => {
+    const i = rank.values.indexOf(text(row[rank.column]) ?? '')
+    return i < 0 ? rank.values.length : i
+  }
+  return [...rows].sort((a, b) => place(a) - place(b))
+}
+
+// PostgreSQL's undefined_table: a companion not loaded yet, as SIMBAD's magnitudes until
+// the first harvest that brings them.
+const UNDEFINED_TABLE = '42P01'
+
+/** A record's rows in each of its companion tables. A companion with no table has none. */
+export function readCompanions(sql: Sql, spec: RecordTable, key: string): Promise<{ spec: RecordTable; rows: Row[] }[]> {
+  return Promise.all((spec.companions ?? []).map(async (companion) => ({
+    spec: companion,
+    rows: await readRecord(sql, companion, key).catch((err: unknown) => {
+      if ((err as { code?: unknown } | null)?.code === UNDEFINED_TABLE) return []
+      throw err
+    }),
+  })))
 }
 
 export function num(value: unknown): number | null {

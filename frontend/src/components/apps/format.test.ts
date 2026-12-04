@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { roundToUncertainty } from "./format";
+import { quantityInfo, quantityRank, roundToUncertainty } from "./format";
 
 describe("roundToUncertainty", () => {
   it("rounds the error to two significant digits and the value to the same place", () => {
@@ -35,5 +35,24 @@ describe("roundToUncertainty", () => {
     expect(roundToUncertainty(1, -0.1)).toBeNull();
     expect(roundToUncertainty(1, Number.NaN)).toBeNull();
     expect(roundToUncertainty(Number.POSITIVE_INFINITY, 0.1)).toBeNull();
+  });
+});
+
+describe("quantityInfo", () => {
+  it("labels SIMBAD's magnitudes by band, under Photometry, U to K before the colors", () => {
+    expect(quantityInfo("magnitude_v")).toMatchObject({
+      label: "V magnitude",
+      group: "Photometry",
+    });
+    expect(quantityInfo("magnitude_k").hint).toMatch(/2\.2 µm/);
+    const bands = ["u", "b", "v", "r", "i", "j", "h", "k"].map((b) => `magnitude_${b}`);
+    const ranks = bands.map(quantityRank);
+    expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+    expect(ranks.at(-1)).toBeLessThan(quantityRank("color_johnson_b_v"));
+    // A magnitude in a named system still reads as the system and band.
+    expect(quantityInfo("magnitude_gaia_g")).toMatchObject({
+      label: "Gaia G",
+      group: "Photometry",
+    });
   });
 });

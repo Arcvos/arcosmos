@@ -1,4 +1,4 @@
-"""SIMBAD, hosted in PostgreSQL: objects, identifiers, object types and hierarchy.
+"""SIMBAD, hosted in PostgreSQL: objects, identifiers, object types, hierarchy and magnitudes.
 
 SIMBAD has no bulk download, so its TAP service is harvested: once in full, then only
 what changed. SIMBAD is published under the Open Database License (ODbL 1.0): reuse,
@@ -14,6 +14,8 @@ Tables (views in schema simbad over one physical table per release):
             and kind (simbad_namespace)
   otypes    every object type SIMBAD assigns an object, and where each came from
   h_link    parent and child objects (a planet's star, a cluster's members)
+  flux      magnitudes in U, B, V, R, I, J, H and K (FLUX_FILTERS), one a row, each with
+            its error, quality, system (Vega or AB) and reference
   otypedef  SIMBAD's object type vocabulary and hierarchy
   merges    objects that vanished from SIMBAD since the first harvest, with the object
             each was merged into where that can be told
@@ -36,7 +38,8 @@ from a mirror. The first harvest is full. After that each run is a delta:
      or merged upstream, and identifier changes that came without a new update_date;
   3. the new tables are the active ones with the changed objects and windows replaced.
 A delta that changes nothing is skipped. Running with --full now and then is the
-backstop for changes that leave both update_date and the counts alone.
+backstop for changes that leave both update_date and the counts alone. A table added to
+the harvest since the active release (as flux was) is fetched whole within a delta.
 Hosts are tried in order (CDS, then the Harvard and IDIA mirrors), and one host serves
 a whole run. A host whose data is older than the active release is refused.
 """
@@ -118,7 +121,15 @@ class TableSpec:
     parent_key: str | None = None
     unique: tuple[str, ...] = ()
     indexes: tuple[str, ...] = ()
+    # ADQL conditions on the table's rows (alias t): the rows harvested, counted and checked.
+    where: tuple[str, ...] = ()
 
+
+# The magnitudes harvested from SIMBAD's flux table: the optical and near-infrared bands
+# named objects are described by. Left out (decided 2026-12-04): Gaia G (Gaia DR3 is hosted
+# in full), SDSS ugriz (27 million values, mostly of faint galaxies) and JWST's bands. These
+# 8 hold about 43 of its 96 million rows.
+FLUX_FILTERS = ("U", "B", "V", "R", "I", "J", "H", "K")
 
 WINDOWED = (
     # hpx is SIMBAD's NESTED HEALPix pixel at order 10; the API's cone search reads it.
@@ -126,6 +137,10 @@ WINDOWED = (
     TableSpec("ident", "oidref", indexes=("normalized", "oidref")),
     TableSpec("otypes", "oidref", indexes=("oidref",)),
     TableSpec("h_link", "child", parent_key="parent", indexes=("child", "parent")),
+    # One magnitude a row: an object's value in one filter, with its error, quality, system
+    # (Vega or AB) and reference. The API lists them as magnitude_<band>.
+    TableSpec("flux", "oidref", indexes=("oidref",),
+              where=("t.filter IN (" + ", ".join(f"'{f}'" for f in FLUX_FILTERS) + ")",)),
 )
 SPECS = {s.name: s for s in WINDOWED}
 UPSTREAM_TABLES = [s.name for s in WINDOWED] + ["otypedef"]
@@ -392,7 +407,7 @@ class Source:
 
 
 def all_rows(spec: TableSpec) -> Source:
-    return Source(spec.name, spec.name, spec.key, f"{spec.name} AS t")
+    return Source(spec.name, spec.name, spec.key, f"{spec.name} AS t", spec.where)
 
 
 def changed_rows(spec: TableSpec, since: str) -> list[Source]:
@@ -405,13 +420,13 @@ def changed_rows(spec: TableSpec, since: str) -> list[Source]:
         return [Source("basic", "basic", "oid", "basic AS t", (f"t.update_date >= '{since}'",))]
     sources = [Source(spec.name, spec.name, spec.key,
                       f"{spec.name} AS t JOIN basic AS b ON b.oid = t.{spec.key}",
-                      (f"b.update_date >= '{since}'",))]
+                      (f"b.update_date >= '{since}'", *spec.where))]
     if spec.parent_key:
         sources.append(Source(
             f"{spec.name}_by_{spec.parent_key}", spec.name, spec.key,
             f"{spec.name} AS t JOIN basic AS b ON b.oid = t.{spec.parent_key} "
             f"JOIN basic AS c ON c.oid = t.{spec.key}",
-            (f"b.update_date >= '{since}'", f"c.update_date < '{since}'")))
+            (f"b.update_date >= '{since}'", f"c.update_date < '{since}'", *spec.where)))
     return sources
 
 
@@ -554,7 +569,7 @@ class Simbad:
             reason = f"its layout is version {active['schema_version']}"
         elif meta.get("sample_ranges", []) != [list(r) for r in self.sample]:
             reason = "it covers different oid ranges"
-        elif not _tables_exist(conn, table_suffix(active["release_identifier"])):
+        elif not _tables_exist(conn, active):
             reason = "its tables are gone"
         if reason:
             log.info("full harvest: the active release %s can't be a base (%s)",
@@ -569,7 +584,10 @@ class Simbad:
                 "select table_name, column_name, upstream_datatype from catalog_columns"
                 " where catalog_release_id = %s and upstream_datatype is not null",
                 (base["id"],))}
-        now = {(t, f.name, f.datatype) for t in UPSTREAM_TABLES
+        # A table the base release doesn't have yet is fetched whole (_added_tables), so
+        # only the base's own tables must keep their columns.
+        tables = {t for t, _, _ in known}
+        now = {(t, f.name, f.datatype) for t in UPSTREAM_TABLES if t in tables
                for f in read_fields(workdir / f"{t}.fields.vot")}
         if known != now:
             raise IngestError(
@@ -581,14 +599,22 @@ class Simbad:
                        totals: dict[str, dict[int, int]], suffix: str,
                        data_files: dict[str, dict[str, list[str]]],
                        details: dict[str, Any]) -> bool:
-        """Fetch changed objects, then every window whose count no longer adds up.
+        """Fetch changed objects, then every window whose count no longer adds up, and any
+        table the base release doesn't have, whole.
 
         Returns False when nothing differs from the base release.
         """
         since = base["metadata"]["watermark"]
         workdir = h.workdir
         columns = _upstream_columns(workdir)
-        sources = [(spec, source) for spec in WINDOWED for source in changed_rows(spec, since)]
+        added = _added_tables(base)
+        if added:
+            log.info("new since release %s, fetched whole: %s", base["release_identifier"],
+                     ", ".join(s.name for s in added))
+            data_files["added"] = h.fetch("added.", [(all_rows(s), totals[s.name]) for s in added])
+            details["added_tables"] = [s.name for s in added]
+        kept = [s for s in WINDOWED if s not in added]
+        sources = [(spec, source) for spec in kept for source in changed_rows(spec, since)]
         delta = h.fetch("delta.", [(source, h.counts(f"changed.{source.label}.csv", source))
                                    for _, source in sources])
         for spec, source in sources:
@@ -600,7 +626,7 @@ class Simbad:
         previous = {t: {int(w): n for w, n in v["window_counts"].items()}
                     for t, v in base["metadata"]["tables"].items() if "window_counts" in v}
         stale: set[int] = set()
-        for spec in WINDOWED:
+        for spec in kept:
             projected = _projected_counts(conn, Delta(spec, suffix, base_suffix, []),
                                           previous[spec.name])
             upstream = totals[spec.name]
@@ -611,10 +637,10 @@ class Simbad:
                          spec.name, len(differ))
             stale |= differ
         stale_windows = [w for w in h.windows if w.index in stale]
-        refetch = (h.fetch("refetch.", [(all_rows(s), totals[s.name]) for s in WINDOWED],
+        refetch = (h.fetch("refetch.", [(all_rows(s), totals[s.name]) for s in kept],
                            stale_windows)
-                   if stale_windows else {s.name: [] for s in WINDOWED})
-        for spec in WINDOWED:
+                   if stale_windows else {s.name: [] for s in kept})
+        for spec in kept:
             _stage(conn, f"_refetch_{spec.name}_{suffix}", columns[spec.name],
                    [workdir / n for n in refetch[spec.name]])
         data_files["refetch"] = refetch
@@ -625,8 +651,9 @@ class Simbad:
         details.update(changed_objects=changed_objects, refetched_windows=refetched)
         log.info("delta: %d objects changed since %s, %d windows fetched whole",
                  changed_objects, since, len(stale_windows))
-        return not all(_delta_matches_base(conn, Delta(spec, suffix, base_suffix, refetched),
-                                           columns[spec.name]) for spec in WINDOWED)
+        return bool(added) or not all(
+            _delta_matches_base(conn, Delta(spec, suffix, base_suffix, refetched), columns[spec.name])
+            for spec in kept)
 
     # Load: build the release tables ----------------------------------------------------
 
@@ -645,6 +672,10 @@ class Simbad:
             if meta["mode"] == "full":
                 _build_full(conn, spec, columns, suffix, release_id,
                             [workdir / n for n in meta["data_files"]["full"][spec.name]])
+            elif spec.name in meta.get("added_tables", []):
+                # New since the base release: there's nothing to build a delta on.
+                _build_full(conn, spec, columns, suffix, release_id,
+                            [workdir / n for n in meta["data_files"]["added"][spec.name]])
             else:
                 recompute = meta["normalizer"] != _base_metadata(conn, meta)["normalizer"]
                 _build_delta(conn, spec, columns, suffix, base_suffix, release_id,
@@ -710,6 +741,9 @@ class Simbad:
              "select count(*) from {basic} b where not exists (select 1 from {ident} i "
              "where i.oidref = b.oid and regexp_replace(i.id, '\\s+', ' ', 'g') "
              "= regexp_replace(b.main_id, '\\s+', ' ', 'g'))"),
+            ("magnitudes of objects missing from basic", "flux",
+             "select count(*) from {flux} f where not exists "
+             "(select 1 from {basic} b where b.oid = f.oidref)"),
         ]
         if not snapshot.metadata["sample_ranges"]:
             # A sample's links can point outside its ranges, and objects created after
@@ -765,6 +799,16 @@ JOB = Simbad()
 
 # --- Helpers ---------------------------------------------------------------------------
 
+def _added_tables(base: dict[str, Any]) -> list[TableSpec]:
+    """Tables harvested now that the base release doesn't have, so a delta fetches them whole.
+
+    Adding a table to WINDOWED needs no full harvest of the others: the next delta brings
+    it in, and from then on it's a table like the rest.
+    """
+    have = set(base["metadata"].get("tables", {}))
+    return [s for s in WINDOWED if s.name not in have]
+
+
 def _release_identifier(conn: psycopg.Connection, watermark: str, sample: bool) -> str:
     """The data date, with .2, .3 ... when a release of that date was already published."""
     base = watermark + (SAMPLE_SUFFIX if sample else "")
@@ -815,8 +859,12 @@ def _normalizer_fingerprint(conn: psycopg.Connection) -> str:
     return digest
 
 
-def _tables_exist(conn: psycopg.Connection, suffix: str) -> bool:
-    names = [f"{SCHEMA}.{n}_{suffix}" for n in SPECS]
+def _tables_exist(conn: psycopg.Connection, release: dict[str, Any]) -> bool:
+    """Whether the release's tables are still there. A table added to the harvest since
+    (_added_tables) isn't expected of it."""
+    suffix = table_suffix(release["release_identifier"])
+    added = _added_tables(release)
+    names = [f"{SCHEMA}.{s.name}_{suffix}" for s in WINDOWED if s not in added]
     (present,) = conn.execute("select count(to_regclass(n)) from unnest(%s::text[]) n",
                               (names,)).fetchone()
     return present == len(names)
@@ -835,7 +883,7 @@ def _previous_suffix(conn: psycopg.Connection, meta: dict[str, Any]) -> str | No
         return table_suffix(meta["base_release"])
     active = releases.active_release(conn, CATALOG_ID)
     if (active and active["metadata"].get("sample_ranges", []) == meta["sample_ranges"]
-            and _tables_exist(conn, table_suffix(active["release_identifier"]))):
+            and _tables_exist(conn, active)):
         return table_suffix(active["release_identifier"])
     return None
 

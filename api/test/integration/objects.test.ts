@@ -35,6 +35,30 @@ describeWithDatabase('GET /objects/{identifier}', () => {
     expect(simbad.license).toMatch(/ODbL/)
   })
 
+  // SIMBAD's magnitudes (simbad.flux) come with the first harvest that brings them; a
+  // database harvested before has none, and the object reads without them.
+  it('lists SIMBAD\'s magnitudes, every band SIMBAD holds, in band order, with references', async (ctx) => {
+    const [{ loaded }] = await database()<{ loaded: boolean }[]>`select to_regclass('simbad.flux') is not null as loaded`
+    if (!loaded) ctx.skip()
+    const rows = await database()<{ filter: string; flux: number; system: string | null; bibcode: string }[]>`
+      select f.filter, f.flux, f.system, f.bibcode from simbad.flux f
+      join object_catalog_records r on r.catalog_id = 'simbad' and r.record_key = f.oidref::text
+      join astronomical_objects o on o.id = r.object_id
+      where o.canonical_name = 'Proxima Centauri' and f.flux is not null`
+    expect(rows.length).toBeGreaterThan(0)
+    const { body } = await api('/api/v1/objects/Proxima%20Centauri')
+    const magnitudes = body.data.measurements.filter((m: any) => /^magnitude_[a-z]$/.test(m.quantity))
+    const bands = 'ubvrijhk'
+    expect(magnitudes.map((m: any) => m.quantity))
+      .toEqual(rows.map((r) => `magnitude_${r.filter.toLowerCase()}`).sort((a, b) => bands.indexOf(a.at(-1)!) - bands.indexOf(b.at(-1)!)))
+    for (const m of magnitudes) {
+      const row = rows.find((r) => `magnitude_${r.filter.toLowerCase()}` === m.quantity)!
+      expect(m).toMatchObject({ value: row.flux, unit: 'mag', source: { catalog: 'simbad' } })
+      expect(m.reference?.bibcode).toBe(row.bibcode)
+      expect(m.basis).toBe(row.system === 'V' ? 'Vega' : row.system === 'A' ? 'AB' : undefined)
+    }
+  })
+
   it('resolves spellings and designations of one object to the same id', async () => {
     const ids = await Promise.all(['M 31', 'M31', 'm31', 'NGC 224'].map(async (name) =>
       (await api(`/api/v1/objects/${enc(name)}`)).body.data.id))

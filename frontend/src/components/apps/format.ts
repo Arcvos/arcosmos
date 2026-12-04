@@ -154,6 +154,29 @@ interface QuantityInfo {
   hint?: string;
 }
 
+/** SIMBAD's magnitudes, magnitude_<band>, U to K, with the light each band measures. */
+const SIMBAD_MAGNITUDES: Record<string, QuantityInfo> = Object.fromEntries(
+  (
+    [
+      ["u", "ultraviolet light"],
+      ["b", "blue light"],
+      ["v", "yellow-green light"],
+      ["r", "red light"],
+      ["i", "near-infrared light (about 0.8 µm)"],
+      ["j", "infrared light (about 1.2 µm)"],
+      ["h", "infrared light (about 1.6 µm)"],
+      ["k", "infrared light (about 2.2 µm)"],
+    ] as const
+  ).map(([band, light]) => [
+    `magnitude_${band}`,
+    {
+      label: `${band.toUpperCase()} magnitude`,
+      group: "Photometry" as const,
+      hint: `The object's brightness in ${light}, as SIMBAD compiles it from the paper its reference names, so the band's exact system is that paper's. Vega or AB, where SIMBAD says which, is its basis.`,
+    },
+  ]),
+);
+
 /** Every quantity the API names, in the order the app lists them within their group. */
 const QUANTITIES: Record<string, QuantityInfo> = {
   parallax: { label: "Parallax", group: "Astrometry" },
@@ -284,6 +307,7 @@ const QUANTITIES: Record<string, QuantityInfo> = {
     group: "Apparent size",
     hint: "Of the major axis, east of north.",
   },
+  ...SIMBAD_MAGNITUDES,
   color_johnson_b_v: {
     label: "B − V",
     group: "Photometry",

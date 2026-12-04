@@ -196,8 +196,8 @@ input releases and its selection counts in `catalog_releases.metadata`.
 ## SIMBAD
 
 SIMBAD has no bulk download, so `pnpm ingest simbad` harvests its TAP service: the
-first run takes everything (about 22 million objects and 70 million identifiers, a few
-hundred queries run one at a time), and later runs take only what changed since the
+first run takes everything (about 22 million objects, 70 million identifiers and 43
+million magnitudes, a few hundred queries run one at a time), and later runs take only what changed since the
 active release. A release is named for SIMBAD's newest change date, e.g. `2026-10-14`.
 How deltas stay correct, and what each table holds, is documented in
 [simbad.py](src/arcosmos_ingest/sources/simbad.py).
@@ -212,15 +212,22 @@ pnpm ingest simbad --sample 3377000-3382000 --sample 1574000-1577000
 
 Without `--host`, CDS is tried first, then the Harvard and IDIA mirrors. An interrupted
 harvest resumes from its downloads under `data/downloads/simbad/` (`--refresh` discards
-them). The tables take roughly 20 to 25 GB with indexes, and building a release needs
+them). The tables take roughly 25 to 30 GB with indexes (the magnitudes about 5 GB of
+it, at 112 bytes a row), and building a release needs
 room for a second copy; the superseded release's tables are dropped once a new one is
 active. Computing the lookup key for every identifier takes up to an hour on the first
 load (about 44 µs each, parallelized where PostgreSQL can). Later releases only key new
 identifiers.
 
 Tables, in schema `simbad`: `basic`, `ident` (with `normalized` and `namespace`),
-`otypes`, `h_link`, `otypedef` and `merges` (objects that vanished upstream and their
-successors). SIMBAD's column names, units and descriptions are kept as published.
+`otypes`, `h_link`, `flux`, `otypedef` and `merges` (objects that vanished upstream and
+their successors). SIMBAD's column names, units and descriptions are kept as published.
+
+`flux` holds SIMBAD's magnitudes in U, B, V, R, I, J, H and K only (`FLUX_FILTERS`), a
+row per object and band, with its error, quality grade, system (`V` Vega, `A` AB, often
+blank) and bibcode. Gaia G, SDSS ugriz and JWST's bands are left out. A table added to the
+harvest, as `flux` was on 2026-12-04, needs no `--full`: the next delta fetches it whole
+(`_added_tables`) and takes only what changed of the others.
 
 SIMBAD is published under the ODbL 1.0. Credit it as `catalogs.citation` says, and note
 that a database derived from it that we make public must be offered under the ODbL too.

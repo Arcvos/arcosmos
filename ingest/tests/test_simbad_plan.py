@@ -8,11 +8,15 @@ import pytest
 from arcosmos_ingest.releases import IngestError
 from arcosmos_ingest.sources.simbad import (
     HOSTS,
+    SPECS,
     WINDOW,
     FetchJob,
     Simbad,
     Window,
+    _added_tables,
     _unfinished_hosts,
+    all_rows,
+    changed_rows,
     grid_windows,
     plan_fetches,
     read_counts,
@@ -100,3 +104,18 @@ def test_read_counts_parses_float_window_numbers(tmp_path):
     path = tmp_path / "counts.csv"
     path.write_text("w,n\n0.0,3123531\n13.0,42\n", encoding="utf-8")
     assert read_counts(path) == {0: 3123531, 13: 42}
+
+
+def test_magnitudes_are_harvested_only_in_their_bands():
+    flux = SPECS["flux"]
+    bands = "t.filter IN ('U', 'B', 'V', 'R', 'I', 'J', 'H', 'K')"
+    assert all_rows(flux).where == (bands,)
+    # A delta's changed rows keep the bands too, for both the object and its parent.
+    assert all(bands in s.where for s in changed_rows(flux, "2026-11-01"))
+    assert all_rows(SPECS["basic"]).where == ()
+
+
+def test_a_table_added_since_the_base_release_is_fetched_whole():
+    held = {"basic": {}, "ident": {}, "otypes": {}, "h_link": {}, "merges": {}}
+    assert [s.name for s in _added_tables({"metadata": {"tables": held}})] == ["flux"]
+    assert _added_tables({"metadata": {"tables": {**held, "flux": {}}}}) == []
