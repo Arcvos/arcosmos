@@ -20,6 +20,11 @@ export interface GalaxyView {
   sky: number;
   /** How quiet the sky is, 0 to 1: at 1 only its broad glow shows, faint (shaders.ts, uQuiet). */
   quiet: number;
+  /**
+   * How much of the Gaia field shows in front, 0 to 1, 0 without one: the model's light gives
+   * way to it, so its stars stand on black (shaders.ts, uField).
+   */
+  field: number;
 }
 
 export interface Galaxy {
@@ -355,6 +360,7 @@ export function startGalaxy(canvas: HTMLCanvasElement, request: () => void): Gal
         real,
         model,
         view.quiet,
+        view.field,
       ];
       const key = values.join(",");
       if (key === last) return;
@@ -388,6 +394,7 @@ export function startGalaxy(canvas: HTMLCanvasElement, request: () => void): Gal
       gl.uniform1f(uniform("uSky"), real);
       gl.uniform1f(uniform("uModel"), model);
       gl.uniform1f(uniform("uQuiet"), view.quiet);
+      gl.uniform1f(uniform("uField"), view.field);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (fade > 0 && fade < 1) request();
       // Drawn at reduced resolution: once frames stop coming, one more at full.

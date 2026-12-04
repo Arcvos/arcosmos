@@ -139,8 +139,16 @@ function galacticCenter(scene: Pick<Scene, "sun">): Vec3 {
   return modelToMap([0, 0, 0], scene.sun);
 }
 
-/** What the Milky Way behind the map draws for this camera (galaxy/renderer.ts). */
-export function galaxyView(camera: Camera, view: View, scene: Scene): GalaxyView {
+/**
+ * What the Milky Way behind the map draws for this camera (galaxy/renderer.ts). `field` is
+ * how much of the Gaia field shows in front of it (fieldShown), null without a field.
+ */
+export function galaxyView(
+  camera: Camera,
+  view: View,
+  scene: Scene,
+  field: number | null = null,
+): GalaxyView {
   const { eye, forward, right, up, focal } = frameOf(camera, view);
   const fromSun = Math.hypot(eye[0] - scene.sun[0], eye[1] - scene.sun[1], eye[2] - scene.sun[2]);
   return {
@@ -152,11 +160,17 @@ export function galaxyView(camera: Camera, view: View, scene: Scene): GalaxyView
     height: view.height,
     focal,
     sky: 1 - logStep(fromSun, SKY_UNTIL, MODEL_FROM),
-    // Behind the neighborhood the sky is nearly black, only its broad glow showing faintly,
-    // brightest toward the galactic center, so nothing in it competes with the map's stars.
-    // It comes up gradually as the camera leaves the neighborhood, and is at full
-    // brightness once the Galaxy fills the view.
-    quiet: 1 - logStep(remoteness(camera), Math.min(scene.radiusPc * 30, 3_000), 6_000),
+    // Behind the stars the sky is nearly black, only its broad glow showing faintly,
+    // brightest toward the galactic center, so nothing in it competes with them. Without
+    // the Gaia field, it comes up as the camera leaves the map's own stars. With it, the
+    // field's stars are the Galaxy, kiloparsecs out: the model's disk, seen from inside,
+    // was a bright haze over them 300 pc (1,000 ly) from the Sun already, and the bulge a
+    // wall of light around the galactic center. So it stays as quiet as the field shows,
+    // and the model's light gives way to the field altogether (shaders.ts, uField): its
+    // stars stand on black, as at the Sun.
+    quiet:
+      field ?? 1 - logStep(remoteness(camera), Math.min(scene.radiusPc * 30, 3_000), 6_000),
+    field: field ?? 0,
   };
 }
 
@@ -170,9 +184,34 @@ export const FIELD_FULL = 8;
 const FIELD_FLARE = starLook(0.35).flare;
 /** How bright the field's added light is laid onto the canvas (renderer.ts, COMPOSE_FRAGMENT). */
 export const FIELD_GAIN = 1.5;
-/** The camera's distances from the Sun over which the field fades out as the model Galaxy takes over, pc. */
+/**
+ * The camera's distances from its focus (its zoom), pc, over which the field fades out as the
+ * model Galaxy takes over: the field is the stars seen up close, the model the Galaxy seen
+ * whole. By the zoom, not by where the camera is, so panning or flying across the field,
+ * into the bulge included, keeps its stars clear, and pulling back to see the disk brings
+ * the model in. Around the Sun the two are the same distance.
+ */
 const FIELD_DIM_PC = 3_000;
 const FIELD_GONE_PC = 8_000;
+/**
+ * Past the octree's reach from the Sun (index.json's max_distance_pc), the field holds no
+ * stars, so with the focus there it gives way to the model too, gone by this many reaches.
+ */
+const PAST_REACH = 1.25;
+
+/**
+ * How much of the Gaia field shows, 0 to 1 (FIELD_DIM_PC, PAST_REACH). `reach` is the
+ * octree's, pc from the Sun, null when it isn't known. The Milky Way behind stays as quiet
+ * as the field shows (galaxyView).
+ */
+export function fieldShown(camera: Camera, scene: Pick<Scene, "sun">, reach: number | null) {
+  const zoomed = 1 - logStep(camera.distance, FIELD_DIM_PC, FIELD_GONE_PC);
+  if (reach === null) return zoomed;
+  const { focus: f } = camera;
+  const { sun } = scene;
+  const fromSun = Math.hypot(f[0] - sun[0], f[1] - sun[1], f[2] - sun[2]);
+  return zoomed * (1 - logStep(fromSun, reach, reach * PAST_REACH));
+}
 
 /** The camera as the Gaia field sees it (field/lod.ts): from the Sun, since the octree is heliocentric. */
 export function fieldEye(camera: Camera, view: View, scene: Pick<Scene, "sun">): FieldEye {
@@ -189,15 +228,23 @@ export function fieldEye(camera: Camera, view: View, scene: Pick<Scene, "sun">):
   };
 }
 
-/** How the GPU draws the Gaia field for this camera, its stars fading out at `cut`. */
-export function fieldView(camera: Camera, view: View, scene: Scene, cut: number): FieldView {
+/**
+ * How the GPU draws the Gaia field for this camera, its stars fading out at `cut`, and
+ * `shown` of it drawn (fieldShown).
+ */
+export function fieldView(
+  camera: Camera,
+  view: View,
+  scene: Scene,
+  cut: number,
+  shown: number,
+): FieldView {
   const e = fieldEye(camera, view, scene);
-  const fromSun = Math.hypot(e.eye[0], e.eye[1], e.eye[2]);
   return {
     ...e,
     near: camera.distance * NEAR,
     flare: FIELD_FLARE,
-    alpha: 1 - logStep(fromSun, FIELD_DIM_PC, FIELD_GONE_PC),
+    alpha: shown,
     full: FIELD_FULL,
     gain: FIELD_GAIN,
     cut,

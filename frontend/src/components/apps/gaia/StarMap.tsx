@@ -42,6 +42,7 @@ import {
 import {
   drawMap,
   fieldEye,
+  fieldShown,
   fieldView,
   findStar,
   galaxyView,
@@ -428,7 +429,10 @@ export function StarMap({
         hovered: hovered.current,
         bare: bareRef.current,
       });
-      galaxy?.draw(galaxyView(camera.current, view.current, current));
+      // How much of the field shows, for the zoom: the Milky Way behind stays as quiet.
+      const shown = fieldShown(camera.current, current, loaderRef.current?.reach ?? null);
+      const withField = !!fieldRef.current && (loaderRef.current?.available ?? true);
+      galaxy?.draw(galaxyView(camera.current, view.current, current, withField ? shown : null));
       const gaia = fieldFrame(performance.now());
       if (stars) {
         upload();
@@ -440,7 +444,7 @@ export function StarMap({
         ];
         const cut = gaia && Number.isFinite(gaia.cut) ? gaia.cut : NO_CUT;
         fieldPass = draws.length
-          ? { view: fieldView(camera.current, view.current, current, cut), draws }
+          ? { view: fieldView(camera.current, view.current, current, cut, shown), draws }
           : null;
         stars.draw(view.current, fieldPass);
       }

@@ -234,6 +234,16 @@ export class FieldLoader {
     return this.index?.nodes[id]?.key ?? null;
   }
 
+  /** Whether the field may draw: its index is loading or loaded, not missing. */
+  get available(): boolean {
+    return this.state !== "unavailable";
+  }
+
+  /** How far from the Sun the octree holds stars, pc: null until its index has loaded, or if it doesn't say. */
+  get reach(): number | null {
+    return this.index?.sample.maxDistancePc ?? null;
+  }
+
   /** The release the octree's stars and their source ids are from, once the index loads. */
   get release(): GaiaRelease | null {
     return this.index?.sample.release ?? null;

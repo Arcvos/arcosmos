@@ -1676,6 +1676,26 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
     budget's. A new node also fades in over 400 ms. The field's light adds up in a
     half-float target, laid onto the canvas through 1 − e^−x, so faint stars make a haze
     and crowds never clip.
+  - **The field and the model Galaxy trade places by zoom** (`fieldShown` in `map.ts`):
+    the field is the stars up close, the model the Galaxy seen whole.
+    - The field fades out as the camera's distance from its focus goes from 3 to 8 kpc
+      (`FIELD_DIM_PC`, `FIELD_GONE_PC`), not as the camera leaves the Sun. So panning or
+      flying across the field keeps it, the bulge included: faded by the distance from the
+      Sun, the galactic center was a wall of the model's light with the field's stars gone.
+    - It also gives way where the focus passes the octree's reach (the index's
+      `max_distance_pc`, the loader's `reach`), gone by 1.25 times it, since past it the
+      field holds no stars.
+    - **The field's stars stand on black, as at the Sun.** The model's light gives way to
+      the field (`uField` in `galaxy/shaders.ts`, squared, so it returns only once the
+      field is mostly gone), and the Milky Way stays as quiet as the field shows
+      (`galaxyView`'s `field`). Seen from inside, the model's disk was a bright haze over
+      the field 300 pc from the Sun already, and even quiet, a flat gray veil inside the
+      bulge: 26 of 255 between the stars, where the Sun's view is 0. Near the Sun only the
+      real sky's band shows behind the field, as it fades out by 3 kpc.
+    - A quiet sky has no speckle and no bright young stars of its own (`grain`, `bright`),
+      which passed for more stars, and nothing in it gets much brighter than the band seen
+      from the Sun (about 28 of 255).
+    - Without a field (no octree served, or no WebGL2), the neighborhood's rule holds.
   - **Keep the field off the page's render path.** Its counts and requests reach the page
     through stores (`field/status.ts`, `field/requests.ts`) that only the lines showing them
     read. When the counts were the app's state, each update (up to twice a second while

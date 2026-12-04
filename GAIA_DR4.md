@@ -257,6 +257,13 @@ Use concurrent ranged reads with retries, as the build's own reads of ESA do.
     stars. At G ≈ 19 that makes them giants at 30-60 kpc, far more than the halo holds. No
     parallax places a star beyond about 19 kpc. The slice keeps them, so the limit can move
     without a new download (`gaia-octree --max-distance`).
+  - **GSP-Phot misplaces the Magellanic Clouds.** Of the stars it places within 9° of the
+    LMC's center, 8.5 million land between 1 and 20 kpc (3.7 million at 2-5 kpc, where
+    parallax places 186,000) and 2.3 million beyond, only about 0.8 million near its true
+    50 kpc. Within 4° of the SMC, 1.4 million land within 20 kpc. In the octree they are two
+    dense spikes below the disk, at b ≈ −33° and −44°, the densest patches of sky among the
+    stars over 1 kpc below the plane (measured 2026-12-04). Not yet left out; of the 29.7
+    million placed beyond 20 kpc, 2.8 million are in the Clouds' directions.
   - **Each record's flags** say how it was placed: by a model distance; a distance uncertain
     by over 10% (a parallax under 10σ, or GSP-Phot's percentiles over 10% either side); RUWE
     over 1.4; ESA's unreliable astrometry or G photometry. The app's card turns each into a

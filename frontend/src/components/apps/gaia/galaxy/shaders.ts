@@ -151,6 +151,8 @@ uniform vec2 uBarV;
 uniform float uSky;
 uniform float uModel;
 uniform float uQuiet;
+// How much of the Gaia field shows in front, 0 to 1: the model's light gives way to it (main).
+uniform float uField;
 uniform int uSteps;
 out vec4 outColor;
 
@@ -268,12 +270,14 @@ void medium(vec3 p, float footprint, out vec3 emit, out vec3 kappa) {
   dust *= exp(3.2 * n);
   young *= max(0.0, 1.0 + 2.0 * n);
   // The disk is unresolved stars, its arms too: speckled, not smooth, so an arm reads as a
-  // denser, bluer stretch of the same disk.
-  float grain = exp(3.0 * (speckle(p, footprint) - 0.5)) * 0.9;
+  // denser, bluer stretch of the same disk. A quiet sky is smooth, as its real sky is
+  // (sky): behind the Gaia field the speckle would pass for more stars.
+  float grain = mix(exp(3.0 * (speckle(p, footprint) - 0.5)) * 0.9, 1.0, uQuiet);
   // The brightest young stars, scattered through the arms: sparse points about two pixels
-  // across, where a second speckle peaks. Looked up only where there are young stars.
-  float bright = young > 1e-3
-    ? pow(smoothstep(0.6, 0.85, speckle(p * 1.37 + 7.0, footprint)), 3.0)
+  // across, where a second speckle peaks. Looked up only where there are young stars, and
+  // left out of a quiet sky, where the real stars are drawn.
+  float bright = young > 1e-3 && uQuiet < 1.0
+    ? pow(smoothstep(0.6, 0.85, speckle(p * 1.37 + 7.0, footprint)), 3.0) * (1.0 - uQuiet)
     : 0.0;
 
   // The old disk in its color for its radius; the old stars the arms gather, which make
@@ -360,10 +364,17 @@ void main() {
   vec2 uv = skyUv(d);
   vec2 gx = dFdx(uv), gy = dFdy(uv);
   if (uSky > 0.0) col += uSky * sky(uv, gx, gy);
-  if (uModel > 0.0) col += uModel * (1.0 - exp(-galaxy(uEye, d) * 0.9));
+  // With the Gaia field in front, the model's light gives way to it, so the field's stars
+  // stand on black, as the real sky leaves them at the Sun. Seen from inside the disk, and
+  // most of all inside the bulge, the model is bright every way: even quiet, it was a flat
+  // gray veil over the stars (26 of 255 at the galactic center, where the Sun's sky is 0
+  // between the stars). Squared, so it stays out until the field is mostly gone.
+  float keep = (1.0 - uField) * (1.0 - uField);
+  if (uModel > 0.0 && keep > 0.0) col += uModel * keep * (1.0 - exp(-galaxy(uEye, d) * 0.9));
   // A quiet sky is faint, its bright end (the bulge) held down most, so the galactic
-  // center still shows as the brightest part of a nearly black sky.
-  col = col / (1.0 + 1.5 * uQuiet * col) * (1.0 - 0.945 * uQuiet);
+  // center still shows as the brightest part of a nearly black sky. Nothing in it gets much
+  // brighter than the band does seen from the Sun (about 28 of 255 at most).
+  col = col / (1.0 + 6.0 * uQuiet * col) * (1.0 - 0.945 * uQuiet);
   // Dithered, so the dark gradients don't band.
   col = pow(col, vec3(1.0 / 2.2)) + (hash12(gl_FragCoord.xy + 0.5) - 0.5) / 255.0;
   outColor = vec4(col, 1.0);

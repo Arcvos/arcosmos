@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { BulkStars } from "./allStars";
 import { initialCamera, type Camera } from "./camera";
-import { CROWD_DIM_PC, CROWD_GONE_PC, scales } from "./map";
+import { modelToMap } from "./galaxy/model";
+import { CROWD_DIM_PC, CROWD_GONE_PC, fieldShown, galaxyView, scales, type Scene } from "./map";
 import type { MapStar, Vec3 } from "./stars";
 
 /** A camera `distance` pc from the map's center, level with the plane. */
@@ -70,5 +71,60 @@ describe("scales", () => {
         expect(show.grid).toBeLessThanOrEqual(show.stars);
       }
     }
+  });
+});
+
+describe("fieldShown", () => {
+  const sun = scene(6, 12);
+  const center = modelToMap([0, 0, 0], sun.sun);
+  /** The camera orbiting `focus` from `distance` pc. */
+  const around = (focus: Vec3, distance: number): Camera => ({ ...at(distance), focus });
+
+  it("shows the field in full up close, around the Sun or the galactic center alike", () => {
+    expect(fieldShown(at(20), sun, 20_000)).toBe(1);
+    expect(fieldShown(around(center, 20), sun, 20_000)).toBe(1);
+    expect(fieldShown(around(center, 1_000), sun, 20_000)).toBe(1);
+  });
+
+  it("gives way to the model as the camera pulls back to see the Galaxy whole", () => {
+    let last = 1;
+    for (const d of distances) {
+      const shown = fieldShown(around(center, d), sun, 20_000);
+      expect(shown).toBeLessThanOrEqual(last);
+      last = shown;
+    }
+    expect(fieldShown(around(center, 8_000), sun, 20_000)).toBe(0);
+    expect(fieldShown(around(center, 44_000), sun, 20_000)).toBe(0);
+  });
+
+  it("gives way where the focus leaves the octree's reach", () => {
+    const far: Vec3 = [0, 30_000, 0];
+    expect(fieldShown(around(far, 100), sun, 20_000)).toBe(0);
+    expect(fieldShown(around(far, 100), sun, 40_000)).toBe(1);
+    // Until the index says how far it reaches, only the zoom counts.
+    expect(fieldShown(around(far, 100), sun, null)).toBe(1);
+  });
+
+  it("keeps the Milky Way behind as quiet as the field shows, giving the field its light", () => {
+    const view = { width: 1440, height: 900 };
+    const s = { ...sun, hovered: null, bare: false } as unknown as Scene;
+    const close = galaxyView(
+      around(center, 1_000),
+      view,
+      s,
+      fieldShown(around(center, 1_000), s, 20_000),
+    );
+    expect(close.quiet).toBe(1);
+    expect(close.field).toBe(1);
+    const whole = galaxyView(
+      around(center, 44_000),
+      view,
+      s,
+      fieldShown(around(center, 44_000), s, 20_000),
+    );
+    expect(whole.quiet).toBe(0);
+    expect(whole.field).toBe(0);
+    // Without a field, the model's light is the map's backdrop, as in the neighborhood.
+    expect(galaxyView(around(center, 1_000), view, s).field).toBe(0);
   });
 });
