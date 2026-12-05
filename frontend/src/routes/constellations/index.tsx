@@ -6,6 +6,7 @@ import { ContentPage, PageHeading, PageSection } from "#/components/layout/Conte
 import { ListNotes } from "#/components/lists/ListParts";
 import { listGraph } from "#/components/lists/lists";
 import { listInProse } from "#/components/apps/head-text";
+import { SHARE_IMAGES } from "#/lib/share-images";
 import { pageHead, siteUrl } from "#/lib/site";
 
 // Every constellation the viewer draws, each linking to its page (/constellations/orion).
@@ -17,6 +18,7 @@ export const Route = createFileRoute("/constellations/")({
       description: `${FIGURES.length} of the best-known constellations, from ${listInProse(FIGURES.slice(0, 2).map((f) => f.name))} to the Southern Cross: what each name means, and a chart of the stars that draw it, each a click away from its distance, type and size.`,
       canonical: siteUrl("/constellations"),
       structuredData: listGraph("/constellations"),
+      image: SHARE_IMAGES.constellations,
     }),
   component: ConstellationsIndex,
 });

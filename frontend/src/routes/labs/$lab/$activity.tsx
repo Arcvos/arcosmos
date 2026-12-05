@@ -11,6 +11,7 @@ import { parseSearch, type HrSearch } from "#/components/apps/hr/search";
 import { AppPage, PageBody } from "#/components/apps/viewport/Viewport";
 import { identifierOf } from "#/lib/identifiers";
 import { activityOf, labOf, labPage, reportSource, stepLink, stepUrl } from "#/lib/labs";
+import { appImage } from "#/lib/share-images";
 import { SITE_ORIGIN, pageHead, siteUrl } from "#/lib/site";
 import { CLASSROOM_CRUMB, breadcrumbs, learningResource } from "#/lib/structured-data";
 import { viewDiagram } from "#/server/hr";
@@ -57,6 +58,7 @@ export const Route = createFileRoute("/labs/$lab/$activity")({
       title: `${activity.title} | ${lab.short} | Arcosmos`,
       description: activity.summary,
       canonical,
+      image: appImage(`/apps/${lab.instrument}`),
       structuredData: [
         learningResource({
           name: activity.title,

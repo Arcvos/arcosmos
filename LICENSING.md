@@ -28,6 +28,7 @@ The licenses above cover code. Data and images from other sources keep their own
 | Path | What it is | License |
 | --- | --- | --- |
 | `frontend/public/sky/gaia-edr3/` | Gaia EDR3's colour map of the sky, adapted (see its `CREDITS.txt`) | ESA/Gaia/DPAC, CC BY-SA 3.0 IGO |
+| `frontend/public/share/neighborhood.jpg`, `nearest-stars.jpg`, `constellations.jpg`, `brightest-stars.jpg` | Link-preview images drawn over that map (`frontend/scripts/build-share-images.mjs`), each credited on the image | ESA/Gaia/DPAC, CC BY-SA 3.0 IGO |
 | `frontend/public/planets/` | NASA's global maps of Mercury, Earth, Mars and Jupiter (see its `CREDITS.txt`) | NASA, free to use with credit |
 | `api/test/fixtures/gaia-build.ts`, `api/test/fixtures/gaia-dr4-build.ts` | Real Gaia DR3 and DR4 rows, for tests | ESA/Gaia/DPAC, CC BY-NC 3.0 IGO |
 | `frontend/src/components/apps/constellations/figures.ts` | Bright stars' magnitudes and colours from SIMBAD | CDS, Strasbourg, ODbL 1.0 |

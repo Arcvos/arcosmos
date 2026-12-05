@@ -1323,6 +1323,19 @@ meant to bring visitors from search, so every public page is built to be found:
   description, Open Graph, and a canonical link on `https://arcosmos.space` (`siteUrl`),
   whatever address served it. Give a leaf route its own canonical, never the root: TanStack's
   head dedupes meta tags by name, but not links.
+- **Every page previews with an image** (2026-12-05, `lib/share-images.ts`, in
+  `public/share/`): a large card, 1200 × 630, with alt text.
+  - An app's pages, results included, take the app's (`appImage`, through `appHead`), and a
+    lab's take its instrument's. The star lists have their own; every other page takes the
+    site's, the home page's hero. Gaia takes the site's until its field is in production.
+  - `node frontend/scripts/build-share-images.mjs` renders them from the running dev site in
+    headless Chrome. Each is the app's own visual, centered where the page draws it, with the
+    app's name in the inspector's hidden column.
+  - The four drawn over Gaia's sky map credit it on the image and keep its license
+    (LICENSING.md).
+  - Previews are cached by address, so an image redrawn to say something else takes a new
+    file name.
+  - Not built yet: a result's own picture (an object's portrait, a pair's comparison).
 - **One canonical address per result.** An object's, a system's, a size comparison's and a
   constellation's is its page at a path (below). The neighborhood's canonical names its
   result by its canonical name (`?q=Betelgeuse` for `?q=alf Ori`), keeps only what changes

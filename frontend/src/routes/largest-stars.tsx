@@ -12,6 +12,7 @@ import { listGraph } from "#/components/lists/lists";
 import { Badge } from "#/components/ui/badge";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table";
 import { listInProse } from "#/components/apps/head-text";
+import { SHARE_IMAGES } from "#/lib/share-images";
 import { pageHead, siteUrl } from "#/lib/site";
 import { largestStars } from "#/server/lists";
 
@@ -35,6 +36,7 @@ export const Route = createFileRoute("/largest-stars")({
       description: `The biggest stars by radius${top.length > 0 ? `, from ${listInProse(top)}${familiar.length > 0 ? ` down to ${listInProse(familiar)}` : ""}` : ""}: each one's size beside the Sun's, how it was measured and how uncertain it is, with a size comparison for every star.`,
       canonical: siteUrl("/largest-stars"),
       structuredData: listGraph("/largest-stars"),
+      image: SHARE_IMAGES.largestStars,
     });
   },
   component: LargestStarsPage,

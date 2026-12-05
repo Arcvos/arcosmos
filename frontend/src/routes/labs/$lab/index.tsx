@@ -15,6 +15,7 @@ import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
 import { authClient } from "#/lib/auth-client";
 import { activityOf, labOf, reportSource, stepLink, type Lab } from "#/lib/labs";
+import { appImage } from "#/lib/share-images";
 import { pageHead, siteUrl } from "#/lib/site";
 import { CLASSROOM_CRUMB, breadcrumbs } from "#/lib/structured-data";
 import { labKey } from "#/server/labs";
@@ -32,6 +33,7 @@ export const Route = createFileRoute("/labs/$lab/")({
           title: `${lab.short} | Classroom | Arcosmos`,
           description: lab.description,
           canonical: siteUrl(`/labs/${lab.id}`),
+          image: appImage(`/apps/${lab.instrument}`),
           structuredData: [
             breadcrumbs([CLASSROOM_CRUMB, { name: lab.title, url: siteUrl(`/labs/${lab.id}`) }]),
           ],

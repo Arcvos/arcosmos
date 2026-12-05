@@ -17,6 +17,7 @@ import {
 } from "#/components/lists/ListParts";
 import { LIST_LENGTH, NEAREST_REQUEST, listGraph } from "#/components/lists/lists";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table";
+import { SHARE_IMAGES } from "#/lib/share-images";
 import { pageHead, siteUrl } from "#/lib/site";
 import { nearestStars } from "#/server/lists";
 
@@ -40,6 +41,7 @@ export const Route = createFileRoute("/nearest-stars")({
       description: `The ${LIST_LENGTH} stars and brown dwarfs nearest the Sun${span}: each one's distance from its parallax, its Gaia magnitude and its known planets.`,
       canonical: siteUrl("/nearest-stars"),
       structuredData: listGraph("/nearest-stars"),
+      image: SHARE_IMAGES.nearestStars,
     });
   },
   component: NearestStarsPage,

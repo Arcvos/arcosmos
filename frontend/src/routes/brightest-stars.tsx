@@ -12,6 +12,7 @@ import {
 import { BRIGHTEST_REQUEST, LIST_LENGTH, listGraph } from "#/components/lists/lists";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table";
 import { listInProse } from "#/components/apps/head-text";
+import { SHARE_IMAGES } from "#/lib/share-images";
 import { pageHead, siteUrl } from "#/lib/site";
 import { brightestStars } from "#/server/lists";
 
@@ -33,6 +34,7 @@ export const Route = createFileRoute("/brightest-stars")({
       description: `The ${LIST_LENGTH} brightest stars in the sky${names ? `, from ${names} down` : ""}: each one's magnitude, color and distance as the Hipparcos satellite measured them.`,
       canonical: siteUrl("/brightest-stars"),
       structuredData: listGraph("/brightest-stars"),
+      image: SHARE_IMAGES.brightestStars,
     });
   },
   component: BrightestStarsPage,

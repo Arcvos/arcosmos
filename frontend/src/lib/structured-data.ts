@@ -4,6 +4,7 @@
 // JSON-LD graph; the router escapes it.
 import { APPS } from "#/components/apps/app-list";
 import { DATA_SOURCES } from "#/components/sources/sources";
+import { appImage } from "./share-images";
 import { SITE_NAME, SITE_ORIGIN, pageHead, siteUrl, type PageHeadOptions } from "./site";
 
 /** One node of a page's graph. */
@@ -89,9 +90,9 @@ export function sourceGraph(to: string): Thing[] {
 }
 
 /**
- * An app page's head: pageHead's, with the app's graph. A page whose canonical address isn't
- * the app's own is a result's, named in the trail by its title up to the first colon:
- * "Betelgeuse" for "Betelgeuse: size, distance and temperature | Arcosmos".
+ * An app page's head: pageHead's, with the app's graph and its share image. A page whose
+ * canonical address isn't the app's own is a result's, named in the trail by its title up to
+ * the first colon: "Betelgeuse" for "Betelgeuse: size, distance and temperature | Arcosmos".
  */
 export function appHead(to: string, options: PageHeadOptions) {
   const { title, canonical } = options;
@@ -99,7 +100,11 @@ export function appHead(to: string, options: PageHeadOptions) {
     canonical === undefined || canonical === siteUrl(to)
       ? undefined
       : { name: title.replace(/ \| Arcosmos$/, "").split(": ")[0], url: canonical };
-  return pageHead({ ...options, structuredData: appGraph(to, result) });
+  return pageHead({
+    image: appImage(to),
+    ...options,
+    structuredData: appGraph(to, result),
+  });
 }
 
 /** A lab activity: a free learning resource of so many minutes, for introductory astronomy. */

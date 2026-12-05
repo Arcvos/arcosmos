@@ -7,6 +7,8 @@
 // engines at the one to index. Only a page's leaf route sets one: the router doesn't merge
 // links across routes as it does meta tags, so two routes setting one would print both.
 
+import { SHARE_IMAGE_SIZE, SHARE_IMAGES, type ShareImage } from "./share-images";
+
 /** The production site. Canonical addresses and the sitemap are always on it. */
 export const SITE_ORIGIN = "https://arcosmos.space";
 
@@ -41,6 +43,8 @@ export interface PageHeadOptions {
   noindex?: boolean;
   /** What the page is in schema.org's terms (lib/structured-data.ts), for an indexed page. */
   structuredData?: Record<string, unknown>[];
+  /** The picture a shared link previews with (lib/share-images.ts); the site's by default. */
+  image?: ShareImage;
 }
 
 /**
@@ -54,8 +58,10 @@ export function pageHead({
   canonical,
   noindex = false,
   structuredData = [],
+  image = SHARE_IMAGES.site,
 }: PageHeadOptions) {
   const indexed = !noindex && canonical !== undefined;
+  const imageUrl = `${SITE_ORIGIN}${image.src}`;
   return {
     meta: [
       { title },
@@ -64,7 +70,14 @@ export function pageHead({
       { property: "og:description", content: description },
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: SITE_NAME },
-      { name: "twitter:card", content: "summary" },
+      { property: "og:image", content: imageUrl },
+      { property: "og:image:width", content: String(SHARE_IMAGE_SIZE.width) },
+      { property: "og:image:height", content: String(SHARE_IMAGE_SIZE.height) },
+      { property: "og:image:type", content: "image/jpeg" },
+      { property: "og:image:alt", content: image.alt },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: imageUrl },
+      { name: "twitter:image:alt", content: image.alt },
       ...(indexed ? [{ property: "og:url", content: canonical }] : []),
       ...(noindex ? [{ name: "robots", content: "noindex" }] : []),
       ...(indexed && structuredData.length > 0
