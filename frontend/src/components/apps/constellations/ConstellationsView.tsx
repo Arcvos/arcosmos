@@ -51,7 +51,12 @@ import { FIGURES, MAGNITUDES_RETRIEVED, type Figure } from "./figures";
 import { designationLabel } from "./names";
 import { StarCard, type StarRecord } from "./StarCard";
 
-const ROUTE = "/apps/constellations";
+/**
+ * The page the view is on: the app's own (/apps/constellations, the first constellation), or a
+ * constellation's (/constellations/orion). Picking a star stays on it; paging goes to the
+ * next constellation's page.
+ */
+export type ConstellationsRoute = "/apps/constellations" | "/constellations/$key";
 
 /** How many places either side of the one shown the carousel keeps a figure for. */
 const REACH = 2;
@@ -91,11 +96,13 @@ function carouselHelp(): HelpItem[] {
  * one shows what the API knows about it in the inspector. Below, the stars as a table.
  */
 export function ConstellationsView({
+  route,
   index,
   data,
   pending,
   star,
 }: {
+  route: ConstellationsRoute;
   /** The constellation shown, as its place in FIGURES. */
   index: number;
   data: ConstellationData;
@@ -122,18 +129,19 @@ export function ConstellationsView({
   const pickedId = picked === null ? null : (resolved[picked]?.object.id ?? null);
 
   const go = useCallback(
-    (by: -1 | 1) => void navigate({ to: ROUTE, search: { c: neighbor(index, by).key } }),
+    (by: -1 | 1) =>
+      void navigate({ to: "/constellations/$key", params: { key: neighbor(index, by).key } }),
     [navigate, index],
   );
   const pick = useCallback(
-    (i: number | null) =>
-      void navigate({
-        to: ROUTE,
-        search: { c: figure.key, ...(i !== null && { star: figure.stars[i].id }) },
-        replace: true,
-        resetScroll: false,
-      }),
-    [navigate, figure],
+    (i: number | null) => {
+      const search = i !== null ? { star: figure.stars[i].id } : {};
+      const options = { search, replace: true, resetScroll: false };
+      void (route === "/apps/constellations"
+        ? navigate({ to: route, ...options })
+        : navigate({ to: route, params: { key: figure.key }, ...options }));
+    },
+    [navigate, figure, route],
   );
 
   // A picked star's record, GET /objects/{id}, asked for once and kept.
@@ -345,7 +353,7 @@ export function ConstellationsView({
           ) : null
         }
       >
-        <Carousel items={items} route={ROUTE} picked={picked} onPick={pick} onStep={go} />
+        <Carousel items={items} picked={picked} onPick={pick} onStep={go} />
       </Viewport>
 
       <PageBody>
@@ -382,8 +390,8 @@ export function Picker({ index }: { index: number }) {
     <nav aria-label="Constellations" className="flex items-center gap-1">
       <Button asChild variant="ghost" size="icon-sm" className="text-muted-foreground">
         <Link
-          to={ROUTE}
-          search={{ c: previous.key }}
+          to="/constellations/$key"
+          params={{ key: previous.key }}
           aria-label={`Previous: ${previous.name}`}
           title={`${previous.name} (←)`}
         >
@@ -410,8 +418,8 @@ export function Picker({ index }: { index: number }) {
           {FIGURES.map((f, i) => (
             <DropdownMenuItem key={f.key} asChild>
               <Link
-                to={ROUTE}
-                search={{ c: f.key }}
+                to="/constellations/$key"
+                params={{ key: f.key }}
                 className={cn(
                   "flex items-baseline justify-between gap-3",
                   i === index && "bg-muted/60",
@@ -426,8 +434,8 @@ export function Picker({ index }: { index: number }) {
       </DropdownMenu>
       <Button asChild variant="ghost" size="icon-sm" className="text-muted-foreground">
         <Link
-          to={ROUTE}
-          search={{ c: next.key }}
+          to="/constellations/$key"
+          params={{ key: next.key }}
           aria-label={`Next: ${next.name}`}
           title={`${next.name} (→)`}
         >

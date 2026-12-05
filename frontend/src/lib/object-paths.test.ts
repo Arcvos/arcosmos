@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vite-plus/test";
-import { idPath, isObjectId, pathOf, queryOfKey, sectionOf, slugOf } from "./object-paths";
+import {
+  canonicalPairKey,
+  idPath,
+  isObjectId,
+  keysOfPair,
+  pairKey,
+  pairSide,
+  pathOf,
+  queryOfKey,
+  sectionOf,
+  slugOf,
+} from "./object-paths";
 
 describe("an object's slug", () => {
   it("is the name in lower case, words joined by hyphens", () => {
@@ -62,5 +73,35 @@ describe("an object's section", () => {
     const id = "0b9a2c1e-6f1d-4a5b-9c3d-2e1f0a9b8c7d";
     expect(pathOf(idPath({ id, object_type: "planet" }))).toBe(`/planets/${id}`);
     expect(pathOf(idPath({ id }))).toBe(`/objects/${id}`);
+  });
+});
+
+describe("a comparison's key", () => {
+  const id = "0b9a2c1e-6f1d-4a5b-9c3d-2e1f0a9b8c7d";
+
+  it("joins its two sides by -vs-, and splits back into them", () => {
+    expect(pairKey("sun", "betelgeuse")).toBe("sun-vs-betelgeuse");
+    expect(keysOfPair("sun-vs-betelgeuse")).toEqual(["sun", "betelgeuse"]);
+    expect(keysOfPair(pairKey(id, "trappist-1-e"))).toEqual([id, "trappist-1-e"]);
+  });
+
+  it("names no pair without exactly two sides", () => {
+    expect(keysOfPair("sun")).toBeNull();
+    expect(keysOfPair("sun-vs-")).toBeNull();
+    expect(keysOfPair("a-vs-b-vs-c")).toBeNull();
+  });
+
+  it('gives a side whose key has "vs" as a word its id', () => {
+    expect(pairSide("betelgeuse", id)).toBe("betelgeuse");
+    expect(pairSide("vs-1", id)).toBe(id);
+    expect(pairSide("cas-vs", id)).toBe(id);
+    expect(pairSide("vsx-1", id)).toBe("vsx-1");
+  });
+
+  it("puts the smaller body first in its canonical form, and equal ones by key", () => {
+    expect(canonicalPairKey(["betelgeuse", "sun"], [764, 1])).toBe("sun-vs-betelgeuse");
+    expect(canonicalPairKey(["sun", "betelgeuse"], [1, 764])).toBe("sun-vs-betelgeuse");
+    expect(canonicalPairKey(["b", "a"], [1, 1])).toBe("a-vs-b");
+    expect(canonicalPairKey(["a", "b"], [1, 1])).toBe("a-vs-b");
   });
 });

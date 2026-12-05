@@ -1,15 +1,15 @@
 import { createFileRoute, useRouterState, type ErrorComponentProps } from "@tanstack/react-router";
-import { pathSegment } from "#/components/apps/ApiCallsSheet";
-import { AppUnreachable } from "#/components/apps/AppLayout";
-import { QueryProblem } from "#/components/apps/QueryProblem";
-import type { Example } from "#/components/apps/SearchForm";
-import { counted, inProse } from "#/components/apps/head-text";
-import { SystemView, planetCount } from "#/components/apps/system/SystemView";
-import { PanelPage } from "#/components/apps/viewport/Viewport";
-import { ViewportPanel } from "#/components/apps/viewport/ViewportPanel";
+import {
+  DEFAULT_SYSTEM,
+  SYSTEM_EXAMPLES,
+  SystemProblem,
+  SystemUnreachable,
+  systemRedirect,
+} from "#/components/apps/system/SystemPage";
+import { SystemView } from "#/components/apps/system/SystemView";
 import { siteUrl } from "#/lib/site";
 import { appHead } from "#/lib/structured-data";
-import { viewSystem } from "#/server/system";
+import { findSystemPage, viewSystem } from "#/server/system";
 
 interface SystemSearch {
   q?: string;
@@ -17,25 +17,15 @@ interface SystemSearch {
   compare?: string;
 }
 
-/** Systems that show what the viewer handles. */
-const EXAMPLES: Example[] = [
-  { query: "TRAPPIST-1 e", shows: "A planet opens its star's system" },
-  { query: "Kepler-90", shows: "Eight planets, as many as the Solar System" },
-  { query: "55 Cnc", shows: "Orbits from 0.015 to 5.6 AU, on a log scale" },
-  { query: "HD 80606", shows: "An orbit with eccentricity 0.93" },
-  { query: "HR 8799", shows: "Four directly imaged giants" },
-  { query: "Kepler-16", shows: "A planet orbiting two stars" },
-  { query: "alf Cen", shows: "Two stars, no known planets" },
-];
-
-/** The system a visit without a query opens on. */
-const DEFAULT_SYSTEM = "TRAPPIST-1";
-
 /** A search value as a string: the router parses search values as JSON, so ?q=31 is a number. */
 function searchString(raw: unknown) {
   return typeof raw === "string" ? raw.trim() : typeof raw === "number" ? String(raw) : "";
 }
 
+// The system viewer app. Without a query it is the app's own page, open on TRAPPIST-1. A query
+// that names one object moves (301) to its system's page (/systems/trappist-1,
+// routes/systems/$slug.tsx), keeping what is compared, or comparing the planet it named. A
+// query that names none, or several, stays here to say why.
 export const Route = createFileRoute("/apps/system")({
   validateSearch: (search: Record<string, unknown>): SystemSearch => {
     const q = searchString(search.q);
@@ -43,68 +33,41 @@ export const Route = createFileRoute("/apps/system")({
     return { ...(q && { q }), ...(compare && { compare }) };
   },
   loaderDeps: ({ search }) => ({ q: search.q }),
-  loader: ({ deps }) => viewSystem({ data: deps.q ?? DEFAULT_SYSTEM }),
-  // Picking what to compare changes only `compare`, which the page reads; the system and
-  // its parameter sets stay as loaded.
-  shouldReload: false,
-  head: ({ loaderData }) => {
-    const body = loaderData?.system;
-    const found = body && "data" in body ? body : null;
-    const system = found
-      ? (found.data.system?.object ?? found.data.stars[0]?.object ?? found.metadata.target)
-          .canonical_name
-      : null;
-    // The default system's page is the app's own; any other is known by the system's name,
-    // whichever of its stars or planets was asked for. `compare` only picks a table.
-    const name = system !== DEFAULT_SYSTEM ? system : null;
-    const planets = found ? planetCount(found) : 0;
-    const one = planets === 1;
-    return appHead("/apps/system", {
-      // Titled for the searches "TRAPPIST-1 planets" and "TRAPPIST-1 orbits", the default
-      // system's page too. The Sun's planets have no orbits drawn.
-      title:
-        system === "Sun"
-          ? `The Solar System's ${counted(planets, "planet")} | Arcosmos`
-          : system && planets > 0
-            ? `${system} system: ${counted(planets, "planet")} and ${one ? "its orbit" : "their orbits"} | Arcosmos`
-            : "Exoplanet system viewer | Arcosmos",
-      description:
-        system === "Sun"
-          ? `The Sun's ${counted(planets, "planet")}, with their radii from the IAU's working group on cartographic coordinates.`
-          : system && planets > 0
-            ? `${one ? "The planet" : `The ${counted(planets, "planet")}`} of ${inProse(system)}, drawn on ${one ? "its orbit" : "their orbits"} from the NASA Exoplanet Archive, with every parameter set published for ${one ? "it" : "each"} side by side.${name ? "" : " Search any of the archive's 4,500 or so planetary systems."}`
-            : "See any star's planets on their orbits, drawn from the NASA Exoplanet Archive, with every paper's parameter set side by side.",
-      canonical: siteUrl("/apps/system", { q: name }),
-      // A query that found nothing, and a system with no planets to draw: its stars are the
-      // lookup's pages.
-      noindex: system === null || planets === 0,
-    });
+  loader: async ({ deps, location }) => {
+    if (!deps.q) return viewSystem({ data: DEFAULT_SYSTEM });
+    const found = await findSystemPage({ data: deps.q });
+    if (found.kind === "found") {
+      const { compare } = location.search as SystemSearch;
+      throw systemRedirect(found.key, compare ?? found.planet);
+    }
+    return found.view;
   },
-  component: SystemPage,
+  // Picking what to compare on the app's own page changes only `compare`, which the page
+  // reads; the system and its parameter sets stay as loaded.
+  shouldReload: false,
+  head: ({ match }) =>
+    appHead("/apps/system", {
+      title: "Exoplanet system viewer: any star's planets on their orbits | Arcosmos",
+      description:
+        "See any star's planets on their orbits, drawn from the NASA Exoplanet Archive, with every paper's parameter set side by side. Search any of the archive's 4,500 or so planetary systems.",
+      canonical: siteUrl("/apps/system"),
+      // A query stays here only when it named nothing, or several things.
+      noindex: match.search.q !== undefined,
+    }),
+  component: SystemAppPage,
   errorComponent: SystemError,
 });
 
-function SystemPage() {
+function SystemAppPage() {
   const { q, compare } = Route.useSearch();
-  const result = Route.useLoaderData();
+  const view = Route.useLoaderData();
   const navigate = Route.useNavigate();
   const pending = useRouterState({ select: (s) => s.status === "pending" });
   const query = q ?? DEFAULT_SYSTEM;
-  const { origin, system, solutions } = result;
+  const { origin, system, solutions } = view;
 
   if ("error" in system) {
-    return (
-      <PanelPage pending={pending} panel={<Panel q={q} pending={pending} />}>
-        <QueryProblem
-          query={query}
-          origin={origin}
-          error={system.error}
-          calls={[{ label: "System", path: `/objects/${pathSegment(query)}/system`, body: system }]}
-          to="/apps/system"
-          examples={EXAMPLES}
-        />
-      </PanelPage>
-    );
+    return <SystemProblem query={query} q={q} view={view} pending={pending} />;
   }
   return (
     <SystemView
@@ -122,23 +85,7 @@ function SystemPage() {
         })
       }
       pending={pending}
-      examples={EXAMPLES}
-    />
-  );
-}
-
-/** The panel on its own, at the top of the page, for a query that found no system. */
-function Panel({ q, pending }: { q: string | undefined; pending: boolean }) {
-  return (
-    <ViewportPanel
-      inline
-      to="/apps/system"
-      q={q}
-      pending={pending}
-      placeholder="Star, planet or Gaia/HIP ID"
-      searchLabel="Star or planet whose system to show"
-      submitLabel="View system"
-      header={null}
+      examples={SYSTEM_EXAMPLES}
     />
   );
 }
@@ -146,9 +93,5 @@ function Panel({ q, pending }: { q: string | undefined; pending: boolean }) {
 function SystemError({ error }: ErrorComponentProps) {
   const { q } = Route.useSearch();
   console.error(error);
-  return (
-    <PanelPage pending={false} panel={<Panel q={q} pending={false} />}>
-      <AppUnreachable app="system viewer" />
-    </PanelPage>
-  );
+  return <SystemUnreachable q={q} />;
 }

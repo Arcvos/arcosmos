@@ -77,8 +77,8 @@ describe("the sitemap", () => {
     for (const app of APPS) expect(urls).toContain(`${SITE_ORIGIN}${String(app.to)}`);
   });
 
-  it("lists every constellation by its canonical address, the first as the app's own", () => {
-    expect(constellationUrl(FIGURES[0].key)).toBe(`${SITE_ORIGIN}/apps/constellations`);
+  it("lists every constellation's own page", () => {
+    expect(constellationUrl("orion")).toBe(`${SITE_ORIGIN}/constellations/orion`);
     for (const figure of FIGURES) expect(urls).toContain(constellationUrl(figure.key));
   });
 

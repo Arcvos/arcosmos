@@ -66,3 +66,40 @@ export function pathOf({ section, key }: ObjectPath): string {
 export function idPath(object: { id: string; object_type?: string | null }): ObjectPath {
   return { section: sectionOf(object.object_type), key: object.id };
 }
+
+// A size comparison's page is its two objects' keys joined by "-vs-", in the order drawn:
+// /compare/sun-vs-betelgeuse. A key that would make the join ambiguous ("vs" as a word of a
+// name) is replaced by the object's id, which never has one.
+
+const VS = "-vs-";
+
+/** Whether a key can stand on one side of a comparison's key. */
+function pairable(key: string) {
+  return !/(^|-)vs(-|$)/.test(key);
+}
+
+/** One side of a comparison's key: the object's key, or its id where the key has "vs" in it. */
+export function pairSide(key: string, id: string): string {
+  return pairable(key) ? key : id;
+}
+
+/** A comparison's key from its two sides' keys (pairSide), in the order drawn. */
+export function pairKey(a: string, b: string): string {
+  return `${a}${VS}${b}`;
+}
+
+/** A comparison's two sides' keys, or null for a key that isn't exactly two joined by "-vs-". */
+export function keysOfPair(key: string): [string, string] | null {
+  const parts = key.split(VS);
+  return parts.length === 2 && parts[0] && parts[1] ? [parts[0], parts[1]] : null;
+}
+
+/**
+ * The key a comparison is known by in search: the smaller body first, as "Sun vs Betelgeuse"
+ * reads, and two of the same size in the keys' order. The page shows either order; this one
+ * is its canonical address.
+ */
+export function canonicalPairKey(keys: [string, string], radii: [number, number]): string {
+  const swap = radii[0] > radii[1] || (radii[0] === radii[1] && keys[0] > keys[1]);
+  return swap ? pairKey(keys[1], keys[0]) : pairKey(keys[0], keys[1]);
+}

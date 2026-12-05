@@ -18,6 +18,9 @@ export interface ChartStar {
 /** Each constellation's stars, asked for once per page load. Only the browser keeps them. */
 const loaded = new Map<string, Promise<ConstellationData>>();
 
+/** How long the router keeps a constellation's stars, so paging back and forth doesn't ask again. */
+export const KEPT_MS = 10 * 60_000;
+
 /**
  * A constellation's stars (`viewConstellation`), from the browser's copy when it has one.
  * The route's loader and the carousel's neighbors both come here, so paging to a neighbor

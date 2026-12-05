@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
-import { isObjectId, queryOfKey, sectionOf, slugOf, type ObjectPath } from "#/lib/object-paths";
+import { queryOfKey, sectionOf, type ObjectPath } from "#/lib/object-paths";
 import { api, apiOrigin, identifierParam } from "./api";
+import { fetchObject as fetchAs, isOwnSlug, objectKey } from "./object-keys";
 
 /** SIMBAD hierarchy links per page, for the object lookup app. */
 export const HIERARCHY_PAGE = 50;
@@ -19,9 +20,8 @@ export const getObject = createServerFn({ method: "GET" })
   });
 
 /** GET /objects/{query}, as the API answers it, for the object lookup's pages. */
-async function fetchObject(query: string) {
-  const res = await api("lookup").objects[":identifier"].$get({ param: identifierParam(query) });
-  return res.json();
+function fetchObject(query: string) {
+  return fetchAs("lookup", query);
 }
 
 /**
@@ -58,23 +58,13 @@ export const lookupObject = createServerFn({ method: "GET" })
     return { origin, object, related: await relatedOf(object.data.id) };
   });
 
-/**
- * The page an object is known by (lib/object-paths.ts): its name's slug when the slug's words
- * resolve back to the object, else its id. That costs one request, which the page's own
- * request for the slug then finds in the API's response cache.
- */
+/** The page an object is known by (lib/object-paths.ts): its type's section, and its key. */
 async function verifiedPath(object: {
   id: string;
   canonical_name: string;
   object_type: string | null;
 }): Promise<ObjectPath> {
-  const section = sectionOf(object.object_type);
-  const slug = slugOf(object.canonical_name);
-  if (!slug) return { section, key: object.id };
-  const found = await fetchObject(queryOfKey(slug));
-  return "data" in found && found.data.id === object.id
-    ? { section, key: slug }
-    : { section, key: object.id };
+  return { section: sectionOf(object.object_type), key: await objectKey("lookup", object) };
 }
 
 /**
@@ -106,10 +96,9 @@ export const viewObjectPage = createServerFn({ method: "GET" })
 
     const home = sectionOf(object.data.object_type);
     // A key that is the object's own slug resolved to it, so it's checked already.
-    const path =
-      !isObjectId(key) && slugOf(object.data.canonical_name) === key
-        ? { section: home, key }
-        : await verifiedPath(object.data);
+    const path = isOwnSlug(key, object.data)
+      ? { section: home, key }
+      : await verifiedPath(object.data);
     if (path.section !== section || path.key !== key) return { moved: path };
     return { moved: null, origin, query, object, related: await relatedOf(object.data.id) };
   });

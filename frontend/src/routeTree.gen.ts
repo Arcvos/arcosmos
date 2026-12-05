@@ -25,6 +25,8 @@ import { Route as AppsResolveRouteImport } from './routes/apps/resolve'
 import { Route as AppsSizesRouteImport } from './routes/apps/sizes'
 import { Route as AppsSystemRouteImport } from './routes/apps/system'
 import { Route as AuthSplatRouteImport } from './routes/auth/$'
+import { Route as ComparePairRouteImport } from './routes/compare/$pair'
+import { Route as ConstellationsKeyRouteImport } from './routes/constellations/$key'
 import { Route as DocsIndexRouteImport } from './routes/docs/index'
 import { Route as DocsApiRouteImport } from './routes/docs/api'
 import { Route as LabsIndexRouteImport } from './routes/labs/index'
@@ -37,6 +39,7 @@ import { Route as SourcesNasaExoplanetArchiveRouteImport } from './routes/source
 import { Route as SourcesSimbadRouteImport } from './routes/sources/simbad'
 import { Route as SourcesVizierRouteImport } from './routes/sources/vizier'
 import { Route as StarsSlugRouteImport } from './routes/stars/$slug'
+import { Route as SystemsSlugRouteImport } from './routes/systems/$slug'
 import { Route as AppsGaiaStarsDotarrowRouteImport } from './routes/apps/gaia/stars[.]arrow'
 import { Route as AppsHrStarsDotarrowRouteImport } from './routes/apps/hr/stars[.]arrow'
 import { Route as AppsNeighborhoodStarsDotarrowRouteImport } from './routes/apps/neighborhood/stars[.]arrow'
@@ -124,6 +127,16 @@ const AuthSplatRoute = AuthSplatRouteImport.update({
   path: '/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ComparePairRoute = ComparePairRouteImport.update({
+  id: '/compare/$pair',
+  path: '/compare/$pair',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConstellationsKeyRoute = ConstellationsKeyRouteImport.update({
+  id: '/constellations/$key',
+  path: '/constellations/$key',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DocsIndexRoute = DocsIndexRouteImport.update({
   id: '/docs/',
   path: '/docs/',
@@ -185,6 +198,11 @@ const StarsSlugRoute = StarsSlugRouteImport.update({
   path: '/stars/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SystemsSlugRoute = SystemsSlugRouteImport.update({
+  id: '/systems/$slug',
+  path: '/systems/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppsGaiaStarsDotarrowRoute = AppsGaiaStarsDotarrowRouteImport.update({
   id: '/stars.arrow',
   path: '/stars.arrow',
@@ -233,6 +251,8 @@ export interface FileRoutesByFullPath {
   '/apps/sizes': typeof AppsSizesRoute
   '/apps/system': typeof AppsSystemRoute
   '/auth/$': typeof AuthSplatRoute
+  '/compare/$pair': typeof ComparePairRoute
+  '/constellations/$key': typeof ConstellationsKeyRoute
   '/docs/api': typeof DocsApiRouteWithChildren
   '/objects/$slug': typeof ObjectsSlugRoute
   '/planets/$slug': typeof PlanetsSlugRoute
@@ -242,6 +262,7 @@ export interface FileRoutesByFullPath {
   '/sources/simbad': typeof SourcesSimbadRoute
   '/sources/vizier': typeof SourcesVizierRoute
   '/stars/$slug': typeof StarsSlugRoute
+  '/systems/$slug': typeof SystemsSlugRoute
   '/apps/': typeof AppsIndexRoute
   '/docs/': typeof DocsIndexRoute
   '/labs/': typeof LabsIndexRoute
@@ -269,6 +290,8 @@ export interface FileRoutesByTo {
   '/apps/sizes': typeof AppsSizesRoute
   '/apps/system': typeof AppsSystemRoute
   '/auth/$': typeof AuthSplatRoute
+  '/compare/$pair': typeof ComparePairRoute
+  '/constellations/$key': typeof ConstellationsKeyRoute
   '/docs/api': typeof DocsApiRouteWithChildren
   '/objects/$slug': typeof ObjectsSlugRoute
   '/planets/$slug': typeof PlanetsSlugRoute
@@ -278,6 +301,7 @@ export interface FileRoutesByTo {
   '/sources/simbad': typeof SourcesSimbadRoute
   '/sources/vizier': typeof SourcesVizierRoute
   '/stars/$slug': typeof StarsSlugRoute
+  '/systems/$slug': typeof SystemsSlugRoute
   '/apps': typeof AppsIndexRoute
   '/docs': typeof DocsIndexRoute
   '/labs': typeof LabsIndexRoute
@@ -306,6 +330,8 @@ export interface FileRoutesById {
   '/apps/sizes': typeof AppsSizesRoute
   '/apps/system': typeof AppsSystemRoute
   '/auth/$': typeof AuthSplatRoute
+  '/compare/$pair': typeof ComparePairRoute
+  '/constellations/$key': typeof ConstellationsKeyRoute
   '/docs/api': typeof DocsApiRouteWithChildren
   '/objects/$slug': typeof ObjectsSlugRoute
   '/planets/$slug': typeof PlanetsSlugRoute
@@ -315,6 +341,7 @@ export interface FileRoutesById {
   '/sources/simbad': typeof SourcesSimbadRoute
   '/sources/vizier': typeof SourcesVizierRoute
   '/stars/$slug': typeof StarsSlugRoute
+  '/systems/$slug': typeof SystemsSlugRoute
   '/apps/': typeof AppsIndexRoute
   '/docs/': typeof DocsIndexRoute
   '/labs/': typeof LabsIndexRoute
@@ -344,6 +371,8 @@ export interface FileRouteTypes {
     | '/apps/sizes'
     | '/apps/system'
     | '/auth/$'
+    | '/compare/$pair'
+    | '/constellations/$key'
     | '/docs/api'
     | '/objects/$slug'
     | '/planets/$slug'
@@ -353,6 +382,7 @@ export interface FileRouteTypes {
     | '/sources/simbad'
     | '/sources/vizier'
     | '/stars/$slug'
+    | '/systems/$slug'
     | '/apps/'
     | '/docs/'
     | '/labs/'
@@ -380,6 +410,8 @@ export interface FileRouteTypes {
     | '/apps/sizes'
     | '/apps/system'
     | '/auth/$'
+    | '/compare/$pair'
+    | '/constellations/$key'
     | '/docs/api'
     | '/objects/$slug'
     | '/planets/$slug'
@@ -389,6 +421,7 @@ export interface FileRouteTypes {
     | '/sources/simbad'
     | '/sources/vizier'
     | '/stars/$slug'
+    | '/systems/$slug'
     | '/apps'
     | '/docs'
     | '/labs'
@@ -416,6 +449,8 @@ export interface FileRouteTypes {
     | '/apps/sizes'
     | '/apps/system'
     | '/auth/$'
+    | '/compare/$pair'
+    | '/constellations/$key'
     | '/docs/api'
     | '/objects/$slug'
     | '/planets/$slug'
@@ -425,6 +460,7 @@ export interface FileRouteTypes {
     | '/sources/simbad'
     | '/sources/vizier'
     | '/stars/$slug'
+    | '/systems/$slug'
     | '/apps/'
     | '/docs/'
     | '/labs/'
@@ -453,6 +489,8 @@ export interface RootRouteChildren {
   AppsSizesRoute: typeof AppsSizesRoute
   AppsSystemRoute: typeof AppsSystemRoute
   AuthSplatRoute: typeof AuthSplatRoute
+  ComparePairRoute: typeof ComparePairRoute
+  ConstellationsKeyRoute: typeof ConstellationsKeyRoute
   DocsApiRoute: typeof DocsApiRouteWithChildren
   ObjectsSlugRoute: typeof ObjectsSlugRoute
   PlanetsSlugRoute: typeof PlanetsSlugRoute
@@ -462,6 +500,7 @@ export interface RootRouteChildren {
   SourcesSimbadRoute: typeof SourcesSimbadRoute
   SourcesVizierRoute: typeof SourcesVizierRoute
   StarsSlugRoute: typeof StarsSlugRoute
+  SystemsSlugRoute: typeof SystemsSlugRoute
   AppsIndexRoute: typeof AppsIndexRoute
   DocsIndexRoute: typeof DocsIndexRoute
   LabsIndexRoute: typeof LabsIndexRoute
@@ -584,6 +623,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/compare/$pair': {
+      id: '/compare/$pair'
+      path: '/compare/$pair'
+      fullPath: '/compare/$pair'
+      preLoaderRoute: typeof ComparePairRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/constellations/$key': {
+      id: '/constellations/$key'
+      path: '/constellations/$key'
+      fullPath: '/constellations/$key'
+      preLoaderRoute: typeof ConstellationsKeyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/docs/': {
       id: '/docs/'
       path: '/docs'
@@ -666,6 +719,13 @@ declare module '@tanstack/react-router' {
       path: '/stars/$slug'
       fullPath: '/stars/$slug'
       preLoaderRoute: typeof StarsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/systems/$slug': {
+      id: '/systems/$slug'
+      path: '/systems/$slug'
+      fullPath: '/systems/$slug'
+      preLoaderRoute: typeof SystemsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/apps/gaia/stars.arrow': {
@@ -774,6 +834,8 @@ const rootRouteChildren: RootRouteChildren = {
   AppsSizesRoute: AppsSizesRoute,
   AppsSystemRoute: AppsSystemRoute,
   AuthSplatRoute: AuthSplatRoute,
+  ComparePairRoute: ComparePairRoute,
+  ConstellationsKeyRoute: ConstellationsKeyRoute,
   DocsApiRoute: DocsApiRouteWithChildren,
   ObjectsSlugRoute: ObjectsSlugRoute,
   PlanetsSlugRoute: PlanetsSlugRoute,
@@ -783,6 +845,7 @@ const rootRouteChildren: RootRouteChildren = {
   SourcesSimbadRoute: SourcesSimbadRoute,
   SourcesVizierRoute: SourcesVizierRoute,
   StarsSlugRoute: StarsSlugRoute,
+  SystemsSlugRoute: SystemsSlugRoute,
   AppsIndexRoute: AppsIndexRoute,
   DocsIndexRoute: DocsIndexRoute,
   LabsIndexRoute: LabsIndexRoute,

@@ -1,9 +1,17 @@
-// Object pages (lib/object-paths.ts) for a list of names, for the sitemap. Each name is
-// resolved, then each object's page is found by the rule verifiedPath (server/objects.ts)
-// follows for one: its name's slug where the slug's words resolve back to it, else its id.
-// Here both steps go in batches, so a few hundred names take a few requests.
+// Object, system and comparison pages (lib/object-paths.ts) for lists of names, for the
+// sitemap. Each name is resolved, then each object's key is found by the rule objectKey
+// (server/object-keys.ts) follows for one: its name's slug where the slug's words resolve back
+// to it, else its id. Here both steps go in batches, so a few hundred names take a few
+// requests.
 
-import { queryOfKey, sectionOf, slugOf, type ObjectPath } from "#/lib/object-paths";
+import {
+  pairKey,
+  pairSide,
+  queryOfKey,
+  sectionOf,
+  slugOf,
+  type ObjectPath,
+} from "#/lib/object-paths";
 import { isComputedGaiaId } from "#/lib/site";
 import { api } from "./api";
 import { BATCH_SIZE } from "./resolve";
@@ -36,23 +44,76 @@ async function resolveAll(queries: string[]): Promise<Map<string, Summary>> {
   return found;
 }
 
+/** An object a name resolved to, with its page's place. */
+interface Keyed extends ObjectPath {
+  id: string;
+}
+
 /**
- * The pages of the objects the names resolve to, each object once, in the names' order. A
- * Gaia source with no row of its own is left out, as its page is kept out of search.
+ * The object each name resolves to, with its page's section and key, by the name. A name that
+ * doesn't resolve, or resolves to a Gaia source with no row of its own (whose page is kept out
+ * of search), is left out.
  */
-export async function objectPagesOf(names: string[]): Promise<ObjectPath[]> {
-  const resolved = await resolveAll(names);
+async function keysOf(names: string[]): Promise<Map<string, Keyed>> {
+  const resolved = await resolveAll([...new Set(names)]);
   const objects = new Map<string, Summary>();
-  for (const name of names) {
-    const object = resolved.get(name);
-    if (object && !isComputedGaiaId(object.id)) objects.set(object.id, object);
+  for (const object of resolved.values()) {
+    if (!isComputedGaiaId(object.id)) objects.set(object.id, object);
   }
   const slugs = new Map([...objects.values()].map((o) => [o.id, slugOf(o.canonical_name)]));
   const queries = [...new Set([...slugs.values()].filter(Boolean).map(queryOfKey))];
   const back = await resolveAll(queries);
-  return [...objects.values()].map((object) => {
+  const keyed = new Map<string, Keyed>();
+  for (const [name, object] of resolved) {
+    if (!objects.has(object.id)) continue;
     const slug = slugs.get(object.id) ?? "";
     const named = slug && back.get(queryOfKey(slug))?.id === object.id;
-    return { section: sectionOf(object.object_type), key: named ? slug : object.id };
+    keyed.set(name, {
+      id: object.id,
+      section: sectionOf(object.object_type),
+      key: named ? slug : object.id,
+    });
+  }
+  return keyed;
+}
+
+/** The pages of the objects the names resolve to, each object once, in the names' order. */
+export async function objectPagesOf(names: string[]): Promise<ObjectPath[]> {
+  const keyed = await keysOf(names);
+  const pages = new Map<string, ObjectPath>();
+  for (const name of names) {
+    const page = keyed.get(name);
+    if (page && !pages.has(page.id)) pages.set(page.id, { section: page.section, key: page.key });
+  }
+  return [...pages.values()];
+}
+
+/**
+ * The paths of the systems the names resolve to (/systems/trappist-1), each once. A system's
+ * page is keyed by the object it goes by, as an object's page is; each name should be that
+ * object, as lib/notable-objects.ts's are, or its path moves on to the system's own.
+ */
+export async function systemPagesOf(names: string[]): Promise<string[]> {
+  const keyed = await keysOf(names);
+  const paths = names.flatMap((name) => {
+    const page = keyed.get(name);
+    return page ? [`/systems/${page.key}`] : [];
   });
+  return [...new Set(paths)];
+}
+
+/**
+ * The paths of the comparisons of the pairs of names (/compare/sun-vs-betelgeuse), each once,
+ * in the order given: lib/notable-objects.ts gives each the smaller first, as its page's
+ * canonical address has it. A pair with a name that doesn't resolve is left out.
+ */
+export async function comparisonPagesOf(pairs: [string, string][]): Promise<string[]> {
+  const keyed = await keysOf(pairs.flat());
+  const paths = pairs.flatMap(([a, b]) => {
+    const first = keyed.get(a);
+    const second = keyed.get(b);
+    if (!first || !second) return [];
+    return [`/compare/${pairKey(pairSide(first.key, first.id), pairSide(second.key, second.id))}`];
+  });
+  return [...new Set(paths)];
 }

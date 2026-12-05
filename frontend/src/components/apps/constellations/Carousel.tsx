@@ -58,14 +58,12 @@ function placeLook(offset: number): React.CSSProperties {
  */
 export function Carousel({
   items,
-  route,
   picked,
   onPick,
   onStep,
 }: {
   /** The figures to draw, in a steady order, so each keeps its element as it moves. */
   items: CarouselItem[];
-  route: "/apps/constellations";
   picked: number | null;
   onPick: (index: number | null) => void;
   /** A swipe across the frame: to the next (1) or the previous (-1). */
@@ -231,7 +229,6 @@ export function Carousel({
             <SideLink
               key={figure.key}
               figure={figure}
-              route={route}
               side={offset < 0 ? "left" : "right"}
               layout={layout}
               frameWidth={size.width}
@@ -252,13 +249,11 @@ export function Carousel({
  */
 function SideLink({
   figure,
-  route,
   side,
   layout,
   frameWidth,
 }: {
   figure: Figure;
-  route: "/apps/constellations";
   side: "left" | "right";
   layout: Layout;
   frameWidth: number;
@@ -269,8 +264,8 @@ function SideLink({
   const middle = focus.y + focus.height / 2 + at.down;
   return (
     <Link
-      to={route}
-      search={{ c: figure.key }}
+      to="/constellations/$key"
+      params={{ key: figure.key }}
       aria-label={`${side === "left" ? "Previous" : "Next"}: ${figure.name}`}
       title={`${figure.name} (${side === "left" ? "←" : "→"})`}
       className="group absolute z-3 text-muted-foreground transition-colors hover:text-foreground"

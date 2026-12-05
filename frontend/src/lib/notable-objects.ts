@@ -1,9 +1,10 @@
-// The objects whose pages the sitemap lists (lib/sitemap.ts): the ones people search for by
-// name. Their pages are found by resolving each name (server/object-pages.ts), so a name
-// here only has to resolve; one that doesn't, or names several objects, is left out.
+// The objects, systems and comparisons whose pages the sitemap lists (lib/sitemap.ts): the
+// ones people search for by name. Their pages are found by resolving each name
+// (server/object-pages.ts), so a name here only has to resolve; one that doesn't, or names
+// several objects, is left out.
 //
-// Other object pages are found through links: each constellation's table links its stars,
-// and an object's page links its planets, members and parents.
+// Other pages are found through links: each constellation's table links its stars, and an
+// object's page links its planets, members and parents.
 
 import { FIGURES } from "#/components/apps/constellations/figures";
 import { LITERATURE_STARS } from "#/components/sources/literature-stars";
@@ -131,3 +132,202 @@ export function notableNames(): string[] {
   ];
   return [...new Set(names)];
 }
+
+/**
+ * Well-known planetary systems, each named by the object its page is keyed by: the star, or
+ * the system object for a star SIMBAD files under one (Kepler-16). Each was checked on
+ * 2026-12-05 to have planets and to resolve to its system's own page; GJ 357, Kepler-444,
+ * ups And, YZ Cet and 2M1207 don't resolve to one object, and HIP 65426's system is an
+ * association SIMBAD types as a star.
+ */
+export const NOTABLE_SYSTEMS = [
+  "Sun",
+  "TRAPPIST-1",
+  "Proxima Centauri",
+  "Kepler-90",
+  "55 Cnc",
+  "HR 8799",
+  "Kepler-16",
+  "Kepler-11",
+  "Kepler-22",
+  "Kepler-186",
+  "Kepler-452",
+  "51 Peg",
+  "HD 209458",
+  "HD 189733",
+  "GJ 1214",
+  "WASP-12",
+  "WASP-121",
+  "LHS 1140",
+  "K2-18",
+  "TOI-700",
+  "bet Pic",
+  "Ross 128",
+  "Teegarden's star",
+  "Gliese 581",
+  "Gliese 667 C",
+  "eps Eri",
+  "tau Cet",
+  "Barnard's star",
+  "HD 10180",
+  "Kepler-47",
+  "Kepler-62",
+  "Kepler-442",
+  "TOI-270",
+  "L 98-59",
+  "HD 219134",
+  "Kepler-20",
+  "KELT-9",
+  "CoRoT-7",
+  "PSR B1257+12",
+  "eps Ind A",
+  "GJ 876",
+  "47 UMa",
+  "14 Her",
+  "HD 80606",
+  "Kepler-1649",
+  "TOI-178",
+  "HD 110067",
+  "Kepler-80",
+  "Kepler-37",
+  "LP 791-18",
+  "AU Mic",
+  "51 Eri",
+  "Wolf 1061",
+  "Luyten's star",
+  "HD 40307",
+  "HD 69830",
+  "TOI-1338",
+  "Kepler-10",
+  "WASP-17",
+  "HAT-P-7",
+  "Kepler-1647",
+  "GJ 3512",
+  "Kepler-69",
+  "Kepler-138",
+  "K2-138",
+  "Kepler-1625",
+  "WASP-76",
+  "WASP-39",
+  "WASP-107",
+  "HAT-P-11",
+  "GJ 436",
+];
+
+/**
+ * Size comparisons people search for, each the smaller body first, as its page's canonical
+ * address has it (canonicalPairKey). Each was checked on 2026-12-05 to draw both sides in
+ * that order; eta Car and Mira have no radius, and KY Cyg names several objects.
+ */
+export const NOTABLE_PAIRS: [string, string][] = [
+  // Stars beside the Sun.
+  ...[
+    "Betelgeuse",
+    "UY Sct",
+    "Stephenson 2-18",
+    "VY CMa",
+    "Rigel",
+    "Antares",
+    "Aldebaran",
+    "Arcturus",
+    "Sirius",
+    "Vega",
+    "Polaris",
+    "Deneb",
+    "Canopus",
+    "Pollux",
+    "Capella",
+    "mu Cep",
+    "WOH G64",
+    "Westerlund 1-26",
+    "Pistol Star",
+    "Alnilam",
+    "Bellatrix",
+    "Spica",
+    "Regulus",
+    "Altair",
+    "Procyon",
+    "rho Cas",
+    "NML Cyg",
+    "S Per",
+    "alf Cen A",
+    "Achernar",
+    "Fomalhaut",
+    "Mirach",
+    "Mintaka",
+    "Saiph",
+    "Enif",
+    "Scheat",
+  ].map((star): [string, string] => ["Sun", star]),
+  ...[
+    "Proxima Centauri",
+    "TRAPPIST-1",
+    "Barnard's star",
+    "Sirius B",
+    "Wolf 359",
+    "alf Cen B",
+    "tau Cet",
+    "eps Eri",
+    "61 Cyg A",
+    "Earth",
+    "Jupiter",
+    "Saturn",
+  ].map((body): [string, string] => [body, "Sun"]),
+  // The planets beside each other.
+  ["Mercury", "Earth"],
+  ["Venus", "Earth"],
+  ["Mars", "Earth"],
+  ["Earth", "Jupiter"],
+  ["Earth", "Saturn"],
+  ["Earth", "Uranus"],
+  ["Earth", "Neptune"],
+  ["Saturn", "Jupiter"],
+  ["Mars", "Venus"],
+  ["Mercury", "Mars"],
+  ["Neptune", "Uranus"],
+  // Exoplanets beside Earth and Jupiter.
+  ["TRAPPIST-1 e", "Earth"],
+  ...[
+    "Kepler-452 b",
+    "Kepler-22 b",
+    "K2-18 b",
+    "LHS 1140 b",
+    "TOI-700 d",
+    "Kepler-186 f",
+    "GJ 1214 b",
+    "55 Cnc e",
+    "Kepler-442 b",
+    "Kepler-62 f",
+    "Proxima Centauri",
+    "Sirius B",
+  ].map((body): [string, string] => ["Earth", body]),
+  ...[
+    "TRAPPIST-1",
+    "Proxima Centauri",
+    "WASP-12 b",
+    "HAT-P-67 b",
+    "HD 209458 b",
+    "WASP-121 b",
+    "HD 189733 b",
+    "WASP-17 b",
+    "KELT-9 b",
+  ].map((body): [string, string] => ["Jupiter", body]),
+  // Stars beside each other.
+  ["Rigel", "Betelgeuse"],
+  ["Betelgeuse", "UY Sct"],
+  ["Betelgeuse", "Antares"],
+  ["UY Sct", "Stephenson 2-18"],
+  ["UY Sct", "VY CMa"],
+  ["Sirius", "Vega"],
+  ["Arcturus", "Aldebaran"],
+  ["Aldebaran", "Betelgeuse"],
+  ["Polaris", "Rigel"],
+  ["Sirius", "Betelgeuse"],
+  ["Rigel", "Deneb"],
+  ["Betelgeuse", "mu Cep"],
+  ["Betelgeuse", "WOH G64"],
+  ["Proxima Centauri", "Betelgeuse"],
+  ["Sirius", "Rigel"],
+  ["Vega", "Arcturus"],
+  ["Sirius", "Procyon"],
+];

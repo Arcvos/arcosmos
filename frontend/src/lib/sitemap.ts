@@ -14,8 +14,7 @@ export function sitemapUrls(): string[] {
     siteUrl("/"),
     siteUrl("/apps"),
     ...APPS.map((app) => siteUrl(String(app.to))),
-    // The carousel opens on the first constellation, so that one's page is the app's own.
-    ...FIGURES.slice(1).map((figure) => constellationUrl(figure.key)),
+    ...FIGURES.map((figure) => constellationUrl(figure.key)),
     siteUrl("/sources"),
     ...DATA_SOURCES.map((source) => siteUrl(String(source.to))),
     ...(LABS.length > 0 ? [siteUrl("/labs")] : []),

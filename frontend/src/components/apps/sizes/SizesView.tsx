@@ -168,6 +168,8 @@ export interface DrawnPair {
   names: [string, string];
   /** The same, the larger first. */
   bySize: [string, string];
+  /** Their radii in R☉, in the order drawn, for ordering the pair by size. */
+  radii: [number, number];
   /** How the two compare: "Betelgeuse is about 760 times as wide as the Sun." */
   sentence: string;
 }
@@ -184,15 +186,22 @@ export function drawnPair(comparison: Comparison): DrawnPair | null {
   const [larger, smaller] =
     first.radius.value >= second.radius.value ? [first, second] : [second, first];
   const bySize: [string, string] = [larger.object.canonical_name, smaller.object.canonical_name];
+  const radii: [number, number] = [first.radius.value, second.radius.value];
   const largerName = inProse(bySize[0], true);
   const smallerName = inProse(bySize[1]);
   if (larger.radius.value === smaller.radius.value) {
-    return { names, bySize, sentence: `${largerName} and ${smallerName} are the same size.` };
+    return {
+      names,
+      bySize,
+      radii,
+      sentence: `${largerName} and ${smallerName} are the same size.`,
+    };
   }
   const value = ratioAbout(larger.radius, smaller.radius);
   return {
     names,
     bySize,
+    radii,
     sentence: `${largerName} is about ${value} times as wide as ${smallerName}.`,
   };
 }

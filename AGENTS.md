@@ -1307,12 +1307,12 @@ meant to bring visitors from search, so every public page is built to be found:
   description, Open Graph, and a canonical link on `https://arcosmos.space` (`siteUrl`),
   whatever address served it. Give a leaf route its own canonical, never the root: TanStack's
   head dedupes meta tags by name, but not links.
-- **One canonical address per result.** An object's is its page (below). Another app's
-  canonical names the result by its canonical name (`?q=Betelgeuse` for `?q=alf Ori`), keeps
-  only what changes the page (the neighborhood's radius, both sides of a comparison), and
-  leaves out what is only a view (picks, filters, `compare`). An app's default result is the
-  bare path. The H–R diagram, the Gaia viewer and the batch resolver are always their bare
-  path.
+- **One canonical address per result.** An object's, a system's, a size comparison's and a
+  constellation's is its page at a path (below). The neighborhood's canonical names its
+  result by its canonical name (`?q=Betelgeuse` for `?q=alf Ori`), keeps only what changes
+  the page (the radius), and leaves out what is only a view (picks, filters). An app's
+  default result is the bare path. The H–R diagram, the Gaia viewer and the batch resolver
+  are always their bare path.
 - **Every object has a page at a path** (decided by the user on 2026-12-05): the lookup app
   on that object, `/stars/betelgeuse`, `/planets/trappist-1-e`, `/objects/andromeda`
   (`lib/object-paths.ts`; the routes `routes/{stars,planets,objects}/$slug.tsx` share
@@ -1321,10 +1321,10 @@ meant to bring visitors from search, so every public page is built to be found:
     `/stars`, planets (the Sun's too) under `/planets`, everything else under `/objects`.
   - The last part is the canonical name's slug (`slugOf`: lower case, accents and
     apostrophes dropped, a decimal point kept, other runs of punctuation a hyphen), read back
-    as a query with the hyphens as spaces (`queryOfKey`). That loses a designation's signs and can lead to a
-    namesake, so a slug is used only where resolving it gives the object back
-    (`verifiedPath` in `server/objects.ts`, one request the page's own then finds in the
-    API's cache). Otherwise the page is at the object's id: `/planets/<id>` for Fomalhaut b,
+    as a query with the hyphens as spaces (`queryOfKey`). That loses a designation's signs
+    and can lead to a namesake, so a slug is used only where resolving it gives the object
+    back (`objectKey` in `server/object-keys.ts`, one request the page's own then finds in
+    the API's cache). Otherwise the page is at the object's id: `/planets/<id>` for Fomalhaut b,
     whose name resolves to the star Fomalhaut B.
   - **Any other address moves there with a 301**: `/apps/lookup?q=alf Ori`, another name's
     slug (`/stars/alpha-orionis`), the wrong section, an id where the name would do, a merged
@@ -1347,6 +1347,30 @@ meant to bring visitors from search, so every public page is built to be found:
   - Canonical names are SIMBAD's main ids, so some slugs are designations or SIMBAD's
     spellings (`/stars/koi-351` for Kepler-90, `/objects/ori-nebula`). Better-known names
     wait for an identity sync, so they were left alone.
+- **Systems, comparisons and constellations have pages at paths too** (2026-12-05), each the
+  app itself, with the object pages' rules: the app's query form moves to the page with a
+  301, a query that names nothing or several things stays there (`noindex`), a path that
+  names nothing is a 404 saying why, and the app without a query is its own page.
+  - **A system's page** (`/systems/trappist-1`, `routes/systems/$slug.tsx`,
+    `components/apps/system/SystemPage.tsx`) is keyed by its root, the object the viewer
+    names it by: the system object, else its star. A planet or another star of the system
+    moves to it; a planet named keeps its place as `compare`, which stays a search
+    parameter and out of the canonical. The root's slug is used where its words give the
+    same system back (`systemKey` in `server/system.ts`). A system with no planets is
+    `noindex`.
+  - **A comparison's page** (`/compare/sun-vs-betelgeuse`, `routes/compare/$pair.tsx`) joins
+    its two objects' keys, each as an object's page has it, by `-vs-` (`pairKey`); a key
+    with "vs" as a word takes the object's id (`pairSide`). Either order is a page, since the
+    reader chose the sides, but the canonical puts the smaller body first, equal sizes by key
+    (`canonicalPairKey`). An object beside itself, or a side that can't be drawn, is
+    `noindex`.
+  - **A constellation's page** (`/constellations/orion`, `routes/constellations/$key.tsx`)
+    is the carousel on it; the picked star stays a search parameter. Paging moves from one
+    constellation's page to the next on the one route, so the carousel isn't remounted and
+    slides. `/apps/constellations` opens on the first and keeps a pick there;
+    `?c=` moves to the constellation's page.
+  - **Links into the apps by query stay** (`/apps/sizes?a=Sun&b=<id>`,
+    `/apps/system?q=<id>`): one hop to the page, as a link to an object's id is.
 - **A title names the search its page answers**, from the page's own data where it has it:
   "Betelgeuse: size, distance and temperature", "Stars within 50 light-years of Proxima
   Centauri: 3D map", "TRAPPIST-1 system: 7 planets and their orbits", a pair's ratio in its
@@ -1370,13 +1394,21 @@ meant to bring visitors from search, so every public page is built to be found:
   doesn't dedupe JSON-LD as it does meta tags.
 - **`/sitemap.xml`** (`lib/sitemap.ts`) lists the home page, the hubs, every app, constellation,
   source, lab and activity, the reference and pricing, each by its canonical address. Then
-  the pages of well-known objects (`lib/notable-objects.ts`: the constellations' stars, the
-  literature compilation's, the Solar System, famous nearby stars, exoplanets and deep-sky
-  objects), resolved in batches when it's asked for (`server/object-pages.ts`, about 0.5 s
-  for some 300). If the API can't be reached it lists the rest, kept 5 minutes instead of a
-  day. Other object pages are found through links, as the constellations' tables link their
-  stars. `frontend/public/robots.txt` names it; Cloudflare's managed robots.txt adds its own
-  block above ours.
+  the pages of well-known objects, systems and comparisons (`lib/notable-objects.ts`),
+  resolved in batches when it's asked for (`server/object-pages.ts`, about 0.6 s for some
+  500 addresses):
+  - objects: the constellations' stars, the literature compilation's, the Solar System,
+    famous nearby stars, exoplanets and deep-sky objects;
+  - systems (`NOTABLE_SYSTEMS`), each named by its root, so its key is its object's;
+  - comparisons (`NOTABLE_PAIRS`), each written smaller first, as its canonical has it.
+
+  The systems and pairs were each checked against their pages on 2026-12-05; one that
+  stops drawing or changes order should leave the list.
+
+  If the API can't be reached it lists the rest, kept 5 minutes instead of a day. Other
+  object pages are found through links, as the constellations' tables link their stars.
+  `frontend/public/robots.txt` names it; Cloudflare's managed robots.txt adds its own block
+  above ours.
 - **A path that matches nothing** is a 404 with a page of its own (`notFoundComponent` in
   `__root.tsx`); `/docs` redirects to `/docs/api` (301). The workers.dev copy is off
   (`workers_dev: false`).
@@ -1562,9 +1594,9 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     screen, so fine detail never shimmers, and granules are sized to the star's drawn radius
     (`GRAIN_PER_RADIUS`) so resizing never changes the pattern.
   - Other objects get `PanelPage`.
-- **System viewer** (`/apps/system?q=…&compare=…`). It calls `/system`, then `/solutions` for each
-  planet and host star in parallel, and draws the orbits from the composite values in the
-  viewport.
+- **System viewer** (`/apps/system`, and each system's page, `/systems/trappist-1?compare=…`:
+  see Search engines). It calls `/system`, then `/solutions` for each planet and host star
+  in parallel, and draws the orbits from the composite values in the viewport.
   - The diagram's scale and play controls sit in the inspector (`OrbitControls`), with a
     switcher when several hosts have planets. The selected planet's key values follow them.
   - The API publishes neither where a planet is on its orbit nor which way the orbit points, so
@@ -1958,8 +1990,9 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
   - **Not built yet:** glows for unloaded nodes, prefetching a flight's destination,
     decoding in a worker, and an index read in parts: the DR4 octree's is 7.3 MB, read
     whole before anything is drawn.
-- **Size comparison** (`/apps/sizes?a=…&b=…`) draws two stars or planets side by side at
-  their true relative size, `a` on the left. Without a query it shows the Sun and Betelgeuse.
+- **Size comparison** (`/apps/sizes`, and each pair's page, `/compare/sun-vs-betelgeuse`:
+  see Search engines) draws two stars or planets side by side at their true relative size,
+  the first on the left. Without a query it shows the Sun and Betelgeuse.
   - It calls `GET /objects/{q}` for each, then its `/classifications` by id
     (`server/sizes.ts`). The star is drawn with the portrait's look (`portraitOf`, its first
     star), at the radius the lookup shows (`sizes/radius.ts`):
@@ -2133,7 +2166,8 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     parallax and magnitude, and textbook axes (luminosity against temperature). The
     supergiants' places aren't corrected for dust.
 
-- **Constellations** (`/apps/constellations?c=…&star=…`, `components/apps/constellations/`)
+- **Constellations** (`/apps/constellations`, and each constellation's page,
+  `/constellations/orion?star=…`: see Search engines; `components/apps/constellations/`)
   is a carousel of twenty well-known constellations: the one shown in the middle of the
   frame, its two neighbors at the sides, smaller and out of focus, each with its name
   under it, over the sky of the one shown. Each star of the one
@@ -2197,8 +2231,8 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     route's loader and the carousel's neighbors both go through `loadConstellation`, which
     keeps each answer in the browser (never on the server), so paging to a neighbor already
     drawn asks for nothing.
-    - `c` is the loader's only dependency, so picking a star (`star`, set with `replace`)
-      asks for nothing either.
+    - The constellation (the route's `key`) is the loader's only dependency, so picking a
+      star (`star`, set with `replace` on the page it's on) asks for nothing either.
     - `pending` is the router's `isLoading`, not its status, so a pick doesn't dim the chart.
   - **The chart** (`chart.ts`, `ConstellationChart.tsx`) is an SVG: a stereographic
     projection about the middle of the figure's stars, north up and east left, fitted to
