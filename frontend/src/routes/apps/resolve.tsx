@@ -127,9 +127,9 @@ const UNREACHABLE: BatchError = {
 export const Route = createFileRoute("/apps/resolve")({
   head: () =>
     pageHead({
-      title: "Batch resolver | Arcosmos",
+      title: "Batch star name resolver: names to RA/Dec coordinates | Arcosmos",
       description:
-        "Paste a list of star, exoplanet and galaxy names or catalog designations, and get back each one's canonical object, id and position, with how it matched.",
+        "Paste a list of up to 500 star, exoplanet and galaxy names or catalog designations, and get each one's coordinates (RA and Dec), canonical name and id back, with how it matched, ready to export as CSV or JSON.",
       canonical: siteUrl("/apps/resolve"),
     }),
   component: ResolvePage,
@@ -320,7 +320,7 @@ function ResolvePage() {
 
   return (
     <AppShell
-      title="Batch Resolver"
+      title="Batch Name Resolver"
       intro={`Paste a target list, one name or designation per line. Arcosmos resolves each line to one object and gives back its canonical name, id and position, with how it matched. Up to ${MAX_LINES} lines at a time.`}
       compact={compact}
       pending={false}

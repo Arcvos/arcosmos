@@ -1,6 +1,7 @@
 import { createFileRoute, useRouterState, type ErrorComponentProps } from "@tanstack/react-router";
 import { pathSegment } from "#/components/apps/ApiCallsSheet";
 import { AppUnreachable } from "#/components/apps/AppLayout";
+import { lookupHead } from "#/components/apps/head-text";
 import { QueryProblem } from "#/components/apps/QueryProblem";
 import type { Example } from "#/components/apps/SearchForm";
 import { ObjectView } from "#/components/apps/lookup/ObjectView";
@@ -43,11 +44,16 @@ export const Route = createFileRoute("/apps/lookup")({
     // The default object's page is the app's own; any other is known by its canonical name,
     // however it was asked for (another name, a designation, its id).
     const name = object && object.canonical_name !== DEFAULT_OBJECT ? object.canonical_name : null;
+    // A result is titled for what people ask of it ("Betelgeuse size"); the app's own page,
+    // for finding any object.
+    const result = name ? lookupHead(name, object?.object_type ?? null) : null;
     return pageHead({
-      title: name ? `${name} | Object lookup | Arcosmos` : "Object lookup | Arcosmos",
-      description: name
-        ? `${name} in Arcosmos: every identifier, measurement and classification the hosted catalogs publish for it, each traced to its source.`
-        : "Look up any star, exoplanet or galaxy by name or catalog designation, and see what SIMBAD, the NASA Exoplanet Archive and the nearby-star catalogs each say about it.",
+      title: result
+        ? `${result.title} | Arcosmos`
+        : "Star lookup: find any star, exoplanet or galaxy | Arcosmos",
+      description:
+        result?.description ??
+        "Look up any star, exoplanet or galaxy by name or catalog number (HD, HIP, Gaia) and see its size, distance and temperature, with what SIMBAD, Gaia and the NASA Exoplanet Archive each say about it.",
       canonical: siteUrl("/apps/lookup", { q: name }),
       // A query that found nothing (or several things), and a Gaia source with no row of its
       // own, stay out of search.

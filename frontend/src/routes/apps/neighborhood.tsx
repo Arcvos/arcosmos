@@ -9,8 +9,9 @@ import { QueryProblem } from "#/components/apps/QueryProblem";
 import type { Example } from "#/components/apps/SearchForm";
 import { PanelPage } from "#/components/apps/viewport/Viewport";
 import { ViewportPanel } from "#/components/apps/viewport/ViewportPanel";
+import { counted, distanceWords, inProse } from "#/components/apps/head-text";
 import { pageHead, siteUrl } from "#/lib/site";
-import { viewNeighborhood } from "#/server/neighborhood";
+import { ALL_RADIUS, viewNeighborhood } from "#/server/neighborhood";
 
 interface NeighborhoodSearch {
   /** The center. Left out, the map shows DEFAULT_CENTER's neighborhood. */
@@ -33,6 +34,39 @@ const EXAMPLES: Example[] = [
   { query: "Barnard's Star", shows: "The star that moves fastest across our sky" },
   { query: "eps Eri", shows: "A young star with a planet and a debris disk" },
 ];
+
+/**
+ * The title and description of a map: "Stars within 20 light-years of Proxima Centauri", the
+ * words people search with, and how many stars it draws. The Sun's own map is the nearest
+ * stars to the Sun. `total` is how many stars the search found.
+ */
+function neighborhoodHead(
+  total: number,
+  center: string,
+  radius: string,
+  planets: boolean,
+): { title: string; description: string } {
+  const around = inProse(center);
+  const what = planets ? "Stars with planets" : "Stars";
+  if (radius === ALL_RADIUS) {
+    return {
+      title: `${planets ? "Every star with planets" : "Every star"} within about 400 light-years of the Sun: 3D map | Arcosmos`,
+      description: `Every star of the nearby-star catalogs, about 330,000 out to roughly 400 light-years from the Sun, mapped in 3D from their parallaxes and centered on ${around}. Fly among them and pick any star for its distance and color.`,
+    };
+  }
+  const within = `within ${distanceWords(radius)} of ${around}`;
+  const title =
+    center === DEFAULT_CENTER && radius === DEFAULT_RADIUS && !planets
+      ? "3D map of the nearest stars to the Sun"
+      : `${what} ${within}: 3D map`;
+  const count = planets
+    ? counted(total, "star with planets", "stars with planets")
+    : counted(total, "star");
+  return {
+    title: `${title} | Arcosmos`,
+    description: `The ${count} ${within}, mapped in 3D from their parallaxes. Fly among them, pick any star for its distance and color, and widen the sphere out to 100 light-years or every star in the catalogs.`,
+  };
+}
 
 /** A search value as a string: the router parses search values as JSON, so ?q=31 is a number. */
 function searchString(raw: unknown) {
@@ -61,15 +95,24 @@ export const Route = createFileRoute("/apps/neighborhood")({
     }),
   head: ({ loaderData, match }) => {
     const first = loaderData?.first;
-    const center = first && "data" in first ? first.metadata.center.object.canonical_name : null;
+    const found = first && "data" in first ? first : null;
+    const center = found ? found.metadata.center.object.canonical_name : null;
     // The Sun's map is the app's own; any other center is known by its canonical name. The
     // radius and the planet filter make a different map, so they stay in its address.
     const name = center !== DEFAULT_CENTER ? center : null;
     return pageHead({
-      title: name ? `${name} | Stellar neighborhood | Arcosmos` : "Stellar neighborhood | Arcosmos",
-      description: name
-        ? `The stars around ${name}, mapped in 3D from their parallaxes, with distances, uncertainties and Gaia photometry from the Arcosmos API.`
-        : "Map the stars around any star within about 326 light-years of the Sun in 3D, with distances, uncertainties and Gaia photometry.",
+      ...(found && center !== null
+        ? neighborhoodHead(
+            found.metadata.page.total,
+            center,
+            match.search.radius ?? DEFAULT_RADIUS,
+            Boolean(match.search.planets),
+          )
+        : {
+            title: "Stellar neighborhood | Arcosmos",
+            description:
+              "A 3D map of the stars around any star within about 400 light-years of the Sun.",
+          }),
       canonical: siteUrl("/apps/neighborhood", {
         q: name,
         radius: match.search.radius,

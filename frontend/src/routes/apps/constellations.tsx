@@ -44,12 +44,14 @@ export const Route = createFileRoute("/apps/constellations")({
     const figure = FIGURES[indexOf(match.search.c)];
     const chosen = match.search.c !== undefined;
     return pageHead({
+      // A constellation's page answers "Orion constellation stars"; the app's own (Orion's)
+      // is the constellations as a whole.
       title: chosen
-        ? `${figure.name}, ${figure.meaning} | Constellations | Arcosmos`
-        : "Constellations | Arcosmos",
+        ? `${figure.name} constellation: its stars and their names | Arcosmos`
+        : `${figure.name} and ${FIGURES.length - 1} more constellations: star charts and names | Arcosmos`,
       description: chosen
-        ? `${figure.name}, ${figure.meaning}: its ${figure.stars.length} stars at their positions on the sky, each named and a click away from what's known about it.`
-        : "Page through twenty of the best-known constellations. Every star is named, and a click shows what's known about it.",
+        ? `${figure.name}, ${figure.meaning}: a star chart of the ${figure.stars.length} stars that draw its figure, each named, with its distance, type and size a click away.`
+        : `Star charts of ${FIGURES.length} well-known constellations, from Orion and Ursa Major to Cassiopeia and the Southern Cross. Every star is named, with its distance, type and size a click away.`,
       // The picked star only opens a card; the first constellation's page is the app's own.
       canonical: constellationUrl(figure.key),
     });

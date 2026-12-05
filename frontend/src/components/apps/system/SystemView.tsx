@@ -55,6 +55,11 @@ interface Host {
   kind: "star" | "system";
 }
 
+/** How many planets the system draws: every host's, as the viewer counts them. */
+export function planetCount(body: SystemBody) {
+  return hostsOf(body).reduce((n, host) => n + host.planets.length, 0);
+}
+
 function hostsOf(body: SystemBody): Host[] {
   const { system, stars, system_planets: systemPlanets } = body.data;
   return [
@@ -205,7 +210,7 @@ export function SystemView({
     },
   ].slice(0, 4);
   const header: PanelHeader = {
-    eyebrow: "System viewer",
+    eyebrow: planets.length > 0 ? "Planets of" : "System of",
     title: name.canonical_name,
     badge: <TypeBadge type={name.object_type} />,
     note: <FoundBy foundBy={foundBy} target={target} system={system?.object ?? null} />,

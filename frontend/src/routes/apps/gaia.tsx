@@ -48,7 +48,7 @@ export const Route = createFileRoute("/apps/gaia")({
   // A query only flies the map, so every page of it is the app's own.
   head: () =>
     pageHead({
-      title: "Gaia | Arcosmos",
+      title: "Gaia 3D star map (preview) | Arcosmos",
       description:
         "Fly through the stars Gaia DR3 measured around the Sun in 3D, streamed as you move, with the nearby stars named from the Arcosmos API.",
       canonical: siteUrl("/apps/gaia"),

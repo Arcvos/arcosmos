@@ -310,3 +310,13 @@ export function ratioText(
     ? { value: rounded.value, uncertainty: rounded.error, rounding: "uncertainty" }
     : { value: roundToSignificant(ratio), uncertainty: null, rounding: "digits" };
 }
+
+/**
+ * The ratio as a sentence gives it, after "about": rounded as the panel rounds it, but to no
+ * more than three significant digits. Radii published with tiny errors (the IAU's, for
+ * the planets) round to "11.20892", which reads as no one would say it.
+ */
+export function ratioAbout(larger: Radius, smaller: Radius) {
+  const { value } = ratioText(larger, smaller);
+  return significantDigits(value) > 3 ? roundToSignificant(larger.value / smaller.value) : value;
+}

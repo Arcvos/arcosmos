@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
 import { catalogShortName, objectTypeLabel } from "#/components/apps/format";
+import { inProse } from "#/components/apps/head-text";
 import { NameCompletionBox } from "#/components/apps/NameCompletion";
 import { RadiusBlock } from "#/components/apps/lookup/RadiusBlock";
 import type { ObjectData } from "#/components/apps/lookup/types";
@@ -47,6 +48,7 @@ import {
   planetRadius,
   radiusEvidence,
   radiusText,
+  ratioAbout,
   ratioText,
   starRadius,
   type Radius,
@@ -160,25 +162,43 @@ function outcomeOf(side: Side): Outcome {
   };
 }
 
+/** A comparison both of whose sides can be drawn, as its page's head describes it. */
+export interface DrawnPair {
+  /** The bodies' canonical names, in the order drawn. */
+  names: [string, string];
+  /** The same, the larger first. */
+  bySize: [string, string];
+  /** How the two compare: "Betelgeuse is about 760 times as wide as the Sun." */
+  sentence: string;
+}
+
 /**
- * The two bodies' canonical names when both can be drawn, else null: a comparison with a
- * side that can't be drawn is a page of what went wrong, which search engines are kept from.
+ * The pair when both bodies can be drawn, else null: a comparison with a side that can't be
+ * drawn is a page of what went wrong, which search engines are kept from. The ratio is the
+ * panel's, rounded as it rounds it.
  */
-export function drawnPair(comparison: Comparison): [string, string] | null {
+export function drawnPair(comparison: Comparison): DrawnPair | null {
   const [first, second] = comparison.stars.map(outcomeOf);
-  return first.kind === "body" && second.kind === "body"
-    ? [first.object.canonical_name, second.object.canonical_name]
-    : null;
+  if (first.kind !== "body" || second.kind !== "body") return null;
+  const names: [string, string] = [first.object.canonical_name, second.object.canonical_name];
+  const [larger, smaller] =
+    first.radius.value >= second.radius.value ? [first, second] : [second, first];
+  const bySize: [string, string] = [larger.object.canonical_name, smaller.object.canonical_name];
+  const largerName = inProse(bySize[0], true);
+  const smallerName = inProse(bySize[1]);
+  if (larger.radius.value === smaller.radius.value) {
+    return { names, bySize, sentence: `${largerName} and ${smallerName} are the same size.` };
+  }
+  const value = ratioAbout(larger.radius, smaller.radius);
+  return {
+    names,
+    bySize,
+    sentence: `${largerName} is about ${value} times as wide as ${smallerName}.`,
+  };
 }
 
 function withArticle(text: string) {
   return `${/^[aeiou]/i.test(text) ? "an" : "a"} ${text}`;
-}
-
-/** A body's name in a sentence: "the Sun", else its name. */
-function prose(name: string, start = false) {
-  if (name !== "Sun") return name;
-  return start ? "The Sun" : "the Sun";
 }
 
 /** The radius as one string: "694 ± 88 R☉". */
@@ -278,7 +298,7 @@ export function SizesView({
   const same = larger.radius.value === smaller.radius.value;
 
   const header: PanelHeader = {
-    eyebrow: "Size comparison",
+    eyebrow: "Star size comparison",
     title: `${drawn[0].object.canonical_name} vs ${drawn[1].object.canonical_name}`,
     detail: same ? "same size" : `${ratio.value}×`,
     facts: [
@@ -297,7 +317,7 @@ export function SizesView({
         extra: ratio.uncertainty && `± ${ratio.uncertainty}`,
         source: same
           ? "Both radii are the same"
-          : `${prose(largerName, true)}'s radius is ${ratioLine} times ${prose(smallerName)}'s, ${ROUNDED[ratio.rounding]}.`,
+          : `${inProse(largerName, true)}'s radius is ${ratioLine} times ${inProse(smallerName)}'s, ${ROUNDED[ratio.rounding]}.`,
       },
     ],
     origin,

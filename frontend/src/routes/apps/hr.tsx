@@ -89,10 +89,13 @@ export const Route = createFileRoute("/apps/hr")({
           ? beyond.data.canonical_name
           : null;
     return pageHead({
-      title: name ? `${name} | H–R diagram | Arcosmos` : "H–R diagram | Arcosmos",
+      // Searched both ways: "HR diagram" and "Hertzsprung-Russell diagram".
+      title: name
+        ? `${name} on the HR diagram | Arcosmos`
+        : "Interactive HR diagram (Hertzsprung–Russell) of 320,000 real stars | Arcosmos",
       description: name
-        ? `${name} on the Hertzsprung–Russell diagram of every star within about 100 parsecs of the Sun, by Gaia color and absolute magnitude.`
-        : "An interactive Hertzsprung–Russell diagram of every star within about 100 parsecs of the Sun, with the sky's brightest stars and supergiants marked: filter by distance, find a star, and select a group to see where it lies in space.",
+        ? `Where ${name} lies on an interactive Hertzsprung–Russell (HR) diagram of more than 320,000 real stars within 100 parsecs of the Sun, by Gaia color and absolute magnitude.`
+        : "An interactive Hertzsprung–Russell (HR) diagram of more than 320,000 real stars within 100 parsecs of the Sun, by Gaia color and absolute magnitude. Find the main sequence, giants, supergiants and white dwarfs, filter by distance, and select any group to see where it lies in space.",
       // The same diagram whatever is searched, filtered or selected: one page.
       canonical: siteUrl("/apps/hr"),
     });

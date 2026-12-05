@@ -1,5 +1,6 @@
 import { createFileRoute, useRouterState, type ErrorComponentProps } from "@tanstack/react-router";
 import { AppUnreachable } from "#/components/apps/AppLayout";
+import { inProse } from "#/components/apps/head-text";
 import {
   InlinePanel,
   SizesView,
@@ -51,18 +52,22 @@ export const Route = createFileRoute("/apps/sizes")({
     const names = loaderData?.stars.map((s) =>
       "data" in s.object ? s.object.data.canonical_name : s.query,
     );
-    const chosen = (match.search.a || match.search.b) && names;
-    // Both bodies drawn, by their canonical names; the default pair's page is the app's own.
+    // Both bodies drawn, by their canonical names; the default pair's page is the app's own,
+    // titled for the search "star size comparison" rather than for its pair.
     const pair = loaderData ? drawnPair(loaderData) : null;
-    const own = pair && pair[0] === DEFAULT.a && pair[1] === DEFAULT.b;
+    const own = pair && pair.names[0] === DEFAULT.a && pair.names[1] === DEFAULT.b;
+    const chosen = (match.search.a || match.search.b) && !own && names;
     return pageHead({
       title: chosen
-        ? `${chosen[0]} vs ${chosen[1]} | Size comparison | Arcosmos`
-        : "Size comparison | Arcosmos",
+        ? `${chosen[0]} vs ${chosen[1]}: size comparison | Arcosmos`
+        : "Star size comparison: any two stars or planets to scale | Arcosmos",
       description: chosen
-        ? `${chosen[0]} and ${chosen[1]} side by side at their true relative size, from measured angular diameters and published radii.`
-        : "Put any two stars or planets side by side at their true relative size, from the Sun next to a red supergiant to an Earth-sized planet beside its star, with every radius traced to its source.",
-      canonical: siteUrl("/apps/sizes", pair && !own ? { a: pair[0], b: pair[1] } : {}),
+        ? pair
+          ? // The search a pair's page answers: "how big is Betelgeuse compared to the Sun".
+            `How big is ${inProse(pair.bySize[0])} compared to ${inProse(pair.bySize[1])}? ${pair.sentence} See the two side by side at their true relative size, each radius traced to its measurement.`
+          : `${chosen[0]} and ${chosen[1]} side by side at their true relative size.`
+        : "Compare the sizes of any two stars or planets side by side at their true scale: the Sun beside Betelgeuse, Earth beside Jupiter, a red dwarf beside a supergiant. Every radius is traced to the measurement it comes from.",
+      canonical: siteUrl("/apps/sizes", pair && !own ? { a: pair.names[0], b: pair.names[1] } : {}),
       // A side that couldn't be drawn makes the page what went wrong.
       noindex: !pair,
     });

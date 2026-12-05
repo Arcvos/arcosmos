@@ -78,7 +78,7 @@ export const APPS: AppEntry[] = [
     icon: SunIcon,
   },
   {
-    title: "Size comparison",
+    title: "Star size comparison",
     to: "/apps/sizes",
     description: "Any two stars or planets side by side at their true relative size.",
     summary:
@@ -86,7 +86,7 @@ export const APPS: AppEntry[] = [
     icon: ScalingIcon,
   },
   {
-    title: "Batch resolver",
+    title: "Batch name resolver",
     to: "/apps/resolve",
     description: "Paste a list of names and get canonical objects and positions back.",
     summary:

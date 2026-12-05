@@ -11,6 +11,7 @@ import {
   radiusEvidence,
   radiusMethodLabel,
   radiusText,
+  ratioAbout,
   ratioText,
   starRadius,
 } from "./radius";
@@ -239,6 +240,23 @@ describe("a star's radius for the size comparison", () => {
     // A star's own error is coarser: it decides.
     const betelgeuse = starRadius({ derived: [derived], measurements: [] }, false)!;
     expect(ratioText(betelgeuse, sun).rounding).toBe("uncertainty");
+  });
+
+  it("says a ratio in a sentence to no more than three digits, nor more than its error allows", () => {
+    const sun = starRadius({ derived: [], measurements: [] }, true)!;
+    const earth = {
+      kind: "published" as const,
+      value: 6378.1366 / 695_700,
+      relativeError: 0.0001 / 6378.1366,
+      measurement: published,
+    };
+    // Jupiter's 71,492 ± 4 km: the panel's 11.2089 by the two errors.
+    const jupiter = { ...earth, value: 71_492 / 695_700, relativeError: 4 / 71_492 };
+    expect(ratioText(jupiter, earth).value.length).toBeGreaterThan(4);
+    expect(ratioAbout(jupiter, earth)).toBe("11.2");
+    expect(ratioAbout(sun, earth)).toBe("109");
+    const betelgeuse = starRadius({ derived: [derived], measurements: [] }, false)!;
+    expect(ratioAbout(betelgeuse, sun)).toBe("694");
   });
 });
 

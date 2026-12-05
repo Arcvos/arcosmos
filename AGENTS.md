@@ -1290,9 +1290,17 @@ meant to bring visitors from search, so every public page is built to be found:
   neighborhood's radius, both sides of a comparison), and leaves out what is only a view
   (picks, filters, `compare`). An app's default result is the bare path. The H–R diagram, the
   Gaia viewer and the batch resolver are always their bare path.
-- **`noindex`, and no canonical,** for a query that found nothing or can't be drawn, and for an
-  object known only by its computed Gaia id (`isComputedGaiaId`): 1.8 billion pages with
-  nothing to say. Signed-in pages carry `noindex` too, and robots.txt lets them be crawled so
+- **A title names the search its page answers**, from the page's own data where it has it:
+  "Betelgeuse: size, distance and temperature", "Stars within 50 light-years of Proxima
+  Centauri: 3D map", "TRAPPIST-1 system: 7 planets and their orbits", a pair's ratio in its
+  description. An app's own page is titled for the app's search ("Star size comparison: any
+  two stars or planets to scale"). The wording helpers are `components/apps/head-text.ts`.
+- **A panel's H1 reads its eyebrow before its title** ("Star size comparison: Sun vs
+  Betelgeuse"), visually unchanged, so every app page's heading names the app as well as the
+  result. A header whose eyebrow doesn't read that way gives its own `heading`.
+- **`noindex`, and no canonical,** for a query that found nothing or can't be drawn (a system
+  with no planets too), and for an object known only by its computed Gaia id
+  (`isComputedGaiaId`): 1.8 billion pages with nothing to say. Signed-in pages carry `noindex` too, and robots.txt lets them be crawled so
   it is seen.
 - **Crawlable links:** the header's menus render their links only when opened, so the footer
   (`SiteFooter.tsx`) and the hubs `/apps` and `/sources` link every app and source in the

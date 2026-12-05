@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 import { ApiCallsSheet, type ApiCall } from "#/components/apps/ApiCallsSheet";
+import { headingLead } from "#/components/apps/head-text";
 import { NameCompletionBox } from "#/components/apps/NameCompletion";
 import type { AppRoute, Example } from "#/components/apps/SearchForm";
 import type { AppLabel } from "#/server/api";
@@ -50,6 +51,12 @@ export interface PanelHeader {
   /** Small capitals over the title: what the app shows, such as "Stellar neighborhood of". */
   eyebrow: string;
   title: string;
+  /**
+   * The words the page's H1 reads before the title, for search engines and screen readers:
+   * "Stellar neighborhood of Proxima Centauri". The eyebrow, unless it doesn't read as the
+   * title's start ("Constellation 3 of 20").
+   */
+  heading?: string;
   /** Beside the title: a type badge, say. */
   badge?: React.ReactNode;
   /** Shown beside the title on the tab the inspector slides away to: the radius, say. */
@@ -414,13 +421,21 @@ function Inspector({
   );
 }
 
-/** What the result is: the eyebrow, the title and its badge, and the lines under it. */
+/**
+ * What the result is: the eyebrow, the title and its badge, and the lines under it. The H1
+ * reads the eyebrow (or the header's own `heading`) before the title, so a page's heading
+ * names what the app shows as well as the result, "Star size comparison: Sun vs Betelgeuse",
+ * where on screen the eyebrow stands over it.
+ */
 function Heading({ header }: { header: PanelHeader }) {
+  const lead = header.heading ?? header.eyebrow;
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <Eyebrow>{header.eyebrow}</Eyebrow>
+      {/* Read as the H1's start; said twice, it would be heard twice. */}
+      <Eyebrow aria-hidden={lead === header.eyebrow || undefined}>{header.eyebrow}</Eyebrow>
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <h1 className="font-display text-xl leading-tight font-black font-stretch-125% wrap-break-word">
+          <span className="sr-only">{headingLead(lead)}</span>
           {header.title}
         </h1>
         {header.badge}

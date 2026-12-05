@@ -3,7 +3,8 @@ import { pathSegment } from "#/components/apps/ApiCallsSheet";
 import { AppUnreachable } from "#/components/apps/AppLayout";
 import { QueryProblem } from "#/components/apps/QueryProblem";
 import type { Example } from "#/components/apps/SearchForm";
-import { SystemView } from "#/components/apps/system/SystemView";
+import { counted, inProse } from "#/components/apps/head-text";
+import { SystemView, planetCount } from "#/components/apps/system/SystemView";
 import { PanelPage } from "#/components/apps/viewport/Viewport";
 import { ViewportPanel } from "#/components/apps/viewport/ViewportPanel";
 import { pageHead, siteUrl } from "#/lib/site";
@@ -47,21 +48,35 @@ export const Route = createFileRoute("/apps/system")({
   shouldReload: false,
   head: ({ loaderData }) => {
     const body = loaderData?.system;
-    const system =
-      body && "data" in body
-        ? (body.data.system?.object ?? body.data.stars[0]?.object ?? body.metadata.target)
-            .canonical_name
-        : null;
+    const found = body && "data" in body ? body : null;
+    const system = found
+      ? (found.data.system?.object ?? found.data.stars[0]?.object ?? found.metadata.target)
+          .canonical_name
+      : null;
     // The default system's page is the app's own; any other is known by the system's name,
     // whichever of its stars or planets was asked for. `compare` only picks a table.
     const name = system !== DEFAULT_SYSTEM ? system : null;
+    const planets = found ? planetCount(found) : 0;
+    const one = planets === 1;
     return pageHead({
-      title: name ? `${name} | System viewer | Arcosmos` : "System viewer | Arcosmos",
-      description: name
-        ? `The ${name} system in Arcosmos: its stars, its planets' orbits, and every parameter set published for them.`
-        : "See any star's planets and companions, drawn from published orbits, with every paper's parameter set side by side.",
+      // Titled for the searches "TRAPPIST-1 planets" and "TRAPPIST-1 orbits", the default
+      // system's page too. The Sun's planets have no orbits drawn.
+      title:
+        system === "Sun"
+          ? `The Solar System's ${counted(planets, "planet")} | Arcosmos`
+          : system && planets > 0
+            ? `${system} system: ${counted(planets, "planet")} and ${one ? "its orbit" : "their orbits"} | Arcosmos`
+            : "Exoplanet system viewer | Arcosmos",
+      description:
+        system === "Sun"
+          ? `The Sun's ${counted(planets, "planet")}, with their radii from the IAU's working group on cartographic coordinates.`
+          : system && planets > 0
+            ? `${one ? "The planet" : `The ${counted(planets, "planet")}`} of ${inProse(system)}, drawn on ${one ? "its orbit" : "their orbits"} from the NASA Exoplanet Archive, with every parameter set published for ${one ? "it" : "each"} side by side.${name ? "" : " Search any of the archive's 4,500 or so planetary systems."}`
+            : "See any star's planets on their orbits, drawn from the NASA Exoplanet Archive, with every paper's parameter set side by side.",
       canonical: siteUrl("/apps/system", { q: name }),
-      noindex: system === null,
+      // A query that found nothing, and a system with no planets to draw: its stars are the
+      // lookup's pages.
+      noindex: system === null || planets === 0,
     });
   },
   component: SystemPage,

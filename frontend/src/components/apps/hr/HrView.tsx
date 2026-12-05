@@ -384,7 +384,7 @@ export function HrView({
       ? step
         ? `${activity.title} · step ${stepIndex + 1} of ${activity.steps.length}`
         : activity.title
-      : "Hertzsprung–Russell diagram",
+      : "Hertzsprung–Russell (HR) diagram",
     title: activity
       ? (step?.title ?? "Your report")
       : `${eye ? "Naked-eye stars" : "Stars"} ${d ? `within ${d} pc` : "near the Sun"}`,

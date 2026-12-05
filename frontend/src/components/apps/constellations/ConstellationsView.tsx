@@ -258,6 +258,7 @@ export function ConstellationsView({
 
   const header: PanelHeader = {
     eyebrow: `Constellation ${index + 1} of ${FIGURES.length}`,
+    heading: "Constellation",
     title: figure.name,
     detail: figure.meaning,
     badge: (

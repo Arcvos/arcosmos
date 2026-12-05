@@ -17,19 +17,14 @@ export function OverlayCard({ className, ...props }: React.ComponentProps<"div">
 }
 
 /** Small capitals over a title: what an overlay shows, such as "Picked star". */
-export function Eyebrow({
-  children,
-  className,
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
+export function Eyebrow({ children, className, ...props }: React.ComponentProps<"span">) {
   return (
     <span
       className={cn(
         "flex items-center gap-1 text-[10px] font-medium tracking-[0.16em] text-muted-foreground uppercase",
         className,
       )}
+      {...props}
     >
       {children}
     </span>
