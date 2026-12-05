@@ -263,11 +263,15 @@ is to be public.
 - **The frontend's deploy refuses to run without it** (`scripts/check-labs.mjs`), since it
   would take the labs off the site. `ARCOSMOS_DEPLOY_WITHOUT_LABS=1` deploys without them on
   purpose.
-- **Not split yet.** Until the repo goes public, `frontend/private/` is still tracked here. The
-  split will:
-  1. extract it, with its history, into the private repo;
-  2. remove it and the docs from this repo's history (`git filter-repo`);
-  3. add the folder to `.gitignore`.
+- **The repos:**
+  - this one is `github.com/Arcvos/arcosmos`;
+  - the private one is `github.com/Arcvos/arcosmos-private`, cloned with
+    `git clone https://github.com/Arcvos/arcosmos-private.git frontend/private`. This repo
+    ignores the folder.
+- **Split on 2026-12-05.** The labs' and docs' history moved to the private repo, and
+  `git filter-repo` removed it from this repo's history, giving every commit a new hash. The
+  history before then, private content included, stays in the private archive
+  `AustinDavisTech/arcosmos`. Commit hashes cited from before the split are that history's.
 
 **Licenses** (chosen by the user on 2026-12-05; [LICENSING.md](LICENSING.md) lists them):
 
