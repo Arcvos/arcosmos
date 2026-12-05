@@ -400,7 +400,12 @@ const DOCUMENT: Parameters<typeof v1.getOpenAPI31Document>[0] = {
 // values or any other string (open-enums.ts).
 v1.get('/openapi.json', (c) => c.json(openEnums(v1.getOpenAPI31Document(DOCUMENT))))
 
-v1.get('/docs', Scalar({
+// Kept out of search results: the website's reference (https://arcosmos.space/docs/api) is
+// the one to find, written out on the server where this page draws itself in the browser.
+v1.get('/docs', async (c, next) => {
+  c.header('X-Robots-Tag', 'noindex')
+  await next()
+}, Scalar({
   url: `${V1_BASE}/openapi.json`,
   pageTitle: 'Arcosmos API',
   theme: 'deepSpace',

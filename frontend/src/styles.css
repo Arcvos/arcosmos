@@ -100,6 +100,16 @@ body {
   padding-right: max(clamp(1rem, 4vw, 3.5rem), env(safe-area-inset-right, 0px));
 }
 
+/*
+ * Text rendered from markdown (components/docs/Markdown.tsx). Its code spans are styled
+ * here once, rather than each carrying the classes: the API reference has hundreds.
+ */
+@utility markdown {
+  & code {
+    @apply rounded bg-secondary/60 px-1 py-px font-mono text-[0.85em] text-foreground/90;
+  }
+}
+
 @utility text-shadow-void {
   text-shadow:
     0 0 14px var(--color-void),

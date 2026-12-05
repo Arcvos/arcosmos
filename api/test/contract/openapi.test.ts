@@ -122,10 +122,11 @@ describe('OpenAPI document', () => {
     }
   })
 
-  it('serves the Scalar reference page', async () => {
+  it('serves the Scalar reference page, out of search results', async () => {
     // The page is HTML, so it's fetched directly rather than through api(), which parses JSON.
     const page = await exports.default.fetch(new Request('https://api.test/api/v1/docs'))
     expect(page.status).toBe(200)
+    expect(page.headers.get('X-Robots-Tag')).toBe('noindex')
     expect(await page.text()).toContain('/api/v1/openapi.json')
   })
 })

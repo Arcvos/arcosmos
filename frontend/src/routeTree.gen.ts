@@ -32,7 +32,6 @@ import { Route as ComparePairRouteImport } from './routes/compare/$pair'
 import { Route as ConstellationsIndexRouteImport } from './routes/constellations/index'
 import { Route as ConstellationsKeyRouteImport } from './routes/constellations/$key'
 import { Route as DocsIndexRouteImport } from './routes/docs/index'
-import { Route as DocsApiRouteImport } from './routes/docs/api'
 import { Route as LabsIndexRouteImport } from './routes/labs/index'
 import { Route as ObjectsSlugRouteImport } from './routes/objects/$slug'
 import { Route as PlanetsSlugRouteImport } from './routes/planets/$slug'
@@ -47,6 +46,8 @@ import { Route as SystemsSlugRouteImport } from './routes/systems/$slug'
 import { Route as AppsGaiaStarsDotarrowRouteImport } from './routes/apps/gaia/stars[.]arrow'
 import { Route as AppsHrStarsDotarrowRouteImport } from './routes/apps/hr/stars[.]arrow'
 import { Route as AppsNeighborhoodStarsDotarrowRouteImport } from './routes/apps/neighborhood/stars[.]arrow'
+import { Route as DocsApiIndexRouteImport } from './routes/docs/api/index'
+import { Route as DocsApiInteractiveRouteImport } from './routes/docs/api/interactive'
 import { Route as DocsApiOpenapiDotjsonRouteImport } from './routes/docs/api/openapi[.]json'
 import { Route as LabsLabIndexRouteImport } from './routes/labs/$lab/index'
 import { Route as LabsLabActivityRouteImport } from './routes/labs/$lab/$activity'
@@ -166,11 +167,6 @@ const DocsIndexRoute = DocsIndexRouteImport.update({
   path: '/docs/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const DocsApiRoute = DocsApiRouteImport.update({
-  id: '/docs/api',
-  path: '/docs/api',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const LabsIndexRoute = LabsIndexRouteImport.update({
   id: '/labs/',
   path: '/labs/',
@@ -243,10 +239,20 @@ const AppsNeighborhoodStarsDotarrowRoute =
     path: '/stars.arrow',
     getParentRoute: () => AppsNeighborhoodRoute,
   } as any)
+const DocsApiIndexRoute = DocsApiIndexRouteImport.update({
+  id: '/docs/api/',
+  path: '/docs/api/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DocsApiInteractiveRoute = DocsApiInteractiveRouteImport.update({
+  id: '/docs/api/interactive',
+  path: '/docs/api/interactive',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DocsApiOpenapiDotjsonRoute = DocsApiOpenapiDotjsonRouteImport.update({
-  id: '/openapi.json',
-  path: '/openapi.json',
-  getParentRoute: () => DocsApiRoute,
+  id: '/docs/api/openapi.json',
+  path: '/docs/api/openapi.json',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const LabsLabIndexRoute = LabsLabIndexRouteImport.update({
   id: '/labs/$lab/',
@@ -280,7 +286,6 @@ export interface FileRoutesByFullPath {
   '/auth/$': typeof AuthSplatRoute
   '/compare/$pair': typeof ComparePairRoute
   '/constellations/$key': typeof ConstellationsKeyRoute
-  '/docs/api': typeof DocsApiRouteWithChildren
   '/objects/$slug': typeof ObjectsSlugRoute
   '/planets/$slug': typeof PlanetsSlugRoute
   '/sources/gaia': typeof SourcesGaiaRoute
@@ -298,8 +303,10 @@ export interface FileRoutesByFullPath {
   '/apps/gaia/stars.arrow': typeof AppsGaiaStarsDotarrowRoute
   '/apps/hr/stars.arrow': typeof AppsHrStarsDotarrowRoute
   '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
+  '/docs/api/interactive': typeof DocsApiInteractiveRoute
   '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
   '/labs/$lab/$activity': typeof LabsLabActivityRoute
+  '/docs/api/': typeof DocsApiIndexRoute
   '/labs/$lab/': typeof LabsLabIndexRoute
 }
 export interface FileRoutesByTo {
@@ -323,7 +330,6 @@ export interface FileRoutesByTo {
   '/auth/$': typeof AuthSplatRoute
   '/compare/$pair': typeof ComparePairRoute
   '/constellations/$key': typeof ConstellationsKeyRoute
-  '/docs/api': typeof DocsApiRouteWithChildren
   '/objects/$slug': typeof ObjectsSlugRoute
   '/planets/$slug': typeof PlanetsSlugRoute
   '/sources/gaia': typeof SourcesGaiaRoute
@@ -341,8 +347,10 @@ export interface FileRoutesByTo {
   '/apps/gaia/stars.arrow': typeof AppsGaiaStarsDotarrowRoute
   '/apps/hr/stars.arrow': typeof AppsHrStarsDotarrowRoute
   '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
+  '/docs/api/interactive': typeof DocsApiInteractiveRoute
   '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
   '/labs/$lab/$activity': typeof LabsLabActivityRoute
+  '/docs/api': typeof DocsApiIndexRoute
   '/labs/$lab': typeof LabsLabIndexRoute
 }
 export interface FileRoutesById {
@@ -367,7 +375,6 @@ export interface FileRoutesById {
   '/auth/$': typeof AuthSplatRoute
   '/compare/$pair': typeof ComparePairRoute
   '/constellations/$key': typeof ConstellationsKeyRoute
-  '/docs/api': typeof DocsApiRouteWithChildren
   '/objects/$slug': typeof ObjectsSlugRoute
   '/planets/$slug': typeof PlanetsSlugRoute
   '/sources/gaia': typeof SourcesGaiaRoute
@@ -385,8 +392,10 @@ export interface FileRoutesById {
   '/apps/gaia/stars.arrow': typeof AppsGaiaStarsDotarrowRoute
   '/apps/hr/stars.arrow': typeof AppsHrStarsDotarrowRoute
   '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
+  '/docs/api/interactive': typeof DocsApiInteractiveRoute
   '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
   '/labs/$lab/$activity': typeof LabsLabActivityRoute
+  '/docs/api/': typeof DocsApiIndexRoute
   '/labs/$lab/': typeof LabsLabIndexRoute
 }
 export interface FileRouteTypes {
@@ -412,7 +421,6 @@ export interface FileRouteTypes {
     | '/auth/$'
     | '/compare/$pair'
     | '/constellations/$key'
-    | '/docs/api'
     | '/objects/$slug'
     | '/planets/$slug'
     | '/sources/gaia'
@@ -430,8 +438,10 @@ export interface FileRouteTypes {
     | '/apps/gaia/stars.arrow'
     | '/apps/hr/stars.arrow'
     | '/apps/neighborhood/stars.arrow'
+    | '/docs/api/interactive'
     | '/docs/api/openapi.json'
     | '/labs/$lab/$activity'
+    | '/docs/api/'
     | '/labs/$lab/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -455,7 +465,6 @@ export interface FileRouteTypes {
     | '/auth/$'
     | '/compare/$pair'
     | '/constellations/$key'
-    | '/docs/api'
     | '/objects/$slug'
     | '/planets/$slug'
     | '/sources/gaia'
@@ -473,8 +482,10 @@ export interface FileRouteTypes {
     | '/apps/gaia/stars.arrow'
     | '/apps/hr/stars.arrow'
     | '/apps/neighborhood/stars.arrow'
+    | '/docs/api/interactive'
     | '/docs/api/openapi.json'
     | '/labs/$lab/$activity'
+    | '/docs/api'
     | '/labs/$lab'
   id:
     | '__root__'
@@ -498,7 +509,6 @@ export interface FileRouteTypes {
     | '/auth/$'
     | '/compare/$pair'
     | '/constellations/$key'
-    | '/docs/api'
     | '/objects/$slug'
     | '/planets/$slug'
     | '/sources/gaia'
@@ -516,8 +526,10 @@ export interface FileRouteTypes {
     | '/apps/gaia/stars.arrow'
     | '/apps/hr/stars.arrow'
     | '/apps/neighborhood/stars.arrow'
+    | '/docs/api/interactive'
     | '/docs/api/openapi.json'
     | '/labs/$lab/$activity'
+    | '/docs/api/'
     | '/labs/$lab/'
   fileRoutesById: FileRoutesById
 }
@@ -542,7 +554,6 @@ export interface RootRouteChildren {
   AuthSplatRoute: typeof AuthSplatRoute
   ComparePairRoute: typeof ComparePairRoute
   ConstellationsKeyRoute: typeof ConstellationsKeyRoute
-  DocsApiRoute: typeof DocsApiRouteWithChildren
   ObjectsSlugRoute: typeof ObjectsSlugRoute
   PlanetsSlugRoute: typeof PlanetsSlugRoute
   SourcesGaiaRoute: typeof SourcesGaiaRoute
@@ -557,7 +568,10 @@ export interface RootRouteChildren {
   DocsIndexRoute: typeof DocsIndexRoute
   LabsIndexRoute: typeof LabsIndexRoute
   SourcesIndexRoute: typeof SourcesIndexRoute
+  DocsApiInteractiveRoute: typeof DocsApiInteractiveRoute
+  DocsApiOpenapiDotjsonRoute: typeof DocsApiOpenapiDotjsonRoute
   LabsLabActivityRoute: typeof LabsLabActivityRoute
+  DocsApiIndexRoute: typeof DocsApiIndexRoute
   LabsLabIndexRoute: typeof LabsLabIndexRoute
 }
 
@@ -724,13 +738,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/docs/api': {
-      id: '/docs/api'
-      path: '/docs/api'
-      fullPath: '/docs/api'
-      preLoaderRoute: typeof DocsApiRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/labs/': {
       id: '/labs/'
       path: '/labs'
@@ -829,12 +836,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppsNeighborhoodStarsDotarrowRouteImport
       parentRoute: typeof AppsNeighborhoodRoute
     }
+    '/docs/api/': {
+      id: '/docs/api/'
+      path: '/docs/api'
+      fullPath: '/docs/api/'
+      preLoaderRoute: typeof DocsApiIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/docs/api/interactive': {
+      id: '/docs/api/interactive'
+      path: '/docs/api/interactive'
+      fullPath: '/docs/api/interactive'
+      preLoaderRoute: typeof DocsApiInteractiveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/docs/api/openapi.json': {
       id: '/docs/api/openapi.json'
-      path: '/openapi.json'
+      path: '/docs/api/openapi.json'
       fullPath: '/docs/api/openapi.json'
       preLoaderRoute: typeof DocsApiOpenapiDotjsonRouteImport
-      parentRoute: typeof DocsApiRoute
+      parentRoute: typeof rootRouteImport
     }
     '/labs/$lab/': {
       id: '/labs/$lab/'
@@ -887,17 +908,6 @@ const AppsNeighborhoodRouteChildren: AppsNeighborhoodRouteChildren = {
 const AppsNeighborhoodRouteWithChildren =
   AppsNeighborhoodRoute._addFileChildren(AppsNeighborhoodRouteChildren)
 
-interface DocsApiRouteChildren {
-  DocsApiOpenapiDotjsonRoute: typeof DocsApiOpenapiDotjsonRoute
-}
-
-const DocsApiRouteChildren: DocsApiRouteChildren = {
-  DocsApiOpenapiDotjsonRoute: DocsApiOpenapiDotjsonRoute,
-}
-
-const DocsApiRouteWithChildren =
-  DocsApiRoute._addFileChildren(DocsApiRouteChildren)
-
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
@@ -919,7 +929,6 @@ const rootRouteChildren: RootRouteChildren = {
   AuthSplatRoute: AuthSplatRoute,
   ComparePairRoute: ComparePairRoute,
   ConstellationsKeyRoute: ConstellationsKeyRoute,
-  DocsApiRoute: DocsApiRouteWithChildren,
   ObjectsSlugRoute: ObjectsSlugRoute,
   PlanetsSlugRoute: PlanetsSlugRoute,
   SourcesGaiaRoute: SourcesGaiaRoute,
@@ -934,7 +943,10 @@ const rootRouteChildren: RootRouteChildren = {
   DocsIndexRoute: DocsIndexRoute,
   LabsIndexRoute: LabsIndexRoute,
   SourcesIndexRoute: SourcesIndexRoute,
+  DocsApiInteractiveRoute: DocsApiInteractiveRoute,
+  DocsApiOpenapiDotjsonRoute: DocsApiOpenapiDotjsonRoute,
   LabsLabActivityRoute: LabsLabActivityRoute,
+  DocsApiIndexRoute: DocsApiIndexRoute,
   LabsLabIndexRoute: LabsLabIndexRoute,
 }
 export const routeTree = rootRouteImport

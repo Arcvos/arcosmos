@@ -1,20 +1,24 @@
 import { lazy, Suspense } from "react";
 import { ClientOnly, createFileRoute } from "@tanstack/react-router";
-import { pageHead, siteUrl } from "#/lib/site";
+import { pageHead } from "#/lib/site";
 
+// The interactive reference: Scalar, for trying requests with a key. The reference search
+// engines index is /docs/api, written out on the server from the same document, which links
+// each route here; this page draws itself in the browser, so it stays out of search results.
+//
 // Scalar renders in the browser only. On the server this is a stub, so the renderer never
 // enters the Worker bundle; in the browser it loads with the first visit to this page.
 const ApiReference = import.meta.env.SSR
   ? () => null
   : lazy(() => import("#/components/docs/ApiReference"));
 
-export const Route = createFileRoute("/docs/api")({
+export const Route = createFileRoute("/docs/api/interactive")({
   head: () =>
     pageHead({
-      title: "API reference | Arcosmos",
+      title: "Interactive API reference | Arcosmos",
       description:
-        "Every endpoint of the Arcosmos API: object resolution, spatial and cone searches, stars, exoplanets and catalogs, with parameters, response shapes and examples.",
-      canonical: siteUrl("/docs/api"),
+        "Try every endpoint of the Arcosmos API with your own key: object resolution, spatial and cone searches, stars, exoplanets and catalogs.",
+      noindex: true,
     }),
   component: ApiDocs,
 });
@@ -37,11 +41,11 @@ function Loading() {
       <p>Loading the API reference…</p>
       <noscript>
         <p>
-          The reference needs JavaScript. The{" "}
-          <a href="/docs/api/openapi.json" className="text-foreground underline">
-            OpenAPI document
+          Trying requests needs JavaScript. The{" "}
+          <a href="/docs/api" className="text-foreground underline">
+            API reference
           </a>{" "}
-          has everything it shows.
+          has every route without it.
         </p>
       </noscript>
     </div>

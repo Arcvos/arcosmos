@@ -445,8 +445,9 @@ each a Custom Domain declared in its package's `wrangler.jsonc` (`routes`). The 
 still answer but aren't official: don't name them in code, docs or examples. The API names the keys
 page as `API_KEYS_PAGE` (`api/src/v1/keys.ts`).
 
-The public API so far, under `/api/v1`. The Scalar docs at `/api/v1/docs` are the full reference,
-and the frontend shows the same reference inside the site at `/docs/api`.
+The public API so far, under `/api/v1`. The site's reference at `/docs/api` is the full reference,
+written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/api/interactive` and
+`/api/v1/docs`.
 
 **Objects** (`objects.ts`, `planets.ts`, `hierarchy.ts`, `solutions.ts`, `resolve.ts`, `system.ts`,
 `classifications.ts`)
@@ -1257,10 +1258,11 @@ the shared component allows null wherever it is used.
 **The frontend calls the API through Hono RPC.** Server functions in `frontend/src/server/` call
 `api(app)` (`hc<AppType>`) and relay the result; the browser never calls the API directly.
 
-- The exception is the API reference at `/docs/api` (`frontend/src/routes/docs/`). Scalar renders
-  it in the browser only, loaded lazily so it stays out of the server bundle. A server route
-  relays the OpenAPI document with its `servers` made absolute, so code samples and "Try it"
-  requests go to the API itself. Those requests need the reader's own key, as the document's
+- The exception is the interactive API reference at `/docs/api/interactive`
+  (`frontend/src/routes/docs/api/`). Scalar renders it in the browser only, loaded lazily so it
+  stays out of the server bundle. A server route (`openapi[.]json.ts`, reading
+  `server/openapi.ts`) relays the OpenAPI document with its `servers` made absolute, so code
+  samples and "Try it" requests go to the API itself. Those requests need the reader's own key, as the document's
   security requirement tells Scalar. `/api/v1/*` allows any origin (CORS) for that, and for
   external browser clients.
 - The other exception is sign-in: the browser calls the site's `/auth/*`, which the site relays
@@ -1424,6 +1426,15 @@ meant to bring visitors from search, so every public page is built to be found:
   object pages are found through links, as the constellations' tables link their stars.
   `frontend/public/robots.txt` names it; Cloudflare's managed robots.txt adds its own block
   above ours.
+- **The API reference is written out on the server** (2026-12-05, `routes/docs/api/index.tsx`,
+  `server/docs.ts`): every route of the OpenAPI document, with its description, parameters, body
+  and responses, in the page's HTML. The errors more than half the routes give word for word
+  (401, 429, 500, 503) are listed once (`commonResponses`). Descriptions are rendered by
+  `components/docs/Markdown.tsx`, which reads only the markdown they use (paragraphs, flat
+  bullets, code, bold, italics, links) and passes no HTML through. Each route's "Try it" opens
+  Scalar at `/docs/api/interactive` on Scalar's own anchor (`api-1/tag/<tag>/<METHOD><path>`).
+  That page and the API's own `/api/v1/docs` (`X-Robots-Tag: noindex`) stay out of search
+  results.
 - **A path that matches nothing** is a 404 with a page of its own (`notFoundComponent` in
   `__root.tsx`); `/docs` redirects to `/docs/api` (301). The workers.dev copy is off
   (`workers_dev: false`).

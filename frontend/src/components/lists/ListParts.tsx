@@ -6,6 +6,7 @@ import { useRouter } from "@tanstack/react-router";
 import type { CatalogInfo } from "api/rpc";
 import { CircleAlertIcon, RotateCwIcon } from "lucide-react";
 import { CopyButton } from "#/components/apps/CopyButton";
+import { curlOf } from "#/components/docs/curl";
 import { CatalogCard } from "#/components/apps/parts";
 import { ContentPage, PageHeading, PageSection } from "#/components/layout/ContentPage";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
@@ -27,11 +28,6 @@ export function ListTable({ children }: { children: React.ReactNode }) {
       <Table className="tabular-nums">{children}</Table>
     </div>
   );
-}
-
-/** The curl command for a GET of the public API, with the reader's own key. */
-export function curlOf(origin: string, path: string) {
-  return `curl -H "Authorization: Bearer $ARCOSMOS_API_KEY" '${origin}/api/v1${path}'`;
 }
 
 /** The request that gives the same list from the API, to copy. */
