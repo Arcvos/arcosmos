@@ -5,6 +5,7 @@ import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
 import { LABS } from "#/lib/labs";
 import { pageHead, siteUrl } from "#/lib/site";
+import { CLASSROOM_CRUMB, breadcrumbs } from "#/lib/structured-data";
 
 export const Route = createFileRoute("/labs/")({
   head: () =>
@@ -13,6 +14,7 @@ export const Route = createFileRoute("/labs/")({
       description:
         "Labs for introductory astronomy, built on Arcosmos's instruments: students work on real catalog data, a step at a time, with checked answers, a report to hand in and an instructor's key.",
       canonical: siteUrl("/labs"),
+      structuredData: [breadcrumbs([CLASSROOM_CRUMB])],
     }),
   component: Classroom,
 });

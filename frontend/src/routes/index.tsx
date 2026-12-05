@@ -4,6 +4,7 @@ import { AppCards } from "#/components/apps/AppCards";
 import { Flythrough } from "#/components/home/Flythrough";
 import { Hero } from "#/components/home/Hero";
 import { pageHead, siteUrl } from "#/lib/site";
+import { siteGraph } from "#/lib/structured-data";
 
 export const Route = createFileRoute("/")({
   head: () =>
@@ -12,6 +13,7 @@ export const Route = createFileRoute("/")({
       description:
         "Look up stars and exoplanets by name. Arcosmos puts Gaia, SIMBAD, VizieR and the NASA Exoplanet Archive behind one API, with every value traced to its source.",
       canonical: siteUrl("/"),
+      structuredData: siteGraph(),
     }),
   component: Home,
 });
@@ -39,8 +41,8 @@ function AppsSection() {
             Explore the Sky
           </h2>
           <p className="text-lg leading-relaxed text-foreground/85">
-            Free apps built on the same API, on real catalog data: compare the sizes of stars,
-            fly through 3D maps of the stars around the Sun, and explore the Hertzsprung–Russell
+            Free apps built on the same API, on real catalog data: compare the sizes of stars, fly
+            through 3D maps of the stars around the Sun, and explore the Hertzsprung–Russell
             diagram.
           </p>
         </div>

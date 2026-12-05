@@ -1306,6 +1306,11 @@ meant to bring visitors from search, so every public page is built to be found:
   (`SiteFooter.tsx`) and the hubs `/apps` and `/sources` link every app and source in the
   server's HTML. All of them, the home page and the sitemap read the list of apps from
   `components/apps/app-list.ts`. Add an app there.
+- **Structured data** (`lib/structured-data.ts`), as one JSON-LD graph per indexed page: the
+  site and its publisher on the home page, each app's own page as a free `WebApplication`
+  (`appHead`), breadcrumbs everywhere else (a result's crumb is its title up to the colon),
+  and each lab activity as a `LearningResource`. Only leaf routes give it: the router
+  doesn't dedupe JSON-LD as it does meta tags.
 - **`/sitemap.xml`** (`lib/sitemap.ts`) lists the home page, the hubs, every app, constellation,
   source, lab and activity, the reference and pricing, each by its canonical address.
   `frontend/public/robots.txt` names it; Cloudflare's managed robots.txt adds its own block

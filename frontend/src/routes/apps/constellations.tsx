@@ -5,7 +5,7 @@ import { FIGURES } from "#/components/apps/constellations/figures";
 import { PanelPage } from "#/components/apps/viewport/Viewport";
 import { ViewportPanel } from "#/components/apps/viewport/ViewportPanel";
 import { loadConstellation } from "#/components/apps/constellations/data";
-import { pageHead } from "#/lib/site";
+import { appHead } from "#/lib/structured-data";
 import { constellationUrl } from "#/components/apps/constellations/address";
 
 interface ConstellationsSearch {
@@ -43,7 +43,7 @@ export const Route = createFileRoute("/apps/constellations")({
   head: ({ match }) => {
     const figure = FIGURES[indexOf(match.search.c)];
     const chosen = match.search.c !== undefined;
-    return pageHead({
+    return appHead("/apps/constellations", {
       // A constellation's page answers "Orion constellation stars"; the app's own (Orion's)
       // is the constellations as a whole.
       title: chosen

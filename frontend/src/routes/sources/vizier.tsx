@@ -13,6 +13,7 @@ import {
   type Fact,
 } from "#/components/sources/SourcePage";
 import { pageHead, siteUrl } from "#/lib/site";
+import { sourceGraph } from "#/lib/structured-data";
 
 export const Route = createFileRoute("/sources/vizier")({
   head: () =>
@@ -21,6 +22,7 @@ export const Route = createFileRoute("/sources/vizier")({
       description:
         "How Arcosmos uses VizieR, the CDS library of published astronomical catalogs: popular catalogs hosted in full, among them CNS5 and GCNS, which map the stars around the Sun, Hipparcos for the brightest stars, and JMDC's and JSDC's star diameters.",
       canonical: siteUrl("/sources/vizier"),
+      structuredData: sourceGraph("/sources/vizier"),
     }),
   component: VizierPage,
 });

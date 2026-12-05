@@ -11,6 +11,7 @@ import {
   type Fact,
 } from "#/components/sources/SourcePage";
 import { pageHead, siteUrl } from "#/lib/site";
+import { sourceGraph } from "#/lib/structured-data";
 
 export const Route = createFileRoute("/sources/literature")({
   head: () =>
@@ -19,6 +20,7 @@ export const Route = createFileRoute("/sources/literature")({
       description:
         "Arcosmos's literature compilation: diameters, distances, temperatures and luminosities of famous supergiants and hypergiants that the catalogs miss, each copied by hand from its paper and cited.",
       canonical: siteUrl("/sources/literature"),
+      structuredData: sourceGraph("/sources/literature"),
     }),
   component: LiteraturePage,
 });

@@ -39,10 +39,22 @@ export interface PageHeadOptions {
    * stand on its own, a page only for someone signed in. Such a page names no canonical.
    */
   noindex?: boolean;
+  /** What the page is in schema.org's terms (lib/structured-data.ts), for an indexed page. */
+  structuredData?: Record<string, unknown>[];
 }
 
-/** A route's `head`: the page's title, description, canonical address and preview tags. */
-export function pageHead({ title, description, canonical, noindex = false }: PageHeadOptions) {
+/**
+ * A route's `head`: the page's title, description, canonical address, preview tags and
+ * structured data. The router dedupes meta tags by name, but not JSON-LD, so only a page's
+ * leaf route gives structured data.
+ */
+export function pageHead({
+  title,
+  description,
+  canonical,
+  noindex = false,
+  structuredData = [],
+}: PageHeadOptions) {
   const indexed = !noindex && canonical !== undefined;
   return {
     meta: [
@@ -55,6 +67,9 @@ export function pageHead({ title, description, canonical, noindex = false }: Pag
       { name: "twitter:card", content: "summary" },
       ...(indexed ? [{ property: "og:url", content: canonical }] : []),
       ...(noindex ? [{ name: "robots", content: "noindex" }] : []),
+      ...(indexed && structuredData.length > 0
+        ? [{ "script:ld+json": { "@context": "https://schema.org", "@graph": structuredData } }]
+        : []),
     ],
     links: indexed ? [{ rel: "canonical", href: canonical }] : [],
   };

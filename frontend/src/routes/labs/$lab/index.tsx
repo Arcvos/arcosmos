@@ -16,6 +16,7 @@ import { Button } from "#/components/ui/button";
 import { authClient } from "#/lib/auth-client";
 import { activityOf, labOf, reportSource, stepLink, type Lab } from "#/lib/labs";
 import { pageHead, siteUrl } from "#/lib/site";
+import { CLASSROOM_CRUMB, breadcrumbs } from "#/lib/structured-data";
 import { labKey } from "#/server/labs";
 
 // A lab's own page: what it is, its activities, each to start as a student or to open the
@@ -31,6 +32,9 @@ export const Route = createFileRoute("/labs/$lab/")({
           title: `${lab.short} | Classroom | Arcosmos`,
           description: lab.description,
           canonical: siteUrl(`/labs/${lab.id}`),
+          structuredData: [
+            breadcrumbs([CLASSROOM_CRUMB, { name: lab.title, url: siteUrl(`/labs/${lab.id}`) }]),
+          ],
         })
       : {};
   },

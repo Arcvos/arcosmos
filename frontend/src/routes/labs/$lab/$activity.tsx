@@ -11,7 +11,8 @@ import { parseSearch, type HrSearch } from "#/components/apps/hr/search";
 import { AppPage, PageBody } from "#/components/apps/viewport/Viewport";
 import { identifierOf } from "#/lib/identifiers";
 import { activityOf, labOf, labPage, reportSource, stepLink, stepUrl } from "#/lib/labs";
-import { SITE_ORIGIN, pageHead } from "#/lib/site";
+import { SITE_ORIGIN, pageHead, siteUrl } from "#/lib/site";
+import { CLASSROOM_CRUMB, breadcrumbs, learningResource } from "#/lib/structured-data";
 import { viewDiagram } from "#/server/hr";
 
 /** The diagram's own state, and which step of the activity is shown. */
@@ -49,12 +50,26 @@ export const Route = createFileRoute("/labs/$lab/$activity")({
     const lab = labOf(params.lab);
     const activity = lab && activityOf(lab, params.activity);
     if (!lab || !activity) return { meta: [{ title: "Activity | Arcosmos" }] };
+    // Every step of an activity, and every change a student makes to the diagram, is the
+    // activity as its first step opens it.
+    const canonical = stepUrl(SITE_ORIGIN, lab, activity, 0);
     return pageHead({
       title: `${activity.title} | ${lab.short} | Arcosmos`,
       description: activity.summary,
-      // Every step of an activity, and every change a student makes to the diagram, is the
-      // activity as its first step opens it.
-      canonical: stepUrl(SITE_ORIGIN, lab, activity, 0),
+      canonical,
+      structuredData: [
+        learningResource({
+          name: activity.title,
+          description: activity.summary,
+          url: canonical,
+          minutes: activity.minutes,
+        }),
+        breadcrumbs([
+          CLASSROOM_CRUMB,
+          { name: lab.title, url: siteUrl(`/labs/${lab.id}`) },
+          { name: activity.title, url: canonical },
+        ]),
+      ],
     });
   },
   component: ActivityPage,

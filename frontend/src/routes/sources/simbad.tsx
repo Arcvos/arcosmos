@@ -10,6 +10,7 @@ import {
   type Fact,
 } from "#/components/sources/SourcePage";
 import { pageHead, siteUrl } from "#/lib/site";
+import { sourceGraph } from "#/lib/structured-data";
 
 export const Route = createFileRoute("/sources/simbad")({
   head: () =>
@@ -18,6 +19,7 @@ export const Route = createFileRoute("/sources/simbad")({
       description:
         "How Arcosmos uses SIMBAD, the CDS reference database for objects beyond the solar system: its objects, identifiers, types and hierarchy, hosted in full and kept in sync.",
       canonical: siteUrl("/sources/simbad"),
+      structuredData: sourceGraph("/sources/simbad"),
     }),
   component: SimbadPage,
 });

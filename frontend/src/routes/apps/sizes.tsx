@@ -8,7 +8,8 @@ import {
   type PairExample,
 } from "#/components/apps/sizes/SizesView";
 import { PanelPage } from "#/components/apps/viewport/Viewport";
-import { pageHead, siteUrl } from "#/lib/site";
+import { siteUrl } from "#/lib/site";
+import { appHead } from "#/lib/structured-data";
 import { compareSizes } from "#/server/sizes";
 
 interface SizesSearch {
@@ -57,7 +58,7 @@ export const Route = createFileRoute("/apps/sizes")({
     const pair = loaderData ? drawnPair(loaderData) : null;
     const own = pair && pair.names[0] === DEFAULT.a && pair.names[1] === DEFAULT.b;
     const chosen = (match.search.a || match.search.b) && !own && names;
-    return pageHead({
+    return appHead("/apps/sizes", {
       title: chosen
         ? `${chosen[0]} vs ${chosen[1]}: size comparison | Arcosmos`
         : "Star size comparison: any two stars or planets to scale | Arcosmos",

@@ -7,7 +7,8 @@ import type { Example } from "#/components/apps/SearchForm";
 import { ObjectView } from "#/components/apps/lookup/ObjectView";
 import { PanelPage } from "#/components/apps/viewport/Viewport";
 import { ViewportPanel } from "#/components/apps/viewport/ViewportPanel";
-import { isComputedGaiaId, pageHead, siteUrl } from "#/lib/site";
+import { isComputedGaiaId, siteUrl } from "#/lib/site";
+import { appHead } from "#/lib/structured-data";
 import { lookupObject } from "#/server/objects";
 
 interface LookupSearch {
@@ -47,7 +48,7 @@ export const Route = createFileRoute("/apps/lookup")({
     // A result is titled for what people ask of it ("Betelgeuse size"); the app's own page,
     // for finding any object.
     const result = name ? lookupHead(name, object?.object_type ?? null) : null;
-    return pageHead({
+    return appHead("/apps/lookup", {
       title: result
         ? `${result.title} | Arcosmos`
         : "Star lookup: find any star, exoplanet or galaxy | Arcosmos",

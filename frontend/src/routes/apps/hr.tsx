@@ -8,7 +8,8 @@ import { AppUnreachable } from "#/components/apps/AppLayout";
 import { HrView } from "#/components/apps/hr/HrView";
 import { parseSearch, type HrSearch } from "#/components/apps/hr/search";
 import { identifierOf } from "#/lib/identifiers";
-import { pageHead, siteUrl } from "#/lib/site";
+import { siteUrl } from "#/lib/site";
+import { appHead } from "#/lib/structured-data";
 import { PanelPage } from "#/components/apps/viewport/Viewport";
 import { ViewportPanel, type ExampleLink } from "#/components/apps/viewport/ViewportPanel";
 import { viewDiagram } from "#/server/hr";
@@ -88,7 +89,7 @@ export const Route = createFileRoute("/apps/hr")({
         : beyond && "data" in beyond
           ? beyond.data.canonical_name
           : null;
-    return pageHead({
+    return appHead("/apps/hr", {
       // Searched both ways: "HR diagram" and "Hertzsprung-Russell diagram".
       title: name
         ? `${name} on the HR diagram | Arcosmos`

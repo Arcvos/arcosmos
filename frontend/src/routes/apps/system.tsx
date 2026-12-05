@@ -7,7 +7,8 @@ import { counted, inProse } from "#/components/apps/head-text";
 import { SystemView, planetCount } from "#/components/apps/system/SystemView";
 import { PanelPage } from "#/components/apps/viewport/Viewport";
 import { ViewportPanel } from "#/components/apps/viewport/ViewportPanel";
-import { pageHead, siteUrl } from "#/lib/site";
+import { siteUrl } from "#/lib/site";
+import { appHead } from "#/lib/structured-data";
 import { viewSystem } from "#/server/system";
 
 interface SystemSearch {
@@ -58,7 +59,7 @@ export const Route = createFileRoute("/apps/system")({
     const name = system !== DEFAULT_SYSTEM ? system : null;
     const planets = found ? planetCount(found) : 0;
     const one = planets === 1;
-    return pageHead({
+    return appHead("/apps/system", {
       // Titled for the searches "TRAPPIST-1 planets" and "TRAPPIST-1 orbits", the default
       // system's page too. The Sun's planets have no orbits drawn.
       title:

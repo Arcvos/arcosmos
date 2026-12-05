@@ -8,7 +8,8 @@ import { ExampleLists, ListForm, type ExampleList } from "#/components/apps/reso
 import { ResultsView, type Choosing } from "#/components/apps/resolve/ResultsView";
 import { chunk, MAX_LINES, parseList, type ListLine } from "#/components/apps/resolve/list";
 import type { BatchError, Row } from "#/components/apps/resolve/types";
-import { pageHead, siteUrl } from "#/lib/site";
+import { siteUrl } from "#/lib/site";
+import { appHead } from "#/lib/structured-data";
 import { BATCH_SIZE, resolveBatch } from "#/server/resolve";
 
 const EXAMPLES: ExampleList[] = [
@@ -126,7 +127,7 @@ const UNREACHABLE: BatchError = {
 
 export const Route = createFileRoute("/apps/resolve")({
   head: () =>
-    pageHead({
+    appHead("/apps/resolve", {
       title: "Batch star name resolver: names to RA/Dec coordinates | Arcosmos",
       description:
         "Paste a list of up to 500 star, exoplanet and galaxy names or catalog designations, and get each one's coordinates (RA and Dec), canonical name and id back, with how it matched, ready to export as CSV or JSON.",

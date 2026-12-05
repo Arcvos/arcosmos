@@ -10,7 +10,8 @@ import type { Example } from "#/components/apps/SearchForm";
 import { PanelPage } from "#/components/apps/viewport/Viewport";
 import { ViewportPanel } from "#/components/apps/viewport/ViewportPanel";
 import { counted, distanceWords, inProse } from "#/components/apps/head-text";
-import { pageHead, siteUrl } from "#/lib/site";
+import { siteUrl } from "#/lib/site";
+import { appHead } from "#/lib/structured-data";
 import { ALL_RADIUS, viewNeighborhood } from "#/server/neighborhood";
 
 interface NeighborhoodSearch {
@@ -100,7 +101,7 @@ export const Route = createFileRoute("/apps/neighborhood")({
     // The Sun's map is the app's own; any other center is known by its canonical name. The
     // radius and the planet filter make a different map, so they stay in its address.
     const name = center !== DEFAULT_CENTER ? center : null;
-    return pageHead({
+    return appHead("/apps/neighborhood", {
       ...(found && center !== null
         ? neighborhoodHead(
             found.metadata.page.total,

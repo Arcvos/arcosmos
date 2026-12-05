@@ -1,0 +1,129 @@
+// What a page is, in schema.org's terms, for search engines: the site and its publisher on the
+// home page, each app as a free web application, where every page sits in the site
+// (breadcrumbs), and each lab activity as a learning resource. pageHead writes it as one
+// JSON-LD graph; the router escapes it.
+import { APPS } from "#/components/apps/app-list";
+import { DATA_SOURCES } from "#/components/sources/sources";
+import { SITE_NAME, SITE_ORIGIN, pageHead, siteUrl, type PageHeadOptions } from "./site";
+
+/** One node of a page's graph. */
+export type Thing = Record<string, unknown>;
+
+const ORGANIZATION_ID = `${SITE_ORIGIN}/#organization`;
+const WEBSITE_ID = `${SITE_ORIGIN}/#website`;
+
+/** The site and who publishes it, for the home page. */
+export function siteGraph(): Thing[] {
+  return [
+    {
+      "@type": "Organization",
+      "@id": ORGANIZATION_ID,
+      name: SITE_NAME,
+      url: `${SITE_ORIGIN}/`,
+      logo: `${SITE_ORIGIN}/favicon-192.png`,
+    },
+    {
+      "@type": "WebSite",
+      "@id": WEBSITE_ID,
+      name: SITE_NAME,
+      url: `${SITE_ORIGIN}/`,
+      publisher: { "@id": ORGANIZATION_ID },
+    },
+  ];
+}
+
+/** One step of a page's breadcrumb trail. */
+export interface Crumb {
+  name: string;
+  url: string;
+}
+
+/** Where a page sits in the site: the trail from the home page to it, the page last. */
+export function breadcrumbs(trail: Crumb[]): Thing {
+  return {
+    "@type": "BreadcrumbList",
+    itemListElement: [{ name: "Home", url: `${SITE_ORIGIN}/` }, ...trail].map((crumb, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name: crumb.name,
+      item: crumb.url,
+    })),
+  };
+}
+
+export const APPS_CRUMB: Crumb = { name: "Apps", url: siteUrl("/apps") };
+export const SOURCES_CRUMB: Crumb = { name: "Data sources", url: siteUrl("/sources") };
+export const CLASSROOM_CRUMB: Crumb = { name: "Classroom", url: siteUrl("/labs") };
+
+/**
+ * An app's page. Its own page (no `result`) describes the app as a free web application; a
+ * result's page (an object, a pair, a map) only adds the result to the trail, since the page
+ * is about the result.
+ */
+export function appGraph(to: string, result?: Crumb): Thing[] {
+  const app = APPS.find((a) => a.to === to);
+  if (!app) return [];
+  const own: Crumb = { name: app.title, url: siteUrl(to) };
+  if (result) return [breadcrumbs([APPS_CRUMB, own, result])];
+  return [
+    {
+      "@type": "WebApplication",
+      name: app.title,
+      url: own.url,
+      description: app.summary,
+      applicationCategory: "EducationalApplication",
+      operatingSystem: "Any",
+      browserRequirements: "Requires JavaScript",
+      isAccessibleForFree: true,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+      publisher: { "@id": ORGANIZATION_ID },
+    },
+    breadcrumbs([APPS_CRUMB, own]),
+  ];
+}
+
+/** A data source's page, in the trail under the sources. */
+export function sourceGraph(to: string): Thing[] {
+  const source = DATA_SOURCES.find((s) => s.to === to);
+  return source ? [breadcrumbs([SOURCES_CRUMB, { name: source.title, url: siteUrl(to) }])] : [];
+}
+
+/**
+ * An app page's head: pageHead's, with the app's graph. A page whose canonical address isn't
+ * the app's own is a result's, named in the trail by its title up to the first colon:
+ * "Betelgeuse" for "Betelgeuse: size, distance and temperature | Arcosmos".
+ */
+export function appHead(to: string, options: PageHeadOptions) {
+  const { title, canonical } = options;
+  const result =
+    canonical === undefined || canonical === siteUrl(to)
+      ? undefined
+      : { name: title.replace(/ \| Arcosmos$/, "").split(": ")[0], url: canonical };
+  return pageHead({ ...options, structuredData: appGraph(to, result) });
+}
+
+/** A lab activity: a free learning resource of so many minutes, for introductory astronomy. */
+export function learningResource({
+  name,
+  description,
+  url,
+  minutes,
+}: {
+  name: string;
+  description: string;
+  url: string;
+  minutes: number;
+}): Thing {
+  return {
+    "@type": "LearningResource",
+    name,
+    description,
+    url,
+    learningResourceType: "Lab activity",
+    educationalLevel: "Introductory college astronomy",
+    timeRequired: `PT${minutes}M`,
+    isAccessibleForFree: true,
+    inLanguage: "en",
+    publisher: { "@id": ORGANIZATION_ID },
+  };
+}
