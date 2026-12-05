@@ -49,6 +49,14 @@ import { Route as AppsNeighborhoodStarsDotarrowRouteImport } from './routes/apps
 import { Route as DocsApiIndexRouteImport } from './routes/docs/api/index'
 import { Route as DocsApiInteractiveRouteImport } from './routes/docs/api/interactive'
 import { Route as DocsApiOpenapiDotjsonRouteImport } from './routes/docs/api/openapi[.]json'
+import { Route as DocsGuidesIndexRouteImport } from './routes/docs/guides/index'
+import { Route as DocsGuidesConeSearchRouteImport } from './routes/docs/guides/cone-search'
+import { Route as DocsGuidesExoplanetsRouteImport } from './routes/docs/guides/exoplanets'
+import { Route as DocsGuidesGaiaRouteImport } from './routes/docs/guides/gaia'
+import { Route as DocsGuidesGettingStartedRouteImport } from './routes/docs/guides/getting-started'
+import { Route as DocsGuidesMeasurementsRouteImport } from './routes/docs/guides/measurements'
+import { Route as DocsGuidesNearbyStarsRouteImport } from './routes/docs/guides/nearby-stars'
+import { Route as DocsGuidesResolveNamesRouteImport } from './routes/docs/guides/resolve-names'
 import { Route as LabsLabIndexRouteImport } from './routes/labs/$lab/index'
 import { Route as LabsLabActivityRouteImport } from './routes/labs/$lab/$activity'
 
@@ -254,6 +262,47 @@ const DocsApiOpenapiDotjsonRoute = DocsApiOpenapiDotjsonRouteImport.update({
   path: '/docs/api/openapi.json',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DocsGuidesIndexRoute = DocsGuidesIndexRouteImport.update({
+  id: '/docs/guides/',
+  path: '/docs/guides/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DocsGuidesConeSearchRoute = DocsGuidesConeSearchRouteImport.update({
+  id: '/docs/guides/cone-search',
+  path: '/docs/guides/cone-search',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DocsGuidesExoplanetsRoute = DocsGuidesExoplanetsRouteImport.update({
+  id: '/docs/guides/exoplanets',
+  path: '/docs/guides/exoplanets',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DocsGuidesGaiaRoute = DocsGuidesGaiaRouteImport.update({
+  id: '/docs/guides/gaia',
+  path: '/docs/guides/gaia',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DocsGuidesGettingStartedRoute =
+  DocsGuidesGettingStartedRouteImport.update({
+    id: '/docs/guides/getting-started',
+    path: '/docs/guides/getting-started',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const DocsGuidesMeasurementsRoute = DocsGuidesMeasurementsRouteImport.update({
+  id: '/docs/guides/measurements',
+  path: '/docs/guides/measurements',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DocsGuidesNearbyStarsRoute = DocsGuidesNearbyStarsRouteImport.update({
+  id: '/docs/guides/nearby-stars',
+  path: '/docs/guides/nearby-stars',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DocsGuidesResolveNamesRoute = DocsGuidesResolveNamesRouteImport.update({
+  id: '/docs/guides/resolve-names',
+  path: '/docs/guides/resolve-names',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LabsLabIndexRoute = LabsLabIndexRouteImport.update({
   id: '/labs/$lab/',
   path: '/labs/$lab/',
@@ -305,8 +354,16 @@ export interface FileRoutesByFullPath {
   '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
   '/docs/api/interactive': typeof DocsApiInteractiveRoute
   '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
+  '/docs/guides/cone-search': typeof DocsGuidesConeSearchRoute
+  '/docs/guides/exoplanets': typeof DocsGuidesExoplanetsRoute
+  '/docs/guides/gaia': typeof DocsGuidesGaiaRoute
+  '/docs/guides/getting-started': typeof DocsGuidesGettingStartedRoute
+  '/docs/guides/measurements': typeof DocsGuidesMeasurementsRoute
+  '/docs/guides/nearby-stars': typeof DocsGuidesNearbyStarsRoute
+  '/docs/guides/resolve-names': typeof DocsGuidesResolveNamesRoute
   '/labs/$lab/$activity': typeof LabsLabActivityRoute
   '/docs/api/': typeof DocsApiIndexRoute
+  '/docs/guides/': typeof DocsGuidesIndexRoute
   '/labs/$lab/': typeof LabsLabIndexRoute
 }
 export interface FileRoutesByTo {
@@ -349,8 +406,16 @@ export interface FileRoutesByTo {
   '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
   '/docs/api/interactive': typeof DocsApiInteractiveRoute
   '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
+  '/docs/guides/cone-search': typeof DocsGuidesConeSearchRoute
+  '/docs/guides/exoplanets': typeof DocsGuidesExoplanetsRoute
+  '/docs/guides/gaia': typeof DocsGuidesGaiaRoute
+  '/docs/guides/getting-started': typeof DocsGuidesGettingStartedRoute
+  '/docs/guides/measurements': typeof DocsGuidesMeasurementsRoute
+  '/docs/guides/nearby-stars': typeof DocsGuidesNearbyStarsRoute
+  '/docs/guides/resolve-names': typeof DocsGuidesResolveNamesRoute
   '/labs/$lab/$activity': typeof LabsLabActivityRoute
   '/docs/api': typeof DocsApiIndexRoute
+  '/docs/guides': typeof DocsGuidesIndexRoute
   '/labs/$lab': typeof LabsLabIndexRoute
 }
 export interface FileRoutesById {
@@ -394,8 +459,16 @@ export interface FileRoutesById {
   '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
   '/docs/api/interactive': typeof DocsApiInteractiveRoute
   '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
+  '/docs/guides/cone-search': typeof DocsGuidesConeSearchRoute
+  '/docs/guides/exoplanets': typeof DocsGuidesExoplanetsRoute
+  '/docs/guides/gaia': typeof DocsGuidesGaiaRoute
+  '/docs/guides/getting-started': typeof DocsGuidesGettingStartedRoute
+  '/docs/guides/measurements': typeof DocsGuidesMeasurementsRoute
+  '/docs/guides/nearby-stars': typeof DocsGuidesNearbyStarsRoute
+  '/docs/guides/resolve-names': typeof DocsGuidesResolveNamesRoute
   '/labs/$lab/$activity': typeof LabsLabActivityRoute
   '/docs/api/': typeof DocsApiIndexRoute
+  '/docs/guides/': typeof DocsGuidesIndexRoute
   '/labs/$lab/': typeof LabsLabIndexRoute
 }
 export interface FileRouteTypes {
@@ -440,8 +513,16 @@ export interface FileRouteTypes {
     | '/apps/neighborhood/stars.arrow'
     | '/docs/api/interactive'
     | '/docs/api/openapi.json'
+    | '/docs/guides/cone-search'
+    | '/docs/guides/exoplanets'
+    | '/docs/guides/gaia'
+    | '/docs/guides/getting-started'
+    | '/docs/guides/measurements'
+    | '/docs/guides/nearby-stars'
+    | '/docs/guides/resolve-names'
     | '/labs/$lab/$activity'
     | '/docs/api/'
+    | '/docs/guides/'
     | '/labs/$lab/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -484,8 +565,16 @@ export interface FileRouteTypes {
     | '/apps/neighborhood/stars.arrow'
     | '/docs/api/interactive'
     | '/docs/api/openapi.json'
+    | '/docs/guides/cone-search'
+    | '/docs/guides/exoplanets'
+    | '/docs/guides/gaia'
+    | '/docs/guides/getting-started'
+    | '/docs/guides/measurements'
+    | '/docs/guides/nearby-stars'
+    | '/docs/guides/resolve-names'
     | '/labs/$lab/$activity'
     | '/docs/api'
+    | '/docs/guides'
     | '/labs/$lab'
   id:
     | '__root__'
@@ -528,8 +617,16 @@ export interface FileRouteTypes {
     | '/apps/neighborhood/stars.arrow'
     | '/docs/api/interactive'
     | '/docs/api/openapi.json'
+    | '/docs/guides/cone-search'
+    | '/docs/guides/exoplanets'
+    | '/docs/guides/gaia'
+    | '/docs/guides/getting-started'
+    | '/docs/guides/measurements'
+    | '/docs/guides/nearby-stars'
+    | '/docs/guides/resolve-names'
     | '/labs/$lab/$activity'
     | '/docs/api/'
+    | '/docs/guides/'
     | '/labs/$lab/'
   fileRoutesById: FileRoutesById
 }
@@ -570,8 +667,16 @@ export interface RootRouteChildren {
   SourcesIndexRoute: typeof SourcesIndexRoute
   DocsApiInteractiveRoute: typeof DocsApiInteractiveRoute
   DocsApiOpenapiDotjsonRoute: typeof DocsApiOpenapiDotjsonRoute
+  DocsGuidesConeSearchRoute: typeof DocsGuidesConeSearchRoute
+  DocsGuidesExoplanetsRoute: typeof DocsGuidesExoplanetsRoute
+  DocsGuidesGaiaRoute: typeof DocsGuidesGaiaRoute
+  DocsGuidesGettingStartedRoute: typeof DocsGuidesGettingStartedRoute
+  DocsGuidesMeasurementsRoute: typeof DocsGuidesMeasurementsRoute
+  DocsGuidesNearbyStarsRoute: typeof DocsGuidesNearbyStarsRoute
+  DocsGuidesResolveNamesRoute: typeof DocsGuidesResolveNamesRoute
   LabsLabActivityRoute: typeof LabsLabActivityRoute
   DocsApiIndexRoute: typeof DocsApiIndexRoute
+  DocsGuidesIndexRoute: typeof DocsGuidesIndexRoute
   LabsLabIndexRoute: typeof LabsLabIndexRoute
 }
 
@@ -857,6 +962,62 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsApiOpenapiDotjsonRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/docs/guides/': {
+      id: '/docs/guides/'
+      path: '/docs/guides'
+      fullPath: '/docs/guides/'
+      preLoaderRoute: typeof DocsGuidesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/docs/guides/cone-search': {
+      id: '/docs/guides/cone-search'
+      path: '/docs/guides/cone-search'
+      fullPath: '/docs/guides/cone-search'
+      preLoaderRoute: typeof DocsGuidesConeSearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/docs/guides/exoplanets': {
+      id: '/docs/guides/exoplanets'
+      path: '/docs/guides/exoplanets'
+      fullPath: '/docs/guides/exoplanets'
+      preLoaderRoute: typeof DocsGuidesExoplanetsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/docs/guides/gaia': {
+      id: '/docs/guides/gaia'
+      path: '/docs/guides/gaia'
+      fullPath: '/docs/guides/gaia'
+      preLoaderRoute: typeof DocsGuidesGaiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/docs/guides/getting-started': {
+      id: '/docs/guides/getting-started'
+      path: '/docs/guides/getting-started'
+      fullPath: '/docs/guides/getting-started'
+      preLoaderRoute: typeof DocsGuidesGettingStartedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/docs/guides/measurements': {
+      id: '/docs/guides/measurements'
+      path: '/docs/guides/measurements'
+      fullPath: '/docs/guides/measurements'
+      preLoaderRoute: typeof DocsGuidesMeasurementsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/docs/guides/nearby-stars': {
+      id: '/docs/guides/nearby-stars'
+      path: '/docs/guides/nearby-stars'
+      fullPath: '/docs/guides/nearby-stars'
+      preLoaderRoute: typeof DocsGuidesNearbyStarsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/docs/guides/resolve-names': {
+      id: '/docs/guides/resolve-names'
+      path: '/docs/guides/resolve-names'
+      fullPath: '/docs/guides/resolve-names'
+      preLoaderRoute: typeof DocsGuidesResolveNamesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/labs/$lab/': {
       id: '/labs/$lab/'
       path: '/labs/$lab'
@@ -945,8 +1106,16 @@ const rootRouteChildren: RootRouteChildren = {
   SourcesIndexRoute: SourcesIndexRoute,
   DocsApiInteractiveRoute: DocsApiInteractiveRoute,
   DocsApiOpenapiDotjsonRoute: DocsApiOpenapiDotjsonRoute,
+  DocsGuidesConeSearchRoute: DocsGuidesConeSearchRoute,
+  DocsGuidesExoplanetsRoute: DocsGuidesExoplanetsRoute,
+  DocsGuidesGaiaRoute: DocsGuidesGaiaRoute,
+  DocsGuidesGettingStartedRoute: DocsGuidesGettingStartedRoute,
+  DocsGuidesMeasurementsRoute: DocsGuidesMeasurementsRoute,
+  DocsGuidesNearbyStarsRoute: DocsGuidesNearbyStarsRoute,
+  DocsGuidesResolveNamesRoute: DocsGuidesResolveNamesRoute,
   LabsLabActivityRoute: LabsLabActivityRoute,
   DocsApiIndexRoute: DocsApiIndexRoute,
+  DocsGuidesIndexRoute: DocsGuidesIndexRoute,
   LabsLabIndexRoute: LabsLabIndexRoute,
 }
 export const routeTree = rootRouteImport

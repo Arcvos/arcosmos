@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { APPS } from "#/components/apps/app-list";
 import { constellationUrl } from "#/components/apps/constellations/address";
 import { FIGURES } from "#/components/apps/constellations/figures";
+import { GUIDES } from "#/components/docs/guides/guides";
 import { STAR_LISTS } from "#/components/lists/lists";
 import { SITE_ORIGIN, isComputedGaiaId, pageHead, siteUrl } from "./site";
 import { sitemapUrls, sitemapXml } from "./sitemap";
@@ -82,6 +83,12 @@ describe("the sitemap", () => {
   it("lists every constellation's own page", () => {
     expect(constellationUrl("orion")).toBe(`${SITE_ORIGIN}/constellations/orion`);
     for (const figure of FIGURES) expect(urls).toContain(constellationUrl(figure.key));
+  });
+
+  it("lists the API reference and every guide", () => {
+    expect(urls).toContain(`${SITE_ORIGIN}/docs/api`);
+    expect(urls).toContain(`${SITE_ORIGIN}/docs/guides`);
+    for (const guide of GUIDES) expect(urls).toContain(`${SITE_ORIGIN}${guide.to}`);
   });
 
   it("leaves out the pages for someone signed in", () => {

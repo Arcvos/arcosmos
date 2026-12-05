@@ -12,6 +12,7 @@ interface FooterLink {
 
 const DEVELOPERS: FooterLink[] = [
   { title: "API reference", to: "/docs/api" },
+  { title: "Guides", to: "/docs/guides" },
   { title: "Pricing", to: "/pricing" },
   { title: "Get an API key", to: "/api-keys" },
 ];

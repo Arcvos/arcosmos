@@ -1437,7 +1437,7 @@ meant to bring visitors from search, so every public page is built to be found:
   and each lab activity as a `LearningResource`. Only leaf routes give it: the router
   doesn't dedupe JSON-LD as it does meta tags.
 - **`/sitemap.xml`** (`lib/sitemap.ts`) lists the home page, the hubs, every app, star list,
-  constellation, source, lab and activity, the reference and pricing, each by its canonical address. Then
+  constellation, source, lab and activity, the reference, the guides and pricing, each by its canonical address. Then
   the pages of well-known objects, systems and comparisons (`lib/notable-objects.ts`),
   resolved in batches when it's asked for (`server/object-pages.ts`, about 0.6 s for some
   500 addresses):
@@ -1462,6 +1462,19 @@ meant to bring visitors from search, so every public page is built to be found:
   Scalar at `/docs/api/interactive` on Scalar's own anchor (`api-1/tag/<tag>/<METHOD><path>`).
   That page and the API's own `/api/v1/docs` (`X-Robots-Tag: noindex`) stay out of search
   results.
+- **Guides** (2026-12-05, `routes/docs/guides/`, `components/docs/guides/`): seven pages
+  under `/docs/guides`, each how to do one thing with the API (getting started, names,
+  exoplanets, nearby stars, cone search and cross-match, Gaia, measurements). The reference's
+  contents, the footer and the sitemap link them.
+  - `GUIDES` in `guides.ts` lists them in reading order, with each page's title and
+    description. A new guide is a route and an entry there.
+  - Every example is in `examples.ts`: the request, from which `curlOf` writes the curl, and
+    the same in the TypeScript and Python SDKs, which assume a client named `astro`. All three
+    are in the server's HTML; the reader's choice shows, kept in localStorage for every page.
+  - The snippets' comments and the trimmed answers (`Answer`) are what the local API answered
+    on 2026-12-05. Each snippet was type-checked (tsc in `packages/sdk`, mypy in
+    `packages/python-sdk`) and run against it then. Do the same after changing one, or after
+    a change to a route or the SDKs that one uses.
 - **A path that matches nothing** is a 404 with a page of its own (`notFoundComponent` in
   `__root.tsx`); `/docs` redirects to `/docs/api` (301). The workers.dev copy is off
   (`workers_dev: false`).

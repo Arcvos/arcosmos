@@ -84,6 +84,9 @@ function Contents({ reference }: { reference: Reference }) {
   return (
     <nav aria-label="API reference" className="hidden lg:block">
       <div className="sticky top-[calc(var(--header-height)+1.5rem)] flex max-h-[calc(100svh-var(--header-height)-3rem)] flex-col gap-5 overflow-y-auto pr-2 text-sm">
+        <Link to="/docs/guides" className="text-muted-foreground hover:text-foreground">
+          Guides
+        </Link>
         <a href="#introduction" className="text-muted-foreground hover:text-foreground">
           Introduction
         </a>
@@ -136,6 +139,9 @@ function Introduction({ reference }: { reference: Reference }) {
         </Button>
         <Button asChild variant="outline">
           <Link to="/api-keys">Get an API key</Link>
+        </Button>
+        <Button asChild variant="outline">
+          <Link to="/docs/guides">Guides</Link>
         </Button>
         <Button asChild variant="ghost">
           <a href="/docs/api/openapi.json">

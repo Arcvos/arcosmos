@@ -4,6 +4,7 @@
 import { APPS } from "#/components/apps/app-list";
 import { constellationUrl } from "#/components/apps/constellations/address";
 import { FIGURES } from "#/components/apps/constellations/figures";
+import { GUIDES } from "#/components/docs/guides/guides";
 import { STAR_LISTS } from "#/components/lists/lists";
 import { DATA_SOURCES } from "#/components/sources/sources";
 import { LABS, stepUrl } from "#/lib/labs";
@@ -25,6 +26,8 @@ export function sitemapUrls(): string[] {
       ...lab.activities.map((activity) => stepUrl(SITE_ORIGIN, lab, activity, 0)),
     ]),
     siteUrl("/docs/api"),
+    siteUrl("/docs/guides"),
+    ...GUIDES.map((guide) => siteUrl(guide.to)),
     siteUrl("/pricing"),
   ];
 }
