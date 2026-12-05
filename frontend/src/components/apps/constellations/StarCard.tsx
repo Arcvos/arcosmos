@@ -23,7 +23,7 @@ const LINK =
   "inline-flex items-center gap-1 text-xs font-medium text-nebula-soft underline-offset-3 hover:text-foreground hover:underline [&_svg]:size-3";
 
 /**
- * The picked star, over the frame's bottom: its name, type and position at once, from the
+ * The picked star, in the inspector: its name, type and position at once, from the
  * constellation's own call, then its key facts as its record arrives.
  */
 export function StarCard({
@@ -59,7 +59,7 @@ export function StarCard({
   const hasRadius = found ? radiusOf(found.data, false) !== null : false;
 
   return (
-    <OverlayCard className="w-full sm:w-[min(22rem,100%)]" aria-live="polite">
+    <OverlayCard aria-live="polite">
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col gap-1">
           <Eyebrow>Star in {figure.name}</Eyebrow>

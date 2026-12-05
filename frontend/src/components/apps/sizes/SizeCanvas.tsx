@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { MinusIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
 import { cn } from "cn";
 import type { BodyLook, ComparisonRun } from "#/components/apps/portrait/renderer";
 import { displayColor } from "#/components/apps/portrait/spectral";
-import { useViewport, ViewportButton, ViewportControls } from "#/components/apps/viewport/Viewport";
-import { canZoom, layoutAt, zoomBy } from "./layout";
+import { useViewport } from "#/components/apps/viewport/Viewport";
+import { focusVisual, wheelPixels } from "#/components/apps/viewport/wheel";
+import { layoutAt, zoomBy } from "./layout";
 
 /** One of the two bodies compared, as the drawing labels it. */
 export interface ComparedBody {
@@ -16,9 +16,7 @@ export interface ComparedBody {
 
 /** Below this radius on screen, in CSS pixels, a body is ringed so it can be found. */
 const TINY = 6;
-/** How much one press of a zoom button scales the view. */
-const BUTTON_STEP = 2;
-/** How much one key press scales it. */
+/** How much one key press scales the view. */
 const KEY_STEP = 1.25;
 
 /** A body's color for the drawing shown before WebGL starts, or without it. */
@@ -33,10 +31,10 @@ function cssColor(look: BodyLook) {
 
 /**
  * The two bodies, stars or planets, side by side at their true relative size, filling the
- * Viewport and drawn in the space its panels leave. `zoom` runs from 0, both in view, to 1,
- * the smaller one up close: the buttons, Ctrl + scroll (plain scroll in full screen), a
- * pinch and the + and - keys set it through `onZoom`. Each is labeled, and one too small to
- * see is ringed.
+ * Viewport and drawn in the space its inspector leaves. `zoom` runs from 0, both in view, to
+ * 1, the smaller one up close: the inspector's zoom bar, scrolling over the drawing, a pinch
+ * and the + and - keys set it through `onZoom`. Each is labeled, and one
+ * too small to see is ringed.
  */
 export function SizeCanvas({
   stars,
@@ -60,7 +58,6 @@ export function SizeCanvas({
   const run = useRef<ComparisonRun | null>(null);
   const [live, setLive] = useState(false);
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const [hint, setHint] = useState(false);
   const viewport = useViewport();
   const { insets } = viewport;
 
@@ -73,10 +70,9 @@ export function SizeCanvas({
   };
   const aspect = area.width / area.height;
   const layout = layoutAt(radii, aspect, zoom);
-  const zoomable = canZoom(radii, aspect);
 
   // Read by the listeners, which are set up once.
-  const now = { zoom, aspect, radii, onZoom, insets, fullscreen: viewport.fullscreen };
+  const now = { zoom, aspect, radii, onZoom, insets };
   const latest = useRef(now);
   latest.current = now;
   /** Scales the view by `factor`, above 1 closer. */
@@ -128,28 +124,19 @@ export function SizeCanvas({
     if (size.width > 0) onAspect?.(aspect);
   }, [aspect, size.width, onAspect]);
 
-  // Scrolling the page over the drawing shouldn't zoom it: Ctrl (or ⌘) + scroll does.
-  // Filling the screen, there's no page to scroll, so scrolling zooms.
+  // A scroll over the drawing zooms it at once, and never moves the page: the pointer is in
+  // the app. It also takes the focus, so the keys work from then on.
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    let timer = 0;
     const onWheel = (event: WheelEvent) => {
-      const { zoom: t, aspect: a, radii: r, onZoom: set, fullscreen } = latest.current;
-      if (!event.ctrlKey && !event.metaKey && !fullscreen) {
-        setHint(true);
-        window.clearTimeout(timer);
-        timer = window.setTimeout(() => setHint(false), 1400);
-        return;
-      }
       event.preventDefault();
-      set(zoomBy(r, a, t, Math.exp(-event.deltaY * 0.002)));
+      focusVisual(canvas);
+      const { zoom: t, aspect: a, radii: r, onZoom: set } = latest.current;
+      set(zoomBy(r, a, t, Math.exp(-wheelPixels(event, canvas.clientHeight) * 0.002)));
     };
     canvas.addEventListener("wheel", onWheel, { passive: false });
-    return () => {
-      canvas.removeEventListener("wheel", onWheel);
-      window.clearTimeout(timer);
-    };
+    return () => canvas.removeEventListener("wheel", onWheel);
   }, []);
 
   // A pinch zooms: the view scales with the distance between the fingers.
@@ -233,45 +220,6 @@ export function SizeCanvas({
             frameHeight={size.height - insets.bottom}
           />
         ))}
-
-      {zoomable && (
-        <ViewportControls>
-          <ViewportButton
-            aria-label="Zoom in"
-            title="Zoom in (+)"
-            disabled={zoom >= 1}
-            onClick={() => zoomStep(BUTTON_STEP)}
-          >
-            <PlusIcon />
-          </ViewportButton>
-          <ViewportButton
-            aria-label="Zoom out"
-            title="Zoom out (-)"
-            disabled={zoom <= 0}
-            onClick={() => zoomStep(1 / BUTTON_STEP)}
-          >
-            <MinusIcon />
-          </ViewportButton>
-          <ViewportButton
-            aria-label="Show both"
-            title="Show both (0)"
-            disabled={zoom <= 0}
-            onClick={() => onZoom(0)}
-          >
-            <RotateCcwIcon />
-          </ViewportButton>
-        </ViewportControls>
-      )}
-      {zoomable && (
-        <p className="pointer-events-none absolute right-4 bottom-3 hidden rounded bg-background/50 px-1.5 py-0.5 text-right text-[11px] text-muted-foreground backdrop-blur-sm sm:block">
-          {viewport.fullscreen ? "Scroll" : "Ctrl + scroll"} or pinch to zoom
-        </p>
-      )}
-      {hint && (
-        <p className="pointer-events-none absolute inset-x-0 top-1/2 mx-auto w-fit -translate-y-1/2 rounded-md bg-background/80 px-3 py-1.5 text-sm text-foreground/90 backdrop-blur-sm">
-          Hold Ctrl (or ⌘) and scroll to zoom
-        </p>
-      )}
     </div>
   );
 }

@@ -53,14 +53,8 @@ export interface LabTool {
   onToggle: (on: boolean) => void;
 }
 
-/**
- * A step's text and question scroll in a box sized so that the panel fits the frame (80% of
- * the screen's height, Viewport's FRAME): what's left of it after the panel's search, title,
- * steps and footer, and, when a card sits over the frame's bottom, after that too.
- */
-const BODY = "flex flex-col gap-2.5 overflow-y-auto pr-0.5";
-const BODY_OPEN = "max-h-[max(11rem,calc(80dvh-18rem))]";
-const BODY_TIGHT = "max-h-[max(9rem,calc(80dvh-31rem))]";
+/** A step's text and question. The inspector they sit in scrolls as a whole. */
+const BODY = "flex flex-col gap-2.5";
 
 /**
  * An activity in an instrument's panel: the step at `index` with its question, or, one past
@@ -71,7 +65,6 @@ export function LabStep<S, D>({
   index,
   situation,
   answers,
-  tight,
   tools,
   link,
   exit,
@@ -82,8 +75,6 @@ export function LabStep<S, D>({
   /** What the instrument shows, to check answers against; null while it loads. */
   situation: S | null;
   answers: Answers;
-  /** A card sits over the frame's bottom, under the panel: the step takes less height. */
-  tight: boolean;
   /** The instrument's tools a task can offer, by name. */
   tools?: Record<string, LabTool>;
   /** The page of the step at an index; one past the last is the report. */
@@ -104,11 +95,10 @@ export function LabStep<S, D>({
           situation={situation}
           outcome={answers.outcomes[step.id]}
           onRecord={(outcome) => answers.record(step.id, outcome)}
-          tight={tight}
           tools={tools}
         />
       ) : (
-        <Report activity={activity} answers={answers} tight={tight} link={link} source={source} />
+        <Report activity={activity} answers={answers} link={link} source={source} />
       )}
 
       <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2.5">
@@ -183,14 +173,12 @@ function StepBody<S, D>({
   situation,
   outcome,
   onRecord,
-  tight,
   tools,
 }: {
   step: Step<S, D>;
   situation: S | null;
   outcome: Outcome | undefined;
   onRecord: (outcome: Omit<Outcome, "attempts">) => void;
-  tight: boolean;
   tools?: Record<string, LabTool>;
 }) {
   const { question } = step;
@@ -206,7 +194,7 @@ function StepBody<S, D>({
   const shown = outcome ? `${outcome.attempts}:${outcome.verdict}` : "";
   useEffect(() => {
     if (shown) result.current?.scrollIntoView({ block: "nearest" });
-  }, [shown, tight]);
+  }, [shown]);
 
   function submit(event?: React.FormEvent) {
     event?.preventDefault();
@@ -244,7 +232,7 @@ function StepBody<S, D>({
   const tool = question.kind === "task" && question.tool ? tools?.[question.tool] : undefined;
 
   return (
-    <div className={cn(BODY, tight ? BODY_TIGHT : BODY_OPEN)}>
+    <div className={BODY}>
       {step.prompt.map((paragraph, i) => (
         <p key={i} className="text-sm leading-relaxed text-foreground/85">
           {paragraph}
@@ -388,20 +376,18 @@ const VERDICT_WORDS: Record<Outcome["verdict"], string> = {
 function Report<S, D>({
   activity,
   answers,
-  tight,
   link,
   source,
 }: {
   activity: Activity<S, D>;
   answers: Answers;
-  tight: boolean;
   link: (index: number) => PageLink;
   source: ReportSource;
 }) {
   const { steps } = activity;
   const answered = steps.filter((s) => answers.outcomes[s.id]).length;
   return (
-    <div className={cn(BODY, tight ? BODY_TIGHT : BODY_OPEN)}>
+    <div className={BODY}>
       <p className="text-sm leading-relaxed text-foreground/85">
         You answered {answered} of {steps.length} steps. Print your report, or save it as a PDF from
         the print dialog, to hand in. Your answers aren't sent anywhere: they stay in this tab until

@@ -333,7 +333,7 @@ export function PickSummary({
   fullscreen: boolean;
 }) {
   return (
-    <OverlayCard className="max-h-full w-[min(24rem,100%)] overflow-y-auto sm:gap-3">
+    <OverlayCard className="sm:gap-3">
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col gap-0.5">
           <OverlayEyebrow>Picked star</OverlayEyebrow>

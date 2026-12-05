@@ -3,6 +3,7 @@ import { MinusIcon, PlusIcon, RotateCcwIcon, SquareDashedMousePointerIcon } from
 import { cn } from "cn";
 import { labelOfRow } from "#/components/apps/neighborhood/allStars";
 import { useViewport, ViewportButton, ViewportControls } from "#/components/apps/viewport/Viewport";
+import { focusVisual, wheelPixels } from "#/components/apps/viewport/wheel";
 import type { Luminary } from "./bright";
 import { drawOverlay, type Marked } from "./draw";
 import {
@@ -65,9 +66,8 @@ type Gesture =
 
 /**
  * The diagram: every shown star as a point of light at its color and absolute magnitude,
- * under the axes and guides, filling the space the Viewport's panels leave. Drag pans it;
- * Ctrl + scroll (plain scroll in full screen), a pinch, a double click and the + and - keys
- * zoom; a click picks the star under the cursor; Shift + drag, or a drag with `brushing` on,
+ * under the axes and guides, filling the space the Viewport's inspector leaves. Drag pans it;
+ * scrolling, a pinch, a double click and the + and - keys zoom; a click picks the star under the cursor; Shift + drag, or a drag with `brushing` on,
  * selects a box of stars.
  */
 export function HrCanvas({
@@ -106,7 +106,6 @@ export function HrCanvas({
   const starsRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const [hint, setHint] = useState(false);
   const [grabbing, setGrabbing] = useState(false);
   const [pointing, setPointing] = useState(false);
   const viewport = useViewport();
@@ -148,7 +147,6 @@ export function HrCanvas({
     brushing,
     rect,
     size,
-    fullscreen: viewport.fullscreen,
     onPick,
     onSelect,
     onBrushing,
@@ -353,31 +351,23 @@ export function HrCanvas({
   };
   const zoomMiddle = (factor: number) => setView(zoomAbout(view.current, 0.5, 0.5, factor));
 
-  // Scrolling the page over the diagram shouldn't zoom it: Ctrl (or ⌘) + scroll does.
-  // Filling the screen, there's no page to scroll, so scrolling zooms.
+  // A scroll over the diagram zooms it at once, about the cursor, and never moves the page:
+  // the pointer is in the app. It also takes the focus, so the keys work from then on.
   useEffect(() => {
     const canvas = overlayRef.current;
     if (!canvas) return;
-    let timer = 0;
     const onWheel = (event: WheelEvent) => {
-      if (!event.ctrlKey && !event.metaKey && !latest.current.fullscreen) {
-        setHint(true);
-        window.clearTimeout(timer);
-        timer = window.setTimeout(() => setHint(false), 1400);
-        return;
-      }
       event.preventDefault();
+      focusVisual(canvas);
       const box = canvas.getBoundingClientRect();
       const r = latest.current.rect;
       const fx = Math.min(1, Math.max(0, (event.clientX - box.left - r.left) / r.width));
       const fy = Math.min(1, Math.max(0, (event.clientY - box.top - r.top) / r.height));
-      setView(zoomAbout(view.current, fx, fy, Math.exp(-event.deltaY * 0.002)));
+      const factor = Math.exp(-wheelPixels(event, canvas.clientHeight) * 0.002);
+      setView(zoomAbout(view.current, fx, fy, factor));
     };
     canvas.addEventListener("wheel", onWheel, { passive: false });
-    return () => {
-      canvas.removeEventListener("wheel", onWheel);
-      window.clearTimeout(timer);
-    };
+    return () => canvas.removeEventListener("wheel", onWheel);
   }, [setView]);
 
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -592,20 +582,15 @@ export function HrCanvas({
         </ViewportButton>
       </ViewportControls>
 
-      <p
-        className="pointer-events-none absolute hidden rounded bg-background/50 px-1.5 py-0.5 text-right text-[11px] text-muted-foreground backdrop-blur-sm lg:block"
-        style={{
-          right: size.width - rect.left - rect.width + 8,
-          bottom: size.height - rect.top - rect.height + 8,
-        }}
-      >
-        {brushing
-          ? "Drag a box around the stars to select"
-          : `Drag to pan · ${viewport.fullscreen ? "scroll" : "Ctrl + scroll"} to zoom · Shift + drag to select`}
-      </p>
-      {hint && (
-        <p className="pointer-events-none absolute inset-x-0 top-1/2 mx-auto w-fit -translate-y-1/2 rounded-md bg-background/80 px-3 py-1.5 text-sm text-foreground/90 backdrop-blur-sm">
-          Hold Ctrl (or ⌘) and scroll to zoom
+      {brushing && (
+        <p
+          className="pointer-events-none absolute rounded bg-background/50 px-1.5 py-0.5 text-right text-[11px] text-muted-foreground backdrop-blur-sm"
+          style={{
+            right: size.width - rect.left - rect.width + 8,
+            bottom: size.height - rect.top - rect.height + 8,
+          }}
+        >
+          Drag a box around the stars to select
         </p>
       )}
     </div>

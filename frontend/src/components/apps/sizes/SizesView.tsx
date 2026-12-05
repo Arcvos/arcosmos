@@ -1,7 +1,13 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { Candidate, CatalogInfo, Suggestion } from "api/rpc";
-import { ArrowLeftRightIcon, CircleAlertIcon } from "lucide-react";
+import {
+  ArrowLeftRightIcon,
+  CircleAlertIcon,
+  MinusIcon,
+  PlusIcon,
+  RotateCcwIcon,
+} from "lucide-react";
 import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
 import { catalogShortName, objectTypeLabel } from "#/components/apps/format";
 import { NameCompletionBox } from "#/components/apps/NameCompletion";
@@ -12,14 +18,15 @@ import { isSun, portraitOf } from "#/components/apps/portrait/portrait";
 import type { BodyLook } from "#/components/apps/portrait/renderer";
 import { Hint, ObjectLink, PanelHeading, TypeBadge } from "#/components/apps/parts";
 import { AppPage, PageBody, PanelPage, Viewport } from "#/components/apps/viewport/Viewport";
-import { OverlayCard } from "#/components/apps/viewport/overlay";
 import {
   SubmitButton,
   ViewportPanel,
   type ExampleLink,
+  type HelpItem,
   type PanelHeader,
 } from "#/components/apps/viewport/ViewportPanel";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
+import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
 import {
   InputGroup,
@@ -28,7 +35,7 @@ import {
   InputGroupInput,
 } from "#/components/ui/input-group";
 import type { compareSizes } from "#/server/sizes";
-import { canZoom, magnification } from "./layout";
+import { canZoom, magnification, zoomBy } from "./layout";
 import { planetSpec, WORLD_LABEL, type PlanetSpec } from "./planet";
 import { SizeCanvas, type ComparedBody } from "./SizeCanvas";
 import {
@@ -171,7 +178,7 @@ function radiusLine(r: Radius) {
 
 /**
  * Two bodies, stars or planets, side by side at their true relative size, in a Viewport,
- * the panel over it, a zoom bar under it; below, where each radius comes from. If either
+ * its inspector holding the zoom bar; below, where each radius comes from. If either
  * query doesn't give a star or a planet with a radius, the panel heads the page with what
  * went wrong.
  */
@@ -299,17 +306,18 @@ export function SizesView({
             pending={pending}
             header={header}
             examples={examples?.map(exampleLink)}
-          />
+            help={sizesHelp}
+          >
+            <ZoomBar
+              zoom={zoom}
+              onZoom={setZoom}
+              onStep={(factor) => setZoom(zoomBy(radii, aspect, zoom, factor))}
+              zoomable={zoomable}
+              magnification={shown}
+              smallerName={smallerName}
+            />
+          </ViewportPanel>
         }
-        bottom={() => (
-          <ZoomBar
-            zoom={zoom}
-            onZoom={setZoom}
-            zoomable={zoomable}
-            magnification={shown}
-            smallerName={smallerName}
-          />
-        )}
       >
         <SizeCanvas
           key={pairKey}
@@ -515,24 +523,49 @@ function SizesSearch({ a, b, pending }: { a: string; b: string; pending: boolean
   );
 }
 
+/** The size comparison's keys and gestures, for the inspector's ? popover. */
+function sizesHelp(): HelpItem[] {
+  return [
+    { keys: "Scroll", does: "Zoom" },
+    { keys: "Pinch", does: "Zoom, on a touch screen" },
+    { keys: "+ −", does: "Zoom in and out, with the drawing focused" },
+    { keys: "0", does: "Show both" },
+  ];
+}
+
+/** How much one press of a zoom button scales the view. */
+const BUTTON_STEP = 2;
+
 /** The zoom, from both in view to the smaller up close, and what's to scale. */
 function ZoomBar({
   zoom,
   onZoom,
+  onStep,
   zoomable,
   magnification: times,
   smallerName,
 }: {
   zoom: number;
   onZoom: (t: number) => void;
+  /** Scales the view by a factor, above 1 closer. */
+  onStep: (factor: number) => void;
   zoomable: boolean;
   magnification: number;
   smallerName: string;
 }) {
   return (
-    <OverlayCard className="w-[min(24rem,100%)] gap-1.5 py-2.5 sm:py-2.5">
-      <div className="flex items-center gap-3">
-        <span className="text-xs text-muted-foreground">Both</span>
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center gap-1">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Zoom out"
+          title="Zoom out (−)"
+          disabled={!zoomable || zoom <= 0}
+          onClick={() => onStep(1 / BUTTON_STEP)}
+        >
+          <MinusIcon />
+        </Button>
         <input
           type="range"
           min={0}
@@ -545,12 +578,35 @@ function ZoomBar({
           aria-valuetext={`${formatTimes(times)} times`}
           className="h-1.5 min-w-0 flex-1 cursor-pointer accent-nebula disabled:cursor-default disabled:opacity-40"
         />
-        <span className="max-w-28 truncate text-xs text-muted-foreground">{smallerName}</span>
-        <span className="w-14 text-right font-mono text-xs text-foreground/85 tabular-nums">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Zoom in"
+          title="Zoom in (+)"
+          disabled={!zoomable || zoom >= 1}
+          onClick={() => onStep(BUTTON_STEP)}
+        >
+          <PlusIcon />
+        </Button>
+        <span className="w-12 text-right font-mono text-xs text-foreground/85 tabular-nums">
           ×{formatTimes(times)}
         </span>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Show both"
+          title="Show both (0)"
+          disabled={zoom <= 0}
+          onClick={() => onZoom(0)}
+        >
+          <RotateCcwIcon />
+        </Button>
       </div>
-      <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+      <div className="flex justify-between gap-3 px-1 text-[11px] text-muted-foreground">
+        <span>Both in view</span>
+        <span className="truncate">{smallerName} up close</span>
+      </div>
+      <p className="flex items-center gap-1 px-1 text-[11px] text-muted-foreground">
         {zoomable ? "Sizes to scale" : "Sizes to scale; both fit, so there's nothing to zoom"}
         <Hint label="What the drawing shows">
           Each is drawn at its radius, so their sizes compare truly, at any zoom. A star's colors
@@ -563,7 +619,7 @@ function ZoomBar({
           global map, so their bands and clouds are stand-ins, in their own colors.
         </Hint>
       </p>
-    </OverlayCard>
+    </div>
   );
 }
 

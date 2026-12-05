@@ -1,7 +1,7 @@
-// Where a viewport's visual should sit: the part of the frame its panels leave free. A
-// panel spanning most of the frame's width (on a phone) takes a band off the top or the
-// bottom; a narrower one that's tall enough (on a desktop) takes a column off the left. The
-// controls take a strip off the right where they reach below the top band.
+// Where a viewport's visual should sit: the part of the frame the inspector leaves free.
+// On a desktop the inspector is a column down the left, so it takes that column off; on a
+// phone it is a sheet across the bottom, so it takes a band off the bottom. Slid away, it
+// takes nothing.
 
 /** CSS pixels taken off each edge of the frame. */
 export interface Insets {
@@ -13,7 +13,7 @@ export interface Insets {
 
 export const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
 
-/** A box on the page, as getBoundingClientRect gives it. */
+/** A box in the frame's own coordinates, its top left corner at (0, 0). */
 export interface Box {
   left: number;
   top: number;
@@ -21,48 +21,35 @@ export interface Box {
   bottom: number;
 }
 
+/** The frame's inner size, in CSS pixels. */
+export interface FrameSize {
+  width: number;
+  height: number;
+}
+
 const width = (b: Box) => b.right - b.left;
 const height = (b: Box) => b.bottom - b.top;
 
-/** A panel this share of the frame's width or wider is a band across it. */
+/** An inspector this share of the frame's width or wider is a sheet across its bottom. */
 const BAND = 0.6;
-/**
- * A narrower panel this share of the frame's height or taller is a column beside the
- * visual: an open panel is, a panel hidden to its pill (about 5%) isn't.
- */
-const COLUMN = 0.15;
 /** The visual keeps at least this share of the frame's width and height, or the insets go. */
 const KEEP_WIDTH = 0.45;
 const KEEP_HEIGHT = 0.4;
 
-export function insetsOf(
-  frame: Box,
-  panels: { top: Box | null; bottom: Box | null },
-  controls: Box | null,
-): Insets {
+/** What the inspector, while open, takes off the frame. Null for one slid away. */
+export function insetsOf(frame: FrameSize, inspector: Box | null): Insets {
   const insets = { ...NO_INSETS };
-  const fw = width(frame);
-  const fh = height(frame);
-  for (const [panel, edge] of [
-    [panels.top, "top"],
-    [panels.bottom, "bottom"],
-  ] as const) {
-    if (!panel || width(panel) === 0 || height(panel) === 0) continue;
-    if (width(panel) >= fw * BAND) {
-      if (edge === "top") insets.top = Math.max(insets.top, panel.bottom - frame.top);
-      else insets.bottom = Math.max(insets.bottom, frame.bottom - panel.top);
-    } else if (height(panel) >= fh * COLUMN) {
-      insets.left = Math.max(insets.left, panel.right - frame.left);
-    }
+  if (!inspector || width(inspector) === 0 || height(inspector) === 0) return insets;
+  if (width(inspector) >= frame.width * BAND) {
+    insets.bottom = Math.max(0, frame.height - inspector.top);
+  } else {
+    insets.left = Math.max(0, inspector.right);
   }
-  if (controls && controls.bottom - frame.top > insets.top) {
-    insets.right = frame.right - controls.left;
-  }
-  if (fw - insets.left - insets.right < fw * KEEP_WIDTH) {
+  if (frame.width - insets.left - insets.right < frame.width * KEEP_WIDTH) {
     insets.left = 0;
     insets.right = 0;
   }
-  if (fh - insets.top - insets.bottom < fh * KEEP_HEIGHT) {
+  if (frame.height - insets.top - insets.bottom < frame.height * KEEP_HEIGHT) {
     insets.top = 0;
     insets.bottom = 0;
   }

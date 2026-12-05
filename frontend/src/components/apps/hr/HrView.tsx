@@ -9,6 +9,7 @@ import { AppPage, PageBody, Viewport } from "#/components/apps/viewport/Viewport
 import {
   ViewportPanel,
   type ExampleLink,
+  type HelpItem,
   type Notice,
   type PanelHeader,
 } from "#/components/apps/viewport/ViewportPanel";
@@ -43,6 +44,19 @@ type Located = NonNullable<DiagramResult["located"]>;
 
 /** How long after the last change of a control the URL takes it up, milliseconds. */
 const URL_DELAY = 250;
+
+/** The diagram's keys and gestures, for the panel's help. */
+function diagramHelp(): HelpItem[] {
+  return [
+    { keys: "Drag", does: "Pan" },
+    { keys: "Scroll", does: "Zoom (or pinch, or double-click)" },
+    { keys: "+ −", does: "Zoom in and out" },
+    { keys: "0", does: "Show the whole diagram" },
+    { keys: "Click", does: "Pick a star" },
+    { keys: "Shift + drag, B", does: "Select a box of stars" },
+    { keys: "Esc", does: "Clear the box being drawn, then the selection, then the pick" },
+  ];
+}
 
 function megabytes(bytes: number) {
   return `${(bytes / 1e6).toFixed(1)} MB`;
@@ -129,9 +143,9 @@ export interface HrLab {
 }
 
 /**
- * The H-R diagram of every star in the nearby-stars catalogs, in a Viewport: the panel with
- * its filters over it, what's picked and selected over its bottom; below, the picked star's
- * values, how to read the diagram, and the catalogs.
+ * The H-R diagram of every star in the nearby-stars catalogs, in a Viewport: its inspector
+ * holds the filters (or a lab's step) and what's picked and selected; below, the picked
+ * star's values, how to read the diagram, and the catalogs.
  */
 export function HrView({
   search,
@@ -444,6 +458,7 @@ export function HrView({
             header={header}
             notices={shownNotices}
             exampleLinks={examples}
+            help={diagramHelp}
           >
             {lab && activity ? (
               <>
@@ -452,7 +467,6 @@ export function HrView({
                   index={stepIndex}
                   situation={situation}
                   answers={answers}
-                  tight={Boolean(picked || selection)}
                   tools={tools}
                   link={lab.link}
                   exit={lab.exit}
@@ -467,8 +481,7 @@ export function HrView({
         }
         bottom={(fullscreen) =>
           (picked || (selection && plotted && mask && census)) && (
-            // As wide as its cards, so the diagram takes the frame's height beside it (insets.ts).
-            <div className="flex max-h-full w-[min(24rem,100%)] flex-col gap-2 overflow-y-auto">
+            <div className="flex flex-col gap-4">
               {selection && plotted && mask && census && (
                 <SelectionSummary
                   plotted={plotted}

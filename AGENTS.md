@@ -1316,20 +1316,52 @@ the panel's box (lookup, system, neighborhood, Gaia, H–R) and both of the size
 Shared pieces (layout, search box, error states, formatting) sit at the top of
 `frontend/src/components/apps/`, and each app's own components in a folder named for it.
 
-**An app that draws something gives the drawing most of the screen.** It uses the shared
-viewport (`components/apps/viewport/`), and every new app with a visual should too:
+**An app that draws something gives the drawing the screen, as a video player's theater
+mode does** (decided by the user on 2026-12-05). It uses the shared viewport
+(`components/apps/viewport/`), and every new app with a visual should too:
 
 - **`Viewport`** is the frame.
-  - It takes 80% of the viewport height, or on a phone the whole screen below the site header.
-  - The app's `ViewportPanel` sits over its top left, and what's picked over its bottom left.
-  - Its control column holds the full-screen button. A visual adds its own buttons with
-    `ViewportControls`, as `ViewportButton`s, which join into one group.
+  - It takes the full width of the window, from just under the site header down to 4.5rem
+    above the window's bottom, where the page below begins to show (`FRAME`). On a phone it
+    is the whole screen below the header. No page margin or maximum width: an app is the one
+    thing on the screen.
+  - **All of an app's interface is in one inspector**, the `ViewportPanel`, over the frame's
+    left side (on a phone, a sheet across its bottom, at most half the frame). Nothing else
+    floats over the visual but labels drawn on it and image credits.
+  - What's picked (the Viewport's `bottom`) goes in the inspector's last section, through the
+    viewport's context, so it's in the server's HTML. When it appears or changes, the
+    inspector scrolls it into view.
+  - A visual adds its own buttons with `ViewportControls`, as `ViewportButton`s; they are
+    portaled into a row of the inspector.
   - While it fills the screen, menus, tooltips and sheets portal into it
     (`components/ui/portal-container.tsx`): nothing outside a full-screen element shows.
-- **`ViewportPanel`** holds the search box, the result's title and badge, its key facts
-  (`header.facts`, up to four, each naming its source on hover), the app's own controls
-  (`children`) and notices. Its footer holds the API calls and an examples menu, offered on
-  every result. It hides to a pill. An app that takes more than one query passes its own form
+- **`ViewportPanel`** is the inspector. From the top:
+  - the search box, which stays put while the rest scrolls under it, and the button that
+    hides the inspector;
+  - the result's title and badge, its key facts (`header.facts`, up to four, two to a row,
+    each naming its source on hover), and notices;
+  - the app's own controls (`children`), then the `ViewportControls` row, then what's picked;
+  - a footer with an examples menu, offered on every result, the API calls, a ? popover of
+    the keys and gestures, and full screen.
+
+  An app lists its keys and gestures in `help` (`HelpItem`s, by whether the frame fills the
+  screen), so no hints are drawn over the visual; the inspector adds I and F.
+- **A scroll inside the frame never moves the page** (`viewport/wheel.ts`, decided by the
+  user on 2026-12-05: the pointer in an app means the app).
+  - A visual that zooms (the size comparison, the neighborhood, Gaia, the H–R diagram) takes
+    every wheel over it, Ctrl or not, and zooms at once. It also takes the focus
+    (`focusVisual`), so its keys work from then on, unless the person is typing in a field.
+  - Over the inspector, a scroll scrolls it, or whatever inside it still can, and otherwise
+    nothing (`containWheel`). Not by `overscroll-behavior`, which does nothing for a box
+    that doesn't overflow, and would keep a phone's swipe on the sheet from reaching the page.
+  - A visual with nothing to zoom (the portrait, the orbits, the constellations) leaves the
+    wheel to the page. The strip below the frame always scrolls it.
+- **The inspector slides away and back** (its button, or I with focus in the frame): to the
+  left on a desktop, down on a phone, over 300 ms (`SLIDE`), leaving a tab with the result's
+  title (and `header.detail`) and full screen. The tab brings it back. Focus follows, and
+  whichever is hidden is `inert`. The free area changes at once, so the visual re-centers
+  as the inspector moves.
+- An app that takes more than one query passes its own form
   as `search` instead of `to` and `q`, and its examples as `ExampleLink`s. An app with one
   query whose examples set more than it, as the H–R diagram's set filters, adds them as
   `exampleLinks`. An app that acts
@@ -1337,14 +1369,15 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
   then navigates only before the page hydrates. Requests that aren't API calls can join the
   calls: a live count after the button's (`header.callsExtra`) and a tab of their own
   (`ApiCall.content`), as the Gaia app shows its octree files.
-- **One look for every overlay** (`viewport/overlay.tsx`): the surface (`SURFACE`,
-  `OverlayCard`), `Eyebrow`, the `Facts` grid (on a phone, one row that scrolls sideways), and
+- **One look for every overlay** (`viewport/overlay.tsx`): the surface (`SURFACE`), cards in
+  the inspector (`OverlayCard`, which has no surface of its own and takes its width from the
+  inspector), `Eyebrow`, the `Facts` grid (on a phone, one row that scrolls sideways), and
   `SEGMENTS`, `segment` and `toggle` for controls. Style an app's overlays with these, not
-  its own classes.
-- **The free area.** `useViewport().insets` is the part of the frame the panels leave free
-  (`insets.ts`).
-  - A panel spanning the width (on a phone) takes a band off the top or bottom. A narrower one
-    (on a desktop) takes a column off the left.
+  its own classes. Rows of controls wrap; the inspector is about 22rem wide.
+- **The free area.** `useViewport().insets` is the part of the frame the inspector leaves free
+  (`insets.ts`), from its layout box, so not from where its slide has got to.
+  - A sheet spanning most of the width (on a phone) takes a band off the bottom. A narrower
+    panel (on a desktop) takes a column off the left. Slid away, it takes nothing.
   - Put the visual in a `Stage`, which is that area, or draw across the whole frame and center
     in it. The portrait draws across it, so its background runs edge to edge.
   - A visual may ignore the insets and center on the whole frame, the panels floating over it.
@@ -1352,7 +1385,7 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
 - **Full screen.** It uses the Fullscreen API, or on iPhone, which allows that only for video, a
   top-layer popover over the window. A z-index can't rise above the fixed site header there.
   The frame stays mounted across searches, so a new search stays full screen.
-- **Hiding the interface.** A `hideable` Viewport hides its panels and control column on H
+- **Hiding the interface.** A `hideable` Viewport hides the inspector and its tab on H
   (`useViewport().bare`), fading them out and making them `inert`, and the visual draws itself
   alone. H or Escape brings them back. Only the neighborhood map opts in so far.
 - **The rest of the page.** Everything else the app shows follows below the frame, in `PageBody`.
@@ -1388,7 +1421,7 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
     constellations' star card rank radii the same way (`starRadius`, `radiusEvidence` in
     `sizes/radius.ts`).
   - The portrait is drawn from the spectral type, SIMBAD types and any published temperature,
-    and its caption, over the frame's bottom, names them. With none of those, Gaia DR4's
+    and its caption, in the inspector, names them. With none of those, Gaia DR4's
     model temperature colors it (ESA's preferred value, `modelTemperature` in `format.ts`),
     as for a star known only to Gaia; the caption says "model temperature".
   - **Stars with strong molecular bands aren't colored as blackbodies** (`molecularClass` in
@@ -1423,9 +1456,8 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
 - **System viewer** (`/apps/system?q=…&compare=…`). It calls `/system`, then `/solutions` for each
   planet and host star in parallel, and draws the orbits from the composite values in the
   viewport.
-  - The diagram's scale and play controls sit in the panel (`OrbitControls`), with a switcher
-    when several hosts have planets. The selected planet's key values sit over the frame's
-    bottom.
+  - The diagram's scale and play controls sit in the inspector (`OrbitControls`), with a
+    switcher when several hosts have planets. The selected planet's key values follow them.
   - The API publishes neither where a planet is on its orbit nor which way the orbit points, so
     the diagram labels both as illustrative.
   - `compare` names the body whose parameter sets are compared; changing it doesn't reload the
@@ -1443,8 +1475,7 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
     viewport.
 - **Stellar neighborhood** (`/apps/neighborhood?q=…&radius=…&planets=true`) draws its map in the
   viewport.
-  - Its radius and planet filter (`Filters.tsx`) sit in the panel. The picked star sits over the
-    frame's bottom.
+  - Its radius and planet filter (`Filters.tsx`) and the picked star sit in the inspector.
   - **Searching a star flies the map there** and picks it, as a double-click does (`find` in
     `NeighborhoodView.tsx`). The map keeps its center, sphere, table and URL, and the examples
     still re-center it.
@@ -1559,8 +1590,8 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
     anywhere, with up kept toward the north galactic pole. Every canvas draws from it
     (`frameOf`).
     - Drag turns it. Shift-drag pans, and on a touch screen two fingers pan and pinch, zooming
-      about the fingers. Ctrl+scroll (scroll in full screen) zooms about the middle of the
-      view, the focus, wherever the cursor is.
+      about the fingers. Scrolling zooms about the middle of the view, the focus, wherever
+      the cursor is.
     - Right-drag lifts and lowers the focus along the galactic pole, up as E, down as Q, at
       the rate a pan moves (`liftBy`); it ignores sideways motion.
     - W A S D move the focus along the galactic plane, Q and E down and up, Shift faster.
@@ -1876,7 +1907,9 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
     side (`sizes/layout.ts`, a log scale).
     - The smaller star moves to the middle as the view closes in. The larger stays a fixed
       gap away, as a wall of its surface.
-    - Zoom with the bar under the frame, the + and − buttons, Ctrl + scroll and pinch.
+    - Zoom with the inspector's bar (− and +, a slider, the magnification and a reset),
+      scrolling, pinch, and + − 0 with the drawing focused. The drawing's labels keep
+      each name and radius, so it reads with the inspector slid away.
   - **Drawing.** `startComparison` in `portrait/renderer.ts` runs the portrait's star shader
     with both stars at their layout positions.
     - A star larger than half the frame keeps the rim, glow and flames it would have at that
@@ -1984,7 +2017,7 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
       itself searches for, and drops a filter change still waiting to reach the URL.
     - **The plain diagram stays free and public for now**, like the other apps. This may be
       revisited.
-  - **Controls:** drag pans, Ctrl + scroll (scroll in full screen), pinch, double click and
+  - **Controls:** drag pans, scrolling, pinch, double click and
     + and − zoom, 0 resets, a click picks, Escape clears the selecting, then the selection,
     then the pick.
   - **Not built yet:** cluster diagrams from the Gaia tiles, placing a star by hand from its
@@ -2016,8 +2049,7 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
     (`constellationStar`), asked for once per visit, and joins the API calls.
   - **The carousel** (`Carousel.tsx`) is drawn across the whole frame, not in a `Stage`.
     - `carouselLayout` (`chart.ts`) puts the focused figure's box in the frame's middle,
-      as wide as the panel's column allows, with the same margin kept on the right. The
-      panel is `narrow` (22rem, facts two to a row; a `ViewportPanel` prop) to leave it room.
+      as wide as the inspector's column allows, with the same margin kept on the right.
       Where that leaves under 340 px (a tablet), the box takes the free area instead. On a
       phone the neighbors are slivers at the edges.
     - Every figure is laid out in the focus box, then moved to its place with a CSS
@@ -2069,7 +2101,7 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
       stars and lines drawn larger, since it is shown at about a third of the size.
     - When first drawn, a figure's lines draw themselves and its stars come up, brightest
       first (CSS in the carousel, off for reduced motion).
-  - **The picked star** shows over the frame's bottom (`StarCard.tsx`): name, type and
+  - **The picked star** shows in the inspector (`StarCard.tsx`): name, type and
     position at once from the resolve call, then the lookup's `keyFacts` as its record
     arrives, with links to the lookup and, when it has a radius, the size comparison.
   - Below the frame, the figure's stars as a table, the chart's readable alternative.
@@ -2150,8 +2182,8 @@ instructor's keys.
     who signs in. An explanation shown after a right answer, and which choice is right, are
     in the browser's bundle: only the written keys are kept back.
 - A step's `id` names its saved answer: don't reuse one for a different question.
-- The step's text scrolls in a box sized so the panel fits the frame, smaller while a card
-  sits over the frame's bottom (`BODY_OPEN`, `BODY_TIGHT` in `LabStep.tsx`).
+- The step's text has no scroll box of its own: the inspector scrolls as a whole, with the
+  search kept at its top.
 - **A new lab** is a folder under `frontend/private/labs/`, with its `lab.ts`, activities and
   `keys.ts`. No route or list changes.
   - It needs an instrument with a lab interface.

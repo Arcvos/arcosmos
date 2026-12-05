@@ -10,6 +10,7 @@ import {
   RotateCcwIcon,
 } from "lucide-react";
 import { useViewport, ViewportButton, ViewportControls } from "#/components/apps/viewport/Viewport";
+import { focusVisual, wheelPixels } from "#/components/apps/viewport/wheel";
 import { fitCanvas } from "#/lib/canvas";
 import {
   MAX_PITCH,
@@ -113,7 +114,7 @@ export interface FieldLocator {
  * - drag to turn; right-drag up and down to raise and lower the focus (as E and Q);
  *   Shift-drag to pan; on a touch screen, two fingers pan and
  *   pinch to zoom;
- * - Ctrl+scroll (scroll, full screen), the buttons or + and − to zoom about the middle of
+ * - scrolling, the buttons or + and − to zoom about the middle of
  *   the view; a pinch zooms about the fingers;
  * - W A S D move along the galactic plane, Q and E down and up, Shift faster; the arrow keys
  *   turn;
@@ -223,9 +224,6 @@ export function StarMap({
   useEffect(() => () => window.clearTimeout(nameTimer.current), []);
   const redraw = useRef<() => void>(() => {});
   const stopTurning = useRef<() => void>(() => {});
-  const fullscreenRef = useRef(viewport.fullscreen);
-  fullscreenRef.current = viewport.fullscreen;
-  const [hint, setHint] = useState(false);
   /** Whether the camera is out at the Galaxy, which turns the Milky Way button around. */
   const [atGalaxy, setAtGalaxy] = useState(false);
   const atGalaxyRef = useRef(false);
@@ -890,31 +888,21 @@ export function StarMap({
     flyToStar(pickAt.current(x, y));
   }
 
-  // Scrolling the page over the map shouldn't zoom it: Ctrl (or ⌘) + scroll does. Filling
-  // the screen, there's no page to scroll, so scrolling zooms. It zooms about the middle of
-  // the view, the focus, wherever the cursor is: steadier than toward the cursor.
+  // A scroll over the map zooms it at once, and never moves the page: the pointer is in the
+  // app. It zooms about the middle of the view, the focus, wherever the cursor is: steadier
+  // than toward the cursor. It also takes the focus, so the keys fly from then on.
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    let timer = 0;
     const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      focusVisual(canvas);
       // A scroll stops the movie, and zooms from where it stopped.
       if (playing.current) onMovieRef.current?.(false);
-      if (!event.ctrlKey && !event.metaKey && !fullscreenRef.current) {
-        if (bareRef.current) return;
-        setHint(true);
-        window.clearTimeout(timer);
-        timer = window.setTimeout(() => setHint(false), 1400);
-        return;
-      }
-      event.preventDefault();
-      zoom(Math.exp(event.deltaY * 0.002));
+      zoom(Math.exp(wheelPixels(event, canvas.clientHeight) * 0.002));
     };
     canvas.addEventListener("wheel", onWheel, { passive: false });
-    return () => {
-      canvas.removeEventListener("wheel", onWheel);
-      window.clearTimeout(timer);
-    };
+    return () => canvas.removeEventListener("wheel", onWheel);
   }, []);
 
   function onKeyDown(event: React.KeyboardEvent<HTMLCanvasElement>) {
@@ -1060,20 +1048,10 @@ export function StarMap({
           </ViewportButton>
         )}
       </ViewportControls>
+      {/* The keys are in the inspector's ? popover; the sky's credit stays on the frame. */}
       {!viewport.bare && (
         <p className="pointer-events-none absolute right-4 bottom-3 hidden text-right text-[11px] text-muted-foreground/80 sm:block">
-          Drag to turn · Shift-drag to pan · {viewport.fullscreen ? "Scroll" : "Ctrl + scroll"} to
-          zoom
-          <br />W A S D to move · Q E or right-drag for down and up · Double-click a star to fly to
-          it
-          <br />H hides the interface · M plays a movie of the stars
-          <br />
           Sky: ESA/Gaia/DPAC, CC BY-SA 3.0 IGO · The Galaxy from outside is a model
-        </p>
-      )}
-      {hint && !viewport.bare && (
-        <p className="pointer-events-none absolute inset-x-0 top-1/2 mx-auto w-fit -translate-y-1/2 rounded-md bg-background/80 px-3 py-1.5 text-sm text-foreground/90 backdrop-blur-sm">
-          Hold Ctrl (or ⌘) and scroll to zoom
         </p>
       )}
     </>

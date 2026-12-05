@@ -13,8 +13,7 @@ export function Filters({ q, search }: { q: string | undefined; search: MapSearc
   const radius = search.radius ?? DEFAULT_RADIUS;
   const radii = RADII.includes(radius) ? RADII : [...RADII, radius];
   return (
-    // One row that scrolls sideways if it must, rather than wrapping.
-    <div className="-mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-0.5">
+    <div className="flex flex-wrap items-center gap-2">
       <div className={SEGMENTS} role="group" aria-label="Radius">
         {radii.map((r) => (
           <Link

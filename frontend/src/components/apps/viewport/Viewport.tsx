@@ -1,8 +1,10 @@
-// The frame a visual app draws in: most of the viewport (on a phone, all of it below the
-// site header), with the app's panel over its top, a panel over its bottom, a column of
-// controls at its right, and a button to fill the screen. Apps whose output is a picture
-// (the neighborhood map, the object portrait, the orbit diagram) use it; everything else
-// the app shows follows below it on the page (PageBody).
+// The frame a visual app draws in, as a video player's theater mode: the full width of the
+// screen, and its height below the site header but for a strip showing that the page goes on
+// (on a phone, all of it below the header). The app's inspector sits over it: a panel down
+// its left (on a phone, a sheet across its bottom) holding the search, the result, the app's
+// controls and what's picked, that slides away and back. Apps whose output is a picture
+// (the neighborhood map, the object portrait, the orbit diagram) use it; everything else the
+// app shows follows below it on the page (PageBody).
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Maximize2Icon, Minimize2Icon } from "lucide-react";
@@ -19,28 +21,47 @@ import { SURFACE } from "./overlay";
 type Fullscreen = "native" | "window" | null;
 
 interface ViewportState {
+  /** Inside a Viewport, rather than on a page with no visual (an inline panel). */
+  inside: boolean;
   fullscreen: boolean;
-  /** The part of the frame the panels and controls leave free: center the visual there. */
+  /** The part of the frame the inspector leaves free: center the visual there. */
   insets: Insets;
   toggleFullscreen: () => void;
   /** Leaves full screen, and says whether it was. */
   exitFullscreen: () => boolean;
-  /** Where ViewportControls go: the column under the full-screen button. */
+  /** Where ViewportControls go: a row of the inspector. */
   controls: HTMLElement | null;
+  setControls: (el: HTMLElement | null) => void;
+  /** The Viewport's `bottom`, rendered: what's picked, for the inspector's last section. */
+  selection: React.ReactNode;
+  /** The inspector itself, measured for the insets. */
+  setInspector: (el: HTMLElement | null) => void;
+  /** The inspector is open, not slid away to its tab. */
+  inspectorOpen: boolean;
+  setInspectorOpen: (open: boolean) => void;
+  /** The interface can be hidden altogether (H): the Viewport is `hideable`. */
+  hideable: boolean;
   /**
-   * The interface is hidden: no panels or controls, and the visual draws itself alone (a
-   * `hideable` Viewport; H toggles it).
+   * The interface is hidden: no inspector, and the visual draws itself alone (a `hideable`
+   * Viewport; H toggles it).
    */
   bare: boolean;
   setBare: (bare: boolean) => void;
 }
 
 const ViewportContext = createContext<ViewportState>({
+  inside: false,
   fullscreen: false,
   insets: NO_INSETS,
   toggleFullscreen: () => {},
   exitFullscreen: () => false,
   controls: null,
+  setControls: () => {},
+  selection: null,
+  setInspector: () => {},
+  inspectorOpen: true,
+  setInspectorOpen: () => {},
+  hideable: false,
   bare: false,
   setBare: () => {},
 });
@@ -50,9 +71,12 @@ export function useViewport() {
   return useContext(ViewportContext);
 }
 
-/** The frame's size on the page: the whole screen below the header on a phone, else 80% of it. */
+/**
+ * The frame's size on the page: the whole screen below the header on a phone; else the full
+ * width, and the height below the header less 4.5rem, where the page below begins to show.
+ */
 const FRAME =
-  "h-[calc(100dvh-var(--header-height))] sm:h-[80dvh] sm:min-h-[520px] sm:rounded-2xl sm:border sm:border-border/60";
+  "h-[calc(100dvh-var(--header-height))] sm:h-[calc(100dvh-var(--header-height)-4.5rem)] sm:min-h-[520px] sm:border-b sm:border-border/60";
 
 /** The page of a visual app: under the fixed site header. */
 export function AppPage({ children }: { children: React.ReactNode }) {
@@ -105,9 +129,10 @@ export function PageBody({
 }
 
 /**
- * The frame. `children` is the visual: it fills the frame, under the panels, and should
+ * The frame. `children` is the visual: it fills the frame, under the inspector, and should
  * center itself in the free area (`useViewport().insets`, or put it in a Stage). The frame
- * stays mounted while its parent does, so a new search can keep it full screen.
+ * stays mounted while its parent does, so a new search can keep it full screen and the
+ * inspector open or slid away.
  */
 export function Viewport({
   children,
@@ -118,15 +143,18 @@ export function Viewport({
   ref,
 }: {
   children: React.ReactNode;
-  /** Over the top left: the app's ViewportPanel. */
+  /** The app's ViewportPanel: the inspector. */
   panel?: React.ReactNode;
-  /** Over the bottom left, given whether the frame fills the screen: what's picked. */
+  /**
+   * Given whether the frame fills the screen: what's picked, or what the drawing shows. It
+   * goes in the inspector's last section.
+   */
   bottom?: (fullscreen: boolean) => React.ReactNode;
   /** A new result is loading: the visual dims until it arrives. */
   pending?: boolean;
   /**
-   * The visual can be shown alone: H hides the panels and controls, and the visual draws
-   * nothing but itself while `useViewport().bare` is set. H or Escape brings them back.
+   * The visual can be shown alone: H hides the inspector, and the visual draws nothing but
+   * itself while `useViewport().bare` is set. H or Escape brings it back.
    */
   hideable?: boolean;
   /** The frame's row on the page, to scroll it into view. */
@@ -139,10 +167,9 @@ export function Viewport({
     frameRef.current = el;
     setFrame(el);
   }, []);
-  const topSlot = useRef<HTMLDivElement>(null);
-  const bottomSlot = useRef<HTMLDivElement>(null);
-  const controlsColumn = useRef<HTMLDivElement>(null);
   const [controls, setControls] = useState<HTMLElement | null>(null);
+  const [inspector, setInspector] = useState<HTMLElement | null>(null);
+  const [inspectorOpen, setInspectorOpen] = useState(true);
   const [fullscreen, setFullscreen] = useState<Fullscreen>(null);
   const fullscreenRef = useRef<Fullscreen>(null);
   fullscreenRef.current = fullscreen;
@@ -150,20 +177,24 @@ export function Viewport({
   const [bare, setBareState] = useState(false);
   const setBare = useCallback((next: boolean) => setBareState(hideable && next), [hideable]);
 
-  // The free area: measured whenever the frame or a panel changes size, as when the
-  // panel hides, a star is picked, or the screen turns.
+  // The free area: measured whenever the frame or the inspector changes size, as when a
+  // star is picked or the screen turns, and when the inspector slides away or back. Its
+  // layout box is measured, not where its slide has got to, so the visual moves at once.
   useEffect(() => {
     const frame = frameRef.current;
     if (!frame) return;
-    const boxOf = (el: Element | null | undefined) => el?.getBoundingClientRect() ?? null;
     const measure = () => {
+      const open = inspectorOpen ? inspector : null;
       const next = insetsOf(
-        frame.getBoundingClientRect(),
-        {
-          top: boxOf(topSlot.current?.firstElementChild),
-          bottom: boxOf(bottomSlot.current?.firstElementChild),
-        },
-        boxOf(controlsColumn.current),
+        { width: frame.clientWidth, height: frame.clientHeight },
+        open
+          ? {
+              left: open.offsetLeft,
+              top: open.offsetTop,
+              right: open.offsetLeft + open.offsetWidth,
+              bottom: open.offsetTop + open.offsetHeight,
+            }
+          : null,
       );
       setInsets((prev) =>
         prev.top === next.top &&
@@ -176,11 +207,10 @@ export function Viewport({
     };
     measure();
     const resize = new ResizeObserver(measure);
-    for (const el of [frame, topSlot.current, bottomSlot.current, controlsColumn.current]) {
-      if (el) resize.observe(el);
-    }
+    resize.observe(frame);
+    if (inspector) resize.observe(inspector);
     return () => resize.disconnect();
-  }, []);
+  }, [inspector, inspectorOpen]);
 
   async function toggleFullscreen() {
     const frame = frameRef.current;
@@ -246,8 +276,9 @@ export function Viewport({
   }, [fullscreen]);
 
   /**
-   * F fills the screen and H hides the interface (when `hideable`), from anywhere in the
-   * frame but a text field, a menu or a sheet. Escape brings a hidden interface back.
+   * F fills the screen, I slides the inspector away and back, and H hides the interface
+   * (when `hideable`), from anywhere in the frame but a text field, a menu or a sheet.
+   * Escape brings a hidden interface back.
    */
   function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -257,6 +288,7 @@ export function Viewport({
     }
     const key = event.key.toLowerCase();
     if (key === "f") void toggleFullscreen();
+    else if (key === "i" && panel && !bare) setInspectorOpen((open) => !open);
     else if (key === "h" && hideable) setBare(!bare);
     else if (event.key === "Escape" && bare) setBare(false);
     else return;
@@ -264,22 +296,24 @@ export function Viewport({
   }
 
   const state: ViewportState = {
+    inside: true,
     fullscreen: fullscreen !== null,
     insets,
     toggleFullscreen: () => void toggleFullscreen(),
     exitFullscreen,
     controls,
+    setControls,
+    selection: bottom?.(fullscreen !== null) ?? null,
+    setInspector,
+    inspectorOpen,
+    setInspectorOpen,
+    hideable,
     bare,
     setBare,
   };
-  /** The panels and controls fade out while the interface is hidden, and can't be reached. */
-  const hidden = bare && "pointer-events-none opacity-0";
 
   return (
-    <div
-      ref={ref}
-      className="mx-auto max-w-[1600px] scroll-mt-(--header-height) sm:px-4 sm:pt-3 lg:px-6"
-    >
+    <div ref={ref} className="scroll-mt-(--header-height)">
       <ViewportContext.Provider value={state}>
         <PortalContainer.Provider value={fullscreen !== null ? frame : null}>
           <div
@@ -298,46 +332,24 @@ export function Viewport({
             <div className={cn("absolute inset-0 transition-opacity", pending && "opacity-40")}>
               {children}
             </div>
-            {/* The panels leave room on the right for the controls. */}
+            {/* The interface fades out while hidden, and can't be reached. */}
             <div
               inert={bare}
               className={cn(
-                "pointer-events-none absolute inset-0 flex flex-col justify-between gap-3 p-2 pr-12 transition-opacity duration-300 sm:p-4 sm:pr-16",
-                hidden,
+                "pointer-events-none absolute inset-0 transition-opacity duration-300",
+                bare && "opacity-0",
               )}
             >
-              <div ref={topSlot} className="flex min-h-0 flex-col items-start">
-                {panel}
-              </div>
-              <div ref={bottomSlot} className="flex min-h-0 flex-col items-start">
-                {bottom?.(fullscreen !== null)}
-              </div>
-            </div>
-            <div
-              ref={controlsColumn}
-              inert={bare}
-              className={cn(
-                "absolute top-2 right-2 flex flex-col gap-2 transition-opacity duration-300 sm:top-4 sm:right-4",
-                hidden,
-              )}
-            >
-              <div className={cn(SURFACE, "flex flex-col overflow-hidden rounded-lg")}>
-                <ViewportButton
-                  aria-label={fullscreen ? "Exit full screen" : "Full screen"}
-                  title={fullscreen ? "Exit full screen (Esc)" : "Full screen (F)"}
-                  onClick={() => void toggleFullscreen()}
+              {panel ?? (
+                <div
+                  className={cn(
+                    SURFACE,
+                    "pointer-events-auto absolute top-3 right-3 overflow-hidden rounded-lg",
+                  )}
                 >
-                  {fullscreen ? <Minimize2Icon /> : <Maximize2Icon />}
-                </ViewportButton>
-              </div>
-              {/* Hidden while no visual puts a button in it. */}
-              <div
-                ref={setControls}
-                className={cn(
-                  SURFACE,
-                  "flex flex-col divide-y divide-border/60 overflow-hidden rounded-lg empty:hidden",
-                )}
-              />
+                  <FullscreenButton />
+                </div>
+              )}
             </div>
           </div>
         </PortalContainer.Provider>
@@ -346,22 +358,47 @@ export function Viewport({
   );
 }
 
-/** A button in the frame's control column. Several in ViewportControls join into one group. */
-export function ViewportButton({ className, ...props }: React.ComponentProps<typeof Button>) {
+/** Fills the screen with the frame, or leaves full screen. */
+export function FullscreenButton({
+  size,
+  className,
+}: {
+  size?: "icon" | "icon-sm" | "icon-lg";
+  className?: string;
+}) {
+  const { fullscreen, toggleFullscreen } = useViewport();
+  return (
+    <ViewportButton
+      size={size}
+      aria-label={fullscreen ? "Exit full screen" : "Full screen"}
+      title={fullscreen ? "Exit full screen (Esc)" : "Full screen (F)"}
+      onClick={toggleFullscreen}
+      className={className}
+    >
+      {fullscreen ? <Minimize2Icon /> : <Maximize2Icon />}
+    </ViewportButton>
+  );
+}
+
+/** A button for the visual, in the inspector's row of them (ViewportControls). */
+export function ViewportButton({
+  className,
+  title,
+  size = "icon",
+  ...props
+}: React.ComponentProps<typeof Button>) {
   return (
     <Button
       variant="ghost"
-      size="icon"
-      className={cn(
-        "rounded-none text-foreground/85 hover:bg-muted/70 disabled:opacity-35",
-        className,
-      )}
+      size={size}
+      title={title ?? props["aria-label"]}
+      className={cn("text-foreground/85 hover:bg-muted/70 disabled:opacity-35", className)}
       {...props}
     />
   );
 }
 
-/** Buttons for the visual (ViewportButtons), in the frame's control column under the full-screen button. */
+/** Buttons for the visual (ViewportButtons), in a row of the inspector under the app's controls. */
 export function ViewportControls({ children }: { children: React.ReactNode }) {
   const { controls } = useViewport();
   return controls ? createPortal(children, controls) : null;
@@ -369,7 +406,7 @@ export function ViewportControls({ children }: { children: React.ReactNode }) {
 
 /**
  * The free area of the frame, as an element: a visual that just fills a box (a canvas, an
- * SVG) goes in one, and stays clear of the panels.
+ * SVG) goes in one, and stays clear of the inspector.
  */
 export function Stage({ children, className }: { children: React.ReactNode; className?: string }) {
   const { insets } = useViewport();

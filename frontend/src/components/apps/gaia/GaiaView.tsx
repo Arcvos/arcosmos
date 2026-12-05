@@ -20,6 +20,7 @@ import { AppPage, PageBody, Viewport } from "#/components/apps/viewport/Viewport
 import type { Fact } from "#/components/apps/viewport/overlay";
 import {
   ViewportPanel,
+  type HelpItem,
   type Notice,
   type PanelHeader,
 } from "#/components/apps/viewport/ViewportPanel";
@@ -218,6 +219,22 @@ function FieldCount({ status, of }: { status: FieldStatusStore; of: "total" | "d
   const current = useSyncExternalStore(status.subscribe, status.get, () => null);
   if (!current || current.state !== "ready") return <>Loading…</>;
   return <>{current[of].toLocaleString("en-US")}</>;
+}
+
+/** The map's keys and gestures, for the inspector's ? popover. */
+function mapHelp(): HelpItem[] {
+  return [
+    { keys: "Drag", does: "Turn" },
+    { keys: "Shift + drag", does: "Pan (two fingers on a touch screen)" },
+    { keys: "Scroll", does: "Zoom (pinch on a touch screen)" },
+    { keys: "W A S D", does: "Move along the galactic plane, Shift for faster" },
+    { keys: "Q E", does: "Down and up (or right-drag)" },
+    { keys: "Arrow keys", does: "Turn" },
+    { keys: "Click", does: "Pick a star (tap on a touch screen)" },
+    { keys: "Double-click", does: "Fly to a star (or Enter on the picked one)" },
+    { keys: "H", does: "Hide the interface: tap, H or Esc brings it back" },
+    { keys: "M", does: "Play a movie of the stars: any key or click stops it" },
+  ];
 }
 
 /** Short notes on the stars loaded around where the camera settles (useExploration.ts). */
@@ -1072,13 +1089,9 @@ export function GaiaView({
             header={header}
             notices={notices}
             examples={examples}
+            help={mapHelp}
           />
         }
-        bottom={() => (
-          <p className="text-[11px] text-muted-foreground/80 sm:hidden">
-            Drag to turn · Two fingers to pan and zoom · Tap a star to pick it
-          </p>
-        )}
       >
         <StarMap
           scene={scene}

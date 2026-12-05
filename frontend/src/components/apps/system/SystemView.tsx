@@ -32,6 +32,7 @@ import {
 import { AppPage, PageBody, PanelPage, Stage, Viewport } from "#/components/apps/viewport/Viewport";
 import {
   ViewportPanel,
+  type HelpItem,
   type Notice,
   type PanelHeader,
 } from "#/components/apps/viewport/ViewportPanel";
@@ -243,6 +244,7 @@ export function SystemView({
       notices={notices}
       examples={examples}
       inline={inline}
+      help={orbitHelp}
     >
       {host && drawn.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
@@ -449,6 +451,14 @@ function toDiagram(planet: Planet): DiagramPlanet | null {
   };
 }
 
+/** The diagram's keys and gestures, for the panel's help. */
+function orbitHelp(): HelpItem[] {
+  return [
+    { keys: "Click a planet", does: "Its values, and every published parameter set below" },
+    { keys: "Tab, Enter", does: "The same from the keyboard" },
+  ];
+}
+
 const PLANET_FACTS: [quantity: string, label: string][] = [
   ["semi_major_axis", "Semi-major axis"],
   ["orbital_period", "Period"],
@@ -457,7 +467,7 @@ const PLANET_FACTS: [quantity: string, label: string][] = [
   ["equilibrium_temperature", "Temperature"],
 ];
 
-/** The selected planet over the bottom of the diagram: its key composite values. */
+/** The selected planet, in the inspector: its key composite values. */
 function PlanetSummary({
   planet,
   catalogs,
@@ -474,7 +484,7 @@ function PlanetSummary({
     return m ? [{ label, m }] : [];
   });
   return (
-    <OverlayCard className="max-h-full w-[min(24rem,100%)] overflow-y-auto">
+    <OverlayCard>
       <div className="flex flex-col gap-0.5">
         <Eyebrow>Selected planet</Eyebrow>
         <span className="font-medium">
@@ -483,7 +493,7 @@ function PlanetSummary({
       </div>
       {facts.length > 0 ? (
         <Facts
-          columns={3}
+          columns={2}
           facts={facts.map(({ label, m }) => ({
             label,
             value: formatMeasurement(m),

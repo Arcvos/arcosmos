@@ -1,21 +1,19 @@
-// What the apps draw over a Viewport's frame: the panel, the cards over its bottom, the
-// control column, and the pieces inside them. They share one surface and one type scale,
-// so every app's overlays read as one system. Change the look here, not in an app.
+// What the apps draw over a Viewport's frame: the inspector, its tab, and the pieces inside
+// them. They share one surface and one type scale, so every app's interface reads as one
+// system. Change the look here, not in an app.
 import { cn } from "cn";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
 
-/** The glass every overlay sits on: dark enough to read over a bright star. */
+/** The glass the inspector sits on: dark enough to read over a bright star. */
 export const SURFACE =
-  "rounded-xl border border-border/70 bg-background/75 shadow-xl shadow-black/40 backdrop-blur-xl";
+  "rounded-xl border border-border/70 bg-background/80 shadow-xl shadow-black/40 backdrop-blur-xl";
 
-/** A card over the frame: what's picked, what the drawing shows, a zoom bar. */
+/**
+ * A card in the inspector's last section (a Viewport's `bottom`): what's picked, what the
+ * drawing shows. The inspector is its surface, so it has none of its own.
+ */
 export function OverlayCard({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      className={cn(SURFACE, "pointer-events-auto flex flex-col gap-2.5 p-3 sm:p-3.5", className)}
-      {...props}
-    />
-  );
+  return <div className={cn("flex min-w-0 flex-col gap-2.5", className)} {...props} />;
 }
 
 /** Small capitals over a title: what an overlay shows, such as "Picked star". */

@@ -62,8 +62,7 @@ export function Controls({
         onStep={(i) => onChange({ poe: QUALITIES[i] || undefined })}
         value={quality === 0 ? "any quality" : `≥ ${quality} × its error`}
       />
-      {/* One row that scrolls sideways if it must, rather than wrapping. */}
-      <div className="-mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-0.5">
+      <div className="flex flex-wrap items-center gap-2">
         <Toggle
           on={Boolean(search.eye)}
           onClick={() => onChange({ eye: search.eye ? undefined : true })}

@@ -199,7 +199,7 @@ export function ObjectView({
         pending={pending}
         panel={panel(false)}
         bottom={() => (
-          <OverlayCard className="w-[min(26rem,100%)] gap-1">
+          <OverlayCard className="gap-1">
             <PortraitCaption portrait={portrait} />
           </OverlayCard>
         )}

@@ -1,13 +1,17 @@
-import { useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { Popover as PopoverPrimitive } from "radix-ui";
 import {
   ArrowRightIcon,
   BracesIcon,
   ChevronDownIcon,
   ChevronUpIcon,
   CircleAlertIcon,
+  CircleHelpIcon,
   InfoIcon,
   LoaderCircleIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
   SearchIcon,
   SparklesIcon,
 } from "lucide-react";
@@ -30,7 +34,10 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "#/components/ui/input-group";
+import { usePortalContainer } from "#/components/ui/portal-container";
 import { Eyebrow, Facts, SURFACE, type Fact } from "./overlay";
+import { FullscreenButton, useViewport } from "./Viewport";
+import { containWheel } from "./wheel";
 
 /** A short note on what the visual leaves out, or why. */
 export interface Notice {
@@ -45,13 +52,13 @@ export interface PanelHeader {
   title: string;
   /** Beside the title: a type badge, say. */
   badge?: React.ReactNode;
-  /** Shown beside the title in the pill the panel hides to: the radius, say. */
+  /** Shown beside the title on the tab the inspector slides away to: the radius, say. */
   detail?: string;
   /** Under the title, in mono: the object's position, say. */
   subtitle?: React.ReactNode;
   /** A line under the title, such as why a planet's star stands in for it. */
   note?: React.ReactNode;
-  /** The result's key values, each with its source. Four at most read well. */
+  /** The result's key values, each with its source. Two to a row in the inspector. */
   facts?: Fact[];
   /** The calls the page made, for the API calls sheet. */
   origin: string;
@@ -61,6 +68,14 @@ export interface PanelHeader {
    * Gaia map's octree files. A component of its own, so its count re-renders alone.
    */
   callsExtra?: React.ReactNode;
+}
+
+/** One line of the ? popover: a key or gesture, and what it does. */
+export interface HelpItem {
+  /** "Shift + drag", "W A S D". */
+  keys: string;
+  /** "Pan", "Move along the plane". */
+  does: string;
 }
 
 /** Search values a new query keeps, such as the neighborhood's radius. */
@@ -116,11 +131,19 @@ interface OwnSearch {
   submitLabel?: undefined;
 }
 
+/** A section of the inspector, under a hairline. */
+const SECTION = "border-t border-border/60 px-3 py-3 sm:px-3.5";
+
+/** The inspector's slide: quick to start, gentle to settle. */
+const SLIDE = "duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none";
+
 /**
- * A visual app's panel: its search box, what the result is and its key facts, the app's
- * own controls (`children`) and notices, then a footer with the API calls and examples.
- * Over a Viewport it hides to a pill; `inline`, at the top of a page without a visual, it
- * stays open.
+ * A visual app's panel. Over a Viewport it is the inspector, everything the app says and
+ * offers in one place: its search, then the result (title, key facts, notices), the app's
+ * own controls (`children`), the visual's buttons (ViewportControls), what's picked (the
+ * Viewport's `bottom`), and a footer with the examples, API calls, keys and full screen.
+ * It slides away to a tab and back (its button, or I). `inline`, at the top of a page
+ * without a visual, it is a plain card that stays open.
  */
 export function ViewportPanel(
   props: (QuerySearch | OwnSearch) & {
@@ -129,21 +152,20 @@ export function ViewportPanel(
     notices?: Notice[];
     inline?: boolean;
     /**
-     * A narrower panel, its facts two to a row, for a visual that needs the frame's middle:
-     * the constellations' carousel.
+     * The visual's keys and gestures, given whether the frame fills the screen, for the ?
+     * sheet. The keys every Viewport has (F, I) are added after them.
      */
-    narrow?: boolean;
+    help?: (fullscreen: boolean) => HelpItem[];
     children?: React.ReactNode;
   },
 ) {
-  const { pending, header, notices = [], inline = false, narrow = false, children, q } = props;
-  const [open, setOpen] = useState(true);
+  const { pending, header, notices = [], inline = false, help, children, q } = props;
   const kept = Object.fromEntries(
     Object.entries(props.keep ?? {}).filter(([, v]) => v !== undefined),
   );
-  const examples: ExampleLink[] | undefined =
+  const examples: ExampleLink[] =
     props.search !== undefined
-      ? props.examples
+      ? (props.examples ?? [])
       : [
           ...(props.examples ?? []).map((e) => ({
             label: e.query,
@@ -154,146 +176,342 @@ export function ViewportPanel(
           ...(props.exampleLinks ?? []),
         ];
 
-  if (!open && !inline) {
+  const search =
+    props.search !== undefined ? (
+      <div className="min-w-0 flex-1">{props.search}</div>
+    ) : (
+      <PanelSearch
+        to={props.to}
+        q={q}
+        kept={kept}
+        onSearch={props.onSearch}
+        pending={pending}
+        placeholder={props.placeholder}
+        label={props.searchLabel}
+        submitLabel={props.submitLabel}
+      />
+    );
+  const calls = header && <ApiCallsButton header={header} />;
+  const examplesMenu = examples.length > 0 && <ExamplesMenu examples={examples} />;
+
+  if (inline) {
     return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label="Show the search and details"
-        className={cn(
-          SURFACE,
-          "pointer-events-auto inline-flex h-9 max-w-full items-center gap-2 self-start px-3 text-sm transition-colors hover:border-nebula/60",
+      <div className={cn(SURFACE, "flex w-full flex-col")}>
+        <div className="flex flex-col gap-3 p-3 sm:p-3.5">
+          <div className="flex items-center gap-1.5">{search}</div>
+          {header && <Heading header={header} />}
+          {header?.facts && header.facts.length > 0 && (
+            // Across a page, the facts keep the width they have in the inspector.
+            <Facts facts={header.facts} columns={4} className="sm:max-w-xl" />
+          )}
+          <Notices notices={notices} />
+          {children}
+        </div>
+        {(calls || examplesMenu) && (
+          <div className="flex items-center gap-1 border-t border-border/60 px-2 py-1.5 sm:px-2.5">
+            {examplesMenu}
+            <span className="flex-1" />
+            {calls}
+          </div>
         )}
-      >
-        <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
-        <span className="truncate font-medium">{header?.title ?? q ?? "Search"}</span>
-        {header?.detail && (
-          <span className="shrink-0 text-muted-foreground">· {header.detail}</span>
-        )}
-        <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" />
-      </button>
+      </div>
     );
   }
 
-  const hasFooter = header !== null || (examples?.length ?? 0) > 0;
+  return (
+    <Inspector header={header} q={q} search={search} help={help} footer={[examplesMenu, calls]}>
+      {(header || notices.length > 0) && (
+        <section aria-label="Result" className={cn(SECTION, "flex flex-col gap-3")}>
+          {header && <Heading header={header} />}
+          {header?.facts && header.facts.length > 0 && <Facts facts={header.facts} columns={2} />}
+          <Notices notices={notices} />
+        </section>
+      )}
+      {children && <div className={cn(SECTION, "flex flex-col gap-3")}>{children}</div>}
+    </Inspector>
+  );
+}
+
+/**
+ * The panel over a Viewport: down the frame's left on a desktop, a sheet across its bottom
+ * on a phone, sliding off that edge to a tab and back. Its layout box never moves, so the
+ * Viewport measures it for the insets while it slides.
+ */
+function Inspector({
+  header,
+  q,
+  search,
+  help,
+  footer,
+  children,
+}: {
+  header: PanelHeader | null;
+  q: string | undefined;
+  search: React.ReactNode;
+  help?: (fullscreen: boolean) => HelpItem[];
+  /** The examples menu and the API calls, either of which may be missing. */
+  footer: React.ReactNode[];
+  children: React.ReactNode;
+}) {
+  const viewport = useViewport();
+  const { inspectorOpen: open, setInspectorOpen } = viewport;
+  const hideRef = useRef<HTMLButtonElement>(null);
+  const showRef = useRef<HTMLButtonElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const head = useRef<HTMLDivElement>(null);
+  const { setInspector } = viewport;
+  // Measured by the Viewport for the free area; and a scroll over it scrolls it, or nothing:
+  // the pointer is in the app, so the page stays put.
+  const release = useRef<() => void>(undefined);
+  const attach = useCallback(
+    (el: HTMLElement | null) => {
+      release.current?.();
+      release.current = el ? containWheel(el) : undefined;
+      setInspector(el);
+    },
+    [setInspector],
+  );
+  const selection = useRef<HTMLDivElement>(null);
+
+  /** Slides the inspector away or back from one of its buttons, and keeps the focus. */
+  function slide(next: boolean) {
+    setInspectorOpen(next);
+    requestAnimationFrame(() => (next ? hideRef : showRef).current?.focus({ preventScroll: true }));
+  }
+
+  // Something picked appears in the last section, which may be below what the inspector
+  // shows: scroll it into view, under the search, which stays put. A new pick, or its
+  // record arriving, changes what's inside, so every change there is followed, once a frame.
+  useEffect(() => {
+    const box = scroller.current;
+    const section = selection.current;
+    if (!box || !section) return;
+    let frame = 0;
+    const reveal = () => {
+      frame = 0;
+      if (!section.firstElementChild) return;
+      const top = section.offsetTop - (head.current?.offsetHeight ?? 0);
+      const bottom = section.offsetTop + section.offsetHeight;
+      if (bottom <= box.scrollTop + box.clientHeight) return;
+      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      box.scrollTo({
+        top: Math.min(top, bottom - box.clientHeight),
+        behavior: still ? "auto" : "smooth",
+      });
+    };
+    const watch = new MutationObserver(() => {
+      if (!frame) frame = requestAnimationFrame(reveal);
+    });
+    watch.observe(section, { childList: true, subtree: true, characterData: true });
+    return () => {
+      watch.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  const keys: HelpItem[] = [
+    ...(help?.(viewport.fullscreen) ?? []),
+    { keys: "I", does: "Hide or show this panel" },
+    {
+      keys: viewport.fullscreen ? "F · Esc" : "F",
+      does: viewport.fullscreen ? "Leave full screen" : "Full screen",
+    },
+  ];
 
   return (
-    <div
-      className={cn(
-        SURFACE,
-        "pointer-events-auto flex flex-col",
-        inline
-          ? "w-full"
-          : narrow
-            ? "w-full sm:w-[min(22rem,100%)]"
-            : "w-full sm:w-[min(32rem,100%)]",
-      )}
-    >
-      <div className="flex flex-col gap-3 p-3 sm:p-3.5">
-        <div className="flex items-center gap-1.5">
-          {props.search !== undefined ? (
-            <div className="min-w-0 flex-1">{props.search}</div>
-          ) : (
-            <PanelSearch
-              to={props.to}
-              q={q}
-              kept={kept}
-              onSearch={props.onSearch}
-              pending={pending}
-              placeholder={props.placeholder}
-              label={props.searchLabel}
-              submitLabel={props.submitLabel}
-            />
-          )}
-          {!inline && (
+    <>
+      <aside
+        ref={attach}
+        aria-label="Search and details"
+        inert={!open}
+        className={cn(
+          SURFACE,
+          "pointer-events-auto absolute inset-x-2 bottom-2 flex max-h-[min(50%,32rem)] flex-col overflow-hidden",
+          "sm:inset-x-auto sm:top-3 sm:bottom-3 sm:left-3 sm:max-h-none sm:w-[min(22rem,calc(100%-1.5rem))]",
+          "transition-[translate,opacity]",
+          SLIDE,
+          !open &&
+            "translate-y-[calc(100%+1rem)] opacity-0 sm:translate-x-[calc(-100%-1rem)] sm:translate-y-0",
+        )}
+      >
+        <div
+          ref={scroller}
+          className="relative flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:thin]"
+        >
+          {/* The search stays at the top while the rest scrolls under it. */}
+          <div
+            ref={head}
+            className="sticky top-0 z-10 flex items-center gap-1.5 bg-background/90 p-3 backdrop-blur-xl"
+          >
+            {search}
             <Button
+              ref={hideRef}
               variant="ghost"
               size="icon-sm"
-              aria-label="Hide the search and details"
-              title="Hide"
-              onClick={() => setOpen(false)}
-              className="text-muted-foreground"
+              aria-label="Hide the panel"
+              title="Hide the panel (I)"
+              onClick={() => slide(false)}
+              className="shrink-0 text-muted-foreground"
             >
-              <ChevronUpIcon />
+              <PanelLeftCloseIcon className="max-sm:hidden" />
+              <ChevronDownIcon className="sm:hidden" />
             </Button>
-          )}
-        </div>
-
-        {header && (
-          <div className="flex min-w-0 flex-col gap-1">
-            <Eyebrow>{header.eyebrow}</Eyebrow>
-            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <h1 className="font-display text-xl leading-tight font-black font-stretch-125% wrap-break-word">
-                {header.title}
-              </h1>
-              {header.badge}
-            </div>
-            {header.subtitle && (
-              <div className="font-mono text-xs text-muted-foreground tabular-nums">
-                {header.subtitle}
-              </div>
-            )}
-            {header.note && (
-              <div className="pt-0.5 text-xs leading-relaxed text-muted-foreground">
-                {header.note}
-              </div>
-            )}
           </div>
-        )}
-
-        {header?.facts && header.facts.length > 0 && (
-          // Inline, across a page, the facts keep the width they have over the frame.
-          <Facts
-            facts={header.facts}
-            columns={narrow && !inline ? 2 : 4}
-            className={inline ? "sm:max-w-xl" : undefined}
+          {children}
+          <div
+            ref={viewport.setControls}
+            role="group"
+            aria-label="View"
+            className={cn(SECTION, "flex flex-wrap items-center gap-1 py-2 sm:py-2 empty:hidden")}
           />
+          <div ref={selection} className={cn(SECTION, "flex flex-col gap-4 empty:hidden")}>
+            {viewport.selection}
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-1 border-t border-border/60 px-2 py-1.5">
+          {footer[0]}
+          <span className="flex-1" />
+          {footer[1]}
+          <HelpButton items={keys} />
+          <FullscreenButton size="icon-sm" className="text-muted-foreground" />
+        </div>
+      </aside>
+
+      {/* The tab the inspector slides away to: its title, to bring it back, and full screen. */}
+      <div
+        inert={open}
+        className={cn(
+          "absolute bottom-2 left-2 flex max-w-[calc(100%-1rem)] gap-1.5 sm:top-3 sm:bottom-auto sm:left-3",
+          "transition-[translate,opacity] duration-200 motion-reduce:transition-none",
+          open
+            ? "pointer-events-none translate-y-2 opacity-0 sm:-translate-x-2 sm:translate-y-0"
+            : "pointer-events-auto delay-150",
         )}
-
-        {children}
-
-        {notices.map((n, i) => (
-          <p
-            key={i}
-            className={cn(
-              "flex items-start gap-1.5 text-xs leading-relaxed",
-              n.tone === "error" ? "text-destructive" : "text-muted-foreground",
-            )}
-          >
-            {n.tone === "error" ? (
-              <CircleAlertIcon className="mt-0.5 size-3.5 shrink-0" />
-            ) : (
-              <InfoIcon className="mt-0.5 size-3.5 shrink-0" />
-            )}
-            <span>{n.text}</span>
-          </p>
-        ))}
-      </div>
-
-      {hasFooter && (
-        <div className="flex items-center justify-between gap-2 border-t border-border/60 px-2 py-1.5 sm:px-2.5">
-          {header ? (
-            <ApiCallsSheet
-              origin={header.origin}
-              calls={header.calls}
-              trigger={
-                <Button variant="ghost" size="xs" className="text-muted-foreground">
-                  <BracesIcon data-icon="inline-start" />
-                  API calls
-                  <span className="font-mono text-[10px] text-muted-foreground/80">
-                    {header.calls.length}
-                  </span>
-                  {header.callsExtra}
-                </Button>
-              }
-            />
-          ) : (
-            <span />
+      >
+        <button
+          ref={showRef}
+          type="button"
+          onClick={() => slide(true)}
+          aria-label="Show the panel"
+          title="Show the panel (I)"
+          className={cn(
+            SURFACE,
+            "inline-flex h-9 min-w-0 items-center gap-2 px-3 text-sm transition-colors hover:border-nebula/60",
           )}
-          {examples && examples.length > 0 && <ExamplesMenu examples={examples} />}
+        >
+          <PanelLeftOpenIcon className="size-4 shrink-0 text-muted-foreground max-sm:hidden" />
+          <ChevronUpIcon className="size-4 shrink-0 text-muted-foreground sm:hidden" />
+          <span className="truncate font-medium">{header?.title ?? q ?? "Search"}</span>
+          {header?.detail && (
+            <span className="shrink-0 text-muted-foreground">· {header.detail}</span>
+          )}
+        </button>
+        <div className={cn(SURFACE, "shrink-0 overflow-hidden rounded-lg")}>
+          <FullscreenButton size="icon-lg" className="rounded-none" />
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** What the result is: the eyebrow, the title and its badge, and the lines under it. */
+function Heading({ header }: { header: PanelHeader }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <Eyebrow>{header.eyebrow}</Eyebrow>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+        <h1 className="font-display text-xl leading-tight font-black font-stretch-125% wrap-break-word">
+          {header.title}
+        </h1>
+        {header.badge}
+      </div>
+      {header.subtitle && (
+        <div className="font-mono text-xs text-muted-foreground tabular-nums">
+          {header.subtitle}
         </div>
       )}
+      {header.note && (
+        <div className="pt-0.5 text-xs leading-relaxed text-muted-foreground">{header.note}</div>
+      )}
     </div>
+  );
+}
+
+function Notices({ notices }: { notices: Notice[] }) {
+  return notices.map((n, i) => (
+    <p
+      key={i}
+      className={cn(
+        "flex items-start gap-1.5 text-xs leading-relaxed",
+        n.tone === "error" ? "text-destructive" : "text-muted-foreground",
+      )}
+    >
+      {n.tone === "error" ? (
+        <CircleAlertIcon className="mt-0.5 size-3.5 shrink-0" />
+      ) : (
+        <InfoIcon className="mt-0.5 size-3.5 shrink-0" />
+      )}
+      <span>{n.text}</span>
+    </p>
+  ));
+}
+
+/** The calls the page made, opening the sheet that shows them. */
+function ApiCallsButton({ header }: { header: PanelHeader }) {
+  return (
+    <ApiCallsSheet
+      origin={header.origin}
+      calls={header.calls}
+      trigger={
+        <Button variant="ghost" size="xs" className="text-muted-foreground">
+          <BracesIcon data-icon="inline-start" />
+          API calls
+          <span className="font-mono text-[10px] text-muted-foreground/80">
+            {header.calls.length}
+          </span>
+          {header.callsExtra}
+        </Button>
+      }
+    />
+  );
+}
+
+/** The ? popover: the visual's keys and gestures, and the frame's own. */
+function HelpButton({ items }: { items: HelpItem[] }) {
+  const container = usePortalContainer();
+  return (
+    <PopoverPrimitive.Root>
+      <PopoverPrimitive.Trigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Keys and gestures"
+          title="Keys and gestures"
+          className="text-muted-foreground"
+        >
+          <CircleHelpIcon />
+        </Button>
+      </PopoverPrimitive.Trigger>
+      <PopoverPrimitive.Portal container={container}>
+        <PopoverPrimitive.Content
+          side="top"
+          align="end"
+          sideOffset={6}
+          collisionPadding={8}
+          className="z-50 w-72 max-w-[calc(100vw-1rem)] rounded-lg bg-popover p-3 text-popover-foreground shadow-md ring-1 ring-foreground/10"
+        >
+          <p className="text-xs font-medium">Keys and gestures</p>
+          <dl className="mt-2 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs leading-snug">
+            {items.map((item) => (
+              <Fragment key={`${item.keys}|${item.does}`}>
+                <dt className="font-mono text-[11px] text-foreground/90">{item.keys}</dt>
+                <dd className="text-muted-foreground">{item.does}</dd>
+              </Fragment>
+            ))}
+          </dl>
+        </PopoverPrimitive.Content>
+      </PopoverPrimitive.Portal>
+    </PopoverPrimitive.Root>
   );
 }
 
@@ -308,7 +526,7 @@ function ExamplesMenu({ examples }: { examples: ExampleLink[] }) {
           <ChevronDownIcon data-icon="inline-end" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-72">
+      <DropdownMenuContent align="start" className="w-72">
         <DropdownMenuLabel className="text-[10px] font-medium tracking-[0.16em] text-muted-foreground uppercase">
           Try
         </DropdownMenuLabel>

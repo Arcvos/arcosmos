@@ -15,6 +15,7 @@ import { Hint, ObjectLink, PanelHeading, TypeBadge } from "#/components/apps/par
 import { AppPage, PageBody, PanelPage, Viewport } from "#/components/apps/viewport/Viewport";
 import {
   ViewportPanel,
+  type HelpItem,
   type Notice,
   type PanelHeader,
 } from "#/components/apps/viewport/ViewportPanel";
@@ -74,10 +75,20 @@ function roughPosition({ ra, dec }: { ra: number; dec: number }) {
   return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m, ${sign}${Math.abs(degrees)}°`;
 }
 
+/** The carousel's keys and gestures, for the panel's help. */
+function carouselHelp(): HelpItem[] {
+  return [
+    { keys: "← →", does: "The previous or next constellation" },
+    { keys: "Swipe", does: "The same, on a touch screen" },
+    { keys: "Click a star", does: "What the API knows about it" },
+    { keys: "Esc", does: "Let go of the star" },
+  ];
+}
+
 /**
  * A carousel of constellations across a Viewport: the one shown in the middle, drawn from
- * its stars' positions, each star named and a button, and its neighbors at the sides. Picking one shows what the API knows
- * about it over the frame's bottom. Below, the stars as a table.
+ * its stars' positions, each star named and a button, and its neighbors at the sides. Picking
+ * one shows what the API knows about it in the inspector. Below, the stars as a table.
  */
 export function ConstellationsView({
   index,
@@ -300,7 +311,13 @@ export function ConstellationsView({
         ref={frame}
         pending={pending}
         panel={
-          <ViewportPanel narrow search={picker} pending={pending} header={header} notices={notices}>
+          <ViewportPanel
+            search={picker}
+            pending={pending}
+            header={header}
+            notices={notices}
+            help={carouselHelp}
+          >
             <p className="flex items-center gap-1 text-xs text-muted-foreground">
               Pick a star to see what's known about it.
               <Hint label="What the chart shows">
