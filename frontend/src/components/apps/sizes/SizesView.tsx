@@ -160,6 +160,17 @@ function outcomeOf(side: Side): Outcome {
   };
 }
 
+/**
+ * The two bodies' canonical names when both can be drawn, else null: a comparison with a
+ * side that can't be drawn is a page of what went wrong, which search engines are kept from.
+ */
+export function drawnPair(comparison: Comparison): [string, string] | null {
+  const [first, second] = comparison.stars.map(outcomeOf);
+  return first.kind === "body" && second.kind === "body"
+    ? [first.object.canonical_name, second.object.canonical_name]
+    : null;
+}
+
 function withArticle(text: string) {
   return `${/^[aeiou]/i.test(text) ? "an" : "a"} ${text}`;
 }

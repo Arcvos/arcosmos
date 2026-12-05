@@ -8,6 +8,7 @@ import { ExampleLists, ListForm, type ExampleList } from "#/components/apps/reso
 import { ResultsView, type Choosing } from "#/components/apps/resolve/ResultsView";
 import { chunk, MAX_LINES, parseList, type ListLine } from "#/components/apps/resolve/list";
 import type { BatchError, Row } from "#/components/apps/resolve/types";
+import { pageHead, siteUrl } from "#/lib/site";
 import { BATCH_SIZE, resolveBatch } from "#/server/resolve";
 
 const EXAMPLES: ExampleList[] = [
@@ -124,16 +125,13 @@ const UNREACHABLE: BatchError = {
 };
 
 export const Route = createFileRoute("/apps/resolve")({
-  head: () => ({
-    meta: [
-      { title: "Batch resolver | Arcosmos" },
-      {
-        name: "description",
-        content:
-          "Paste a list of star, exoplanet and galaxy names or catalog designations, and get back each one's canonical object, id and position, with how it matched.",
-      },
-    ],
-  }),
+  head: () =>
+    pageHead({
+      title: "Batch resolver | Arcosmos",
+      description:
+        "Paste a list of star, exoplanet and galaxy names or catalog designations, and get back each one's canonical object, id and position, with how it matched.",
+      canonical: siteUrl("/apps/resolve"),
+    }),
   component: ResolvePage,
 });
 

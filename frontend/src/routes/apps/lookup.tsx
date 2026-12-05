@@ -6,6 +6,7 @@ import type { Example } from "#/components/apps/SearchForm";
 import { ObjectView } from "#/components/apps/lookup/ObjectView";
 import { PanelPage } from "#/components/apps/viewport/Viewport";
 import { ViewportPanel } from "#/components/apps/viewport/ViewportPanel";
+import { isComputedGaiaId, pageHead, siteUrl } from "#/lib/site";
 import { lookupObject } from "#/server/objects";
 
 interface LookupSearch {
@@ -36,20 +37,22 @@ export const Route = createFileRoute("/apps/lookup")({
   },
   loaderDeps: ({ search }) => ({ q: search.q }),
   loader: ({ deps }) => lookupObject({ data: deps.q ?? DEFAULT_OBJECT }),
-  head: ({ loaderData, match }) => {
+  head: ({ loaderData }) => {
     const body = loaderData?.object;
-    const name = match.search.q && body && "data" in body ? body.data.canonical_name : null;
-    return {
-      meta: [
-        { title: name ? `${name} | Object lookup | Arcosmos` : "Object lookup | Arcosmos" },
-        {
-          name: "description",
-          content: name
-            ? `${name} in Arcosmos: every identifier, measurement and classification the hosted catalogs publish for it, each traced to its source.`
-            : "Look up any star, exoplanet or galaxy by name or catalog designation, and see what SIMBAD, the NASA Exoplanet Archive and the nearby-star catalogs each say about it.",
-        },
-      ],
-    };
+    const object = body && "data" in body ? body.data : null;
+    // The default object's page is the app's own; any other is known by its canonical name,
+    // however it was asked for (another name, a designation, its id).
+    const name = object && object.canonical_name !== DEFAULT_OBJECT ? object.canonical_name : null;
+    return pageHead({
+      title: name ? `${name} | Object lookup | Arcosmos` : "Object lookup | Arcosmos",
+      description: name
+        ? `${name} in Arcosmos: every identifier, measurement and classification the hosted catalogs publish for it, each traced to its source.`
+        : "Look up any star, exoplanet or galaxy by name or catalog designation, and see what SIMBAD, the NASA Exoplanet Archive and the nearby-star catalogs each say about it.",
+      canonical: siteUrl("/apps/lookup", { q: name }),
+      // A query that found nothing (or several things), and a Gaia source with no row of its
+      // own, stay out of search.
+      noindex: !object || isComputedGaiaId(object.id),
+    });
   },
   component: LookupPage,
   errorComponent: LookupError,

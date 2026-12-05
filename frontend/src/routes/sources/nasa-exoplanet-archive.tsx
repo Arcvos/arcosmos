@@ -9,18 +9,16 @@ import {
   type Endpoint,
   type Fact,
 } from "#/components/sources/SourcePage";
+import { pageHead, siteUrl } from "#/lib/site";
 
 export const Route = createFileRoute("/sources/nasa-exoplanet-archive")({
-  head: () => ({
-    meta: [
-      { title: "NASA Exoplanet Archive | Data sources | Arcosmos" },
-      {
-        name: "description",
-        content:
-          "How Arcosmos uses the NASA Exoplanet Archive: every confirmed planet, every published parameter set and every host star, hosted in full with uncertainties and limits as published.",
-      },
-    ],
-  }),
+  head: () =>
+    pageHead({
+      title: "NASA Exoplanet Archive | Data sources | Arcosmos",
+      description:
+        "How Arcosmos uses the NASA Exoplanet Archive: every confirmed planet, every published parameter set and every host star, hosted in full with uncertainties and limits as published.",
+      canonical: siteUrl("/sources/nasa-exoplanet-archive"),
+    }),
   component: ExoplanetArchivePage,
 });
 

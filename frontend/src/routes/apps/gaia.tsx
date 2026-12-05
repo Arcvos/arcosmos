@@ -7,6 +7,7 @@ import { QueryProblem } from "#/components/apps/QueryProblem";
 import type { Example } from "#/components/apps/SearchForm";
 import { PanelPage } from "#/components/apps/viewport/Viewport";
 import { ViewportPanel } from "#/components/apps/viewport/ViewportPanel";
+import { pageHead, siteUrl } from "#/lib/site";
 import { viewGaia } from "#/server/gaia";
 
 interface GaiaSearch {
@@ -44,16 +45,14 @@ export const Route = createFileRoute("/apps/gaia")({
   },
   // The same stars whatever the query: a query only flies the map (GaiaView, find).
   loader: () => viewGaia({ data: { q: ORIGIN, radius: OWN_RADIUS, planets: false } }),
-  head: () => ({
-    meta: [
-      { title: "Gaia | Arcosmos" },
-      {
-        name: "description",
-        content:
-          "Fly through the stars Gaia DR3 measured around the Sun in 3D, streamed as you move, with the nearby stars named from the Arcosmos API.",
-      },
-    ],
-  }),
+  // A query only flies the map, so every page of it is the app's own.
+  head: () =>
+    pageHead({
+      title: "Gaia | Arcosmos",
+      description:
+        "Fly through the stars Gaia DR3 measured around the Sun in 3D, streamed as you move, with the nearby stars named from the Arcosmos API.",
+      canonical: siteUrl("/apps/gaia"),
+    }),
   component: GaiaPage,
   errorComponent: GaiaError,
 });

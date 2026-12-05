@@ -2,22 +2,16 @@ import { useEffect, useState } from "react";
 import { Link, type LinkProps } from "@tanstack/react-router";
 import {
   ArrowRightIcon,
-  ChartScatterIcon,
   CombineIcon,
   CrosshairIcon,
   DatabaseIcon,
   EarthIcon,
   FlaskConicalIcon,
-  ListChecksIcon,
   MenuIcon,
   OrbitIcon,
-  ScalingIcon,
-  SearchIcon,
-  SparklesIcon,
-  SunIcon,
-  WaypointsIcon,
   type LucideIcon,
 } from "lucide-react";
+import { APPS as APP_LIST } from "#/components/apps/app-list";
 import { Wordmark } from "#/components/brand/Wordmark";
 import { AccountMenu, MobileAccountButton } from "#/components/layout/AccountMenu";
 import { DATA_SOURCES } from "#/components/sources/sources";
@@ -99,63 +93,21 @@ const PRODUCT: NavEntry[] = [
 
 const SOURCES: NavEntry[] = DATA_SOURCES;
 
-// Demo apps built on the public API. Each is a client of /api/v1, like any developer's.
+// Demo apps built on the public API (components/apps/app-list.ts), and one still to come.
 const APPS: NavEntry[] = [
-  {
-    title: "Object lookup",
-    to: "/apps/lookup",
-    description: "Resolve any name or designation and compare what every catalog says.",
-    icon: SearchIcon,
-  },
-  {
-    title: "Stellar neighborhood",
-    to: "/apps/neighborhood",
-    description: "The stars around any nearby star, mapped in 3D.",
-    icon: OrbitIcon,
-  },
-  {
-    title: "Gaia",
-    to: "/apps/gaia",
-    description: "The stars Gaia measured, mapped in 3D.",
-    icon: SparklesIcon,
-    badge: "Preview",
-  },
-  {
-    title: "H–R diagram",
-    to: "/apps/hr",
-    description: "Every nearby star by color and luminosity, to filter, select and explore.",
-    icon: ChartScatterIcon,
-  },
-  {
-    title: "Constellations",
-    to: "/apps/constellations",
-    description: "Twenty constellations to page through, every star a click away.",
-    icon: WaypointsIcon,
-  },
-  {
-    title: "System viewer",
-    to: "/apps/system",
-    description: "A star's planets and companions, with every paper's parameters side by side.",
-    icon: SunIcon,
-  },
-  {
-    title: "Size comparison",
-    to: "/apps/sizes",
-    description: "Any two stars side by side at their true relative size.",
-    icon: ScalingIcon,
-  },
+  ...APP_LIST.map(({ title, to, description, icon, badge }) => ({
+    title,
+    to,
+    description,
+    icon,
+    badge,
+  })),
   {
     title: "Exoplanet explorer",
     href: "#",
     description: "Filter and plot confirmed planets by size, orbit and temperature.",
     icon: EarthIcon,
     badge: "Soon",
-  },
-  {
-    title: "Batch resolver",
-    to: "/apps/resolve",
-    description: "Paste a list of names and get canonical objects and positions back.",
-    icon: ListChecksIcon,
   },
 ];
 

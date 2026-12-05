@@ -10,18 +10,16 @@ import {
   type Endpoint,
   type Fact,
 } from "#/components/sources/SourcePage";
+import { pageHead, siteUrl } from "#/lib/site";
 
 export const Route = createFileRoute("/sources/gaia")({
-  head: () => ({
-    meta: [
-      { title: "Gaia | Data sources | Arcosmos" },
-      {
-        name: "description",
-        content:
-          "How Arcosmos uses ESA's Gaia mission: every Gaia DR3 source hosted on Arcosmos's own storage and looked up by its ID, Gaia astrometry and photometry for the stars around the Sun, and DR4 kept apart under its own name.",
-      },
-    ],
-  }),
+  head: () =>
+    pageHead({
+      title: "Gaia | Data sources | Arcosmos",
+      description:
+        "How Arcosmos uses ESA's Gaia mission: every Gaia DR3 source hosted on Arcosmos's own storage and looked up by its ID, Gaia astrometry and photometry for the stars around the Sun, and DR4 kept apart under its own name.",
+      canonical: siteUrl("/sources/gaia"),
+    }),
   component: GaiaPage,
 });
 

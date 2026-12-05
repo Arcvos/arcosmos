@@ -10,18 +10,16 @@ import {
   type Endpoint,
   type Fact,
 } from "#/components/sources/SourcePage";
+import { pageHead, siteUrl } from "#/lib/site";
 
 export const Route = createFileRoute("/sources/literature")({
-  head: () => ({
-    meta: [
-      { title: "Literature compilation | Data sources | Arcosmos" },
-      {
-        name: "description",
-        content:
-          "Arcosmos's literature compilation: diameters, distances, temperatures and luminosities of famous supergiants and hypergiants that the catalogs miss, each copied by hand from its paper and cited.",
-      },
-    ],
-  }),
+  head: () =>
+    pageHead({
+      title: "Literature compilation | Data sources | Arcosmos",
+      description:
+        "Arcosmos's literature compilation: diameters, distances, temperatures and luminosities of famous supergiants and hypergiants that the catalogs miss, each copied by hand from its paper and cited.",
+      canonical: siteUrl("/sources/literature"),
+    }),
   component: LiteraturePage,
 });
 

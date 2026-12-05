@@ -8,6 +8,7 @@ import { AppUnreachable } from "#/components/apps/AppLayout";
 import { HrView } from "#/components/apps/hr/HrView";
 import { parseSearch, type HrSearch } from "#/components/apps/hr/search";
 import { identifierOf } from "#/lib/identifiers";
+import { pageHead, siteUrl } from "#/lib/site";
 import { PanelPage } from "#/components/apps/viewport/Viewport";
 import { ViewportPanel, type ExampleLink } from "#/components/apps/viewport/ViewportPanel";
 import { viewDiagram } from "#/server/hr";
@@ -87,17 +88,14 @@ export const Route = createFileRoute("/apps/hr")({
         : beyond && "data" in beyond
           ? beyond.data.canonical_name
           : null;
-    return {
-      meta: [
-        { title: name ? `${name} | H–R diagram | Arcosmos` : "H–R diagram | Arcosmos" },
-        {
-          name: "description",
-          content: name
-            ? `${name} on the Hertzsprung–Russell diagram of every star within about 100 parsecs of the Sun, by Gaia color and absolute magnitude.`
-            : "An interactive Hertzsprung–Russell diagram of every star within about 100 parsecs of the Sun, with the sky's brightest stars and supergiants marked: filter by distance, find a star, and select a group to see where it lies in space.",
-        },
-      ],
-    };
+    return pageHead({
+      title: name ? `${name} | H–R diagram | Arcosmos` : "H–R diagram | Arcosmos",
+      description: name
+        ? `${name} on the Hertzsprung–Russell diagram of every star within about 100 parsecs of the Sun, by Gaia color and absolute magnitude.`
+        : "An interactive Hertzsprung–Russell diagram of every star within about 100 parsecs of the Sun, with the sky's brightest stars and supergiants marked: filter by distance, find a star, and select a group to see where it lies in space.",
+      // The same diagram whatever is searched, filtered or selected: one page.
+      canonical: siteUrl("/apps/hr"),
+    });
   },
   component: HrPage,
   errorComponent: HrError,

@@ -14,6 +14,8 @@ import { Route as AccountRouteImport } from './routes/account'
 import { Route as ApiKeysRouteImport } from './routes/api-keys'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as AppsIndexRouteImport } from './routes/apps/index'
 import { Route as AppsConstellationsRouteImport } from './routes/apps/constellations'
 import { Route as AppsGaiaRouteImport } from './routes/apps/gaia'
 import { Route as AppsHrRouteImport } from './routes/apps/hr'
@@ -23,8 +25,10 @@ import { Route as AppsResolveRouteImport } from './routes/apps/resolve'
 import { Route as AppsSizesRouteImport } from './routes/apps/sizes'
 import { Route as AppsSystemRouteImport } from './routes/apps/system'
 import { Route as AuthSplatRouteImport } from './routes/auth/$'
+import { Route as DocsIndexRouteImport } from './routes/docs/index'
 import { Route as DocsApiRouteImport } from './routes/docs/api'
 import { Route as LabsIndexRouteImport } from './routes/labs/index'
+import { Route as SourcesIndexRouteImport } from './routes/sources/index'
 import { Route as SourcesGaiaRouteImport } from './routes/sources/gaia'
 import { Route as SourcesLiteratureRouteImport } from './routes/sources/literature'
 import { Route as SourcesNasaExoplanetArchiveRouteImport } from './routes/sources/nasa-exoplanet-archive'
@@ -60,6 +64,16 @@ const PricingRoute = PricingRouteImport.update({
 const SignInRoute = SignInRouteImport.update({
   id: '/sign-in',
   path: '/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppsIndexRoute = AppsIndexRouteImport.update({
+  id: '/apps/',
+  path: '/apps/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppsConstellationsRoute = AppsConstellationsRouteImport.update({
@@ -107,6 +121,11 @@ const AuthSplatRoute = AuthSplatRouteImport.update({
   path: '/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DocsIndexRoute = DocsIndexRouteImport.update({
+  id: '/docs/',
+  path: '/docs/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DocsApiRoute = DocsApiRouteImport.update({
   id: '/docs/api',
   path: '/docs/api',
@@ -115,6 +134,11 @@ const DocsApiRoute = DocsApiRouteImport.update({
 const LabsIndexRoute = LabsIndexRouteImport.update({
   id: '/labs/',
   path: '/labs/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SourcesIndexRoute = SourcesIndexRouteImport.update({
+  id: '/sources/',
+  path: '/sources/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SourcesGaiaRoute = SourcesGaiaRouteImport.update({
@@ -181,6 +205,7 @@ export interface FileRoutesByFullPath {
   '/api-keys': typeof ApiKeysRoute
   '/pricing': typeof PricingRoute
   '/sign-in': typeof SignInRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/apps/constellations': typeof AppsConstellationsRoute
   '/apps/gaia': typeof AppsGaiaRouteWithChildren
   '/apps/hr': typeof AppsHrRouteWithChildren
@@ -196,7 +221,10 @@ export interface FileRoutesByFullPath {
   '/sources/nasa-exoplanet-archive': typeof SourcesNasaExoplanetArchiveRoute
   '/sources/simbad': typeof SourcesSimbadRoute
   '/sources/vizier': typeof SourcesVizierRoute
+  '/apps/': typeof AppsIndexRoute
+  '/docs/': typeof DocsIndexRoute
   '/labs/': typeof LabsIndexRoute
+  '/sources/': typeof SourcesIndexRoute
   '/apps/gaia/stars.arrow': typeof AppsGaiaStarsDotarrowRoute
   '/apps/hr/stars.arrow': typeof AppsHrStarsDotarrowRoute
   '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
@@ -210,6 +238,7 @@ export interface FileRoutesByTo {
   '/api-keys': typeof ApiKeysRoute
   '/pricing': typeof PricingRoute
   '/sign-in': typeof SignInRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/apps/constellations': typeof AppsConstellationsRoute
   '/apps/gaia': typeof AppsGaiaRouteWithChildren
   '/apps/hr': typeof AppsHrRouteWithChildren
@@ -225,7 +254,10 @@ export interface FileRoutesByTo {
   '/sources/nasa-exoplanet-archive': typeof SourcesNasaExoplanetArchiveRoute
   '/sources/simbad': typeof SourcesSimbadRoute
   '/sources/vizier': typeof SourcesVizierRoute
+  '/apps': typeof AppsIndexRoute
+  '/docs': typeof DocsIndexRoute
   '/labs': typeof LabsIndexRoute
+  '/sources': typeof SourcesIndexRoute
   '/apps/gaia/stars.arrow': typeof AppsGaiaStarsDotarrowRoute
   '/apps/hr/stars.arrow': typeof AppsHrStarsDotarrowRoute
   '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
@@ -240,6 +272,7 @@ export interface FileRoutesById {
   '/api-keys': typeof ApiKeysRoute
   '/pricing': typeof PricingRoute
   '/sign-in': typeof SignInRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/apps/constellations': typeof AppsConstellationsRoute
   '/apps/gaia': typeof AppsGaiaRouteWithChildren
   '/apps/hr': typeof AppsHrRouteWithChildren
@@ -255,7 +288,10 @@ export interface FileRoutesById {
   '/sources/nasa-exoplanet-archive': typeof SourcesNasaExoplanetArchiveRoute
   '/sources/simbad': typeof SourcesSimbadRoute
   '/sources/vizier': typeof SourcesVizierRoute
+  '/apps/': typeof AppsIndexRoute
+  '/docs/': typeof DocsIndexRoute
   '/labs/': typeof LabsIndexRoute
+  '/sources/': typeof SourcesIndexRoute
   '/apps/gaia/stars.arrow': typeof AppsGaiaStarsDotarrowRoute
   '/apps/hr/stars.arrow': typeof AppsHrStarsDotarrowRoute
   '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
@@ -271,6 +307,7 @@ export interface FileRouteTypes {
     | '/api-keys'
     | '/pricing'
     | '/sign-in'
+    | '/sitemap.xml'
     | '/apps/constellations'
     | '/apps/gaia'
     | '/apps/hr'
@@ -286,7 +323,10 @@ export interface FileRouteTypes {
     | '/sources/nasa-exoplanet-archive'
     | '/sources/simbad'
     | '/sources/vizier'
+    | '/apps/'
+    | '/docs/'
     | '/labs/'
+    | '/sources/'
     | '/apps/gaia/stars.arrow'
     | '/apps/hr/stars.arrow'
     | '/apps/neighborhood/stars.arrow'
@@ -300,6 +340,7 @@ export interface FileRouteTypes {
     | '/api-keys'
     | '/pricing'
     | '/sign-in'
+    | '/sitemap.xml'
     | '/apps/constellations'
     | '/apps/gaia'
     | '/apps/hr'
@@ -315,7 +356,10 @@ export interface FileRouteTypes {
     | '/sources/nasa-exoplanet-archive'
     | '/sources/simbad'
     | '/sources/vizier'
+    | '/apps'
+    | '/docs'
     | '/labs'
+    | '/sources'
     | '/apps/gaia/stars.arrow'
     | '/apps/hr/stars.arrow'
     | '/apps/neighborhood/stars.arrow'
@@ -329,6 +373,7 @@ export interface FileRouteTypes {
     | '/api-keys'
     | '/pricing'
     | '/sign-in'
+    | '/sitemap.xml'
     | '/apps/constellations'
     | '/apps/gaia'
     | '/apps/hr'
@@ -344,7 +389,10 @@ export interface FileRouteTypes {
     | '/sources/nasa-exoplanet-archive'
     | '/sources/simbad'
     | '/sources/vizier'
+    | '/apps/'
+    | '/docs/'
     | '/labs/'
+    | '/sources/'
     | '/apps/gaia/stars.arrow'
     | '/apps/hr/stars.arrow'
     | '/apps/neighborhood/stars.arrow'
@@ -359,6 +407,7 @@ export interface RootRouteChildren {
   ApiKeysRoute: typeof ApiKeysRoute
   PricingRoute: typeof PricingRoute
   SignInRoute: typeof SignInRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   AppsConstellationsRoute: typeof AppsConstellationsRoute
   AppsGaiaRoute: typeof AppsGaiaRouteWithChildren
   AppsHrRoute: typeof AppsHrRouteWithChildren
@@ -374,7 +423,10 @@ export interface RootRouteChildren {
   SourcesNasaExoplanetArchiveRoute: typeof SourcesNasaExoplanetArchiveRoute
   SourcesSimbadRoute: typeof SourcesSimbadRoute
   SourcesVizierRoute: typeof SourcesVizierRoute
+  AppsIndexRoute: typeof AppsIndexRoute
+  DocsIndexRoute: typeof DocsIndexRoute
   LabsIndexRoute: typeof LabsIndexRoute
+  SourcesIndexRoute: typeof SourcesIndexRoute
   LabsLabActivityRoute: typeof LabsLabActivityRoute
   LabsLabIndexRoute: typeof LabsLabIndexRoute
 }
@@ -414,6 +466,20 @@ declare module '@tanstack/react-router' {
       path: '/sign-in'
       fullPath: '/sign-in'
       preLoaderRoute: typeof SignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/apps/': {
+      id: '/apps/'
+      path: '/apps'
+      fullPath: '/apps/'
+      preLoaderRoute: typeof AppsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/apps/constellations': {
@@ -479,6 +545,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/docs/': {
+      id: '/docs/'
+      path: '/docs'
+      fullPath: '/docs/'
+      preLoaderRoute: typeof DocsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/docs/api': {
       id: '/docs/api'
       path: '/docs/api'
@@ -491,6 +564,13 @@ declare module '@tanstack/react-router' {
       path: '/labs'
       fullPath: '/labs/'
       preLoaderRoute: typeof LabsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sources/': {
+      id: '/sources/'
+      path: '/sources'
+      fullPath: '/sources/'
+      preLoaderRoute: typeof SourcesIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sources/gaia': {
@@ -624,6 +704,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiKeysRoute: ApiKeysRoute,
   PricingRoute: PricingRoute,
   SignInRoute: SignInRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   AppsConstellationsRoute: AppsConstellationsRoute,
   AppsGaiaRoute: AppsGaiaRouteWithChildren,
   AppsHrRoute: AppsHrRouteWithChildren,
@@ -639,7 +720,10 @@ const rootRouteChildren: RootRouteChildren = {
   SourcesNasaExoplanetArchiveRoute: SourcesNasaExoplanetArchiveRoute,
   SourcesSimbadRoute: SourcesSimbadRoute,
   SourcesVizierRoute: SourcesVizierRoute,
+  AppsIndexRoute: AppsIndexRoute,
+  DocsIndexRoute: DocsIndexRoute,
   LabsIndexRoute: LabsIndexRoute,
+  SourcesIndexRoute: SourcesIndexRoute,
   LabsLabActivityRoute: LabsLabActivityRoute,
   LabsLabIndexRoute: LabsLabIndexRoute,
 }

@@ -10,7 +10,8 @@ import { HrView } from "#/components/apps/hr/HrView";
 import { parseSearch, type HrSearch } from "#/components/apps/hr/search";
 import { AppPage, PageBody } from "#/components/apps/viewport/Viewport";
 import { identifierOf } from "#/lib/identifiers";
-import { activityOf, labOf, labPage, reportSource, stepLink } from "#/lib/labs";
+import { activityOf, labOf, labPage, reportSource, stepLink, stepUrl } from "#/lib/labs";
+import { SITE_ORIGIN, pageHead } from "#/lib/site";
 import { viewDiagram } from "#/server/hr";
 
 /** The diagram's own state, and which step of the activity is shown. */
@@ -47,12 +48,14 @@ export const Route = createFileRoute("/labs/$lab/$activity")({
   head: ({ params }) => {
     const lab = labOf(params.lab);
     const activity = lab && activityOf(lab, params.activity);
-    return {
-      meta: [
-        { title: `${activity?.title ?? "Activity"} | ${lab?.short ?? "Lab"} | Arcosmos` },
-        ...(activity ? [{ name: "description", content: activity.summary }] : []),
-      ],
-    };
+    if (!lab || !activity) return { meta: [{ title: "Activity | Arcosmos" }] };
+    return pageHead({
+      title: `${activity.title} | ${lab.short} | Arcosmos`,
+      description: activity.summary,
+      // Every step of an activity, and every change a student makes to the diagram, is the
+      // activity as its first step opens it.
+      canonical: stepUrl(SITE_ORIGIN, lab, activity, 0),
+    });
   },
   component: ActivityPage,
   errorComponent: ActivityError,

@@ -6,6 +6,7 @@ import type { Example } from "#/components/apps/SearchForm";
 import { SystemView } from "#/components/apps/system/SystemView";
 import { PanelPage } from "#/components/apps/viewport/Viewport";
 import { ViewportPanel } from "#/components/apps/viewport/ViewportPanel";
+import { pageHead, siteUrl } from "#/lib/site";
 import { viewSystem } from "#/server/system";
 
 interface SystemSearch {
@@ -44,24 +45,24 @@ export const Route = createFileRoute("/apps/system")({
   // Picking what to compare changes only `compare`, which the page reads; the system and
   // its parameter sets stay as loaded.
   shouldReload: false,
-  head: ({ loaderData, match }) => {
+  head: ({ loaderData }) => {
     const body = loaderData?.system;
-    const name =
-      match.search.q && body && "data" in body
+    const system =
+      body && "data" in body
         ? (body.data.system?.object ?? body.data.stars[0]?.object ?? body.metadata.target)
             .canonical_name
         : null;
-    return {
-      meta: [
-        { title: name ? `${name} | System viewer | Arcosmos` : "System viewer | Arcosmos" },
-        {
-          name: "description",
-          content: name
-            ? `The ${name} system in Arcosmos: its stars, its planets' orbits, and every parameter set published for them.`
-            : "See any star's planets and companions, drawn from published orbits, with every paper's parameter set side by side.",
-        },
-      ],
-    };
+    // The default system's page is the app's own; any other is known by the system's name,
+    // whichever of its stars or planets was asked for. `compare` only picks a table.
+    const name = system !== DEFAULT_SYSTEM ? system : null;
+    return pageHead({
+      title: name ? `${name} | System viewer | Arcosmos` : "System viewer | Arcosmos",
+      description: name
+        ? `The ${name} system in Arcosmos: its stars, its planets' orbits, and every parameter set published for them.`
+        : "See any star's planets and companions, drawn from published orbits, with every paper's parameter set side by side.",
+      canonical: siteUrl("/apps/system", { q: name }),
+      noindex: system === null,
+    });
   },
   component: SystemPage,
   errorComponent: SystemError,

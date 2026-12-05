@@ -9,6 +9,7 @@ import { QueryProblem } from "#/components/apps/QueryProblem";
 import type { Example } from "#/components/apps/SearchForm";
 import { PanelPage } from "#/components/apps/viewport/Viewport";
 import { ViewportPanel } from "#/components/apps/viewport/ViewportPanel";
+import { pageHead, siteUrl } from "#/lib/site";
 import { viewNeighborhood } from "#/server/neighborhood";
 
 interface NeighborhoodSearch {
@@ -60,25 +61,22 @@ export const Route = createFileRoute("/apps/neighborhood")({
     }),
   head: ({ loaderData, match }) => {
     const first = loaderData?.first;
-    const name =
-      match.search.q && first && "data" in first
-        ? first.metadata.center.object.canonical_name
-        : null;
-    return {
-      meta: [
-        {
-          title: name
-            ? `${name} | Stellar neighborhood | Arcosmos`
-            : "Stellar neighborhood | Arcosmos",
-        },
-        {
-          name: "description",
-          content: name
-            ? `The stars around ${name}, mapped in 3D from their parallaxes, with distances, uncertainties and Gaia photometry from the Arcosmos API.`
-            : "Map the stars around any star within about 326 light-years of the Sun in 3D, with distances, uncertainties and Gaia photometry.",
-        },
-      ],
-    };
+    const center = first && "data" in first ? first.metadata.center.object.canonical_name : null;
+    // The Sun's map is the app's own; any other center is known by its canonical name. The
+    // radius and the planet filter make a different map, so they stay in its address.
+    const name = center !== DEFAULT_CENTER ? center : null;
+    return pageHead({
+      title: name ? `${name} | Stellar neighborhood | Arcosmos` : "Stellar neighborhood | Arcosmos",
+      description: name
+        ? `The stars around ${name}, mapped in 3D from their parallaxes, with distances, uncertainties and Gaia photometry from the Arcosmos API.`
+        : "Map the stars around any star within about 326 light-years of the Sun in 3D, with distances, uncertainties and Gaia photometry.",
+      canonical: siteUrl("/apps/neighborhood", {
+        q: name,
+        radius: match.search.radius,
+        planets: match.search.planets,
+      }),
+      noindex: center === null,
+    });
   },
   component: NeighborhoodPage,
   errorComponent: NeighborhoodError,

@@ -12,18 +12,16 @@ import {
   type Endpoint,
   type Fact,
 } from "#/components/sources/SourcePage";
+import { pageHead, siteUrl } from "#/lib/site";
 
 export const Route = createFileRoute("/sources/vizier")({
-  head: () => ({
-    meta: [
-      { title: "VizieR | Data sources | Arcosmos" },
-      {
-        name: "description",
-        content:
-          "How Arcosmos uses VizieR, the CDS library of published astronomical catalogs: popular catalogs hosted in full, among them CNS5 and GCNS, which map the stars around the Sun, Hipparcos for the brightest stars, and JMDC's and JSDC's star diameters.",
-      },
-    ],
-  }),
+  head: () =>
+    pageHead({
+      title: "VizieR | Data sources | Arcosmos",
+      description:
+        "How Arcosmos uses VizieR, the CDS library of published astronomical catalogs: popular catalogs hosted in full, among them CNS5 and GCNS, which map the stars around the Sun, Hipparcos for the brightest stars, and JMDC's and JSDC's star diameters.",
+      canonical: siteUrl("/sources/vizier"),
+    }),
   component: VizierPage,
 });
 

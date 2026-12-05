@@ -1277,6 +1277,35 @@ the shared component allows null wherever it is used.
   same Hono version. They take `apache-arrow` from it too: the API writes `GET /stars/all`, the
   neighborhood app reads it.
 
+**Search engines** (begun 2026-12-05; the plan and its tracker are the Claude Doc
+[Arcosmos SEO audit](https://claude.ai/artifact/5ftxsXKBMLxHuTnBpKdbUq)). The free apps are
+meant to bring visitors from search, so every public page is built to be found:
+
+- **Every page's head comes from `pageHead`** (`frontend/src/lib/site.ts`): title,
+  description, Open Graph, and a canonical link on `https://arcosmos.space` (`siteUrl`),
+  whatever address served it. Give a leaf route its own canonical, never the root: TanStack's
+  head dedupes meta tags by name, but not links.
+- **One canonical address per result.** An app's canonical names the result by its canonical
+  name (`?q=Betelgeuse` for `?q=alf Ori`), keeps only what changes the page (the
+  neighborhood's radius, both sides of a comparison), and leaves out what is only a view
+  (picks, filters, `compare`). An app's default result is the bare path. The H–R diagram, the
+  Gaia viewer and the batch resolver are always their bare path.
+- **`noindex`, and no canonical,** for a query that found nothing or can't be drawn, and for an
+  object known only by its computed Gaia id (`isComputedGaiaId`): 1.8 billion pages with
+  nothing to say. Signed-in pages carry `noindex` too, and robots.txt lets them be crawled so
+  it is seen.
+- **Crawlable links:** the header's menus render their links only when opened, so the footer
+  (`SiteFooter.tsx`) and the hubs `/apps` and `/sources` link every app and source in the
+  server's HTML. All of them, the home page and the sitemap read the list of apps from
+  `components/apps/app-list.ts`. Add an app there.
+- **`/sitemap.xml`** (`lib/sitemap.ts`) lists the home page, the hubs, every app, constellation,
+  source, lab and activity, the reference and pricing, each by its canonical address.
+  `frontend/public/robots.txt` names it; Cloudflare's managed robots.txt adds its own block
+  above ours.
+- **A path that matches nothing** is a 404 with a page of its own (`notFoundComponent` in
+  `__root.tsx`); `/docs` redirects to `/docs/api` (301). The workers.dev copy is off
+  (`workers_dev: false`).
+
 **Demo apps** live under `/apps` (`frontend/src/routes/apps/`, components in
 `frontend/src/components/apps/`) and are listed in the header's Apps menu. Each is an ordinary
 API client:

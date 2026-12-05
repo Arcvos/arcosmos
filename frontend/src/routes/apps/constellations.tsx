@@ -5,6 +5,8 @@ import { FIGURES } from "#/components/apps/constellations/figures";
 import { PanelPage } from "#/components/apps/viewport/Viewport";
 import { ViewportPanel } from "#/components/apps/viewport/ViewportPanel";
 import { loadConstellation } from "#/components/apps/constellations/data";
+import { pageHead } from "#/lib/site";
+import { constellationUrl } from "#/components/apps/constellations/address";
 
 interface ConstellationsSearch {
   /** The constellation shown, by its key (`ursa-major`). Without one, the first. */
@@ -41,21 +43,16 @@ export const Route = createFileRoute("/apps/constellations")({
   head: ({ match }) => {
     const figure = FIGURES[indexOf(match.search.c)];
     const chosen = match.search.c !== undefined;
-    return {
-      meta: [
-        {
-          title: chosen
-            ? `${figure.name}, ${figure.meaning} | Constellations | Arcosmos`
-            : "Constellations | Arcosmos",
-        },
-        {
-          name: "description",
-          content: chosen
-            ? `${figure.name}, ${figure.meaning}: its ${figure.stars.length} stars at their positions on the sky, each named and a click away from what's known about it.`
-            : "Page through twenty of the best-known constellations. Every star is named, and a click shows what's known about it.",
-        },
-      ],
-    };
+    return pageHead({
+      title: chosen
+        ? `${figure.name}, ${figure.meaning} | Constellations | Arcosmos`
+        : "Constellations | Arcosmos",
+      description: chosen
+        ? `${figure.name}, ${figure.meaning}: its ${figure.stars.length} stars at their positions on the sky, each named and a click away from what's known about it.`
+        : "Page through twenty of the best-known constellations. Every star is named, and a click shows what's known about it.",
+      // The picked star only opens a card; the first constellation's page is the app's own.
+      canonical: constellationUrl(figure.key),
+    });
   },
   component: ConstellationsPage,
   errorComponent: ConstellationsError,

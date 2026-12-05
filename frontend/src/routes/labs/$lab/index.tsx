@@ -15,6 +15,7 @@ import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
 import { authClient } from "#/lib/auth-client";
 import { activityOf, labOf, reportSource, stepLink, type Lab } from "#/lib/labs";
+import { pageHead, siteUrl } from "#/lib/site";
 import { labKey } from "#/server/labs";
 
 // A lab's own page: what it is, its activities, each to start as a student or to open the
@@ -25,14 +26,13 @@ export const Route = createFileRoute("/labs/$lab/")({
   },
   head: ({ params }) => {
     const lab = labOf(params.lab);
-    return {
-      meta: lab
-        ? [
-            { title: `${lab.short} | Classroom | Arcosmos` },
-            { name: "description", content: lab.description },
-          ]
-        : [],
-    };
+    return lab
+      ? pageHead({
+          title: `${lab.short} | Classroom | Arcosmos`,
+          description: lab.description,
+          canonical: siteUrl(`/labs/${lab.id}`),
+        })
+      : {};
   },
   component: LabRoute,
 });

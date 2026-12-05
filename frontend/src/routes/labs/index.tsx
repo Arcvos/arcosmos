@@ -4,18 +4,16 @@ import { LabsHeading, LabsPage, LabsSection, Point } from "#/components/labs/Lab
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
 import { LABS } from "#/lib/labs";
+import { pageHead, siteUrl } from "#/lib/site";
 
 export const Route = createFileRoute("/labs/")({
-  head: () => ({
-    meta: [
-      { title: "Classroom: astronomy labs on real data | Arcosmos" },
-      {
-        name: "description",
-        content:
-          "Labs for introductory astronomy, built on Arcosmos's instruments: students work on real catalog data, a step at a time, with checked answers, a report to hand in and an instructor's key.",
-      },
-    ],
-  }),
+  head: () =>
+    pageHead({
+      title: "Classroom: astronomy labs on real data | Arcosmos",
+      description:
+        "Labs for introductory astronomy, built on Arcosmos's instruments: students work on real catalog data, a step at a time, with checked answers, a report to hand in and an instructor's key.",
+      canonical: siteUrl("/labs"),
+    }),
   component: Classroom,
 });
 

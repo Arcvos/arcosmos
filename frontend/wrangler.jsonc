@@ -5,7 +5,10 @@
   "compatibility_flags": ["nodejs_compat"],
   "main": "@tanstack/react-start/server-entry",
   "observability": { "enabled": true },
-  // Production. The workers.dev address still answers, but isn't the official one.
+  // Only the custom domain serves the site: the workers.dev copy was a second site with the
+  // same pages for search engines to find. (Preview copies point to it by their canonical tags.)
+  "workers_dev": false,
+  // Production.
   "routes": [{ "pattern": "arcosmos.space", "custom_domain": true }],
   // The API's public address, shown in the apps' curl examples and the reference's servers
   // ("Try it"). Requests travel over the API service binding below (src/server/api.ts).

@@ -1,7 +1,13 @@
 import { createFileRoute, useRouterState, type ErrorComponentProps } from "@tanstack/react-router";
 import { AppUnreachable } from "#/components/apps/AppLayout";
-import { InlinePanel, SizesView, type PairExample } from "#/components/apps/sizes/SizesView";
+import {
+  InlinePanel,
+  SizesView,
+  drawnPair,
+  type PairExample,
+} from "#/components/apps/sizes/SizesView";
 import { PanelPage } from "#/components/apps/viewport/Viewport";
+import { pageHead, siteUrl } from "#/lib/site";
 import { compareSizes } from "#/server/sizes";
 
 interface SizesSearch {
@@ -46,21 +52,20 @@ export const Route = createFileRoute("/apps/sizes")({
       "data" in s.object ? s.object.data.canonical_name : s.query,
     );
     const chosen = (match.search.a || match.search.b) && names;
-    return {
-      meta: [
-        {
-          title: chosen
-            ? `${chosen[0]} vs ${chosen[1]} | Size comparison | Arcosmos`
-            : "Size comparison | Arcosmos",
-        },
-        {
-          name: "description",
-          content: chosen
-            ? `${chosen[0]} and ${chosen[1]} side by side at their true relative size, from measured angular diameters and published radii.`
-            : "Put any two stars or planets side by side at their true relative size, from the Sun next to a red supergiant to an Earth-sized planet beside its star, with every radius traced to its source.",
-        },
-      ],
-    };
+    // Both bodies drawn, by their canonical names; the default pair's page is the app's own.
+    const pair = loaderData ? drawnPair(loaderData) : null;
+    const own = pair && pair[0] === DEFAULT.a && pair[1] === DEFAULT.b;
+    return pageHead({
+      title: chosen
+        ? `${chosen[0]} vs ${chosen[1]} | Size comparison | Arcosmos`
+        : "Size comparison | Arcosmos",
+      description: chosen
+        ? `${chosen[0]} and ${chosen[1]} side by side at their true relative size, from measured angular diameters and published radii.`
+        : "Put any two stars or planets side by side at their true relative size, from the Sun next to a red supergiant to an Earth-sized planet beside its star, with every radius traced to its source.",
+      canonical: siteUrl("/apps/sizes", pair && !own ? { a: pair[0], b: pair[1] } : {}),
+      // A side that couldn't be drawn makes the page what went wrong.
+      noindex: !pair,
+    });
   },
   component: SizesPage,
   errorComponent: SizesError,

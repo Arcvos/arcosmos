@@ -1,6 +1,9 @@
-import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
+import { HeadContent, Link, Scripts, createRootRoute } from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
+import { AppCards } from '#/components/apps/AppCards'
+import { ContentPage, PageHeading, PageSection } from '#/components/layout/ContentPage'
+import { SiteFooter } from '#/components/layout/SiteFooter'
 import { SiteHeader } from '#/components/layout/SiteHeader'
 import { TooltipProvider } from '#/components/ui/tooltip'
 
@@ -47,7 +50,25 @@ export const Route = createRootRoute({
     ],
   }),
   shellComponent: RootDocument,
+  notFoundComponent: NotFound,
 })
+
+/** A page that doesn't exist (a 404): where to go instead, so a stale link still leads somewhere. */
+function NotFound() {
+  return (
+    <ContentPage>
+      <PageHeading eyebrow="404" title="Page not found">
+        <p>
+          There is no page at this address. The apps below are a good place to start, or go to
+          the <Link to="/" className="text-foreground underline underline-offset-4">home page</Link>.
+        </p>
+      </PageHeading>
+      <PageSection title="Apps">
+        <AppCards />
+      </PageSection>
+    </ContentPage>
+  )
+}
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (
@@ -59,6 +80,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <TooltipProvider delayDuration={150}>
           <SiteHeader />
           {children}
+          <SiteFooter />
         </TooltipProvider>
         <TanStackDevtools
           config={{

@@ -1,0 +1,11 @@
+# Arcosmos. Every page may be crawled. The account pages carry their own noindex, so they
+# stay crawlable for search engines to see it.
+User-agent: *
+# Sign-in's own requests, relayed to the API.
+Disallow: /auth/
+# Every star in a table as one Arrow stream (about 25 MB), which apps read as they draw.
+Disallow: /*.arrow$
+# The Gaia field's octree: tens of thousands of binary node files.
+Disallow: /gaia-octree/
+
+Sitemap: https://arcosmos.space/sitemap.xml

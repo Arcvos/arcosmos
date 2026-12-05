@@ -9,18 +9,16 @@ import {
   type Endpoint,
   type Fact,
 } from "#/components/sources/SourcePage";
+import { pageHead, siteUrl } from "#/lib/site";
 
 export const Route = createFileRoute("/sources/simbad")({
-  head: () => ({
-    meta: [
-      { title: "SIMBAD | Data sources | Arcosmos" },
-      {
-        name: "description",
-        content:
-          "How Arcosmos uses SIMBAD, the CDS reference database for objects beyond the solar system: its objects, identifiers, types and hierarchy, hosted in full and kept in sync.",
-      },
-    ],
-  }),
+  head: () =>
+    pageHead({
+      title: "SIMBAD | Data sources | Arcosmos",
+      description:
+        "How Arcosmos uses SIMBAD, the CDS reference database for objects beyond the solar system: its objects, identifiers, types and hierarchy, hosted in full and kept in sync.",
+      canonical: siteUrl("/sources/simbad"),
+    }),
   component: SimbadPage,
 });
 

@@ -25,18 +25,16 @@ import {
   TableHeader,
   TableRow,
 } from "#/components/ui/table";
+import { pageHead, siteUrl } from "#/lib/site";
 
 export const Route = createFileRoute("/pricing")({
-  head: () => ({
-    meta: [
-      { title: "Pricing | Arcosmos" },
-      {
-        name: "description",
-        content:
-          "Arcosmos API pricing. A free sandbox of 10,000 requests a month, and paid plans from $19 for production apps and research pipelines. Every endpoint, uncertainty and citation on every plan.",
-      },
-    ],
-  }),
+  head: () =>
+    pageHead({
+      title: "Pricing | Arcosmos",
+      description:
+        "Arcosmos API pricing. A free sandbox of 10,000 requests a month, and paid plans from $19 for production apps and research pipelines. Every endpoint, uncertainty and citation on every plan.",
+      canonical: siteUrl("/pricing"),
+    }),
   component: Pricing,
 });
 
