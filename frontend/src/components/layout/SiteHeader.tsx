@@ -49,6 +49,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "#/components/ui/sheet";
+import { LAB_IDS } from "#/lib/lab-ids";
 
 /** A page that exists goes through the router (`to`); a placeholder is a plain `href`. */
 type Destination = { to: LinkProps["to"] } | { href: string };
@@ -161,7 +162,8 @@ const APPS: NavEntry[] = [
 type HeaderLink = { title: string } & Destination;
 
 const LINKS: HeaderLink[] = [
-  { title: "Classroom", to: "/labs" },
+  // A clone of the public repo has no labs (lib/labs.ts), so no Classroom to link to.
+  ...(LAB_IDS.length > 0 ? [{ title: "Classroom", to: "/labs" } as const] : []),
   { title: "Docs", to: "/docs/api" },
   { title: "Pricing", to: "/pricing" },
   { title: "Changelog", href: "#" },

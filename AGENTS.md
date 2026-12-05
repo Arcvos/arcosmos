@@ -1,7 +1,8 @@
 # Arcosmos
 
 A modern, unified API and research platform for astronomical data. Full business context lives in
-[BUSINESS_PROPOSAL.md](BUSINESS_PROPOSAL.md). Read it before making product or scope decisions.
+[BUSINESS_PROPOSAL.md](frontend/private/docs/BUSINESS_PROPOSAL.md), in the private repo (see The
+private repo, under Repo layout). Read it before making product or scope decisions.
 
 ## The idea
 
@@ -245,6 +246,28 @@ projects (uv): ingestion and the Python SDK.
 | `ingest/`   | Python (uv): catalog loads, SIMBAD harvest, identity sync, Gaia tile builds. See `ingest/README.md` |
 | `db/`       | PostgreSQL migrations, applied by `pnpm ingest migrate`               |
 | `brand/`    | Logo master (`arcosmos-logo.png`). Favicons in `frontend/public/` are rendered from it by `uv run frontend/scripts/render-favicons.py` |
+| `frontend/private/` | The private repo's checkout: the labs' content and the business docs. See below |
+
+**The private repo** (`frontend/private/`, decided by the user on 2026-12-05). Everything else
+is to be public.
+
+- **What it holds:**
+  - the labs' content (`labs/<id>/`: questions, keys, each lab's page wording; see Classroom);
+  - the business docs (`docs/BUSINESS_PROPOSAL.md`, `docs/DATA_ECOSYSTEM_GAPS.md`).
+- **Why under `frontend/`:** the labs import the site's code (`#/components/…`) and run on
+  its test runner. Inside the frontend package, their imports, types, lint and tests work
+  with no configuration.
+- **A clone of the public repo has no `frontend/private/`, and still builds, tests and runs.**
+  The site finds labs by glob (`src/lib/labs.ts`), so it simply has none. The Classroom link
+  and the H–R diagram's pointer to its lab hide, and `/labs` says there are none.
+- **The frontend's deploy refuses to run without it** (`scripts/check-labs.mjs`), since it
+  would take the labs off the site. `ARCOSMOS_DEPLOY_WITHOUT_LABS=1` deploys without them on
+  purpose.
+- **Not split yet.** Until the repo goes public, `frontend/private/` is still tracked here. The
+  split will:
+  1. extract it, with its history, into the private repo;
+  2. remove it and the docs from this repo's history (`git filter-repo`);
+  3. add the folder to `.gitignore`.
 
 **Licenses** (chosen by the user on 2026-12-05; [LICENSING.md](LICENSING.md) lists them):
 
@@ -2035,21 +2058,35 @@ instructor's keys.
     keeps a student's answers; `LabPages.tsx` has the section's page pieces.
   - **An instrument's lab interface** (`components/apps/hr/lab.ts`) says what its situation
     `S` and state `D` are, and adds its own tasks.
-  - **Lab content** (`src/labs/`): a lab's activities (`hr/activities.ts`), its keys
-    (`hr/keys.ts`), its links and report wording (`hr/links.ts`), and the list of labs
-    (`index.ts`).
-- **Lab content lives in this repo for now, and moves to a private repo later** (decided
-  2026-12-01). The labs are what gets sold and the core is to be open source, so the questions
-  and keys can't stay in it. Until then: nothing under `components/` imports `src/labs/`. Only
-  `routes/labs/` and `server/labs.ts` do. Content may import the engine and an instrument's
-  lab interface.
+  - **Lab content** (`frontend/private/labs/<id>/`, in the private repo; see Repo layout).
+    Each lab's folder holds:
+    - `lab.ts`, exporting `LAB`: the lab, its activities, and its page's and reports' words;
+    - `activities.ts`, the activities;
+    - `keys.ts`, the keys (`keyTo`).
+- **The labs are what gets sold and the core is open source**, so the site's public code never
+  imports lab content:
+  - **The registry** (`src/lib/labs.ts`) finds each lab by glob (`private/labs/*/lab.ts`), so a
+    clone without the private repo builds with no labs. Its `Lab` type is what a `lab.ts`
+    gives.
+  - It also makes a lab's links (`labPage`, `stepLink`, `stepUrl`) and a report's
+    `reportSource`.
+  - A lab's id is its folder's name, which `lib/labs.test.ts` holds.
+  - `lib/lab-ids.ts` lists the labs without loading them, for the header and the plain
+    diagram's pointer.
+  - Content may import the engine, an instrument's lab interface and the registry's types.
+    `lab.ts` goes to the browser, so it must never import `keys.ts`.
 - **Pages** (`routes/labs/`):
-  - `/labs` lists the labs and says how one works.
-  - `/labs/hr` is the lab's own page: its activities, each with "Start as a student" and its
-    key, and what students and instructors get.
-  - `/labs/hr/<activity>?step=…` runs an activity on the diagram. Its search is the
-    diagram's own (`HrSearch`) plus `step`, from 1, left out for the first; one past the last
-    step is the report. An unknown activity goes to `/labs/hr`.
+  - `/labs` lists the labs and says how one works, or that this copy has none.
+  - `/labs/<lab>` (`$lab/index.tsx`) is a lab's own page: its activities, each with "Start as a
+    student" and its key, and what its `lab.ts` says students and instructors get. An unknown
+    lab goes to `/labs`.
+  - `/labs/<lab>/<activity>?step=…` (`$lab/$activity.tsx`) runs an activity on its lab's
+    instrument.
+    - Every lab so far is on the H–R diagram, so its search is the diagram's own (`HrSearch`)
+      plus `step`: from 1, left out for the first, and one past the last step is the report.
+    - A lab on another instrument would choose its search, loader and view there, by
+      `lab.instrument`.
+    - An unknown activity goes to its lab's page.
 - **A step** sets its instrument, says what to look at, and asks one question. Its link
   (`stepLink`) carries the step's whole state and nothing of the last one's, so a step opens
   the same from a link, a reload or the report.
@@ -2070,20 +2107,26 @@ instructor's keys.
   and a link to its page.
 - **The instructor's key is the same document with each step's full answer**, and only for
   someone signed in.
-  - The keys are in `labs/hr/keys.ts`, which only `server/labs.ts` imports, so they aren't in
-    what the browser downloads. Check after changing that: `vp build`, then search
-    `dist/client` for a key's text.
+  - The keys are in each lab's `keys.ts`, which only `server/labs.ts` reaches. It finds them by
+    a glob inside the function its server function calls, so the browser's build drops them
+    with the handler.
+  - Check after changing that: `vp build`, then search `dist/client` for a key's text. Checked
+    on 2026-12-05: none there, the server's build has them, and the questions are in the
+    browser's `lab-*.js`, as before.
   - `labKey` (`server/labs.ts`) checks the session by calling `GET /account` with it (app
     label `labs`), and returns the keys. Signed out, the lab's page sends the visitor to
-    `/sign-in?redirect=/labs/hr`.
+    `/sign-in?redirect=/labs/<lab>`.
   - **Any signed-in person gets a key so far.** Nothing yet tells an instructor from a student
     who signs in. An explanation shown after a right answer, and which choice is right, are
     in the browser's bundle: only the written keys are kept back.
 - A step's `id` names its saved answer: don't reuse one for a different question.
 - The step's text scrolls in a box sized so the panel fits the frame, smaller while a card
   sits over the frame's bottom (`BODY_OPEN`, `BODY_TIGHT` in `LabStep.tsx`).
-- **A new lab** needs an instrument's lab interface, a folder under `src/labs/`, its two routes,
-  an entry in `labs/index.ts` and its keys in `server/labs.ts`'s `KEYS`.
+- **A new lab** is a folder under `frontend/private/labs/`, with its `lab.ts`, activities and
+  `keys.ts`. No route or list changes.
+  - It needs an instrument with a lab interface.
+  - A lab on an instrument other than the H–R diagram also needs that instrument's branch in
+    the activity's route.
 - **Not built yet:** instructor accounts, classes with join codes, saved responses, a
   gradebook, LMS integration, and billing. The sign-in page's wording still speaks only of
   API keys.

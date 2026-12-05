@@ -1,0 +1,103 @@
+// The labs this copy of the site offers (/labs): each is activities on one of the site's
+// instruments. Lab content is what's sold, so it lives in a private repo, checked out at
+// frontend/private/. Each lab is a folder there, labs/<id>/, found here by its lab.ts. A
+// clone of the public repo has no such folder, so it has no labs, and everything still builds.
+//
+// A lab's folder holds:
+// - lab.ts, exporting LAB: the lab, its activities and what its pages say. It goes to the
+//   browser, so it must not import keys.ts.
+// - keys.ts, exporting keyTo: the instructor's keys. Only server/labs.ts reaches it.
+import type { HrActivity } from "#/components/apps/hr/lab";
+import { stepAt } from "#/components/labs/engine";
+import type { PageLink } from "#/components/labs/LabStep";
+import type { ReportSource } from "#/components/labs/report";
+
+/** A point on a lab's page: a short title and a few sentences. */
+export interface LabPoint {
+  title: string;
+  text: string;
+}
+
+/** A lab, as its lab.ts gives it. */
+export interface Lab {
+  /** Its folder's name: its pages' path segment, and with an activity's id its saved answers' name. */
+  id: string;
+  /** The instrument its activities run on. Only the H–R diagram has a lab interface so far. */
+  instrument: "hr";
+  title: string;
+  /** As its pages' titles and its reports name it: "H–R diagram lab". */
+  short: string;
+  summary: string;
+  textbook: string;
+  /** The lab page's description, for search engines and link previews. */
+  description: string;
+  /** A sentence under the summary on the lab's page. */
+  note: string;
+  /** The lab page's sections after its activities, each a few points. */
+  sections: { title: string; points: LabPoint[] }[];
+  /** The instrument on its own, free for anyone: its page, and the words of the link to it. */
+  alone: { to: string; label: string };
+  activities: HrActivity[];
+  /** What a report says of the lab: a sentence after the activity's summary, and its footer. */
+  report: { about: (activity: HrActivity) => string; data: string };
+}
+
+const found = import.meta.glob<{ LAB: Lab }>("../../private/labs/*/lab.ts", { eager: true });
+
+/** Every lab this copy has, by id. */
+export const LABS: Lab[] = Object.values(found)
+  .map(({ LAB }) => LAB)
+  .sort((a, b) => a.id.localeCompare(b.id));
+
+/** The folder each lab was found in, by its lab.ts's path: a lab's id must be its folder's name. */
+export const LAB_FOLDERS = Object.fromEntries(
+  Object.entries(found).map(([path, { LAB }]) => [LAB.id, path.split("/").at(-2)]),
+);
+
+export function labOf(id: string | undefined) {
+  return LABS.find((lab) => lab.id === id) ?? null;
+}
+
+export function activityOf(lab: Lab, id: string | undefined) {
+  return lab.activities.find((activity) => activity.id === id) ?? null;
+}
+
+/** The lab's own page. */
+export function labPage(lab: Lab): PageLink {
+  return { to: "/labs/$lab", params: { lab: lab.id } };
+}
+
+/**
+ * The page of an activity's step: the instrument as the step opens it, and nothing left from
+ * the step before. One past the last step is the report, over the last step's instrument.
+ */
+export function stepLink(lab: Lab, activity: HrActivity, index: number): PageLink {
+  const at = stepAt(activity, index);
+  return {
+    to: "/labs/$lab/$activity",
+    params: { lab: lab.id, activity: activity.id },
+    search: { ...at.state, ...(at.param !== undefined && { step: at.param }) },
+  };
+}
+
+/** The same page as an address, for a report: what it opens shows what the student saw. */
+export function stepUrl(origin: string, lab: Lab, activity: HrActivity, index: number) {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(stepLink(lab, activity, index).search ?? {})) {
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+      params.set(name, String(value));
+    }
+  }
+  const query = params.toString().replaceAll("+", "%20");
+  return `${origin}/labs/${lab.id}/${activity.id}${query ? `?${query}` : ""}`;
+}
+
+/** What a report of one of the lab's activities says of the lab. Made in the browser. */
+export function reportSource(lab: Lab, activity: HrActivity): ReportSource {
+  return {
+    lab: lab.short,
+    about: lab.report.about(activity),
+    data: lab.report.data,
+    stepUrl: (index) => stepUrl(window.location.origin, lab, activity, index),
+  };
+}

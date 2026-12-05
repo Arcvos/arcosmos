@@ -1,7 +1,7 @@
 // The H-R diagram as a lab's instrument: what it shows when a question is answered (its
 // situation), and the tasks only it can check, a box drawn around a group and a star picked
 // from one. The engine (components/labs/engine.ts) does the rest. No activity is named here:
-// lab content lives apart (src/labs/), and the diagram runs whichever one it is handed.
+// lab content lives apart (lib/labs.ts), and the diagram runs whichever one it is handed.
 import type { Activity, Checked, Problem, Question, Step } from "#/components/labs/engine";
 import { rounded } from "#/components/labs/engine";
 import type { Box, Census, Plotted } from "./plot";

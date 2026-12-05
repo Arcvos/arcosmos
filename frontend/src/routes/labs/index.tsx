@@ -1,10 +1,9 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ArrowRightIcon } from "lucide-react";
 import { LabsHeading, LabsPage, LabsSection, Point } from "#/components/labs/LabPages";
-import { PageAnchor } from "#/components/labs/LabStep";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
-import { LABS } from "#/labs";
+import { LABS } from "#/lib/labs";
 
 export const Route = createFileRoute("/labs/")({
   head: () => ({
@@ -32,6 +31,12 @@ function Classroom() {
       </LabsHeading>
 
       <LabsSection title="Labs">
+        {/* A clone of the public repo has no labs: their content is in a private repo. */}
+        {LABS.length === 0 && (
+          <p className="text-sm text-muted-foreground">
+            This copy of Arcosmos has no labs. Their content isn't part of its open-source code.
+          </p>
+        )}
         <div className="grid gap-4 md:grid-cols-2">
           {LABS.map((lab) => (
             <Card key={lab.id} className="gap-3 px-5 py-5">
@@ -51,10 +56,10 @@ function Classroom() {
                 ))}
               </ul>
               <Button asChild size="sm" className="mt-auto self-start">
-                <PageAnchor link={lab.page}>
+                <Link to="/labs/$lab" params={{ lab: lab.id }}>
                   Open the lab
                   <ArrowRightIcon data-icon="inline-end" />
-                </PageAnchor>
+                </Link>
               </Button>
             </Card>
           ))}

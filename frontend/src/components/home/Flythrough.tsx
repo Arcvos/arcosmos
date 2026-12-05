@@ -11,7 +11,7 @@ interface ApiCall {
   label: string;
 }
 
-/** The example calls from BUSINESS_PROPOSAL.md. */
+/** The example calls the business proposal gives. */
 const CALLS: ApiCall[] = [
   {
     object: "stars.",

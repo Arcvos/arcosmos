@@ -34,8 +34,8 @@ import { Route as AppsGaiaStarsDotarrowRouteImport } from './routes/apps/gaia/st
 import { Route as AppsHrStarsDotarrowRouteImport } from './routes/apps/hr/stars[.]arrow'
 import { Route as AppsNeighborhoodStarsDotarrowRouteImport } from './routes/apps/neighborhood/stars[.]arrow'
 import { Route as DocsApiOpenapiDotjsonRouteImport } from './routes/docs/api/openapi[.]json'
-import { Route as LabsHrIndexRouteImport } from './routes/labs/hr/index'
-import { Route as LabsHrActivityRouteImport } from './routes/labs/hr/$activity'
+import { Route as LabsLabIndexRouteImport } from './routes/labs/$lab/index'
+import { Route as LabsLabActivityRouteImport } from './routes/labs/$lab/$activity'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -164,14 +164,14 @@ const DocsApiOpenapiDotjsonRoute = DocsApiOpenapiDotjsonRouteImport.update({
   path: '/openapi.json',
   getParentRoute: () => DocsApiRoute,
 } as any)
-const LabsHrIndexRoute = LabsHrIndexRouteImport.update({
-  id: '/labs/hr/',
-  path: '/labs/hr/',
+const LabsLabIndexRoute = LabsLabIndexRouteImport.update({
+  id: '/labs/$lab/',
+  path: '/labs/$lab/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const LabsHrActivityRoute = LabsHrActivityRouteImport.update({
-  id: '/labs/hr/$activity',
-  path: '/labs/hr/$activity',
+const LabsLabActivityRoute = LabsLabActivityRouteImport.update({
+  id: '/labs/$lab/$activity',
+  path: '/labs/$lab/$activity',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -201,8 +201,8 @@ export interface FileRoutesByFullPath {
   '/apps/hr/stars.arrow': typeof AppsHrStarsDotarrowRoute
   '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
   '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
-  '/labs/hr/$activity': typeof LabsHrActivityRoute
-  '/labs/hr/': typeof LabsHrIndexRoute
+  '/labs/$lab/$activity': typeof LabsLabActivityRoute
+  '/labs/$lab/': typeof LabsLabIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -230,8 +230,8 @@ export interface FileRoutesByTo {
   '/apps/hr/stars.arrow': typeof AppsHrStarsDotarrowRoute
   '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
   '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
-  '/labs/hr/$activity': typeof LabsHrActivityRoute
-  '/labs/hr': typeof LabsHrIndexRoute
+  '/labs/$lab/$activity': typeof LabsLabActivityRoute
+  '/labs/$lab': typeof LabsLabIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -260,8 +260,8 @@ export interface FileRoutesById {
   '/apps/hr/stars.arrow': typeof AppsHrStarsDotarrowRoute
   '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
   '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
-  '/labs/hr/$activity': typeof LabsHrActivityRoute
-  '/labs/hr/': typeof LabsHrIndexRoute
+  '/labs/$lab/$activity': typeof LabsLabActivityRoute
+  '/labs/$lab/': typeof LabsLabIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -291,8 +291,8 @@ export interface FileRouteTypes {
     | '/apps/hr/stars.arrow'
     | '/apps/neighborhood/stars.arrow'
     | '/docs/api/openapi.json'
-    | '/labs/hr/$activity'
-    | '/labs/hr/'
+    | '/labs/$lab/$activity'
+    | '/labs/$lab/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -320,8 +320,8 @@ export interface FileRouteTypes {
     | '/apps/hr/stars.arrow'
     | '/apps/neighborhood/stars.arrow'
     | '/docs/api/openapi.json'
-    | '/labs/hr/$activity'
-    | '/labs/hr'
+    | '/labs/$lab/$activity'
+    | '/labs/$lab'
   id:
     | '__root__'
     | '/'
@@ -349,8 +349,8 @@ export interface FileRouteTypes {
     | '/apps/hr/stars.arrow'
     | '/apps/neighborhood/stars.arrow'
     | '/docs/api/openapi.json'
-    | '/labs/hr/$activity'
-    | '/labs/hr/'
+    | '/labs/$lab/$activity'
+    | '/labs/$lab/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -375,8 +375,8 @@ export interface RootRouteChildren {
   SourcesSimbadRoute: typeof SourcesSimbadRoute
   SourcesVizierRoute: typeof SourcesVizierRoute
   LabsIndexRoute: typeof LabsIndexRoute
-  LabsHrActivityRoute: typeof LabsHrActivityRoute
-  LabsHrIndexRoute: typeof LabsHrIndexRoute
+  LabsLabActivityRoute: typeof LabsLabActivityRoute
+  LabsLabIndexRoute: typeof LabsLabIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -556,18 +556,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsApiOpenapiDotjsonRouteImport
       parentRoute: typeof DocsApiRoute
     }
-    '/labs/hr/': {
-      id: '/labs/hr/'
-      path: '/labs/hr'
-      fullPath: '/labs/hr/'
-      preLoaderRoute: typeof LabsHrIndexRouteImport
+    '/labs/$lab/': {
+      id: '/labs/$lab/'
+      path: '/labs/$lab'
+      fullPath: '/labs/$lab/'
+      preLoaderRoute: typeof LabsLabIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/labs/hr/$activity': {
-      id: '/labs/hr/$activity'
-      path: '/labs/hr/$activity'
-      fullPath: '/labs/hr/$activity'
-      preLoaderRoute: typeof LabsHrActivityRouteImport
+    '/labs/$lab/$activity': {
+      id: '/labs/$lab/$activity'
+      path: '/labs/$lab/$activity'
+      fullPath: '/labs/$lab/$activity'
+      preLoaderRoute: typeof LabsLabActivityRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -640,8 +640,8 @@ const rootRouteChildren: RootRouteChildren = {
   SourcesSimbadRoute: SourcesSimbadRoute,
   SourcesVizierRoute: SourcesVizierRoute,
   LabsIndexRoute: LabsIndexRoute,
-  LabsHrActivityRoute: LabsHrActivityRoute,
-  LabsHrIndexRoute: LabsHrIndexRoute,
+  LabsLabActivityRoute: LabsLabActivityRoute,
+  LabsLabIndexRoute: LabsLabIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -2,14 +2,24 @@
 // instruments' own server functions; what is here is what a student mustn't be handed: the
 // instructor's keys, which never enter the browser's bundle.
 import { createServerFn } from "@tanstack/react-start";
-import { keyTo } from "#/labs/hr/keys";
 import { api } from "./api";
 import { sessionCookie } from "./session";
 
-/** The labs with keys, each by its id. */
-const KEYS: Record<string, (activity: string) => Record<string, string> | null> = {
-  hr: keyTo,
-};
+interface KeyModule {
+  /** The key to one of the lab's activities, by step id, or null if it has no such activity. */
+  keyTo: (activity: string) => Record<string, string> | null;
+}
+
+/**
+ * The key to an activity of a lab, or null: from the lab's keys.ts, in the private repo's
+ * checkout (lib/labs.ts). The glob is in here, where only the server function's handler
+ * reaches it, so the browser's build drops it with the handler. Check after changing that:
+ * build, then search dist/client for a key's text.
+ */
+function keyTo(lab: string, activity: string) {
+  const keys = import.meta.glob<KeyModule>("../../private/labs/*/keys.ts", { eager: true });
+  return keys[`../../private/labs/${lab}/keys.ts`]?.keyTo(activity) ?? null;
+}
 
 /** A key, or why not, as the API's own errors are shaped. */
 type KeyResult =
@@ -40,7 +50,7 @@ export const labKey = createServerFn({ method: "GET" })
         ? { error: { code: body.error.code, message: body.error.message } }
         : { error: { code: "unavailable", message: "Your account couldn't be checked." } };
     }
-    const keys = KEYS[lab]?.(activity) ?? null;
+    const keys = keyTo(lab, activity);
     if (!keys) return { error: { code: "not_found", message: "There is no such activity." } };
     return { data: { keys } };
   });

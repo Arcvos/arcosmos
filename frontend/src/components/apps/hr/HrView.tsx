@@ -18,6 +18,7 @@ import type { ReportSource } from "#/components/labs/report";
 import { useAnswers } from "#/components/labs/useAnswers";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
+import { LAB_IDS } from "#/lib/lab-ids";
 import type { viewDiagram } from "#/server/hr";
 import { BRIGHT_QUERY, LOCATE_QUERY } from "#/server/hr";
 import { BRUSH_TOOL, countWithin, tally, type HrActivity, type Situation } from "./lab";
@@ -531,7 +532,8 @@ export function HrView({
           </Card>
         )}
 
-        {!lab && (
+        {/* The H–R diagram lab, whose id is "hr", where this copy of the site has it. */}
+        {!lab && LAB_IDS.includes("hr") && (
           <Card className="flex-row flex-wrap items-center justify-between gap-4 px-5 py-5">
             <div className="flex max-w-2xl flex-col gap-1">
               <h3 className="text-sm font-medium">Teaching with the diagram?</h3>
@@ -541,7 +543,7 @@ export function HrView({
               </p>
             </div>
             <Button asChild variant="outline" size="sm">
-              <Link to="/labs/hr">
+              <Link to="/labs/$lab" params={{ lab: "hr" }}>
                 The lab
                 <ArrowRightIcon data-icon="inline-end" />
               </Link>
