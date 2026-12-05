@@ -15,6 +15,7 @@
 // A node newly uploaded fades in over FADE_MS, for nodes that arrive later than the camera.
 //
 // The browser's HTTP cache holds fetched nodes, so a node evicted and wanted again loads fast.
+import { distanceModulusPc } from "@arcosmos/astronomy";
 import {
   FLAG_HIDDEN,
   FLAG_NO_G,
@@ -664,7 +665,7 @@ export function hideAlong(bytes: ArrayBuffer, sightlines: readonly FieldSightlin
     const z = floats[o + 2];
     const d = Math.hypot(x, y, z);
     if (d === 0) continue;
-    const g = absG + 5 * Math.log10(d) - 5;
+    const g = absG + distanceModulusPc(d);
     if (g > faintest) continue;
     for (let s = 0; s < sightlines.length; s++) {
       const line = sightlines[s];
@@ -696,7 +697,7 @@ export function sightlinesThrough(
   }
   near = Math.sqrt(near);
   // Inside the cube, any star may be as bright as wished.
-  const brightest = near > 0 ? node.brightest + 5 * Math.log10(near) - 5 : -Infinity;
+  const brightest = near > 0 ? node.brightest + distanceModulusPc(near) : -Infinity;
   const far = Math.hypot(...center);
   const bound = half * Math.sqrt(3);
   // How far, as an angle from the Sun, the cube reaches from its center.

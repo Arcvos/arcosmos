@@ -12,6 +12,7 @@
 //   source whose parallax is good enough places it, even beyond the octree's reach.
 //
 // Either way, nothing beyond the octree's `max_distance_pc`.
+import { distanceModulusPc } from "@arcosmos/astronomy";
 import { heliocentric, type Vec3 } from "../stars";
 import type { FieldSample } from "./octree";
 
@@ -117,6 +118,6 @@ export function placeInField(
     distancePc: distance,
     byModel,
     position: heliocentric({ ra, dec }, distance),
-    absG: g === null ? null : g + 5 - 5 * Math.log10(distance),
+    absG: g === null ? null : g - distanceModulusPc(distance),
   };
 }
