@@ -2,8 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { keysOfPair, pairKey, pairSide, queryOfKey } from "#/lib/object-paths";
 import { api, apiOrigin, identifierParam } from "./api";
 import { fetchObject, isOwnSlug, objectKey } from "./object-keys";
-
-type ObjectBody = Awaited<ReturnType<typeof fetchObject>>;
+// Its own `import type`: a value import the client build keeps for a type alone (`typeof
+// fetchObject`, under verbatimModuleSyntax) brings ./api into the browser bundle.
+import type { ObjectBody } from "./object-keys";
 
 /**
  * One side of a comparison: its object (GET /objects/{q}) and, once it resolves, its SIMBAD

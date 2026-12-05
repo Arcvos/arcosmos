@@ -11,6 +11,9 @@ export async function fetchObject(app: AppLabel, query: string) {
   return res.json();
 }
 
+/** An object as GET /objects/{query} answers it: its data, or the error. */
+export type ObjectBody = Awaited<ReturnType<typeof fetchObject>>;
+
 /**
  * The key an object is known by: its name's slug when the slug's words resolve back to the
  * object, else its id. Checking costs one request, which the page's own request for the slug

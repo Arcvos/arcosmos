@@ -2,17 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { queryOfKey, slugOf } from "#/lib/object-paths";
 import { api, apiOrigin, identifierParam } from "./api";
 import { isOwnSlug } from "./object-keys";
-
-/** GET /objects/{query}/system, as the API answers it. */
-async function fetchSystem(query: string) {
-  const res = await api("system").objects[":identifier"].system.$get({
-    param: identifierParam(query),
-  });
-  return res.json();
-}
-
-type SystemAnswer = Awaited<ReturnType<typeof fetchSystem>>;
-type FoundSystem = Exclude<SystemAnswer, { error: unknown }>;
+import { fetchSystem } from "./system-answer";
+import type { FoundSystem, SystemAnswer } from "./system-answer";
 
 /**
  * What the system viewer app shows for a system: the system (GET /objects/{q}/system), then

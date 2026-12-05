@@ -1293,6 +1293,20 @@ the shared component allows null wherever it is used.
     connection lost". So the root `pnpm dev` deletes the registry before it starts. A live
     server writes its entry back within 10 s.
 
+- **`vp build` refuses `server/api.ts` in the browser's build** (import protection: it is
+  `server-only`). `pnpm dev` doesn't check this, so run `vp build` after changing what a module
+  under `server/` exports or imports.
+  - The compiler strips each server function's handler from the browser's build, then removes
+    what nothing else uses. So a module a route imports should export only server functions
+    and types.
+  - Helpers that call the API and are shared between modules go in a module of their own,
+    which only server functions call: `object-keys.ts`, `system-answer.ts`, `openapi.ts`.
+  - Don't derive a top-level type from a function that calls the API
+    (`type Answer = Awaited<ReturnType<typeof fetchX>>`) in the module that calls it, nor
+    import a value only for such a type. The dead-code pass counts that `typeof` as a use and
+    keeps the function, and `./api` with it. Export the type from the helper's module and
+    `import type` it.
+  - 8bd873f broke the build this way (`sizes.ts`, `system.ts`), fixed the same day.
 - `AppType` comes from declarations the API emits to `api/dist/types` (the `api/rpc` package
   export), not from its source.
 - `pnpm dev` keeps those declarations current. Otherwise run `pnpm --filter api build:types`
