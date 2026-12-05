@@ -8,6 +8,8 @@ import type { Example } from "#/components/apps/SearchForm";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
 import {
+  BRIGHT_QUERY,
+  gaiaRecord,
   LOCATE_QUERY,
   locateStar,
   measureDistance,
@@ -21,9 +23,11 @@ import {
   type Notice,
   type PanelHeader,
 } from "#/components/apps/viewport/ViewportPanel";
+import { brightMapStars, brightSightlines, placeBright, type Luminary } from "./bright";
 import { FIELD_BASE, type FieldHidden, type FieldState, type FieldStatus } from "./field/loader";
-import type { FieldSample } from "./field/octree";
+import type { FieldSample, GaiaRelease } from "./field/octree";
 import { fieldMapStar, type FieldPick } from "./field/pick";
+import { placeInField } from "./field/place";
 import { FieldRequestLog } from "./field/requests";
 import { fieldStatusStore, type FieldStatusStore } from "./field/status";
 import { FieldRequestCount, FieldRequestsView } from "./FieldRequests";
@@ -37,8 +41,14 @@ import {
 } from "./FieldStarDetails";
 import { sphereQuery } from "./explore";
 import type { Scene } from "./map";
-import { StarMap } from "./StarMap";
-import { CenterDetails, StarDetails, type Measurement } from "./StarDetails";
+import { StarMap, type FieldLocator } from "./StarMap";
+import {
+  brightFacts,
+  BrightStarDetails,
+  CenterDetails,
+  StarDetails,
+  type Measurement,
+} from "./StarDetails";
 import { StarTable } from "./StarTable";
 import { useExploration, type ExploreStatus } from "./useExploration";
 import {
@@ -55,7 +65,7 @@ import {
   type Rgb,
   type Vec3,
 } from "./stars";
-import type { GaiaResult, NearbyBody, NearbyCenter, NearbyStar } from "./types";
+import type { GaiaResult, NearbyBody, NearbyCenter, NearbyStar, ObjectBody } from "./types";
 import { QuantityValue } from "./values";
 
 /** The sphere asked for a searched star's own row, pc: only it lies so near its place. */
@@ -94,10 +104,12 @@ function sunStar(center: NearbyCenter): MapStar {
 
 /**
  * What's picked, and shown in the panel: one of the map's own stars (the nearby-stars
- * catalogs'), a Gaia field star, or a star searched for that the map doesn't draw as its own.
+ * catalogs'), one of the sky's brightest (from Hipparcos, bright.ts), a Gaia field star, or a
+ * star searched for that the map doesn't draw as its own.
  */
 type Selection =
   | { kind: "star"; key: string }
+  | { kind: "bright"; key: string }
   | FieldSelection
   | { kind: "found"; key: string; center: NearbyCenter };
 
@@ -144,9 +156,12 @@ function Legend({ radius, sample }: { radius: string; sample: FieldSample | null
         Gaia&rsquo;s stars stream in as the camera moves, the brightest as seen from it first, up to
         about two million at once, and fade in and out rather than appear. Within {radius} of the
         Sun the stars come from the API&rsquo;s nearby-stars catalogs instead, drawn the same way,
-        which add names, planets, and the bright stars Gaia can&rsquo;t measure. Gaia&rsquo;s own
-        copies of them are left out, so none is drawn twice. The Sun, in no catalog, is drawn by
-        Casagrande &amp; VandenBerg (2018)&rsquo;s absolute G and color.
+        which add names and planets. The sky&rsquo;s brightest stars, to Hipparcos magnitude 3, come
+        from Hipparcos wherever they are: Gaia lacks nearly all those brighter than Hp 2 and many of
+        the rest. Each is drawn at 1000 / Hipparcos&rsquo;s parallax, by the G and BP − RP the API
+        estimates Gaia would have measured from Hipparcos&rsquo;s photometry. Gaia&rsquo;s own
+        copies of all these are left out, so none is drawn twice. The Sun, in no catalog, is drawn
+        by Casagrande &amp; VandenBerg (2018)&rsquo;s absolute G and color.
       </p>
       <p className="max-w-[80ch]">
         Behind the stars is the real sky, in the direction each part of it lies:{" "}
@@ -176,6 +191,23 @@ function Legend({ radius, sample }: { radius: string; sample: FieldSample | null
 /** A Gaia DR3 source_id as the API gives it (a string of digits), or null. */
 function gaiaId(value: string | null | undefined): bigint | null {
   return value && /^\d+$/.test(value) ? BigInt(value) : null;
+}
+
+/** Each Gaia release's namespace among an object's identifiers, and its catalog's id. */
+const RELEASES: Record<GaiaRelease, { namespace: string; catalog: "gaia-dr3" | "gaia-dr4" }> = {
+  "Gaia DR3": { namespace: "gaia_dr3", catalog: "gaia-dr3" },
+  "Gaia DR4": { namespace: "gaia_dr4", catalog: "gaia-dr4" },
+};
+
+/** An object's sources in a Gaia release, from its designations (`Gaia DR4 <source_id>`). */
+function sourcesIn(object: ObjectBody["data"], release: GaiaRelease): bigint[] {
+  const ids = object.identifiers.flatMap((i) => {
+    const prefix = `${release} `;
+    if (i.namespace !== RELEASES[release].namespace || !i.identifier.startsWith(prefix)) return [];
+    const id = gaiaId(i.identifier.slice(prefix.length));
+    return id === null ? [] : [id];
+  });
+  return [...new Set(ids)];
 }
 
 /**
@@ -260,9 +292,37 @@ export function GaiaView({
     [stars, center],
   );
 
+  // The sky's brightest stars, from Hipparcos (bright.ts): drawn wherever they are, Gaia's
+  // copies of them left out of the field along their sightlines.
+  const { bright } = result;
+  const luminaries = useMemo(
+    () => ("error" in bright ? [] : bright.data.map(placeBright)),
+    [bright],
+  );
+  const brightByKey = useMemo(() => new Map(luminaries.map((l) => [l.key, l])), [luminaries]);
+  const brightByObject = useMemo(
+    () =>
+      new Map(luminaries.flatMap((l) => (l.star.object ? [[l.star.object.id, l] as const] : []))),
+    [luminaries],
+  );
+  const brightByHip = useMemo(() => new Map(luminaries.map((l) => [l.star.hip, l])), [luminaries]);
+  /**
+   * The bright star an object is: the row linked to it, else the row of a HIP number it lists.
+   * A HIP number that names several objects links its row to none of them: HIP 65378 names
+   * Mizar and Mizar A.
+   */
+  const brightOf = (object: ObjectBody["data"]) =>
+    brightByObject.get(object.id) ??
+    object.identifiers
+      .map((i) => (i.namespace === "hip" ? /^HIP (\d+)$/.exec(i.identifier) : null))
+      .map((m) => (m ? brightByHip.get(Number(m[1])) : undefined))
+      .find((l) => l !== undefined);
+  const sightlines = useMemo(() => brightSightlines(luminaries), [luminaries]);
+
   // The Gaia field (field/): every star of the octree, drawn around the map's own, which it
-  // leaves out by Gaia DR3 id (a DR4 octree gives each star's DR3 counterpart). Its state is the app's; its counts and requests only what
-  // shows them (field/status.ts, field/requests.ts).
+  // leaves out by Gaia DR3 id (a DR4 octree gives each star's DR3 counterpart), and the
+  // brightest stars along their sightlines. Its state is the app's; its counts and requests
+  // only what shows them (field/status.ts, field/requests.ts).
   const [fieldStatus] = useState(fieldStatusStore);
   const [fieldLog] = useState(() => new FieldRequestLog());
   const [fieldState, setFieldState] = useState<FieldState | null>(null);
@@ -294,8 +354,8 @@ export function GaiaView({
       const place = heliocentric(s.position, s.distance_from_sun.value);
       spheres.push({ center: place, radius: FOUND_HIDE_PC });
     }
-    return { spheres, ids };
-  }, [stars, foundStars, centerFromSun, echo.radius.pc]);
+    return { spheres, ids, sightlines };
+  }, [stars, foundStars, centerFromSun, echo.radius.pc, sightlines]);
   const field = useMemo(
     () => ({ base: FIELD_BASE, hidden: fieldHidden, log: fieldLog }),
     [fieldHidden, fieldLog],
@@ -340,20 +400,29 @@ export function GaiaView({
   const [goTo, setGoTo] = useState<{ position: Vec3; n: number } | null>(null);
   const [finding, setFinding] = useState(false);
   const [found, setFound] = useState<{
-    call: ApiCall;
+    /**
+     * The calls the search made: where the nearby-stars catalogs place it, and then its own
+     * row when the map didn't draw it, or, beyond them, its object and Gaia record.
+     */
+    calls: ApiCall[];
     notice: Notice | null;
-    /** The found star's own row, asked for when the map didn't draw it. */
-    row?: ApiCall;
   } | null>(null);
   const findRun = useRef(0);
+  /** Finds a searched star among the Gaia field's (StarMap). */
+  const locator = useRef<FieldLocator | null>(null);
 
   // A searched star the map didn't draw has loaded around where the camera settled: it's
-  // one of the map's own now.
+  // one of the map's own now. So has a bright star's row in the nearby-stars table, which the
+  // map then draws in its place.
   if (selected?.kind === "found" && byKey.has(selected.key)) {
     setSelected({ kind: "star", key: selected.key });
   }
+  const brightRow = selected?.kind === "bright" ? brightByKey.get(selected.key)?.nearbyKey : null;
+  if (brightRow && byKey.has(brightRow)) setSelected({ kind: "star", key: brightRow });
 
   const picked = selected?.kind === "star" ? (byKey.get(selected.key) ?? null) : null;
+  const pickedBright: Luminary | null =
+    selected?.kind === "bright" ? (brightByKey.get(selected.key) ?? null) : null;
 
   async function measure(from: NearbyStar, to: NearbyStar) {
     const run = ++measureRun.current;
@@ -394,9 +463,10 @@ export function GaiaView({
 
   /**
    * Picks a Gaia field star: shown at once from its record, then named by its Gaia id (the
-   * octree's release) as its node's ids load, then by what the API knows of that designation.
+   * octree's release) as its node's ids load, then by what the API knows of that designation,
+   * unless a search has asked already (`known`).
    */
-  async function pickField(pick: FieldPick) {
+  async function pickField(pick: FieldPick, known?: ObjectBody) {
     const run = ++lookupRun.current;
     const key = pick.star.key;
     setSelected({
@@ -420,6 +490,10 @@ export function GaiaView({
       return;
     }
     if (run !== lookupRun.current) return;
+    if (known) {
+      update((s) => ({ ...s, sourceId: id, lookup: { status: "found", body: known } }));
+      return;
+    }
     update((s) => ({ ...s, sourceId: id, lookup: { status: "pending" } }));
     const designation = designationOf(pick.release, id);
     try {
@@ -462,11 +536,18 @@ export function GaiaView({
       return;
     }
     lookupRun.current++;
+    if (key && brightByKey.has(key)) {
+      setSelected({ kind: "bright", key });
+      return;
+    }
     setSelected(own && key ? { kind: "star", key } : null);
     if (from === "table") mapRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }
 
-  /** Flies to a star searched in the box or named in the URL, and picks it. */
+  /**
+   * Flies to a star searched in the box or named in the URL, and picks it: one of the
+   * nearby-stars catalogs' (within about 100 pc), else one of the Gaia field's (findInField).
+   */
   async function find(query: string) {
     const run = ++findRun.current;
     setFinding(true);
@@ -480,7 +561,12 @@ export function GaiaView({
         body,
       };
       if ("error" in body) {
-        setFound({ call, notice: { tone: "error", text: body.error.message } });
+        const notice: Notice = { tone: "error", text: body.error.message };
+        if (body.error.code === "outside_coverage") {
+          await findInField(query, run, call, notice);
+          return;
+        }
+        setFound({ calls: [call], notice });
         return;
       }
       const { center: star, target: asked } = body.metadata;
@@ -503,7 +589,7 @@ export function GaiaView({
               text: `${asked.canonical_name} is a planet, so the map flies to the star it orbits, ${star.object.canonical_name}.`,
             }
           : null;
-      setFound({ call, notice });
+      setFound({ calls: [call], notice });
       if (star.object.id === center.object.id) {
         setSelected(null);
         return;
@@ -520,13 +606,15 @@ export function GaiaView({
       if (run !== findRun.current) return;
       const rowQuery = new URLSearchParams(around.query).toString().replaceAll("+", "%20");
       setFound({
-        call,
+        calls: [
+          call,
+          {
+            label: `${star.object.canonical_name}'s row`,
+            path: `/sky/nearby?${rowQuery}`,
+            body: around.body,
+          },
+        ],
         notice,
-        row: {
-          label: `${star.object.canonical_name}'s row`,
-          path: `/sky/nearby?${rowQuery}`,
-          body: around.body,
-        },
       });
       const row =
         "error" in around.body
@@ -549,6 +637,148 @@ export function GaiaView({
     }
   }
 
+  /**
+   * A searched star beyond the nearby-stars catalogs: its object (GET /objects/{q}, or for a
+   * planet the star it orbits), then
+   * - one of the sky's brightest stars, which the map draws from Hipparcos (bright.ts);
+   * - else one of the Gaia field's: its source in the octree's release, that source's record
+   *   (GET /catalogs/{id}/records/{source_id}), where the octree placed it (field/place.ts),
+   *   and the field star itself (FieldLoader.find).
+   * Either is flown to and picked. `beyond` is what the nearby search said, which stands where
+   * there's no field to look in.
+   */
+  async function findInField(query: string, run: number, nearbyCall: ApiCall, beyond: Notice) {
+    const calls: ApiCall[] = [nearbyCall];
+    const live = () => run === findRun.current;
+    /** Ends the search: its calls listed, and what it says. */
+    const stop = (notice: Notice | null) => {
+      if (live()) setFound({ calls: [...calls], notice });
+    };
+
+    /** GET /objects/{identifier}, its call listed; null (and the search stopped) on an error. */
+    const objectOf = async (identifier: string, label: string): Promise<ObjectBody | null> => {
+      const { body } = await objectByDesignation({ data: { designation: identifier } });
+      calls.push({ label, path: `/objects/${pathSegment(identifier)}`, body });
+      if (!live()) return null;
+      if ("error" in body) {
+        stop({ tone: "error", text: body.error.message });
+        return null;
+      }
+      return body;
+    };
+    const asked = await objectOf(query, `Object ${query}`);
+    if (!asked) return;
+    let object = asked;
+    let notice: Notice | null = null;
+    // A planet stands for the star it orbits, as in the nearby search.
+    const host =
+      asked.data.object_type === "planet"
+        ? asked.data.relations.find((r) => r.relation === "orbits")?.object
+        : undefined;
+    if (host) {
+      const star = await objectOf(host.id, `Host star ${host.canonical_name}`);
+      if (!star) return;
+      object = star;
+      notice = {
+        tone: "info",
+        text: `${asked.data.canonical_name} is a planet, so the map flies to the star it orbits, ${star.data.canonical_name}.`,
+      };
+    }
+
+    const name = object.data.canonical_name;
+    // One of the sky's brightest stars: drawn from Hipparcos, Gaia's copy of it left out.
+    const luminary = brightOf(object.data);
+    if (luminary?.placed) {
+      const position: Vec3 = [
+        luminary.position[0] - centerFromSun[0],
+        luminary.position[1] - centerFromSun[1],
+        luminary.position[2] - centerFromSun[2],
+      ];
+      setGoTo((g) => ({ position, n: (g?.n ?? 0) + 1 }));
+      measureRun.current++;
+      lookupRun.current++;
+      setMeasuring(false);
+      setMeasurement(null);
+      setSelected({ kind: "bright", key: luminary.key });
+      if (!notice && luminary.star.object?.id !== object.data.id) {
+        notice = {
+          tone: "info",
+          text: `The map draws ${name} as ${luminary.label}, the Hipparcos star it lists.`,
+        };
+      }
+      return stop(notice);
+    }
+    /** Why the map can't draw it from Hipparcos, before why not from Gaia. */
+    const unplaced = (why: React.ReactNode) =>
+      luminary ? (
+        <>
+          The map can&rsquo;t draw {name} from Hipparcos: {luminary.reason}. {why}
+        </>
+      ) : (
+        why
+      );
+
+    const sample = await locator.current?.sample();
+    if (!live()) return;
+    if (!sample) return stop({ ...beyond, text: unplaced(beyond.text) });
+    const { release } = sample;
+    const sources = sourcesIn(object.data, release);
+    if (sources.length === 0) {
+      const dr3 = release === "Gaia DR4" && sourcesIn(object.data, "Gaia DR3").length > 0;
+      return stop({
+        tone: "info",
+        text: unplaced(
+          dr3
+            ? `${name}'s Gaia DR3 source has no probable match in Gaia DR4, whose stars the map draws, so the map can't place it.`
+            : `The API knows no ${release} source for ${name}, so the map can't place it among ${release}'s stars.`,
+        ),
+      });
+    }
+    const { catalog } = RELEASES[release];
+    let why = "";
+    for (const sourceId of sources) {
+      const { body: record } = await gaiaRecord({ data: { catalog, sourceId: String(sourceId) } });
+      if (!live()) return;
+      calls.push({
+        label: `${release} ${sourceId}`,
+        path: `/catalogs/${catalog}/records/${sourceId}`,
+        body: record,
+      });
+      if ("error" in record) {
+        why = record.error.message;
+        continue;
+      }
+      const place = placeInField(record.data.columns, sample);
+      if (!place.placed) {
+        why = `The map can't draw ${name}: ${place.reason}.`;
+        continue;
+      }
+      const pick = await locator.current?.find(sourceId, place.position, place.absG);
+      if (!live()) return;
+      if (!pick) {
+        why = `${name} should be among the map's ${release} stars, ${Math.round(place.distancePc).toLocaleString("en-US")} pc from the Sun, but the octree doesn't hold ${release} ${sourceId} there.`;
+        continue;
+      }
+      setGoTo((g) => ({ position: pick.star.record.position, n: (g?.n ?? 0) + 1 }));
+      measureRun.current++;
+      setMeasuring(false);
+      setMeasurement(null);
+      setExtraCatalogs((prev) =>
+        mergeCatalogs([prev, object.metadata.catalogs, record.metadata.catalogs]),
+      );
+      if (Number.isNaN(pick.star.record.absG)) {
+        notice = {
+          tone: "info",
+          text: `${release} has no G magnitude for ${name}, so the map doesn't draw it: the ring marks where it is.`,
+        };
+      }
+      stop(notice);
+      void pickField(pick, object);
+      return;
+    }
+    stop({ tone: "info", text: unplaced(why) });
+  }
+
   // A star named in the URL (?q=): fly to it once the page is up.
   const findRef = useRef(find);
   findRef.current = find;
@@ -568,8 +798,16 @@ export function GaiaView({
     setSelected(null);
   }
 
-  // The map's own stars and the Sun among them, each drawn as every other star is.
-  const ownStars = useMemo(() => [...mapStars, sunStar(center)], [mapStars, center]);
+  // The map's own stars, the sky's brightest but those it draws already, and the Sun among
+  // them, each drawn as every other star is.
+  const brightStars = useMemo(
+    () => brightMapStars(luminaries, new Set(byKey.keys()), centerFromSun),
+    [luminaries, byKey, centerFromSun],
+  );
+  const ownStars = useMemo(
+    () => [...mapStars, ...brightStars, sunStar(center)],
+    [mapStars, brightStars, center],
+  );
 
   // The picked star, for flying to it (Enter): a field star, or a found one.
   const extra = useMemo<MapStar[]>(() => {
@@ -603,17 +841,22 @@ export function GaiaView({
     [ownStars, echo.radius.pc, sun, selected, picked, measurement, extra],
   );
 
-  const catalogs = mergeCatalogs([first.metadata.catalogs, extraCatalogs]);
+  const catalogs = mergeCatalogs([
+    first.metadata.catalogs,
+    "error" in bright ? [] : bright.metadata.catalogs,
+    extraCatalogs,
+  ]);
+  const brightParams = new URLSearchParams(BRIGHT_QUERY).toString().replaceAll("+", "%20");
   const calls: ApiCall[] = [
     {
       label: "Nearby stars",
       path: `/objects/${pathSegment(center.object.canonical_name)}/nearby?${nearbyQuery(query)}`,
       body: first,
     },
+    { label: "Brightest stars", path: `/stars/bright?${brightParams}`, body: bright },
     ...(lookupCall ? [lookupCall] : []),
     ...(distanceCall ? [distanceCall] : []),
-    ...(found ? [found.call] : []),
-    ...(found?.row ? [found.row] : []),
+    ...(found?.calls ?? []),
     ...exploration.calls,
     {
       label: "Gaia field",
@@ -625,6 +868,14 @@ export function GaiaView({
 
   const notices: Notice[] = [
     ...(found?.notice ? [found.notice] : []),
+    ...("error" in bright
+      ? [
+          {
+            tone: "error" as const,
+            text: `The sky's brightest stars, which the map draws from Hipparcos, didn't load: ${bright.error.message}`,
+          },
+        ]
+      : []),
     ...(fieldState === "unavailable"
       ? [
           {
@@ -673,6 +924,21 @@ export function GaiaView({
           : undefined,
       note: fieldNote(selected),
       facts: fieldFacts(selected),
+    };
+  } else if (pickedBright) {
+    const { star } = pickedBright;
+    header = {
+      ...common,
+      eyebrow: "Bright star · Hipparcos",
+      title: pickedBright.label,
+      badge: (
+        <>
+          {star.object && <TypeBadge type={star.object.object_type} />}
+          {close}
+        </>
+      ),
+      subtitle: star.object ? `HIP ${star.hip}` : undefined,
+      facts: brightFacts(pickedBright),
     };
   } else if (picked) {
     const ph = picked.photometry;
@@ -786,7 +1052,7 @@ export function GaiaView({
     };
   }
 
-  const mapLabel = `A 3D map of the stars ${sample?.release ?? "Gaia DR3"} measured around the Sun, with the ${stars.length} stars of the nearby-stars catalogs within ${radius} named. The table below the map lists those.`;
+  const mapLabel = `A 3D map of the stars ${sample?.release ?? "Gaia DR3"} measured around the Sun, with the ${stars.length} stars of the nearby-stars catalogs within ${radius} named, and the sky's brightest stars from Hipparcos. The table below the map lists the nearby stars.`;
 
   return (
     <AppPage>
@@ -825,6 +1091,7 @@ export function GaiaView({
           onMovie={setMovie}
           field={field}
           onFieldStatus={onFieldStatus}
+          locator={locator}
         />
       </Viewport>
 
@@ -833,6 +1100,8 @@ export function GaiaView({
           <Card className={cn("px-5 py-5 sm:px-6", selected && "ring-1 ring-nebula/40")}>
             {selected?.kind === "field" ? (
               <FieldStarDetails selection={selected} sample={sample} onClose={clear} />
+            ) : pickedBright ? (
+              <BrightStarDetails luminary={pickedBright} catalogs={catalogs} onClose={clear} />
             ) : picked ? (
               <StarDetails
                 star={picked}

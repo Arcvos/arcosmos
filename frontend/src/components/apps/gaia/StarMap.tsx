@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { cn } from "cn";
 import {
   ClapperboardIcon,
@@ -30,6 +30,7 @@ import {
 import type { Galaxy } from "./galaxy/renderer";
 import { labelState } from "./labels";
 import { FieldLoader, type FieldHidden, type FieldSpec, type FieldStatus } from "./field/loader";
+import type { FieldSample } from "./field/octree";
 import {
   fieldKey,
   fieldMapStar,
@@ -92,6 +93,21 @@ const MOVE_KEYS: Record<string, [ahead: number, right: number, up: number]> = {
 };
 
 /**
+ * Finds stars in the Gaia field for a search (GaiaView, find), once the map has started its
+ * field. Each waits for the field's index; where there's no field to draw (none served, or no
+ * WebGL2), `sample` gives null and `find` nothing.
+ */
+export interface FieldLocator {
+  /** Which stars the field's octree holds: its release, reach and cut. */
+  sample: () => Promise<FieldSample | null>;
+  /**
+   * A star by its source_id (the octree's release), near where the octree placed it
+   * (field/place.ts), as a pick: null when the field doesn't hold it there.
+   */
+  find: (sourceId: bigint, near: Vec3, absG: number | null) => Promise<FieldPick | null>;
+}
+
+/**
  * The 3D map, filling its Viewport and centered in it, the panels floating over it. Its
  * camera orbits a focus point (camera.ts) the reader moves anywhere:
  * - drag to turn; right-drag up and down to raise and lower the focus (as E and Q);
@@ -129,6 +145,7 @@ export function StarMap({
   label,
   field,
   onFieldStatus,
+  locator,
 }: {
   scene: Scene;
   resetKey: string;
@@ -154,6 +171,8 @@ export function StarMap({
   field?: FieldSpec | null;
   /** How the field is doing, every half second or so while it changes. */
   onFieldStatus?: (status: FieldStatus) => void;
+  /** Set to find stars in the field for a search, while the map is up. */
+  locator?: RefObject<FieldLocator | null>;
 }) {
   const onSettleRef = useRef(onSettle);
   onSettleRef.current = onSettle;
@@ -191,6 +210,8 @@ export function StarMap({
   const hovered = useRef<string | null>(null);
   /** The Gaia field's loader, once the field has started. */
   const loaderRef = useRef<FieldLoader | null>(null);
+  /** Searches waiting for the field to start: given its loader, or null where there's none. */
+  const loaderWaiters = useRef<((loader: FieldLoader | null) => void)[]>([]);
   /**
    * Field stars found under the cursor lately (field/pick.ts), for the hovered one's ring and
    * name, and a flight to one. `named` once its Gaia DR3 id has been asked for.
@@ -330,10 +351,17 @@ export function StarMap({
     let fieldHidden: FieldHidden | null | undefined;
     let statusAt = 0;
     let statusSent = "";
+    /** Answers the searches waiting for the field (locator). */
+    const answerWaiters = (loader: FieldLoader | null) => {
+      for (const resolve of loaderWaiters.current.splice(0)) resolve(loader);
+    };
     const fieldFrame = (now: number) => {
       const spec = fieldRef.current;
       const layer = stars;
-      if (!spec || !layer) return null;
+      if (!spec || !layer) {
+        answerWaiters(null);
+        return null;
+      }
       if (!field) {
         field = new FieldLoader({
           base: spec.base,
@@ -344,6 +372,7 @@ export function StarMap({
         loaderRef.current = field;
         void field.start();
       }
+      answerWaiters(field);
       if (spec.hidden !== fieldHidden) {
         fieldHidden = spec.hidden;
         field.setHidden(spec.hidden);
@@ -546,6 +575,7 @@ export function StarMap({
       galaxy?.stop();
       field?.stop();
       loaderRef.current = null;
+      answerWaiters(null);
       stars?.stop();
       pickAt.current = () => null;
       cancelAnimationFrame(raf);
@@ -619,6 +649,33 @@ export function StarMap({
     }
     return { star: entry.star, release, sourceId };
   }
+
+  // Searches find stars in the field through the loader, once the map has started it.
+  useEffect(() => {
+    if (!locator) return;
+    const loaderSoon = () =>
+      loaderRef.current
+        ? Promise.resolve(loaderRef.current)
+        : new Promise<FieldLoader | null>((resolve) => {
+            loaderWaiters.current.push(resolve);
+            redraw.current();
+          });
+    locator.current = {
+      sample: async () => (await loaderSoon())?.sample() ?? null,
+      find: async (sourceId, near, absG) => {
+        const loader = await loaderSoon();
+        const found = await loader?.find(sourceId, near, absG);
+        const key = found && loader?.nodeKey(found.node);
+        if (!loader || !found || !key) return null;
+        const release = loader.release ?? "Gaia DR3";
+        const star: FieldStar = { key: fieldKey(key, found.index), ...found };
+        return { star, release, sourceId: Promise.resolve(sourceId) };
+      },
+    };
+    return () => {
+      locator.current = null;
+    };
+  }, [locator]);
 
   // --- Camera -----------------------------------------------------------------------------
 

@@ -26,6 +26,7 @@ import {
   type OctreeIndexJson,
 } from "./octree";
 import { inView, magnitudeOf, select, type FieldEye, type Selection } from "./lod";
+import { readRecord, type FieldRecord } from "./pick";
 import type { FieldRequestKind, FieldRequestLog } from "./requests";
 import type { Vec3 } from "../stars";
 
@@ -59,13 +60,30 @@ export interface FieldSphere {
 }
 
 /**
- * Stars the app draws itself, to leave out of the field, by Gaia DR3 id. They lie inside the
- * spheres, and only the nodes touching one fetch their ids to find them: ids/<key>.bin in a DR3
- * octree, dr3/<key>.bin (each star's DR3 counterpart) in a DR4 one.
+ * A sightline from the Sun along which lies a star the app draws itself, whose Gaia id it
+ * doesn't know: the field leaves out any star within `radius` of it at least as bright as
+ * `gMax`, wherever along it the octree placed it, since Gaia's distance to a star that bright
+ * may be off. The sky's brightest stars are hidden so (bright.ts).
+ */
+export interface FieldSightline {
+  /** A unit vector from the Sun, on the map's galactic axes. */
+  direction: Vec3;
+  /** Radians. */
+  radius: number;
+  /** The faintest apparent G left out. */
+  gMax: number;
+}
+
+/**
+ * Stars the app draws itself, to leave out of the field: by Gaia DR3 id, and along
+ * sightlines. Those by id lie inside the spheres, and only the nodes touching one fetch their
+ * ids to find them: ids/<key>.bin in a DR3 octree, dr3/<key>.bin (each star's DR3
+ * counterpart) in a DR4 one.
  */
 export interface FieldHidden {
   spheres: readonly FieldSphere[];
   ids: ReadonlySet<bigint>;
+  sightlines?: readonly FieldSightline[];
 }
 
 /**
@@ -151,6 +169,26 @@ interface Pending {
 /** Nodes whose source ids are kept, for naming the stars picked and hovered (sourceId). */
 const ID_CACHE = 24;
 
+/**
+ * How far from where it's worked out to be a searched star may lie in the octree (find): pc,
+ * plus a share of its distance. The octree stores positions as float32, and the API writes a
+ * float32 column with the fewest digits that give it back, so a place worked out from a
+ * record lies within about 1e-7 of its distance of the octree's. This is far wider, and only
+ * decides which nodes' ids are read: the id decides the star.
+ */
+const FIND_SLACK_PC = 0.001;
+const FIND_SLACK = 1e-6;
+/** Nodes whose ids a search reads at most. */
+const FIND_NODES = 16;
+
+/** A star the octree holds, found by its source id (FieldLoader.find). */
+export interface FieldFound {
+  node: number;
+  /** Its place in the node: its line in the node's files. */
+  index: number;
+  record: FieldRecord;
+}
+
 export class FieldLoader {
   private readonly o: Required<Omit<FieldOptions, "fetch" | "log">> & {
     fetch: typeof fetch;
@@ -159,6 +197,9 @@ export class FieldLoader {
   /** Each node's ids, by id, the least recently asked for first. */
   private readonly ids = new Map<number, Promise<BigInt64Array>>();
   private index: FieldIndex | null = null;
+  /** The index once start() has read it, or null when there is none (or the loader stopped). */
+  private readonly indexRead: Promise<FieldIndex | null>;
+  private indexSettle: (index: FieldIndex | null) => void = () => {};
   private state: FieldState = "loading";
   private stopped = false;
   private readonly loaded = new Map<number, Loaded>();
@@ -191,6 +232,7 @@ export class FieldLoader {
       log: options.log ?? null,
     };
     if (!this.o.pool) this.o.pool = Math.round(this.o.budget * 1.5);
+    this.indexRead = new Promise((resolve) => (this.indexSettle = resolve));
   }
 
   /** Fetches one of the octree's files, recording the request in the log. */
@@ -220,13 +262,42 @@ export class FieldLoader {
       console.info("The Gaia field isn't available:", error);
       this.state = "unavailable";
     }
+    this.indexSettle(this.index);
     this.o.onChange();
   }
 
   stop() {
     this.stopped = true;
+    this.indexSettle(null);
     for (const p of this.pending.values()) p.controller.abort();
     this.pending.clear();
+  }
+
+  /** Which stars the octree holds, once its index has loaded; null when there's no field. */
+  async sample(): Promise<FieldSample | null> {
+    return (await this.indexRead)?.sample ?? null;
+  }
+
+  /**
+   * Finds a star by its source_id (the octree's release), given where it lies: the octree's
+   * build placed it (field/place.ts works that out), so it's in one of the nodes whose cubes
+   * hold that place. Those whose absolute G range holds the star's are read first, since a
+   * node holds its cube's brightest stars that no ancestor holds; their ids are read until
+   * the id turns up, then its node's file for the record. Null when the octree doesn't hold it
+   * there, or has no index.
+   */
+  async find(sourceId: bigint, near: Vec3, absG: number | null): Promise<FieldFound | null> {
+    const index = await this.indexRead;
+    if (!index) return null;
+    const slack = FIND_SLACK_PC + FIND_SLACK * Math.hypot(...near);
+    for (const id of nodesNear(index, near, slack, absG).slice(0, FIND_NODES)) {
+      const ids = await this.nodeIds(id);
+      const at = ids.indexOf(sourceId);
+      if (at < 0) continue;
+      const bytes = await this.request(`${this.o.base}/nodes/${index.nodes[id].key}.bin`, "nodes");
+      return { node: id, index: at, record: readRecord(new Uint8Array(bytes, at * RECORD_BYTES)) };
+    }
+    return null;
   }
 
   /** A node's key (index.json), as its files are named, if the index has loaded. */
@@ -256,19 +327,24 @@ export class FieldLoader {
   async sourceId(id: number, star: number): Promise<bigint> {
     const key = this.nodeKey(id);
     if (key === null) throw new Error("The Gaia field's index hasn't loaded.");
+    const all = await this.nodeIds(id);
+    if (star < 0 || star >= all.length) throw new Error(`ids/${key}.bin has no star ${star}.`);
+    return all[star];
+  }
+
+  /** A node's source_ids, in its stars' order: fetched once, kept for the last ID_CACHE nodes. */
+  private nodeIds(id: number): Promise<BigInt64Array> {
     let ids = this.ids.get(id);
     if (ids) {
       this.ids.delete(id);
     } else {
-      ids = this.request(`${this.o.base}/ids/${key}.bin`, "ids").then(
+      ids = this.request(`${this.o.base}/ids/${this.nodeKey(id)}.bin`, "ids").then(
         (bytes) => new BigInt64Array(bytes),
       );
       ids.catch(() => this.ids.delete(id));
     }
     this.keepIds(id, ids);
-    const all = await ids;
-    if (star < 0 || star >= all.length) throw new Error(`ids/${key}.bin has no star ${star}.`);
-    return all[star];
+    return ids;
   }
 
   private keepIds(id: number, ids: Promise<BigInt64Array>) {
@@ -290,7 +366,8 @@ export class FieldLoader {
 
   /**
    * Stars drawn elsewhere, to hide. The nodes a sphere added or dropped touches are loaded
-   * again, with them marked; with the same spheres but other ids, every node they touch is.
+   * again, with them marked; with the same spheres but other ids, every node they touch is;
+   * and so are those that may hold a star on a sightline added or dropped.
    */
   setHidden(hidden: FieldHidden | null) {
     const before = this.hidden;
@@ -302,9 +379,16 @@ export class FieldLoader {
     let changed = [...was].filter(([k]) => !is.has(k)).map(([, s]) => s);
     changed.push(...[...is].filter(([k]) => !was.has(k)).map(([, s]) => s));
     if (!changed.length && before?.ids !== hidden?.ids) changed = [...is.values()];
+    const lineKey = (s: FieldSightline) => `${s.direction.join(",")}:${s.radius}:${s.gMax}`;
+    const linesWere = new Map((before?.sightlines ?? []).map((s) => [lineKey(s), s]));
+    const linesAre = new Map((hidden?.sightlines ?? []).map((s) => [lineKey(s), s]));
+    const lines = [
+      ...[...linesWere].filter(([k]) => !linesAre.has(k)).map(([, s]) => s),
+      ...[...linesAre].filter(([k]) => !linesWere.has(k)).map(([, s]) => s),
+    ];
     for (const id of [...this.loaded.keys(), ...this.pending.keys()]) {
       const node = this.index.nodes[id];
-      if (touches(node.center, node.half, changed)) {
+      if (touches(node.center, node.half, changed) || sightlinesThrough(node, lines).length) {
         this.evict(id);
         this.pending.get(id)?.controller.abort();
         this.pending.delete(id);
@@ -313,7 +397,7 @@ export class FieldLoader {
     this.dirty = true;
   }
 
-  /** Whether a node's stars may hold some to hide: it touches one of the spheres. */
+  /** Whether a node's stars may hold some to hide by id: it touches one of the spheres. */
   private hiding(center: Vec3, half: number) {
     const hidden = this.hidden;
     return hidden !== null && hidden.ids.size > 0 && touches(center, half, hidden.spheres);
@@ -437,6 +521,7 @@ export class FieldLoader {
     const controller = new AbortController();
     this.pending.set(id, { controller });
     const hidden = this.hiding(node.center, node.half) ? this.hidden : null;
+    const lines = sightlinesThrough(node, this.hidden?.sightlines ?? []);
     // The map's own stars are known by Gaia DR3 id: a DR4 octree gives each star's in dr3/.
     const hideBy = index.dr3Ids ? "dr3" : "ids";
     const get = (dir: "nodes" | "ids" | "dr3") =>
@@ -451,6 +536,7 @@ export class FieldLoader {
           );
         }
         markUnlit(bytes);
+        if (lines.length) hideAlong(bytes, lines);
         if (hidden && ids) {
           const all = new BigInt64Array(ids);
           hide(bytes, all, hidden.ids);
@@ -557,6 +643,100 @@ export function hide(bytes: ArrayBuffer, ids: BigInt64Array, hidden: ReadonlySet
   for (let i = 0; i < ids.length; i++) {
     if (hidden.has(ids[i])) flags[i * RECORD_BYTES + 18] |= FLAG_HIDDEN;
   }
+}
+
+/**
+ * Marks the records along any of the sightlines (FLAG_HIDDEN), in place: within its radius of
+ * its direction, and at least as bright as its gMax, from the Sun.
+ */
+export function hideAlong(bytes: ArrayBuffer, sightlines: readonly FieldSightline[]) {
+  const floats = new Float32Array(bytes);
+  const flags = new Uint8Array(bytes);
+  const stride = RECORD_BYTES / 4;
+  const cosines = sightlines.map((s) => Math.cos(s.radius));
+  const faintest = Math.max(...sightlines.map((s) => s.gMax));
+  for (let i = 0, n = bytes.byteLength / RECORD_BYTES; i < n; i++) {
+    const o = i * stride;
+    const absG = floats[o + 3];
+    if (Number.isNaN(absG)) continue;
+    const x = floats[o];
+    const y = floats[o + 1];
+    const z = floats[o + 2];
+    const d = Math.hypot(x, y, z);
+    if (d === 0) continue;
+    const g = absG + 5 * Math.log10(d) - 5;
+    if (g > faintest) continue;
+    for (let s = 0; s < sightlines.length; s++) {
+      const line = sightlines[s];
+      if (g > line.gMax) continue;
+      const [dx, dy, dz] = line.direction;
+      if ((x * dx + y * dy + z * dz) / d >= cosines[s]) {
+        flags[i * RECORD_BYTES + 18] |= FLAG_HIDDEN;
+        break;
+      }
+    }
+  }
+}
+
+/**
+ * The sightlines along which a node may hold a star to hide: its cube's bounding sphere comes
+ * within a sightline's radius of it, and its brightest star, at the cube's nearest point to the
+ * Sun, would look at least as bright as the sightline's gMax.
+ */
+export function sightlinesThrough(
+  node: Pick<FieldIndex["nodes"][number], "center" | "half" | "brightest">,
+  sightlines: readonly FieldSightline[],
+): FieldSightline[] {
+  if (!sightlines.length) return [];
+  const { center, half } = node;
+  let near = 0;
+  for (let i = 0; i < 3; i++) {
+    const d = Math.abs(center[i]) - half;
+    if (d > 0) near += d * d;
+  }
+  near = Math.sqrt(near);
+  // Inside the cube, any star may be as bright as wished.
+  const brightest = near > 0 ? node.brightest + 5 * Math.log10(near) - 5 : -Infinity;
+  const far = Math.hypot(...center);
+  const bound = half * Math.sqrt(3);
+  // How far, as an angle from the Sun, the cube reaches from its center.
+  const spread = far > bound ? Math.asin(bound / far) : Math.PI;
+  return sightlines.filter((s) => {
+    if (brightest > s.gMax) return false;
+    if (spread >= Math.PI) return true;
+    const [dx, dy, dz] = s.direction;
+    const cos = (center[0] * dx + center[1] * dy + center[2] * dz) / far;
+    return Math.acos(Math.max(-1, Math.min(1, cos))) <= spread + s.radius;
+  });
+}
+
+/**
+ * The nodes whose cubes touch a sphere around a place, in the order a star placed there is
+ * most likely in them: a node holds the brightest stars of its cube that no ancestor holds, so
+ * first those whose absolute G range holds the star's (the nearest range, then the shallowest);
+ * for a star with no G, which the build ranks last, the deepest first.
+ */
+export function nodesNear(
+  index: FieldIndex,
+  near: Vec3,
+  radius: number,
+  absG: number | null,
+): number[] {
+  const sphere = [{ center: near, radius }];
+  const found: FieldIndex["nodes"] = [];
+  const stack = [index.root];
+  while (stack.length) {
+    const node = index.nodes[stack.pop()!];
+    if (!touches(node.center, node.half, sphere)) continue;
+    found.push(node);
+    stack.push(...node.children);
+  }
+  const miss = (n: FieldIndex["nodes"][number]) =>
+    absG === null ? 0 : Math.max(n.brightest - absG, absG - n.faintest, 0);
+  found.sort(
+    (a, b) => miss(a) - miss(b) || (absG === null ? b.level - a.level : a.level - b.level),
+  );
+  return found.map((n) => n.id);
 }
 
 /** Whether a cube (its center and half its edge) touches any of the spheres. */

@@ -1655,16 +1655,17 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
     neighborhood's notes above describe it too (camera, Milky Way, movie).
   - **Always around the Sun.** No radius, "All" or planet filter, and no grid, lines to the
     plane or bracket around the center. The map's own stars are the nearby-stars catalogs'
-    within 20 ly (`OWN_RADIUS` in `routes/apps/gaia.tsx`), for their names, planets and the
-    bright stars Gaia lacks. The Gaia field draws every other star.
+    within 20 ly (`OWN_RADIUS` in `routes/apps/gaia.tsx`), for their names and planets, and
+    the sky's brightest stars from Hipparcos (below). The Gaia field draws every other star.
     - `?q=` and the search box only fly to a star and pick it (`find` in `GaiaView.tsx`).
     - A searched star beyond the 20 ly gets its own row: `GET /sky/nearby` with a 0.001 pc
       sphere at its place. It's then drawn as one of the map's own, so a star Gaia lacks
       (Vega) shows too.
     - **Beyond the nearby-stars catalogs** (their `outside_coverage`), the search finds the
-      star in the field (`findInField`). That covers anything `GET /objects/{q}` resolves
-      that has a source in the octree's release: names, HIP, 2MASS and other SIMBAD ids, and
-      Gaia designations. A planet stands for its host. The search:
+      star among the brightest stars (below), else in the field (`findInField`). That covers
+      anything `GET /objects/{q}` resolves that is one of those or has a source in the
+      octree's release: names, HIP, 2MASS and other SIMBAD ids, and Gaia designations. A
+      planet stands for its host. In the field, the search:
       1. takes the source from the object's `gaia_dr4` (or `gaia_dr3`) designation;
       2. reads its record (`GET /catalogs/gaia-dr4/records/{id}`) and works out where the
          octree's build placed it (`field/place.ts`, the rules of `gaia_slice.py`, held by
@@ -1673,11 +1674,39 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
          the star's first, until its id turns up (`FieldLoader.find`, usually one file);
       4. flies there and picks it as a click would, through `StarMap`'s `locator`.
 
-      Where it can't, a notice says why: no source in the release (Antares, a galaxy), or a
-      source the build couldn't place (no 5-sigma parallax and no GSP-Phot distance, or past
-      the octree's reach). Without a field, the nearby search's own message stands.
+      Where it can't, a notice says why: no source in the release (a galaxy), or a source the
+      build couldn't place (no 5-sigma parallax and no GSP-Phot distance, or past the
+      octree's reach), after why Hipparcos can't place it for one of the brightest (Alnilam).
+      Without a field, the nearby search's own message stands.
       Checked in headless Chrome on 2026-12-04: Erakis by name, HIP 107259 and its 2MASS
       id, Kepler-22 b (its host), and a Gaia-only DR4 star placed by GSP-Phot at 18.8 kpc.
+  - **The sky's brightest stars come from Hipparcos** (`bright.ts`): Gaia lacks nearly
+    every star brighter than Hp 2 and many to Hp 3, since they saturate its detectors.
+    - The page's loader asks `GET /stars/bright?hp_mag_max=3 mag` (165 stars) with the nearby
+      stars (`viewGaia`), so the field hides Gaia's copies from its first node.
+    - Each is one of the map's own stars, key `hip:<n>`, at 1000 / Hipparcos's parallax where
+      that is at least 5 times its error (not Alnilam or Aludra), drawn by the API's
+      `gaia_estimate` of its absolute G and BP − RP (white where it gives no BP − RP).
+    - One whose row in the nearby-stars table the map draws (`nearby_star`) is left to that
+      row, and a bright pick turns into that row's once it loads (searching Vega).
+    - **Gaia's copies are hidden along sightlines** (`FieldSightline`, `hideAlong` in
+      `field/loader.ts`): any field star within 90" of the star and no fainter than its
+      estimated G + 1.5, wherever Gaia placed it. Hipparcos is at J1991.25 and DR4 at J2017.5,
+      and Arcturus moves 60" in between. No ids are read. Only nodes whose cube comes near a
+      sightline and could hold a star that bright are checked (`sightlinesThrough`): 11 of
+      the DR4 octree's 100,331.
+    - Measured on the DR4 octree on 2026-12-04: 103 of the 163 placed have a Gaia copy, each
+      within 10" and about 0.1 mag of the estimate, and all are hidden. Two pairs Hipparcos
+      measured as one star (Acamar, β Mus) hide both stars. A companion more than 1.5 mag
+      fainter stays (Izar B, γ2 And, Mizar B).
+    - **Search** (`findInField`) tries them before the field, by the object, else by a HIP
+      number the object lists: HIP 65378 names both Mizar and Mizar A, so its row
+      is linked to neither. Found, one is flown to and picked; one that can't be placed says
+      why, and the field is tried.
+    - Picked, the panel and the card (`brightFacts`, `BrightStarDetails` in
+      `StarDetails.tsx`) give Hipparcos's values as published and the estimates rounded.
+    - Checked in headless Chrome on 2026-12-04: Antares, Rigel, Betelgeuse and Mizar by
+      name, Alnilam's notice, Vega as its nearby row, and a click on Rigel.
   - **The pick shows in the panel**, in place of the origin: its title, type and key facts,
     with × (or Escape) to clear it. Unpicked, the panel gives the field's totals, and the cut
     from `index.json` (`cut`, else `source.cut`; `FieldSample`, which also names the release).
@@ -1779,7 +1808,8 @@ viewport (`components/apps/viewport/`), and every new app with a visual should t
     read. When the counts were the app's state, each update (up to twice a second while
     loading) re-rendered the whole page, about 45 ms in development, and dropped frames
     during flight. Each node has its own vertex array, so drawing it binds one object.
-  - **No duplicates:** the field hides the map's own stars by Gaia DR3 id (`FieldHidden`).
+  - **No duplicates:** the field hides the map's own stars by Gaia DR3 id (`FieldHidden`), and
+    the brightest stars along their sightlines (above).
     Only the nodes touching one of its spheres fetch their DR3 ids to find them: the 20 ly
     around the Sun, and 1 pc around each star searched beyond it. A DR4 octree gives each
     star's DR3 counterpart (`dr3_source_id`) in `dr3/<key>.bin`, 0 where it has none; a DR3

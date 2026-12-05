@@ -20,26 +20,38 @@ export interface NearbyParams {
 }
 
 /**
- * The stars the Gaia map draws from the API, named: those within `radius` of the object (GET
- * /objects/{q}/nearby, the Sun's, a few hundred at most), nearest first, in one page. The
- * Gaia field draws every other star. The body is relayed as the API returns it.
+ * The query for the sky's brightest stars: every Hipparcos star to Hp 3, about 165, in one
+ * page. Gaia lacks nearly every star brighter than Hp 2 and many fainter, so the map draws
+ * all of them from Hipparcos (bright.ts).
+ */
+export const BRIGHT_QUERY = { hp_mag_max: "3 mag", limit: "1000" } as const;
+
+/**
+ * The stars the Gaia map draws from the API, each body relayed as the API returns it:
+ * - `first`: those within `radius` of the object (GET /objects/{q}/nearby, the Sun's, a few
+ *   hundred at most), nearest first, in one page, named;
+ * - `bright`: the sky's brightest stars (GET /stars/bright), many of which Gaia couldn't
+ *   measure. Loaded with the page, so the field leaves out its own copies of them from the
+ *   first node it draws.
+ * The Gaia field draws every other star.
  */
 export const viewGaia = createServerFn({ method: "GET" })
   .validator((input: GaiaQuery) => input)
   .handler(async ({ data: { q, radius, planets } }) => {
+    const client = api("gaia");
     const query: NearbyParams = {
       radius,
       limit: String(PAGE_SIZE),
       ...(planets && { has_planets: "true" as const }),
     };
-    const first = await (
-      await api("gaia").objects[":identifier"].nearby.$get({
-        param: identifierParam(q),
-        query,
-      })
-    ).json();
+    const nearby = async () =>
+      (
+        await client.objects[":identifier"].nearby.$get({ param: identifierParam(q), query })
+      ).json();
+    const brightest = async () => (await client.stars.bright.$get({ query: BRIGHT_QUERY })).json();
+    const [first, bright] = await Promise.all([nearby(), brightest()]);
     // The page shows the calls it made, so a reader can repeat them against the API.
-    return { origin: apiOrigin(), query, first };
+    return { origin: apiOrigin(), query, first, bright };
   });
 
 /** The query locateStar sends: the smallest sphere, since only its center is read. */
@@ -100,9 +112,24 @@ export const measureDistance = createServerFn({ method: "GET" })
   });
 
 /**
- * GET /objects/{identifier} for a Gaia field star picked on the map, by its designation
- * (`Gaia DR3 <source_id>`): its name and type where the API knows it, else a 404. Relayed as
- * the API returns it.
+ * GET /catalogs/{id}/records/{key} for a Gaia source: every column of its row, as the Gaia
+ * field's octree was built from, so the app can work out where the octree placed a star
+ * searched for by name (field/place.ts). Relayed as the API returns it.
+ */
+export const gaiaRecord = createServerFn({ method: "GET" })
+  .validator((input: { catalog: "gaia-dr3" | "gaia-dr4"; sourceId: string }) => input)
+  .handler(async ({ data: { catalog, sourceId } }) => {
+    const res = await api("gaia").catalogs[":id"].records[":key"].$get({
+      param: { id: catalog, key: encodeURIComponent(sourceId) },
+    });
+    return { body: await res.json() };
+  });
+
+/**
+ * GET /objects/{identifier}: for a Gaia field star picked on the map, by its designation
+ * (`Gaia DR3 <source_id>`), its name and type where the API knows it, else a 404; for a star
+ * searched for beyond the nearby-stars catalogs, by what was typed, the object with its Gaia
+ * designations. Relayed as the API returns it.
  */
 export const objectByDesignation = createServerFn({ method: "GET" })
   .validator((input: { designation: string }) => input)

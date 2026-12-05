@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { Vec3 } from "../stars";
-import { FieldLoader, hide, type FieldGpu } from "./loader";
+import {
+  FieldLoader,
+  hide,
+  hideAlong,
+  sightlinesThrough,
+  type FieldGpu,
+  type FieldSightline,
+} from "./loader";
 import type { FieldEye } from "./lod";
 import { FLAG_HIDDEN, parseIndex, RECORD_BYTES, type OctreeIndexJson } from "./octree";
 import { testIndex } from "./testIndex";
@@ -196,6 +203,39 @@ describe("the field loader", () => {
   });
 });
 
+/** Records at these places, with these absolute G, as a node's file holds them. */
+function records(stars: { at: Vec3; absG: number }[]) {
+  const bytes = new ArrayBuffer(stars.length * RECORD_BYTES);
+  const view = new DataView(bytes);
+  stars.forEach(({ at, absG }, i) => {
+    at.forEach((v, k) => view.setFloat32(i * RECORD_BYTES + k * 4, v, true));
+    view.setFloat32(i * RECORD_BYTES + 12, absG, true);
+  });
+  return bytes;
+}
+
+/** Each record's hidden flag. */
+function hiddenOf(bytes: ArrayBuffer | Uint8Array) {
+  const flags = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const out: boolean[] = [];
+  for (let i = 18; i < flags.byteLength; i += RECORD_BYTES)
+    out.push((flags[i] & FLAG_HIDDEN) !== 0);
+  return out;
+}
+
+const ARCSEC = Math.PI / 180 / 3600;
+
+/** `distance` pc from the Sun, `off` arcseconds from the direction [0.6, 0.8, 0], and as bright as apparent G `g`. */
+function along(distance: number, off: number, g: number) {
+  const t = off * ARCSEC;
+  const at: Vec3 = [
+    distance * (0.6 * Math.cos(t) - 0.8 * Math.sin(t)),
+    distance * (0.8 * Math.cos(t) + 0.6 * Math.sin(t)),
+    0,
+  ];
+  return { at, absG: g + 5 - 5 * Math.log10(distance) };
+}
+
 describe("hiding stars drawn elsewhere", () => {
   it("flags the records whose ids are hidden", () => {
     const bytes = new ArrayBuffer(3 * RECORD_BYTES);
@@ -203,6 +243,136 @@ describe("hiding stars drawn elsewhere", () => {
     hide(bytes, ids, new Set([6n]));
     const flags = new Uint8Array(bytes);
     expect([flags[18], flags[38], flags[58]]).toEqual([0, FLAG_HIDDEN, 0]);
+  });
+
+  const line: FieldSightline = { direction: [0.6, 0.8, 0], radius: 90 * ARCSEC, gMax: 2.5 };
+
+  it("flags the records on a sightline bright enough, wherever along it they lie", () => {
+    const bytes = records([
+      along(100, 0, 1),
+      along(2000, 60, 2.4),
+      along(100, 120, 1),
+      along(100, 0, 4),
+      { at: [60, 80, 0], absG: NaN },
+    ]);
+    hideAlong(bytes, [line]);
+    expect(hiddenOf(bytes)).toEqual([true, true, false, false, false]);
+  });
+
+  it("looks only in the nodes a sightline passes through that may hold a star that bright", () => {
+    const toward: FieldSightline = { ...line, direction: [1, 0, 0], gMax: 5 };
+    const across: FieldSightline = { ...toward, direction: [0, 1, 0] };
+    const node = { center: [1000, 0, 0] as Vec3, half: 10, brightest: -10 };
+    expect(sightlinesThrough(node, [toward, across])).toEqual([toward]);
+    // Its brightest star, 990 pc away at the nearest, would look fainter than G 5.
+    expect(sightlinesThrough({ ...node, brightest: 0 }, [toward])).toEqual([]);
+    // A node around the Sun may hold anything in any direction.
+    const home = { center: [5, 0, 0] as Vec3, half: 10, brightest: 10 };
+    expect(sightlinesThrough(home, [toward, across])).toEqual([toward, across]);
+  });
+
+  it("hides along sightlines without reading any ids, and reloads the nodes they change", async () => {
+    const asked: string[] = [];
+    const file = records([along(100, 0, 1), along(100, 0, 1.2), along(300, 30, 6)]);
+    const fetch = ((input: RequestInfo | URL) => {
+      const url = input instanceof URL ? input.href : typeof input === "string" ? input : input.url;
+      asked.push(url);
+      if (url === "/o/index.json") return Promise.resolve(Response.json(testIndex(1, 3)));
+      if (url === "/o/nodes/r.bin") return Promise.resolve(new Response(file.slice(0)));
+      return Promise.resolve(new Response("", { status: 404 }));
+    }) as typeof globalThis.fetch;
+    const uploads: Uint8Array[] = [];
+    const loader = new FieldLoader({
+      base: "/o",
+      gpu: { upload: (_id, bytes) => void uploads.push(new Uint8Array(bytes)), free: () => {} },
+      onChange: () => {},
+      fetch,
+    });
+    const hidden = { spheres: [], ids: new Set<bigint>() };
+    loader.setHidden({ ...hidden, sightlines: [line] });
+    await loader.start();
+    let now = 1000;
+    const settle = async () => {
+      for (let i = 0; i < 3; i++) {
+        loader.frame(eyeAt([0, 0, 0]), 50, (now += 16));
+        await flush();
+      }
+    };
+    await settle();
+    expect(hiddenOf(uploads.at(-1)!)).toEqual([true, true, false]);
+    expect(asked.filter((u) => u.includes("/ids/") || u.includes("/dr3/"))).toEqual([]);
+    // A brighter limit: the node is read again, and the star past it stays.
+    loader.setHidden({ ...hidden, sightlines: [{ ...line, gMax: 1.1 }] });
+    await settle();
+    expect(asked.filter((u) => u.endsWith("nodes/r.bin"))).toHaveLength(2);
+    expect(hiddenOf(uploads.at(-1)!)).toEqual([true, false, false]);
+  });
+});
+
+describe("finding a searched star", () => {
+  // Three levels of 4 stars: absolute G -4 to -2 at the root, -2 to 0 below it, 0 to 2 below that.
+  const small = testIndex(3, 4);
+  const near: Vec3 = [100, -300, 700];
+  /** An octree serving a star of id 77 at `near` in node `key`, at place 2, and others elsewhere. */
+  function served(key: string, absG: number) {
+    const asked: string[] = [];
+    const fetch = ((input: RequestInfo | URL) => {
+      const url = input instanceof URL ? input.href : typeof input === "string" ? input : input.url;
+      asked.push(url);
+      if (url === "/o/index.json") return Promise.resolve(Response.json(small));
+      const ids = url.match(/^\/o\/ids\/(r\d*)\.bin$/);
+      if (ids) {
+        const all = new BigInt64Array([1n, 2n, 3n, 4n]);
+        if (ids[1] === key) all[2] = 77n;
+        return Promise.resolve(new Response(all.buffer));
+      }
+      if (url === `/o/nodes/${key}.bin`) {
+        const bytes = new ArrayBuffer(4 * RECORD_BYTES);
+        const view = new DataView(bytes, 2 * RECORD_BYTES);
+        near.forEach((v, i) => view.setFloat32(i * 4, v, true));
+        view.setFloat32(12, absG, true);
+        return Promise.resolve(new Response(bytes));
+      }
+      return Promise.resolve(new Response("", { status: 404 }));
+    }) as typeof globalThis.fetch;
+    const loader = new FieldLoader({ base: "/o", gpu: fakeGpu().gpu, onChange: () => {}, fetch });
+    return { loader, asked };
+  }
+
+  it("reads the ids of the node its absolute G puts it in first", async () => {
+    const { loader, asked } = served("r53", 1);
+    void loader.start();
+    const found = await loader.find(77n, near, 1);
+    expect(found).toMatchObject({ index: 2, record: { absG: 1, position: near } });
+    expect(loader.nodeKey(found!.node)).toBe("r53");
+    expect(asked.filter((u) => u.includes("/ids/"))).toEqual(["/o/ids/r53.bin"]);
+  });
+
+  it("goes on to the other nodes around the place when the first lacks it", async () => {
+    const { loader, asked } = served("r", 1);
+    void loader.start();
+    const found = await loader.find(77n, near, 1);
+    expect(loader.nodeKey(found!.node)).toBe("r");
+    expect(asked.filter((u) => u.includes("/ids/"))).toEqual([
+      "/o/ids/r53.bin",
+      "/o/ids/r5.bin",
+      "/o/ids/r.bin",
+    ]);
+  });
+
+  it("finds nothing where the octree doesn't hold the id, or there's no field", async () => {
+    const { loader } = served("r53", 1);
+    void loader.start();
+    expect(await loader.find(78n, near, 1)).toBeNull();
+    const none = new FieldLoader({
+      base: "/none",
+      gpu: fakeGpu().gpu,
+      onChange: () => {},
+      fetch: (() => Promise.resolve(new Response("", { status: 404 }))) as typeof globalThis.fetch,
+    });
+    void none.start();
+    expect(await none.find(77n, near, 1)).toBeNull();
+    expect(await none.sample()).toBeNull();
   });
 });
 

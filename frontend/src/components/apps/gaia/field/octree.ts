@@ -72,6 +72,8 @@ export interface FieldNode {
   count: number;
   /** Its brightest star's absolute G, mag. */
   brightest: number;
+  /** Its faintest star's absolute G, mag (UNLIT when none has a G). */
+  faintest: number;
   /** Its children's ids. */
   children: number[];
   /** Its parent's id; -1 for the root. */
@@ -132,7 +134,7 @@ export function parseIndex(json: OctreeIndexJson): FieldIndex {
   if (json.record.bytes !== RECORD_BYTES) {
     throw new Error(`Records of ${json.record.bytes} bytes, not ${RECORD_BYTES}`);
   }
-  const { key, count, abs_g_min: brightest } = json.nodes;
+  const { key, count, abs_g_min: brightest, abs_g_max: faintest } = json.nodes;
   const byKey = new Map<string, number>();
   const nodes: FieldNode[] = key.map((k, id) => {
     byKey.set(k, id);
@@ -143,6 +145,7 @@ export function parseIndex(json: OctreeIndexJson): FieldIndex {
       ...cubeOf(k, json.root),
       count: count[id],
       brightest: brightest[id] ?? UNLIT,
+      faintest: faintest[id] ?? UNLIT,
       children: [],
       parent: -1,
     };
