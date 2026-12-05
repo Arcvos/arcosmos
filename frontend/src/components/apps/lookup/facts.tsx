@@ -81,6 +81,22 @@ function rank(m: Measurement) {
   return i === -1 ? CATALOG_ORDER.length : i;
 }
 
+/**
+ * The value of a quantity the panel shows where several catalogs publish one: the first
+ * catalog in CATALOG_ORDER, and within it the API's order, ESA's preferred model value first.
+ */
+export function preferredMeasurement(
+  object: Pick<ObjectData, "measurements">,
+  quantity: string,
+): Measurement | undefined {
+  return object.measurements
+    .filter((m) => m.quantity === quantity)
+    .sort(
+      (a, b) =>
+        rank(a) - rank(b) || Number(isPreferredModelValue(b)) - Number(isPreferredModelValue(a)),
+    )[0];
+}
+
 /** The key facts for an object: up to four, from the quantities its catalogs publish. */
 export function keyFacts(object: ObjectData, catalogs: CatalogInfo[]): Fact[] {
   const sun = isSun(object);
@@ -108,14 +124,7 @@ function factFor(
   const published =
     quantity === "radius_estimated"
       ? modelRadii(object.measurements)[0]
-      : object.measurements
-          .filter((m) => m.quantity === quantity)
-          // Stable: within a catalog, the API's order, ESA's preferred model value first.
-          .sort(
-            (a, b) =>
-              rank(a) - rank(b) ||
-              Number(isPreferredModelValue(b)) - Number(isPreferredModelValue(a)),
-          )[0];
+      : preferredMeasurement(object, quantity);
   // A published value beats one derived from an estimate or inferred, as in the radius block.
   const indirect = derived !== undefined && radiusEvidence(derived) !== "measured";
   if (derived && !(indirect && published)) return derivedFact(label, derived);

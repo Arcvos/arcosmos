@@ -43,6 +43,8 @@ import { PlanetTable } from "./PlanetTable";
 import { SolutionsPanel, type Body } from "./SolutionsPanel";
 import { shortName, valueOf, type OrbitScale } from "./orbits";
 import type { ObjectSummary, Planet, SolutionsEntry, SystemBody, SystemStar } from "./types";
+import { idPath } from "#/lib/object-paths";
+import { objectLink } from "#/lib/object-routes";
 
 const ARCHIVE = "nasa-exoplanet-archive";
 
@@ -568,7 +570,7 @@ function HostCard({
             )}
           </div>
           <Button asChild variant="ghost" size="sm" className="text-nebula-soft">
-            <Link to="/apps/lookup" search={{ q: host.object.id }}>
+            <Link {...objectLink(idPath(host.object))}>
               Object lookup
               <ArrowRightIcon data-icon="inline-end" />
             </Link>

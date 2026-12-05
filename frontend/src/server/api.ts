@@ -35,6 +35,7 @@ export type AppLabel =
   | "hr"
   | "constellations"
   | "labs"
+  | "sitemap"
   | "api-keys"
   | "account";
 

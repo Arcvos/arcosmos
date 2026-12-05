@@ -10,6 +10,8 @@ import type { constellationStar } from "#/server/constellations";
 import type { ResolvedEntry } from "./data";
 import { MAGNITUDES_RETRIEVED, type Figure, type FigureStar } from "./figures";
 import { designationLabel } from "./names";
+import { idPath } from "#/lib/object-paths";
+import { objectLink } from "#/lib/object-routes";
 
 type StarBody = Awaited<ReturnType<typeof constellationStar>>;
 
@@ -109,7 +111,7 @@ export function StarCard({
       )}
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-        <Link to="/apps/lookup" search={{ q: object.id }} className={LINK}>
+        <Link {...objectLink(idPath(object))} className={LINK}>
           Everything about it
           <ArrowRightIcon />
         </Link>

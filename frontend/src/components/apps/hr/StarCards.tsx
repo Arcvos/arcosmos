@@ -15,6 +15,8 @@ import { SUN } from "./scales";
 import { SkyInset } from "./SkyInset";
 import type { Plotted } from "./plot";
 import type { RecordState } from "./useStars";
+import { idPath } from "#/lib/object-paths";
+import { objectLink } from "#/lib/object-routes";
 
 /** Where the Sun's values come from, wherever they're shown. */
 const SUN_SOURCE =
@@ -447,7 +449,7 @@ export function BrightDetails({
       {object && (
         <div className="flex flex-wrap gap-2 lg:col-start-1 lg:row-start-2">
           <Button asChild variant="outline" size="sm">
-            <Link to="/apps/lookup" search={{ q: object.id }}>
+            <Link {...objectLink(idPath(object))}>
               Look it up
               <ArrowRightIcon data-icon="inline-end" />
             </Link>
@@ -598,7 +600,7 @@ export function StarDetails({
       {object && (
         <div className="flex flex-wrap gap-2 lg:col-start-1 lg:row-start-2">
           <Button asChild variant="outline" size="sm">
-            <Link to="/apps/lookup" search={{ q: object.id }}>
+            <Link {...objectLink(idPath(object))}>
               Look it up
               <ArrowRightIcon data-icon="inline-end" />
             </Link>

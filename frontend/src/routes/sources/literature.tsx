@@ -12,6 +12,7 @@ import {
 } from "#/components/sources/SourcePage";
 import { pageHead, siteUrl } from "#/lib/site";
 import { sourceGraph } from "#/lib/structured-data";
+import { LITERATURE_STARS } from "#/components/sources/literature-stars";
 
 export const Route = createFileRoute("/sources/literature")({
   head: () =>
@@ -30,23 +31,6 @@ const FACTS: Fact[] = [
   { label: "Covers", value: "13 famous supergiants and hypergiants so far" },
   { label: "In Arcosmos", value: "Hosted in full, each change a new release" },
   { label: "Credit", value: "The paper given for each value" },
-];
-
-/** The compilation's stars, as shown, and the name the lookup is asked for. */
-const STARS: { name: string; q: string }[] = [
-  { name: "VY Canis Majoris", q: "VY CMa" },
-  { name: "NML Cygni", q: "NML Cyg" },
-  { name: "S Persei", q: "S Per" },
-  { name: "UY Scuti", q: "UY Sct" },
-  { name: "KY Cygni", q: "KY Cyg" },
-  { name: "Westerlund 1-26", q: "Westerlund 1-26" },
-  { name: "Stephenson 2-18", q: "Stephenson 2-18" },
-  { name: "WOH G64", q: "WOH G64" },
-  { name: "Alnilam", q: "Alnilam" },
-  { name: "μ Cephei", q: "mu Cep" },
-  { name: "RW Cephei", q: "RW Cep" },
-  { name: "ρ Cassiopeiae", q: "rho Cas" },
-  { name: "The Pistol Star", q: "Pistol Star" },
 ];
 
 const ENDPOINTS: Endpoint[] = [
@@ -87,7 +71,7 @@ function LiteraturePage() {
         </p>
         <p>The stars it holds so far:</p>
         <ul className="grid gap-x-6 gap-y-2 sm:grid-cols-3">
-          {STARS.map((star) => (
+          {LITERATURE_STARS.map((star) => (
             <li key={star.q}>
               <Link to="/apps/lookup" search={{ q: star.q }} className={LINK_CLASS}>
                 {star.name}

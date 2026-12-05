@@ -6,6 +6,8 @@ import { cn } from "cn";
 import { Badge } from "#/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "#/components/ui/card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
+import { idPath } from "#/lib/object-paths";
+import { objectLink } from "#/lib/object-routes";
 import { CopyButton } from "./CopyButton";
 import type { AppRoute } from "./SearchForm";
 import {
@@ -134,8 +136,9 @@ export function TypeBadge({
 }
 
 /**
- * A link to an object in an app, the object lookup unless `to` names another. It passes the
- * object id, so it can't resolve to a namesake. `newTab` opens it in a new tab, for pages
+ * A link to an object: its page (/stars/…, lib/object-paths.ts), or its result in the app
+ * `to` names. Either way by its id, so it can't lead to a namesake; an object's page then
+ * moves to its name where the name leads back. `newTab` opens it in a new tab, for pages
  * whose state a visit away would lose.
  */
 export function ObjectLink({
@@ -145,16 +148,18 @@ export function ObjectLink({
   className,
   children,
 }: {
-  object: { id: string; canonical_name: string };
+  object: { id: string; canonical_name: string; object_type?: string | null };
+  /** An app to show the object in; the lookup (the default) means the object's page. */
   to?: AppRoute;
   newTab?: boolean;
   className?: string;
   children?: React.ReactNode;
 }) {
+  const target =
+    to === "/apps/lookup" ? objectLink(idPath(object)) : { to, search: { q: object.id } };
   return (
     <Link
-      to={to}
-      search={{ q: object.id }}
+      {...target}
       {...(newTab && { target: "_blank", rel: "noreferrer" })}
       className={cn(
         "font-medium text-foreground underline-offset-3 hover:text-nebula-soft hover:underline",

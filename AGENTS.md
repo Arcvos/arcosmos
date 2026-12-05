@@ -1272,7 +1272,7 @@ the shared component allows null wherever it is used.
   - when deployed, set with `wrangler secret put ARCOSMOS_API_KEY`.
 - With each call, `api(app)` also sends the visitor's `cf-connecting-ip`, and the app label
   (`lookup`, `system`, `resolve`, `neighborhood`, `gaia`, `sizes`, `hr`, `constellations`, `labs`, `api-keys`,
-  `account`).
+  `account`, and `sitemap` for the sitemap's object pages).
 - Requests travel over the `API` service binding (`apiFetch` in `server/api.ts`), never a
   plain `fetch` to the API's URL. A Worker can't fetch another Worker on the same
   workers.dev subdomain or zone: it gets error 1042. `API_URL` is only the public address
@@ -1307,11 +1307,46 @@ meant to bring visitors from search, so every public page is built to be found:
   description, Open Graph, and a canonical link on `https://arcosmos.space` (`siteUrl`),
   whatever address served it. Give a leaf route its own canonical, never the root: TanStack's
   head dedupes meta tags by name, but not links.
-- **One canonical address per result.** An app's canonical names the result by its canonical
-  name (`?q=Betelgeuse` for `?q=alf Ori`), keeps only what changes the page (the
-  neighborhood's radius, both sides of a comparison), and leaves out what is only a view
-  (picks, filters, `compare`). An app's default result is the bare path. The H–R diagram, the
-  Gaia viewer and the batch resolver are always their bare path.
+- **One canonical address per result.** An object's is its page (below). Another app's
+  canonical names the result by its canonical name (`?q=Betelgeuse` for `?q=alf Ori`), keeps
+  only what changes the page (the neighborhood's radius, both sides of a comparison), and
+  leaves out what is only a view (picks, filters, `compare`). An app's default result is the
+  bare path. The H–R diagram, the Gaia viewer and the batch resolver are always their bare
+  path.
+- **Every object has a page at a path** (decided by the user on 2026-12-05): the lookup app
+  on that object, `/stars/betelgeuse`, `/planets/trappist-1-e`, `/objects/andromeda`
+  (`lib/object-paths.ts`; the routes `routes/{stars,planets,objects}/$slug.tsx` share
+  `components/apps/lookup/ObjectPage.tsx`).
+  - The section is the canonical type's: stars, brown dwarfs and multiple stars under
+    `/stars`, planets (the Sun's too) under `/planets`, everything else under `/objects`.
+  - The last part is the canonical name's slug (`slugOf`: lower case, accents and
+    apostrophes dropped, a decimal point kept, other runs of punctuation a hyphen), read back
+    as a query with the hyphens as spaces (`queryOfKey`). That loses a designation's signs and can lead to a
+    namesake, so a slug is used only where resolving it gives the object back
+    (`verifiedPath` in `server/objects.ts`, one request the page's own then finds in the
+    API's cache). Otherwise the page is at the object's id: `/planets/<id>` for Fomalhaut b,
+    whose name resolves to the star Fomalhaut B.
+  - **Any other address moves there with a 301**: `/apps/lookup?q=alf Ori`, another name's
+    slug (`/stars/alpha-orionis`), the wrong section, an id where the name would do, a merged
+    object's id. The lookup's own search box therefore ends on the object's page. A query
+    that names nothing, or several objects, stays at `/apps/lookup?q=…` to say why
+    (`noindex`); a path that names nothing is a 404 showing the lookup's suggestions.
+  - `/apps/lookup` without a query is still the app's own page, open on the Sun.
+  - **Links to an object go to its page by id** (`ObjectLink` in `parts.tsx`, `objectLink`
+    in `lib/object-routes.ts` with `idPath`), never by name: one hop to the name's page, and
+    never a namesake. Checking each linked name in a batch (`POST /objects/resolve`) took
+    about 0.3 s for 20 locally, too slow for every page load.
+  - **Each page leads with a plain summary** (`lookup/summary.ts`), which is also its
+    description: what kind of object it is (a star's from its portrait's title), its distance
+    in light-years, its radius beside the Sun's or Earth's, a star's temperature, a planet's
+    period. Each number names the value it came from and keeps its uncertainty: published
+    values as published, a distance from a parallax and a ratio of radii rounded to theirs.
+    The distance is the one the derived radius used where there is one, else a parallax at
+    5 sigma or better (SIMBAD's first), else a published distance. A star or planet with a
+    radius links to its size comparison beside the Sun or Earth.
+  - Canonical names are SIMBAD's main ids, so some slugs are designations or SIMBAD's
+    spellings (`/stars/koi-351` for Kepler-90, `/objects/ori-nebula`). Better-known names
+    wait for an identity sync, so they were left alone.
 - **A title names the search its page answers**, from the page's own data where it has it:
   "Betelgeuse: size, distance and temperature", "Stars within 50 light-years of Proxima
   Centauri: 3D map", "TRAPPIST-1 system: 7 planets and their orbits", a pair's ratio in its
@@ -1322,8 +1357,8 @@ meant to bring visitors from search, so every public page is built to be found:
   result. A header whose eyebrow doesn't read that way gives its own `heading`.
 - **`noindex`, and no canonical,** for a query that found nothing or can't be drawn (a system
   with no planets too), and for an object known only by its computed Gaia id
-  (`isComputedGaiaId`): 1.8 billion pages with nothing to say. Signed-in pages carry `noindex` too, and robots.txt lets them be crawled so
-  it is seen.
+  (`isComputedGaiaId`): 1.8 billion pages with nothing to say. Signed-in pages carry
+  `noindex` too, and robots.txt lets them be crawled so it is seen.
 - **Crawlable links:** the header's menus render their links only when opened, so the footer
   (`SiteFooter.tsx`) and the hubs `/apps` and `/sources` link every app and source in the
   server's HTML. All of them, the home page and the sitemap read the list of apps from
@@ -1334,9 +1369,14 @@ meant to bring visitors from search, so every public page is built to be found:
   and each lab activity as a `LearningResource`. Only leaf routes give it: the router
   doesn't dedupe JSON-LD as it does meta tags.
 - **`/sitemap.xml`** (`lib/sitemap.ts`) lists the home page, the hubs, every app, constellation,
-  source, lab and activity, the reference and pricing, each by its canonical address.
-  `frontend/public/robots.txt` names it; Cloudflare's managed robots.txt adds its own block
-  above ours.
+  source, lab and activity, the reference and pricing, each by its canonical address. Then
+  the pages of well-known objects (`lib/notable-objects.ts`: the constellations' stars, the
+  literature compilation's, the Solar System, famous nearby stars, exoplanets and deep-sky
+  objects), resolved in batches when it's asked for (`server/object-pages.ts`, about 0.5 s
+  for some 300). If the API can't be reached it lists the rest, kept 5 minutes instead of a
+  day. Other object pages are found through links, as the constellations' tables link their
+  stars. `frontend/public/robots.txt` names it; Cloudflare's managed robots.txt adds its own
+  block above ours.
 - **A path that matches nothing** is a 404 with a page of its own (`notFoundComponent` in
   `__root.tsx`); `/docs` redirects to `/docs/api` (301). The workers.dev copy is off
   (`workers_dev: false`).
@@ -1464,8 +1504,9 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
 - **Default result.** Without `q`, each visual app shows a default result: the Sun for lookup
   and the neighborhood, TRAPPIST-1 for the system viewer.
 
-- **Object lookup** (`/apps/lookup?q=…`). Its links to other objects pass the object id, because
-  a canonical name can resolve to a namesake: `Fomalhaut b` finds the star Fomalhaut B. Stars,
+- **Object lookup** (`/apps/lookup`, and each object's page, `/stars/betelgeuse`: see Search
+  engines). Its links to other objects go to their pages by id, because a canonical name can
+  resolve to a namesake: `Fomalhaut b` finds the star Fomalhaut B. Stars,
   brown dwarfs, neutron stars and black holes get an animated WebGL portrait
   (`components/apps/portrait/`), which fills the viewport.
   - The panel's key facts (`lookup/facts.tsx`) are the first four of a list of quantities the

@@ -10,6 +10,8 @@ import type { Luminary } from "./bright";
 import { designation, parallaxIsPoor, starName } from "./stars";
 import type { DistanceBody, NearbyCenter, NearbyStar } from "./types";
 import { QuantityValue, type Quantity } from "./values";
+import { idPath } from "#/lib/object-paths";
+import { objectLink } from "#/lib/object-routes";
 
 /** A distance being measured from the picked star to another, by GET /objects/{a}/distance/{b}. */
 export type Measurement =
@@ -488,7 +490,7 @@ export function BrightStarDetails({
 export function LookupLink({ id }: { id: string }) {
   return (
     <Button asChild variant="outline" size="sm">
-      <Link to="/apps/lookup" search={{ q: id }}>
+      <Link {...objectLink(idPath({ id }))}>
         Every value
         <ArrowRightIcon data-icon="inline-end" />
       </Link>

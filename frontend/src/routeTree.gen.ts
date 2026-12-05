@@ -28,12 +28,15 @@ import { Route as AuthSplatRouteImport } from './routes/auth/$'
 import { Route as DocsIndexRouteImport } from './routes/docs/index'
 import { Route as DocsApiRouteImport } from './routes/docs/api'
 import { Route as LabsIndexRouteImport } from './routes/labs/index'
+import { Route as ObjectsSlugRouteImport } from './routes/objects/$slug'
+import { Route as PlanetsSlugRouteImport } from './routes/planets/$slug'
 import { Route as SourcesIndexRouteImport } from './routes/sources/index'
 import { Route as SourcesGaiaRouteImport } from './routes/sources/gaia'
 import { Route as SourcesLiteratureRouteImport } from './routes/sources/literature'
 import { Route as SourcesNasaExoplanetArchiveRouteImport } from './routes/sources/nasa-exoplanet-archive'
 import { Route as SourcesSimbadRouteImport } from './routes/sources/simbad'
 import { Route as SourcesVizierRouteImport } from './routes/sources/vizier'
+import { Route as StarsSlugRouteImport } from './routes/stars/$slug'
 import { Route as AppsGaiaStarsDotarrowRouteImport } from './routes/apps/gaia/stars[.]arrow'
 import { Route as AppsHrStarsDotarrowRouteImport } from './routes/apps/hr/stars[.]arrow'
 import { Route as AppsNeighborhoodStarsDotarrowRouteImport } from './routes/apps/neighborhood/stars[.]arrow'
@@ -136,6 +139,16 @@ const LabsIndexRoute = LabsIndexRouteImport.update({
   path: '/labs/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ObjectsSlugRoute = ObjectsSlugRouteImport.update({
+  id: '/objects/$slug',
+  path: '/objects/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlanetsSlugRoute = PlanetsSlugRouteImport.update({
+  id: '/planets/$slug',
+  path: '/planets/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SourcesIndexRoute = SourcesIndexRouteImport.update({
   id: '/sources/',
   path: '/sources/',
@@ -165,6 +178,11 @@ const SourcesSimbadRoute = SourcesSimbadRouteImport.update({
 const SourcesVizierRoute = SourcesVizierRouteImport.update({
   id: '/sources/vizier',
   path: '/sources/vizier',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StarsSlugRoute = StarsSlugRouteImport.update({
+  id: '/stars/$slug',
+  path: '/stars/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppsGaiaStarsDotarrowRoute = AppsGaiaStarsDotarrowRouteImport.update({
@@ -216,11 +234,14 @@ export interface FileRoutesByFullPath {
   '/apps/system': typeof AppsSystemRoute
   '/auth/$': typeof AuthSplatRoute
   '/docs/api': typeof DocsApiRouteWithChildren
+  '/objects/$slug': typeof ObjectsSlugRoute
+  '/planets/$slug': typeof PlanetsSlugRoute
   '/sources/gaia': typeof SourcesGaiaRoute
   '/sources/literature': typeof SourcesLiteratureRoute
   '/sources/nasa-exoplanet-archive': typeof SourcesNasaExoplanetArchiveRoute
   '/sources/simbad': typeof SourcesSimbadRoute
   '/sources/vizier': typeof SourcesVizierRoute
+  '/stars/$slug': typeof StarsSlugRoute
   '/apps/': typeof AppsIndexRoute
   '/docs/': typeof DocsIndexRoute
   '/labs/': typeof LabsIndexRoute
@@ -249,11 +270,14 @@ export interface FileRoutesByTo {
   '/apps/system': typeof AppsSystemRoute
   '/auth/$': typeof AuthSplatRoute
   '/docs/api': typeof DocsApiRouteWithChildren
+  '/objects/$slug': typeof ObjectsSlugRoute
+  '/planets/$slug': typeof PlanetsSlugRoute
   '/sources/gaia': typeof SourcesGaiaRoute
   '/sources/literature': typeof SourcesLiteratureRoute
   '/sources/nasa-exoplanet-archive': typeof SourcesNasaExoplanetArchiveRoute
   '/sources/simbad': typeof SourcesSimbadRoute
   '/sources/vizier': typeof SourcesVizierRoute
+  '/stars/$slug': typeof StarsSlugRoute
   '/apps': typeof AppsIndexRoute
   '/docs': typeof DocsIndexRoute
   '/labs': typeof LabsIndexRoute
@@ -283,11 +307,14 @@ export interface FileRoutesById {
   '/apps/system': typeof AppsSystemRoute
   '/auth/$': typeof AuthSplatRoute
   '/docs/api': typeof DocsApiRouteWithChildren
+  '/objects/$slug': typeof ObjectsSlugRoute
+  '/planets/$slug': typeof PlanetsSlugRoute
   '/sources/gaia': typeof SourcesGaiaRoute
   '/sources/literature': typeof SourcesLiteratureRoute
   '/sources/nasa-exoplanet-archive': typeof SourcesNasaExoplanetArchiveRoute
   '/sources/simbad': typeof SourcesSimbadRoute
   '/sources/vizier': typeof SourcesVizierRoute
+  '/stars/$slug': typeof StarsSlugRoute
   '/apps/': typeof AppsIndexRoute
   '/docs/': typeof DocsIndexRoute
   '/labs/': typeof LabsIndexRoute
@@ -318,11 +345,14 @@ export interface FileRouteTypes {
     | '/apps/system'
     | '/auth/$'
     | '/docs/api'
+    | '/objects/$slug'
+    | '/planets/$slug'
     | '/sources/gaia'
     | '/sources/literature'
     | '/sources/nasa-exoplanet-archive'
     | '/sources/simbad'
     | '/sources/vizier'
+    | '/stars/$slug'
     | '/apps/'
     | '/docs/'
     | '/labs/'
@@ -351,11 +381,14 @@ export interface FileRouteTypes {
     | '/apps/system'
     | '/auth/$'
     | '/docs/api'
+    | '/objects/$slug'
+    | '/planets/$slug'
     | '/sources/gaia'
     | '/sources/literature'
     | '/sources/nasa-exoplanet-archive'
     | '/sources/simbad'
     | '/sources/vizier'
+    | '/stars/$slug'
     | '/apps'
     | '/docs'
     | '/labs'
@@ -384,11 +417,14 @@ export interface FileRouteTypes {
     | '/apps/system'
     | '/auth/$'
     | '/docs/api'
+    | '/objects/$slug'
+    | '/planets/$slug'
     | '/sources/gaia'
     | '/sources/literature'
     | '/sources/nasa-exoplanet-archive'
     | '/sources/simbad'
     | '/sources/vizier'
+    | '/stars/$slug'
     | '/apps/'
     | '/docs/'
     | '/labs/'
@@ -418,11 +454,14 @@ export interface RootRouteChildren {
   AppsSystemRoute: typeof AppsSystemRoute
   AuthSplatRoute: typeof AuthSplatRoute
   DocsApiRoute: typeof DocsApiRouteWithChildren
+  ObjectsSlugRoute: typeof ObjectsSlugRoute
+  PlanetsSlugRoute: typeof PlanetsSlugRoute
   SourcesGaiaRoute: typeof SourcesGaiaRoute
   SourcesLiteratureRoute: typeof SourcesLiteratureRoute
   SourcesNasaExoplanetArchiveRoute: typeof SourcesNasaExoplanetArchiveRoute
   SourcesSimbadRoute: typeof SourcesSimbadRoute
   SourcesVizierRoute: typeof SourcesVizierRoute
+  StarsSlugRoute: typeof StarsSlugRoute
   AppsIndexRoute: typeof AppsIndexRoute
   DocsIndexRoute: typeof DocsIndexRoute
   LabsIndexRoute: typeof LabsIndexRoute
@@ -566,6 +605,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LabsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/objects/$slug': {
+      id: '/objects/$slug'
+      path: '/objects/$slug'
+      fullPath: '/objects/$slug'
+      preLoaderRoute: typeof ObjectsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/planets/$slug': {
+      id: '/planets/$slug'
+      path: '/planets/$slug'
+      fullPath: '/planets/$slug'
+      preLoaderRoute: typeof PlanetsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sources/': {
       id: '/sources/'
       path: '/sources'
@@ -606,6 +659,13 @@ declare module '@tanstack/react-router' {
       path: '/sources/vizier'
       fullPath: '/sources/vizier'
       preLoaderRoute: typeof SourcesVizierRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/stars/$slug': {
+      id: '/stars/$slug'
+      path: '/stars/$slug'
+      fullPath: '/stars/$slug'
+      preLoaderRoute: typeof StarsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/apps/gaia/stars.arrow': {
@@ -715,11 +775,14 @@ const rootRouteChildren: RootRouteChildren = {
   AppsSystemRoute: AppsSystemRoute,
   AuthSplatRoute: AuthSplatRoute,
   DocsApiRoute: DocsApiRouteWithChildren,
+  ObjectsSlugRoute: ObjectsSlugRoute,
+  PlanetsSlugRoute: PlanetsSlugRoute,
   SourcesGaiaRoute: SourcesGaiaRoute,
   SourcesLiteratureRoute: SourcesLiteratureRoute,
   SourcesNasaExoplanetArchiveRoute: SourcesNasaExoplanetArchiveRoute,
   SourcesSimbadRoute: SourcesSimbadRoute,
   SourcesVizierRoute: SourcesVizierRoute,
+  StarsSlugRoute: StarsSlugRoute,
   AppsIndexRoute: AppsIndexRoute,
   DocsIndexRoute: DocsIndexRoute,
   LabsIndexRoute: LabsIndexRoute,

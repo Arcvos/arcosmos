@@ -1,0 +1,178 @@
+import { describe, expect, it } from "vite-plus/test";
+import type { CatalogInfo, Measurement } from "api/rpc";
+import type { Portrait } from "#/components/apps/portrait/portrait";
+import { distanceOf, summaryDescription, summaryOf } from "./summary";
+import type { Classification, ObjectData } from "./types";
+
+const CATALOGS = [
+  { id: "simbad", name: "SIMBAD" },
+  { id: "nasa-exoplanet-archive", name: "NASA Exoplanet Archive" },
+  { id: "literature", name: "Arcosmos literature compilation" },
+] as CatalogInfo[];
+
+function measurement(
+  quantity: string,
+  value: number,
+  unit: string,
+  sigma: number | null,
+  catalog = "simbad",
+): Measurement {
+  return {
+    quantity,
+    value,
+    unit,
+    uncertainty: sigma === null ? null : { kind: "symmetric", value: sigma },
+    limit: null,
+    source: { catalog, release: null },
+  } as unknown as Measurement;
+}
+
+function object(fields: Partial<ObjectData>): ObjectData {
+  return {
+    id: "0b9a2c1e-6f1d-4a5b-9c3d-2e1f0a9b8c7d",
+    canonical_name: "Betelgeuse",
+    object_type: "star",
+    measurements: [],
+    derived: [],
+    relations: [],
+    sources: [],
+    ...fields,
+  } as unknown as ObjectData;
+}
+
+const SUPERGIANT: Portrait = { kind: "stars", stars: [], title: "A red supergiant", basis: [] };
+
+describe("an object's distance", () => {
+  it("is its parallax turned into light-years, rounded to its uncertainty", () => {
+    const betelgeuse = object({ measurements: [measurement("parallax", 6.55, "mas", 0.83)] });
+    expect(distanceOf(betelgeuse, CATALOGS)).toEqual({
+      text: "498 ± 63 light-years",
+      source: "SIMBAD's parallax of 6.55 ± 0.83 mas",
+    });
+  });
+
+  it("is the one its derived radius was computed at, when there is one", () => {
+    const distance = measurement("distance", 1.17, "kpc", 0.08, "literature");
+    const star = object({
+      measurements: [measurement("parallax", 6.55, "mas", 0.83), distance],
+      derived: [{ quantity: "radius", inputs: [distance] }] as unknown as ObjectData["derived"],
+    });
+    expect(distanceOf(star, CATALOGS)?.source).toBe(
+      "the Arcosmos literature compilation's distance of 1.17 ± 0.08 kpc",
+    );
+  });
+
+  it("leaves out a parallax under 5 sigma, and SIMBAD's goes first among the rest", () => {
+    const weak = object({ measurements: [measurement("parallax", 0.12, "mas", 0.26)] });
+    expect(distanceOf(weak, CATALOGS)).toBeNull();
+    const two = object({
+      measurements: [
+        measurement("parallax", 10, "mas", 0.01, "gaia-dr4"),
+        measurement("parallax", 10.1, "mas", 0.5),
+      ],
+    });
+    expect(distanceOf(two, CATALOGS)?.source).toMatch(/^SIMBAD's/);
+  });
+});
+
+describe("an object's summary", () => {
+  it("says what kind of star it is and how far away", () => {
+    const betelgeuse = object({ measurements: [measurement("parallax", 6.55, "mas", 0.83)] });
+    const [first] = summaryOf({
+      object: betelgeuse,
+      catalogs: CATALOGS,
+      portrait: SUPERGIANT,
+      classifications: [],
+      sun: false,
+    });
+    expect(first).toBe(
+      "Betelgeuse is a red supergiant 498 ± 63 light-years from the Sun, by SIMBAD's parallax of 6.55 ± 0.83 mas.",
+    );
+  });
+
+  it("names both stars of a pair", () => {
+    const pair: Portrait = {
+      ...SUPERGIANT,
+      title: "A pair: an A-type main-sequence star and a white dwarf",
+    };
+    const [first] = summaryOf({
+      object: object({ canonical_name: "Sirius" }),
+      catalogs: CATALOGS,
+      portrait: pair,
+      classifications: [],
+      sun: false,
+    });
+    expect(first).toBe(
+      "Sirius is a pair of stars (an A-type main-sequence star and a white dwarf).",
+    );
+  });
+
+  it("gives a planet its star, and its radius as the archive lists it", () => {
+    const planet = object({
+      canonical_name: "TRAPPIST-1 e",
+      object_type: "planet",
+      relations: [
+        { relation: "orbits", object: { canonical_name: "TRAPPIST-1" } },
+      ] as unknown as ObjectData["relations"],
+      measurements: [measurement("radius", 0.92, "R_earth", 0.013, "nasa-exoplanet-archive")],
+    });
+    expect(
+      summaryOf({
+        object: planet,
+        catalogs: CATALOGS,
+        portrait: null,
+        classifications: [],
+        sun: false,
+      }),
+    ).toEqual([
+      "TRAPPIST-1 e is a planet orbiting TRAPPIST-1.",
+      "Its radius is 0.92 ± 0.013 times Earth's, as the NASA Exoplanet Archive lists it.",
+    ]);
+  });
+
+  it("says the Sun's planets orbit the Sun", () => {
+    const mars = object({
+      canonical_name: "Mars",
+      object_type: "planet",
+      relations: [
+        { relation: "orbits", object: { canonical_name: "Sun" } },
+      ] as unknown as ObjectData["relations"],
+    });
+    expect(
+      summaryOf({
+        object: mars,
+        catalogs: CATALOGS,
+        portrait: null,
+        classifications: [],
+        sun: false,
+      }),
+    ).toEqual(["Mars is a planet orbiting the Sun."]);
+  });
+
+  it("gives anything else its type, then SIMBAD's in a sentence's words", () => {
+    const nebula = object({ canonical_name: "Ori Nebula", object_type: "nebula" });
+    const hii = {
+      otype: "HII",
+      main: true,
+      definition: { description: "HII Region", candidate: false },
+    } as unknown as Classification;
+    expect(
+      summaryOf({
+        object: nebula,
+        catalogs: CATALOGS,
+        portrait: null,
+        classifications: [hii],
+        sun: false,
+      }),
+    ).toEqual(["Ori Nebula is a nebula.", "SIMBAD classifies it as an HII region (HII)."]);
+  });
+});
+
+describe("a summary as a page's description", () => {
+  it("keeps whole sentences up to the length", () => {
+    expect(summaryDescription(["One two.", "Three four.", "Five six."], 20)).toBe(
+      "One two. Three four.",
+    );
+    expect(summaryDescription([])).toBeNull();
+  });
+});

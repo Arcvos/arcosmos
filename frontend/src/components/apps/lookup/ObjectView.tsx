@@ -1,9 +1,12 @@
 import { useMemo } from "react";
+import { Link } from "@tanstack/react-router";
+import { ArrowRightIcon } from "lucide-react";
 import type { CatalogInfo } from "api/rpc";
 import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
 import { CopyButton } from "#/components/apps/CopyButton";
 import { PortraitCanvas, PortraitCaption } from "#/components/apps/portrait/ObjectPortrait";
-import { portraitOf } from "#/components/apps/portrait/portrait";
+import { isSun, portraitOf } from "#/components/apps/portrait/portrait";
+import { planetRadius, starRadius } from "#/components/apps/sizes/radius";
 import type { Example } from "#/components/apps/SearchForm";
 import { AppPage, PageBody, PanelPage, Viewport } from "#/components/apps/viewport/Viewport";
 import { OverlayCard } from "#/components/apps/viewport/overlay";
@@ -18,6 +21,7 @@ import { MeasurementsPanel } from "./MeasurementsPanel";
 import { RadiusBlock } from "./RadiusBlock";
 import { RelationsPanel } from "./RelationsPanel";
 import { SourcesPanel } from "./SourcesPanel";
+import { summaryOf } from "./summary";
 import { catalogShortName, formatDec, formatRa } from "#/components/apps/format";
 import {
   Hint,
@@ -68,6 +72,14 @@ export function ObjectView({
     () => portraitOf(object, classificationList ?? [], (id) => catalogShortName(id, catalogs)),
     [object, classificationList, catalogs],
   );
+
+  const summary = summaryOf({
+    object,
+    catalogs,
+    portrait,
+    classifications: classificationList ?? [],
+    sun: isSun(object),
+  });
 
   const calls: ApiCall[] = [
     { label: "Object", path: `/objects/${pathSegment(query)}`, body },
@@ -126,6 +138,7 @@ export function ObjectView({
 
   const details = (
     <>
+      <Summary sentences={summary} object={object} />
       <ResolutionNote resolution={body.metadata.resolution} catalogs={catalogs} />
 
       <Card className="gap-5 px-5 py-5 sm:px-6">
@@ -208,6 +221,38 @@ export function ObjectView({
       </Viewport>
       <PageBody>{details}</PageBody>
     </AppPage>
+  );
+}
+
+/**
+ * The summary's plain sentences (summary.ts), and for a star or planet whose size is known,
+ * the size comparison beside the Sun or Earth.
+ */
+function Summary({ sentences, object }: { sentences: string[]; object: ObjectData }) {
+  if (sentences.length === 0) return null;
+  const sun = isSun(object);
+  const planet = object.object_type === "planet";
+  const beside = planet
+    ? planetRadius(object) && object.canonical_name !== "Earth"
+      ? "Earth"
+      : null
+    : !sun && starRadius(object, false)
+      ? "Sun"
+      : null;
+  return (
+    <div className="flex max-w-[72ch] flex-col gap-2">
+      <p className="text-base leading-relaxed text-foreground/90">{sentences.join(" ")}</p>
+      {beside && (
+        <Link
+          to="/apps/sizes"
+          search={{ a: beside, b: object.id }}
+          className="inline-flex items-center gap-1 self-start text-sm font-medium text-nebula-soft underline-offset-3 hover:underline"
+        >
+          Compare its size with {beside === "Sun" ? "the Sun" : "Earth"}
+          <ArrowRightIcon className="size-3.5" />
+        </Link>
+      )}
+    </div>
   );
 }
 
