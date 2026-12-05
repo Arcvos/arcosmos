@@ -1,0 +1,23 @@
+// Type-checks the source and the test. The source needs only what @arcosmos/sdk needs (fetch
+// and its types, from DOM's lib), which tsconfig.build.json holds it to.
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": [],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    // Only syntax a type stripper can erase, so Node, Deno and Bun can run the source as is.
+    "erasableSyntaxOnly": true
+  },
+  "include": ["src", "test"]
+}

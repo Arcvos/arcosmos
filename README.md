@@ -56,8 +56,12 @@ The website's apps are ordinary clients of the same API, and each shows the API 
 
 ## The SDKs
 
-The SDKs for TypeScript (`@arcosmos/sdk`) and Python (`arcosmos`) have one method per API route,
-and are typed from the API's own OpenAPI document. Both are version 0.x and **not published yet**.
+The SDKs for TypeScript and Python have one method per API route, and are typed from the API's
+own OpenAPI document. Both are version 0.x, so their surface may still change.
+
+- **TypeScript:** `npm install @arcosmos/sdk`. The plain name `arcosmos` is the same package.
+- **Python:** not on PyPI yet. Install it from a checkout:
+  `pip install "./packages/python-sdk[astropy]"`.
 
 ```ts
 import { Arcosmos, quantity } from '@arcosmos/sdk'
@@ -78,7 +82,7 @@ for star in astro.objects.nearby("Sun", radius="10 ly", has_planets=True):
     print(star["object"]["canonical_name"], quantity(star["distance"]).to("ly"))
 ```
 
-Two libraries support them, and need no key:
+Two libraries on npm support them, and need no key:
 
 - **[`@arcosmos/astronomy`](packages/astronomy):** units, quantities with uncertainties, sky
   frames, star motion and time scales, checked against Astropy.

@@ -1,0 +1,47 @@
+# Publishes the npm packages (packages/*) whose versions npm doesn't have yet, with npm's trusted
+# publishing: no token is stored anywhere, and npm adds a provenance statement to each, since the
+# repo is public. Run it from the Actions tab once the commit from `pnpm changeset version` is on
+# master. AGENTS.md (The npm packages) gives the steps of a release.
+#
+# Each package's trusted publisher on npmjs.com names this file, release.yml, so renaming it
+# stops releases until every package's setting is changed too.
+name: Release
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # The OIDC token npm's trusted publishing signs in with.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      # Installs the pnpm that package.json's packageManager names.
+      - uses: pnpm/action-setup@v4
+      # Node 24's npm is 11.5.1 or later, which trusted publishing needs.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - run: pnpm install --frozen-lockfile
+
+      - name: Check and test the packages
+        run: |
+          pnpm check:packages
+          pnpm --filter "./packages/**" typecheck
+          pnpm --filter "./packages/**" test
+
+      - name: Publish
+        run: |
+          npm --version
+          node scripts/publish-packages.mjs

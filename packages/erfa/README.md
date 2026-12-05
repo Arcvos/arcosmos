@@ -2,8 +2,11 @@
 
 [ERFA](https://github.com/liberfa/erfa) 2.0.1, the Essential Routines for Fundamental Astronomy,
 translated line for line to TypeScript. ERFA is the BSD-licensed copy of the IAU's SOFA library,
-and the C library behind Astropy's time and coordinate math (through pyerfa). Not published
-yet: the plan for the `@arcosmos` packages is linked from the repo's AGENTS.md (Repo layout).
+and the C library behind Astropy's time and coordinate math (through pyerfa).
+
+```sh
+npm install @arcosmos/erfa
+```
 
 ```ts
 import { icrs2g, seps } from '@arcosmos/erfa'

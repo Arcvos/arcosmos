@@ -1,9 +1,25 @@
 {
   "name": "@arcosmos/astronomy",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "description": "Units and quantities with uncertainties for astronomy, in TypeScript. No key and no network.",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Arcvos/arcosmos.git",
+    "directory": "packages/astronomy"
+  },
+  "homepage": "https://github.com/Arcvos/arcosmos/tree/master/packages/astronomy#readme",
+  "bugs": "https://github.com/Arcvos/arcosmos/issues",
+  "keywords": [
+    "astronomy",
+    "astrophysics",
+    "units",
+    "quantities",
+    "uncertainty",
+    "coordinates",
+    "astropy",
+    "time-scales"
+  ],
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -18,7 +34,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "src"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -26,7 +43,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@arcosmos/erfa": "workspace:*"
+    "@arcosmos/erfa": "workspace:^"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

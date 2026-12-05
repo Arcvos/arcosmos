@@ -1,8 +1,12 @@
 # @arcosmos/astronomy
 
 Units and quantities with uncertainties for astronomy, in TypeScript. It needs no key and no
-network, and runs the same in a browser, Node, Deno, Bun or a Worker. Not published yet: the
-plan for the `@arcosmos` packages is linked from the repo's AGENTS.md (Repo layout).
+network, and runs the same in a browser, Node, Deno, Bun or a Worker. Version 0.x: the surface
+may still change.
+
+```sh
+npm install @arcosmos/astronomy
+```
 
 So far it has units and quantities, angles as text, positions on the sky in Astropy's frames
 with their distance and space motion, distances from parallaxes, and times in Astropy's time

@@ -1,0 +1,52 @@
+{
+  "name": "arcosmos",
+  "version": "0.1.0",
+  "description": "The Arcosmos API client for TypeScript, under its plain name: @arcosmos/sdk, which it re-exports.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Arcvos/arcosmos.git",
+    "directory": "packages/arcosmos"
+  },
+  "homepage": "https://github.com/Arcvos/arcosmos/tree/master/packages/arcosmos#readme",
+  "bugs": "https://github.com/Arcvos/arcosmos/issues",
+  "keywords": [
+    "astronomy",
+    "api",
+    "sdk",
+    "stars",
+    "exoplanets",
+    "gaia",
+    "simbad",
+    "catalogs"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@arcosmos/sdk": "workspace:^"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vitest": "4.1.12"
+  }
+}

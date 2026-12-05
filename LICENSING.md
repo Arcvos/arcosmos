@@ -8,6 +8,7 @@ permissive license, and the code that runs the service is under the AGPL.
 | Everything not listed below: the API (`api/`), the website and its apps (`frontend/`), the monitor (`monitor/`), ingestion (`ingest/`), the database migrations (`db/`) and the scripts | GNU Affero General Public License, version 3 only (`AGPL-3.0-only`) | [LICENSE](LICENSE) |
 | `@arcosmos/astronomy` (`packages/astronomy/`) | Apache License 2.0 (`Apache-2.0`) | [packages/astronomy/LICENSE](packages/astronomy/LICENSE) |
 | `@arcosmos/sdk` (`packages/sdk/`) | Apache License 2.0 (`Apache-2.0`) | [packages/sdk/LICENSE](packages/sdk/LICENSE) |
+| `arcosmos` on npm (`packages/arcosmos/`), the SDK under its plain name | Apache License 2.0 (`Apache-2.0`) | [packages/arcosmos/LICENSE](packages/arcosmos/LICENSE) |
 | `arcosmos`, the Python SDK (`packages/python-sdk/`) | Apache License 2.0 (`Apache-2.0`) | [packages/python-sdk/LICENSE](packages/python-sdk/LICENSE) |
 | `@arcosmos/erfa` (`packages/erfa/`), a translation of ERFA | ERFA's BSD 3-Clause license (`BSD-3-Clause`) | [packages/erfa/LICENSE](packages/erfa/LICENSE) |
 

@@ -1,9 +1,25 @@
 {
   "name": "@arcosmos/erfa",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "description": "ERFA, the Essential Routines for Fundamental Astronomy, translated line for line to TypeScript. One module per function.",
   "license": "BSD-3-Clause",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Arcvos/arcosmos.git",
+    "directory": "packages/erfa"
+  },
+  "homepage": "https://github.com/Arcvos/arcosmos/tree/master/packages/erfa#readme",
+  "bugs": "https://github.com/Arcvos/arcosmos/issues",
+  "keywords": [
+    "astronomy",
+    "erfa",
+    "sofa",
+    "iau",
+    "astrometry",
+    "time-scales",
+    "precession",
+    "coordinates"
+  ],
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -19,6 +35,7 @@
   },
   "files": [
     "dist",
+    "src",
     "LICENSE"
   ],
   "scripts": {

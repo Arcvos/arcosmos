@@ -242,7 +242,7 @@ projects (uv): ingestion and the Python SDK.
 | `api/`      | Hono on Cloudflare Workers, managed with Wrangler. `src/v1/` is the public API; `src/auth.ts` is sign-in; `src/gaia/` reads Gaia tiles from R2 |
 | `frontend/` | TanStack Start, React 19, Tailwind 4, built with Vite+ (`vp`, not `vite`) |
 | `monitor/`  | A Worker on a cron trigger that checks production and emails alerts. See Operations |
-| `packages/` | The `@arcosmos` npm packages: `sdk` (the API client), `astronomy` (units, quantities, angles, frames, time) and `erfa` (ERFA in TypeScript); and `python-sdk`, the API client for Python (uv). See below |
+| `packages/` | The npm packages: `@arcosmos/sdk` (the API client), `arcosmos` (the same, under its plain name), `@arcosmos/astronomy` (units, quantities, angles, frames, time) and `@arcosmos/erfa` (ERFA in TypeScript); and `python-sdk`, the API client for Python (uv). See below |
 | `ingest/`   | Python (uv): catalog loads, SIMBAD harvest, identity sync, Gaia tile builds. See `ingest/README.md` |
 | `db/`       | PostgreSQL migrations, applied by `pnpm ingest migrate`               |
 | `brand/`    | Logo master (`arcosmos-logo.png`). Favicons in `frontend/public/` are rendered from it by `uv run frontend/scripts/render-favicons.py` |
@@ -289,8 +289,9 @@ is to be public.
   need no agreement.
 
 **The npm packages** (`packages/`, for the `@arcosmos` npm org, claimed 2026-12-02): `erfa` (ERFA
-translated to TypeScript), `astronomy` (quantities, frames and time, no key needed) and `sdk`
-(the API client), plus the Python SDK (`packages/python-sdk`). The plan, with what's decided
+translated to TypeScript), `astronomy` (quantities, frames and time, no key needed), `sdk`
+(the API client) and `arcosmos` (the SDK under its plain npm name), plus the Python SDK
+(`packages/python-sdk`). The plan, with what's decided
 and what's open, is the Claude Doc
 [Arcosmos npm packages: the plan](https://claude.ai/artifact/XVypeU5gv14pTGosaaipcK). Read it
 (with the docs tools) before any package or SDK work. Where it and the code disagree, the code and
@@ -314,7 +315,7 @@ this file win.
       **After changing a route or schema in `api/`, description included, run
       `pnpm --filter @arcosmos/sdk generate`**, then the Python SDK's generator (below); the
       SDK's `test/openapi.test.ts`, which builds the document from `api/src`, fails until then.
-    - Not built yet: a changeset and a first release.
+    - Its first release is 0.1.0, under its plain name `arcosmos` too (Releases, below).
   - `arcosmos`, the Python SDK (`packages/python-sdk/README.md`), 0.x: the same client for
     Python, sync (`Arcosmos`) and async (`AsyncArcosmos`, on asyncio or trio), on httpx.
     Built 2026-12-04 on the recommendations the user accepted.
@@ -363,8 +364,29 @@ this file win.
 - **Astropy's frames, not ERFA's, where they differ:** Galactic is Astropy's (through FK5 J2000
   and its USNO Circular 179 matrix), which is up to about 25 mas from ERFA's Hipparcos-based
   `icrs2g`. Both are kept; the frame is Astropy's, so results match what Python users get.
-- **Nothing is published:** every package is `"private": true` until the repo is public. Their
-  licenses are chosen (above). Versions and changelogs are Changesets' (`.changeset/README.md`).
+- **Releases** (decided by the user on 2026-12-05, once the repo was public):
+  - **On npm:** `@arcosmos/erfa`, `@arcosmos/astronomy`, `@arcosmos/sdk`, and `arcosmos`.
+    `arcosmos` is a package of its own (`packages/arcosmos/`) that re-exports the SDK whole,
+    to hold the plain name, as `stripe` and `openai` are their SDKs. Changesets releases it
+    with the SDK at the SDK's version (`fixed` in `.changeset/config.json`), and its test
+    holds both. The repo's root package is `arcosmos-monorepo`, so the names don't clash.
+  - **Each change to a package adds a changeset** (`pnpm changeset`). A release is
+    `pnpm changeset version`, committed to master, then the Release workflow
+    (`.github/workflows/release.yml`), run from the Actions tab.
+  - **The workflow publishes with npm's trusted publishing:** no token is stored, and npm adds
+    a provenance statement to each version. It runs `scripts/publish-packages.mjs`, which
+    publishes each package whose version npm lacks, after the packages it depends on. pnpm
+    packs each (writing `workspace:^` as a real range) and npm publishes the tarball: npm
+    documents trusted publishing for its own CLI only. `--dry-run` shows what would go.
+  - **The first release, 0.1.0, is published by hand,** with `npm login` and the same script:
+    npm sets up a trusted publisher only for a package that exists, so 0.1.0 carries no
+    provenance. Then each package's trusted publisher is set on npmjs.com (GitHub Actions,
+    `Arcvos`, `arcosmos`, `release.yml`), or with
+    `npm trust github <package> --file release.yml --repo Arcvos/arcosmos --allow-publish`
+    (npm 11.15 or later). Renaming `release.yml` breaks that setting.
+  - **What a package ships:** `dist/` and `src/`, so its source maps and "go to definition"
+    reach the real code. The packages depend on each other with `workspace:^`, published as
+    `^0.1.0`, so an app that installs the SDK and astronomy gets one copy of astronomy.
 - **The workspace reads the TypeScript source:** a package's `exports` point at `src/`, and
   `publishConfig.exports` at the `dist/` its build makes for npm. The source uses only syntax a
   type stripper can erase (`erasableSyntaxOnly`), so Node runs it as is.

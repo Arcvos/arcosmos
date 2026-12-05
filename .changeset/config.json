@@ -3,7 +3,7 @@
   "baseBranch": "master",
   "access": "public",
   "ignore": [],
-  "fixed": [],
+  "fixed": [["@arcosmos/sdk", "arcosmos"]],
   "linked": [],
   "stagedPublishing": false,
   "format": false,

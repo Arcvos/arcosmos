@@ -3,9 +3,14 @@
 The Arcosmos API from TypeScript. Its methods mirror the API's routes, its types come from
 the API's own OpenAPI document, and it returns the API's JSON exactly as sent. Helpers turn the
 values into `@arcosmos/astronomy`'s quantities and coordinates. Runs in Node, Deno, Bun, a
-Worker or a browser (anywhere with `fetch`). Not published yet: the plan for the `@arcosmos`
-packages is linked from the repo's AGENTS.md (Repo layout). Version 0.x: the surface may still
-change.
+Worker or a browser (anywhere with `fetch`). Version 0.x: the surface may still change.
+
+```sh
+npm install @arcosmos/sdk
+```
+
+It is also published under the plain name `arcosmos`, which re-exports it whole at the same
+version, so `npm install arcosmos` gives the same client.
 
 ```ts
 import { Arcosmos, quantity, skyCoord } from '@arcosmos/sdk'

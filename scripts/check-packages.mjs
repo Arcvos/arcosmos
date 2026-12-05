@@ -1,7 +1,7 @@
 // Checks the rules between the npm packages (packages/*), which CI runs:
 //
-// - Imports point one way: sdk -> astronomy -> erfa. Nothing imports from api/ or frontend/,
-//   and a relative import stays inside its own package.
+// - Imports point one way: arcosmos -> sdk -> astronomy -> erfa. Nothing imports from api/ or
+//   frontend/, and a relative import stays inside its own package.
 // - A package imports only what its package.json lists.
 // - Every package runs in any JavaScript runtime (browsers, Workers, Node, Deno, Bun): no Node
 //   built-ins in its src/.
@@ -20,6 +20,8 @@ const ALLOWED = {
   '@arcosmos/erfa': [],
   '@arcosmos/astronomy': ['@arcosmos/erfa'],
   '@arcosmos/sdk': ['@arcosmos/astronomy', '@arcosmos/erfa'],
+  // The SDK under its plain npm name, which only re-exports it.
+  arcosmos: ['@arcosmos/sdk'],
 }
 /** The packages that must also run offline. */
 const OFFLINE = new Set(['@arcosmos/erfa', '@arcosmos/astronomy'])
@@ -75,7 +77,7 @@ for (const dir of readdirSync(packagesDir)) {
         } else {
           const dependency = packageOf(specifier)
           if (dependency.startsWith('@arcosmos/') && !ALLOWED[name].includes(dependency)) {
-            problems.push(`${where}: ${name} may not import ${dependency} (sdk -> astronomy -> erfa)`)
+            problems.push(`${where}: ${name} may not import ${dependency} (arcosmos -> sdk -> astronomy -> erfa)`)
           } else if (!listed.has(dependency)) {
             problems.push(`${where}: imports ${dependency}, which ${name}'s package.json doesn't list`)
           }

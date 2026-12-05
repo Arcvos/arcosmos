@@ -343,10 +343,23 @@ importers:
         specifier: ^4.159.0
         version: 4.159.0(@types/node@22.20.5)
 
+  packages/arcosmos:
+    dependencies:
+      '@arcosmos/sdk':
+        specifier: workspace:^
+        version: link:../sdk
+    devDependencies:
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: 4.1.12
+        version: 4.1.12(@types/node@22.20.5)(@voidzero-dev/vite-plus-core@1.0.0(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)
+
   packages/astronomy:
     dependencies:
       '@arcosmos/erfa':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../erfa
     devDependencies:
       typescript:
@@ -368,7 +381,7 @@ importers:
   packages/sdk:
     dependencies:
       '@arcosmos/astronomy':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../astronomy
     devDependencies:
       '@types/node':
