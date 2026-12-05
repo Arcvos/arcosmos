@@ -246,6 +246,21 @@ projects (uv): ingestion and the Python SDK.
 | `db/`       | PostgreSQL migrations, applied by `pnpm ingest migrate`               |
 | `brand/`    | Logo master (`arcosmos-logo.png`). Favicons in `frontend/public/` are rendered from it by `uv run frontend/scripts/render-favicons.py` |
 
+**Licenses** (chosen by the user on 2026-12-05; [LICENSING.md](LICENSING.md) lists them):
+
+- **The libraries are permissive:** `@arcosmos/astronomy`, `@arcosmos/sdk` and the Python SDK
+  are Apache-2.0, each with its own `LICENSE`. `@arcosmos/erfa` keeps ERFA's BSD-3-Clause.
+- **Everything else is `AGPL-3.0-only`** (the root `LICENSE`): the API, the website and apps,
+  the monitor, ingestion, migrations and scripts. Each manifest's `license` field says which.
+- **The code license covers code only.** Third-party data and media in the repo keep their own
+  licenses (Gaia's sky map and test rows, NASA's maps, SIMBAD's magnitudes), listed in
+  LICENSING.md. A new file of that kind gets a row there.
+- **No outside contributions to the AGPL parts until there is a contributor license
+  agreement.** The user owns all the AGPL code, which is what lets them keep the labs private,
+  build a closed product on the engine and sell commercial licenses. Code merged from others
+  without an agreement would bind them to the AGPL's terms for it. The Apache and BSD packages
+  need no agreement.
+
 **The npm packages** (`packages/`, for the `@arcosmos` npm org, claimed 2026-12-02): `erfa` (ERFA
 translated to TypeScript), `astronomy` (quantities, frames and time, no key needed) and `sdk`
 (the API client), plus the Python SDK (`packages/python-sdk`). The plan, with what's decided
@@ -321,8 +336,8 @@ this file win.
 - **Astropy's frames, not ERFA's, where they differ:** Galactic is Astropy's (through FK5 J2000
   and its USNO Circular 179 matrix), which is up to about 25 mas from ERFA's Hipparcos-based
   `icrs2g`. Both are kept; the frame is Astropy's, so results match what Python users get.
-- **Nothing is published:** every package is `"private": true` until the repo is public and its
-  license is chosen. Versions and changelogs are Changesets' (`.changeset/README.md`).
+- **Nothing is published:** every package is `"private": true` until the repo is public. Their
+  licenses are chosen (above). Versions and changelogs are Changesets' (`.changeset/README.md`).
 - **The workspace reads the TypeScript source:** a package's `exports` point at `src/`, and
   `publishConfig.exports` at the `dist/` its build makes for npm. The source uses only syntax a
   type stripper can erase (`erasableSyntaxOnly`), so Node runs it as is.

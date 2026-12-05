@@ -190,3 +190,8 @@ pages, the quota, cancelling), the helpers against Astropy, a check that every o
 a method, paged exactly where the API pages, and that the generated modules are current.
 `uv run mypy` checks the package, the generator and the tests in strict mode, including
 `tests/test_types.py`, which asserts what the methods are typed as.
+
+## License
+
+Apache License 2.0, in `LICENSE`. The rest of the Arcosmos repository is under other licenses:
+its `LICENSING.md` lists them.

@@ -3,6 +3,8 @@ name = "arcosmos"
 version = "0.0.0"
 description = "The Arcosmos API from Python: objects, stars, exoplanets, catalogs and the sky, with Astropy quantities and coordinates on request."
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
     "anyio>=4",

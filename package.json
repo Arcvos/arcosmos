@@ -1,6 +1,7 @@
 {
   "name": "arcosmos",
   "private": true,
+  "license": "AGPL-3.0-only",
   "packageManager": "pnpm@12.14.0",
   "scripts": {
     "dev": "node -e \"require('node:fs').rmSync('.wrangler/dev-registry', { recursive: true, force: true })\" && pnpm -r --parallel run dev",

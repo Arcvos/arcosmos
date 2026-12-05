@@ -3,6 +3,7 @@ name = "arcosmos-ingest"
 version = "0.1.0"
 description = "Batch jobs that download astronomical catalogs and load them into Arcosmos storage."
 readme = "README.md"
+license = "AGPL-3.0-only"
 requires-python = ">=3.13"
 dependencies = [
     "astropy>=8.0.2",

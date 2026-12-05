@@ -217,3 +217,8 @@ A quantity is typed by its kind where the type system knows its unit: `q(10, 'ly
 - `test/fixtures/astropy-motion.json`: 93 calls to `apply_space_motion` (6 refused), on real
   stars from SIMBAD and random ones, in every frame, with the inputs Astropy passed to `pmsafe`;
   and proper motions, distances and radial velocities through every frame for 56 stars.
+
+## License
+
+Apache License 2.0, in `LICENSE`. The rest of the Arcosmos repository is under other licenses:
+its `LICENSING.md` lists them.

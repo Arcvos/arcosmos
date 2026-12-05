@@ -146,3 +146,8 @@ know, rather than typing it loosely.
 retries, errors, pages, the quota), the helpers against `@arcosmos/astronomy`, a check that
 every operation has a method, paged exactly where the API pages, the types (`tsc` checks
 `test/types.test.ts`), and the contract against the API's source.
+
+## License
+
+Apache License 2.0, in `LICENSE`. The rest of the Arcosmos repository is under other licenses:
+its `LICENSING.md` lists them.
