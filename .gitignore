@@ -16,3 +16,7 @@ __pycache__/
 .env
 .env.*
 !.env.*example
+
+# The private repo's checkout: the labs' content and the business docs (AGENTS.md, The
+# private repo). Clone it there; it is never part of this repo.
+/frontend/private/
