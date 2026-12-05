@@ -1,6 +1,7 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { APPS } from "#/components/apps/app-list";
 import { Wordmark } from "#/components/brand/Wordmark";
+import { STAR_LISTS } from "#/components/lists/lists";
 import { DATA_SOURCES } from "#/components/sources/sources";
 import { LAB_IDS } from "#/lib/lab-ids";
 
@@ -21,12 +22,19 @@ const DEVELOPERS: FooterLink[] = [
  * no way to the apps or the data sources.
  */
 export function SiteFooter() {
-  const columns: { title: string; to: LinkProps["to"]; links: FooterLink[] }[] = [
+  const columns: { title: string; to?: LinkProps["to"]; links: FooterLink[] }[] = [
     { title: "Apps", to: "/apps", links: APPS },
+    { title: "Star lists", links: STAR_LISTS },
     { title: "Data sources", to: "/sources", links: DATA_SOURCES },
     // A clone of the public repo has no labs (lib/labs.ts), so no Classroom to link to.
     ...(LAB_IDS.length > 0
-      ? [{ title: "Classroom", to: "/labs" as const, links: [{ title: "Labs on real data", to: "/labs" as const }] }]
+      ? [
+          {
+            title: "Classroom",
+            to: "/labs" as const,
+            links: [{ title: "Labs on real data", to: "/labs" as const }],
+          },
+        ]
       : []),
     { title: "Developers", to: "/docs/api", links: DEVELOPERS },
   ];
@@ -34,13 +42,20 @@ export function SiteFooter() {
   return (
     <footer className="border-t border-border/60 bg-void">
       <div className="gutter mx-auto flex max-w-7xl flex-col gap-10 py-12">
-        <nav aria-label="Site" className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+        <nav
+          aria-label="Site"
+          className="grid gap-8 sm:grid-cols-2 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none"
+        >
           {columns.map((column) => (
             <div key={column.title} className="flex flex-col gap-3">
               <h2 className="text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">
-                <Link to={column.to} className="hover:text-foreground">
-                  {column.title}
-                </Link>
+                {column.to ? (
+                  <Link to={column.to} className="hover:text-foreground">
+                    {column.title}
+                  </Link>
+                ) : (
+                  column.title
+                )}
               </h2>
               <ul className="flex flex-col gap-2">
                 {column.links.map((link) => (

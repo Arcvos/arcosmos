@@ -12,6 +12,9 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as ApiKeysRouteImport } from './routes/api-keys'
+import { Route as BrightestStarsRouteImport } from './routes/brightest-stars'
+import { Route as LargestStarsRouteImport } from './routes/largest-stars'
+import { Route as NearestStarsRouteImport } from './routes/nearest-stars'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
@@ -26,6 +29,7 @@ import { Route as AppsSizesRouteImport } from './routes/apps/sizes'
 import { Route as AppsSystemRouteImport } from './routes/apps/system'
 import { Route as AuthSplatRouteImport } from './routes/auth/$'
 import { Route as ComparePairRouteImport } from './routes/compare/$pair'
+import { Route as ConstellationsIndexRouteImport } from './routes/constellations/index'
 import { Route as ConstellationsKeyRouteImport } from './routes/constellations/$key'
 import { Route as DocsIndexRouteImport } from './routes/docs/index'
 import { Route as DocsApiRouteImport } from './routes/docs/api'
@@ -60,6 +64,21 @@ const AccountRoute = AccountRouteImport.update({
 const ApiKeysRoute = ApiKeysRouteImport.update({
   id: '/api-keys',
   path: '/api-keys',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BrightestStarsRoute = BrightestStarsRouteImport.update({
+  id: '/brightest-stars',
+  path: '/brightest-stars',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LargestStarsRoute = LargestStarsRouteImport.update({
+  id: '/largest-stars',
+  path: '/largest-stars',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NearestStarsRoute = NearestStarsRouteImport.update({
+  id: '/nearest-stars',
+  path: '/nearest-stars',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PricingRoute = PricingRouteImport.update({
@@ -130,6 +149,11 @@ const AuthSplatRoute = AuthSplatRouteImport.update({
 const ComparePairRoute = ComparePairRouteImport.update({
   id: '/compare/$pair',
   path: '/compare/$pair',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConstellationsIndexRoute = ConstellationsIndexRouteImport.update({
+  id: '/constellations/',
+  path: '/constellations/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ConstellationsKeyRoute = ConstellationsKeyRouteImport.update({
@@ -239,6 +263,9 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/api-keys': typeof ApiKeysRoute
+  '/brightest-stars': typeof BrightestStarsRoute
+  '/largest-stars': typeof LargestStarsRoute
+  '/nearest-stars': typeof NearestStarsRoute
   '/pricing': typeof PricingRoute
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -264,6 +291,7 @@ export interface FileRoutesByFullPath {
   '/stars/$slug': typeof StarsSlugRoute
   '/systems/$slug': typeof SystemsSlugRoute
   '/apps/': typeof AppsIndexRoute
+  '/constellations/': typeof ConstellationsIndexRoute
   '/docs/': typeof DocsIndexRoute
   '/labs/': typeof LabsIndexRoute
   '/sources/': typeof SourcesIndexRoute
@@ -278,6 +306,9 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/api-keys': typeof ApiKeysRoute
+  '/brightest-stars': typeof BrightestStarsRoute
+  '/largest-stars': typeof LargestStarsRoute
+  '/nearest-stars': typeof NearestStarsRoute
   '/pricing': typeof PricingRoute
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -303,6 +334,7 @@ export interface FileRoutesByTo {
   '/stars/$slug': typeof StarsSlugRoute
   '/systems/$slug': typeof SystemsSlugRoute
   '/apps': typeof AppsIndexRoute
+  '/constellations': typeof ConstellationsIndexRoute
   '/docs': typeof DocsIndexRoute
   '/labs': typeof LabsIndexRoute
   '/sources': typeof SourcesIndexRoute
@@ -318,6 +350,9 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/api-keys': typeof ApiKeysRoute
+  '/brightest-stars': typeof BrightestStarsRoute
+  '/largest-stars': typeof LargestStarsRoute
+  '/nearest-stars': typeof NearestStarsRoute
   '/pricing': typeof PricingRoute
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -343,6 +378,7 @@ export interface FileRoutesById {
   '/stars/$slug': typeof StarsSlugRoute
   '/systems/$slug': typeof SystemsSlugRoute
   '/apps/': typeof AppsIndexRoute
+  '/constellations/': typeof ConstellationsIndexRoute
   '/docs/': typeof DocsIndexRoute
   '/labs/': typeof LabsIndexRoute
   '/sources/': typeof SourcesIndexRoute
@@ -359,6 +395,9 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/api-keys'
+    | '/brightest-stars'
+    | '/largest-stars'
+    | '/nearest-stars'
     | '/pricing'
     | '/sign-in'
     | '/sitemap.xml'
@@ -384,6 +423,7 @@ export interface FileRouteTypes {
     | '/stars/$slug'
     | '/systems/$slug'
     | '/apps/'
+    | '/constellations/'
     | '/docs/'
     | '/labs/'
     | '/sources/'
@@ -398,6 +438,9 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/api-keys'
+    | '/brightest-stars'
+    | '/largest-stars'
+    | '/nearest-stars'
     | '/pricing'
     | '/sign-in'
     | '/sitemap.xml'
@@ -423,6 +466,7 @@ export interface FileRouteTypes {
     | '/stars/$slug'
     | '/systems/$slug'
     | '/apps'
+    | '/constellations'
     | '/docs'
     | '/labs'
     | '/sources'
@@ -437,6 +481,9 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/api-keys'
+    | '/brightest-stars'
+    | '/largest-stars'
+    | '/nearest-stars'
     | '/pricing'
     | '/sign-in'
     | '/sitemap.xml'
@@ -462,6 +509,7 @@ export interface FileRouteTypes {
     | '/stars/$slug'
     | '/systems/$slug'
     | '/apps/'
+    | '/constellations/'
     | '/docs/'
     | '/labs/'
     | '/sources/'
@@ -477,6 +525,9 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountRoute: typeof AccountRoute
   ApiKeysRoute: typeof ApiKeysRoute
+  BrightestStarsRoute: typeof BrightestStarsRoute
+  LargestStarsRoute: typeof LargestStarsRoute
+  NearestStarsRoute: typeof NearestStarsRoute
   PricingRoute: typeof PricingRoute
   SignInRoute: typeof SignInRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
@@ -502,6 +553,7 @@ export interface RootRouteChildren {
   StarsSlugRoute: typeof StarsSlugRoute
   SystemsSlugRoute: typeof SystemsSlugRoute
   AppsIndexRoute: typeof AppsIndexRoute
+  ConstellationsIndexRoute: typeof ConstellationsIndexRoute
   DocsIndexRoute: typeof DocsIndexRoute
   LabsIndexRoute: typeof LabsIndexRoute
   SourcesIndexRoute: typeof SourcesIndexRoute
@@ -530,6 +582,27 @@ declare module '@tanstack/react-router' {
       path: '/api-keys'
       fullPath: '/api-keys'
       preLoaderRoute: typeof ApiKeysRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/brightest-stars': {
+      id: '/brightest-stars'
+      path: '/brightest-stars'
+      fullPath: '/brightest-stars'
+      preLoaderRoute: typeof BrightestStarsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/largest-stars': {
+      id: '/largest-stars'
+      path: '/largest-stars'
+      fullPath: '/largest-stars'
+      preLoaderRoute: typeof LargestStarsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/nearest-stars': {
+      id: '/nearest-stars'
+      path: '/nearest-stars'
+      fullPath: '/nearest-stars'
+      preLoaderRoute: typeof NearestStarsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pricing': {
@@ -628,6 +701,13 @@ declare module '@tanstack/react-router' {
       path: '/compare/$pair'
       fullPath: '/compare/$pair'
       preLoaderRoute: typeof ComparePairRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/constellations/': {
+      id: '/constellations/'
+      path: '/constellations'
+      fullPath: '/constellations/'
+      preLoaderRoute: typeof ConstellationsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/constellations/$key': {
@@ -822,6 +902,9 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
   ApiKeysRoute: ApiKeysRoute,
+  BrightestStarsRoute: BrightestStarsRoute,
+  LargestStarsRoute: LargestStarsRoute,
+  NearestStarsRoute: NearestStarsRoute,
   PricingRoute: PricingRoute,
   SignInRoute: SignInRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
@@ -847,6 +930,7 @@ const rootRouteChildren: RootRouteChildren = {
   StarsSlugRoute: StarsSlugRoute,
   SystemsSlugRoute: SystemsSlugRoute,
   AppsIndexRoute: AppsIndexRoute,
+  ConstellationsIndexRoute: ConstellationsIndexRoute,
   DocsIndexRoute: DocsIndexRoute,
   LabsIndexRoute: LabsIndexRoute,
   SourcesIndexRoute: SourcesIndexRoute,

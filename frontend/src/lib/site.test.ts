@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { APPS } from "#/components/apps/app-list";
 import { constellationUrl } from "#/components/apps/constellations/address";
 import { FIGURES } from "#/components/apps/constellations/figures";
+import { STAR_LISTS } from "#/components/lists/lists";
 import { SITE_ORIGIN, isComputedGaiaId, pageHead, siteUrl } from "./site";
 import { sitemapUrls, sitemapXml } from "./sitemap";
 
@@ -70,11 +71,12 @@ describe("the sitemap", () => {
     for (const url of urls) expect(url.startsWith(`${SITE_ORIGIN}/`)).toBe(true);
   });
 
-  it("lists the home page, the hubs and every app", () => {
+  it("lists the home page, the hubs, every app and every star list", () => {
     expect(urls).toContain(`${SITE_ORIGIN}/`);
     expect(urls).toContain(`${SITE_ORIGIN}/apps`);
     expect(urls).toContain(`${SITE_ORIGIN}/sources`);
     for (const app of APPS) expect(urls).toContain(`${SITE_ORIGIN}${String(app.to)}`);
+    for (const list of STAR_LISTS) expect(urls).toContain(`${SITE_ORIGIN}${list.to}`);
   });
 
   it("lists every constellation's own page", () => {

@@ -4,7 +4,14 @@
 // shown beside the decimal degrees they come from. A value the API computes is rounded to
 // its uncertainty (roundToUncertainty), since its further digits mean nothing; the page
 // shows the full value on hover.
-import { formatAngle, fromMeasurement, q } from "@arcosmos/astronomy";
+import {
+  distanceFromParallax,
+  formatAngle,
+  fromMeasurement,
+  q,
+  roundToSignificant,
+  roundToUncertainty,
+} from "@arcosmos/astronomy";
 import type { CatalogInfo, Measurement, Uncertainty } from "api/rpc";
 
 /** A published value, in full. */
@@ -111,6 +118,42 @@ export function formatUncertainty(u: Uncertainty | null) {
     case "percentiles":
       return `${u.p16 ?? "?"} to ${u.p84 ?? "?"} (16th–84th percentile)`;
   }
+}
+
+/**
+ * A published value with its error as published, for a sentence or a table cell:
+ * "6.55 ± 0.83", "12.43 +0.02 / -0.01". Other kinds of error are left to the value's own page.
+ */
+export function formatPublished(m: Pick<Measurement, "value" | "uncertainty">) {
+  const value = formatValue(m.value);
+  const u = m.uncertainty;
+  return u?.kind === "symmetric" || u?.kind === "asymmetric"
+    ? `${value} ${formatUncertainty(u)}`
+    : value;
+}
+
+/** A number written as text, its thousands grouped as prose prints them: "1,170.5". */
+export function groupThousands(text: string) {
+  const [whole, fraction] = text.split(".");
+  const withCommas = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return fraction === undefined ? withCommas : `${withCommas}.${fraction}`;
+}
+
+/**
+ * A distance in light-years, from a distance or a parallax measurement: rounded to its
+ * uncertainty, "498 ± 63", or to three significant digits after "≈" without one. The
+ * error is the larger side of an asymmetric one, and a parallax is turned into a distance
+ * to first order (@arcosmos/astronomy's distanceFromParallax).
+ */
+export function lightYearsText(
+  m: Pick<Measurement, "value" | "unit" | "uncertainty"> & Partial<Pick<Measurement, "limit">>,
+) {
+  const quantity = fromMeasurement(m).symmetrized("larger");
+  const ly = (m.unit === "mas" ? distanceFromParallax(quantity.as("angle")) : quantity).to("ly");
+  const rounded = ly.sigma ? roundToUncertainty(ly.value, ly.sigma) : null;
+  return rounded
+    ? `${groupThousands(rounded.value)} ± ${groupThousands(rounded.error)}`
+    : `≈ ${groupThousands(roundToSignificant(ly.value))}`;
 }
 
 // --- Quantities -----------------------------------------------------------------------
@@ -382,6 +425,12 @@ export function catalogShortName(id: string, catalogs: CatalogInfo[]) {
   const name = catalogs.find((c) => c.id === id)?.name;
   if (!name) return id;
   return /\(([^()]+)\)\s*$/.exec(name)?.[1] ?? name;
+}
+
+/** A catalog as a sentence names it: "SIMBAD", "the NASA Exoplanet Archive". */
+export function catalogInProse(id: string, catalogs: CatalogInfo[]) {
+  const name = catalogShortName(id, catalogs);
+  return /^(NASA|Arcosmos) /.test(name) ? `the ${name}` : name;
 }
 
 const NAMESPACES: Record<string, string> = {

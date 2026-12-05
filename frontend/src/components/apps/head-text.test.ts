@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { counted, distanceWords, headingLead, inProse, lookupHead } from "./head-text";
+import { counted, distanceWords, headingLead, inProse, listInProse, lookupHead } from "./head-text";
 
 describe("headingLead", () => {
   it("runs an eyebrow that leads into the title straight on", () => {
@@ -24,6 +24,15 @@ describe("counted", () => {
 
   it("groups thousands", () => {
     expect(counted(12345, "star")).toBe("12,345 stars");
+  });
+});
+
+describe("listInProse", () => {
+  it('joins names as a sentence does, the last with "and"', () => {
+    expect(listInProse([])).toBe("");
+    expect(listInProse(["Sirius"])).toBe("Sirius");
+    expect(listInProse(["Sirius", "Vega"])).toBe("Sirius and Vega");
+    expect(listInProse(["Sirius", "Canopus", "Vega"])).toBe("Sirius, Canopus and Vega");
   });
 });
 

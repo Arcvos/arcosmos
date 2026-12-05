@@ -1272,7 +1272,7 @@ the shared component allows null wherever it is used.
   - when deployed, set with `wrangler secret put ARCOSMOS_API_KEY`.
 - With each call, `api(app)` also sends the visitor's `cf-connecting-ip`, and the app label
   (`lookup`, `system`, `resolve`, `neighborhood`, `gaia`, `sizes`, `hr`, `constellations`, `labs`, `api-keys`,
-  `account`, and `sitemap` for the sitemap's object pages).
+  `account`, `lists` for the star lists, and `sitemap` for the sitemap's object pages).
 - Requests travel over the `API` service binding (`apiFetch` in `server/api.ts`), never a
   plain `fetch` to the API's URL. A Worker can't fetch another Worker on the same
   workers.dev subdomain or zone: it gets error 1042. `API_URL` is only the public address
@@ -1383,17 +1383,32 @@ meant to bring visitors from search, so every public page is built to be found:
   with no planets too), and for an object known only by its computed Gaia id
   (`isComputedGaiaId`): 1.8 billion pages with nothing to say. Signed-in pages carry
   `noindex` too, and robots.txt lets them be crawled so it is seen.
+- **Star lists** (2026-12-05, `components/lists/`, `server/lists.ts`): pages that answer a
+  search with a table, read from the API on each request, with the request that gives the
+  same list (to copy as curl) and the catalogs it came from.
+  - `/nearest-stars`: the nearby-stars table's first 100 rows by distance (`GET /stars`),
+    less the Sun's own. Distances are the API's, rounded to their uncertainty; parallaxes
+    and magnitudes as published, CNS5's G from Hipparcos marked.
+  - `/brightest-stars`: Hipparcos's 100 brightest by Hp (`GET /stars/bright`). A distance
+    only where the parallax is at least 5 sigma.
+  - `/largest-stars`: a hand-picked set of well-known large stars (`LARGE_STARS` in
+    `components/lists/large-stars.ts`), each fetched with `GET /objects/{q}` and ranked by
+    the radius the lookup leads with (`starRadius`), with its evidence. A star whose only
+    radius is Gaia DR4's model is left out: on 2026-12-05 NML Cyg's model radius was 171
+    R☉. The API can't sort every star by radius, so the page says it ranks a chosen set.
+  - `/constellations`: an index of the viewer's figures, from `figures.ts` alone.
 - **Crawlable links:** the header's menus render their links only when opened, so the footer
-  (`SiteFooter.tsx`) and the hubs `/apps` and `/sources` link every app and source in the
-  server's HTML. All of them, the home page and the sitemap read the list of apps from
-  `components/apps/app-list.ts`. Add an app there.
+  (`SiteFooter.tsx`) and the hubs `/apps` and `/sources` link every app, star list and source
+  in the server's HTML. All of them, the home page and the sitemap read the list of apps from
+  `components/apps/app-list.ts`, and the footer and the sitemap the star lists from
+  `components/lists/lists.ts`. Add an app or a list there.
 - **Structured data** (`lib/structured-data.ts`), as one JSON-LD graph per indexed page: the
   site and its publisher on the home page, each app's own page as a free `WebApplication`
   (`appHead`), breadcrumbs everywhere else (a result's crumb is its title up to the colon),
   and each lab activity as a `LearningResource`. Only leaf routes give it: the router
   doesn't dedupe JSON-LD as it does meta tags.
-- **`/sitemap.xml`** (`lib/sitemap.ts`) lists the home page, the hubs, every app, constellation,
-  source, lab and activity, the reference and pricing, each by its canonical address. Then
+- **`/sitemap.xml`** (`lib/sitemap.ts`) lists the home page, the hubs, every app, star list,
+  constellation, source, lab and activity, the reference and pricing, each by its canonical address. Then
   the pages of well-known objects, systems and comparisons (`lib/notable-objects.ts`),
   resolved in batches when it's asked for (`server/object-pages.ts`, about 0.6 s for some
   500 addresses):

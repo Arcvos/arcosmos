@@ -34,6 +34,7 @@ export type AppLabel =
   | "sizes"
   | "hr"
   | "constellations"
+  | "lists"
   | "labs"
   | "sitemap"
   | "api-keys"

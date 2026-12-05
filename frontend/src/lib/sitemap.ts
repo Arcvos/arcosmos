@@ -4,6 +4,7 @@
 import { APPS } from "#/components/apps/app-list";
 import { constellationUrl } from "#/components/apps/constellations/address";
 import { FIGURES } from "#/components/apps/constellations/figures";
+import { STAR_LISTS } from "#/components/lists/lists";
 import { DATA_SOURCES } from "#/components/sources/sources";
 import { LABS, stepUrl } from "#/lib/labs";
 import { SITE_ORIGIN, siteUrl } from "#/lib/site";
@@ -14,6 +15,7 @@ export function sitemapUrls(): string[] {
     siteUrl("/"),
     siteUrl("/apps"),
     ...APPS.map((app) => siteUrl(String(app.to))),
+    ...STAR_LISTS.map((list) => siteUrl(list.to)),
     ...FIGURES.map((figure) => constellationUrl(figure.key)),
     siteUrl("/sources"),
     ...DATA_SOURCES.map((source) => siteUrl(String(source.to))),

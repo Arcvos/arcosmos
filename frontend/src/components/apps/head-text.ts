@@ -15,6 +15,12 @@ export function counted(n: number, one: string, many = `${one}s`) {
   return `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 }
 
+/** Names in a sentence: "Sirius", "Sirius and Vega", "Sirius, Canopus and Vega". */
+export function listInProse(names: string[]) {
+  if (names.length <= 1) return names.join("");
+  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
+
 /** A body's name in a sentence: "the Sun", else its name. */
 export function inProse(name: string, start = false) {
   if (name !== "Sun") return name;

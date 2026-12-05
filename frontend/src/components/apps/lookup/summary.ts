@@ -6,16 +6,16 @@
 //
 // The page's description for search results is the same sentences (ObjectPage.tsx).
 
-import { distanceFromParallax, fromMeasurement } from "@arcosmos/astronomy";
 import type { CatalogInfo, Measurement } from "api/rpc";
 import {
+  catalogInProse,
   catalogShortName,
-  formatUncertainty,
-  formatValue,
+  formatPublished,
+  groupThousands,
+  lightYearsText,
   objectTypeLabel,
   oneSigma,
   roundToSignificant,
-  roundToUncertainty,
 } from "#/components/apps/format";
 import { SUN, isSun, portraitOf, type Portrait } from "#/components/apps/portrait/portrait";
 import {
@@ -98,7 +98,7 @@ function starSummary(input: SummaryInput): string[] {
   const temperature = preferredMeasurement(object, "effective_temperature");
   if (temperature && typeof temperature.value === "number" && !temperature.limit) {
     sentences.push(
-      `Its effective (surface) temperature is ${published(temperature)} K, as ${catalogName(temperature, catalogs)} gives it.`,
+      `Its effective (surface) temperature is ${formatPublished(temperature)} K, as ${catalogName(temperature, catalogs)} gives it.`,
     );
   } else if (sun) {
     sentences.push(
@@ -110,7 +110,7 @@ function starSummary(input: SummaryInput): string[] {
 
 /** How wide a star is beside the Sun, and how that was found. */
 function radiusSentence(radius: Radius, catalogs: CatalogInfo[]): string {
-  const times = `about ${grouped(ratioAbout(radius, SUN_RADIUS))} times the Sun's`;
+  const times = `about ${groupThousands(ratioAbout(radius, SUN_RADIUS))} times the Sun's`;
   switch (radius.kind) {
     case "derived":
       switch (radiusEvidence(radius.derived)) {
@@ -149,17 +149,17 @@ function planetSummary(input: SummaryInput): string[] {
       const beside =
         Math.abs(ratio - 1) < 0.005 ? "" : `, about ${roundToSignificant(ratio)} times Earth's`;
       sentences.push(
-        `Its equatorial radius is ${published(m)} km${beside}, as ${source} gives it.`,
+        `Its equatorial radius is ${formatPublished(m)} km${beside}, as ${source} gives it.`,
       );
     } else {
-      sentences.push(`Its radius is ${published(m)} times Earth's, as ${source} lists it.`);
+      sentences.push(`Its radius is ${formatPublished(m)} times Earth's, as ${source} lists it.`);
     }
   }
 
   const period = preferredMeasurement(object, "orbital_period");
   if (period && typeof period.value === "number" && !period.limit && period.unit === "d") {
     sentences.push(
-      `It goes around its star once every ${published(period)} days, as ${catalogName(period, catalogs)} lists it.`,
+      `It goes around its star once every ${formatPublished(period)} days, as ${catalogName(period, catalogs)} lists it.`,
     );
   }
   return sentences;
@@ -214,15 +214,10 @@ export function distanceOf(object: ObjectData, catalogs: CatalogInfo[]): Distanc
   const m = fromRadius ?? parallaxes[0] ?? distances[0];
   if (!m) return null;
 
-  const quantity = fromMeasurement(m).symmetrized("larger");
-  const ly = (isParallax(m) ? distanceFromParallax(quantity.as("angle")) : quantity).to("ly");
-  const rounded = ly.sigma ? roundToUncertainty(ly.value, ly.sigma) : null;
-  const text = rounded
-    ? `${grouped(rounded.value)} ± ${grouped(rounded.error)} light-years`
-    : `about ${grouped(roundToSignificant(ly.value))} light-years`;
+  const text = `${lightYearsText(m).replace(/^≈ /, "about ")} light-years`;
   const what = isParallax(m)
-    ? `parallax of ${published(m)} mas`
-    : `distance of ${published(m)} ${m.unit}`;
+    ? `parallax of ${formatPublished(m)} mas`
+    : `distance of ${formatPublished(m)} ${m.unit}`;
   return { text, source: `${catalogName(m, catalogs)}'s ${what}` };
 }
 
@@ -252,26 +247,9 @@ function overError(m: Measurement) {
   return sigma ? Number(m.value) / sigma : 0;
 }
 
-/** A published value with its error, as published: "3600 ± 100", "12.43 +0.02 / -0.02". */
-function published(m: Measurement) {
-  const value = formatValue(m.value);
-  const u = m.uncertainty;
-  return u?.kind === "symmetric" || u?.kind === "asymmetric"
-    ? `${value} ${formatUncertainty(u)}`
-    : value;
-}
-
 /** A measurement's catalog as a sentence names it: "SIMBAD", "the NASA Exoplanet Archive". */
 function catalogName(m: Measurement, catalogs: CatalogInfo[]) {
-  const name = catalogShortName(m.source.catalog, catalogs);
-  return /^(NASA|Arcosmos) /.test(name) ? `the ${name}` : name;
-}
-
-/** Thousands grouped, as a sentence prints them: "1,170". */
-function grouped(text: string) {
-  const [whole, fraction] = text.split(".");
-  const withCommas = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return fraction === undefined ? withCommas : `${withCommas}.${fraction}`;
+  return catalogInProse(m.source.catalog, catalogs);
 }
 
 /** A portrait's title in a sentence: "A red supergiant" as "a red supergiant". */
