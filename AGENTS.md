@@ -1451,8 +1451,12 @@ meant to bring visitors from search, so every public page is built to be found:
 
   If the API can't be reached it lists the rest, kept 5 minutes instead of a day. Other
   object pages are found through links, as the constellations' tables link their stars.
-  `frontend/public/robots.txt` names it; Cloudflare's managed robots.txt adds its own block
-  above ours.
+  `frontend/public/robots.txt` names it.
+- **AI crawlers are welcome, for search and for training alike** (decided by the user on
+  2026-12-05). `robots.txt` names the best known in its one group, under the same rules as
+  every crawler: never give one a group of its own, which it would follow instead. Keep
+  Cloudflare's managed robots.txt and its AI bot blocking off for the zone: either would shut
+  them out whatever our file says.
 - **The API reference is written out on the server** (2026-12-05, `routes/docs/api/index.tsx`,
   `server/docs.ts`): every route of the OpenAPI document, with its description, parameters, body
   and responses, in the page's HTML. The errors more than half the routes give word for word

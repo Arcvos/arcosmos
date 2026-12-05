@@ -1,6 +1,30 @@
 # Arcosmos. Every page may be crawled. The account pages carry their own noindex, so they
 # stay crawlable for search engines to see it.
+#
+# AI crawlers are welcome, for search and for training alike. The best known are named below
+# only to say so: they share the one group with every other crawler and follow its rules.
+# (A crawler given a group of its own would follow that group alone.) In order: OpenAI's
+# training, search and user crawlers; Anthropic's; Google's and Apple's tokens for AI use
+# beyond search; Perplexity's; Common Crawl, Meta, Amazon, DuckDuckGo's assistant, Mistral,
+# Cohere and ByteDance.
 User-agent: *
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: CCBot
+User-agent: meta-externalagent
+User-agent: Amazonbot
+User-agent: DuckAssistBot
+User-agent: MistralAI-User
+User-agent: cohere-ai
+User-agent: Bytespider
 # Sign-in's own requests, relayed to the API.
 Disallow: /auth/
 # Every star in a table as one Arrow stream (about 25 MB), which apps read as they draw.
