@@ -38,7 +38,6 @@ export const Route = createFileRoute("/pricing")({
   component: Pricing,
 });
 
-// The href values are placeholders until sign-up, billing and contact pages exist.
 type Plan = {
   name: string;
   blurb: string;
@@ -52,13 +51,18 @@ type Plan = {
   rate: string;
   features: { label: string; soon?: boolean }[];
   cta: string;
-  href: string;
+  /** Where the button leads. Without one, the plan can't be bought yet and its button is disabled. */
+  href?: string;
   featured?: boolean;
 };
 
 // The numbers match the plans table (db/migrations/0013) and the rate tiers (RATE_TIERS in
 // api/src/v1/rate-limit.ts); change them together. A Team plan exists there but isn't
 // offered until accounts can have several members.
+//
+// Starter and Pro can't be bought until billing exists, which waits on ESA's authorisation for
+// commercial use of Gaia data, so they have no href and their buttons are disabled. The
+// Institution plan (from $5,000 a year, by contract) is left off until then too.
 const PLANS: Plan[] = [
   {
     name: "Free",
@@ -92,7 +96,6 @@ const PLANS: Plan[] = [
       { label: "Email support" },
     ],
     cta: "Start with Starter",
-    href: "#",
   },
   {
     name: "Pro",
@@ -109,26 +112,7 @@ const PLANS: Plan[] = [
       { label: "Priority email support" },
     ],
     cta: "Start with Pro",
-    href: "#",
     featured: true,
-  },
-  {
-    name: "Institution",
-    blurb: "For departments, observatories and agencies.",
-    pricePrefix: "From",
-    price: "$5,000",
-    period: "/ year",
-    terms: "Invoiced. Purchase orders accepted.",
-    requests: "Set by contract",
-    rate: "Set by contract",
-    features: [
-      { label: "Everything in Pro" },
-      { label: "Campus-wide access" },
-      { label: "Uptime SLA" },
-      { label: "A named contact" },
-    ],
-    cta: "Contact us",
-    href: "#",
   },
 ];
 
@@ -159,6 +143,8 @@ const COUNTING: { what: React.ReactNode; counts: React.ReactNode }[] = [
   { what: "Checking your account and keys (/account, /api-keys)", counts: "Not counted" },
 ];
 
+// Questions about paying, invoices, changing plans and the pilot are left out until plans can be
+// bought and there is a way to contact us (see PLANS).
 const FAQ: { question: string; answer: React.ReactNode }[] = [
   {
     question: "Is the data itself free?",
@@ -173,7 +159,7 @@ const FAQ: { question: string; answer: React.ReactNode }[] = [
         <code className="font-mono text-[0.8rem] text-nebula-soft">quota_exceeded</code> until the
         next month starts (UTC). We never bill overage automatically, so a quota is also a spending
         cap. Every response says how many requests you have left, and your account page shows where
-        they went. Upgrade at any point.
+        they went.
       </>
     ),
   },
@@ -181,21 +167,6 @@ const FAQ: { question: string; answer: React.ReactNode }[] = [
     question: "Can I use the free plan in production?",
     answer:
       "The free plan is a sandbox, for trying every endpoint, following tutorials, coursework and prototypes. Its 10,000 requests a month and one request a second suit a single person, not an app with users. Starter is built for small production apps and personal pipelines.",
-  },
-  {
-    question: "Can my university pay by invoice?",
-    answer:
-      "Yes. Starter and Pro can be paid yearly, and Institution contracts are invoiced and accept purchase orders. Contact us for a quote your grants office can use.",
-  },
-  {
-    question: "Can I change or cancel my plan?",
-    answer:
-      "At any time. Upgrades apply immediately. Downgrades and cancellations take effect at the end of the billing period.",
-  },
-  {
-    question: "Can my research group join the pilot?",
-    answer:
-      "We're giving selected research groups free access while the API grows, in exchange for feedback on real workflows. Tell us what you're working on.",
   },
 ];
 
@@ -217,8 +188,8 @@ function Pricing() {
         </p>
       </section>
 
-      <section aria-label="Plans" className="gutter mx-auto max-w-7xl">
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="Plans" className="gutter mx-auto max-w-6xl">
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {PLANS.map((plan) => (
             <li key={plan.name} className="flex">
               <PlanCard plan={plan} />
@@ -295,7 +266,7 @@ function PlanCard({ plan }: { plan: Plan }) {
           )}
         </CardTitle>
         {/* Two lines tall on wide screens, so prices line up across the row of cards. */}
-        <CardDescription className="xl:min-h-10">{plan.blurb}</CardDescription>
+        <CardDescription className="lg:min-h-10">{plan.blurb}</CardDescription>
       </CardHeader>
 
       <CardContent className="flex flex-1 flex-col gap-6">
@@ -342,14 +313,20 @@ function PlanCard({ plan }: { plan: Plan }) {
       </CardContent>
 
       <CardFooter>
-        <Button
-          asChild
-          size="lg"
-          variant={plan.featured ? "default" : "outline"}
-          className="w-full"
-        >
-          <a href={plan.href}>{plan.cta}</a>
-        </Button>
+        {plan.href ? (
+          <Button
+            asChild
+            size="lg"
+            variant={plan.featured ? "default" : "outline"}
+            className="w-full"
+          >
+            <a href={plan.href}>{plan.cta}</a>
+          </Button>
+        ) : (
+          <Button size="lg" variant="outline" className="w-full" disabled>
+            Coming soon
+          </Button>
+        )}
       </CardFooter>
     </Card>
   );

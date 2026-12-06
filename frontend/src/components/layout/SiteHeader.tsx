@@ -118,7 +118,6 @@ const LINKS: HeaderLink[] = [
   ...(LAB_IDS.length > 0 ? [{ title: "Classroom", to: "/labs" } as const] : []),
   { title: "Docs", to: "/docs/api" },
   { title: "Pricing", to: "/pricing" },
-  { title: "Changelog", href: "#" },
 ];
 
 export function SiteHeader() {
