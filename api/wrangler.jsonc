@@ -72,6 +72,17 @@
 			}
 		},
 		{
+			// Requests that read the Gaia tiles, for each visitor of a first-party client, keyed as
+			// RL_VISITOR is (src/v1/rate-limit.ts, gaiaAdmission). A Gaia source nobody has asked
+			// for misses every cache and costs a row group's read, and the site has no quota.
+			"name": "RL_GAIA",
+			"namespace_id": "1008",
+			"simple": {
+				"limit": 300,
+				"period": 60
+			}
+		},
+		{
 			// Sign-in traffic (/auth/*, src/auth.ts), by the visitor's address.
 			"name": "RL_SIGN_IN",
 			"namespace_id": "1007",

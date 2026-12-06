@@ -5,10 +5,12 @@ import { afterAll, expect, it } from 'vitest'
 import { CatalogRowResponseSchema } from '../../src/v1/catalogs-schemas.ts'
 import { gaiaObjectId } from '../../src/v1/gaia-objects.ts'
 import { ResolveResponseSchema } from '../../src/v1/resolve.ts'
-import { NearbyResponseSchema, ObjectResponseSchema } from '../../src/v1/schemas.ts'
-import { TEST_KEY } from '../fixture-keys.ts'
+import { NearbyResponseSchema, ObjectResponseSchema, RateLimitedSchema } from '../../src/v1/schemas.ts'
+import { CLIENT_KEY, TEST_KEY } from '../fixture-keys.ts'
 import { PROXIMA_SOURCE, UNNAMED_SOURCE, fixtureBucket } from '../gaia-fixture.ts'
-import { api, apiWithBindings, closeDatabase, database, describeWithDatabase, expectSchema, withKey } from '../helpers.ts'
+import {
+  api, apiWithBindings, closeDatabase, database, describeWithDatabase, expectSchema, fakeLimiter, withKey,
+} from '../helpers.ts'
 
 const enc = encodeURIComponent
 const CATALOGS = fixtureBucket()
@@ -115,6 +117,45 @@ describeWithDatabase('a Gaia source a stored object stands for', () => {
     expect(status).toBe(200)
     expect(body.data.id).toBe(stored.body.data.id)
     expect(body.metadata.resolution).toEqual({ query: computed, method: 'object_id', merged_from: computed })
+  })
+})
+
+// The response cache is shared by every test file, and would answer a URL asked for before
+// without reading the tiles, so these ask for spellings of their own.
+describeWithDatabase('the site\'s visitors reading the tiles (RL_GAIA)', () => {
+  const visitor = { 'x-arcosmos-visitor': '203.0.113.9' }
+  const asVisitor = () => withKey(CLIENT_KEY, { headers: visitor })
+
+  it('are counted once per request that reads, by client and address', async () => {
+    const limiter = fakeLimiter(true)
+    const CATALOGS = fixtureBucket()  // its own, so the isolate has kept nothing of it
+    const read = await apiWithBindings(`/api/v1/objects/${enc(`gaia dr3 ${UNNAMED_SOURCE}`)}`, asVisitor(), { CATALOGS, RL_GAIA: limiter })
+    expect(read.response.status, JSON.stringify(read.body?.error)).toBe(200)
+    expect(limiter.keys).toEqual([`${CLIENT_KEY.id}:203.0.113.9`])
+
+    // The isolate kept where the source is, so this reads nothing and counts nothing.
+    const again = fakeLimiter(false)
+    const parents = await apiWithBindings(`/api/v1/objects/${UNNAMED_ID}/parents?limit=7`, asVisitor(), { CATALOGS, RL_GAIA: again })
+    expect(parents.response.status).toBe(200)
+    expect(again.keys).toEqual([])
+  })
+
+  it('are refused with 429 once over the limit, and a minute\'s Retry-After', async () => {
+    const limiter = fakeLimiter(false)
+    const { response, body } = await apiWithBindings(`/api/v1/objects/${enc(`GAIA DR3 ${UNNAMED_SOURCE}`)}`, asVisitor(), { CATALOGS: fixtureBucket(), RL_GAIA: limiter })
+    expect(response.status).toBe(429)
+    expect(response.headers.get('retry-after')).toBe('60')
+    expectSchema(RateLimitedSchema, body)
+  })
+
+  it('aren\'t what a stored object costs, nor a customer\'s requests', async () => {
+    const refusing = fakeLimiter(false)
+    const stored = await apiWithBindings(`/api/v1/objects/${enc('proxima  centauri')}`, asVisitor(), { CATALOGS: fixtureBucket(), RL_GAIA: refusing })
+    expect(stored.response.status).toBe(200)
+
+    const customer = await apiWithBindings(`/api/v1/objects/${enc(`Gaia dr3 ${UNNAMED_SOURCE}`)}`, withKey(TEST_KEY), { CATALOGS: fixtureBucket(), RL_GAIA: refusing })
+    expect(customer.response.status).toBe(200)
+    expect(refusing.keys).toEqual([])
   })
 })
 

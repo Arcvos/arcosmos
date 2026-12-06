@@ -33,7 +33,7 @@ import {
   IDENTIFIERS_PER_REQUEST, QUOTA_LIMIT_HEADER, QUOTA_REMAINING_HEADER, QUOTA_RESET_HEADER,
   batchCost, countsToward, quota, requestCost,
 } from './quota.ts'
-import { RATE_TIERS, RATE_WINDOW_SECONDS, rateLimit } from './rate-limit.ts'
+import { RATE_TIERS, RATE_WINDOW_SECONDS, gaiaAdmission, rateLimit } from './rate-limit.ts'
 import { resolveBatch, resolveBatchRoute } from './resolve.ts'
 import { createRouter, resolutionCatalogs } from './router.ts'
 import { listSolutionsRoute, loadSolutions } from './solutions.ts'
@@ -105,8 +105,10 @@ v1.use('*', async (c, next) => {
 })
 
 // A Gaia source with no stored object is read from the tiles on R2, wherever a route
-// resolves or loads an object (gaia-sources.ts).
-v1.use('*', (c, next) => withGaia(gaiaLookup(c.env.CATALOGS), next))
+// resolves or loads an object (gaia-sources.ts). A first-party client's visitor may start
+// only so many such reads a minute (gaiaAdmission, rate-limit.ts); by the first read, the
+// key has been authenticated below.
+v1.use('*', (c, next) => withGaia(gaiaLookup(c.env.CATALOGS, gaiaAdmission(c)), next))
 
 // Every other route needs a good key (keys.ts), and then passes its account's rate limit
 // (rate-limit.ts) and monthly quota (quota.ts). The middleware above has set apiKey to

@@ -983,6 +983,15 @@ limit, 100 positions at one request per 10, and stored objects only for now.
     visitor header, the client's key is the bucket. It is high because a school or campus can
     put a whole class behind one address. The limit runs before the response cache, but the
     cache answers most of those requests without the database.
+  - `RL_GAIA` allows the same visitors 300 requests a minute that read the Gaia tiles
+    (`gaiaAdmission` in `rate-limit.ts`). It counts once per request, at its first tile read
+    (`readTiles` in `gaia-sources.ts`), so what an isolate has kept, the response cache and
+    stored objects cost nothing against it. A customer's key isn't counted: their quota
+    bounds them. Past it, a 429 `rate_limited` with `Retry-After: 60`.
+    - It exists because a Gaia source nobody has asked for misses every cache and costs
+      150-290 ms of CPU, and the site has no quota. A script walking source ids through the
+      site was the costliest traffic the API could be sent: about $1,000 a month per address
+      at RL_VISITOR's rate, about $80 at this one.
   - Past the limit, a request is a 429 `rate_limited` with `Retry-After: 10`.
   - The limits are counted per Cloudflare location and are approximate, so they stop bursts.
     Monthly quotas (below) account for usage. `RATE_TIERS` in `rate-limit.ts` repeats each
@@ -2444,7 +2453,9 @@ types are `Env`.
 **Cost guardrails** (reviewed 2026-12-05, before the Gaia octree went to production).
 Ordinary traffic is cheap: 100,000 visitors a month cost about $20-40. Abuse is what could run
 up a bill: the site has no quota of its own, each visitor address may make 600 API calls per
-10 s, and a Gaia-only lookup misses the response cache and costs 150-290 ms of CPU.
+10 s, and a Gaia-only lookup misses the response cache and costs 150-290 ms of CPU. So
+`RL_GAIA` (API keys, above) allows each visitor 300 requests a minute that read the Gaia
+tiles.
 
 - **In the dashboard, not the repo:**
   - a Workers spending limit (Billing > Spend Management). At the limit new invocations are

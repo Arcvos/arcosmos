@@ -39,6 +39,7 @@ export default defineConfig({
           RL_TEAM: { namespace_id: '1006', ...UNLIMITED },
           RL_VISITOR: { namespace_id: '1002', ...UNLIMITED },
           RL_SIGN_IN: { namespace_id: '1007', ...UNLIMITED },
+          RL_GAIA: { namespace_id: '1008', ...UNLIMITED },
         },
       },
     }),

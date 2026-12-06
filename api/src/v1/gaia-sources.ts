@@ -168,15 +168,24 @@ const sourceIdOf = (value: unknown): bigint | null =>
  * A lookup for one request, sharing what the isolate has read from the bucket. Without a
  * bucket, as in tests that bind none, nothing is found. Without a build in it, nothing is
  * found and nothing is kept, so a build published later is found.
+ *
+ * `admit` runs before every read of the tiles, and may throw to refuse it: the request's
+ * limit on Gaia reads (gaiaAdmission in rate-limit.ts). What the isolate has kept is
+ * answered without it. Concurrent requests for one source share its read, so a refused
+ * read can fail them too: rare, and they can try again.
  */
-export function gaiaLookup(bucket: R2Bucket | undefined): GaiaLookup {
+export function gaiaLookup(bucket: R2Bucket | undefined, admit: () => Promise<void> = async () => {}): GaiaLookup {
   if (!bucket) return NONE
   const { locations, rows, dr4Locations, dr4Rows, dr4Classes, dr4Of } = keptFor(bucket)
+  const readTiles = async <T>(fn: () => Promise<T>): Promise<T> => {
+    await admit()
+    return tiles(fn)
+  }
   const locate = (catalog: GaiaCatalog, sourceId: bigint) =>
-    remember(locations, sourceId, LOCATIONS_KEPT, () => tiles(() => catalog.locate(sourceId)))
+    remember(locations, sourceId, LOCATIONS_KEPT, () => readTiles(() => catalog.locate(sourceId)))
   // A DR4 source's location comes with its dr3_source_id, read with the ids.
   const locateDr4 = (catalog: GaiaCatalog, sourceId: bigint) =>
-    remember(dr4Locations, sourceId, LOCATIONS_KEPT, () => tiles(() => catalog.locateWith(sourceId, ['dr3_source_id'])))
+    remember(dr4Locations, sourceId, LOCATIONS_KEPT, () => readTiles(() => catalog.locateWith(sourceId, ['dr3_source_id'])))
   const link = async (sourceId: bigint): Promise<Dr4Link | null> => {
     const catalog = await build(bucket, GAIA_PREFIXES.dr4)
     if (!catalog) return null
@@ -189,7 +198,7 @@ export function gaiaLookup(bucket: R2Bucket | undefined): GaiaLookup {
       if (!catalog) return null
       return remember(rows, sourceId, ROWS_KEPT, async () => {
         const location = await locate(catalog, sourceId)
-        return location ? tiles(() => catalog.rowAt(location)) : null
+        return location ? readTiles(() => catalog.rowAt(location)) : null
       })
     },
     async exists(sourceId) {
@@ -209,8 +218,8 @@ export function gaiaLookup(bucket: R2Bucket | undefined): GaiaLookup {
         // The companion holds the same rows in the same order and row groups.
         const companion = await build(bucket, GAIA_PREFIXES.dr4Companion)
         const [core, parameters] = await Promise.all([
-          tiles(() => catalog.rowAt(where)),
-          companion ? tiles(() => companion.rowAt(where)) : Promise.resolve(null),
+          readTiles(() => catalog.rowAt(where)),
+          companion ? readTiles(() => companion.rowAt(where)) : Promise.resolve(null),
         ])
         if (parameters && parameters.source_id !== core.source_id) {
           console.error(`Gaia DR4 companion row ${JSON.stringify(where)} is ${parameters.source_id}, not ${core.source_id}`)
@@ -234,7 +243,7 @@ export function gaiaLookup(bucket: R2Bucket | undefined): GaiaLookup {
         const companion = await build(bucket, GAIA_PREFIXES.dr4Companion)
         if (!companion) return Object.fromEntries(DR4_CLASS_COLUMNS.map((c) => [c, null]))
         const where: SourceLocation = { path: location.path, group: location.group, index: location.index }
-        return tiles(() => companion.columnsAt(where, DR4_CLASS_COLUMNS))
+        return readTiles(() => companion.columnsAt(where, DR4_CLASS_COLUMNS))
       })
     },
     dr4Of(dr3SourceId) {
@@ -245,7 +254,7 @@ export function gaiaLookup(bucket: R2Bucket | undefined): GaiaLookup {
         // Else the renumbered source the links name, confirmed by its own dr3_source_id.
         const links = await build(bucket, GAIA_PREFIXES.dr4Links)
         if (!links) return null
-        const row = await tiles(() => links.findSorted(dr3SourceId, Number(dr3SourceId >> 35n), 'dr3_source_id', ['source_id']))
+        const row = await readTiles(() => links.findSorted(dr3SourceId, Number(dr3SourceId >> 35n), 'dr3_source_id', ['source_id']))
         const renumbered = sourceIdOf(row?.source_id)
         if (renumbered === null) return null
         return (await link(renumbered))?.dr3 === dr3SourceId ? renumbered : null
@@ -254,6 +263,7 @@ export function gaiaLookup(bucket: R2Bucket | undefined): GaiaLookup {
     async dr3Cone(query) {
       const catalog = await build(bucket, GAIA_PREFIXES.dr3)
       if (!catalog) return null
+      await admit()
       try {
         return await catalog.coneScan(query)
       } catch (error) {

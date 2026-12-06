@@ -6,6 +6,8 @@
 // - RL_VISITOR limits each visitor of a first-party client (first-party.ts), by the
 //   client's key and the visitor's address. Without a visitor header the client's key
 //   is the bucket. It is high (600 per 10 s), because a classroom shares one address.
+// - RL_GAIA limits the same visitors' requests that read the Gaia tiles (gaiaAdmission,
+//   below), 300 a minute.
 //   Sign-in has a binding of its own (RL_SIGN_IN, auth.ts).
 //
 // The bindings count per Cloudflare location, approximately, and only over 10 or 60
@@ -13,7 +15,7 @@
 // whether a request is allowed, so a 429 can say when to retry but not how much is left.
 //
 // Runs after authentication, so every request it sees has a key.
-import type { MiddlewareHandler } from 'hono'
+import type { Context, MiddlewareHandler } from 'hono'
 import { ApiError } from './envelope.ts'
 import type { V1Env } from './router.ts'
 
@@ -28,6 +30,7 @@ export interface RateLimitBindings {
   RL_PRO: Limiter
   RL_TEAM: Limiter
   RL_VISITOR: Limiter
+  RL_GAIA: Limiter
 }
 
 /** A plan's burst limit (plans.rate_tier). */
@@ -47,11 +50,41 @@ export const RATE_TIERS: Record<RateTier, { binding: keyof RateLimitBindings; li
   team: { binding: 'RL_TEAM', limit: 500 },
 }
 
+/** A first-party client's visitor, as RL_VISITOR and RL_GAIA count them. */
+const visitorBucket = (key: { id: string; visitor: string | null }) =>
+  key.visitor ? `${key.id}:${key.visitor}` : key.id
+
+/** RL_GAIA's limit and window, as wrangler.jsonc sets them. */
+export const GAIA_READS = { limit: 300, windowSeconds: 60 }
+
+/**
+ * The check before a request reads the Gaia tiles (gaia-sources.ts). It runs once, at the
+ * request's first read, and counts only a first-party client's visitors, on RL_GAIA.
+ *
+ * Those visitors have no quota. A Gaia source nobody has asked for misses every cache, and
+ * its row group costs 150 to 290 ms of CPU to read. So a script walking source ids through
+ * the site is the most costly traffic the API can be sent. A customer's requests are
+ * already bounded by their plan's quota.
+ */
+export function gaiaAdmission(c: Context<V1Env>): () => Promise<void> {
+  let admitted: Promise<void> | null = null
+  return () => admitted ??= (async () => {
+    const key = c.var.apiKey
+    if (!key?.client) return
+    const { success } = await c.env.RL_GAIA.limit({ key: visitorBucket(key) })
+    if (!success) {
+      throw new ApiError(429, 'rate_limited',
+        `Too many Gaia sources looked up in a short time. Wait ${GAIA_READS.windowSeconds} seconds, then try again more slowly.`,
+        undefined, { 'Retry-After': String(GAIA_READS.windowSeconds) })
+    }
+  })()
+}
+
 export const rateLimit: MiddlewareHandler<V1Env> = async (c, next) => {
   const key = c.var.apiKey
   if (key) {
     const { success } = key.client
-      ? await c.env.RL_VISITOR.limit({ key: key.visitor ? `${key.id}:${key.visitor}` : key.id })
+      ? await c.env.RL_VISITOR.limit({ key: visitorBucket(key) })
       : key.account
         ? await c.env[RATE_TIERS[key.account.rate_tier].binding].limit({ key: key.account.id })
         // Every key but a first-party one has an account (a check constraint); this is only a guard.
