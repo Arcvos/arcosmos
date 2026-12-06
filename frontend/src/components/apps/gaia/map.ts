@@ -9,13 +9,15 @@
 //
 // The stars themselves are drawn on the GPU (starlayer/), on a canvas of their own between
 // the two, every one as a point of light (fieldView): the Gaia field's and the map's own
-// alike. This canvas only rings and names the hovered star, and draws a measurement. Without
-// WebGL2 it draws the map's own stars itself (drawStars), and there is no field.
+// alike. This canvas only rings and names the picked and hovered stars, names a handful of
+// landmarks (landmarks.ts), and draws a measurement. Without WebGL2 it draws the map's own
+// stars itself (drawStars), and there is no field.
 //
 // A scene can hold a second, larger set of stars, `bulk` (allStars.ts): every star in the
 // nearby-stars table, packed for the GPU with no object per star. The GPU draws it after the
 // scene's own; this canvas makes an object only for the few of it that it labels or rings.
 import { distanceModulusPc } from "@arcosmos/astronomy";
+import { NO_INSETS, type Insets } from "#/components/apps/viewport/insets";
 import type { BulkStars } from "./allStars";
 import { FADE_MS, labelState, type LabelState } from "./labels";
 import { eyeOf, frameOf, initialCamera, remoteness, type Camera, type View } from "./camera";
@@ -59,6 +61,12 @@ export interface Scene {
    * the field draws (field/pick.ts), and a searched star the field holds.
    */
   extra?: readonly MapStar[];
+  /**
+   * The stars named wherever there's room, so a reader can find the stars they know
+   * (landmarks.ts): some of the map's own, and Gaia field stars, which the field draws. Each
+   * is named by its `label`.
+   */
+  landmarks?: readonly MapStar[];
 }
 
 /** How many stars the scene draws. */
@@ -66,16 +74,16 @@ export function starCount(scene: Pick<Scene, "stars" | "bulk">) {
   return scene.stars.length + (scene.bulk?.data.count ?? 0);
 }
 
-/** A star of the scene by key, from its own stars, its bulk set, or those it only marks. */
+/** A star of the scene by key, from its own stars, its bulk set, or those it only marks or names. */
 export function findStar(
-  scene: Pick<Scene, "stars" | "bulk" | "extra">,
+  scene: Pick<Scene, "stars" | "bulk" | "extra" | "landmarks">,
   key: string,
 ): MapStar | undefined {
   const own = indexOf(scene.stars).byKey.get(key);
   if (own) return own;
   const index = scene.bulk?.find(key) ?? -1;
   if (index >= 0) return scene.bulk!.mapStar(index);
-  return scene.extra?.find((s) => s.key === key);
+  return scene.extra?.find((s) => s.key === key) ?? scene.landmarks?.find((s) => s.key === key);
 }
 
 /** Nothing nearer the camera than this share of its distance from its focus is drawn. */
@@ -621,6 +629,17 @@ export interface DrawOptions {
   labels?: LabelState;
   /** The frame's time, ms (performance.now()), for the names' fades. */
   now?: number;
+  /**
+   * How much of the stars the GPU draws as points of light shows, 0 to 1: the field's alpha
+   * (fieldShown), which the map's own stars are drawn with too. Their rings and names fade
+   * with it, since they show far past where `scales`' stars fade.
+   */
+  points?: number;
+  /**
+   * What the inspector takes off each edge of the view (viewport/insets.ts): a landmark is
+   * named only where its star shows beside it, and no name goes under it that can go elsewhere.
+   */
+  free?: Insets;
 }
 
 /**
@@ -632,19 +651,22 @@ export function drawMap(
   view: View,
   camera: Camera,
   scene: Scene,
-  { gpuStars = false, labels, now = 0 }: DrawOptions = {},
+  { gpuStars = false, labels, now = 0, points = 1, free = NO_INSETS }: DrawOptions = {},
 ): boolean {
   ctx.clearRect(0, 0, view.width, view.height);
   const project = projector(camera, view, sizeReference(scene.radiusPc));
   const show = scales(camera, scene);
   const boxes: Box[] = [];
+  // How much of a star shows, for its ring and name: as the GPU draws points of light, or as
+  // this canvas draws the map's own stars.
+  const lit = (star: MapStar) => (gpuStars && (star.point || star.field) ? points : show.stars);
 
   if (show.galaxy > 0 && !scene.bare) galaxyGrid(ctx, project, scene, show.galaxy, boxes);
 
   // The stars placed on screen here: every one when this canvas draws them; with the stars
-  // on the GPU, only the hovered one and those measured between, so a frame never visits
-  // every star. A point of light (the field's look) even past where the map's own stars
-  // would fade, since the field shows farther out.
+  // on the GPU, only the picked and hovered ones and those measured between, so a frame
+  // never visits every star. A point of light (the field's look) even past where the map's
+  // own stars would fade, since the field shows farther out.
   const placed: Placed[] = [];
   const density = densityOf(starCount(scene));
   const { body } = starLook(density);
@@ -652,7 +674,9 @@ export function drawMap(
   {
     let stars: readonly MapStar[] = show.stars > 0 ? scene.stars : [];
     if (gpuStars) {
-      const keys = scene.bare ? [] : [scene.hovered, scene.measure?.from, scene.measure?.to];
+      const keys = scene.bare
+        ? []
+        : [scene.selected, scene.hovered, scene.measure?.from, scene.measure?.to];
       stars = [...new Set(keys.flatMap((k) => (k && findStar(scene, k)) || []))].filter(
         (s) => s.point || show.stars > 0,
       );
@@ -673,7 +697,7 @@ export function drawMap(
   // Drawn bare, the stars alone: no ring, measurement or name.
   if (scene.bare) return false;
 
-  drawAnnotations(ctx, project, placed, scene, show, boxes);
+  drawAnnotations(ctx, project, placed, scene, show, boxes, lit);
   const state = labels ?? labelState();
   const animating = drawStarLabels(ctx, project, view, scene, boxes, {
     state,
@@ -681,6 +705,8 @@ export function drawMap(
     fades: labels !== undefined,
     crowd,
     body,
+    lit,
+    free,
   });
   ctx.shadowBlur = 0;
   return animating;
@@ -751,7 +777,7 @@ function drawStars(
 
 /**
  * Everything drawn over the stars: the measuring line, rings around the picked and hovered
- * stars, and the labels. `c` is the center on screen, `boxes` where labels already are.
+ * stars, and the labels. `boxes` is where labels already are, `lit` how much of a star shows.
  */
 function drawAnnotations(
   ctx: CanvasRenderingContext2D,
@@ -760,6 +786,7 @@ function drawAnnotations(
   scene: Scene,
   show: ReturnType<typeof scales>,
   boxes: Box[],
+  lit: (star: MapStar) => number,
 ) {
   const byKey = new Map(placed.map((x) => [x.star.key, x]));
 
@@ -778,11 +805,16 @@ function drawAnnotations(
     ctx.setLineDash([]);
   }
 
-  // A ring around the hovered star, and no other: among the Gaia field's millions of stars,
-  // rings on any more would clutter the view. The picked star shows in the panel instead.
-  const hit = scene.hovered ? byKey.get(scene.hovered) : undefined;
-  if (hit) {
-    ctx.strokeStyle = `rgb(255 255 255 / ${0.7 * (hit.star.field ? 1 : show.stars)})`;
+  // A ring around the picked star, which stays as the camera moves so it can be found again,
+  // and a fainter one around the hovered star; no others: among the Gaia field's millions of
+  // stars, rings on more would clutter the view.
+  for (const [key, alpha] of [
+    [scene.selected, 1],
+    [scene.hovered === scene.selected ? null : scene.hovered, 0.55],
+  ] as const) {
+    const hit = key ? byKey.get(key) : undefined;
+    if (!hit) continue;
+    ctx.strokeStyle = `rgb(255 255 255 / ${alpha * lit(hit.star)})`;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.arc(hit.p.x, hit.p.y, hit.m + RING.picked, 0, Math.PI * 2);
@@ -790,7 +822,7 @@ function drawAnnotations(
   }
 
   // Labels: the measurement while the stars show, and the Galaxy's once it's in view. The
-  // hovered star's name comes after (drawStarLabels), where these leave room.
+  // stars' names come after (drawStarLabels), where these leave room.
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   ctx.shadowColor = "rgb(5 6 12 / 0.95)";
@@ -842,10 +874,15 @@ function textWidth(ctx: CanvasRenderingContext2D, text: string) {
   return width;
 }
 
+/** How strongly a landmark's name shows (landmarks.ts), against a picked or hovered star's. */
+const LANDMARK_WEIGHT = 0.8;
+
 /**
- * The hovered star's name, and no other: among millions of stars, names on more would
- * clutter the view. Placed where it overlaps no label already placed if it can, a name already
- * shown keeping its spot, and faded in and out. Returns whether a name is still fading.
+ * The stars' names: the picked, measured and hovered stars', placed even where nothing is
+ * free, then the landmarks' (landmarks.ts) wherever there's room. No others: among millions of
+ * stars, names on more would clutter the view. Each takes a spot where it overlaps no label
+ * already placed if it can, a name already shown keeping its spot, and fades in and out.
+ * Returns whether a name is still fading.
  */
 function drawStarLabels(
   ctx: CanvasRenderingContext2D,
@@ -859,41 +896,90 @@ function drawStarLabels(
     fades,
     crowd,
     body,
-  }: { state: LabelState; now: number; fades: boolean; crowd: number; body: number },
+    lit,
+    free,
+  }: {
+    state: LabelState;
+    now: number;
+    fades: boolean;
+    crowd: number;
+    body: number;
+    lit: (star: MapStar) => number;
+    free: Insets;
+  },
 ): boolean {
   const step = fades ? Math.min(100, state.time ? now - state.time : 0) / FADE_MS : 1;
   state.time = now;
   ctx.font = LABEL_FONT;
 
-  // The candidate, where its star is on screen.
+  // The inspector is in the way of every name: a picked star's goes under it only where no
+  // other spot is free.
+  const right = view.width - free.right;
+  const bottom = view.height - free.bottom;
+  if (free.left > 0) boxes.push([-Infinity, -Infinity, free.left, Infinity]);
+  if (free.top > 0) boxes.push([-Infinity, -Infinity, Infinity, free.top]);
+  if (free.right > 0) boxes.push([right, -Infinity, Infinity, Infinity]);
+  if (free.bottom > 0) boxes.push([-Infinity, bottom, Infinity, Infinity]);
+  const beside = (p: Projected) =>
+    p.x >= free.left && p.x <= right && p.y >= free.top && p.y <= bottom;
+
+  // A landmark goes by its landmark's name, picked or hovered too: a field star's own is its
+  // Gaia designation.
+  const landmarks = scene.landmarks ?? [];
+  const nameOf = (star: MapStar) => landmarks.find((l) => l.key === star.key)?.label ?? star.label;
+
+  // The candidates, where their stars are on screen.
   const margin = 40;
-  const candidates: { star: MapStar; p: Projected; m: number; rank: number; weight: number }[] = [];
+  const candidates: {
+    star: MapStar;
+    text: string;
+    p: Projected;
+    m: number;
+    rank: number;
+    weight: number;
+  }[] = [];
   const add = (star: MapStar | undefined, rank: number, weight: number) => {
+    if (!star) return;
     // A field star's name comes once its id has loaded (field/pick.ts): none until then.
-    if (!star?.label) return;
+    const text = nameOf(star);
+    if (!text || weight <= 0) return;
     const p = project(star.position);
     if (!p) return;
     if (p.x < -margin || p.y < -margin || p.x > view.width + margin || p.y > view.height + margin)
       return;
+    // A landmark hidden by the inspector goes unnamed.
+    if (rank > 0 && !beside(p)) return;
     const m = markRadius(radiusOf(star, p, crowd), body);
-    candidates.push({ star, p, m: rank === 0 ? m + 2 : m, rank, weight });
+    candidates.push({ star, text, p, m: rank === 0 ? m + 2 : m, rank, weight });
   };
-  if (scene.hovered) add(findStar(scene, scene.hovered), 0, 1);
+  for (const key of new Set([scene.selected, scene.measure?.to, scene.hovered])) {
+    const star = key ? findStar(scene, key) : undefined;
+    if (star) add(star, 0, lit(star));
+  }
+  for (const star of landmarks) add(star, 1, LANDMARK_WEIGHT * lit(star));
+  // Within a rank, names already showing first, then the stars nearest the camera.
+  const showing = (key: string) => (state.shown.get(key)?.target ?? 0) === 1;
+  candidates.sort(
+    (a, b) =>
+      a.rank - b.rank ||
+      Number(showing(b.star.key)) - Number(showing(a.star.key)) ||
+      a.p.depth - b.p.depth,
+  );
 
   const placedKeys = new Set<string>();
-  for (const { star, p, m, rank, weight } of candidates) {
+  for (const { star, text, p, m, rank, weight } of candidates) {
     if (placedKeys.has(star.key)) continue;
     placedKeys.add(star.key);
     const entry = state.shown.get(star.key) ?? {
       alpha: 0,
       target: 0,
       spot: 0,
-      text: star.label,
+      text,
       x: 0,
       y: 0,
       weight,
     };
-    const width = textWidth(ctx, star.label);
+    const width = textWidth(ctx, text);
     const spots = labelSpots(p.x, p.y, m, width, rank < 2);
     const order =
       entry.target === 1 && entry.spot < spots.length
@@ -909,7 +995,7 @@ function drawStarLabels(
       entry.target = 0;
     }
     const at = spots[Math.min(entry.spot, spots.length - 1)];
-    Object.assign(entry, { text: star.label, x: at[0], y: at[1], weight });
+    Object.assign(entry, { text, x: at[0], y: at[1], weight });
     state.shown.set(star.key, entry);
   }
 

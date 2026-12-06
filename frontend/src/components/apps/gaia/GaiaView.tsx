@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type RefObject,
+} from "react";
 import type { CatalogInfo } from "api/rpc";
 import { XIcon } from "lucide-react";
 import { cn } from "cn";
@@ -41,6 +49,7 @@ import {
   type FieldSelection,
 } from "./FieldStarDetails";
 import { sphereQuery } from "./explore";
+import { ownLandmarks } from "./landmarks";
 import type { Scene } from "./map";
 import { StarMap, type FieldLocator } from "./StarMap";
 import {
@@ -209,6 +218,52 @@ function sourcesIn(object: ObjectBody["data"], release: GaiaRelease): bigint[] {
     return id === null ? [] : [id];
   });
   return [...new Set(ids)];
+}
+
+/**
+ * An object's star among the Gaia field's: for each of its sources in the octree's release
+ * (sourcesIn), that source's record (GET /catalogs/{id}/records/{source_id}), where the
+ * octree placed it (field/place.ts), and the field star there (FieldLoader.find), until one
+ * is found. Else why none was, as a sentence naming the object `name`. Each call made joins
+ * `calls`; null once `live` says the answer is no longer wanted.
+ */
+async function sourceInField(
+  name: string,
+  sources: readonly bigint[],
+  sample: FieldSample,
+  locator: RefObject<FieldLocator | null>,
+  calls: ApiCall[],
+  live: () => boolean,
+): Promise<{ pick: FieldPick; catalogs: CatalogInfo[] } | { why: string } | null> {
+  const { release } = sample;
+  const { catalog } = RELEASES[release];
+  let why = "";
+  for (const sourceId of sources) {
+    const { body: record } = await gaiaRecord({ data: { catalog, sourceId: String(sourceId) } });
+    if (!live()) return null;
+    calls.push({
+      label: `${release} ${sourceId}`,
+      path: `/catalogs/${catalog}/records/${sourceId}`,
+      body: record,
+    });
+    if ("error" in record) {
+      why = record.error.message;
+      continue;
+    }
+    const place = placeInField(record.data.columns, sample);
+    if (!place.placed) {
+      why = `The map can't draw ${name}: ${place.reason}.`;
+      continue;
+    }
+    const pick = await locator.current?.find(sourceId, place.position, place.absG);
+    if (!live()) return null;
+    if (!pick) {
+      why = `${name} should be among the map's ${release} stars, ${Math.round(place.distancePc).toLocaleString("en-US")} pc from the Sun, but the octree doesn't hold ${release} ${sourceId} there.`;
+      continue;
+    }
+    return { pick, catalogs: record.metadata.catalogs };
+  }
+  return { why };
 }
 
 /**
@@ -752,49 +807,23 @@ export function GaiaView({
         ),
       });
     }
-    const { catalog } = RELEASES[release];
-    let why = "";
-    for (const sourceId of sources) {
-      const { body: record } = await gaiaRecord({ data: { catalog, sourceId: String(sourceId) } });
-      if (!live()) return;
-      calls.push({
-        label: `${release} ${sourceId}`,
-        path: `/catalogs/${catalog}/records/${sourceId}`,
-        body: record,
-      });
-      if ("error" in record) {
-        why = record.error.message;
-        continue;
-      }
-      const place = placeInField(record.data.columns, sample);
-      if (!place.placed) {
-        why = `The map can't draw ${name}: ${place.reason}.`;
-        continue;
-      }
-      const pick = await locator.current?.find(sourceId, place.position, place.absG);
-      if (!live()) return;
-      if (!pick) {
-        why = `${name} should be among the map's ${release} stars, ${Math.round(place.distancePc).toLocaleString("en-US")} pc from the Sun, but the octree doesn't hold ${release} ${sourceId} there.`;
-        continue;
-      }
-      setGoTo((g) => ({ position: pick.star.record.position, n: (g?.n ?? 0) + 1 }));
-      measureRun.current++;
-      setMeasuring(false);
-      setMeasurement(null);
-      setExtraCatalogs((prev) =>
-        mergeCatalogs([prev, object.metadata.catalogs, record.metadata.catalogs]),
-      );
-      if (Number.isNaN(pick.star.record.absG)) {
-        notice = {
-          tone: "info",
-          text: `${release} has no G magnitude for ${name}, so the map doesn't draw it: the ring marks where it is.`,
-        };
-      }
-      stop(notice);
-      void pickField(pick, object);
-      return;
+    const found = await sourceInField(name, sources, sample, locator, calls, live);
+    if (!found) return;
+    if ("why" in found) return stop({ tone: "info", text: unplaced(found.why) });
+    const { pick } = found;
+    setGoTo((g) => ({ position: pick.star.record.position, n: (g?.n ?? 0) + 1 }));
+    measureRun.current++;
+    setMeasuring(false);
+    setMeasurement(null);
+    setExtraCatalogs((prev) => mergeCatalogs([prev, object.metadata.catalogs, found.catalogs]));
+    if (Number.isNaN(pick.star.record.absG)) {
+      notice = {
+        tone: "info",
+        text: `${release} has no G magnitude for ${name}, so the map doesn't draw it: the ring marks where it is.`,
+      };
     }
-    stop({ tone: "info", text: unplaced(why) });
+    stop(notice);
+    void pickField(pick, object);
   }
 
   // A star named in the URL (?q=): fly to it once the page is up.
@@ -827,6 +856,90 @@ export function GaiaView({
     [mapStars, brightStars, center],
   );
 
+  // The landmarks, named wherever there's room (landmarks.ts): the map's own stars by name,
+  // and once the field is ready, the rest (fieldLandmark), each looked for once.
+  const ownNamed = useMemo(() => ownLandmarks(ownStars), [ownStars]);
+  const [elsewhere, setElsewhere] = useState<{
+    /** Each name looked for: its star, or null where the map can't place it. */
+    found: ReadonlyMap<string, MapStar | null>;
+    calls: ApiCall[];
+  }>({ found: new Map(), calls: [] });
+  // One at a time: each answer moves this on to the next name.
+  const wanted = ownNamed.missing.find((name) => !elsewhere.found.has(name)) ?? null;
+  const fieldLandmarkRef = useRef(fieldLandmark);
+  fieldLandmarkRef.current = fieldLandmark;
+  useEffect(() => {
+    if (!fieldReady || !wanted) return;
+    let live = true;
+    void (async () => {
+      const sample = await locator.current?.sample();
+      if (!live || !sample) return;
+      const calls: ApiCall[] = [];
+      let star: MapStar | null = null;
+      try {
+        star = await fieldLandmarkRef.current(wanted, sample, calls, () => live);
+      } catch (error) {
+        console.warn(`The landmark ${wanted} didn't load:`, error);
+      }
+      if (!live) return;
+      setElsewhere((e) => ({
+        found: new Map([...e.found, [wanted, star]]),
+        calls: [...e.calls, ...calls],
+      }));
+    })();
+    return () => {
+      live = false;
+    };
+  }, [fieldReady, wanted]);
+  const landmarks = useMemo(
+    () => [
+      ...ownNamed.found,
+      ...[...elsewhere.found.values()].filter((s): s is MapStar => s !== null),
+    ],
+    [ownNamed, elsewhere],
+  );
+
+  /**
+   * A landmark the map's own stars don't name: its object (GET /objects/{name}), then one of
+   * the sky's brightest that the map draws, else its star in the Gaia field (sourceInField),
+   * named as the landmark is. Null where the map can't place it: the reason is logged, since
+   * nobody asked for it.
+   */
+  async function fieldLandmark(
+    name: string,
+    sample: FieldSample,
+    calls: ApiCall[],
+    live: () => boolean,
+  ): Promise<MapStar | null> {
+    const { body } = await objectByDesignation({ data: { designation: name } });
+    calls.push({ label: `Landmark ${name}`, path: `/objects/${pathSegment(name)}`, body });
+    if (!live()) return null;
+    if ("error" in body) {
+      console.info(`The landmark ${name} isn't drawn: ${body.error.message}`);
+      return null;
+    }
+    const luminary = brightOf(body.data);
+    const drawn = luminary
+      ? ownStars.find((s) => s.key === luminary.key || s.key === luminary.nearbyKey)
+      : undefined;
+    if (drawn) return { ...drawn, label: name };
+    const found = await sourceInField(
+      name,
+      sourcesIn(body.data, sample.release),
+      sample,
+      locator,
+      calls,
+      live,
+    );
+    if (!found) return null;
+    if ("why" in found) {
+      console.info(`The landmark ${name} isn't drawn. ${found.why || "It has no source here."}`);
+      return null;
+    }
+    setExtraCatalogs((prev) => mergeCatalogs([prev, body.metadata.catalogs, found.catalogs]));
+    return fieldMapStar(found.pick.star, name);
+  }
+
   // The picked star, for flying to it (Enter): a field star, or a found one.
   const extra = useMemo<MapStar[]>(() => {
     if (selected?.kind === "field") {
@@ -855,8 +968,9 @@ export function GaiaView({
             }
           : null,
       extra,
+      landmarks,
     }),
-    [ownStars, echo.radius.pc, sun, selected, picked, measurement, extra],
+    [ownStars, echo.radius.pc, sun, selected, picked, measurement, extra, landmarks],
   );
 
   const catalogs = mergeCatalogs([
@@ -875,6 +989,7 @@ export function GaiaView({
     ...(lookupCall ? [lookupCall] : []),
     ...(distanceCall ? [distanceCall] : []),
     ...(found?.calls ?? []),
+    ...elsewhere.calls,
     ...exploration.calls,
     {
       label: "Gaia field",

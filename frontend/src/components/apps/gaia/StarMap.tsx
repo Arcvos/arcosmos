@@ -189,6 +189,9 @@ export function StarMap({
   bareRef.current = viewport.bare;
   const setBareRef = useRef(viewport.setBare);
   setBareRef.current = viewport.setBare;
+  /** What the inspector leaves free, where the landmarks are named (map.ts). */
+  const insetsRef = useRef(viewport.insets);
+  insetsRef.current = viewport.insets;
   /** The movie under way, and how far into it, seconds: it advances only while drawn. */
   const playing = useRef<{ movie: ReturnType<typeof playMovie>; time: number } | null>(null);
   /** Whether the interface was hidden before the movie, to leave it so after. */
@@ -237,6 +240,9 @@ export function StarMap({
     if (viewport.bare) hovered.current = null;
     redraw.current();
   }, [viewport.bare]);
+
+  // The inspector slid away or back: name the landmarks it uncovers, or no longer.
+  useEffect(() => redraw.current(), [viewport.insets]);
 
   // The movie: start it from wherever the camera is, with the interface hidden and the map
   // focused (so a key stops it); stop it where it is, the interface as it was before.
@@ -481,6 +487,8 @@ export function StarMap({
         gpuStars: stars !== null,
         labels: labels.current,
         now: performance.now(),
+        points: shown,
+        free: insetsRef.current,
       });
       const out = showsGalaxy(camera.current);
       if (out !== atGalaxyRef.current) {

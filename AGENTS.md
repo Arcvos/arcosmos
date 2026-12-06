@@ -1988,9 +1988,30 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       4.67 and BP − RP 0.82 (`sunStar` in `GaiaView.tsx`). Picking it shows the origin.
     - Without WebGL2 (or once the context is lost) the 2D canvas draws the map's own stars
       as glows, and there's no field.
-  - **Only the hovered star is ringed and named.** Among millions of stars, more would clutter
-    the view. So there are no planet-host rings, open circles, dashed rings, or names of
-    popular or nearby stars, and the picked star shows in the panel only.
+  - **Only the picked and hovered stars are ringed, and only they and a few landmarks are
+    named.** Among millions of stars, more would clutter the view. So there are no planet-host
+    rings, open circles, dashed rings, or names of popular or nearby stars.
+    - The picked star keeps its ring and name as the camera moves, so it can be found again.
+      The hovered star's ring is fainter (0.55), as in the neighborhood.
+    - **The landmarks** (`landmarks.ts`, chosen by hand on 2026-12-05 and 2026-12-06) are
+      named wherever there's room, a little fainter than a pick, so a reader can tell where
+      the stars they know are. Add a name there to name one more.
+      - Near the Sun: the Sun, Sirius, Vega, Arcturus and Aldebaran.
+      - Orion: Betelgeuse, Rigel and Alnitak.
+      - Farther out, each in a direction of its own: Antares (Scorpius, 170 pc), Canopus
+        (95 pc), Polaris (133 pc), Deneb (Cygnus, 433 pc), the Garnet Star (μ Cep, about
+        1,280 pc) and Rho Cassiopeiae (about 2,280 pc).
+    - Most are among the map's own stars, matched by canonical name. The rest are looked for
+      once the field is ready, as a search finds a field star (`fieldLandmark` in
+      `GaiaView.tsx`, sharing `sourceInField` with `findInField`), and named as the list
+      writes them. Their calls join the API calls.
+      - The Garnet Star and Rho Cassiopeiae are looked for this way: both are too faint for
+        the brightest stars, and Hipparcos's parallax can't place the Garnet Star.
+      - Each costs `GET /objects/<name>`, its DR4 record and one node's ids per page load.
+      - A landmark that can't be placed is logged, not shown.
+    - Rings and names on points of light fade with the field's alpha (`fieldShown`, drawMap's
+      `points`), not with `scales`' fade by distance from the Sun, which would hide them past
+      about 250 pc while their stars still showed.
   - **Every star can be picked, the field's too** (`field/pick.ts`).
     - The GPU pick target is RGBA32UI: the kind of star, its node, and its place in the node.
     - The star nearest the cursor wins, measured in its own reach, so a bright star beats a

@@ -1,8 +1,20 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { BulkStars } from "./allStars";
+import { NO_INSETS } from "#/components/apps/viewport/insets";
 import { initialCamera, type Camera } from "./camera";
 import { modelToMap } from "./galaxy/model";
-import { CROWD_DIM_PC, CROWD_GONE_PC, fieldShown, galaxyView, scales, type Scene } from "./map";
+import {
+  CROWD_DIM_PC,
+  CROWD_GONE_PC,
+  drawMap,
+  fieldShown,
+  type DrawOptions,
+  galaxyView,
+  projector,
+  scales,
+  sizeReference,
+  type Scene,
+} from "./map";
 import type { MapStar, Vec3 } from "./stars";
 
 /** A camera `distance` pc from the map's center, level with the plane. */
@@ -126,5 +138,141 @@ describe("fieldShown", () => {
     expect(whole.field).toBe(0);
     // Without a field, the model's light is the map's backdrop, as in the neighborhood.
     expect(galaxyView(around(center, 1_000), view, s).field).toBe(0);
+  });
+});
+
+/**
+ * A 2D context that keeps what's drawn on it: each circle stroked (its middle, radius and
+ * alpha) and each text filled.
+ */
+function recorder() {
+  const rings: { x: number; y: number; r: number; alpha: number }[] = [];
+  const texts: { text: string; alpha: number; x: number }[] = [];
+  let arc: { x: number; y: number; r: number } | null = null;
+  const state: Record<string, unknown> = { globalAlpha: 1 };
+  const methods: Record<string, (...args: never[]) => unknown> = {
+    measureText: (text: string) => ({ width: text.length * 6 }),
+    beginPath: () => {
+      arc = null;
+    },
+    arc: (x: number, y: number, r: number) => {
+      arc = { x, y, r };
+    },
+    stroke: () => {
+      if (!arc) return;
+      const alpha = Number(/\/ ([\d.]+)\)/.exec(String(state.strokeStyle))?.[1] ?? 1);
+      rings.push({ ...arc, alpha });
+    },
+    fillText: (text: string, x: number) => {
+      texts.push({ text, alpha: Number(state.globalAlpha), x });
+    },
+  };
+  const ctx = new Proxy(state, {
+    get: (target, key: string) => methods[key] ?? (key in target ? target[key] : () => {}),
+    set: (target, key: string, value) => {
+      target[key] = value;
+      return true;
+    },
+  }) as unknown as CanvasRenderingContext2D;
+  return { ctx, rings, texts };
+}
+
+/** A star of the map's own, drawn as a point of light. */
+function point(key: string, label: string, position: Vec3): MapStar {
+  return {
+    key,
+    position,
+    color: [255, 240, 220],
+    size: 3,
+    hollow: false,
+    host: false,
+    uncertain: false,
+    label,
+    named: true,
+    popular: false,
+    point: { absG: 1, bpRp: 0.8 },
+  };
+}
+
+describe("drawMap", () => {
+  const view = { width: 1200, height: 800 };
+  const camera = initialCamera(6);
+  const sirius = point("cns5:1676", "Sirius", [1, 0.5, 0]);
+  const vega = point("hip:91262", "Vega", [-2, 1, 1]);
+  const base: Scene = {
+    stars: [sirius, vega],
+    radiusPc: 6,
+    sun: [0, 0, 0],
+    selected: null,
+    hovered: null,
+    measure: null,
+  };
+  const draw = (scene: Scene, options: DrawOptions = {}) => {
+    const r = recorder();
+    drawMap(r.ctx, view, camera, scene, { gpuStars: true, ...options });
+    return r;
+  };
+  const onScreen = (star: MapStar) =>
+    projector(camera, view, sizeReference(base.radiusPc))(star.position)!;
+
+  it("rings and names the picked star, with nothing hovered", () => {
+    const { rings, texts } = draw({ ...base, selected: sirius.key });
+    const at = onScreen(sirius);
+    expect(rings).toHaveLength(1);
+    expect(rings[0].x).toBeCloseTo(at.x);
+    expect(rings[0].y).toBeCloseTo(at.y);
+    expect(rings[0].alpha).toBe(1);
+    expect(texts.map((t) => t.text)).toEqual(["Sirius"]);
+  });
+
+  it("rings the hovered star fainter than the picked one, and the picked once when hovered", () => {
+    const both = draw({ ...base, selected: sirius.key, hovered: vega.key });
+    expect(both.rings.map((r) => r.alpha)).toEqual([1, 0.55]);
+    expect(both.texts.map((t) => t.text).sort()).toEqual(["Sirius", "Vega"]);
+    const same = draw({ ...base, selected: sirius.key, hovered: sirius.key });
+    expect(same.rings.map((r) => r.alpha)).toEqual([1]);
+  });
+
+  it("names the landmarks with nothing picked, by the landmark's name", () => {
+    const garnet: MapStar = { ...point("gaia:7-1/42", "", [3, -1, 2]), field: true };
+    const { rings, texts } = draw({
+      ...base,
+      landmarks: [vega, { ...garnet, label: "Garnet Star" }],
+      // The field's hovered star stands in the scene with its designation yet to load.
+      hovered: garnet.key,
+      extra: [garnet],
+    });
+    expect(texts.map((t) => t.text).sort()).toEqual(["Garnet Star", "Vega"]);
+    expect(rings).toHaveLength(1);
+  });
+
+  it("fades rings and names with the points of light, not before", () => {
+    const scene = { ...base, selected: sirius.key, landmarks: [vega] };
+    // Far past where the map's own stars would fade, the GPU still draws them.
+    const far = { ...camera, distance: 2_000 };
+    const r = recorder();
+    drawMap(r.ctx, view, far, scene, { gpuStars: true, points: 1 });
+    expect(r.rings[0]?.alpha).toBe(1);
+    const gone = draw(scene, { points: 0 });
+    expect(gone.rings.map((x) => x.alpha)).toEqual([0]);
+    expect(gone.texts).toEqual([]);
+  });
+
+  it("names no landmark the inspector hides, and puts no name under it that fits beside it", () => {
+    const [hidden, shown] = onScreen(vega).x < onScreen(sirius).x ? [vega, sirius] : [sirius, vega];
+    // The inspector's edge just past the hidden star.
+    const free = { ...NO_INSETS, left: onScreen(hidden).x + 1 };
+    const landmarks = draw({ ...base, landmarks: [vega, sirius] }, { free });
+    expect(landmarks.texts.map((t) => t.text)).toEqual([shown.label]);
+    // Picked, it's named all the same, beside the inspector.
+    const picked = draw({ ...base, selected: hidden.key }, { free });
+    expect(picked.texts.map((t) => t.text)).toEqual([hidden.label]);
+    expect(picked.texts[0].x).toBeGreaterThan(free.left);
+  });
+
+  it("draws neither ring nor name with the interface hidden", () => {
+    const { rings, texts } = draw({ ...base, selected: sirius.key, landmarks: [vega], bare: true });
+    expect(rings).toEqual([]);
+    expect(texts).toEqual([]);
   });
 });
