@@ -1503,8 +1503,8 @@ meant to bring visitors from search, so every public page is built to be found:
   and each lab activity as a `LearningResource`. Only leaf routes give it: the router
   doesn't dedupe JSON-LD as it does meta tags.
 - **`/sitemap.xml`** (`lib/sitemap.ts`) lists the home page, the hubs, every app, star list,
-  constellation, source, lab and activity, the reference, the guides, pricing, about and
-  contact, each by its canonical address. Then
+  constellation, source, lab and activity, the reference, the guides, pricing, about,
+  contact and the privacy policy, each by its canonical address. Then
   the pages of well-known objects, systems and comparisons (`lib/notable-objects.ts`),
   resolved in batches when it's asked for (`server/object-pages.ts`, about 0.6 s for some
   500 addresses):
@@ -2782,6 +2782,25 @@ emails a visitor's message to the site's owner. Built 2026-12-06.
   Until the secret is set, the form says it can't send and the Worker logs why.
 - **Locally,** `CONTACT_TO` comes from `frontend/.dev.vars`. Nothing is really sent: the dev
   server logs each email, and writes its text under `frontend/.wrangler/tmp/email/`.
+
+**The privacy policy** (`/privacy`, `frontend/src/routes/privacy.tsx`, written 2026-12-06 on
+the user's decisions). Google's OAuth consent screen needs one on this domain, linked from the
+home page; the footer links it on every page, and the sign-in page too.
+
+- **Arcvos LLC runs Arcosmos** and is named as responsible for the data. Privacy requests go
+  to `privacy@arcosmos.space`, a Cloudflare Email Routing address forwarding to the owner.
+- **It describes what the code does,** so change it with the code, and move its `EFFECTIVE`
+  date. Each of these needs a line there: a cookie or anything kept in the browser, a third
+  party a page loads from (the fonts come from Google Fonts), a table or log holding
+  something about a person, another sign-in provider or scope, and billing.
+- **Deletion is by email request for now**, done by hand in SQL, in this order, since
+  neither `api_keys.account_id` nor `accounts.personal_user_id` cascades:
+  1. the account's `api_keys` (their `api_usage_daily` rows go with them);
+  2. its `accounts` row (`account_members` and `account_usage` go with it);
+  3. the `auth_user` row (its sessions and `auth_account` rows go with it).
+
+  The policy promises an answer within 30 days.
+- **No terms of service yet** (the user's call): only the privacy policy is linked.
 
 ## Testing the API
 

@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { ArrowRightIcon, CircleAlertIcon } from "lucide-react";
 import { SignInButtons } from "#/components/auth/SignInButtons";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
@@ -100,7 +100,11 @@ function SignInPage() {
         </Card>
 
         <p className="text-center text-xs leading-relaxed text-muted-foreground">
-          Arcosmos asks GitHub or Google only for your name, email address and picture.
+          Arcosmos asks GitHub or Google only for your name, email address and picture. The{" "}
+          <Link to="/privacy" className="underline underline-offset-4 hover:text-foreground">
+            privacy policy
+          </Link>{" "}
+          says what's kept, and for how long.
         </p>
       </div>
     </main>

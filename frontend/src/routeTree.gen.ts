@@ -18,6 +18,7 @@ import { Route as ContactRouteImport } from './routes/contact'
 import { Route as LargestStarsRouteImport } from './routes/largest-stars'
 import { Route as NearestStarsRouteImport } from './routes/nearest-stars'
 import { Route as PricingRouteImport } from './routes/pricing'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AppsIndexRouteImport } from './routes/apps/index'
@@ -105,6 +106,11 @@ const NearestStarsRoute = NearestStarsRouteImport.update({
 const PricingRoute = PricingRouteImport.update({
   id: '/pricing',
   path: '/pricing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignInRoute = SignInRouteImport.update({
@@ -336,6 +342,7 @@ export interface FileRoutesByFullPath {
   '/largest-stars': typeof LargestStarsRoute
   '/nearest-stars': typeof NearestStarsRoute
   '/pricing': typeof PricingRoute
+  '/privacy': typeof PrivacyRoute
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/apps/constellations': typeof AppsConstellationsRoute
@@ -390,6 +397,7 @@ export interface FileRoutesByTo {
   '/largest-stars': typeof LargestStarsRoute
   '/nearest-stars': typeof NearestStarsRoute
   '/pricing': typeof PricingRoute
+  '/privacy': typeof PrivacyRoute
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/apps/constellations': typeof AppsConstellationsRoute
@@ -445,6 +453,7 @@ export interface FileRoutesById {
   '/largest-stars': typeof LargestStarsRoute
   '/nearest-stars': typeof NearestStarsRoute
   '/pricing': typeof PricingRoute
+  '/privacy': typeof PrivacyRoute
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/apps/constellations': typeof AppsConstellationsRoute
@@ -501,6 +510,7 @@ export interface FileRouteTypes {
     | '/largest-stars'
     | '/nearest-stars'
     | '/pricing'
+    | '/privacy'
     | '/sign-in'
     | '/sitemap.xml'
     | '/apps/constellations'
@@ -555,6 +565,7 @@ export interface FileRouteTypes {
     | '/largest-stars'
     | '/nearest-stars'
     | '/pricing'
+    | '/privacy'
     | '/sign-in'
     | '/sitemap.xml'
     | '/apps/constellations'
@@ -609,6 +620,7 @@ export interface FileRouteTypes {
     | '/largest-stars'
     | '/nearest-stars'
     | '/pricing'
+    | '/privacy'
     | '/sign-in'
     | '/sitemap.xml'
     | '/apps/constellations'
@@ -664,6 +676,7 @@ export interface RootRouteChildren {
   LargestStarsRoute: typeof LargestStarsRoute
   NearestStarsRoute: typeof NearestStarsRoute
   PricingRoute: typeof PricingRoute
+  PrivacyRoute: typeof PrivacyRoute
   SignInRoute: typeof SignInRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   AppsConstellationsRoute: typeof AppsConstellationsRoute
@@ -769,6 +782,13 @@ declare module '@tanstack/react-router' {
       path: '/pricing'
       fullPath: '/pricing'
       preLoaderRoute: typeof PricingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sign-in': {
@@ -1119,6 +1139,7 @@ const rootRouteChildren: RootRouteChildren = {
   LargestStarsRoute: LargestStarsRoute,
   NearestStarsRoute: NearestStarsRoute,
   PricingRoute: PricingRoute,
+  PrivacyRoute: PrivacyRoute,
   SignInRoute: SignInRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   AppsConstellationsRoute: AppsConstellationsRoute,

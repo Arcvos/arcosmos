@@ -18,6 +18,9 @@ const DEVELOPERS: FooterLink[] = [
 const ABOUT: FooterLink[] = [
   { title: "About Arcosmos", to: "/about" },
   { title: "Contact", to: "/contact" },
+  // Google's sign-in review needs the home page to link the policy: the footer does, on
+  // every page.
+  { title: "Privacy policy", to: "/privacy" },
   { title: "Source on GitHub", href: SOURCE_REPO },
 ];
 
