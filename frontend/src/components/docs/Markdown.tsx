@@ -10,7 +10,7 @@ export function Markdown({ text, className }: { text: string; className?: string
     <div className={className ? `markdown ${className}` : "markdown"}>
       {blocksOf(text).map((block, i) =>
         block.kind === "list" ? (
-          <ul key={i} className="flex list-disc flex-col gap-1 pl-5 marker:text-muted-foreground">
+          <ul key={i} className="flex list-disc flex-col gap-2 pl-5 marker:text-nebula-soft">
             {block.items.map((item, j) => (
               <li key={j}>{inline(item)}</li>
             ))}
@@ -79,7 +79,7 @@ export function inline(text: string): ReactNode {
         <a
           key={key}
           href={safeHref(href)}
-          className="text-nebula-soft underline-offset-3 hover:underline"
+          className="text-nebula-soft underline decoration-nebula-soft/40 underline-offset-3 transition-colors hover:text-foreground hover:decoration-foreground/60"
         >
           {inline(label)}
         </a>,

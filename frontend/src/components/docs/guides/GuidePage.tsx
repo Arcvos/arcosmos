@@ -2,6 +2,7 @@ import { useId, useSyncExternalStore } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 import { CopyButton } from "#/components/apps/CopyButton";
+import { CONTENTS_HEADING, CONTENTS_LINK, CONTENTS_LIST, DocsSwitch } from "../Contents";
 import { EXAMPLES, curlOf, type ExampleName } from "./examples";
 import { GUIDES, guideAt, type GuidePath } from "./guides";
 
@@ -29,7 +30,7 @@ export function GuidePage({
   const next = GUIDES[at + 1];
   return (
     <main className="pt-(--header-height) pb-24">
-      <div className="gutter mx-auto grid max-w-6xl gap-12 pt-[clamp(2rem,6svh,4rem)] lg:grid-cols-[13rem_minmax(0,1fr)]">
+      <div className="gutter mx-auto grid max-w-6xl gap-12 pt-[clamp(2rem,6svh,4rem)] lg:grid-cols-[15rem_minmax(0,1fr)] xl:gap-16">
         <GuidesNav current={to} />
         <article className="flex min-w-0 max-w-3xl flex-col gap-12">
           <header className="flex flex-col gap-5">
@@ -103,21 +104,20 @@ export function GuidePage({
 export function GuidesNav({ current }: { current?: GuidePath }) {
   return (
     <nav aria-label="Guides" className="hidden lg:block">
-      <div className="sticky top-[calc(var(--header-height)+1.5rem)] flex flex-col gap-5 text-sm">
-        <div className="flex flex-col gap-1.5">
-          <Link
-            to="/docs/guides"
-            className="text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase hover:text-foreground"
-          >
+      <div className="sticky top-[calc(var(--header-height)+1.5rem)] flex flex-col gap-9 text-sm">
+        <DocsSwitch current="guides" />
+        <div className="flex flex-col gap-3">
+          <Link to="/docs/guides" className={CONTENTS_HEADING}>
             Guides
           </Link>
-          <ul className="flex flex-col gap-1">
+          <ul className={CONTENTS_LIST}>
             {GUIDES.map((guide) => (
               <li key={guide.to}>
                 <Link
                   to={guide.to}
                   aria-current={guide.to === current ? "page" : undefined}
-                  className="block text-foreground/75 hover:text-foreground aria-[current=page]:font-medium aria-[current=page]:text-nebula-soft"
+                  data-current={guide.to === current ? "" : undefined}
+                  className={CONTENTS_LINK}
                 >
                   {guide.title}
                 </Link>
@@ -125,12 +125,6 @@ export function GuidesNav({ current }: { current?: GuidePath }) {
             ))}
           </ul>
         </div>
-        <Link
-          to="/docs/api"
-          className="text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase hover:text-foreground"
-        >
-          API reference
-        </Link>
       </div>
     </nav>
   );

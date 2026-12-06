@@ -22,7 +22,6 @@ function GuidesIndex() {
     <main className="pt-(--header-height) pb-24">
       <div className="gutter mx-auto flex max-w-4xl flex-col gap-12 pt-[clamp(2rem,6svh,4rem)]">
         <header className="flex flex-col gap-5">
-          <p className="text-xs font-medium tracking-[0.16em] text-nebula-soft uppercase">Docs</p>
           <h1 className="font-display text-[clamp(1.9rem,4.5vw,3.25rem)] leading-[0.98] font-black text-balance uppercase font-stretch-125%">
             Guides
           </h1>

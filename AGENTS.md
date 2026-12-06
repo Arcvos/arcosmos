@@ -1475,6 +1475,15 @@ meant to bring visitors from search, so every public page is built to be found:
   Scalar at `/docs/api/interactive` on Scalar's own anchor (`api-1/tag/<tag>/<METHOD><path>`).
   That page and the API's own `/api/v1/docs` (`X-Robots-Tag: noindex`) stay out of search
   results.
+  - **It reads a description's shape** (`outline` in `components/docs/topics.ts`, 2026-12-06):
+    the first paragraph is shown, and the paragraphs that open with a bold title ending in a
+    full stop (`**Units.** …`) are topics. A route folds its topics, and any other paragraphs
+    after the first, into `<details>` rows under their titles, still in the HTML. The API's
+    introduction becomes the Overview: each topic a section of its own in the contents,
+    except those starting "What" (`CONTINUES`), which go under the one before (Versioning).
+    So write a long description in the API as a lead paragraph, then titled paragraphs.
+  - Its contents mark the section being read (`useReading`), and share their look and the
+    reference/guides switch with the guides' (`components/docs/Contents.tsx`).
 - **Guides** (2026-12-05, `routes/docs/guides/`, `components/docs/guides/`): seven pages
   under `/docs/guides`, each how to do one thing with the API (getting started, names,
   exoplanets, nearby stars, cone search and cross-match, Gaia, measurements). The reference's

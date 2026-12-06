@@ -106,7 +106,7 @@ body {
  */
 @utility markdown {
   & code {
-    @apply rounded bg-secondary/60 px-1 py-px font-mono text-[0.85em] text-foreground/90;
+    @apply rounded bg-nebula/10 px-1 py-px font-mono text-[0.85em] text-nebula-soft;
   }
 }
 
