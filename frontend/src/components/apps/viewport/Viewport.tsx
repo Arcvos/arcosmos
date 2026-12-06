@@ -47,6 +47,8 @@ interface ViewportState {
    */
   bare: boolean;
   setBare: (bare: boolean) => void;
+  /** Full screen sits in the frame's top right corner, so the inspector has none of its own. */
+  fullscreenCorner: boolean;
 }
 
 const ViewportContext = createContext<ViewportState>({
@@ -64,6 +66,7 @@ const ViewportContext = createContext<ViewportState>({
   hideable: false,
   bare: false,
   setBare: () => {},
+  fullscreenCorner: false,
 });
 
 /** The viewport a visual is drawn in: whether it fills the screen, and its free area. */
@@ -140,6 +143,7 @@ export function Viewport({
   bottom,
   pending = false,
   hideable = false,
+  fullscreenCorner = false,
   ref,
 }: {
   children: React.ReactNode;
@@ -157,6 +161,11 @@ export function Viewport({
    * itself while `useViewport().bare` is set. H or Escape brings it back.
    */
   hideable?: boolean;
+  /**
+   * Full screen sits alone in the frame's top right corner, where a video player has it,
+   * rather than in the inspector's footer and its tab. It hides with the interface (H).
+   */
+  fullscreenCorner?: boolean;
   /** The frame's row on the page, to scroll it into view. */
   ref?: React.Ref<HTMLDivElement>;
 }) {
@@ -310,6 +319,7 @@ export function Viewport({
     hideable,
     bare,
     setBare,
+    fullscreenCorner: Boolean(panel) && fullscreenCorner,
   };
 
   return (
@@ -340,7 +350,9 @@ export function Viewport({
                 bare && "opacity-0",
               )}
             >
-              {panel ?? (
+              {panel}
+              {/* Without an inspector, full screen has the corner; with one, if asked. */}
+              {(!panel || fullscreenCorner) && (
                 <div
                   className={cn(
                     SURFACE,

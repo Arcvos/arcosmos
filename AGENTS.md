@@ -1613,7 +1613,8 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     thing on the screen.
   - **All of an app's interface is in one inspector**, the `ViewportPanel`, over the frame's
     left side (on a phone, a sheet across its bottom, at most half the frame). Nothing else
-    floats over the visual but labels drawn on it and image credits.
+    floats over the visual but labels drawn on it, image credits, and full screen where the
+    frame keeps it in its corner (`fullscreenCorner`, below).
   - What's picked (the Viewport's `bottom`) goes in the inspector's last section, through the
     viewport's context, so it's in the server's HTML. When it appears or changes, the
     inspector scrolls it into view.
@@ -1627,8 +1628,12 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
   - the result's title and badge, its key facts (`header.facts`, up to four, two to a row,
     each naming its source on hover), and notices;
   - the app's own controls (`children`), then the `ViewportControls` row, then what's picked;
-  - a footer with an examples menu, offered on every result, the API calls, a ? popover of
-    the keys and gestures, and full screen.
+  - a footer with an examples menu, on every result of an app that passes examples, the API
+    calls, a ? popover of the keys and gestures, and full screen.
+  - **`fullscreenCorner`** (a Viewport prop, decided by the user on 2026-12-06 for the Gaia
+    app) puts full screen alone in the frame's top right corner, where a video player has
+    it, and takes it out of the footer and the tab. It sits in the interface's layer, so H
+    hides it with the rest. A Viewport with no inspector always has its full screen there.
 
   An app lists its keys and gestures in `help` (`HelpItem`s, by whether the frame fills the
   screen), so no hints are drawn over the visual; the inspector adds I and F.
@@ -1644,9 +1649,9 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     wheel to the page. The strip below the frame always scrolls it.
 - **The inspector slides away and back** (its button, or I with focus in the frame): to the
   left on a desktop, down on a phone, over 300 ms (`SLIDE`), leaving a tab with the result's
-  title (and `header.detail`) and full screen. The tab brings it back. Focus follows, and
-  whichever is hidden is `inert`. The free area changes at once, so the visual re-centers
-  as the inspector moves.
+  title (and `header.detail`) and full screen, unless the frame has it in its corner. The
+  tab brings it back. Focus follows, and whichever is hidden is `inert`. The free area
+  changes at once, so the visual re-centers as the inspector moves.
 - An app that takes more than one query passes its own form
   as `search` instead of `to` and `q`, and its examples as `ExampleLink`s. An app with one
   query whose examples set more than it, as the H–R diagram's set filters, adds them as
@@ -2005,6 +2010,9 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     within 20 ly (`OWN_RADIUS` in `routes/apps/gaia.tsx`), for their names and planets, and
     the sky's brightest stars from Hipparcos (below). The Gaia field draws every other star.
     - `?q=` and the search box only fly to a star and pick it (`find` in `GaiaView.tsx`).
+    - **No examples menu, and full screen in the frame's top right corner**
+      (`fullscreenCorner`; decided by the user on 2026-12-06). The examples (`EXAMPLES` in
+      `routes/apps/gaia.tsx`) show only on the page that says why the map can't be drawn.
     - A searched star beyond the 20 ly gets its own row: `GET /sky/nearby` with a 0.001 pc
       sphere at its place. It's then drawn as one of the map's own, so a star Gaia lacks
       (Vega) shows too.

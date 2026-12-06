@@ -148,7 +148,8 @@ const SLIDE = "duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:tra
  * A visual app's panel. Over a Viewport it is the inspector, everything the app says and
  * offers in one place: its search, then the result (title, key facts, notices), the app's
  * own controls (`children`), the visual's buttons (ViewportControls), what's picked (the
- * Viewport's `bottom`), and a footer with the examples, API calls, keys and full screen.
+ * Viewport's `bottom`), and a footer with the examples, API calls, keys and full screen (unless
+ * the Viewport has it in its corner, `fullscreenCorner`).
  * It slides away to a tab and back (its button, or I). `inline`, at the top of a page
  * without a visual, it is a plain card that stays open.
  */
@@ -380,11 +381,14 @@ function Inspector({
           <span className="flex-1" />
           {footer[1]}
           <HelpButton items={keys} />
-          <FullscreenButton size="icon-sm" className="text-muted-foreground" />
+          {!viewport.fullscreenCorner && (
+            <FullscreenButton size="icon-sm" className="text-muted-foreground" />
+          )}
         </div>
       </aside>
 
-      {/* The tab the inspector slides away to: its title, to bring it back, and full screen. */}
+      {/* The tab the inspector slides away to: its title, to bring it back, and full screen
+          unless the frame has it in its corner. */}
       <div
         inert={open}
         className={cn(
@@ -413,9 +417,11 @@ function Inspector({
             <span className="shrink-0 text-muted-foreground">· {header.detail}</span>
           )}
         </button>
-        <div className={cn(SURFACE, "shrink-0 overflow-hidden rounded-lg")}>
-          <FullscreenButton size="icon-lg" className="rounded-none" />
-        </div>
+        {!viewport.fullscreenCorner && (
+          <div className={cn(SURFACE, "shrink-0 overflow-hidden rounded-lg")}>
+            <FullscreenButton size="icon-lg" className="rounded-none" />
+          </div>
+        )}
       </div>
     </>
   );

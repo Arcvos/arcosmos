@@ -24,7 +24,7 @@ const ORIGIN = "Sun";
  */
 const OWN_RADIUS = "20 ly";
 
-/** Stars to fly to, offered on the map. */
+/** Stars to try, offered where the map can't be drawn (the map itself offers none). */
 const EXAMPLES: Example[] = [
   { query: "Proxima Centauri", shows: "The nearest star to the Sun" },
   { query: "TRAPPIST-1 e", shows: "A planet: the map flies to its star" },
@@ -70,9 +70,7 @@ function GaiaPage() {
       </PanelPage>
     );
   }
-  return (
-    <GaiaView q={q} result={result} first={result.first} pending={pending} examples={EXAMPLES} />
-  );
+  return <GaiaView q={q} result={result} first={result.first} pending={pending} />;
 }
 
 /** The panel on its own, at the top of the page, when the map can't be drawn. */

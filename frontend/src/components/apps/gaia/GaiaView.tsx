@@ -11,7 +11,6 @@ import type { CatalogInfo } from "api/rpc";
 import { XIcon } from "lucide-react";
 import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
 import { TypeBadge } from "#/components/apps/parts";
-import type { Example } from "#/components/apps/SearchForm";
 import { Button } from "#/components/ui/button";
 import {
   BRIGHT_QUERY,
@@ -299,14 +298,12 @@ export function GaiaView({
   result,
   first,
   pending,
-  examples,
 }: {
   /** A star to fly to, from the URL. */
   q: string | undefined;
   result: GaiaResult;
   first: NearbyBody;
   pending: boolean;
-  examples?: Example[];
 }) {
   const { origin, query } = result;
   const { center, query: echo } = first.metadata;
@@ -1169,6 +1166,7 @@ export function GaiaView({
       <Viewport
         pending={pending}
         hideable
+        fullscreenCorner
         panel={
           <ViewportPanel
             to="/apps/gaia"
@@ -1180,7 +1178,6 @@ export function GaiaView({
             submitLabel="Fly to it"
             header={header}
             notices={notices}
-            examples={examples}
             help={mapHelp}
           />
         }
