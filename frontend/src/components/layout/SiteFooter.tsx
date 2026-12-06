@@ -14,6 +14,7 @@ const DEVELOPERS: FooterLink[] = [
   { title: "Guides", to: "/docs/guides" },
   { title: "Pricing", to: "/pricing" },
   { title: "Get an API key", to: "/api-keys" },
+  { title: "Contact", to: "/contact" },
 ];
 
 /**

@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as ApiKeysRouteImport } from './routes/api-keys'
 import { Route as BrightestStarsRouteImport } from './routes/brightest-stars'
+import { Route as ContactRouteImport } from './routes/contact'
 import { Route as LargestStarsRouteImport } from './routes/largest-stars'
 import { Route as NearestStarsRouteImport } from './routes/nearest-stars'
 import { Route as PricingRouteImport } from './routes/pricing'
@@ -78,6 +79,11 @@ const ApiKeysRoute = ApiKeysRouteImport.update({
 const BrightestStarsRoute = BrightestStarsRouteImport.update({
   id: '/brightest-stars',
   path: '/brightest-stars',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LargestStarsRoute = LargestStarsRouteImport.update({
@@ -319,6 +325,7 @@ export interface FileRoutesByFullPath {
   '/account': typeof AccountRoute
   '/api-keys': typeof ApiKeysRoute
   '/brightest-stars': typeof BrightestStarsRoute
+  '/contact': typeof ContactRoute
   '/largest-stars': typeof LargestStarsRoute
   '/nearest-stars': typeof NearestStarsRoute
   '/pricing': typeof PricingRoute
@@ -371,6 +378,7 @@ export interface FileRoutesByTo {
   '/account': typeof AccountRoute
   '/api-keys': typeof ApiKeysRoute
   '/brightest-stars': typeof BrightestStarsRoute
+  '/contact': typeof ContactRoute
   '/largest-stars': typeof LargestStarsRoute
   '/nearest-stars': typeof NearestStarsRoute
   '/pricing': typeof PricingRoute
@@ -424,6 +432,7 @@ export interface FileRoutesById {
   '/account': typeof AccountRoute
   '/api-keys': typeof ApiKeysRoute
   '/brightest-stars': typeof BrightestStarsRoute
+  '/contact': typeof ContactRoute
   '/largest-stars': typeof LargestStarsRoute
   '/nearest-stars': typeof NearestStarsRoute
   '/pricing': typeof PricingRoute
@@ -478,6 +487,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/api-keys'
     | '/brightest-stars'
+    | '/contact'
     | '/largest-stars'
     | '/nearest-stars'
     | '/pricing'
@@ -530,6 +540,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/api-keys'
     | '/brightest-stars'
+    | '/contact'
     | '/largest-stars'
     | '/nearest-stars'
     | '/pricing'
@@ -582,6 +593,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/api-keys'
     | '/brightest-stars'
+    | '/contact'
     | '/largest-stars'
     | '/nearest-stars'
     | '/pricing'
@@ -635,6 +647,7 @@ export interface RootRouteChildren {
   AccountRoute: typeof AccountRoute
   ApiKeysRoute: typeof ApiKeysRoute
   BrightestStarsRoute: typeof BrightestStarsRoute
+  ContactRoute: typeof ContactRoute
   LargestStarsRoute: typeof LargestStarsRoute
   NearestStarsRoute: typeof NearestStarsRoute
   PricingRoute: typeof PricingRoute
@@ -708,6 +721,13 @@ declare module '@tanstack/react-router' {
       path: '/brightest-stars'
       fullPath: '/brightest-stars'
       preLoaderRoute: typeof BrightestStarsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/largest-stars': {
@@ -1074,6 +1094,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountRoute: AccountRoute,
   ApiKeysRoute: ApiKeysRoute,
   BrightestStarsRoute: BrightestStarsRoute,
+  ContactRoute: ContactRoute,
   LargestStarsRoute: LargestStarsRoute,
   NearestStarsRoute: NearestStarsRoute,
   PricingRoute: PricingRoute,

@@ -29,6 +29,7 @@ export function sitemapUrls(): string[] {
     siteUrl("/docs/guides"),
     ...GUIDES.map((guide) => siteUrl(guide.to)),
     siteUrl("/pricing"),
+    siteUrl("/contact"),
   ];
 }
 

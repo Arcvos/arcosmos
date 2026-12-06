@@ -64,6 +64,7 @@ type HeaderLink = { title: string } & Destination;
 const LINKS: HeaderLink[] = [
   { title: "Docs", to: "/docs/api" },
   { title: "Pricing", to: "/pricing" },
+  { title: "Contact", to: "/contact" },
 ];
 
 export function SiteHeader() {

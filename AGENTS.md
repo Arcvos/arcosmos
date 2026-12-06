@@ -2541,6 +2541,33 @@ To try it locally, run `npx wrangler dev --test-scheduled` in `monitor/` with `-
 secrets, then request `/__scheduled`. Email lands in `.wrangler/tmp/email/`, and the 5xx query
 reads production.
 
+**The contact form** (`/contact`, linked from the header beside Pricing and from the footer)
+emails a visitor's message to the site's owner. Built 2026-12-06.
+
+- **The site's own Worker sends it** (`server/send-contact.ts`, called by the server function
+  in `server/contact.ts`), through Email Service's `send_email` binding `CONTACT_EMAIL`, as the
+  monitor sends alerts. The API isn't involved: every API route needs a key, and a message
+  isn't data.
+- **It goes to the secret `CONTACT_TO`**, a verified destination address, so it costs nothing
+  and the address stays out of this public repo. The sender is `contact@arcosmos.space`, and
+  the visitor's address is the Reply-To, so answering is a plain reply. Subjects start
+  `[Arcosmos contact]`, for filtering.
+- **Nothing is ever sent to the visitor's address,** so the form can't be used to mail anyone
+  else.
+- **Against spam:**
+  - `RL_CONTACT` allows 3 messages a minute per visitor address, counted only for messages
+    that would go;
+  - a hidden honeypot field (`website`) drops a bot's message while answering as if it went;
+  - each field has a length limit (`CONTACT_LIMITS` in `lib/contact.ts`, which the page and
+    the server both check).
+
+  Turnstile would be the next step if spam gets through.
+- **Setting it up:** arcosmos.space onboarded to Email Sending and the address verified, as
+  for the monitor (step 1 above), then `npx wrangler secret put CONTACT_TO` in `frontend/`.
+  Until the secret is set, the form says it can't send and the Worker logs why.
+- **Locally,** `CONTACT_TO` comes from `frontend/.dev.vars`. Nothing is really sent: the dev
+  server logs each email, and writes its text under `frontend/.wrangler/tmp/email/`.
+
 ## Testing the API
 
 `api/test/` runs Vitest inside workerd, through `@cloudflare/vitest-plugin`, so tests see the

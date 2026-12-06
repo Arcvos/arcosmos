@@ -144,7 +144,7 @@ const COUNTING: { what: React.ReactNode; counts: React.ReactNode }[] = [
 ];
 
 // Questions about paying, invoices, changing plans and the pilot are left out until plans can be
-// bought and there is a way to contact us (see PLANS).
+// bought (see PLANS).
 const FAQ: { question: string; answer: React.ReactNode }[] = [
   {
     question: "Is the data itself free?",

@@ -20,5 +20,14 @@
   // A Worker can't fetch another Worker on the same workers.dev subdomain or zone (error
   // 1042), so the site calls the API Worker directly. Locally, `pnpm dev` connects it to
   // the API's `wrangler dev` session.
-  "services": [{ "binding": "API", "service": "api" }]
+  "services": [{ "binding": "API", "service": "api" }],
+  // The contact form (/contact) emails its messages through Email Service
+  // (src/server/send-contact.ts), free to a verified destination address. Where they go is
+  // the secret CONTACT_TO (`wrangler secret put CONTACT_TO`; frontend/.dev.vars locally,
+  // where nothing is really sent).
+  "send_email": [{ "name": "CONTACT_EMAIL" }],
+  // At most 3 contact messages a minute from one visitor address.
+  "ratelimits": [
+    { "name": "RL_CONTACT", "namespace_id": "1009", "simple": { "limit": 3, "period": 60 } },
+  ],
 }

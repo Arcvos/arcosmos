@@ -4,5 +4,17 @@ declare module "cloudflare:workers" {
   export const env: {
     /** The API Worker (service binding). Absent when the site runs without it. */
     API?: { fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> };
+    /** Email Service's send_email binding, for the contact form (server/send-contact.ts). */
+    CONTACT_EMAIL?: {
+      send(message: {
+        from: string | { email: string; name?: string };
+        to: string;
+        replyTo?: string;
+        subject: string;
+        text: string;
+      }): Promise<unknown>;
+    };
+    /** The contact form's rate limit, per visitor address (Workers Rate Limiting). */
+    RL_CONTACT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   };
 }
