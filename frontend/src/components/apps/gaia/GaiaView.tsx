@@ -276,17 +276,35 @@ function FieldCount({ status, of }: { status: FieldStatusStore; of: "total" | "d
   return <>{current[of].toLocaleString("en-US")}</>;
 }
 
-/** The map's keys and gestures, for the inspector's ? popover. */
+/**
+ * The map's keys and gestures, for the inspector's ? popover: a touch screen's gestures where
+ * the main pointer is a finger. The popover renders only once opened, in the browser.
+ */
 function mapHelp(): HelpItem[] {
+  const touch = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+  if (touch) {
+    return [
+      { keys: "Drag", does: "Move across the galactic plane: flick to glide" },
+      { keys: "Pinch", does: "Zoom" },
+      { keys: "Twist two fingers", does: "Turn" },
+      { keys: "Two fingers up or down", does: "Tilt" },
+      { keys: "Tap", does: "Pick a star" },
+      { keys: "Double-tap", does: "Fly to a star, or zoom in on empty space" },
+      { keys: "Two-finger tap", does: "Zoom out" },
+    ];
+  }
   return [
     { keys: "Drag", does: "Turn" },
-    { keys: "Shift + drag", does: "Pan (two fingers on a touch screen)" },
-    { keys: "Scroll", does: "Zoom (pinch on a touch screen)" },
+    { keys: "Shift + drag", does: "Move across the galactic plane" },
+    { keys: "Scroll", does: "Zoom" },
     { keys: "W A S D", does: "Move along the galactic plane, Shift for faster" },
     { keys: "Q E", does: "Down and up (or right-drag)" },
     { keys: "Arrow keys", does: "Turn" },
-    { keys: "Click", does: "Pick a star (tap on a touch screen)" },
-    { keys: "Double-click", does: "Fly to a star (or Enter on the picked one)" },
+    { keys: "Click", does: "Pick a star" },
+    {
+      keys: "Double-click",
+      does: "Fly to a star (or Enter on the picked one), or zoom in on empty space",
+    },
     { keys: "H", does: "Hide the interface: tap, H or Esc brings it back" },
     { keys: "M", does: "Play a movie of the stars: any key or click stops it" },
   ];

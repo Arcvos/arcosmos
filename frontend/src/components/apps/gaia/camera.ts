@@ -181,6 +181,127 @@ export function panBy(camera: Camera, view: View, dx: number, dy: number): Camer
 }
 
 /**
+ * The most a drag moves the plane (dragPlane), in multiples of the rate a pan moves what lies
+ * at the focus's depth. Toward the horizon the plane runs off to infinity, and a pixel there
+ * would move it kiloparsecs. Looking down on the Milky Way (galaxyCamera), all but the top
+ * sixth of a portrait phone's screen keeps the plane under the finger.
+ */
+const DRAG_RATE_MAX = 4;
+
+/**
+ * The point of the plane level with the focus (parallel to the galactic plane) under (x, y),
+ * CSS pixels from the canvas's top left, or null where the ray from the eye doesn't meet it:
+ * above the horizon.
+ */
+export function planeAt(camera: Camera, view: View, x: number, y: number): Vec3 | null {
+  const { eye, forward: f, right: r, up: u, focal } = frameOf(camera, view);
+  const sx = (x - view.width / 2) / focal;
+  const sy = -(y - view.height / 2) / focal;
+  const ray = [0, 1, 2].map((i) => f[i] + sx * r[i] + sy * u[i]);
+  // Along the ray, in units of its own length: where it crosses the focus's height.
+  const t = (camera.focus[2] - eye[2]) / ray[2];
+  if (!(t > 0) || !Number.isFinite(t)) return null;
+  return [eye[0] + ray[0] * t, eye[1] + ray[1] * t, camera.focus[2]];
+}
+
+/**
+ * Drags the plane level with the focus as a map's ground is dragged: the point of it under
+ * `from` (CSS pixels) comes under `to`, the focus moving along the plane and the camera
+ * keeping its turn, tilt and distance. It moves at most DRAG_RATE_MAX times as fast as a pan
+ * would, near the horizon too. Where either point is above the horizon, it moves the plane
+ * the way the pointer went at that rate: right with it, and away from the camera for a drag
+ * down the screen, as the plane below the horizon goes.
+ */
+export function dragPlane(
+  camera: Camera,
+  view: View,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+): Camera {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const pixels = Math.hypot(dx, dy);
+  if (pixels === 0) return camera;
+  const most = (DRAG_RATE_MAX * pixels * camera.distance) / frameOf(camera, view).focal;
+  const a = planeAt(camera, view, from.x, from.y);
+  const b = planeAt(camera, view, to.x, to.y);
+  let step: [number, number];
+  if (a && b) {
+    step = [a[0] - b[0], a[1] - b[1]];
+  } else {
+    // The focus moves ahead for a drag down and left for one right (moveBy's axes).
+    const cy = Math.cos(camera.yaw);
+    const sy = Math.sin(camera.yaw);
+    step = [-cy * dy + sy * dx, -sy * dy - cy * dx];
+    const length = Math.hypot(...step);
+    step = [(step[0] / length) * most, (step[1] / length) * most];
+  }
+  const length = Math.hypot(...step);
+  const k = length > most ? most / length : 1;
+  const f = camera.focus;
+  return { ...camera, focus: [f[0] + step[0] * k, f[1] + step[1] * k, f[2]] };
+}
+
+/** How far from the eye, in camera distances, a point of the plane may be to zoom or turn about. */
+const PIVOT_REACH = 3;
+
+/**
+ * The point of the plane under (x, y) to zoom or turn about (zoomOnPlane, twistAbout), or the
+ * focus where that point is above the horizon or far toward it: turning or zooming about a
+ * point that far would swing the camera across the Galaxy.
+ */
+export function pivotAt(camera: Camera, view: View, x: number, y: number): Vec3 {
+  const p = planeAt(camera, view, x, y);
+  if (!p) return camera.focus;
+  const eye = eyeOf(camera);
+  const far = Math.hypot(p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]);
+  return far > PIVOT_REACH * camera.distance ? camera.focus : p;
+}
+
+/**
+ * Zooms by `factor` (above 1 out, below 1 in) as a map zooms under fingers: about the plane's
+ * point under (x, y), which stays where it is on screen (pivotAt), so the focus stays level
+ * with it. zoomAt holds the point at the focus's depth instead, which lifts the focus off its
+ * plane when zooming away from the middle. The distance stays within `limits`.
+ */
+export function zoomOnPlane(
+  camera: Camera,
+  view: View,
+  x: number,
+  y: number,
+  factor: number,
+  limits: { min: number; max: number },
+): Camera {
+  const distance = Math.min(limits.max, Math.max(limits.min, camera.distance * factor));
+  const k = distance / camera.distance;
+  const a = pivotAt(camera, view, x, y);
+  const f = camera.focus;
+  return {
+    ...camera,
+    distance,
+    focus: [a[0] + (f[0] - a[0]) * k, a[1] + (f[1] - a[1]) * k, f[2]],
+  };
+}
+
+/**
+ * Turns the camera by `angle` radians about the line through `pivot` along the galactic
+ * pole, focus and all, as a map turns under two twisting fingers: `pivot` stays where it is
+ * on screen. A positive angle turns the view's content clockwise on screen, seen from above
+ * the plane (pitch > 0); from below, counterclockwise.
+ */
+export function twistAbout(camera: Camera, pivot: Vec3, angle: number): Camera {
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  const x = camera.focus[0] - pivot[0];
+  const y = camera.focus[1] - pivot[1];
+  return {
+    ...camera,
+    focus: [pivot[0] + c * x - s * y, pivot[1] + s * x + c * y, camera.focus[2]],
+    yaw: camera.yaw + angle,
+  };
+}
+
+/**
  * Raises (dy < 0, dragging up) or lowers the focus along the galactic pole by a drag of dy
  * CSS pixels, at the rate a pan moves what lies at the focus's depth.
  */

@@ -1971,6 +1971,35 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
   - **The two apps share no code.** Change one without touching the other; the neighborhood
     must not turn into a Gaia viewer. Where the notes below don't say otherwise, the
     neighborhood's notes above describe it too (camera, Milky Way, movie).
+  - **On a touch screen it moves as a phone's map does** (2026-12-06, `StarMap.tsx`,
+    `camera.ts`). A mouse still turns it as the neighborhood's does. One finger turning
+    the camera made the Milky Way hard to cross on a phone, and the pan moved the focus
+    across the screen, so a drag up lifted it off the disk.
+    - **One finger drags the plane level with the focus** (`dragPlane`): the point of it
+      touched stays under the finger.
+      - It moves at most 4 times a pan's rate (`DRAG_RATE_MAX`), since toward the horizon a
+        pixel spans kiloparsecs. From the Milky Way view, all but the top sixth of a portrait
+        phone holds the point.
+      - Above the horizon it moves the way the finger goes, at that rate.
+      - Shift-drag with a mouse does the same.
+    - **A flick glides on** (`coast`), slowing by e every 325 ms, from at most 1.2 px/ms, so
+      a hard flick glides about 390 px of drag.
+    - **Two fingers are a tilt or a move, decided once one has moved 10 px** (`TwoFingers`).
+      - Sliding up or down together, side by side, tilts.
+      - Otherwise their middle drags the plane and their spread zooms about it, holding the
+        plane's point there (`zoomOnPlane`, so the focus stays on its plane). Their twist
+        turns the camera about that point once past 10° (`twistAbout`, `pivotAt`).
+    - **Taps:** a two-finger tap zooms out twice. A double tap (or double click) flies to the
+      star there, as before, and on empty space now zooms in twice.
+    - **The ? popover lists the gestures** where the main pointer is a finger, and the keys
+      otherwise.
+    - **Checked in headless Chrome as a 390 × 844 phone** (2026-12-06), with touch events and
+      the camera read back. From the Milky Way view:
+      - the point dragged and the point between pinching or twisting fingers stayed within
+        0.01 px;
+      - a twist of 40° turned the camera 30°;
+      - sliding two fingers 80 px tilted it 0.6 rad;
+      - the taps zoomed by 2.
   - **Always around the Sun.** No radius, "All" or planet filter, and no grid, lines to the
     plane or bracket around the center. The map's own stars are the nearby-stars catalogs'
     within 20 ly (`OWN_RADIUS` in `routes/apps/gaia.tsx`), for their names and planets, and

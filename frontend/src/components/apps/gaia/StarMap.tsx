@@ -14,15 +14,19 @@ import { focusVisual, wheelPixels } from "#/components/apps/viewport/wheel";
 import { fitCanvas } from "#/lib/canvas";
 import {
   MAX_PITCH,
+  dragPlane,
   flight as flightPath,
+  frameOf,
   galaxyCamera,
   initialCamera,
   liftBy,
   moveBy,
-  panBy,
+  pivotAt,
   showsGalaxy,
   starCamera,
+  twistAbout,
   zoomAt,
+  zoomOnPlane,
   zoomLimits,
   type Camera,
   type Flight,
@@ -67,6 +71,59 @@ const SETTLE_MS = 400;
 /** Two taps this close in time (ms) and space (CSS pixels) are a double tap. */
 const DOUBLE_TAP_MS = 350;
 const DOUBLE_TAP_SLOP = 24;
+/** Two fingers down and one lifted within this long (ms), neither having moved, are a tap. */
+const TWO_TAP_MS = 300;
+/** How far a finger of two moves, CSS pixels, before the map decides they tilt it or move it. */
+const TWO_FINGER_DECIDE = 10;
+/**
+ * How far two fingers twist, radians, before the map turns with them (about 10°): fingers
+ * pinching or sliding never quite keep their angle.
+ */
+const TWIST_START = 0.17;
+/** A flick's speed is measured over the drag's last this many ms. */
+const FLICK_WINDOW_MS = 80;
+/** A finger still for this long (ms) before it lifted wasn't flicked. */
+const FLICK_STILL_MS = 50;
+/** The speed a finger lifts at, CSS pixels per ms, past which the map glides on (coast). */
+const FLICK_SPEED = 0.3;
+/**
+ * The fastest a glide starts, CSS pixels per ms of the finger: a hard flick glides about
+ * COAST_MAX_SPEED × COAST_MS (390 px) of drag, not screens of it.
+ */
+const COAST_MAX_SPEED = 1.2;
+/** How quickly a glide dies away: its speed falls by a factor e every this many ms. */
+const COAST_MS = 325;
+/** The speed a glide stops at, CSS pixels per ms at the focus's depth. */
+const COAST_STOP = 0.02;
+
+/** A point in CSS pixels. */
+interface Point {
+  x: number;
+  y: number;
+}
+
+/**
+ * Two fingers on the map. Once one has moved TWO_FINGER_DECIDE, they're taken for a tilt
+ * (sliding up or down together, side by side) or a move, for the rest of the press: their
+ * middle drags the plane, their spread zooms about it, and their twist turns the camera
+ * about it once past TWIST_START.
+ */
+interface TwoFingers {
+  /** The pointers, in the order `angle` is measured from one to the other. */
+  ids: [number, number];
+  /** Where they came down, client CSS pixels, and when (performance.now()). */
+  start: { a: Point; b: Point; time: number };
+  kind: "undecided" | "tilt" | "map";
+  /** At their last move: their middle on the canvas, how far apart they are, their angle. */
+  middle: Point;
+  spread: number;
+  angle: number;
+  /** How far they've twisted, radians, before they turn the camera. */
+  twist: number;
+  twisting: boolean;
+  /** Whether lifting them now would be a two-finger tap. */
+  tap: boolean;
+}
 /** How fast the keys move the focus, in camera distances per second, and with Shift held. */
 const KEY_SPEED = 0.8;
 const KEY_SPEED_FAST = 2.4;
@@ -111,15 +168,16 @@ export interface FieldLocator {
 /**
  * The 3D map, filling its Viewport and centered in it, the panels floating over it. Its
  * camera orbits a focus point (camera.ts) the reader moves anywhere:
- * - drag to turn; right-drag up and down to raise and lower the focus (as E and Q);
- *   Shift-drag to pan; on a touch screen, two fingers pan and
- *   pinch to zoom;
- * - scrolling, the buttons or + and − to zoom about the middle of
- *   the view; a pinch zooms about the fingers;
+ * - with a mouse, drag to turn; right-drag up and down to raise and lower the focus (as E and
+ *   Q); Shift-drag to drag the galactic plane, as a finger does;
+ * - on a touch screen, as a phone's map: one finger drags the plane, the point touched
+ *   staying under it, and a flick glides on; two pinch to zoom about them, twist to turn
+ *   and slide up or down together to tilt; a two-finger tap zooms out;
+ * - scrolling, the buttons or + and − to zoom about the middle of the view;
  * - W A S D move along the galactic plane, Q and E down and up, Shift faster; the arrow keys
  *   turn;
  * - click a star to pick it; double-click (double-tap) it, or press Enter with it picked, to
- *   fly there;
+ *   fly there; double-click (double-tap) empty space to zoom in on it;
  * - the Milky Way button flies out to the whole Galaxy, and back;
  * - H, or its button, hides the interface: the map draws the stars and the sky alone. A
  *   tap or click, Escape or H again brings it back; dragging and the keys still move;
@@ -205,6 +263,11 @@ export function StarMap({
   const camera = useRef<Camera>(initialCamera(scene.radiusPc));
   /** A flight under way, and when it started (performance.now()). */
   const flight = useRef<{ path: Flight; start: number } | null>(null);
+  /**
+   * A flicked finger's glide: the focus's speed along the plane (parsecs per ms), slowing by
+   * COAST_MS, when last moved (performance.now()), and the speed it stops at.
+   */
+  const coast = useRef<{ velocity: [number, number]; at: number; stop: number } | null>(null);
   /** The keys held that move the focus, and whether Shift is held with them. */
   const held = useRef(new Set<string>());
   const fast = useRef(false);
@@ -255,6 +318,7 @@ export function StarMap({
       held.current.clear();
       hovered.current = null;
       const seed = Math.floor(Math.random() * 2 ** 31);
+      coast.current = null;
       playing.current = {
         movie: playMovie(movieSetOf(sceneRef.current), camera.current, seed),
         time: 0,
@@ -310,6 +374,7 @@ export function StarMap({
     lastReset.current = resetKey;
     hovered.current = null;
     flight.current = null;
+    coast.current = null;
     labels.current = labelState();
     camera.current = initialCamera(sceneRef.current.radiusPc);
     redraw.current();
@@ -529,6 +594,23 @@ export function StarMap({
         if (t < 1) again = true;
         else flight.current = null;
       } else if (visible) {
+        const glide = coast.current;
+        if (glide) {
+          const ms = Math.min(100, Math.max(0, now - glide.at));
+          glide.at = now;
+          // The distance the slowing speed covers in that time, exactly.
+          const decay = Math.exp(-ms / COAST_MS);
+          const covered = COAST_MS * (1 - decay);
+          const [vx, vy] = glide.velocity;
+          const f = camera.current.focus;
+          camera.current = {
+            ...camera.current,
+            focus: [f[0] + vx * covered, f[1] + vy * covered, f[2]],
+          };
+          glide.velocity = [vx * decay, vy * decay];
+          if (Math.hypot(vx, vy) * decay < glide.stop) coast.current = null;
+          else again = true;
+        }
         const move = keyMove();
         if (move) {
           const step = (fast.current ? KEY_SPEED_FAST : KEY_SPEED) * dt;
@@ -688,6 +770,7 @@ export function StarMap({
   /** Takes the camera from here: ends a flight and the slow turn, and draws. */
   function steer(next: Camera) {
     flight.current = null;
+    coast.current = null;
     stopTurning.current();
     camera.current = next;
     redraw.current();
@@ -702,6 +785,7 @@ export function StarMap({
   /** Flies the camera to `to`, or jumps there for a reader who prefers reduced motion. */
   function flyTo(to: Camera) {
     stopTurning.current();
+    coast.current = null;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       flight.current = null;
       camera.current = to;
@@ -715,6 +799,15 @@ export function StarMap({
   function flyToStar(key: string | null) {
     const star = starOf(key);
     if (star) flyTo(starCamera(camera.current, star.position, sceneRef.current.radiusPc));
+  }
+
+  /** A double tap or click: flies to the star there, or zooms in twice on empty space. */
+  function flyToOrZoom(key: string | null, x: number, y: number) {
+    if (starOf(key)) flyToStar(key);
+    else
+      flyTo(
+        zoomOnPlane(camera.current, view.current, x, y, 0.5, zoomLimits(sceneRef.current.radiusPc)),
+      );
   }
 
   // A searched star: fly there as to a double-clicked one.
@@ -735,17 +828,25 @@ export function StarMap({
   }
 
   // --- Input ----------------------------------------------------------------------------
+  //
+  // A mouse turns the camera as a 3D viewer's does. A finger moves it as a phone's map does:
+  // one drags the galactic plane, two pinch to zoom, twist to turn and slide up or down
+  // together to tilt (TwoFingers). A flick glides on (coast).
 
-  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  /** Where each pointer pressing on the map is, client CSS pixels. */
+  const pointers = useRef(new Map<number, Point>());
   /**
-   * A press under way: how far it has moved; whether it turns the camera (a drag), pans it
-   * (Shift-drag) or lifts and lowers its focus (right-drag); and a pinch's middle and spread.
+   * A press under way: how far it has moved; whether it turns the camera (a mouse drag), pans
+   * it (a finger, or Shift-drag) or lifts and lowers its focus (right-drag); and two fingers.
    */
   const gesture = useRef({
     travel: 0,
     mode: "turn" as "turn" | "pan" | "lift",
-    middle: { x: 0, y: 0 },
-    spread: 0,
+    /** Where a pan drags the plane on from, canvas CSS pixels: the press, then each move. */
+    from: { x: 0, y: 0 } as Point,
+    /** A pan's latest moves, for the speed of a flick (FLICK_WINDOW_MS). */
+    trail: [] as { time: number; at: Point; focus: Vec3 }[],
+    two: null as TwoFingers | null,
     /**
      * What a click ends in, rather than a pick: stopping the movie (done on the press), or
      * bringing back the hidden interface.
@@ -753,37 +854,148 @@ export function StarMap({
     instead: null as "stopped" | "interface" | null,
   });
   const lastTap = useRef<{ time: number; x: number; y: number } | null>(null);
+  /** The last press's pointer type: a double tap fires the mouse's dblclick too, in places. */
+  const lastPointer = useRef("mouse");
 
-  function local(event: { clientX: number; clientY: number }) {
+  function local(point: Point) {
     const box = canvasRef.current!.getBoundingClientRect();
-    return { x: event.clientX - box.left, y: event.clientY - box.top };
+    return { x: point.x - box.left, y: point.y - box.top };
   }
 
-  /** The middle of two pointers, CSS pixels on the canvas, and how far apart they are. */
-  function pinchOf() {
-    const [a, b] = [...pointers.current.values()];
+  /** Two fingers' middle (canvas CSS pixels), how far apart they are, and their angle. */
+  function fingersOf(a: Point, b: Point) {
     return {
-      middle: local({ clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 }),
-      spread: Math.hypot(a.x - b.x, a.y - b.y),
+      middle: local({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }),
+      spread: Math.hypot(b.x - a.x, b.y - a.y),
+      angle: Math.atan2(b.y - a.y, b.x - a.x),
     };
   }
 
   function onPointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
+    // A third finger changes nothing.
+    if (pointers.current.size >= 2) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const at = { x: event.clientX, y: event.clientY };
+    pointers.current.set(event.pointerId, at);
+    lastPointer.current = event.pointerType;
     flight.current = null;
+    coast.current = null;
     stopTurning.current();
+    const g = gesture.current;
     if (pointers.current.size === 1) {
-      gesture.current.travel = 0;
-      gesture.current.instead = playing.current ? "stopped" : bareRef.current ? "interface" : null;
+      g.travel = 0;
+      g.from = local(at);
+      g.trail = [];
+      g.two = null;
+      g.instead = playing.current ? "stopped" : bareRef.current ? "interface" : null;
       if (playing.current) onMovieRef.current?.(false);
-      gesture.current.mode = event.button === 2 ? "lift" : event.shiftKey ? "pan" : "turn";
+      g.mode =
+        event.pointerType !== "mouse"
+          ? "pan"
+          : event.button === 2
+            ? "lift"
+            : event.shiftKey
+              ? "pan"
+              : "turn";
       if (event.button === 2) event.currentTarget.style.cursor = "ns-resize";
     }
     if (pointers.current.size === 2) {
-      Object.assign(gesture.current, pinchOf());
-      gesture.current.travel = Infinity; // a pinch never ends in a click
+      const ids = [...pointers.current.keys()] as [number, number];
+      const [a, b] = ids.map((id) => ({ ...pointers.current.get(id)! }));
+      g.two = {
+        ids,
+        start: { a, b, time: performance.now() },
+        kind: "undecided",
+        ...fingersOf(a, b),
+        twist: 0,
+        twisting: false,
+        // Two fingers tapping together zoom out, unless the first had already dragged.
+        tap: g.travel <= CLICK_SLOP,
+      };
+      g.travel = Infinity; // two fingers never end in a click
     }
+  }
+
+  /**
+   * Whether two fingers slide up or down together, side by side, from where they started:
+   * a tilt, rather than a pinch, twist or pan.
+   */
+  function tilts(start: { a: Point; b: Point }, a: Point, b: Point) {
+    const da = { x: a.x - start.a.x, y: a.y - start.a.y };
+    const db = { x: b.x - start.b.x, y: b.y - start.b.y };
+    const upright = (d: Point) =>
+      Math.abs(d.y) >= TWO_FINGER_DECIDE / 2 && Math.abs(d.y) > 2 * Math.abs(d.x);
+    const sideBySide = Math.abs(start.b.y - start.a.y) < Math.abs(start.b.x - start.a.x);
+    return upright(da) && upright(db) && Math.sign(da.y) === Math.sign(db.y) && sideBySide;
+  }
+
+  /** Two fingers moved: tilt the camera, or move, zoom and turn it with them. */
+  function moveTwo(two: TwoFingers) {
+    const a = pointers.current.get(two.ids[0]);
+    const b = pointers.current.get(two.ids[1]);
+    if (!a || !b) return;
+    const moved = Math.max(
+      Math.hypot(a.x - two.start.a.x, a.y - two.start.a.y),
+      Math.hypot(b.x - two.start.b.x, b.y - two.start.b.y),
+    );
+    if (moved > CLICK_SLOP) two.tap = false;
+    if (two.kind === "undecided") {
+      if (moved < TWO_FINGER_DECIDE) return;
+      two.kind = tilts(two.start, a, b) ? "tilt" : "map";
+      // Take the motion from where the fingers came down, so they keep what they touched.
+      Object.assign(two, fingersOf(two.start.a, two.start.b));
+    }
+    const now = fingersOf(a, b);
+    if (two.kind === "tilt") {
+      turn(0, now.middle.y - two.middle.y);
+    } else {
+      const limits = zoomLimits(sceneRef.current.radiusPc);
+      let next = dragPlane(camera.current, view.current, two.middle, now.middle);
+      if (two.spread > 0 && now.spread > 0) {
+        next = zoomOnPlane(
+          next,
+          view.current,
+          now.middle.x,
+          now.middle.y,
+          two.spread / now.spread,
+          limits,
+        );
+      }
+      // The turn since the last move, the short way round.
+      const delta = ((now.angle - two.angle + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+      if (two.twisting) {
+        // Seen from below the plane, turning it clockwise on screen is the other way round.
+        const angle = next.pitch < 0 ? -delta : delta;
+        next = twistAbout(next, pivotAt(next, view.current, now.middle.x, now.middle.y), angle);
+      } else {
+        two.twist += delta;
+        two.twisting = Math.abs(two.twist) > TWIST_START;
+      }
+      steer(next);
+    }
+    Object.assign(two, now);
+  }
+
+  /** A finger lifted while dragging the plane: glide on if it was flicked (coast). */
+  function flick() {
+    const now = performance.now();
+    const trail = gesture.current.trail.filter((s) => now - s.time <= FLICK_WINDOW_MS);
+    if (trail.length < 2) return;
+    const first = trail[0];
+    const last = trail[trail.length - 1];
+    const ms = last.time - first.time;
+    // A finger that stopped before lifting doesn't throw the map.
+    if (ms <= 0 || now - last.time > FLICK_STILL_MS) return;
+    const speed = Math.hypot(last.at.x - first.at.x, last.at.y - first.at.y) / ms;
+    if (speed < FLICK_SPEED) return;
+    const focal = frameOf(camera.current, view.current).focal;
+    const k = Math.min(1, COAST_MAX_SPEED / speed) / ms;
+    coast.current = {
+      velocity: [(last.focus[0] - first.focus[0]) * k, (last.focus[1] - first.focus[1]) * k],
+      at: now,
+      stop: (COAST_STOP * camera.current.distance) / focal,
+    };
+    redraw.current();
   }
 
   /** Where the mouse hovers, picked once per frame however often it moves (a pick draws every star). */
@@ -799,7 +1011,7 @@ export function StarMap({
       if (event.pointerType !== "mouse") return;
       if (playing.current) showCursorAWhile(event.currentTarget);
       if (bareRef.current) return;
-      hoverAt.current = local(event);
+      hoverAt.current = local({ x: event.clientX, y: event.clientY });
       const target = event.currentTarget;
       if (!hoverFrame.current) {
         hoverFrame.current = requestAnimationFrame(() => {
@@ -819,49 +1031,69 @@ export function StarMap({
     }
     const dx = event.clientX - previous.x;
     const dy = event.clientY - previous.y;
-    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (pointers.current.size === 2) {
-      // Two fingers: their middle pans, their spread zooms about it.
-      const { middle, spread } = pinchOf();
-      const g = gesture.current;
-      if (g.spread > 0 && spread > 0) {
-        const limits = zoomLimits(sceneRef.current.radiusPc);
-        const panned = panBy(
-          camera.current,
-          view.current,
-          middle.x - g.middle.x,
-          middle.y - g.middle.y,
-        );
-        steer(zoomAt(panned, view.current, middle.x, middle.y, g.spread / spread, limits));
-      }
-      g.middle = middle;
-      g.spread = spread;
+    const at = { x: event.clientX, y: event.clientY };
+    pointers.current.set(event.pointerId, at);
+    const g = gesture.current;
+    if (g.two) {
+      moveTwo(g.two);
       return;
     }
-    gesture.current.travel += Math.hypot(dx, dy);
-    if (gesture.current.travel <= CLICK_SLOP) return;
-    const mode = gesture.current.mode;
+    g.travel += Math.hypot(dx, dy);
+    if (g.travel <= CLICK_SLOP) return;
     // Lifting takes only the drag's up and down: up raises the focus, as E; down, as Q.
-    if (mode === "lift") steer(liftBy(camera.current, view.current, dy));
-    else if (mode === "pan") steer(panBy(camera.current, view.current, dx, dy));
-    else turn(dx, dy);
+    if (g.mode === "lift") steer(liftBy(camera.current, view.current, dy));
+    else if (g.mode === "pan") {
+      // From where the press began, so the point first touched stays under the finger.
+      const to = local(at);
+      steer(dragPlane(camera.current, view.current, g.from, to));
+      g.from = to;
+      const time = performance.now();
+      g.trail.push({ time, at: to, focus: [...camera.current.focus] });
+      while (g.trail.length > 2 && time - g.trail[0].time > FLICK_WINDOW_MS) g.trail.shift();
+    } else turn(dx, dy);
+  }
+
+  /** One of two fingers lifted, or lost: the other drags on from where it is, if still down. */
+  function dropSecond() {
+    const g = gesture.current;
+    g.two = null;
+    g.trail = [];
+    const [rest] = pointers.current.values();
+    if (rest) g.from = local(rest);
   }
 
   function onPointerUp(event: React.PointerEvent<HTMLCanvasElement>) {
+    if (!pointers.current.has(event.pointerId)) return;
     const was = pointers.current.size;
     pointers.current.delete(event.pointerId);
     if (event.button === 2) event.currentTarget.style.cursor = hovered.current ? "pointer" : "grab";
-    if (was !== 1 || gesture.current.travel > CLICK_SLOP || event.button === 2) return;
+    const g = gesture.current;
+    if (was === 2) {
+      const two = g.two;
+      dropSecond();
+      // Two fingers tapped together: zoom out about them.
+      if (two?.tap && g.instead !== "stopped" && performance.now() - two.start.time < TWO_TAP_MS) {
+        const limits = zoomLimits(sceneRef.current.radiusPc);
+        flyTo(zoomOnPlane(camera.current, view.current, two.middle.x, two.middle.y, 2, limits));
+      }
+      return;
+    }
+    if (was !== 1 || event.button === 2) return;
+    if (g.travel > CLICK_SLOP) {
+      if (g.mode === "pan" && event.pointerType !== "mouse") flick();
+      return;
+    }
     // A click that stopped the movie does only that; one with the interface hidden brings
     // it back, as a tap on a video shows its controls.
-    if (gesture.current.instead === "stopped") return;
-    if (gesture.current.instead === "interface") {
+    if (g.instead === "stopped") return;
+    if (g.instead === "interface") {
       setBareRef.current(false);
       return;
     }
-    const { x, y } = local(event);
+    const { x, y } = local({ x: event.clientX, y: event.clientY });
     const key = pickAt.current(x, y);
-    // A second tap soon after the first, near it, flies to the star (a mouse double-clicks).
+    // A second tap soon after the first, near it, flies to the star, or zooms in on empty
+    // space (a mouse double-clicks).
     if (event.pointerType !== "mouse") {
       const now = performance.now();
       const tap = lastTap.current;
@@ -871,7 +1103,7 @@ export function StarMap({
         Math.hypot(x - tap.x, y - tap.y) < DOUBLE_TAP_SLOP
       ) {
         lastTap.current = null;
-        flyToStar(key);
+        flyToOrZoom(key, x, y);
       } else {
         lastTap.current = { time: now, x, y };
       }
@@ -880,7 +1112,10 @@ export function StarMap({
   }
 
   function onPointerCancel(event: React.PointerEvent<HTMLCanvasElement>) {
-    pointers.current.delete(event.pointerId);
+    if (!pointers.current.delete(event.pointerId)) return;
+    // What's left of the press never ends in a tap, nor glides on.
+    gesture.current.travel = Infinity;
+    dropSecond();
   }
 
   function onPointerLeave() {
@@ -892,8 +1127,11 @@ export function StarMap({
   }
 
   function onDoubleClick(event: React.MouseEvent<HTMLCanvasElement>) {
-    const { x, y } = local(event);
-    flyToStar(pickAt.current(x, y));
+    // A double tap is handled on its own taps (onPointerUp), and some browsers send it here
+    // too: it would zoom twice.
+    if (lastPointer.current !== "mouse") return;
+    const { x, y } = local({ x: event.clientX, y: event.clientY });
+    flyToOrZoom(pickAt.current(x, y), x, y);
   }
 
   // A scroll over the map zooms it at once, and never moves the page: the pointer is in the

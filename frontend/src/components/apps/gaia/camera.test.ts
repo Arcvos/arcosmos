@@ -7,10 +7,15 @@ import {
   initialCamera,
   liftBy,
   moveBy,
+  dragPlane,
   panBy,
+  pivotAt,
+  planeAt,
   remoteness,
   starCamera,
+  twistAbout,
   zoomAt,
+  zoomOnPlane,
   type Camera,
   type View,
 } from "./camera";
@@ -94,6 +99,174 @@ describe("panBy", () => {
     expect(s.x).toBeCloseTo(view.width / 2 + 120, 6);
     expect(s.y).toBeCloseTo(view.height / 2 - 45, 6);
     expect(panned.distance).toBe(camera.distance);
+  });
+});
+
+describe("planeAt", () => {
+  it("finds the point of the plane level with the focus under a pointer", () => {
+    const at = planeAt(camera, view, 700, 600)!;
+    expect(at[2]).toBe(camera.focus[2]);
+    const s = screen(camera, at);
+    expect(s.x).toBeCloseTo(700, 6);
+    expect(s.y).toBeCloseTo(600, 6);
+    // The middle of the view is the focus itself.
+    planeAt(camera, view, 600, 400)!.forEach((v, i) => expect(v).toBeCloseTo(camera.focus[i], 9));
+  });
+
+  it("finds nothing above the horizon", () => {
+    // Nearly level, the top of the view looks above the plane.
+    expect(planeAt({ ...camera, pitch: 0.2 }, view, 600, 0)).toBeNull();
+  });
+
+  it("finds the plane from below it too", () => {
+    const below: Camera = { ...camera, pitch: -0.2 };
+    expect(planeAt(below, view, 600, 0)).not.toBeNull();
+    expect(planeAt(below, view, 600, 800)).toBeNull();
+  });
+});
+
+describe("dragPlane", () => {
+  // Looking down on the plane, as the Milky Way button does, on a portrait phone.
+  const phone: View = { width: 390, height: 844 };
+  const above: Camera = { focus: [100, -40, 20], yaw: 2.1, pitch: 0.95, distance: 44_000 };
+
+  function onScreen(c: Camera, p: Vec3, v: View) {
+    const { eye, forward: f, right: r, up: u, focal } = frameOf(c, v);
+    const d = [p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]];
+    const depth = d[0] * f[0] + d[1] * f[1] + d[2] * f[2];
+    return {
+      x: v.width / 2 + ((d[0] * r[0] + d[1] * r[1] + d[2] * r[2]) / depth) * focal,
+      y: v.height / 2 - ((d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / depth) * focal,
+    };
+  }
+
+  it("keeps the point of the plane under the finger, in any direction", () => {
+    for (const [from, to] of [
+      [
+        { x: 200, y: 500 },
+        { x: 260, y: 430 },
+      ],
+      [
+        { x: 100, y: 700 },
+        { x: 300, y: 650 },
+      ],
+      [
+        { x: 195, y: 300 },
+        { x: 180, y: 600 },
+      ],
+    ]) {
+      const held = planeAt(above, phone, from.x, from.y)!;
+      const dragged = dragPlane(above, phone, from, to);
+      const s = onScreen(dragged, held, phone);
+      expect(s.x).toBeCloseTo(to.x, 6);
+      expect(s.y).toBeCloseTo(to.y, 6);
+    }
+  });
+
+  it("moves only the focus, and only along the plane", () => {
+    const dragged = dragPlane(above, phone, { x: 200, y: 500 }, { x: 120, y: 560 });
+    expect(dragged.focus[2]).toBe(above.focus[2]);
+    expect(dragged.yaw).toBe(above.yaw);
+    expect(dragged.pitch).toBe(above.pitch);
+    expect(dragged.distance).toBe(above.distance);
+    expect(Math.hypot(dragged.focus[0] - 100, dragged.focus[1] + 40)).toBeGreaterThan(0);
+  });
+
+  it("moves no faster than its cap near the horizon", () => {
+    const low: Camera = { ...camera, pitch: 0.1 };
+    const { focal } = frameOf(low, view);
+    // Just below the horizon, where a pixel spans far more of the plane than at the focus.
+    const horizon = view.height / 2 - Math.tan(0.1) * focal;
+    const from = { x: 600, y: horizon + 3 };
+    const to = { x: 600, y: horizon + 13 };
+    expect(planeAt(low, view, from.x, from.y)).not.toBeNull();
+    const dragged = dragPlane(low, view, from, to);
+    const moved = Math.hypot(dragged.focus[0] - low.focus[0], dragged.focus[1] - low.focus[1]);
+    expect(moved).toBeCloseTo((4 * 10 * low.distance) / focal, 9);
+  });
+
+  it("drags the way the pointer goes above the horizon", () => {
+    const level: Camera = { ...camera, pitch: 0.2 };
+    const { focal } = frameOf(level, view);
+    // Down the screen: the plane comes toward the camera, so the focus goes away from it.
+    const down = dragPlane(level, view, { x: 600, y: 10 }, { x: 600, y: 40 });
+    const ahead = moveBy(level, (4 * 30) / focal, 0, 0);
+    down.focus.forEach((v, i) => expect(v).toBeCloseTo(ahead.focus[i], 9));
+    // Right: what's in view moves right, so the focus moves left of the camera.
+    const right = dragPlane(level, view, { x: 600, y: 10 }, { x: 650, y: 10 });
+    expect(screen(level, right.focus).x).toBeLessThan(view.width / 2);
+    expect(right.focus[2]).toBe(level.focus[2]);
+  });
+
+  it("does nothing for a press that hasn't moved", () => {
+    expect(dragPlane(camera, view, { x: 5, y: 5 }, { x: 5, y: 5 })).toBe(camera);
+  });
+});
+
+describe("pivotAt", () => {
+  it("is the plane's point under the pointer near the camera", () => {
+    pivotAt(camera, view, 700, 600).forEach((v, i) =>
+      expect(v).toBe(planeAt(camera, view, 700, 600)![i]),
+    );
+  });
+
+  it("is the focus above the horizon, or far toward it", () => {
+    const level: Camera = { ...camera, pitch: 0.2 };
+    expect(pivotAt(level, view, 600, 0)).toBe(level.focus);
+    const { focal } = frameOf(level, view);
+    const horizon = view.height / 2 - Math.tan(0.2) * focal;
+    expect(planeAt(level, view, 600, horizon + 2)).not.toBeNull();
+    expect(pivotAt(level, view, 600, horizon + 2)).toBe(level.focus);
+  });
+});
+
+describe("zoomOnPlane", () => {
+  it("keeps the plane's point under the fingers where it is, and the focus on its plane", () => {
+    for (const factor of [0.5, 0.8, 1.25, 2]) {
+      const held = planeAt(camera, view, 800, 600)!;
+      const zoomed = zoomOnPlane(camera, view, 800, 600, factor, limits);
+      expect(zoomed.distance).toBeCloseTo(camera.distance * factor, 9);
+      expect(zoomed.focus[2]).toBe(camera.focus[2]);
+      const s = screen(zoomed, held);
+      expect(s.x).toBeCloseTo(800, 6);
+      expect(s.y).toBeCloseTo(600, 6);
+    }
+  });
+
+  it("zooms about the focus where the fingers are above the horizon", () => {
+    const level: Camera = { ...camera, pitch: 0.2 };
+    const zoomed = zoomOnPlane(level, view, 600, 0, 0.5, limits);
+    expect(zoomed.focus).toEqual(level.focus);
+    expect(zoomed.distance).toBeCloseTo(level.distance / 2, 9);
+  });
+});
+
+describe("twistAbout", () => {
+  const pivot: Vec3 = [5, 1, camera.focus[2]];
+
+  it("keeps the pivot where it is on screen, and the camera's tilt and distance", () => {
+    const before = screen(camera, pivot);
+    const turned = twistAbout(camera, pivot, 0.4);
+    const after = screen(turned, pivot);
+    expect(after.x).toBeCloseTo(before.x, 6);
+    expect(after.y).toBeCloseTo(before.y, 6);
+    expect(turned.yaw).toBeCloseTo(camera.yaw + 0.4, 12);
+    expect(turned.pitch).toBe(camera.pitch);
+    expect(turned.distance).toBe(camera.distance);
+    expect(turned.focus[2]).toBe(camera.focus[2]);
+  });
+
+  it("turns what's in view clockwise on screen for a positive angle, seen from above", () => {
+    const top: Camera = { ...camera, pitch: 1.5 };
+    const p: Vec3 = [pivot[0] + 4, pivot[1] - 3, pivot[2]];
+    const angle = (c: Camera) => {
+      const a = screen(c, pivot);
+      const b = screen(c, p);
+      // Screen y grows downward, so a growing angle is clockwise.
+      return Math.atan2(b.y - a.y, b.x - a.x);
+    };
+    const turn = angle(twistAbout(top, pivot, 0.2)) - angle(top);
+    expect(turn).toBeCloseTo(0.2, 2);
   });
 });
 
