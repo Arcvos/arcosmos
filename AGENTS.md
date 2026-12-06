@@ -335,7 +335,9 @@ this file win.
       `scripts/generate.py` (no dependencies). **After the TypeScript SDK's generate, run
       `uv run python scripts/generate.py` in `packages/python-sdk`**;
       `tests/test_generated.py` fails until then. A new operation needs a method in the
-      generator's `METHODS` table (or `WEBSITE_ONLY`), or it stops.
+      generator's `METHODS` table (or `WEBSITE_ONLY`), or it stops, and a line in the SDK
+      guides' method reference (`SDK_GROUPS` in the frontend's `sdk-methods.ts`), whose test
+      fails until then.
     - `uv run pytest` and `uv run mypy` (strict, over the package, the generator and the
       tests), on Python 3.11 and 3.13 in CI. Not on PyPI; whether `arcosmos` is free there
       isn't checked yet.
@@ -1542,19 +1544,43 @@ meant to bring visitors from search, so every public page is built to be found:
     So write a long description in the API as a lead paragraph, then titled paragraphs.
   - Its contents mark the section being read (`useReading`), and share their look and the
     reference/guides switch with the guides' (`components/docs/Contents.tsx`).
-- **Guides** (2026-12-05, `routes/docs/guides/`, `components/docs/guides/`): seven pages
-  under `/docs/guides`, each how to do one thing with the API (getting started, names,
-  exoplanets, nearby stars, cone search and cross-match, Gaia, measurements). The reference's
-  contents, the footer and the sitemap link them.
+- **Guides** (2026-12-05, `routes/docs/guides/`, `components/docs/guides/`): nine pages
+  under `/docs/guides`: getting started, one per SDK, then each how to do one thing with the
+  API (names, exoplanets, nearby stars, cone search and cross-match, Gaia, measurements). The
+  reference's contents, the footer and the sitemap link them.
   - `GUIDES` in `guides.ts` lists them in reading order, with each page's title and
     description. A new guide is a route and an entry there.
   - Every example is in `examples.ts`: the request, from which `curlOf` writes the curl, and
     the same in the TypeScript and Python SDKs, which assume a client named `astro`. All three
     are in the server's HTML; the reader's choice shows, kept in localStorage for every page.
   - The snippets' comments and the trimmed answers (`Answer`) are what the local API answered
-    on 2026-12-05. Each snippet was type-checked (tsc in `packages/sdk`, mypy in
-    `packages/python-sdk`) and run against it then. Do the same after changing one, or after
-    a change to a route or the SDKs that one uses.
+    on 2026-12-05 (the SDK guides' on 2026-12-06). Each snippet was type-checked (tsc in
+    `packages/sdk`, mypy in `packages/python-sdk`) and run against it then. Do the same after
+    changing one, or after a change to a route or the SDKs that one uses.
+  - **The SDK guides** (`typescript.tsx`, `python.tsx`, 2026-12-06): installing, the
+    client, a first request, how a method is called, pages, values and units, errors and
+    retries, options, any operation by id, Python's async client, and every method.
+    - The method reference is `SDK_GROUPS` in `sdk-methods.ts`, drawn by `SdkReference.tsx`:
+      each method's call in both languages, its route (linked to the reference), its optional
+      parameters, and whether it pages. Each error code's class is `SDK_ERRORS` there.
+    - `sdk-methods.test.ts` holds both to the SDKs: every operation listed once (but
+      `WEBSITE_ONLY`), routes, paging and parameter names as `OPERATIONS` in `@arcosmos/sdk`
+      gives them, each method on the TypeScript client, the Python generator's `METHODS`, and
+      every error code with its class in `errors.py`. A new route fails it until it is listed.
+- **Code in the docs is colored as VS Code's Dark+ colors it** (2026-12-06,
+  `components/docs/highlight.tsx`, `shiki.tsx`): Shiki with VS Code's TextMate grammars for
+  bash, TypeScript, Python and JSON, on its JavaScript regex engine (no WebAssembly).
+  `Highlighted` gives a text's colored spans, to put in a `<code>`; `CODE_TEXT` is the
+  theme's plain text color.
+  - **The server colors the HTML; the browser loads Shiki lazily** (about 80 KB gzipped, a
+    chunk of its own). `createIsomorphicFn` gives the server the module itself and the
+    browser a `lazy` import, behind `Suspense`, so React keeps the server's colored HTML until
+    the chunk arrives. A page reached by a link shows its code plain for that moment.
+  - Importing `shiki.tsx` from the browser's side directly, or choosing by
+    `import.meta.env.SSR`, puts Shiki back in the pages' own chunks: check `vp build`'s
+    output for a `shiki-*.js` chunk of its own after changing either module.
+  - `shiki.test.ts` checks that every example comes back as written, and some of Dark+'s
+    colors.
 - **A path that matches nothing** is a 404 with a page of its own (`notFoundComponent` in
   `__root.tsx`); `/docs` redirects to `/docs/api` (301). The workers.dev copy is off
   (`workers_dev: false`).

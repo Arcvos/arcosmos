@@ -28,6 +28,22 @@ export const GUIDES = [
       "Get an API key and make your first request: look up any star, exoplanet or galaxy by name from curl, TypeScript or Python, and read its values, units, uncertainties and sources.",
   },
   {
+    to: "/docs/guides/typescript",
+    title: "TypeScript SDK",
+    summary: "Install @arcosmos/sdk, fetch data, page through lists, and every method it has.",
+    headTitle: "TypeScript SDK for the Arcosmos astronomy API",
+    description:
+      "Install @arcosmos/sdk and fetch stars, exoplanets and galaxies from TypeScript or JavaScript: typed answers, pages, quantities with units, errors and retries, and a reference of every method.",
+  },
+  {
+    to: "/docs/guides/python",
+    title: "Python SDK",
+    summary: "Install arcosmos for Python, sync or async, with Astropy, and every method it has.",
+    headTitle: "Python SDK for the Arcosmos astronomy API",
+    description:
+      "Install the arcosmos Python package and fetch stars, exoplanets and galaxies, sync or async: typed answers, pages, Astropy quantities and coordinates, errors, and a reference of every method.",
+  },
+  {
     to: "/docs/guides/resolve-names",
     title: "Resolving names",
     summary: "Any name or designation to one object: aliases, typos, ambiguity, batches.",

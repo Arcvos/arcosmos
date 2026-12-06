@@ -182,8 +182,8 @@ function NearbyStars() {
           error, planet count, catalog numbers and each star's name, and each column's metadata
           gives its unit.
         </p>
-        <Snippet code={ARROW_TS} label="Copy the TypeScript" />
-        <Snippet code={ARROW_PYTHON} label="Copy the Python" />
+        <Snippet code={ARROW_TS} lang="ts" label="Copy the TypeScript" />
+        <Snippet code={ARROW_PYTHON} lang="python" label="Copy the Python" />
         <p>
           The{" "}
           <Link to="/apps/neighborhood" className={LINK_CLASS}>

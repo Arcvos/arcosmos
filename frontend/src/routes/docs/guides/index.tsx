@@ -65,28 +65,38 @@ function GuidesIndex() {
           </h2>
           <ul className="flex flex-col gap-2 text-foreground/85">
             <li>
+              <Link to="/docs/guides/typescript" className={LINK_CLASS}>
+                The TypeScript SDK
+              </Link>
+              , <code className="font-mono text-[0.9em]">@arcosmos/sdk</code>, for TypeScript and
+              JavaScript in Node, browsers, Workers, Deno and Bun (
               <a
                 href="https://www.npmjs.com/package/@arcosmos/sdk"
                 target="_blank"
                 rel="noreferrer"
                 className={`inline-flex items-center gap-1 ${LINK_CLASS}`}
               >
-                @arcosmos/sdk
+                npm
                 <ArrowUpRightIcon className="size-3.5" />
-              </a>{" "}
-              for TypeScript and JavaScript, in Node, browsers, Workers, Deno and Bun.
+              </a>
+              ).
             </li>
             <li>
+              <Link to="/docs/guides/python" className={LINK_CLASS}>
+                The Python SDK
+              </Link>
+              , <code className="font-mono text-[0.9em]">arcosmos</code>, sync and async, with
+              Astropy quantities and coordinates if you want them (
               <a
                 href="https://github.com/Arcvos/arcosmos/tree/master/packages/python-sdk#readme"
                 target="_blank"
                 rel="noreferrer"
                 className={`inline-flex items-center gap-1 ${LINK_CLASS}`}
               >
-                arcosmos for Python
+                source
                 <ArrowUpRightIcon className="size-3.5" />
               </a>
-              , sync and async, with Astropy quantities and coordinates if you want them.
+              ).
             </li>
             <li>
               Anything that speaks HTTP: the{" "}

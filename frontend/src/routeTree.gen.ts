@@ -59,7 +59,9 @@ import { Route as DocsGuidesGaiaRouteImport } from './routes/docs/guides/gaia'
 import { Route as DocsGuidesGettingStartedRouteImport } from './routes/docs/guides/getting-started'
 import { Route as DocsGuidesMeasurementsRouteImport } from './routes/docs/guides/measurements'
 import { Route as DocsGuidesNearbyStarsRouteImport } from './routes/docs/guides/nearby-stars'
+import { Route as DocsGuidesPythonRouteImport } from './routes/docs/guides/python'
 import { Route as DocsGuidesResolveNamesRouteImport } from './routes/docs/guides/resolve-names'
+import { Route as DocsGuidesTypescriptRouteImport } from './routes/docs/guides/typescript'
 import { Route as LabsLabIndexRouteImport } from './routes/labs/$lab/index'
 import { Route as LabsLabActivityRouteImport } from './routes/labs/$lab/$activity'
 
@@ -316,9 +318,19 @@ const DocsGuidesNearbyStarsRoute = DocsGuidesNearbyStarsRouteImport.update({
   path: '/docs/guides/nearby-stars',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DocsGuidesPythonRoute = DocsGuidesPythonRouteImport.update({
+  id: '/docs/guides/python',
+  path: '/docs/guides/python',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DocsGuidesResolveNamesRoute = DocsGuidesResolveNamesRouteImport.update({
   id: '/docs/guides/resolve-names',
   path: '/docs/guides/resolve-names',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DocsGuidesTypescriptRoute = DocsGuidesTypescriptRouteImport.update({
+  id: '/docs/guides/typescript',
+  path: '/docs/guides/typescript',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LabsLabIndexRoute = LabsLabIndexRouteImport.update({
@@ -381,7 +393,9 @@ export interface FileRoutesByFullPath {
   '/docs/guides/getting-started': typeof DocsGuidesGettingStartedRoute
   '/docs/guides/measurements': typeof DocsGuidesMeasurementsRoute
   '/docs/guides/nearby-stars': typeof DocsGuidesNearbyStarsRoute
+  '/docs/guides/python': typeof DocsGuidesPythonRoute
   '/docs/guides/resolve-names': typeof DocsGuidesResolveNamesRoute
+  '/docs/guides/typescript': typeof DocsGuidesTypescriptRoute
   '/labs/$lab/$activity': typeof LabsLabActivityRoute
   '/docs/api/': typeof DocsApiIndexRoute
   '/docs/guides/': typeof DocsGuidesIndexRoute
@@ -436,7 +450,9 @@ export interface FileRoutesByTo {
   '/docs/guides/getting-started': typeof DocsGuidesGettingStartedRoute
   '/docs/guides/measurements': typeof DocsGuidesMeasurementsRoute
   '/docs/guides/nearby-stars': typeof DocsGuidesNearbyStarsRoute
+  '/docs/guides/python': typeof DocsGuidesPythonRoute
   '/docs/guides/resolve-names': typeof DocsGuidesResolveNamesRoute
+  '/docs/guides/typescript': typeof DocsGuidesTypescriptRoute
   '/labs/$lab/$activity': typeof LabsLabActivityRoute
   '/docs/api': typeof DocsApiIndexRoute
   '/docs/guides': typeof DocsGuidesIndexRoute
@@ -492,7 +508,9 @@ export interface FileRoutesById {
   '/docs/guides/getting-started': typeof DocsGuidesGettingStartedRoute
   '/docs/guides/measurements': typeof DocsGuidesMeasurementsRoute
   '/docs/guides/nearby-stars': typeof DocsGuidesNearbyStarsRoute
+  '/docs/guides/python': typeof DocsGuidesPythonRoute
   '/docs/guides/resolve-names': typeof DocsGuidesResolveNamesRoute
+  '/docs/guides/typescript': typeof DocsGuidesTypescriptRoute
   '/labs/$lab/$activity': typeof LabsLabActivityRoute
   '/docs/api/': typeof DocsApiIndexRoute
   '/docs/guides/': typeof DocsGuidesIndexRoute
@@ -549,7 +567,9 @@ export interface FileRouteTypes {
     | '/docs/guides/getting-started'
     | '/docs/guides/measurements'
     | '/docs/guides/nearby-stars'
+    | '/docs/guides/python'
     | '/docs/guides/resolve-names'
+    | '/docs/guides/typescript'
     | '/labs/$lab/$activity'
     | '/docs/api/'
     | '/docs/guides/'
@@ -604,7 +624,9 @@ export interface FileRouteTypes {
     | '/docs/guides/getting-started'
     | '/docs/guides/measurements'
     | '/docs/guides/nearby-stars'
+    | '/docs/guides/python'
     | '/docs/guides/resolve-names'
+    | '/docs/guides/typescript'
     | '/labs/$lab/$activity'
     | '/docs/api'
     | '/docs/guides'
@@ -659,7 +681,9 @@ export interface FileRouteTypes {
     | '/docs/guides/getting-started'
     | '/docs/guides/measurements'
     | '/docs/guides/nearby-stars'
+    | '/docs/guides/python'
     | '/docs/guides/resolve-names'
+    | '/docs/guides/typescript'
     | '/labs/$lab/$activity'
     | '/docs/api/'
     | '/docs/guides/'
@@ -712,7 +736,9 @@ export interface RootRouteChildren {
   DocsGuidesGettingStartedRoute: typeof DocsGuidesGettingStartedRoute
   DocsGuidesMeasurementsRoute: typeof DocsGuidesMeasurementsRoute
   DocsGuidesNearbyStarsRoute: typeof DocsGuidesNearbyStarsRoute
+  DocsGuidesPythonRoute: typeof DocsGuidesPythonRoute
   DocsGuidesResolveNamesRoute: typeof DocsGuidesResolveNamesRoute
+  DocsGuidesTypescriptRoute: typeof DocsGuidesTypescriptRoute
   LabsLabActivityRoute: typeof LabsLabActivityRoute
   DocsApiIndexRoute: typeof DocsApiIndexRoute
   DocsGuidesIndexRoute: typeof DocsGuidesIndexRoute
@@ -1071,11 +1097,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsGuidesNearbyStarsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/docs/guides/python': {
+      id: '/docs/guides/python'
+      path: '/docs/guides/python'
+      fullPath: '/docs/guides/python'
+      preLoaderRoute: typeof DocsGuidesPythonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/docs/guides/resolve-names': {
       id: '/docs/guides/resolve-names'
       path: '/docs/guides/resolve-names'
       fullPath: '/docs/guides/resolve-names'
       preLoaderRoute: typeof DocsGuidesResolveNamesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/docs/guides/typescript': {
+      id: '/docs/guides/typescript'
+      path: '/docs/guides/typescript'
+      fullPath: '/docs/guides/typescript'
+      preLoaderRoute: typeof DocsGuidesTypescriptRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/labs/$lab/': {
@@ -1175,7 +1215,9 @@ const rootRouteChildren: RootRouteChildren = {
   DocsGuidesGettingStartedRoute: DocsGuidesGettingStartedRoute,
   DocsGuidesMeasurementsRoute: DocsGuidesMeasurementsRoute,
   DocsGuidesNearbyStarsRoute: DocsGuidesNearbyStarsRoute,
+  DocsGuidesPythonRoute: DocsGuidesPythonRoute,
   DocsGuidesResolveNamesRoute: DocsGuidesResolveNamesRoute,
+  DocsGuidesTypescriptRoute: DocsGuidesTypescriptRoute,
   LabsLabActivityRoute: LabsLabActivityRoute,
   DocsApiIndexRoute: DocsApiIndexRoute,
   DocsGuidesIndexRoute: DocsGuidesIndexRoute,

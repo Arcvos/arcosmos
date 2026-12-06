@@ -16,6 +16,7 @@ import {
 } from "#/components/docs/Contents";
 import { Markdown, inline } from "#/components/docs/Markdown";
 import { curlOf } from "#/components/docs/curl";
+import { CODE_TEXT, Highlighted } from "#/components/docs/highlight";
 import { outline, slugOf, type Topic } from "#/components/docs/topics";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { Badge } from "#/components/ui/badge";
@@ -319,8 +320,8 @@ function Introduction({ reference, overview }: { reference: Reference; overview:
               </span>
             </p>
             <div className="flex items-start gap-2">
-              <code className="flex-1 font-mono text-[13px] leading-6 break-all text-foreground/90">
-                {curl}
+              <code className={`flex-1 font-mono text-[13px] leading-6 break-all ${CODE_TEXT}`}>
+                <Highlighted code={curl} lang="bash" />
               </code>
               <CopyButton text={curl} label="Copy as curl" />
             </div>

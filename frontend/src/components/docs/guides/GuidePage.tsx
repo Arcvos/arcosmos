@@ -3,12 +3,20 @@ import { Link } from "@tanstack/react-router";
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 import { CopyButton } from "#/components/apps/CopyButton";
 import { CONTENTS_HEADING, CONTENTS_LINK, CONTENTS_LIST, DocsSwitch } from "../Contents";
+import { CODE_TEXT, Highlighted, type Lang } from "../highlight";
 import { EXAMPLES, curlOf, type ExampleName } from "./examples";
 import { GUIDES, guideAt, type GuidePath } from "./guides";
 
 // A guide's page and the pieces its text is built from. Every example is written out in the
 // server's HTML in all three languages, the ones not chosen hidden, so search engines and
 // readers without JavaScript have them all.
+
+/** The guides that make their own client, so don't point to Getting started's. */
+const MAKES_ITS_CLIENT: GuidePath[] = [
+  "/docs/guides/getting-started",
+  "/docs/guides/typescript",
+  "/docs/guides/python",
+];
 
 /** The look of a link inside a guide's text. */
 export const LINK_CLASS =
@@ -44,7 +52,7 @@ export function GuidePage({
               {guide.title}
             </h1>
             <div className="max-w-[65ch] text-lg leading-relaxed text-foreground/85">{lead}</div>
-            {to !== "/docs/guides/getting-started" && (
+            {!MAKES_ITS_CLIENT.includes(to) && (
               <p className="text-sm text-muted-foreground">
                 The TypeScript and Python examples use a client made as{" "}
                 <Link to="/docs/guides/getting-started" hash="install" className={LINK_CLASS}>
@@ -170,10 +178,10 @@ export function List({ children }: { children: React.ReactNode }) {
 // --- Examples -------------------------------------------------------------------------------
 
 const LANGUAGES = [
-  { id: "curl", label: "curl" },
-  { id: "ts", label: "TypeScript" },
-  { id: "python", label: "Python" },
-] as const;
+  { id: "curl", label: "curl", lang: "bash" },
+  { id: "ts", label: "TypeScript", lang: "ts" },
+  { id: "python", label: "Python", lang: "python" },
+] as const satisfies { id: string; label: string; lang: Lang }[];
 type Language = (typeof LANGUAGES)[number]["id"];
 
 // The language chosen holds for every example, on every guide, and is kept in localStorage.
@@ -263,9 +271,11 @@ export function Example({ name, caption }: { name: ExampleName; caption?: React.
             role="tabpanel"
             aria-labelledby={`${id}-${l.id}-tab`}
             hidden={l.id !== language}
-            className="overflow-x-auto p-4 font-mono text-xs leading-5 text-foreground/90"
+            className={`overflow-x-auto p-4 font-mono text-xs leading-5 ${CODE_TEXT}`}
           >
-            <code>{texts[l.id]}</code>
+            <code>
+              <Highlighted code={texts[l.id]} lang={l.lang} />
+            </code>
           </pre>
         ))}
       </div>
@@ -277,11 +287,13 @@ export function Example({ name, caption }: { name: ExampleName; caption?: React.
 }
 
 /** Code that isn't a request, such as an install command, to copy. */
-export function Snippet({ code, label }: { code: string; label: string }) {
+export function Snippet({ code, lang, label }: { code: string; lang: Lang; label: string }) {
   return (
     <div className="flex items-start gap-2 rounded-lg border border-border bg-void p-3">
-      <pre className="min-w-0 flex-1 overflow-x-auto font-mono text-xs leading-5 text-foreground/90">
-        <code>{code}</code>
+      <pre className={`min-w-0 flex-1 overflow-x-auto font-mono text-xs leading-5 ${CODE_TEXT}`}>
+        <code>
+          <Highlighted code={code} lang={lang} />
+        </code>
       </pre>
       <CopyButton text={code} label={label} />
     </div>
@@ -295,8 +307,12 @@ export function Answer({ value, caption }: { value: unknown; caption: React.Reac
       <figcaption className="text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">
         {caption}
       </figcaption>
-      <pre className="overflow-x-auto rounded-lg border border-border/60 bg-background/50 p-4 font-mono text-xs leading-5 text-foreground/85">
-        <code>{JSON.stringify(value, null, 2)}</code>
+      <pre
+        className={`overflow-x-auto rounded-lg border border-border/60 bg-background/50 p-4 font-mono text-xs leading-5 ${CODE_TEXT}`}
+      >
+        <code>
+          <Highlighted code={JSON.stringify(value, null, 2)} lang="json" />
+        </code>
       </pre>
     </figure>
   );

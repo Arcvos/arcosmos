@@ -148,19 +148,27 @@ function GettingStarted() {
           For TypeScript and JavaScript, in Node, browsers, Workers, Deno or Bun, install the SDK
           (also published under the plain name <Code>arcosmos</Code>):
         </p>
-        <Snippet code="npm install @arcosmos/sdk" label="Copy the install command" />
-        <Snippet code={TS_SETUP} label="Copy the setup" />
+        <Snippet code="npm install @arcosmos/sdk" lang="bash" label="Copy the install command" />
+        <Snippet code={TS_SETUP} lang="ts" label="Copy the setup" />
         <p>
           For Python 3.11 or later, install from GitHub until the package is on PyPI. The{" "}
           <Code>astropy</Code> extra is optional: it adds Astropy quantities and coordinates.
         </p>
-        <Snippet code={PYTHON_INSTALL} label="Copy the install command" />
-        <Snippet code={PYTHON_SETUP} label="Copy the setup" />
+        <Snippet code={PYTHON_INSTALL} lang="bash" label="Copy the install command" />
+        <Snippet code={PYTHON_SETUP} lang="python" label="Copy the setup" />
         <p>
           Both clients mirror the API: one method per route, named as its path is (
           <Code>objects.nearby</Code> is <Code>GET /objects/{"{identifier}"}/nearby</Code>), with
           the API's own parameter names. They return the API's JSON as it was sent, and Python's{" "}
-          <Code>AsyncArcosmos</Code> does the same with <Code>await</Code>.
+          <Code>AsyncArcosmos</Code> does the same with <Code>await</Code>. The{" "}
+          <Link to="/docs/guides/typescript" className={LINK_CLASS}>
+            TypeScript SDK
+          </Link>{" "}
+          and{" "}
+          <Link to="/docs/guides/python" className={LINK_CLASS}>
+            Python SDK
+          </Link>{" "}
+          guides show each client in full, with every method it has.
         </p>
       </Section>
 
