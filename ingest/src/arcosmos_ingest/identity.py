@@ -112,7 +112,7 @@ SOLAR_SYSTEM_ID = SOLAR_SYSTEM.catalog.id
 
 
 def sync(cfg: Config) -> dict[str, Any]:
-    with connect(cfg.database_url) as conn:
+    with connect(cfg.database_url, work_mem=cfg.work_mem) as conn:
         require_migrated(conn, cfg.migrations_dir)
         releases.lock_catalog(conn, "identity")
         run_id = releases.start_job_run(conn, JOB_NAME, ingest_version(), {})

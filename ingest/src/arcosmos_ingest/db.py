@@ -20,8 +20,15 @@ class MigrationError(RuntimeError):
 CLIENT_CHECK_INTERVAL = "5s"
 
 
-def connect(database_url: str) -> psycopg.Connection:
-    # Autocommit, with explicit `conn.transaction()` blocks wherever atomicity matters.
+def connect(database_url: str, *, work_mem: str | None = None) -> psycopg.Connection:
+    """A connection for ingestion: autocommit, with `conn.transaction()` blocks wherever
+    atomicity matters.
+
+    `work_mem` (Config.work_mem, from DATABASE_WORK_MEM) is set for the session alone, so
+    the API's connections keep the server's default. It caps each sort or hash in each
+    process, not the query: three sorts run by a leader and two parallel workers may use
+    nine times it, and a hash may use twice its share (hash_mem_multiplier, 2 by default).
+    """
     conn = psycopg.connect(database_url, autocommit=True, application_name="arcosmos-ingest")
     try:
         conn.execute("select set_config('client_connection_check_interval', %s, false)",
@@ -29,6 +36,8 @@ def connect(database_url: str) -> psycopg.Connection:
     except psycopg.Error:
         # Only some platforms support it (Linux and macOS do; Windows doesn't).
         log.debug("client_connection_check_interval isn't available on this server")
+    if work_mem:
+        conn.execute("select set_config('work_mem', %s, false)", (work_mem,))
     return conn
 
 

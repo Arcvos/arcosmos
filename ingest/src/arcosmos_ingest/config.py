@@ -17,6 +17,12 @@ INGEST_ROOT = REPO_ROOT / "ingest"
 
 R2_VARS = ("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET")
 
+# DATABASE_WORK_MEM: the work_mem each ingest connection sets for itself (db.connect), so
+# its sorts and hash joins stay in memory rather than spilling to temporary files. Written
+# as PostgreSQL writes memory, a whole number and kB, MB or GB. Unset, the server's default.
+WORK_MEM_VAR = "DATABASE_WORK_MEM"
+WORK_MEM = re.compile(r"[1-9][0-9]*(kB|MB|GB)")
+
 
 class ConfigError(RuntimeError):
     pass
@@ -64,6 +70,8 @@ class Config:
     migrations_dir: Path
     r2: R2Config | None
     production: bool = False
+    # The work_mem ingest connections set, or None for the server's default.
+    work_mem: str | None = None
 
     @property
     def database_host(self) -> str:
@@ -77,6 +85,9 @@ def load_config(*, production: bool = False) -> Config:
     always the one ingest/.env.production names: a DATABASE_URL left in the shell can't
     redirect it, and a file without one doesn't fall back to the local database. Other
     settings (R2) come from ingest/.env.production first, then ingest/.env.
+
+    DATABASE_WORK_MEM belongs to its database as DATABASE_URL does: production's comes from
+    ingest/.env.production alone, so a value tuned for the local server never reaches it.
     """
     if production:
         path = INGEST_ROOT / ".env.production"
@@ -88,6 +99,7 @@ def load_config(*, production: bool = False) -> Config:
         database_url = (dotenv_values(path).get("DATABASE_URL") or "").strip()
         if not database_url:
             raise ConfigError("ingest/.env.production doesn't set DATABASE_URL.")
+        work_mem = (dotenv_values(path).get(WORK_MEM_VAR) or "").strip()
         load_dotenv(path)
     load_dotenv(INGEST_ROOT / ".env")
 
@@ -97,6 +109,12 @@ def load_config(*, production: bool = False) -> Config:
             raise ConfigError(
                 "DATABASE_URL is not set. Copy ingest/.env.example to ingest/.env and fill it in."
             )
+        work_mem = os.environ.get(WORK_MEM_VAR, "").strip()
+    if work_mem and not WORK_MEM.fullmatch(work_mem):
+        raise ConfigError(
+            f"{WORK_MEM_VAR} should be a whole number and a unit, as PostgreSQL writes "
+            f"memory: 64MB, 1GB. It is {work_mem!r}."
+        )
 
     r2_values = {name: os.environ.get(name, "").strip() for name in R2_VARS}
     missing = [name for name, value in r2_values.items() if not value]
@@ -118,6 +136,7 @@ def load_config(*, production: bool = False) -> Config:
         migrations_dir=REPO_ROOT / "db" / "migrations",
         r2=r2,
         production=production,
+        work_mem=work_mem or None,
     )
 
 

@@ -51,6 +51,10 @@ pnpm ingest:prod jmdc && pnpm ingest:prod identity
 - That file alone sets production's database. A `DATABASE_URL` in the shell doesn't
   override it, and without the file the command stops instead of using the local database.
 - Everything else, such as R2, comes from `ingest/.env` unless the production file sets it.
+- `DATABASE_WORK_MEM` (such as `128MB`) is the `work_mem` each ingest connection sets for
+  itself, so large sorts and hash joins stay in memory. Like `DATABASE_URL`, production's
+  comes from the production file alone. Unset, the server's default applies. It caps each
+  sort or hash in each process, not a query, so keep it well under the server's memory.
 - Every production command starts by naming the database host on stderr.
 - `pnpm ingest <command>` never reads the production file.
 

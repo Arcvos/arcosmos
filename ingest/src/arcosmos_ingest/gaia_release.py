@@ -162,7 +162,7 @@ def register(cfg: Config, *, build: str, release: str = "dr3",
     identifier = f"{release}-{build}"
     digest = hashlib.sha256(b"".join(body for _, _, body in builds)).hexdigest()
 
-    with connect(cfg.database_url) as conn:
+    with connect(cfg.database_url, work_mem=cfg.work_mem) as conn:
         require_migrated(conn, cfg.migrations_dir)
         releases.upsert_catalog(conn, spec.catalog)
         releases.lock_catalog(conn, spec.catalog.id)

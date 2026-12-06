@@ -145,7 +145,7 @@ def run(cfg: Config, job: Job, *, release: str | None = None, refresh: bool = Fa
     catalog = job.catalog
     version = ingest_version()
 
-    with connect(cfg.database_url) as conn:
+    with connect(cfg.database_url, work_mem=cfg.work_mem) as conn:
         require_migrated(conn, cfg.migrations_dir)
         releases.lock_catalog(conn, catalog.id)
         releases.upsert_catalog(conn, catalog)

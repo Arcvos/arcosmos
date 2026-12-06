@@ -284,9 +284,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         cfg = load_config(production=args.prod)
         if cfg.production:
-            print(f"Production database ({cfg.database_host})", file=sys.stderr)
+            work_mem = f", work_mem {cfg.work_mem}" if cfg.work_mem else ""
+            print(f"Production database ({cfg.database_host}{work_mem})", file=sys.stderr)
         if args.command == "migrate":
-            with connect(cfg.database_url) as conn:
+            with connect(cfg.database_url, work_mem=cfg.work_mem) as conn:
                 applied = migrate(conn, cfg.migrations_dir)
             print(f"Applied {', '.join(applied)}" if applied else "Database is up to date.")
         elif args.command == "status":
@@ -295,7 +296,7 @@ def main(argv: list[str] | None = None) -> int:
             totals = identity.sync(cfg)["totals"]
             print(json.dumps(totals, indent=2))
         elif args.command == "sky-index":
-            with connect(cfg.database_url) as conn:
+            with connect(cfg.database_url, work_mem=cfg.work_mem) as conn:
                 print(json.dumps(sky_index.refresh(conn), indent=2))
         elif args.command == "resolve":
             _resolve(cfg.database_url, " ".join(args.name))
