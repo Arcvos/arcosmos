@@ -2,13 +2,10 @@
 // its Gaia designation (the octree's release, DR3 or DR4) once its node's ids load, and its
 // name and type where the API knows the designation (GET /objects/{identifier}).
 import { distanceModulusPc } from "@arcosmos/astronomy";
-import { LoaderCircleIcon, XIcon } from "lucide-react";
-import { Hint, ObjectLink, TypeBadge } from "#/components/apps/parts";
-import type { Fact } from "#/components/apps/viewport/overlay";
-import { Button } from "#/components/ui/button";
-import type { FieldSample, GaiaRelease } from "./field/octree";
+import { Facts, OverlayCard, type Fact } from "#/components/apps/viewport/overlay";
+import type { GaiaRelease } from "./field/octree";
 import type { FieldStar } from "./field/pick";
-import { LookupLink } from "./StarDetails";
+import { CardActions, Cautions, LookupLink, type Caution } from "./StarDetails";
 import { LY_PER_PC } from "./stars";
 import type { ObjectBody } from "./types";
 
@@ -110,147 +107,84 @@ export function fieldNote(s: FieldSelection): React.ReactNode {
   return undefined;
 }
 
-/** What the octree holds and how it placed its stars, for the card's last line. */
-function sampleNote(release: GaiaRelease, sample: FieldSample | null) {
-  const within =
-    sample?.maxDistancePc != null
-      ? ` within ${sample.maxDistancePc.toLocaleString("en-US")} pc of the Sun`
-      : "";
-  const sigma = sample?.minParallaxOverError ?? 5;
-  if (sample?.modelDistances) {
-    return `From the map's ${release} octree: every star${within} it can place, at 1000 / its corrected parallax where that is at least ${sigma} times its error, else at GSP-Phot's model distance. Its values are rounded as they merit.`;
+/**
+ * What may be off about a field star's values, from its record's flags, after how it was
+ * placed: by its parallax, or by a model distance.
+ */
+function cautionsOf(s: FieldSelection): Caution[] {
+  const record = s.star.record;
+  const dr4 = s.release === "Gaia DR4";
+  const cautions: Caution[] = [];
+  if (record.modelDistance) {
+    cautions.push({
+      tone: "warn",
+      text: "Placed by GSP-Phot's model distance, not a measured parallax: an estimate from its spectrum, parallax and photometry that leans on a prior and on stellar models.",
+    });
+  } else {
+    cautions.push({
+      tone: "info",
+      text: dr4
+        ? "Placed at 1000 / (parallax − ESA's zero-point), from its own parallax."
+        : "Placed at 1000 / parallax, from its own parallax, with no zero-point correction.",
+    });
   }
-  return `From the map's ${release} octree${sample ? `: every star${within} whose parallax is at least ${sigma} times its error` : ""}, placed at 1000 / parallax with no zero-point correction. Its values are rounded as they merit.`;
-}
-
-/** The card under the map for a picked field star. */
-export function FieldStarDetails({
-  selection,
-  sample,
-  onClose,
-}: {
-  selection: FieldSelection;
-  /** Which stars the octree holds, as its index says. */
-  sample: FieldSample | null;
-  onClose: () => void;
-}) {
-  const { star, release, sourceId, lookup } = selection;
-  const v = valuesOf(star);
-  const source = sourcesOf(selection);
-  const record = star.record;
-  const object = lookup?.status === "found" ? lookup.body.data : null;
-  const designation = sourceId !== null ? designationOf(release, sourceId) : null;
-  const [x, y, z] = record.position;
-  const warnings = [
-    record.modelDistance &&
-      "Placed by a model distance (GSP-Phot), not a measured parallax: an estimate that leans on a prior and on stellar models.",
-    record.ruwe &&
-      "RUWE over 1.4: its astrometric solution fits poorly, so its parallax may be off.",
-    record.distanceUncertain &&
-      (record.modelDistance
+  if (record.distanceUncertain) {
+    cautions.push({
+      tone: "warn",
+      text: record.modelDistance
         ? "GSP-Phot's 16th to 84th percentiles reach more than 10% either side of its distance."
-        : "Its parallax is under 10 times its error, so its distance is uncertain by 10 to 20%."),
-    record.unreliableAstrometry && "ESA flags its astrometry as unreliable.",
-    record.unreliableG &&
-      "ESA flags its G-band photometry as unreliable, so its brightness may be off.",
-  ].filter((w): w is string => typeof w === "string");
-
-  return (
-    <div className="grid gap-x-10 gap-y-5 lg:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <span className="text-xs tracking-[0.14em] text-muted-foreground uppercase">
-            {release} star
-          </span>
-          <h3 className="text-xl font-medium wrap-break-word">
-            {object ? <ObjectLink object={object} /> : fieldTitle(selection)}
-          </h3>
-          {object && designation && (
-            <span className="font-mono text-xs text-muted-foreground">{designation}</span>
-          )}
-          {object && <TypeBadge type={object.object_type} className="self-start" />}
-          {lookup?.status === "pending" && (
-            <p className="flex items-center gap-2 text-xs text-muted-foreground">
-              <LoaderCircleIcon className="size-3.5 animate-spin" />
-              Asking the API what it knows of it…
-            </p>
-          )}
-          {lookup?.status === "none" && (
-            <p className="text-xs text-muted-foreground">
-              The API knows no object by this designation, so the map&rsquo;s own record is all
-              there is.
-            </p>
-          )}
-        </div>
-        <Button variant="ghost" size="icon-sm" aria-label="Clear the pick" onClick={onClose}>
-          <XIcon />
-        </Button>
-      </div>
-
-      <div className="flex min-w-0 flex-col gap-3 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-3 xl:grid-cols-4">
-          <Value label={`${release} source_id`}>
-            <span className="font-mono text-xs">{sourceId?.toString() ?? "Loading…"}</span>
-          </Value>
-          <Value
-            label={record.modelDistance ? "From the Sun (model)" : "From the Sun"}
-            hint={source.distance}
-          >
-            {v.distance} <span className="text-muted-foreground">({v.distanceLy})</span>
-          </Value>
-          <Value label="Gaia G" hint={source.g}>
-            {v.g ?? "None"}
-          </Value>
-          <Value label="Absolute G" hint={source.absG}>
-            {v.absG ?? "None"}
-          </Value>
-          <Value label="BP − RP" hint={source.color}>
-            {v.bpRp ?? "None"}
-          </Value>
-          <Value
-            label="Galactic x, y, z"
-            hint="Parsecs from the Sun: x toward the galactic center, y along the Sun's orbit, z toward the north galactic pole."
-          >
-            <span className="font-mono text-xs">
-              {figures(x)}, {figures(y)}, {figures(z)} pc
-            </span>
-          </Value>
-        </dl>
-        {warnings.length > 0 && (
-          <ul className="flex flex-col gap-1 text-xs text-warm">
-            {warnings.map((w) => (
-              <li key={w}>{w}</li>
-            ))}
-          </ul>
-        )}
-        <p className="text-xs text-muted-foreground">{sampleNote(release, sample)}</p>
-      </div>
-
-      {object && (
-        <div className="flex flex-wrap gap-2 lg:col-start-1 lg:row-start-2">
-          <LookupLink id={object.id} />
-        </div>
-      )}
-    </div>
-  );
+        : "Its parallax is under 10 times its error, so its distance is uncertain by 10 to 20%.",
+    });
+  }
+  if (record.ruwe) {
+    cautions.push({
+      tone: "warn",
+      text: "RUWE over 1.4: its astrometric solution fits poorly, often from an unresolved companion, so its parallax may be off.",
+    });
+  }
+  if (record.unreliableAstrometry) {
+    cautions.push({ tone: "warn", text: "ESA flags its astrometry as unreliable." });
+  }
+  if (record.unreliableG) {
+    cautions.push({
+      tone: "warn",
+      text: "ESA flags its G-band photometry as unreliable, so its brightness may be off.",
+    });
+  }
+  return cautions;
 }
 
-function Value({
-  label,
-  hint,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  children: React.ReactNode;
-}) {
+/** A picked Gaia field star in the inspector: its cautions, its id and place, and a link. */
+export function FieldStarCard({ selection }: { selection: FieldSelection }) {
+  const { star, release, sourceId, lookup } = selection;
+  const object = lookup?.status === "found" ? lookup.body.data : null;
+  const [x, y, z] = star.record.position;
   return (
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <dt className="flex items-center gap-1 text-xs text-muted-foreground">
-        {label}
-        {hint && <Hint label={`About ${label}`}>{hint}</Hint>}
-      </dt>
-      <dd className="text-sm">{children}</dd>
-    </div>
+    <OverlayCard className="sm:gap-3">
+      <Cautions items={cautionsOf(selection)} />
+      <Facts
+        columns={2}
+        facts={[
+          {
+            label: `${release} source_id`,
+            wide: true,
+            value: sourceId?.toString() ?? "Loading…",
+            source: `Its id in ${release}, read from the octree's ids for its node.`,
+          },
+          {
+            label: "Galactic x, y, z",
+            wide: true,
+            value: `${figures(x)}, ${figures(y)}, ${figures(z)} pc`,
+            source:
+              "Parsecs from the Sun, as the octree places it: x toward the galactic center, y along the Sun's orbit, z toward the north galactic pole.",
+          },
+        ]}
+      />
+      {object && (
+        <CardActions>
+          <LookupLink id={object.id} />
+        </CardActions>
+      )}
+    </OverlayCard>
   );
 }

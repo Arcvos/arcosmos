@@ -1,17 +1,26 @@
+// A picked star in the inspector (the Viewport's `bottom`): what to be careful of, the values
+// the panel's key facts leave out, and where to go next. The key facts themselves are the
+// panel header's (GaiaView), so nothing here repeats them.
 import { Link } from "@tanstack/react-router";
 import type { CatalogInfo } from "api/rpc";
-import { ArrowRightIcon, CircleAlertIcon, LoaderCircleIcon, RulerIcon, XIcon } from "lucide-react";
+import {
+  ArrowRightIcon,
+  InfoIcon,
+  LoaderCircleIcon,
+  RulerIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
 import { cn } from "cn";
 import { formatDec, formatRa, roundToUncertainty } from "#/components/apps/format";
-import { Hint, ObjectLink, SourceLabel, TypeBadge } from "#/components/apps/parts";
-import type { Fact as PanelFact } from "#/components/apps/viewport/overlay";
+import { SourceLabel } from "#/components/apps/parts";
+import { Facts, OverlayCard, type Fact } from "#/components/apps/viewport/overlay";
 import { Button } from "#/components/ui/button";
+import { idPath } from "#/lib/object-paths";
+import { objectLink } from "#/lib/object-routes";
 import type { Luminary } from "./bright";
 import { designation, parallaxIsPoor, starName } from "./stars";
 import type { DistanceBody, NearbyCenter, NearbyStar } from "./types";
 import { QuantityValue, type Quantity } from "./values";
-import { idPath } from "#/lib/object-paths";
-import { objectLink } from "#/lib/object-routes";
 
 /** A distance being measured from the picked star to another, by GET /objects/{a}/distance/{b}. */
 export type Measurement =
@@ -19,285 +28,76 @@ export type Measurement =
   | { to: NearbyStar; status: "done"; body: DistanceBody }
   | { to: NearbyStar; status: "error"; message: string };
 
-function Fact({
-  label,
-  children,
-  className,
-}: {
-  label: React.ReactNode;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={cn("flex min-w-0 flex-col gap-0.5", className)}>
-      <dt className="flex items-center gap-1 text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm">{children}</dd>
-    </div>
-  );
+/** A line about the picked star: a caution about its values, or a plain note. */
+export interface Caution {
+  tone: "warn" | "info";
+  text: React.ReactNode;
 }
 
-function Position({
-  position,
-}: {
-  position: { ra: number; dec: number; epoch: number | null } | null;
-}) {
-  if (!position) return <span className="text-muted-foreground">The origin: it's the Sun</span>;
+/** The picked star's cautions, first in its card: what may be off about its values. */
+export function Cautions({ items }: { items: Caution[] }) {
+  if (items.length === 0) return null;
   return (
-    <span className="flex min-w-0 flex-col font-mono text-xs tabular-nums wrap-anywhere">
-      <span>
-        {position.ra}°, {position.dec}°
-      </span>
-      <span className="text-muted-foreground">
-        {formatRa(position.ra)} {formatDec(position.dec)}
-        {position.epoch !== null && ` · J${position.epoch}`}
-      </span>
-    </span>
-  );
-}
-
-/**
- * The card under the map: on wide screens, the star's name and actions in a narrow column
- * and its values across the rest; on narrow ones, name, values, then actions.
- */
-const CARD = "grid gap-x-10 gap-y-5 lg:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]";
-const FACTS = "grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-3 xl:grid-cols-4";
-/** The values' place on wide screens: the right column, beside the name and the actions. */
-const FACTS_PLACE = "flex min-w-0 flex-col gap-3 lg:col-start-2 lg:row-span-2 lg:row-start-1";
-
-function Eyebrow({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="text-xs tracking-[0.14em] text-muted-foreground uppercase">{children}</span>
-  );
-}
-
-/**
- * An object the API placed: the Sun, the map's origin, until a star is picked; or a star
- * searched for that the map doesn't draw as one of its own.
- */
-export function CenterDetails({
-  center,
-  catalogs,
-  eyebrow,
-  onClose,
-}: {
-  center: NearbyCenter;
-  catalogs: CatalogInfo[];
-  eyebrow: string;
-  /** Clears the pick, for a searched star. */
-  onClose?: () => void;
-}) {
-  return (
-    <div className={CARD}>
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-start justify-between gap-3">
-          <Eyebrow>{eyebrow}</Eyebrow>
-          {onClose && (
-            <Button variant="ghost" size="icon-sm" aria-label="Clear the pick" onClick={onClose}>
-              <XIcon />
-            </Button>
+    <ul className="flex flex-col gap-1.5">
+      {items.map((c, i) => (
+        <li
+          key={i}
+          className={cn(
+            "flex items-start gap-1.5 text-xs leading-relaxed",
+            c.tone === "warn" ? "text-warm" : "text-muted-foreground",
           )}
-        </div>
-        <h3 className="text-xl font-medium">
-          <ObjectLink object={center.object} />
-        </h3>
-        <TypeBadge type={center.object.object_type} className="self-start" />
-      </div>
-      <div className={FACTS_PLACE}>
-        <dl className={FACTS}>
-          <Fact label="Distance from the Sun">
-            <QuantityValue q={center.distance_from_sun} />
-          </Fact>
-          <Fact label="Position (ICRS)">
-            <Position position={center.position} />
-          </Fact>
-          <Fact label="From">
-            <SourceLabel source={center.source} catalogs={catalogs} />
-          </Fact>
-        </dl>
-        <p className="text-sm text-muted-foreground">
-          Pick any star on the map, Gaia&rsquo;s included, or one in the table, to see its values
-          here and in the panel. Search a star to fly to it.
-        </p>
-      </div>
-    </div>
-  );
-}
-
-/** A picked star of the map's own: what the API gives for it, links, and measuring to another. */
-export function StarDetails({
-  star,
-  catalogs,
-  measuring,
-  measurement,
-  onMeasure,
-  onClose,
-}: {
-  star: NearbyStar;
-  catalogs: CatalogInfo[];
-  measuring: boolean;
-  measurement: Measurement | null;
-  onMeasure: (on: boolean) => void;
-  onClose: () => void;
-}) {
-  const { photometry: ph, object } = star;
-  // No Gaia G, but CNS5's from Hipparcos: shown in Gaia's place, and named as such.
-  const fromHip = ph.g_mag === null && ph.g_mag_from_hip !== null;
-  const poor = parallaxIsPoor(star);
-  const name = starName(star);
-  const otherName = object ? designation(star.designations) : null;
-
-  return (
-    <div className={CARD}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <Eyebrow>Picked star</Eyebrow>
-          <h3 className="text-xl font-medium wrap-break-word">
-            {object ? <ObjectLink object={object} /> : name}
-          </h3>
-          {otherName && otherName !== name && (
-            <span className="font-mono text-xs text-muted-foreground">{otherName}</span>
-          )}
-          {object ? (
-            <TypeBadge type={object.object_type} className="self-start" />
+        >
+          {c.tone === "warn" ? (
+            <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0" />
           ) : (
-            <p className="text-xs text-muted-foreground">
-              No Arcosmos object is linked to this catalog row yet.
-            </p>
+            <InfoIcon className="mt-0.5 size-3.5 shrink-0" />
           )}
-        </div>
-        <Button variant="ghost" size="icon-sm" aria-label="Clear the pick" onClick={onClose}>
-          <XIcon />
-        </Button>
-      </div>
+          <span>{c.text}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
-      <div className={FACTS_PLACE}>
-        <dl className={FACTS}>
-          <Fact label="From the Sun">
-            <QuantityValue q={star.distance_from_sun} />
-          </Fact>
-          <Fact
-            label={
-              <>
-                Parallax
-                {poor && (
-                  <Hint label="About this parallax">
-                    Its error is over 20% of the parallax, so 1000 / parallax, which places the
-                    star, is biased and its distances are uncertain.
-                  </Hint>
-                )}
-              </>
-            }
-          >
-            <QuantityValue q={star.parallax} className={poor ? "text-warm" : undefined} />
-          </Fact>
-          <Fact label="Position (ICRS)">
-            <Position position={star.position} />
-          </Fact>
-          {fromHip ? (
-            <>
-              <Fact
-                label={
-                  <>
-                    G from Hipparcos
-                    <Hint label="About G from Hipparcos">
-                      CNS5's estimate: Hipparcos's Hp magnitude converted to the G band. Not a Gaia
-                      measurement.
-                    </Hint>
-                  </>
-                }
-              >
-                <QuantityValue q={ph.g_mag_from_hip} />
-              </Fact>
-              <Fact
-                label={
-                  <>
-                    G − RP from Hipparcos
-                    <Hint label="About G − RP from Hipparcos">
-                      CNS5's color from Hipparcos V and I. It isn't BP − RP: it spans about a third
-                      of BP − RP's range.
-                    </Hint>
-                  </>
-                }
-              >
-                <QuantityValue q={ph.g_rp_from_hip} />
-              </Fact>
-            </>
-          ) : (
-            <>
-              <Fact label="Gaia G">
-                <QuantityValue q={ph.g_mag} />
-              </Fact>
-              <Fact label="BP − RP">
-                <QuantityValue q={ph.bp_rp} />
-              </Fact>
-            </>
-          )}
-          <Fact
-            label={
-              <>
-                Absolute G
-                <Hint label="About absolute G">
-                  Derived by the API: G + 5 log₁₀(parallax / mas) − 10
-                  {fromHip ? ", from the G from Hipparcos" : ""}, with no extinction correction.
-                </Hint>
-              </>
-            }
-          >
-            <QuantityValue q={fromHip ? ph.absolute_g_mag_from_hip : ph.absolute_g_mag} />
-          </Fact>
-          <Fact label="Planets">
-            <span className="font-mono">{star.planet_count}</span>
-          </Fact>
-          <Fact label="From">
-            <SourceLabel source={star.source} catalogs={catalogs} />
-          </Fact>
-        </dl>
-        {fromHip ? (
-          <p className="text-xs text-muted-foreground">
-            No Gaia G: the star is too bright for Gaia. Its G and color are CNS5's estimates from
-            Hipparcos photometry, and the map draws it by them.
-          </p>
-        ) : (
-          ph.g_mag === null && (
-            <p className="text-xs text-muted-foreground">
-              No Gaia G: the star is too bright for Gaia, or Gaia didn't measure it. It's drawn dim,
-              at the smallest size.
-            </p>
-          )
-        )}
-      </div>
-
-      <div className="flex flex-col gap-4 lg:col-start-1 lg:row-start-2">
-        {object && (
-          <div className="flex flex-wrap gap-2">
-            <LookupLink id={object.id} />
-            {star.planet_count > 0 && (
-              <Button asChild variant="ghost" size="sm" className="text-nebula-soft">
-                <Link to="/apps/system" search={{ q: object.id }}>
-                  System viewer
-                  <ArrowRightIcon data-icon="inline-end" />
-                </Link>
-              </Button>
-            )}
-          </div>
-        )}
-
-        <MeasurePanel
-          star={star}
-          measuring={measuring}
-          measurement={measurement}
-          onMeasure={onMeasure}
-        />
-      </div>
+/** A row of links and actions at the foot of a card. */
+export function CardActions({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-2.5 sm:pt-3">
+      {children}
     </div>
   );
 }
+
+/** A position on the sky as the API gives it: degrees, then sexagesimal and its epoch. */
+function positionFact(
+  position: { ra: number; dec: number; epoch: number | null } | null,
+  source: string,
+): Fact {
+  return {
+    label: "Position (ICRS)",
+    wide: true,
+    value: position ? `${position.ra}°, ${position.dec}°` : "—",
+    extra: position
+      ? `${formatRa(position.ra)} ${formatDec(position.dec)}${position.epoch !== null ? ` · J${position.epoch}` : ""}`
+      : undefined,
+    source,
+  };
+}
+
+/** Its parallax's error as a share of it, or null without one. */
+function parallaxShare(p: Quantity | null | undefined) {
+  if (!p?.uncertainty || p.value <= 0) return null;
+  return p.uncertainty.value / p.value;
+}
+
+/** A share as a whole percentage. */
+const percent = (share: number) => `${Math.round(share * 100)}%`;
 
 /**
  * A value the API estimates or derives, rounded to its uncertainty, since its further digits
  * mean nothing; the value as computed shows on hover.
  */
-function DerivedValue({ q }: { q: Quantity | null | undefined }) {
+export function DerivedValue({ q }: { q: Quantity | null | undefined }) {
   const rounded = q?.uncertainty ? roundToUncertainty(q.value, q.uncertainty.value) : null;
   if (!q || !rounded) return <QuantityValue q={q} />;
   const unit = q.unit === "mag" ? "" : ` ${q.unit}`;
@@ -315,12 +115,162 @@ function DerivedValue({ q }: { q: Quantity | null | undefined }) {
   );
 }
 
+/** Its other name, under the title, where the title is a name and it has a designation. */
+export function ownSubtitle(star: NearbyStar) {
+  const other = star.object ? designation(star.designations) : null;
+  return other && other !== starName(star) ? other : undefined;
+}
+
+/** A picked star of the map's own (the nearby-stars catalogs'), in the inspector. */
+export function OwnStarCard({
+  star,
+  catalogs,
+  measuring,
+  measurement,
+  onMeasure,
+}: {
+  star: NearbyStar;
+  catalogs: CatalogInfo[];
+  measuring: boolean;
+  measurement: Measurement | null;
+  onMeasure: (on: boolean) => void;
+}) {
+  const { photometry: ph, object } = star;
+  // No Gaia G, but CNS5's from Hipparcos: shown in Gaia's place, and named as such.
+  const fromHip = ph.g_mag === null && ph.g_mag_from_hip !== null;
+  const share = parallaxShare(star.parallax);
+  const cautions: Caution[] = [];
+  if (parallaxIsPoor(star)) {
+    cautions.push({
+      tone: "warn",
+      text:
+        share === null
+          ? "Its parallax isn't positive, so 1000 / parallax, which places it, means nothing."
+          : `Its parallax's error is ${percent(share)} of it, so 1000 / parallax, which places it, is biased and its distance is uncertain.`,
+    });
+  }
+  if (fromHip) {
+    cautions.push({
+      tone: "warn",
+      text: "Too bright for Gaia: its G and color are CNS5's estimates from Hipparcos photometry, not Gaia measurements, and the map draws it by them. Its color is G − RP, not BP − RP.",
+    });
+  } else if (ph.g_mag === null) {
+    cautions.push({
+      tone: "warn",
+      text: "No G magnitude, from Gaia or Hipparcos, so the map can't draw it: only its ring shows.",
+    });
+  }
+  if (!object) {
+    cautions.push({
+      tone: "info",
+      text: "No Arcosmos object is linked to this catalog row yet, so it can't be looked up or measured to.",
+    });
+  }
+
+  const facts: Fact[] = [
+    {
+      label: "Parallax",
+      value: <QuantityValue q={star.parallax} />,
+      source: "As its catalog publishes it.",
+    },
+    fromHip
+      ? {
+          label: "G − RP (Hipparcos)",
+          value: <QuantityValue q={ph.g_rp_from_hip} />,
+          source:
+            "CNS5's color from Hipparcos V and I. Not BP − RP: it spans about a third of BP − RP's range.",
+        }
+      : {
+          label: "BP − RP",
+          value: <QuantityValue q={ph.bp_rp} />,
+          source: "Gaia's, as its catalog publishes it. The map colors the star by it.",
+        },
+    positionFact(star.position, "As its catalog publishes it, with no proper motion applied."),
+    {
+      label: "Catalog",
+      wide: true,
+      value: <SourceLabel source={star.source} catalogs={catalogs} />,
+    },
+  ];
+
+  return (
+    <OverlayCard className="sm:gap-3">
+      <Cautions items={cautions} />
+      <Facts columns={2} facts={facts} />
+      {object && (
+        <CardActions>
+          {measuring ? (
+            <MeasureRow star={star} measurement={measurement} onDone={() => onMeasure(false)} />
+          ) : (
+            <>
+              <Button variant="secondary" size="xs" onClick={() => onMeasure(true)}>
+                <RulerIcon data-icon="inline-start" />
+                Measure to another star
+              </Button>
+              <LookupLink id={object.id} />
+              {star.planet_count > 0 && (
+                <Button asChild variant="ghost" size="xs" className="text-nebula-soft">
+                  <Link to="/apps/system" search={{ q: object.id }}>
+                    Its planets
+                    <ArrowRightIcon data-icon="inline-end" />
+                  </Link>
+                </Button>
+              )}
+            </>
+          )}
+        </CardActions>
+      )}
+    </OverlayCard>
+  );
+}
+
+/** Measuring from the picked star to the next one picked. */
+function MeasureRow({
+  star,
+  measurement,
+  onDone,
+}: {
+  star: NearbyStar;
+  measurement: Measurement | null;
+  onDone: () => void;
+}) {
+  return (
+    <div className="flex w-full flex-col gap-1.5">
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-sm">
+          {measurement
+            ? `From ${starName(star)} to ${starName(measurement.to)}`
+            : "Pick another star of the map's own to measure to."}
+        </p>
+        <Button variant="ghost" size="xs" onClick={onDone}>
+          Done
+        </Button>
+      </div>
+      {measurement?.status === "pending" && (
+        <LoaderCircleIcon className="size-4 animate-spin text-muted-foreground" />
+      )}
+      {measurement?.status === "error" && (
+        <p className="text-xs text-destructive">{measurement.message}</p>
+      )}
+      {measurement?.status === "done" && (
+        <>
+          <DerivedValue q={measurement.body.data.distance} />
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            A straight line between the two, each placed at 1000 / parallax. The uncertainty comes
+            from both parallaxes&rsquo; errors.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
 /** Where an estimated G or BP − RP comes from, wherever one is shown. */
 const ESTIMATE_SOURCE =
   "Estimated by the API from Hipparcos's Hp magnitude and colors, by Gaia EDR3's published relations between the two catalogs (Riello et al. 2021, A&A 649, A3). Not a Gaia measurement.";
 
 /** A bright star's key values, for the panel. */
-export function brightFacts(luminary: Luminary): PanelFact[] {
+export function brightFacts(luminary: Luminary): Fact[] {
   const { star } = luminary;
   const estimate = star.photometry.gaia_estimate;
   return [
@@ -343,221 +293,127 @@ export function brightFacts(luminary: Luminary): PanelFact[] {
       label: "Absolute G, estimated",
       value: <DerivedValue q={estimate?.absolute_g_mag} />,
       source:
-        "Derived by the API: the estimated G + 5 log₁₀(parallax / mas) − 10, from Hipparcos's parallax. The map draws the star by it.",
+        "Derived by the API: the estimated G + 5 log₁₀(parallax / mas) − 10, from Hipparcos's parallax, with no extinction correction. The map draws the star by it.",
     },
   ];
 }
 
 /**
- * The card of one of the sky's brightest stars (bright.ts), drawn from Hipparcos: its
- * Hipparcos values as published, and the estimates the map draws it by.
+ * One of the sky's brightest stars (bright.ts), drawn from Hipparcos, in the inspector: why
+ * it isn't Gaia's, its Hipparcos values as published, and the estimates the map draws it by.
  */
-export function BrightStarDetails({
+export function BrightStarCard({
   luminary,
   catalogs,
-  onClose,
 }: {
   luminary: Luminary;
   catalogs: CatalogInfo[];
-  onClose: () => void;
 }) {
   const { star } = luminary;
   const { object, photometry: ph } = star;
   const estimate = ph.gaia_estimate;
+  const share = parallaxShare(star.parallax);
+  const cautions: Caution[] = [
+    {
+      tone: "warn",
+      text: "Drawn from Hipparcos, not Gaia: stars this bright saturate Gaia's detectors. Its G and color are estimates from Hipparcos photometry, and Gaia's own copy of it is hidden.",
+    },
+  ];
+  if (share !== null && share > 0.1) {
+    cautions.push({
+      tone: "warn",
+      text: `Its parallax's error is ${percent(share)} of it, so its distance is uncertain by about as much.`,
+    });
+  }
+  cautions.push({
+    tone: "info",
+    text: "Nothing corrects for dust, which dims and reddens the farther of the brightest stars.",
+  });
+
+  const facts: Fact[] = [
+    {
+      label: "Parallax",
+      value: <QuantityValue q={star.parallax} />,
+      source: "Hipparcos's (the 2007 new reduction), as published.",
+    },
+    {
+      label: "BP − RP, estimated",
+      value: <DerivedValue q={estimate?.bp_rp} />,
+      source: `${ESTIMATE_SOURCE} From V − I; its uncertainty is the relation's scatter. The map colors the star by it.`,
+    },
+    {
+      label: "B − V",
+      value: <QuantityValue q={ph.b_v} />,
+      source: "Hipparcos's, as published.",
+    },
+    {
+      label: "V − I",
+      value: <QuantityValue q={ph.v_i} />,
+      source: "Hipparcos's, as published.",
+    },
+    positionFact(star.position, "Hipparcos's, at its epoch, with no proper motion applied."),
+    {
+      label: "Catalog",
+      wide: true,
+      value: <SourceLabel source={star.source} catalogs={catalogs} />,
+    },
+  ];
+
   return (
-    <div className={CARD}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <Eyebrow>Picked star · from Hipparcos</Eyebrow>
-          <h3 className="text-xl font-medium wrap-break-word">
-            {object ? <ObjectLink object={object} /> : luminary.label}
-          </h3>
-          {object && (
-            <span className="font-mono text-xs text-muted-foreground">HIP {star.hip}</span>
-          )}
-          {object ? (
-            <TypeBadge type={object.object_type} className="self-start" />
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              No Arcosmos object is linked to this catalog row yet.
-            </p>
-          )}
-        </div>
-        <Button variant="ghost" size="icon-sm" aria-label="Clear the pick" onClick={onClose}>
-          <XIcon />
-        </Button>
-      </div>
-
-      <div className={FACTS_PLACE}>
-        <dl className={FACTS}>
-          <Fact
-            label={
-              <>
-                From the Sun
-                <Hint label="About this distance">
-                  Derived by the API from Hipparcos&rsquo;s parallax: 1000 / parallax. The map
-                  places the star there.
-                </Hint>
-              </>
-            }
-          >
-            <DerivedValue q={star.distance_from_sun} />
-          </Fact>
-          <Fact label="Parallax">
-            <QuantityValue q={star.parallax} />
-          </Fact>
-          <Fact label="Position (ICRS)">
-            <Position position={star.position} />
-          </Fact>
-          <Fact label="Hp (Hipparcos)">
-            <QuantityValue q={ph.hp_mag} />
-          </Fact>
-          <Fact label="B − V">
-            <QuantityValue q={ph.b_v} />
-          </Fact>
-          <Fact label="V − I">
-            <QuantityValue q={ph.v_i} />
-          </Fact>
-          <Fact
-            label={
-              <>
-                G, estimated
-                <Hint label="About the estimated G">
-                  {ESTIMATE_SOURCE} Hp plus G − Hp from{" "}
-                  {estimate?.g_mag.from === "b_v" ? "B − V" : "V − I"}, whichever of the two colors
-                  gives the smaller uncertainty.
-                </Hint>
-              </>
-            }
-          >
-            <DerivedValue q={estimate?.g_mag} />
-          </Fact>
-          <Fact
-            label={
-              <>
-                BP − RP, estimated
-                <Hint label="About the estimated BP − RP">
-                  {ESTIMATE_SOURCE} From V − I; its uncertainty is the relation&rsquo;s scatter. The
-                  map colors the star by it.
-                </Hint>
-              </>
-            }
-          >
-            <DerivedValue q={estimate?.bp_rp} />
-          </Fact>
-          <Fact
-            label={
-              <>
-                Absolute G, estimated
-                <Hint label="About the estimated absolute G">
-                  Derived by the API: the estimated G + 5 log₁₀(parallax / mas) − 10, with no
-                  extinction correction. The map draws the star by it.
-                </Hint>
-              </>
-            }
-          >
-            <DerivedValue q={estimate?.absolute_g_mag} />
-          </Fact>
-          <Fact label="From">
-            <SourceLabel source={star.source} catalogs={catalogs} />
-          </Fact>
-        </dl>
-        <p className="text-xs text-muted-foreground">
-          One of the sky&rsquo;s brightest stars, to Hp 3. They saturate Gaia&rsquo;s detectors, and
-          Gaia lacks nearly all those brighter than Hp 2 and many of the rest. So the map draws
-          every one from Hipparcos, at its position (J1991.25) and parallax, by what Gaia would have
-          measured as estimated from its photometry, and leaves out any copy Gaia has of it. Nothing
-          corrects for dust, which dims and reddens the farther of them.
-        </p>
-      </div>
-
+    <OverlayCard className="sm:gap-3">
+      <Cautions items={cautions} />
+      <Facts columns={2} facts={facts} />
       {object && (
-        <div className="flex flex-wrap gap-2 lg:col-start-1 lg:row-start-2">
+        <CardActions>
           <LookupLink id={object.id} />
-          <Button asChild variant="ghost" size="sm" className="text-nebula-soft">
+          <Button asChild variant="ghost" size="xs" className="text-nebula-soft">
             <Link to="/apps/sizes" search={{ a: "Sun", b: object.id }}>
               Its size beside the Sun
               <ArrowRightIcon data-icon="inline-end" />
             </Link>
           </Button>
-        </div>
+        </CardActions>
       )}
-    </div>
+    </OverlayCard>
   );
 }
 
-/** To the object lookup app, which has every value the API gives for it. */
+/** A star searched for that the map doesn't draw as its own, in the inspector. */
+export function FoundStarCard({
+  center,
+  catalogs,
+}: {
+  center: NearbyCenter;
+  catalogs: CatalogInfo[];
+}) {
+  return (
+    <OverlayCard className="sm:gap-3">
+      <Facts
+        columns={2}
+        facts={[
+          positionFact(center.position, "As its catalog publishes it."),
+          {
+            label: "Catalog",
+            wide: true,
+            value: <SourceLabel source={center.source} catalogs={catalogs} />,
+          },
+        ]}
+      />
+      <CardActions>
+        <LookupLink id={center.object.id} />
+      </CardActions>
+    </OverlayCard>
+  );
+}
+
+/** To the object's own page, which has every value the API gives for it. */
 export function LookupLink({ id }: { id: string }) {
   return (
-    <Button asChild variant="outline" size="sm">
+    <Button asChild variant="outline" size="xs">
       <Link {...objectLink(idPath({ id }))}>
         Every value
         <ArrowRightIcon data-icon="inline-end" />
       </Link>
     </Button>
-  );
-}
-
-function MeasurePanel({
-  star,
-  measuring,
-  measurement,
-  onMeasure,
-}: {
-  star: NearbyStar;
-  measuring: boolean;
-  measurement: Measurement | null;
-  onMeasure: (on: boolean) => void;
-}) {
-  if (!star.object) {
-    return (
-      <p className="text-xs text-muted-foreground">
-        Distances between two stars come from GET /objects/{"{a}"}/distance/{"{b}"}, which needs an
-        object for each, so this one can't be measured from.
-      </p>
-    );
-  }
-  if (!measuring) {
-    return (
-      <Button variant="secondary" size="sm" className="self-start" onClick={() => onMeasure(true)}>
-        <RulerIcon data-icon="inline-start" />
-        Measure to another star
-      </Button>
-    );
-  }
-  return (
-    <div className="flex flex-col gap-2.5 rounded-lg border border-border/70 bg-background/40 p-3">
-      <div className="flex items-start justify-between gap-2">
-        <p className="text-sm">
-          {measurement
-            ? `From ${starName(star)} to ${starName(measurement.to)}`
-            : "Now pick another star, on the map or in the table."}
-        </p>
-        <Button variant="ghost" size="xs" onClick={() => onMeasure(false)}>
-          Done
-        </Button>
-      </div>
-      {measurement?.status === "pending" && (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <LoaderCircleIcon className="size-4 animate-spin" />
-          Asking the API…
-        </p>
-      )}
-      {measurement?.status === "error" && (
-        <p className="flex items-start gap-2 text-sm text-destructive">
-          <CircleAlertIcon className="mt-0.5 size-4 shrink-0" />
-          {measurement.message}
-        </p>
-      )}
-      {measurement?.status === "done" && (
-        <div className="flex flex-col gap-1">
-          <QuantityValue q={measurement.body.data.distance} className="text-base" />
-          <p className="text-xs text-muted-foreground">
-            A straight line between the two stars, each placed at 1000 / parallax. The uncertainty
-            comes from both parallax errors.
-          </p>
-        </div>
-      )}
-    </div>
   );
 }

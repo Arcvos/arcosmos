@@ -2050,14 +2050,27 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       number the object lists: HIP 65378 names both Mizar and Mizar A, so its row
       is linked to neither. Found, one is flown to and picked; one that can't be placed says
       why, and the field is tried.
-    - Picked, the panel and the card (`brightFacts`, `BrightStarDetails` in
-      `StarDetails.tsx`) give Hipparcos's values as published and the estimates rounded.
+    - Picked, the panel (`brightFacts`, `BrightStarCard` in `StarDetails.tsx`) gives
+      Hipparcos's values as published and the estimates rounded.
     - Checked in headless Chrome on 2026-12-04: Antares, Rigel, Betelgeuse and Mizar by
       name, Alnilam's notice, Vega as its nearby row, and a click on Rigel.
   - **The pick shows in the panel**, in place of the origin: its title, type and key facts,
     with × (or Escape) to clear it. Unpicked, the panel gives the field's totals, and the cut
     from `index.json` (`cut`, else `source.cut`; `FieldSample`, which also names the release).
-    The card under the map has every value.
+  - **Everything about a pick is in the inspector, and the page below the map has only the
+    rules for every star** (decided by the user on 2026-12-06: nobody scrolls past the
+    map).
+    - The pick's card is the Viewport's `bottom` (`OwnStarCard`, `BrightStarCard`,
+      `FoundStarCard` in `StarDetails.tsx`, `FieldStarCard` in `FieldStarDetails.tsx`).
+      It holds its cautions first (`Cautions`: a poor parallax, a model distance, RUWE,
+      ESA's flags, Hipparcos's estimates), then the values the header's four facts leave
+      out, then its links and the measuring tool. It never repeats a header fact.
+    - Values the API derives are rounded to their uncertainty there (`DerivedValue`), the
+      value as computed on hover.
+    - Below the frame is only `MapNotes.tsx`: what's drawn, the streaming cutoff,
+      distances and how sure they are, how the panel prints values, what may be matched
+      wrongly, the sky behind, and the catalogs with their licenses and citations. The
+      legend, the nearby-stars table and the catalog cards are gone.
   - **Every star is drawn alike**, as the field draws its stars (points of light, below). The
     map's own stars and the Sun are one more node of the field's records (`OWN_NODE` in
     `starlayer/renderer.ts`, `ownRecords` in `field/pick.ts`), drawn and picked with the
@@ -2105,8 +2118,9 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     - Picked, it's named by `GET /objects/Gaia DR4 <id>` (or DR3, for a DR3 octree) where the
       API knows the designation (`objectByDesignation`), else by its designation. A DR4
       designation reaches a stored object through its DR3 counterpart.
-    - The card warns of what the record's flags say: a model distance, RUWE over 1.4, a
-      distance uncertain by over 10%, and ESA's unreliable astrometry and G photometry.
+    - Its card in the panel says how it was placed, and warns of what the record's flags
+      say: a model distance, RUWE over 1.4, a distance uncertain by over 10%, and ESA's
+      unreliable astrometry and G photometry.
   - **The field's requests are listed with the API calls** (`field/requests.ts`,
     `FieldRequests.tsx`). They're octree files, not API calls. The calls button counts them
     live ("+ 130 Gaia"), and the sheet's "Gaia field" tab gives totals and the latest 120.

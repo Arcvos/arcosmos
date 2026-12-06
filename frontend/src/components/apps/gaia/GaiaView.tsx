@@ -9,12 +9,10 @@ import {
 } from "react";
 import type { CatalogInfo } from "api/rpc";
 import { XIcon } from "lucide-react";
-import { cn } from "cn";
 import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
-import { CatalogCard, PanelHeading, TypeBadge } from "#/components/apps/parts";
+import { TypeBadge } from "#/components/apps/parts";
 import type { Example } from "#/components/apps/SearchForm";
 import { Button } from "#/components/ui/button";
-import { Card } from "#/components/ui/card";
 import {
   BRIGHT_QUERY,
   gaiaRecord,
@@ -44,22 +42,24 @@ import {
   designationOf,
   fieldFacts,
   fieldNote,
-  FieldStarDetails,
+  FieldStarCard,
   fieldTitle,
   type FieldSelection,
 } from "./FieldStarDetails";
 import { sphereQuery } from "./explore";
 import { ownLandmarks } from "./landmarks";
 import type { Scene } from "./map";
+import { MapNotes } from "./MapNotes";
 import { StarMap, type FieldLocator } from "./StarMap";
 import {
   brightFacts,
-  BrightStarDetails,
-  CenterDetails,
-  StarDetails,
+  BrightStarCard,
+  DerivedValue,
+  FoundStarCard,
+  OwnStarCard,
+  ownSubtitle,
   type Measurement,
 } from "./StarDetails";
-import { StarTable } from "./StarTable";
 import { useExploration, type ExploreStatus } from "./useExploration";
 import {
   centerKey,
@@ -135,67 +135,6 @@ export function nearbyQuery(query: GaiaResult["query"], cursor?: string) {
   if ("has_planets" in query && query.has_planets) params.set("has_planets", query.has_planets);
   if (cursor) params.set("cursor", cursor);
   return params.toString().replaceAll("+", "%20");
-}
-
-function Legend({ radius, sample }: { radius: string; sample: FieldSample | null }) {
-  const item = "flex items-center gap-2.5";
-  return (
-    <section className="flex flex-col gap-3 text-xs leading-relaxed text-muted-foreground">
-      <PanelHeading>Reading the map</PanelHeading>
-      <ul className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
-        <li className={item}>
-          <span className="size-1 shrink-0 rounded-full bg-[#fff1df] shadow-[0_0_3px_1px_rgb(255_210_160/0.7)]" />
-          A star, as bright as it would look from where the camera is
-        </li>
-        <li className={item}>
-          <span className="size-3 shrink-0 rounded-full border-[1.5px] border-white/70" />
-          The star under the cursor, ringed and named. Click it to see it in the panel
-        </li>
-      </ul>
-      <p className="max-w-[80ch]">
-        The Sun is the origin, and up is galactic north. Each star sits at its published position,
-        with no proper motion applied,{" "}
-        {sample?.modelDistances
-          ? `at 1000 / its parallax less ESA's zero-point where that is at least ${sample.minParallaxOverError ?? 5} times its error, else at GSP-Phot's model distance, an estimate from its spectrum, parallax and photometry. Model distances lean on a prior, and a picked star says which it has.`
-          : "at 1000 / parallax."}{" "}
-        Each is a point of light whose brightness follows its apparent magnitude from the camera.
-        Colors are the blackbody color of a main-sequence star with that BP − RP, with no correction
-        for dust: a picture, not a measurement.
-      </p>
-      <p className="max-w-[80ch]">
-        Gaia&rsquo;s stars stream in as the camera moves, the brightest as seen from it first, up to
-        about two million at once, and fade in and out rather than appear. Within {radius} of the
-        Sun the stars come from the API&rsquo;s nearby-stars catalogs instead, drawn the same way,
-        which add names and planets. The sky&rsquo;s brightest stars, to Hipparcos magnitude 3, come
-        from Hipparcos wherever they are: Gaia lacks nearly all those brighter than Hp 2 and many of
-        the rest. Each is drawn at 1000 / Hipparcos&rsquo;s parallax, by the G and BP − RP the API
-        estimates Gaia would have measured from Hipparcos&rsquo;s photometry. Gaia&rsquo;s own
-        copies of all these are left out, so none is drawn twice. The Sun, in no catalog, is drawn
-        by Casagrande &amp; VandenBerg (2018)&rsquo;s absolute G and color.
-      </p>
-      <p className="max-w-[80ch]">
-        Behind the stars is the real sky, in the direction each part of it lies:{" "}
-        <a
-          href="https://sci.esa.int/web/gaia/-/the-colour-of-the-sky-from-gaia-s-early-data-release-3-equirectangular-projection"
-          className="underline underline-offset-2 hover:text-foreground"
-        >
-          Gaia&rsquo;s map of the sky
-        </a>{" "}
-        (ESA/Gaia/DPAC,{" "}
-        <a
-          href="https://creativecommons.org/licenses/by-sa/3.0/igo/"
-          className="underline underline-offset-2 hover:text-foreground"
-        >
-          CC BY-SA 3.0 IGO
-        </a>
-        ; acknowledgement A. Moitinho). Zoomed out, the Milky Way is a model, since no picture of it
-        from outside exists. The Sun is 8.15 kpc from its center and 20.8 pc above its plane. The
-        spiral arms are Reid et al. (2019)&rsquo;s fits to maser parallaxes, continued fainter where
-        their data ends. The bar and disk follow Bland-Hawthorn &amp; Gerhard (2016). Only the stars
-        are measured positions.
-      </p>
-    </section>
-  );
 }
 
 /** A Gaia DR3 source_id as the API gives it (a string of digits), or null. */
@@ -325,7 +264,7 @@ function explorationNotices(status: ExploreStatus, extra: number): Notice[] {
     return [
       {
         tone: "info",
-        text: `Also drawing ${extra.toLocaleString("en-US")} stars loaded around where you've flown. The table lists the Sun's neighbors.`,
+        text: `Also drawing ${extra.toLocaleString("en-US")} stars loaded around where you've flown.`,
       },
     ];
   }
@@ -485,7 +424,6 @@ export function GaiaView({
   const [extraCatalogs, setExtraCatalogs] = useState<CatalogInfo[]>([]);
   const measureRun = useRef(0);
   const lookupRun = useRef(0);
-  const mapRef = useRef<HTMLDivElement>(null);
 
   // A star searched in the box, or named in the URL: the map flies to it and picks it.
   const [goTo, setGoTo] = useState<{ position: Vec3; n: number } | null>(null);
@@ -612,7 +550,7 @@ export function GaiaView({
     }
   }
 
-  function pick(key: string | null, fieldPick: FieldPick | null, from: "map" | "table") {
+  function pick(key: string | null, fieldPick: FieldPick | null) {
     setFound((f) => f && { ...f, notice: null });
     const own = key ? byKey.get(key) : undefined;
     if (measuring && picked && own && key !== selected?.key) {
@@ -632,7 +570,6 @@ export function GaiaView({
       return;
     }
     setSelected(own && key ? { kind: "star", key } : null);
-    if (from === "table") mapRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }
 
   /**
@@ -1105,11 +1042,12 @@ export function GaiaView({
           {close}
         </>
       ),
+      subtitle: ownSubtitle(picked),
       facts: [
         {
           label: "From the Sun",
-          value: <QuantityValue q={picked.distance_from_sun} />,
-          source: `Derived by the API from ${from}'s parallax: 1000 / parallax.`,
+          value: <DerivedValue q={picked.distance_from_sun} />,
+          source: `Derived by the API from ${from}'s parallax: 1000 / parallax. Rounded to its uncertainty; hover for the value as computed.`,
         },
         fromHip
           ? {
@@ -1120,8 +1058,9 @@ export function GaiaView({
           : { label: "Gaia G", value: <QuantityValue q={ph.g_mag} />, source: from },
         {
           label: "Absolute G",
-          value: <QuantityValue q={fromHip ? ph.absolute_g_mag_from_hip : ph.absolute_g_mag} />,
-          source: "Derived by the API: G + 5 log₁₀(parallax / mas) − 10.",
+          value: <DerivedValue q={fromHip ? ph.absolute_g_mag_from_hip : ph.absolute_g_mag} />,
+          source:
+            "Derived by the API: G + 5 log₁₀(parallax / mas) − 10, with no extinction correction. Rounded to its uncertainty.",
         },
         {
           label: "Planets",
@@ -1144,7 +1083,7 @@ export function GaiaView({
       facts: [
         {
           label: "From the Sun",
-          value: <QuantityValue q={selected.center.distance_from_sun} />,
+          value: <DerivedValue q={selected.center.distance_from_sun} />,
           source: `From ${sourceName(selected.center.source.catalog)}.`,
         },
       ],
@@ -1203,12 +1142,31 @@ export function GaiaView({
     };
   }
 
-  const mapLabel = `A 3D map of the stars ${sample?.release ?? "Gaia DR3"} measured around the Sun, with the ${stars.length} stars of the nearby-stars catalogs within ${radius} named, and the sky's brightest stars from Hipparcos. The table below the map lists the nearby stars.`;
+  // What's picked, in the inspector's last section: what may be off about its values, the
+  // values its key facts leave out, and where to go next. The page below the map has only
+  // the rules for every star (MapNotes).
+  const pickCard =
+    selected?.kind === "field" ? (
+      <FieldStarCard selection={selected} />
+    ) : pickedBright ? (
+      <BrightStarCard luminary={pickedBright} catalogs={catalogs} />
+    ) : picked ? (
+      <OwnStarCard
+        star={picked}
+        catalogs={catalogs}
+        measuring={measuring}
+        measurement={measurement}
+        onMeasure={toggleMeasuring}
+      />
+    ) : selected?.kind === "found" ? (
+      <FoundStarCard center={selected.center} catalogs={catalogs} />
+    ) : null;
+
+  const mapLabel = `A 3D map of the stars ${sample?.release ?? "Gaia DR3"} measured around the Sun, with the ${stars.length} stars of the nearby-stars catalogs within ${radius} named, and the sky's brightest stars from Hipparcos.`;
 
   return (
     <AppPage>
       <Viewport
-        ref={mapRef}
         pending={pending}
         hideable
         panel={
@@ -1226,12 +1184,13 @@ export function GaiaView({
             help={mapHelp}
           />
         }
+        bottom={() => pickCard}
       >
         <StarMap
           scene={scene}
           resetKey="sun"
           label={mapLabel}
-          onPick={(key, fieldPick) => pick(key, fieldPick, "map")}
+          onPick={(key, fieldPick) => pick(key, fieldPick)}
           onSettle={fieldReady ? undefined : exploration.explore}
           goTo={goTo}
           movie={movie}
@@ -1243,66 +1202,7 @@ export function GaiaView({
       </Viewport>
 
       <PageBody>
-        <section id="star-details" className="flex scroll-mt-24 flex-col gap-3">
-          <Card className={cn("px-5 py-5 sm:px-6", selected && "ring-1 ring-nebula/40")}>
-            {selected?.kind === "field" ? (
-              <FieldStarDetails selection={selected} sample={sample} onClose={clear} />
-            ) : pickedBright ? (
-              <BrightStarDetails luminary={pickedBright} catalogs={catalogs} onClose={clear} />
-            ) : picked ? (
-              <StarDetails
-                star={picked}
-                catalogs={catalogs}
-                measuring={measuring}
-                measurement={measurement}
-                onMeasure={toggleMeasuring}
-                onClose={clear}
-              />
-            ) : selected?.kind === "found" ? (
-              <CenterDetails
-                center={selected.center}
-                catalogs={catalogs}
-                eyebrow="Found"
-                onClose={clear}
-              />
-            ) : (
-              <CenterDetails center={center} catalogs={catalogs} eyebrow="The origin" />
-            )}
-          </Card>
-        </section>
-
-        <Legend radius={radius} sample={sample} />
-
-        {stars.length > 0 && (
-          <section className="flex flex-col gap-3">
-            <PanelHeading count={stars.length}>Stars within {radius} of the Sun</PanelHeading>
-            <p className="max-w-[72ch] text-sm leading-relaxed text-muted-foreground">
-              The nearby-stars catalogs&rsquo; stars the map names, nearest first, as the API orders
-              them. Distances are derived by the API from parallaxes. Magnitudes are Gaia&rsquo;s,
-              as each star&rsquo;s catalog publishes them, and absolute G is derived from G and the
-              parallax.
-            </p>
-            <Card className="py-0">
-              <StarTable
-                stars={stars}
-                centerName={center.object.canonical_name}
-                selected={selected?.key ?? null}
-                onPick={(key) => pick(key, null, "table")}
-              />
-            </Card>
-          </section>
-        )}
-
-        <section className="flex flex-col gap-3">
-          <PanelHeading count={catalogs.length}>Catalogs and how to cite them</PanelHeading>
-          <ul className="grid gap-3 md:grid-cols-2">
-            {catalogs.map((c) => (
-              <li key={c.id} className="flex">
-                <CatalogCard catalog={c} />
-              </li>
-            ))}
-          </ul>
-        </section>
+        <MapNotes sample={sample} radius={radius} catalogs={catalogs} />
       </PageBody>
     </AppPage>
   );
