@@ -8,6 +8,8 @@
 //   is the bucket. It is high (600 per 10 s), because a classroom shares one address.
 // - RL_GAIA limits the same visitors' requests that read the Gaia tiles (gaiaAdmission,
 //   below), 300 a minute.
+// - RL_UNCACHED limits the same visitors' requests that reach the database: data requests
+//   the response cache doesn't answer (uncachedAdmission, below), 300 a minute.
 //   Sign-in has a binding of its own (RL_SIGN_IN, auth.ts).
 //
 // The bindings count per Cloudflare location, approximately, and only over 10 or 60
@@ -31,6 +33,7 @@ export interface RateLimitBindings {
   RL_TEAM: Limiter
   RL_VISITOR: Limiter
   RL_GAIA: Limiter
+  RL_UNCACHED: Limiter
 }
 
 /** A plan's burst limit (plans.rate_tier). */
@@ -78,6 +81,35 @@ export function gaiaAdmission(c: Context<V1Env>): () => Promise<void> {
         undefined, { 'Retry-After': String(GAIA_READS.windowSeconds) })
     }
   })()
+}
+
+/** RL_UNCACHED's limit and window, as wrangler.jsonc sets them. */
+export const UNCACHED_REQUESTS = { limit: 300, windowSeconds: 60 }
+
+/**
+ * Middleware that counts a first-party client's visitors' data requests that reach the
+ * database, on RL_UNCACHED. Mounted after the response cache (index.ts), so it sees only
+ * what the cache didn't answer: a miss, a POST, and everything in the minutes after a data
+ * change, when nothing is cached. `isData` says whether a request's route is a data route.
+ *
+ * RL_VISITOR's 600 per 10 s is set for a classroom behind one address, and a cached answer
+ * costs the database nothing. But a script walking uncached pages through the site at that
+ * rate would ask more of the database than it has, and the site has no quota. A customer's
+ * requests are already bounded by their plan.
+ */
+export function uncachedAdmission(isData: (c: Context<V1Env>) => boolean): MiddlewareHandler<V1Env> {
+  return async (c, next) => {
+    const key = c.var.apiKey
+    if (key?.client && isData(c)) {
+      const { success } = await c.env.RL_UNCACHED.limit({ key: visitorBucket(key) })
+      if (!success) {
+        throw new ApiError(429, 'rate_limited',
+          `Too many requests that needed the database in a short time. Wait ${UNCACHED_REQUESTS.windowSeconds} seconds, then try again more slowly.`,
+          undefined, { 'Retry-After': String(UNCACHED_REQUESTS.windowSeconds) })
+      }
+    }
+    await next()
+  }
 }
 
 export const rateLimit: MiddlewareHandler<V1Env> = async (c, next) => {

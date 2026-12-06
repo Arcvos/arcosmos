@@ -16,7 +16,7 @@ import { ApiError } from './envelope.ts'
 import {
   APP_HEADER, SESSION_HEADER, VISITOR_HEADER, appHeader, sessionHeader, visitorHeader,
 } from './first-party.ts'
-import { findKey, type AccountQuota } from './key-lookup.ts'
+import { findKey, type AccountQuota, type KeyRecord } from './key-lookup.ts'
 import { periodOf } from './period.ts'
 import type { V1Env } from './router.ts'
 
@@ -97,9 +97,46 @@ export function presentedKey(header: string | undefined): string | null {
   return match[1]
 }
 
+/** How long an isolate keeps a first-party key it has looked up (FirstPartyKeys). */
+export const FIRST_PARTY_TTL_MS = 60_000
+
+/**
+ * The first-party keys an isolate has looked up lately, by digest, so the site's requests
+ * don't each cost a database query. Without it, every request the response cache answers
+ * still read the key from PostgreSQL, so a spike of visitors on one page reached the
+ * database however well it was cached.
+ *
+ * Only first-party keys are kept: they belong to no account, so the row holds no usage to
+ * go stale, and only Arcosmos creates them, so there are a handful. A customer's key is read
+ * on every request, so it is refused the moment it is revoked and its quota is current. A
+ * revoked first-party key (`pnpm ingest client-key` rotating one) is still accepted for up to
+ * FIRST_PARTY_TTL_MS by an isolate that kept it.
+ */
+export class FirstPartyKeys {
+  private readonly kept = new Map<string, { row: KeyRecord; until: number }>()
+  private readonly ttlMs: number
+
+  constructor(ttlMs = FIRST_PARTY_TTL_MS) {
+    this.ttlMs = ttlMs
+  }
+
+  /** The key with this digest: as kept, if it was looked up within the TTL, else from `find`. */
+  async lookup(digest: string, now: number, find: () => Promise<KeyRecord | undefined>): Promise<KeyRecord | undefined> {
+    const kept = this.kept.get(digest)
+    if (kept && kept.until > now) return kept.row
+    const row = await find()
+    if (row?.client && !row.revoked_at) this.kept.set(digest, { row, until: now + this.ttlMs })
+    else this.kept.delete(digest)
+    return row
+  }
+}
+
+const firstPartyKeys = new FirstPartyKeys()
+
 /**
  * Middleware that requires a good key and sets `apiKey`. One indexed lookup per request,
- * on the uncached database client, so a revoked key is refused at once.
+ * on the uncached database client, so a revoked key is refused at once; a first-party key
+ * is looked up once a minute per isolate instead (FirstPartyKeys).
  */
 export const authenticate: MiddlewareHandler<V1Env> = async (c, next) => {
   const key = presentedKey(c.req.header('authorization'))
@@ -107,7 +144,9 @@ export const authenticate: MiddlewareHandler<V1Env> = async (c, next) => {
     throw new ApiError(401, 'api_key_required',
       `Every request needs an API key, sent as \`Authorization: Bearer <key>\`. Create one at ${API_KEYS_PAGE}.`)
   }
-  const row = await findKey(c.var.dbFresh, await keyDigest(key), periodOf(new Date()))
+  const digest = await keyDigest(key)
+  const now = Date.now()
+  const row = await firstPartyKeys.lookup(digest, now, () => findKey(c.var.dbFresh, digest, periodOf(new Date(now))))
   if (!row) throw invalidKey('Arcosmos issued no such key. Check that it was copied whole.')
   if (row.revoked_at) throw invalidKey('This API key was revoked. Create a new one.')
   // Only a first-party key speaks for its visitors; from any other key the headers are ignored.

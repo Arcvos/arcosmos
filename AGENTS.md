@@ -959,6 +959,12 @@ limit, 100 positions at one request per 10, and stored objects only for now.
   `api_keys.client` (such as `arcosmos-web`). There is one active key per client.
   - `pnpm ingest client-key <name>` creates the key, or rotates it: the old key is revoked at
     once, so put the new one in place straight away. It prints the key once.
+  - **An isolate keeps a first-party key it looked up for a minute** (`FirstPartyKeys` in
+    `keys.ts`, 2026-12-06), so a request the response cache answers for the site reads
+    nothing from PostgreSQL. Before, every request looked its key up, so a crowd on one
+    cached page still reached the database once per request. A rotated key is still accepted
+    for up to that minute. A customer's key is looked up on every request, so a revoked one
+    is refused at once and its quota is current.
   - A first-party key may send `X-Arcosmos-Visitor`, the visitor's IP address. An IPv6 address
     counts as its /64.
   - It may also send `X-Arcosmos-App`, an app label recorded with the request (`blob5` in the
@@ -998,6 +1004,17 @@ limit, 100 positions at one request per 10, and stored objects only for now.
       150-290 ms of CPU, and the site has no quota. A script walking source ids through the
       site was the costliest traffic the API could be sent: about $1,000 a month per address
       at RL_VISITOR's rate, about $80 at this one.
+  - `RL_UNCACHED` allows the same visitors 300 data requests a minute that reach the
+    database: what the response cache doesn't answer, so misses, POSTs, and everything in the
+    5 minutes after a data change (`uncachedAdmission` in `rate-limit.ts`, mounted after the
+    cache in `index.ts`, 2026-12-06). A hit costs nothing against it, nor does a customer's
+    key. Past it, a 429 `rate_limited` with `Retry-After: 60`.
+    - It exists because RL_VISITOR's rate, sent as uncached pages, is more than the
+      database can serve (PS-80 is one vCPU), so one script could slow the site
+      for everyone. A visitor reading pages makes a handful of such requests each.
+    - Checked through the site on 2026-12-06: a made-up visitor was refused after about 160
+      uncached lookups (two requests each), and the pages showing the refusal weren't kept by
+      the page cache.
   - Past the limit, a request is a 429 `rate_limited` with `Retry-After: 10`.
   - The limits are counted per Cloudflare location and are approximate, so they stop bursts.
     Monthly quotas (below) account for usage. `RATE_TIERS` in `rate-limit.ts` repeats each
@@ -1176,6 +1193,8 @@ The API opens two PostgreSQL clients per request, each only when first used (`db
 - It runs after authentication, rate limits and quotas, so a hit is still checked, counted and
   recorded as its caller's request. Account routes, POSTs and errors are never cached, and no
   data route's body may depend on the caller.
+- A hit for the site, whose key an isolate keeps (`FirstPartyKeys`), touches no database at
+  all. A customer's hit still costs its key lookup, and its usage count after the response.
 - Only the body and its Content-Type are stored. CORS and the quota headers are set per request,
   hit or not. `X-Cache` says `HIT` or `MISS`; `generated_at` on a hit is when it was cached.
 - The key is the path and the query, parameters sorted, under a version: the deployed Worker's
@@ -1329,6 +1348,38 @@ the shared component allows null wherever it is used.
 - Both packages take `hono` from the workspace catalog, because client and server must run the
   same Hono version. They take `apache-arrow` from it too: the API writes `GET /stars/all`, the
   neighborhood app reads it.
+
+**The page cache** (`server/page-cache.ts`, built 2026-12-06): the site keeps the pages it
+renders for visitors who aren't signed in, in the Cache API, for 10 minutes per Cloudflare
+location (`PAGE_TTL_SECONDS`). A crowd on a shared link then costs one render per location
+every 10 minutes, and neither the API nor the database sees it. `X-Page-Cache` says `HIT`,
+`MISS` or `BYPASS`.
+
+- **The Worker's entry is `src/server.ts`** (wrangler.jsonc's `main`): TanStack Start's own
+  handler, built as its default entry builds it, wrapped in `withPageCache`. It is off under
+  `vp dev`, where code changes under a running server; `vp build` then `vp preview` runs it
+  locally.
+- **What is kept:** a GET's HTML page answered 200, or a 301 or 308, setting no cookie. Never
+  a server function's call (`/_serverFn`), `/auth/*`, or what isn't HTML (the arrow relays,
+  the sitemap). A request with a session cookie neither reads nor fills it.
+- **What keeps a page out** (`markUncacheable`):
+  - a render that read the session (`sessionCookie()`), as `/account` does;
+  - a render during which an API call was refused or failed: a 401, 403, 408, 429 or 5xx, or
+    no answer (`apiFetch`). The apps show an API error on a page that is still a 200, and it
+    mustn't be served to everyone. A 300, 400, 404 or 422 is the data's answer, so a page
+    showing it is kept.
+  - It works because every page's loaders finish before it renders. A page that defers data
+    would make its later calls outside what the render watches.
+- **The render's state is on the global object** (`Symbol.for`), not in the module: the build
+  puts one copy of `page-cache.ts` in the entry and another in the chunk the server functions
+  share. With a module-level store, `/account` was kept, its mark landing in the copy nobody
+  watched.
+- **The key** is the page's URL under the deployed version (`CF_VERSION_METADATA`), so a
+  deploy never serves a page whose scripts it no longer has. Query strings are kept as sent.
+- **Pages may lag the API by up to 10 minutes,** after an ingest too.
+- Checked with `vp preview` on 2026-12-06: pages, redirects and the star lists were kept and
+  served as hits; `/account` and a signed-in visitor's requests weren't; pages showing the
+  API's 429 weren't.
 
 **Search engines** (begun 2026-12-05; the plan and its tracker are the Claude Doc
 [Arcosmos SEO audit](https://claude.ai/artifact/5ftxsXKBMLxHuTnBpKdbUq)). The free apps are
@@ -2491,7 +2542,7 @@ Ordinary traffic is cheap: 100,000 visitors a month cost about $20-40. Abuse is 
 up a bill: the site has no quota of its own, each visitor address may make 600 API calls per
 10 s, and a Gaia-only lookup misses the response cache and costs 150-290 ms of CPU. So
 `RL_GAIA` (API keys, above) allows each visitor 300 requests a minute that read the Gaia
-tiles.
+tiles, and `RL_UNCACHED` 300 a minute that reach the database.
 
 - **In the dashboard, not the repo:**
   - a Workers spending limit (Billing > Spend Management). At the limit new invocations are
@@ -2505,13 +2556,92 @@ tiles.
 - **The Gaia octree has a bucket of its own**, `arcosmos-octree`: a custom domain makes a
   whole bucket public, and `arcosmos-dev` holds the Gaia tiles. Its hostname,
   `octree.arcosmos.space`, needs:
-  - a cache rule: cache everything (JSON isn't by default), query string out of the key;
-  - a WAF rule: GET and HEAD only, no query string, paths under `/gaia/`;
+  - a cache rule: cache everything (JSON isn't by default), query string out of the key, so
+    `?anything` can't skip the cache and read R2;
+  - a WAF custom rule (not a rate-limiting rule), Block on:
+    `(http.host eq "octree.arcosmos.space" and (not http.request.method in {"GET" "HEAD"} or http.request.uri.query ne "" or not (starts_with(http.request.uri.path, "/gaia/") or http.request.uri.path eq "/robots.txt")))`.
+    It refuses CORS preflights too, which the app never sends: its fetches are plain GETs;
   - Tiered Cache;
   - the bucket's CORS for the site (`ingest/octree-cors.json`);
   - its r2.dev address off.
 
-  R2 is then read only on a cache miss, and transfer costs nothing.
+  R2 is then read only on a cache miss, and transfer costs nothing. A made-up path under
+  `/gaia/` still reaches R2 (one read, $0.36 a million past the free 10 million a month);
+  the budget alerts watch for that. All of this was checked from outside on 2026-12-06.
+
+**Database connections** (set 2026-12-06, after the resize to PS-80). Production is a
+single-node PS-80: one vCPU and 8 GB of RAM, with a `max_connections` of 50. Three are
+reserved for superusers, and PlanetScale's own services (Patroni, its exporter, PgBouncer)
+hold about four more, which leaves about 43. Hyperdrive keeps the connections it opens, idle
+between requests, up to each config's `origin_connection_limit`:
+
+| Config | Binding | Limit |
+| --- | --- | --- |
+| `arcosmos-pg` (`02b0612c7663411895e7ee59b000407b`) | `HYPERDRIVE`, catalog reads | 25 |
+| `arcosmos-pg-fresh` (`c2f228ae28d34860b1b32f5a441d2f9c`) | `HYPERDRIVE_FRESH`, keys and usage | 8 |
+
+- **The two limits together stay below the database's,** with about 10 left for
+  `ingest:prod` (one connection per command), migrations and the dashboard. Hyperdrive
+  treats a limit as soft and can briefly pass it.
+- **History.** On PS-20 (`max_connections` 25) the limits were 12 and 5, set earlier on
+  2026-12-06.
+- **Both were 60 before that.** The cached pool could take every slot, and the fresh one then
+  couldn't open a connection. Every request looked its key up there then, so the whole API
+  would have answered 503, cached answers included. (A customer's request still does; the
+  site's key is kept per isolate now, `FirstPartyKeys`.) On 2026-12-04 `ingest:prod` was refused
+  ("remaining connection slots are reserved for roles with the SUPERUSER attribute").
+- **Idle connections after an ingest are Hyperdrive's** (user `pscale_api_…`), not
+  ingestion's. An ingest retires the response cache, so for a while every request reaches
+  PostgreSQL and Hyperdrive opens more. Within the limits that's harmless.
+- **Read or change them** from `api/`: `npx wrangler hyperdrive get <id>`, and
+  `npx wrangler hyperdrive update <id> --origin-connection-limit N`. Resizing the database
+  changes its `max_connections`, so change these with it.
+- **The server, not these connections, is the limit.**
+  - PS-80 has 1 GB of shared buffers (`effective_cache_size` 3 GB) before a 39 GB database,
+    so many uncached lookups still read from network storage. Its disk is PS-20's: every
+    size has the same baseline, 3,000 IOPS and 125 MiB/s.
+  - PS-20 was a quarter of a vCPU with 335 MB of shared buffers. The estimate there, not
+    measured, was 5 to 10 uncached page views a second, sustained. PS-80 has four times the
+    CPU, so perhaps 20 to 40 while the CPU binds, less if the disk binds first.
+  - The load test (below) measures it. A response-cache hit for the site, or a page-cache
+    hit, costs it nothing.
+- **The ingest sets its own `work_mem`** (2026-12-06): `DATABASE_WORK_MEM` in
+  `ingest/.env.production` (128MB for PS-80), applied to each ingest connection alone by
+  `connect()` in `ingest/src/arcosmos_ingest/db.py`. The API's connections keep the
+  server's default (27MB on PS-80, 11MB on PS-20). An identity sync or a SIMBAD load held
+  PS-20's CPU at 100%, its sorts and hash joins spilling to temporary files. Production's
+  value comes from that file alone, never from `ingest/.env` or the shell. Resizing the
+  database is the time to change it, as it is for the Hyperdrive limits.
+
+**Load testing** (`scripts/load-test.mjs`, 2026-12-06). It steps up the number of concurrent
+clients, each sending requests back to back, and stops at the first step past a p95 latency
+or a failure rate (`--help` lists the options). Mixes:
+
+- `--target api --mix uncached`: objects nobody has looked up lately (random Hipparcos
+  numbers, as the lookup page asks for them), cones and nearby searches at random places.
+  Nearly all miss the response cache, so this finds the database's ceiling.
+- `--target api --mix cached`: the same few answers, as a crowd on one page asks for them.
+- `--target site --mix spike`: a few shared pages, which the page cache holds. From one
+  machine the site's WAF rule and the per-visitor limits count every request as one
+  visitor, so this checks the cached path, not the site's ceiling.
+
+Local numbers say little about production: a stored star's lookup also reads its Gaia DR4
+row from R2, which `wrangler dev` fetches through the desktop (about 1.3 s locally, against
+0.25 s for a cone).
+
+**Against production**, at a quiet time, never during an ingest, and before any outreach:
+
+1. `pnpm ingest:prod client-key load-test` prints a first-party key once. With it, each
+   request names a made-up visitor from 198.18.0.0/15 (RFC 2544's range for benchmarks), so
+   the test is held to no quota and no per-visitor limit, as a crowd of real visitors isn't.
+   Its requests are app `load-test` in the requests dataset (`blob5`).
+2. `ARCOSMOS_LOAD_TEST_KEY=<key> node scripts/load-test.mjs --base https://api.arcosmos.space
+   --production --mix uncached --out uncached.json`, watching PlanetScale's dashboard (CPU,
+   memory, connections) as it runs. Then `--mix cached`.
+3. Revoke the key afterwards. No command does it: in SQL,
+   `update api_keys set revoked_at = now() where client = 'load-test' and revoked_at is null;`
+
+Not yet run against production.
 
 **The monthly refresh.** The API promises that SIMBAD and the NASA Exoplanet Archive are
 refreshed once a month (Data freshness, in the OpenAPI description). The other catalogs are

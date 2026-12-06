@@ -163,6 +163,38 @@ describe('rate limits', () => {
     }
   })
 
+  it('count a site visitor\'s data requests the cache doesn\'t answer, and refuse them once over, with a minute\'s Retry-After', async () => {
+    const visitor = { 'x-arcosmos-visitor': '203.0.113.8' }
+    // A POST is never cached, nor is an object no other request names.
+    const requests: [string, RequestInit][] = [
+      ['/api/v1/objects/resolve', { method: 'POST', headers: { ...visitor, 'content-type': 'application/json' }, body: JSON.stringify({ identifiers: ['Sirius'] }) }],
+      [`/api/v1/objects/${crypto.randomUUID()}`, { headers: visitor }],
+    ]
+    for (const [path, init] of requests) {
+      const counting = fakeLimiter(true)
+      const { response } = await apiWithBindings(path, withKey(CLIENT_KEY, init), { RL_UNCACHED: counting })
+      expect(response.status, path).not.toBe(429)
+      expect(counting.keys, path).toEqual([`${CLIENT_KEY.id}:203.0.113.8`])
+
+      const refusing = fakeLimiter(false)
+      const { response: refused, body } = await apiWithBindings(path, withKey(CLIENT_KEY, init), { RL_UNCACHED: refusing })
+      expect(refused.status, path).toBe(429)
+      expect(refused.headers.get('retry-after'), path).toBe('60')
+      expectSchema(RateLimitedSchema, body)
+    }
+  })
+
+  it('leave the database limit to a customer\'s plan, and to data routes', async () => {
+    const refusing = fakeLimiter(false)
+    const customer = await apiWithBindings(`/api/v1/objects/${crypto.randomUUID()}`, withKey(TEST_KEY), { RL_UNCACHED: refusing })
+    expect(customer.response.status).not.toBe(429)
+    const unrouted = await apiWithBindings(NO_ROUTE, withKey(CLIENT_KEY), { RL_UNCACHED: refusing })
+    expect(unrouted.response.status).toBe(404)
+    const account = await apiWithBindings('/api/v1/account', withKey(CLIENT_KEY), { RL_UNCACHED: refusing })
+    expect(account.response.status).toBe(401)
+    expect(refusing.keys).toEqual([])
+  })
+
   it('refuse a first-party request that names its visitor or app badly, with 400', async () => {
     for (const [header, value] of [['x-arcosmos-visitor', '300.1.1.1'], ['x-arcosmos-app', 'Lookup!']]) {
       const { response, body } = await apiWithBindings(NO_ROUTE, withKey(CLIENT_KEY, { headers: { [header]: value } }), {})

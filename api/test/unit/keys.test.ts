@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../src/v1/envelope.ts'
-import { KEY_PATTERN, generateKey, keyDigest, keyPrefix, presentedKey } from '../../src/v1/keys.ts'
+import type { KeyRecord } from '../../src/v1/key-lookup.ts'
+import { FirstPartyKeys, KEY_PATTERN, generateKey, keyDigest, keyPrefix, presentedKey } from '../../src/v1/keys.ts'
 
 describe('API keys', () => {
   it('generates keys in the documented format, never the same twice', () => {
@@ -57,5 +58,57 @@ describe('Authorization header', () => {
     expect(error).toBeInstanceOf(ApiError)
     expect((error as ApiError).status).toBe(401)
     expect((error as ApiError).code).toBe('invalid_api_key')
+  })
+})
+
+describe('first-party keys an isolate keeps', () => {
+  const site: KeyRecord = { id: 'site', client: 'arcosmos-web', revoked_at: null, account: null }
+  const customer: KeyRecord = {
+    id: 'customer', client: null, revoked_at: null,
+    account: { id: 'account', plan: 'free', plan_name: 'Free', monthly_requests: 10_000, rate_tier: 'free', used: 12 },
+  }
+  /** A lookup that answers `row` and counts how often it was asked. */
+  const finder = (row: KeyRecord | undefined) => {
+    const find = Object.assign(async () => (find.calls++, row), { calls: 0 })
+    return find
+  }
+
+  it('looks a first-party key up once a minute, not once a request', async () => {
+    const keys = new FirstPartyKeys(60_000)
+    const find = finder(site)
+    expect(await keys.lookup('digest', 0, find)).toEqual(site)
+    expect(await keys.lookup('digest', 59_999, find)).toEqual(site)
+    expect(find.calls).toBe(1)
+    expect(await keys.lookup('digest', 60_000, find)).toEqual(site)
+    expect(find.calls).toBe(2)
+  })
+
+  it('looks a customer\'s key up every time, so its revocation and quota are current', async () => {
+    const keys = new FirstPartyKeys(60_000)
+    const find = finder(customer)
+    await keys.lookup('digest', 0, find)
+    await keys.lookup('digest', 1, find)
+    expect(find.calls).toBe(2)
+  })
+
+  it('keeps neither a revoked first-party key nor an unknown one', async () => {
+    const keys = new FirstPartyKeys(60_000)
+    const revoked = finder({ ...site, revoked_at: new Date(0) })
+    await keys.lookup('revoked', 0, revoked)
+    await keys.lookup('revoked', 1, revoked)
+    expect(revoked.calls).toBe(2)
+    const unknown = finder(undefined)
+    expect(await keys.lookup('unknown', 0, unknown)).toBeUndefined()
+    await keys.lookup('unknown', 1, unknown)
+    expect(unknown.calls).toBe(2)
+  })
+
+  it('forgets a key once a lookup finds it revoked', async () => {
+    const keys = new FirstPartyKeys(60_000)
+    await keys.lookup('digest', 0, finder(site))
+    await keys.lookup('digest', 60_000, finder({ ...site, revoked_at: new Date(0) }))
+    const after = finder(site)
+    await keys.lookup('digest', 60_001, after)
+    expect(after.calls).toBe(1)
   })
 })

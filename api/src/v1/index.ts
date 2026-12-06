@@ -33,7 +33,7 @@ import {
   IDENTIFIERS_PER_REQUEST, QUOTA_LIMIT_HEADER, QUOTA_REMAINING_HEADER, QUOTA_RESET_HEADER,
   batchCost, countsToward, quota, requestCost,
 } from './quota.ts'
-import { RATE_TIERS, RATE_WINDOW_SECONDS, gaiaAdmission, rateLimit } from './rate-limit.ts'
+import { RATE_TIERS, RATE_WINDOW_SECONDS, gaiaAdmission, rateLimit, uncachedAdmission } from './rate-limit.ts'
 import { resolveBatch, resolveBatchRoute } from './resolve.ts'
 import { createRouter, resolutionCatalogs } from './router.ts'
 import { listSolutionsRoute, loadSolutions } from './solutions.ts'
@@ -119,6 +119,9 @@ v1.use('*', quota((c) => meteredRoute(c, V1_BASE, documentedRoutes()) !== null))
 // Repeated GET reads of data routes are answered from the Cache API (cache.ts), once the
 // request has been checked and counted above.
 v1.use('*', responseCache((c) => meteredRoute(c, V1_BASE, documentedRoutes()) !== null))
+// What the cache didn't answer reaches the database: a first-party client's visitors may
+// send only so many such requests a minute (rate-limit.ts).
+v1.use('*', uncachedAdmission((c) => meteredRoute(c, V1_BASE, documentedRoutes()) !== null))
 
 v1.onError((err, c) => {
   // A 401 names the scheme a client should authenticate with (RFC 9110). A missing

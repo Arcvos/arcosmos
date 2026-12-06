@@ -16,5 +16,7 @@ declare module "cloudflare:workers" {
     };
     /** The contact form's rate limit, per visitor address (Workers Rate Limiting). */
     RL_CONTACT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
+    /** The deployed version, part of the page cache's keys (server/page-cache.ts). */
+    CF_VERSION_METADATA?: { id: string; tag: string; timestamp: string };
   };
 }

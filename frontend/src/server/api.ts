@@ -16,6 +16,7 @@ import { env } from "cloudflare:workers";
 import { hc } from "hono/client";
 import type { AppType } from "api/rpc";
 import { identifierOf } from "#/lib/identifiers";
+import { markUncacheable, settledStatus } from "./page-cache";
 
 // API_URL is where readers reach the API: the apps' curl examples and the reference's
 // servers name it. Requests from this site go over the API service binding instead
@@ -45,9 +46,21 @@ export function apiOrigin() {
   return process.env.API_URL ?? DEFAULT_API_URL;
 }
 
-/** A request to the API: over the service binding when there is one, else to its URL. */
-export const apiFetch: typeof fetch = (input, init) =>
-  env.API ? env.API.fetch(input, init) : fetch(input, init);
+/**
+ * A request to the API: over the service binding when there is one, else to its URL. An
+ * answer that isn't the data's (a refusal, a rate limit, a failure, or none at all) keeps
+ * the page being rendered out of the page cache (server/page-cache.ts).
+ */
+export const apiFetch: typeof fetch = async (input, init) => {
+  try {
+    const res = await (env.API ? env.API.fetch(input, init) : fetch(input, init));
+    if (!settledStatus(res.status)) markUncacheable(`the API answered ${res.status}`);
+    return res;
+  } catch (err) {
+    markUncacheable("the API couldn't be reached");
+    throw err;
+  }
+};
 
 /**
  * An identifier as a path parameter. hc doesn't encode them, and names can hold '/', '#' or

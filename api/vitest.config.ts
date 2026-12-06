@@ -40,6 +40,7 @@ export default defineConfig({
           RL_VISITOR: { namespace_id: '1002', ...UNLIMITED },
           RL_SIGN_IN: { namespace_id: '1007', ...UNLIMITED },
           RL_GAIA: { namespace_id: '1008', ...UNLIMITED },
+          RL_UNCACHED: { namespace_id: '1010', ...UNLIMITED },
         },
       },
     }),

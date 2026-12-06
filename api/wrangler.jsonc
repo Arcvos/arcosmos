@@ -83,6 +83,19 @@
 			}
 		},
 		{
+			// Data requests the response cache doesn't answer, so they reach the database, for each
+			// visitor of a first-party client, keyed as RL_VISITOR is (src/v1/rate-limit.ts,
+			// uncachedAdmission). A script walking uncached pages through the site at RL_VISITOR's
+			// rate would ask more of the database than it has. (The frontend's RL_CONTACT is 1009:
+			// namespace ids are the account's.)
+			"name": "RL_UNCACHED",
+			"namespace_id": "1010",
+			"simple": {
+				"limit": 300,
+				"period": 60
+			}
+		},
+		{
 			// Sign-in traffic (/auth/*, src/auth.ts), by the visitor's address.
 			"name": "RL_SIGN_IN",
 			"namespace_id": "1007",

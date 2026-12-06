@@ -10,7 +10,7 @@ import { SkyConeResponseSchema } from '../../src/v1/cone.ts'
 import { periodOf } from '../../src/v1/period.ts'
 import { CLIENT_KEY, TEST_KEY, TEST_PLAN } from '../fixture-keys.ts'
 import {
-  apiWithBindings, closeDatabase, database, expectSchema, fakeDataset, hasDatabase, postJson, withKey,
+  apiWithBindings, closeDatabase, database, expectSchema, fakeDataset, fakeLimiter, hasDatabase, postJson, withKey,
 } from '../helpers.ts'
 import { asSignedIn, deleteTestUsers, signIn } from '../sessions.ts'
 
@@ -123,6 +123,22 @@ describeCached('a hit', () => {
     expect(site.response.headers.get('x-cache')).toBe('HIT')
     expect(site.response.headers.get('x-quota-limit')).toBeNull()
     expect(dataset.points.map((p) => p.blobs?.[3])).toEqual(['HIT'])
+  })
+
+  it('costs a site visitor nothing against the limit on requests that reach the database', async () => {
+    const path = conePath(uniqueCone())
+    const visitor = { 'x-arcosmos-visitor': '203.0.113.21' }
+    const miss = fakeLimiter(true)
+    const first = await apiWithBindings(path, withKey(CLIENT_KEY, { headers: visitor }), { RL_UNCACHED: miss })
+    expect(first.response.headers.get('x-cache')).toBe('MISS')
+    expect(miss.keys).toEqual([`${CLIENT_KEY.id}:203.0.113.21`])
+
+    // Over the limit, the visitor is still answered what the cache holds.
+    const refusing = fakeLimiter(false)
+    const hit = await apiWithBindings(path, withKey(CLIENT_KEY, { headers: visitor }), { RL_UNCACHED: refusing })
+    expect(hit.response.status).toBe(200)
+    expect(hit.response.headers.get('x-cache')).toBe('HIT')
+    expect(refusing.keys).toEqual([])
   })
 })
 
