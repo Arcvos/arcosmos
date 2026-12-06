@@ -501,13 +501,19 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
       (`_link_literature`). The name must be unique once normalized: `* mu. Cep`
       normalizes like the variable MU Cep, so μ Cep goes by HD 206936. It adds the aliases
       as identifiers in the namespace
-      `popular_name` ("Stephenson 2-18", "Garnet Star"). Resolution finds them, but canonical
-      naming ranks that namespace last, so an alias doesn't rename a star. A star that links
-      to nothing is logged as a warning.
+      `popular_name` ("St2-18", "Wd1-26"). Resolution finds them, but canonical naming ranks
+      that namespace last, so an alias doesn't rename a star. A star that links to nothing
+      is logged as a warning.
     - A star's optional `display_name` renames it: it goes in the namespace `display_name`,
-      first in `CANONICAL_NAME_ORDER`, and resolves too. For stars whose SIMBAD names are
-      only designations: Westerlund 1-26 (else "2MASS J16470540-4550367"), Stephenson
-      2-18, WOH G64.
+      first in `CANONICAL_NAME_ORDER`, and resolves too.
+      - For stars whose SIMBAD names are only designations: Westerlund 1-26 (else
+        "2MASS J16470540-4550367"), Stephenson 2-18, WOH G64.
+      - For a star whose IAU-approved name canonical naming would pass over. Among SIMBAD's
+        proper names it takes the shortest, so μ Cep would be "Erakis", not the Garnet Star
+        that the IAU's Working Group on Star Names approved on 2024-09-19 (decided by the
+        user on 2026-12-06). Erakis still resolves.
+      - That tie-break can pass over other stars' IAU names too. The lasting fix, not built,
+        is to host the IAU Catalog of Star Names and rank its names first.
     - Its record table reads the quantity and unit from columns (`quantity: { column }` in
       `measurements.ts`) and an error as `either` symmetric or two positive sides.
   - **The Sun's planets** come from the Solar System compilation (`solar-system`, from

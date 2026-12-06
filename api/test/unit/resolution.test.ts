@@ -44,7 +44,7 @@ describe('resolving a name among candidates', () => {
 
   it('needs no citations when one candidate is a better match', () => {
     const outcome = nameOutcome('Mu Cephei', [
-      row('1', { canonical_name: 'Erakis', letter_match: 1, citations: 696 }),
+      row('1', { canonical_name: 'Garnet Star', letter_match: 1, citations: 696 }),
       row('2', { canonical_name: 'MU Cep', letter_match: 0, citations: 47 }),
     ])
     if (outcome.status !== 'resolved' || outcome.resolution.method !== 'identifier') throw new Error()

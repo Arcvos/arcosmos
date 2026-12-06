@@ -35,10 +35,14 @@
 #   so mu Cep goes by HD 206936. A star that links to no single object is logged.
 # - `name` and every alias are matched as normalize_identifier writes them.
 # - `display_name`, optional, is the name the star is shown by wherever Arcosmos names it
-#   (its canonical name), for a star whose SIMBAD names are only designations, such as a
-#   2MASS number. It resolves too, so don't repeat it in `aliases`. `aliases` are names people search for that
-#   don't already resolve to it (check first: "UY Scuti" already does). They resolve to the
-#   star but don't rename it. Don't add one that names another object ("W26").
+#   (its canonical name). Give one where canonical naming would choose a worse name: for a
+#   star whose SIMBAD names are only designations, such as a 2MASS number, or one whose
+#   IAU-approved name it would pass over (it takes the shortest of SIMBAD's proper names, so
+#   mu Cep would be "Erakis", not the Garnet Star). It resolves too, so don't repeat it in
+#   `aliases`.
+# - `aliases` are names people search for that don't already resolve to the star (check
+#   first: "UY Scuti" already does). They resolve to the star but don't rename it. Don't add
+#   one that names another object ("W26").
 # - Quantities: angular_diameter_limb_darkened (limb-darkened or Rosseland), mas;
 #   angular_diameter_uniform_disk, mas; parallax, mas; distance, pc or kpc;
 #   effective_temperature, K; luminosity, L_sun; log_luminosity, log10(L_sun); radius, R_sun.
@@ -593,10 +597,15 @@ aliases = []
 # 2005), 641 pc (Montarges et al. 2019) or 421 pc (Wiesemeyer et al. 2026, with a different
 # diameter, 16.85 mas in the H band from a thesis). Hence radii from about 760 to 1420 R_sun.
 # JMDC's 800 nm diameter (20.58 mas) measures the molecular layer around the star.
+#
+# The IAU's Working Group on Star Names approved "Garnet Star" for it on 2024-09-19. SIMBAD
+# lists two proper names, "Erakis" and "Herschel's Garnet Star", and canonical naming would
+# take the shorter, Erakis; the display name gives it the IAU's. Erakis still resolves.
 
 [[star]]
 name = "HD 206936"
-aliases = ["Garnet Star"]
+display_name = "Garnet Star"
+aliases = []
 
   [[star.values]]
   quantity = "angular_diameter_limb_darkened"

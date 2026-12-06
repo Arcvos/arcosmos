@@ -145,9 +145,10 @@ function LiteraturePage() {
         </List>
         <p>
           Three stars whose SIMBAD names are only designations go by the names astronomers use:
-          Westerlund 1-26 (otherwise 2MASS J16470540-4550367), Stephenson 2-18 and WOH G64. Other
-          familiar names, such as the Garnet Star for μ Cephei, resolve to the star without renaming
-          it.
+          Westerlund 1-26 (otherwise 2MASS J16470540-4550367), Stephenson 2-18 and WOH G64. μ Cephei
+          goes by the Garnet Star, the name the IAU approved for it in 2024, rather than Erakis, an
+          older name SIMBAD also lists. Other familiar names, such as St2-18 for Stephenson 2-18,
+          resolve to the star without renaming it.
         </p>
         <p>
           The{" "}

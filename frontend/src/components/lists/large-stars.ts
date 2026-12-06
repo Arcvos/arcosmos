@@ -11,7 +11,7 @@
 /** A star of the list: what the API is asked for, and the name it's known by where that isn't its own. */
 export interface LargeStar {
   q: string;
-  /** A better-known name to print under the star's own, as "μ Cephei" under Erakis. */
+  /** A better-known name to print under the star's own, as "μ Cephei" under the Garnet Star. */
   known?: string;
 }
 
@@ -24,7 +24,7 @@ export const LARGE_STARS: LargeStar[] = [
   { q: "KY Cyg", known: "KY Cygni" },
   { q: "UY Sct", known: "UY Scuti" },
   { q: "RW Cep", known: "RW Cephei" },
-  { q: "mu Cep", known: "μ Cephei, Herschel's Garnet Star" },
+  { q: "mu Cep", known: "μ Cephei" },
   { q: "S Per", known: "S Persei" },
   { q: "rho Cas", known: "ρ Cassiopeiae" },
   { q: "Pistol Star" },
