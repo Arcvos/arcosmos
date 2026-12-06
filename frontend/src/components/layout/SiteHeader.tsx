@@ -1,16 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, type LinkProps } from "@tanstack/react-router";
-import {
-  ArrowRightIcon,
-  CombineIcon,
-  CrosshairIcon,
-  DatabaseIcon,
-  EarthIcon,
-  FlaskConicalIcon,
-  MenuIcon,
-  OrbitIcon,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowRightIcon, DatabaseIcon, MenuIcon, type LucideIcon } from "lucide-react";
 import { APPS as APP_LIST } from "#/components/apps/app-list";
 import { Wordmark } from "#/components/brand/Wordmark";
 import { AccountMenu, MobileAccountButton } from "#/components/layout/AccountMenu";
@@ -43,7 +33,6 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "#/components/ui/sheet";
-import { LAB_IDS } from "#/lib/lab-ids";
 
 /** A page that exists goes through the router (`to`); a placeholder is a plain `href`. */
 type Destination = { to: LinkProps["to"] } | { href: string };
@@ -55,67 +44,24 @@ type NavEntry = {
   badge?: string;
 } & Destination;
 
-// Placeholder destinations (href "#") until these pages exist.
-
-const PRODUCT: NavEntry[] = [
-  {
-    title: "Object resolution",
-    href: "#",
-    description: "Turn any name, alias or catalog ID into one canonical object.",
-    icon: CrosshairIcon,
-  },
-  {
-    title: "Spatial queries",
-    href: "#",
-    description: "Cone searches and true 3D proximity, measured in light-years.",
-    icon: OrbitIcon,
-  },
-  {
-    title: "Cross-matching",
-    href: "#",
-    description: "Match sources across catalogs, with epoch and proper motion handled.",
-    icon: CombineIcon,
-  },
-  {
-    title: "Exoplanets",
-    href: "#",
-    description: "Every confirmed planet, normalized and linked to its host star.",
-    icon: EarthIcon,
-  },
-  {
-    title: "Research Platform",
-    href: "#",
-    description: "Shareable datasets, reproducible workflows and team workspaces.",
-    icon: FlaskConicalIcon,
-    badge: "Soon",
-  },
-];
+// No Product menu until its pages exist: of its entries (object resolution, spatial queries,
+// cross-matching, exoplanets, the Research Platform), only the API reference had a page.
 
 const SOURCES: NavEntry[] = DATA_SOURCES;
 
-// Demo apps built on the public API (components/apps/app-list.ts), and one still to come.
-const APPS: NavEntry[] = [
-  ...APP_LIST.map(({ title, to, description, icon, badge }) => ({
-    title,
-    to,
-    description,
-    icon,
-    badge,
-  })),
-  {
-    title: "Exoplanet explorer",
-    href: "#",
-    description: "Filter and plot confirmed planets by size, orbit and temperature.",
-    icon: EarthIcon,
-    badge: "Soon",
-  },
-];
+// Demo apps built on the public API (components/apps/app-list.ts).
+const APPS: NavEntry[] = APP_LIST.map(({ title, to, description, icon, badge }) => ({
+  title,
+  to,
+  description,
+  icon,
+  badge,
+}));
 
 type HeaderLink = { title: string } & Destination;
 
+// Classroom (/labs) is left out for now; the footer still links it.
 const LINKS: HeaderLink[] = [
-  // A clone of the public repo has no labs (lib/labs.ts), so no Classroom to link to.
-  ...(LAB_IDS.length > 0 ? [{ title: "Classroom", to: "/labs" } as const] : []),
   { title: "Docs", to: "/docs/api" },
   { title: "Pricing", to: "/pricing" },
 ];
@@ -135,19 +81,28 @@ export function SiteHeader() {
           <NavigationMenuList className="gap-1">
             <NavigationMenuItem>
               <NavigationMenuTrigger className="bg-transparent text-foreground/80 hover:text-foreground data-open:text-foreground">
-                Product
+                Apps
               </NavigationMenuTrigger>
               <NavigationMenuContent>
-                <ul className="grid w-160 grid-cols-[15rem_1fr] gap-1">
-                  <li className="row-span-5">
-                    <FeaturedCard />
-                  </li>
-                  {PRODUCT.map((entry) => (
-                    <li key={entry.title}>
-                      <MenuEntry entry={entry} />
-                    </li>
-                  ))}
-                </ul>
+                <div className="w-140">
+                  <ul className="grid grid-cols-2 gap-1">
+                    {APPS.map((entry) => (
+                      <li key={entry.title}>
+                        <MenuEntry entry={entry} />
+                      </li>
+                    ))}
+                  </ul>
+                  <Separator className="my-1" />
+                  <NavigationMenuLink asChild>
+                    <Link to="/docs/api" className="justify-between px-3 text-muted-foreground">
+                      <span>
+                        <span className="text-foreground">Built on the public API.</span> Every app
+                        shows the calls it makes.
+                      </span>
+                      <ArrowRightIcon />
+                    </Link>
+                  </NavigationMenuLink>
+                </div>
               </NavigationMenuContent>
             </NavigationMenuItem>
 
@@ -172,35 +127,8 @@ export function SiteHeader() {
                       className="justify-between px-3 text-muted-foreground"
                     >
                       <span>
-                        <span className="text-foreground">Gaia DR4</span> arrives December 2026.
-                        Every release gets its own namespace.
-                      </span>
-                      <ArrowRightIcon />
-                    </Link>
-                  </NavigationMenuLink>
-                </div>
-              </NavigationMenuContent>
-            </NavigationMenuItem>
-
-            <NavigationMenuItem>
-              <NavigationMenuTrigger className="bg-transparent text-foreground/80 hover:text-foreground data-open:text-foreground">
-                Apps
-              </NavigationMenuTrigger>
-              <NavigationMenuContent>
-                <div className="w-140">
-                  <ul className="grid grid-cols-2 gap-1">
-                    {APPS.map((entry) => (
-                      <li key={entry.title}>
-                        <MenuEntry entry={entry} />
-                      </li>
-                    ))}
-                  </ul>
-                  <Separator className="my-1" />
-                  <NavigationMenuLink asChild>
-                    <Link to="/docs/api" className="justify-between px-3 text-muted-foreground">
-                      <span>
-                        <span className="text-foreground">Built on the public API.</span> Every app
-                        shows the calls it makes.
+                        <span className="text-foreground">Gaia DR4</span> is here, beside DR3.
+                        Every release keeps its own name.
                       </span>
                       <ArrowRightIcon />
                     </Link>
@@ -244,33 +172,6 @@ function Logo() {
     <Link to="/" aria-label="Arcosmos home" className="shrink-0 rounded-sm py-2">
       <Wordmark className="text-[0.95rem]" />
     </Link>
-  );
-}
-
-function FeaturedCard() {
-  return (
-    <NavigationMenuLink asChild>
-      <Link
-        to="/docs/api"
-        className="relative isolate h-full flex-col items-start justify-end gap-2 overflow-hidden bg-secondary p-4 hover:bg-secondary focus:bg-secondary"
-      >
-        <span
-          aria-hidden="true"
-          className="absolute inset-0 -z-10 bg-[radial-gradient(120%_70%_at_0%_100%,color-mix(in_oklab,var(--color-nebula)_60%,transparent),transparent_65%),radial-gradient(70%_50%_at_100%_0%,rgb(255_255_255/0.12),transparent_70%)]"
-        />
-        <span
-          aria-hidden="true"
-          className="absolute inset-0 -z-10 opacity-70 bg-[radial-gradient(circle_at_18%_22%,#fff_0.6px,transparent_1.2px),radial-gradient(circle_at_72%_14%,#fff_0.5px,transparent_1px),radial-gradient(circle_at_86%_48%,#d6c4ff_0.7px,transparent_1.4px),radial-gradient(circle_at_40%_40%,#fff_0.4px,transparent_1px),radial-gradient(circle_at_60%_70%,#fff_0.5px,transparent_1px)]"
-        />
-        <Badge variant="outline" className="border-nebula/50 bg-background/40 text-foreground">
-          API v1
-        </Badge>
-        <span className="font-brand text-sm tracking-[0.18em] text-foreground">ARCOSMOS API</span>
-        <span className="text-[13px] leading-snug text-foreground/75">
-          Gaia, SIMBAD, VizieR and the NASA Exoplanet Archive behind one query.
-        </span>
-      </Link>
-    </NavigationMenuLink>
   );
 }
 
@@ -342,10 +243,9 @@ function MobileNav() {
         </SheetHeader>
 
         <nav aria-label="Mobile" className="flex-1 overflow-y-auto px-5 py-2">
-          <Accordion type="multiple" defaultValue={["product"]}>
-            <MobileGroup value="product" title="Product" entries={PRODUCT} />
-            <MobileGroup value="sources" title="Data sources" entries={SOURCES} />
+          <Accordion type="multiple" defaultValue={["apps"]}>
             <MobileGroup value="apps" title="Apps" entries={APPS} />
+            <MobileGroup value="sources" title="Data sources" entries={SOURCES} />
           </Accordion>
           <ul className="flex flex-col border-t border-border/60 py-2">
             {LINKS.map((link) => (

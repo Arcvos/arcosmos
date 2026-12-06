@@ -3,7 +3,6 @@ import { APPS } from "#/components/apps/app-list";
 import { Wordmark } from "#/components/brand/Wordmark";
 import { STAR_LISTS } from "#/components/lists/lists";
 import { DATA_SOURCES } from "#/components/sources/sources";
-import { LAB_IDS } from "#/lib/lab-ids";
 
 interface FooterLink {
   title: string;
@@ -27,16 +26,7 @@ export function SiteFooter() {
     { title: "Apps", to: "/apps", links: APPS },
     { title: "Star lists", links: STAR_LISTS },
     { title: "Data sources", to: "/sources", links: DATA_SOURCES },
-    // A clone of the public repo has no labs (lib/labs.ts), so no Classroom to link to.
-    ...(LAB_IDS.length > 0
-      ? [
-          {
-            title: "Classroom",
-            to: "/labs" as const,
-            links: [{ title: "Labs on real data", to: "/labs" as const }],
-          },
-        ]
-      : []),
+    // No Classroom (/labs) column for now, as the header has no Classroom link.
     { title: "Developers", to: "/docs/api", links: DEVELOPERS },
   ];
 

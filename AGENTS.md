@@ -258,8 +258,8 @@ is to be public.
   its test runner. Inside the frontend package, their imports, types, lint and tests work
   with no configuration.
 - **A clone of the public repo has no `frontend/private/`, and still builds, tests and runs.**
-  The site finds labs by glob (`src/lib/labs.ts`), so it simply has none. The Classroom link
-  and the H–R diagram's pointer to its lab hide, and `/labs` says there are none.
+  The site finds labs by glob (`src/lib/labs.ts`), so it simply has none. The H–R diagram's
+  pointer to its lab hides, and `/labs` says there are none.
 - **The frontend's deploy refuses to run without it** (`scripts/check-labs.mjs`), since it
   would take the labs off the site. `ARCOSMOS_DEPLOY_WITHOUT_LABS=1` deploys without them on
   purpose.
@@ -2338,10 +2338,10 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
   - **Not built yet:** turning a figure in 3D by its stars' parallaxes, real faint stars
     behind it, and other sky cultures' figures.
 
-**Classroom** (`/labs`, in the header beside Docs) is the section for teaching: labs built on
-the apps' instruments. The apps under `/apps` stay free and public; the labs are what is to be
-sold. So far there is one lab, on the H–R diagram, and nothing is charged for or gated but the
-instructor's keys.
+**Classroom** (`/labs`, left out of the header and footer for now; the H–R diagram and the
+sitemap still link it) is the section for teaching: labs built on the apps' instruments. The
+apps under `/apps` stay free and public; the labs are what is to be sold. So far there is one
+lab, on the H–R diagram, and nothing is charged for or gated but the instructor's keys.
 
 - **Three layers, kept apart:**
   - **The engine** (`components/labs/`) knows no instrument. `engine.ts` has the types
@@ -2363,8 +2363,7 @@ instructor's keys.
   - It also makes a lab's links (`labPage`, `stepLink`, `stepUrl`) and a report's
     `reportSource`.
   - A lab's id is its folder's name, which `lib/labs.test.ts` holds.
-  - `lib/lab-ids.ts` lists the labs without loading them, for the header and the plain
-    diagram's pointer.
+  - `lib/lab-ids.ts` lists the labs without loading them, for the plain diagram's pointer.
   - Content may import the engine, an instrument's lab interface and the registry's types.
     `lab.ts` goes to the browser, so it must never import `keys.ts`.
 - **Pages** (`routes/labs/`):
