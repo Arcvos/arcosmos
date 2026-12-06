@@ -33,6 +33,7 @@ import {
   FIELD_PICK_MIN,
   FIELD_PICK_PAD,
   FIELD_VISIBLE,
+  fieldLight,
   PSF_NORM,
   psfRadius,
 } from "./starlayer/psf";
@@ -185,8 +186,9 @@ export function galaxyView(
 
 /**
  * The Gaia field's exposure: the apparent magnitude at which a field star's light, summed
- * over its pixels, is 1 (starlayer/psf.ts). A magnitude fainter, it has 40% of that light;
- * brighter, more, until its core saturates and its glow shows.
+ * over its pixels, is 1 (starlayer/psf.ts). Fainter, it has less, though more slowly than the
+ * magnitude says (FIELD_FAINT_SLOPE), so dim stars still show; brighter, more, until its core
+ * saturates and its glow shows.
  */
 export const FIELD_FULL = 8;
 /** How strong the field's flares are (starlayer/flare.ts): a crowd's, as starLook gives. */
@@ -322,7 +324,7 @@ function fieldRadius(absG: number, depth: number) {
   if (Number.isNaN(absG)) return FIELD_PICK_MIN - FIELD_PICK_PAD;
   const m = absG + distanceModulusPc(Math.max(depth, 1e-6));
   const ratio = Math.min(globalThis.devicePixelRatio || 1, 2);
-  const peak = 10 ** (-0.4 * (m - FIELD_FULL)) * PSF_NORM * ratio * ratio;
+  const peak = fieldLight(m, FIELD_FULL) * PSF_NORM * ratio * ratio;
   return Math.max(FIELD_PICK_MIN - FIELD_PICK_PAD, psfRadius(peak, FIELD_VISIBLE) / ratio);
 }
 

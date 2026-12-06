@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { PSF_FWHM, PSF_NORM, psf, psfRadius } from "./psf";
+import { FIELD_FAINT_SLOPE, fieldLight, PSF_FWHM, PSF_NORM, psf, psfRadius } from "./psf";
 
 describe("a field star's point-spread function", () => {
   it("is half its peak at half its width", () => {
@@ -21,6 +21,20 @@ describe("a field star's point-spread function", () => {
       }
       expect(Math.abs(sum - 1)).toBeLessThan(0.01);
     }
+  });
+
+  // Dim stars (red dwarfs a few parsecs off) are lifted, but never past a brighter star.
+  it("lifts the light of stars fainter than the exposure, keeping their order", () => {
+    expect(fieldLight(8, 8)).toBe(1);
+    for (const m of [-2, 3, 7.5]) expect(fieldLight(m, 8)).toBeCloseTo(10 ** (-0.4 * (m - 8)), 10);
+    let last = Infinity;
+    for (let m = 8.5; m <= 17; m += 0.5) {
+      const light = fieldLight(m, 8);
+      expect(light).toBeGreaterThan(10 ** (-0.4 * (m - 8)));
+      expect(light).toBeLessThan(last);
+      last = light;
+    }
+    expect(fieldLight(9, 8) / fieldLight(10, 8)).toBeCloseTo(10 ** (0.4 * FIELD_FAINT_SLOPE), 10);
   });
 
   it("finds where the light falls to a level", () => {

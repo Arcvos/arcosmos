@@ -2116,8 +2116,11 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     - uploads take at most 6 MB a frame;
     - moving fast, the faintest magnitude drawn rises, up to 4 magnitudes.
   - **Each field star is a point of light** (`starlayer/psf.ts`), not a map star's disc.
-    - Its light follows its apparent magnitude: 1 at `FIELD_FULL` (8, the exposure), and
-      40% of that a magnitude fainter.
+    - Its light follows its apparent magnitude: 1 at `FIELD_FULL` (8, the exposure), more
+      for a brighter star. Fainter, it falls at 0.65 of the true rate (`FIELD_FAINT_SLOPE`,
+      `fieldLight`; 2026-12-06): 55% of that a magnitude fainter, not 40%. At the true rate a
+      red dwarf a few parsecs off (G 11 or 12) was a speck of 1 to 2% grey until the camera
+      closed right in; now it's a dim dot, still fainter than any brighter star.
     - The light is spread by a Moffat profile 1.6 canvas pixels wide at half its peak. So a
       faint star is a sharp point, and a bright one saturates to a white core with a glow in
       its color.
@@ -2126,8 +2129,11 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       few pixels.
     - Drawn as the map's crowd look did (a 3 px disc with a sub-pixel body), the field
       looked blurred.
-  - **Nothing pops:** a field star fades to nothing at the cutoff, which eases toward the
-    budget's. A new node also fades in over 400 ms. The field's light adds up in a
+  - **Nothing pops:** a field star fades to nothing over the magnitude before the cutoff
+    (`FIELD_CUT_SOFT`, 1.5 until 2026-12-06), which eases toward the budget's. The cutoff
+    sits near G 9.7 to 9.9 around the Sun, so a red dwarf a few parsecs from the camera
+    (G 11 to 12) is past it and not drawn: flown to, Wolf 359 shows only its ring. A new
+    node also fades in over 400 ms. The field's light adds up in a
     half-float target, laid onto the canvas through 1 − e^−x, so faint stars make a haze
     and crowds never clip.
   - **The field and the model Galaxy trade places by zoom** (`fieldShown` in `map.ts`):

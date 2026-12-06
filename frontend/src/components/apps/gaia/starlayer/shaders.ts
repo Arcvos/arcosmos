@@ -17,8 +17,12 @@ import { FLARE_GLSL, SPIKE_STRENGTH } from "./flare";
 import { PALETTE_GLSL, RIM_GLOW } from "./palette";
 import { FIELD_PICK_MIN, FIELD_PICK_PAD, FIELD_VISIBLE, PSF_GLSL } from "./psf";
 
-/** Magnitudes over which a star fades out before the cutoff (FIELD_VERTEX). */
-export const FIELD_CUT_SOFT = 1.5;
+/**
+ * Magnitudes over which a star fades out before the cutoff (FIELD_VERTEX). Nothing pops
+ * however narrow, since the cutoff eases (field/loader.ts); wider dims more of the stars
+ * shown. At 1.5, a star a magnitude short of a cutoff of G 9.7 had under half its light.
+ */
+export const FIELD_CUT_SOFT = 1;
 
 /** The camera and projection. */
 const CAMERA = `
@@ -95,9 +99,10 @@ void main() {
  * in millimag, flags. Positions are heliocentric, so uEye is the camera's from the Sun.
  *
  * Each star is a point of light (psf.ts) as the sky would show it: its light, summed over its
- * pixels, is 1 at apparent magnitude uFull and 40% of that a magnitude fainter. It fades out
- * entirely toward uCut, the faintest the level of detail reaches (field/lod.ts), so a star
- * never pops: by the time its node is loaded or dropped, it has faded to nothing. The quad
+ * pixels, is 1 at apparent magnitude uFull, and falls more slowly than the magnitude past it
+ * (fieldLight), so dim stars still show. It fades out entirely toward uCut, the faintest the
+ * level of detail reaches (field/lod.ts), so a star never pops: by the time its node is
+ * loaded or dropped, it has faded to nothing. The quad
  * covers only as far as its light reaches the floor, so a faint star costs a few pixels.
  *
  * uDevice is canvas pixels per CSS pixel. The light is per canvas pixel, so a star's light
@@ -136,7 +141,7 @@ float magnitude() {
 // The light at its center (psf.ts) for apparent magnitude m: its light, summed over its
 // canvas pixels, fading out toward the cutoff; at most what a glare PSF_MAX_REACH wide holds.
 float peakOf(float m) {
-  float light = uAlpha * exp2(-1.32877 * (m - uFull))
+  float light = uAlpha * fieldLight(m, uFull)
     * (1.0 - smoothstep(uCut - ${FIELD_CUT_SOFT.toFixed(2)}, uCut, m)) * uDevice * uDevice;
   return min(light * PSF_NORM, psfPeakFor(PSF_MAX_REACH * uDevice));
 }

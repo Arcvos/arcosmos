@@ -23,6 +23,24 @@ export const PSF_ALPHA = PSF_FWHM / (2 * Math.sqrt(2 ** (1 / PSF_BETA) - 1));
 /** The light at its center for a star whose light, summed over every pixel, is 1. */
 export const PSF_NORM = (PSF_BETA - 1) / (Math.PI * PSF_ALPHA ** 2);
 
+/**
+ * How fast a field star's light falls past the exposure (FIELD_FULL in map.ts), as a share of
+ * the true rate: at 0.65 each magnitude fainter has 1.82 times less light, not 2.512. At the
+ * true rate a red dwarf a few parsecs from the camera (G 11 or 12) was a speck of 1 or 2% grey
+ * unless the camera closed right in. Now it shows as a dot, still fainter than any brighter
+ * star. Brighter than the exposure, the light follows the magnitude exactly.
+ */
+export const FIELD_FAINT_SLOPE = 0.65;
+
+/**
+ * A field star's light, summed over its pixels, at apparent magnitude `m`: 1 at the exposure
+ * `full`, more for a brighter star, less for a fainter one (FIELD_FAINT_SLOPE).
+ */
+export function fieldLight(m: number, full: number) {
+  const dm = m - full;
+  return 10 ** (-0.4 * (dm > 0 ? dm * FIELD_FAINT_SLOPE : dm));
+}
+
 /** The faintest light drawn, in the field's float target (renderer.ts): far below a step of 8 bits. */
 export const PSF_FLOOR = 1 / 4096;
 
@@ -62,6 +80,12 @@ const float PSF_A2 = ${glsl(PSF_ALPHA ** 2)};
 const float PSF_NORM = ${glsl(PSF_NORM)};
 const float PSF_FLOOR = ${glsl(PSF_FLOOR)};
 const float PSF_MAX_REACH = ${PSF_MAX_REACH.toFixed(1)};
+const float FIELD_FAINT_SLOPE = ${glsl(FIELD_FAINT_SLOPE)};
+// A star's light, summed over its pixels, at apparent magnitude m for exposure full (fieldLight).
+float fieldLight(float m, float full) {
+  float dm = m - full;
+  return exp2(-1.3287712 * (dm > 0.0 ? dm * FIELD_FAINT_SLOPE : dm));
+}
 // The light at squared distance d2, canvas pixels squared, as a share of the center's: β = 2.5.
 float psf(float d2) {
   float t = 1.0 / (1.0 + d2 / PSF_A2);
