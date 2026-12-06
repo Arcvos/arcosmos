@@ -14,6 +14,15 @@ import { viewGaia } from "#/server/gaia";
 interface GaiaSearch {
   /** A star to fly to and pick. The map is always around the Sun. */
   q?: string;
+  /** For measuring a device: pins the Gaia field's budget, as `800k` or `1.5m` (field/budget.ts). */
+  budget?: string;
+  /** For measuring a device: shows frame times and the field's budget over the map (PerfReadout). */
+  perf?: true;
+}
+
+/** Whether a flag is set: `?perf`, `?perf=1`, not `?perf=0` or `?perf=false`. */
+function searchFlag(raw: unknown) {
+  return raw !== undefined && raw !== false && raw !== 0 && raw !== "0" && raw !== "false";
 }
 
 /** The map's origin, whose neighbors the nearby-stars catalogs name. */
@@ -42,7 +51,12 @@ function searchString(raw: unknown) {
 export const Route = createFileRoute("/apps/gaia")({
   validateSearch: (search: Record<string, unknown>): GaiaSearch => {
     const q = searchString(search.q);
-    return q ? { q } : {};
+    const budget = searchString(search.budget);
+    return {
+      ...(q ? { q } : {}),
+      ...(budget ? { budget } : {}),
+      ...(searchFlag(search.perf) ? { perf: true as const } : {}),
+    };
   },
   // The same stars whatever the query: a query only flies the map (GaiaView, find).
   loader: () => viewGaia({ data: { q: ORIGIN, radius: OWN_RADIUS, planets: false } }),
@@ -59,7 +73,7 @@ export const Route = createFileRoute("/apps/gaia")({
 });
 
 function GaiaPage() {
-  const { q } = Route.useSearch();
+  const { q, budget, perf } = Route.useSearch();
   const result = Route.useLoaderData();
   const pending = useRouterState({ select: (s) => s.status === "pending" });
 
@@ -70,7 +84,16 @@ function GaiaPage() {
       </PanelPage>
     );
   }
-  return <GaiaView q={q} result={result} first={result.first} pending={pending} />;
+  return (
+    <GaiaView
+      q={q}
+      budget={budget}
+      perf={perf}
+      result={result}
+      first={result.first}
+      pending={pending}
+    />
+  );
 }
 
 /** The panel on its own, at the top of the page, when the map can't be drawn. */

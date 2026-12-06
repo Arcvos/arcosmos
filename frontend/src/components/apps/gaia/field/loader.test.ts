@@ -162,6 +162,58 @@ describe("the field loader", () => {
     expect(server.aborted).toBeGreaterThan(0);
   });
 
+  it(
+    "draws to a new budget, its pool growing with it but never shrinking",
+    { timeout: 60_000 },
+    async () => {
+      const server = fakeServer();
+      const gpu = fakeGpu();
+      const loader = new FieldLoader({
+        base: "/octree",
+        gpu: gpu.gpu,
+        onChange: () => {},
+        fetch: server.fetch,
+        budget: 20_000,
+        maxInFlight: 8,
+      });
+      await loader.start();
+      let now = 1000;
+      const settle = async (frames: number) => {
+        let uploaded = false;
+        for (let i = 0; i < frames; i++) {
+          uploaded = loader.frame(eyeAt([100, 0, 0]), 50, now).uploaded || uploaded;
+          server.answer();
+          await flush();
+          now += 16;
+        }
+        return uploaded;
+      };
+      expect(await settle(40)).toBe(true);
+      expect(loader.held.pool).toBe(30_000);
+      expect(loader.debug.selection!.stars).toBeLessThanOrEqual(20_000);
+
+      loader.setBudget(60_000);
+      expect(loader.budget).toBe(60_000);
+      expect(loader.held.pool).toBe(90_000);
+      await settle(80);
+      const more = loader.debug.selection!.stars;
+      expect(more).toBeGreaterThan(20_000);
+      expect(more).toBeLessThanOrEqual(60_000);
+      for (const id of loader.debug.selection!.wanted) expect(loader.debug.loaded).toContain(id);
+      // Settled, nothing more to upload.
+      expect(loader.frame(eyeAt([100, 0, 0]), 50, now).uploaded).toBe(false);
+
+      // Down again: fewer stars drawn, and the pool keeps its size, so nothing fading is evicted.
+      const held = loader.held.stars;
+      loader.setBudget(20_000);
+      await settle(40);
+      expect(loader.debug.selection!.stars).toBeLessThanOrEqual(20_000);
+      expect(loader.held.pool).toBe(90_000);
+      expect(loader.held.stars).toBe(held);
+      expect(gpu.max).toBeLessThanOrEqual(90_000);
+    },
+  );
+
   it("draws only nodes in view, and fades a new one in", async () => {
     const server = fakeServer();
     const gpu = fakeGpu();

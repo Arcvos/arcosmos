@@ -26,6 +26,7 @@ import {
   type GaiaRelease,
   type OctreeIndexJson,
 } from "./octree";
+import { DESKTOP_BUDGET, TOUCH_LADDER } from "./budget";
 import { inView, magnitudeOf, select, type FieldEye, type Selection } from "./lod";
 import { readRecord, type FieldRecord } from "./pick";
 import { populatedField, type PopulatedField } from "./places";
@@ -53,6 +54,8 @@ export interface FieldFrame {
   stars: number;
   /** Still fading or uploading: draw another frame. */
   busy: boolean;
+  /** Whether it uploaded nodes to the GPU: a frame that measures the upload, not the budget. */
+  uploaded: boolean;
 }
 
 /** A sphere, heliocentric, pc. */
@@ -96,6 +99,8 @@ export interface FieldSpec {
   base: string;
   hidden: FieldHidden | null;
   log?: FieldRequestLog;
+  /** A budget the address pins (`?budget=`, budget.ts); else the device's own plan. */
+  budget?: number | null;
 }
 
 export type FieldState = "loading" | "ready" | "unavailable";
@@ -121,9 +126,9 @@ export interface FieldOptions {
   fetch?: typeof fetch;
   /** Where to record each request (requests.ts). */
   log?: FieldRequestLog;
-  /** Stars drawn at most. */
+  /** Stars drawn at most (setBudget changes it). */
   budget?: number;
-  /** Stars the GPU holds at most, drawn or not. */
+  /** Stars the GPU holds at most, drawn or not: by default POOL_SHARE times the budget. */
   pool?: number;
   maxInFlight?: number;
   /** Bytes uploaded to the GPU in one frame at most. */
@@ -147,6 +152,8 @@ export const FIELD_BASE = import.meta.env.DEV
   : "https://octree.arcosmos.space/gaia/dr4/v1";
 
 export const FADE_MS = 400;
+/** The GPU holds up to this many times the budget: what's drawn, prefetched and fading out. */
+const POOL_SHARE = 1.5;
 /** How quickly the cutoff follows the budget's, seconds to close most of the gap. */
 const CUT_EASE_S = 0.35;
 /** Magnitudes past the cutoff to prefetch, and how much of the budget to spend on it. */
@@ -228,12 +235,13 @@ export class FieldLoader {
   private speedMag = 0;
   private hidden: FieldHidden | null = null;
   private drawn = 0;
+  private uploadedBytes = 0;
 
   constructor(options: FieldOptions) {
     const coarse =
       typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
     this.o = {
-      budget: coarse ? 600_000 : 2_000_000,
+      budget: coarse ? TOUCH_LADDER[0] : DESKTOP_BUDGET,
       pool: 0,
       maxInFlight: 6,
       uploadBytes: 6 * 1024 * 1024,
@@ -242,7 +250,7 @@ export class FieldLoader {
       ...options,
       log: options.log ?? null,
     };
-    if (!this.o.pool) this.o.pool = Math.round(this.o.budget * 1.5);
+    if (!this.o.pool) this.o.pool = Math.round(this.o.budget * POOL_SHARE);
     this.indexRead = new Promise((resolve) => (this.indexSettle = resolve));
   }
 
@@ -373,6 +381,29 @@ export class FieldLoader {
     while (this.ids.size > ID_CACHE) this.ids.delete(this.ids.keys().next().value!);
   }
 
+  /** Stars drawn at most. */
+  get budget(): number {
+    return this.o.budget;
+  }
+
+  /** Stars the GPU holds now, drawn or not, and at most. */
+  get held(): { stars: number; pool: number } {
+    return { stars: this.poolStars, pool: this.o.pool };
+  }
+
+  /**
+   * Draws at most `budget` stars from the next frame on (budget.ts, BudgetGovernor). The
+   * cutoff eases to the new one, so stars fade in or out rather than pop. The pool grows with
+   * the budget but never shrinks, so lowering the budget evicts nothing still fading out: it
+   * stays POOL_SHARE times the most the budget has been.
+   */
+  setBudget(budget: number) {
+    if (budget === this.o.budget) return;
+    this.o.budget = budget;
+    this.o.pool = Math.max(this.o.pool, Math.round(budget * POOL_SHARE));
+    this.dirty = true;
+  }
+
   status(): FieldStatus {
     return {
       state: this.state,
@@ -427,7 +458,9 @@ export class FieldLoader {
   /** What to draw now, for the camera now. `scale` is the camera's distance from its focus, pc. */
   frame(eye: FieldEye, scale: number, now: number): FieldFrame {
     const index = this.index;
-    if (!index || this.stopped) return { draws: [], cut: NaN, stars: 0, busy: false };
+    if (!index || this.stopped) {
+      return { draws: [], cut: NaN, stars: 0, busy: false, uploaded: false };
+    }
     const dt = this.lastFrame ? Math.min(0.25, (now - this.lastFrame) / 1000) : 0;
     this.lastFrame = now;
     this.trackSpeed(eye.eye, scale, dt);
@@ -474,7 +507,13 @@ export class FieldLoader {
     }
     this.drawn = stars;
     const easing = Math.abs(target - this.cutShown) > 0.01;
-    return { draws, cut: this.cutShown, stars, busy: fading || easing || uploading };
+    return {
+      draws,
+      cut: this.cutShown,
+      stars,
+      busy: fading || easing || uploading,
+      uploaded: this.uploadedBytes > 0,
+    };
   }
 
   /** How fast the camera moves, in its own distances from its focus a second, as magnitudes to drop. */
@@ -579,6 +618,7 @@ export class FieldLoader {
 
   /** Uploads arrived nodes still wanted, brightest first, within the frame's byte budget. */
   private upload(now: number, eye: Vec3) {
+    this.uploadedBytes = 0;
     if (!this.arrived.length) return false;
     const s = this.selection!;
     const rank = new Map<number, number>();
@@ -603,6 +643,7 @@ export class FieldLoader {
       this.poolStars += next.count;
       bytes += next.bytes.byteLength;
     }
+    this.uploadedBytes = bytes;
     return this.arrived.length > 0;
   }
 

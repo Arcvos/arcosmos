@@ -2211,16 +2211,47 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       catalogs' stars around wherever the camera settles, as the neighborhood does.
     - Measured on 2026-12-05 in a fresh desktop browser: the opening view fetches 124 files
       (82 MB, 7.5 MB of it the index), and three minutes of the movie about 300 (110 MB).
-  - **Which nodes** (`lod.ts`): brightest first as seen from the camera, until a budget of 2M
-    stars (600k on touch screens). Where the budget ends sets the cutoff magnitude. The next
-    nodes past it are prefetched.
+  - **Which nodes** (`lod.ts`): brightest first as seen from the camera, until the star budget
+    (below). Where the budget ends sets the cutoff magnitude. The next nodes past it are
+    prefetched.
     - A node is taken whole by its brightest star at the nearest point of its cube, so the
       octree's root has the Sun a third of the way across (`gaia_octree.py`), never on a
       node's face. With the root centered on it, the full DR4 octree's starting view drew
       only stars brighter than G = 3.3; built off center, it reaches 8.7.
+  - **The star budget** (`field/budget.ts`, built 2026-12-06): 2M on a desktop. A touch screen
+    (`(pointer: coarse)`) starts at 600k and climbs a ladder to 2M (800k, 1M, 1.25M, 1.6M)
+    while its frames keep pace, never below 600k (`BudgetGovernor`). Before then, 600k was a
+    fixed guess, never measured on a phone.
+    - **What more stars cost a phone:** GPU time every frame (a quad each, its vertex shader
+      run four times), 20 bytes each on the GPU for 1.5 times the budget (60 MB at 2M), and
+      their nodes' download. Frames show it first, so they're what the governor watches.
+    - **Frames** (`FramePace`): a gap counts only when the next frame was asked for in time
+      to come straight after the last (from within a frame, or from input before the next
+      vsync). The screen's pace is the fastest window median kept (30 gaps), never past
+      30 Hz's, since a page loading the index runs 90 ms frames. The target is that pace, at
+      most 60 fps, so a phone in Low Power Mode climbs at 30. Gaps alone can't tell Low Power
+      Mode from a GPU that only manages 30, so the target is the fastest pace seen, not the
+      screen's promise.
+    - **Steps:** up a rung once 90 frames drawing at least 85% of the budget keep within 1.2
+      times the target at the 90th percentile; down a rung once 30 frames that a rung lower
+      would draw fewer stars in have a median past 1.5 times it. Frames that upload nodes,
+      and 1.5 s after a step, don't count. A rung stepped down from is closed for 30 s,
+      doubling each time it fails again, up to 8 minutes.
+    - The cutoff eases to a new budget, so nothing pops. The pool grows with the budget and
+      never shrinks (`setBudget`), so stepping down evicts nothing still fading out.
+    - Chrome's Data Saver (`navigator.connection.saveData`) holds a phone at 600k: more stars
+      means more to download. Safari says nothing of iOS's Low Data Mode.
+    - **For measuring a device:** `?budget=800k` (or `1.5m`, or a count) pins the budget on
+      any device, and `?perf` shows frame times, the budget and why, the stars drawn and held,
+      and the pixels drawn over the map (`PerfReadout.tsx`). The route keeps both
+      (`validateSearch`) and GaiaView reads them once, so a search keeps them.
+    - Checked in headless Chrome as a 390 × 844 phone (on the desktop's RTX 3070) on
+      2026-12-06: it climbed from 600k to 2M in about 12 s and held. Not yet tried on a real
+      phone.
   - **The loader's bounds** (`loader.ts`), pinned by a fast fly-through in `loader.test.ts`:
     - at most 6 fetches in flight, and a fetch no longer wanted is aborted;
-    - the GPU holds at most 1.5 times the budget, least recently drawn evicted first;
+    - the GPU holds at most 1.5 times the budget, least recently drawn evicted first (1.5
+      times the most it has been, on a touch screen);
     - uploads take at most 6 MB a frame;
     - moving fast, the faintest magnitude drawn rises, up to 4 magnitudes.
   - **Each field star is a point of light** (`starlayer/psf.ts`), not a map star's disc.

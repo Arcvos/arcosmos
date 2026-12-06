@@ -30,6 +30,7 @@ import {
   type PanelHeader,
 } from "#/components/apps/viewport/ViewportPanel";
 import { brightMapStars, brightSightlines, placeBright, type Luminary } from "./bright";
+import { parseBudget } from "./field/budget";
 import { FIELD_BASE, type FieldHidden, type FieldState, type FieldStatus } from "./field/loader";
 import type { FieldSample, GaiaRelease } from "./field/octree";
 import { fieldMapStar, type FieldPick } from "./field/pick";
@@ -295,12 +296,21 @@ function foundMapStar(star: NearbyCenter, origin: NearbyCenter): MapStar {
  */
 export function GaiaView({
   q,
+  budget,
+  perf,
   result,
   first,
   pending,
 }: {
   /** A star to fly to, from the URL. */
   q: string | undefined;
+  /**
+   * For measuring a device, from the address the page opened with: `?budget=` pins the Gaia
+   * field's budget (field/budget.ts), `?perf` shows what drawing costs over the map. Read
+   * once, so a search made later, whose address drops them, keeps them.
+   */
+  budget?: string;
+  perf?: boolean;
   result: GaiaResult;
   first: NearbyBody;
   pending: boolean;
@@ -349,6 +359,7 @@ export function GaiaView({
   // leaves out by Gaia DR3 id (a DR4 octree gives each star's DR3 counterpart), and the
   // brightest stars along their sightlines. Its state is the app's; its counts and requests
   // only what shows them (field/status.ts, field/requests.ts).
+  const [rendering] = useState(() => ({ budget: parseBudget(budget), perf: perf === true }));
   const [fieldStatus] = useState(fieldStatusStore);
   const [fieldLog] = useState(() => new FieldRequestLog());
   const [fieldState, setFieldState] = useState<FieldState | null>(null);
@@ -383,8 +394,8 @@ export function GaiaView({
     return { spheres, ids, sightlines };
   }, [stars, foundStars, centerFromSun, echo.radius.pc, sightlines]);
   const field = useMemo(
-    () => ({ base: FIELD_BASE, hidden: fieldHidden, log: fieldLog }),
-    [fieldHidden, fieldLog],
+    () => ({ base: FIELD_BASE, hidden: fieldHidden, log: fieldLog, budget: rendering.budget }),
+    [fieldHidden, fieldLog, rendering.budget],
   );
 
   // Without the field (no WebGL2, or the octree can't be reached), the map loads the
@@ -1195,6 +1206,7 @@ export function GaiaView({
           field={field}
           onFieldStatus={onFieldStatus}
           locator={locator}
+          perf={rendering.perf}
         />
       </Viewport>
 

@@ -32,6 +32,7 @@ import {
   type Flight,
   type View,
 } from "./camera";
+import { BudgetGovernor, deviceBudgetPlan, FramePace, type BudgetPlan } from "./field/budget";
 import type { Galaxy } from "./galaxy/renderer";
 import { labelState } from "./labels";
 import { FieldLoader, type FieldHidden, type FieldSpec, type FieldStatus } from "./field/loader";
@@ -57,6 +58,7 @@ import {
   type Scene,
 } from "./map";
 import { movie as playMovie, movieSetOf } from "./movie";
+import { PerfReadout, usePerfStore } from "./PerfReadout";
 import { OWN_NODE, startStarLayer, type FieldPass, type StarLayer } from "./starlayer/renderer";
 import type { MapStar, Vec3 } from "./stars";
 
@@ -205,6 +207,7 @@ export function StarMap({
   field,
   onFieldStatus,
   locator,
+  perf = false,
 }: {
   scene: Scene;
   resetKey: string;
@@ -232,6 +235,8 @@ export function StarMap({
   onFieldStatus?: (status: FieldStatus) => void;
   /** Set to find stars in the field for a search, while the map is up. */
   locator?: RefObject<FieldLocator | null>;
+  /** Show what drawing costs over the map: frame times and the field's budget (PerfReadout). */
+  perf?: boolean;
 }) {
   const onSettleRef = useRef(onSettle);
   onSettleRef.current = onSettle;
@@ -241,6 +246,9 @@ export function StarMap({
   onFieldStatusRef.current = onFieldStatus;
   const onMovieRef = useRef(onMovie);
   onMovieRef.current = onMovie;
+  const perfRef = useRef(perf);
+  perfRef.current = perf;
+  const perfReadings = usePerfStore();
   const viewport = useViewport();
   /** The interface is hidden (Viewport's `bare`): the map draws the stars and sky alone. */
   const bareRef = useRef(viewport.bare);
@@ -420,6 +428,15 @@ export function StarMap({
     let fieldHidden: FieldHidden | null | undefined;
     let statusAt = 0;
     let statusSent = "";
+    // How fast frames come (field/budget.ts): the gap before this frame, when a fair measure,
+    // and whether a frame is being drawn (a frame asked for from within one comes straight
+    // after it). The governor moves the field's budget by them, on a touch screen.
+    const pace = new FramePace();
+    let inFrame = false;
+    let frameGap: number | null = null;
+    let plan: BudgetPlan | null = null;
+    let governor: BudgetGovernor | null = null;
+    let perfAt = 0;
     /** Answers the searches waiting for the field (locator). */
     const answerWaiters = (loader: FieldLoader | null) => {
       for (const resolve of loaderWaiters.current.splice(0)) resolve(loader);
@@ -432,11 +449,14 @@ export function StarMap({
         return null;
       }
       if (!field) {
+        plan ??= deviceBudgetPlan(spec.budget ?? null);
+        governor ??= new BudgetGovernor(plan.ladder);
         field = new FieldLoader({
           base: spec.base,
           gpu: { upload: layer.uploadField, free: layer.freeField },
           onChange: () => request(),
           log: spec.log,
+          budget: governor.budget,
         });
         loaderRef.current = field;
         void field.start();
@@ -451,6 +471,36 @@ export function StarMap({
         camera.current.distance,
         now,
       );
+      const gap = frameGap;
+      frameGap = null;
+      const budget = governor?.observe({
+        now,
+        gap,
+        drawn: frame.stars,
+        uploaded: frame.uploaded,
+        target: pace.target,
+      });
+      if (budget) {
+        field.setBudget(budget);
+        request();
+      }
+      if (perfRef.current && plan && now - perfAt > 500) {
+        perfAt = now;
+        const screen = window.devicePixelRatio || 1;
+        perfReadings.set({
+          now,
+          gaps: pace.recentGaps,
+          target: pace.target,
+          interval: pace.interval,
+          budget: field.budget,
+          plan,
+          last: governor?.last ?? null,
+          drawn: frame.stars,
+          cut: frame.cut,
+          held: field.held,
+          ratio: { screen, drawn: Math.min(screen, 2) },
+        });
+      }
       const status = field.status();
       const said = `${status.state}:${status.drawn}:${status.nodes}:${status.inFlight}`;
       if (said !== statusSent && (now - statusAt > 500 || status.state !== "ready")) {
@@ -578,6 +628,8 @@ export function StarMap({
     };
     const frame = (now: number) => {
       raf = 0;
+      inFrame = true;
+      frameGap = pace.frame(now);
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
       last = now;
       let again = false;
@@ -627,13 +679,16 @@ export function StarMap({
           again = true;
         }
       }
-      if (again) raf = requestAnimationFrame(frame);
+      if (again) request();
       else last = 0;
       // A name still fading wants frames of its own, though nothing else moves.
-      if (draw() && !raf) raf = requestAnimationFrame(frame);
+      if (draw()) request();
+      inFrame = false;
     };
     const request = () => {
-      if (!raf) raf = requestAnimationFrame(frame);
+      if (raf) return;
+      pace.requested(performance.now(), inFrame);
+      raf = requestAnimationFrame(frame);
     };
     redraw.current = request;
     stopTurning.current = () => {
@@ -1294,6 +1349,7 @@ export function StarMap({
           </ViewportButton>
         )}
       </ViewportControls>
+      {perf && <PerfReadout store={perfReadings} />}
       {/* The keys are in the inspector's ? popover; the sky's credit stays on the frame. */}
       {!viewport.bare && (
         <p className="pointer-events-none absolute right-4 bottom-3 hidden text-right text-[11px] text-muted-foreground/80 sm:block">
