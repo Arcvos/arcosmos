@@ -14,6 +14,9 @@ export const SITE_ORIGIN = "https://arcosmos.space";
 
 export const SITE_NAME = "Arcosmos";
 
+/** Where the site's code lives: the header and the about page link it. */
+export const SOURCE_REPO = "https://github.com/Arcvos/arcosmos";
+
 type QueryValue = string | number | boolean | null | undefined;
 
 /**

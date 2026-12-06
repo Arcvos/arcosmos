@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { ArrowRightIcon, DatabaseIcon, MenuIcon, type LucideIcon } from "lucide-react";
 import { APPS as APP_LIST } from "#/components/apps/app-list";
+import { GitHubMark } from "#/components/brand/GitHubMark";
 import { Wordmark } from "#/components/brand/Wordmark";
 import { AccountMenu, MobileAccountButton } from "#/components/layout/AccountMenu";
 import { DATA_SOURCES } from "#/components/sources/sources";
@@ -33,6 +34,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "#/components/ui/sheet";
+import { SOURCE_REPO } from "#/lib/site";
 
 /** A page that exists goes through the router (`to`); a placeholder is a plain `href`. */
 type Destination = { to: LinkProps["to"] } | { href: string };
@@ -64,6 +66,7 @@ type HeaderLink = { title: string } & Destination;
 const LINKS: HeaderLink[] = [
   { title: "Docs", to: "/docs/api" },
   { title: "Pricing", to: "/pricing" },
+  { title: "About", to: "/about" },
   { title: "Contact", to: "/contact" },
 ];
 
@@ -128,8 +131,8 @@ export function SiteHeader() {
                       className="justify-between px-3 text-muted-foreground"
                     >
                       <span>
-                        <span className="text-foreground">Gaia DR4</span> is here, beside DR3.
-                        Every release keeps its own name.
+                        <span className="text-foreground">Gaia DR4</span> is here, beside DR3. Every
+                        release keeps its own name.
                       </span>
                       <ArrowRightIcon />
                     </Link>
@@ -152,6 +155,16 @@ export function SiteHeader() {
         </NavigationMenu>
 
         <div className="ml-auto flex items-center gap-2">
+          <Button
+            asChild
+            variant="ghost"
+            size="icon-lg"
+            className="text-foreground/80 hover:text-foreground"
+          >
+            <a href={SOURCE_REPO} aria-label="Arcosmos on GitHub" title="Arcosmos on GitHub">
+              <GitHubMark className="size-5" />
+            </a>
+          </Button>
           <AccountMenu />
           {/* On phones both actions live in the menu, which leaves the header room for it. */}
           <Button asChild size="lg" className="hidden px-3.5 sm:inline-flex">

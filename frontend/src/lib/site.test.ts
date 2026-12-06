@@ -76,6 +76,7 @@ describe("the sitemap", () => {
     expect(urls).toContain(`${SITE_ORIGIN}/`);
     expect(urls).toContain(`${SITE_ORIGIN}/apps`);
     expect(urls).toContain(`${SITE_ORIGIN}/sources`);
+    expect(urls).toContain(`${SITE_ORIGIN}/about`);
     for (const app of APPS) expect(urls).toContain(`${SITE_ORIGIN}${String(app.to)}`);
     for (const list of STAR_LISTS) expect(urls).toContain(`${SITE_ORIGIN}${list.to}`);
   });

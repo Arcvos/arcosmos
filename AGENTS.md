@@ -1452,7 +1452,8 @@ meant to bring visitors from search, so every public page is built to be found:
   and each lab activity as a `LearningResource`. Only leaf routes give it: the router
   doesn't dedupe JSON-LD as it does meta tags.
 - **`/sitemap.xml`** (`lib/sitemap.ts`) lists the home page, the hubs, every app, star list,
-  constellation, source, lab and activity, the reference, the guides and pricing, each by its canonical address. Then
+  constellation, source, lab and activity, the reference, the guides, pricing, about and
+  contact, each by its canonical address. Then
   the pages of well-known objects, systems and comparisons (`lib/notable-objects.ts`),
   resolved in batches when it's asked for (`server/object-pages.ts`, about 0.6 s for some
   500 addresses):

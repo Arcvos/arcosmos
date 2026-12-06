@@ -3,19 +3,25 @@ import { APPS } from "#/components/apps/app-list";
 import { Wordmark } from "#/components/brand/Wordmark";
 import { STAR_LISTS } from "#/components/lists/lists";
 import { DATA_SOURCES } from "#/components/sources/sources";
+import { SOURCE_REPO } from "#/lib/site";
 
-interface FooterLink {
-  title: string;
-  to: LinkProps["to"];
-}
+/** A page of the site (`to`), or a page elsewhere (`href`). */
+type FooterLink = { title: string } & ({ to: LinkProps["to"] } | { href: string });
 
 const DEVELOPERS: FooterLink[] = [
   { title: "API reference", to: "/docs/api" },
   { title: "Guides", to: "/docs/guides" },
   { title: "Pricing", to: "/pricing" },
   { title: "Get an API key", to: "/api-keys" },
-  { title: "Contact", to: "/contact" },
 ];
+
+const ABOUT: FooterLink[] = [
+  { title: "About Arcosmos", to: "/about" },
+  { title: "Contact", to: "/contact" },
+  { title: "Source on GitHub", href: SOURCE_REPO },
+];
+
+const LINK = "text-sm text-foreground/75 transition-colors hover:text-foreground";
 
 /**
  * Every public page, as plain links on every page. The header's menus put their links on
@@ -29,6 +35,7 @@ export function SiteFooter() {
     { title: "Data sources", to: "/sources", links: DATA_SOURCES },
     // No Classroom (/labs) column for now, as the header has no Classroom link.
     { title: "Developers", to: "/docs/api", links: DEVELOPERS },
+    { title: "About", to: "/about", links: ABOUT },
   ];
 
   return (
@@ -52,12 +59,15 @@ export function SiteFooter() {
               <ul className="flex flex-col gap-2">
                 {column.links.map((link) => (
                   <li key={link.title}>
-                    <Link
-                      to={link.to}
-                      className="text-sm text-foreground/75 transition-colors hover:text-foreground"
-                    >
-                      {link.title}
-                    </Link>
+                    {"to" in link ? (
+                      <Link to={link.to} className={LINK}>
+                        {link.title}
+                      </Link>
+                    ) : (
+                      <a href={link.href} className={LINK}>
+                        {link.title}
+                      </a>
+                    )}
                   </li>
                 ))}
               </ul>
