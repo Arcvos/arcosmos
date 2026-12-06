@@ -391,6 +391,30 @@ pnpm ingest gaia-octree --slice G:/arcosmos-gaia/dr4-slice --out D:/arcosmos-gai
 - **Drawing it:** put the octree's directory in `frontend/.env.local` as
   `GAIA_OCTREE_DIR=D:/arcosmos-gaia/octree-dr4-20kpc`, and `pnpm dev` serves it to the Gaia
   app at `/gaia-octree`. The app reads the release from `index.json`.
+- **Hosting it:** in production the app reads the octree from the public bucket
+  `arcosmos-octree`, at `https://octree.arcosmos.space`, through Cloudflare's cache (Cost
+  guardrails, in AGENTS.md). `gaia-octree-upload` puts it there
+  ([gaia_octree_upload.py](src/arcosmos_ingest/gaia_octree_upload.py)):
+
+  ```sh
+  pnpm ingest gaia-octree-upload --octree D:/arcosmos-gaia/octree-dr4-20kpc --prefix gaia/dr4/v1
+  ```
+
+  - **Checked first:** every file must hold the bytes the index says before any is sent.
+    `index.json` goes last, and `robots.txt` at the bucket's root keeps crawlers off the
+    hostname.
+  - **Immutable:** each file is stored with `Cache-Control: public, max-age=31536000,
+    immutable`, so the prefix ends in a version. A new build goes under a new version, and
+    the app's `FIELD_BASE` with it. An object already there with other bytes (its ETag is
+    the MD5) stops the upload.
+  - **Resuming:** a rerun sends only what's missing. `--dry-run` checks the octree and
+    counts what would go.
+  - **Credentials:** those of `ingest/.env`, whose R2 token must include the bucket.
+  - **CORS:** the bucket's rule (`octree-cors.json`) lets only the site read it from a
+    browser. From `api/`:
+    `npx wrangler r2 bucket cors set arcosmos-octree --file ../ingest/octree-cors.json`.
+  - **Cost:** the DR4 octree is 300,994 files, 34.9 GB. That is about 301,000 Class A
+    writes, within R2's free million a month, and $0.52 a month of storage.
 
 The builds on the desktop:
 

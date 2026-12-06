@@ -63,9 +63,10 @@ export function FieldRequestsView({ log, base }: { log: FieldRequestLog; base: s
         star&rsquo;s Gaia source_id, for the nodes whose stars the map names. The map hides its own
         stars by Gaia DR3 id: in a DR4 octree, from{" "}
         <code className="font-mono">dr3/&lt;key&gt;.bin</code>, each star&rsquo;s DR3 counterpart,
-        else from its ids. A node no longer wanted is cancelled. In development they come from the
-        directory <code className="font-mono">GAIA_OCTREE_DIR</code> names, served at{" "}
-        <code className="font-mono">{base}</code>; nothing hosts them in production yet.
+        else from its ids. A node no longer wanted is cancelled. They&rsquo;re served at{" "}
+        <code className="font-mono">{base}</code>: in development from the directory{" "}
+        <code className="font-mono">GAIA_OCTREE_DIR</code> names, and in production from a public
+        bucket, through Cloudflare&rsquo;s cache, where each build keeps its own path.
       </p>
       <dl className="grid grid-cols-4 gap-x-4 gap-y-2 sm:grid-cols-7">
         {facts.map(([label, value]) => (
@@ -85,7 +86,9 @@ export function FieldRequestsView({ log, base }: { log: FieldRequestLog; base: s
             className={cn("flex items-baseline gap-3 px-1", STATUS[r.status])}
           >
             <span className="w-14 shrink-0">{r.status === "pending" ? "…" : r.status}</span>
-            <span className="min-w-0 flex-1 truncate text-foreground/85">{r.path}</span>
+            <span className="min-w-0 flex-1 truncate text-foreground/85">
+              {r.path.startsWith(`${base}/`) ? r.path.slice(base.length + 1) : r.path}
+            </span>
             <span className="w-16 shrink-0 text-right tabular-nums">
               {r.status === "done" ? bytes(r.bytes) : ""}
             </span>

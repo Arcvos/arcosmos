@@ -1,6 +1,6 @@
 // Every request the Gaia field makes (loader.ts): its index, its nodes' stars, and the Gaia
-// DR3 ids of the nodes whose stars it hides or names. In development they go to the octree
-// the dev server serves (FIELD_BASE); hosted, the same paths will go wherever the octree is.
+// DR3 ids of the nodes whose stars it hides or names, under FIELD_BASE: the octree the dev
+// server serves in development, the public bucket in production.
 //
 // Kept outside React state, as the field's status is (status.ts). A flight makes hundreds of
 // requests, and only what shows them re-renders, at most every REFRESH_MS.

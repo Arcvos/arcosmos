@@ -87,8 +87,13 @@
 	// The deployed version's id, part of the response cache's keys (src/v1/cache.ts), so a
 	// deploy never serves bodies an earlier version cached.
 	"version_metadata": { "binding": "CF_VERSION_METADATA" },
+	// Logs are billed by the GB (Cloudflare Observability). The per-request invocation logs are
+	// off: every request is in the requests dataset already, and the Worker logs nothing per
+	// request itself, so what remains is its warnings and errors. `wrangler tail` still shows
+	// every request live.
 	"observability": {
-		"enabled": true
+		"enabled": true,
+		"logs": { "enabled": true, "invocation_logs": false }
 	},
 	"hyperdrive": [
 		{

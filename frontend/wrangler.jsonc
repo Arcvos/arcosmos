@@ -4,7 +4,10 @@
   "compatibility_date": "2025-09-02",
   "compatibility_flags": ["nodejs_compat"],
   "main": "@tanstack/react-start/server-entry",
-  "observability": { "enabled": true },
+  // Logs are billed by the GB (Cloudflare Observability). The per-request invocation logs are
+  // off: the site logs nothing per request itself, so what remains is its warnings and
+  // errors. `wrangler tail` still shows every request live.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
   // Only the custom domain serves the site: the workers.dev copy was a second site with the
   // same pages for search engines to find. (Preview copies point to it by their canonical tags.)
   "workers_dev": false,

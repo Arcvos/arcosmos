@@ -378,8 +378,9 @@ export function GaiaView({
     [fieldHidden, fieldLog],
   );
 
-  // Without the field (it isn't hosted in production yet), the map loads the nearby-stars
-  // catalogs' stars around wherever the camera settles, as the stellar neighborhood does.
+  // Without the field (no WebGL2, or the octree can't be reached), the map loads the
+  // nearby-stars catalogs' stars around wherever the camera settles, as the stellar
+  // neighborhood does.
   const exploration = useExploration({
     resetKey: result,
     sun,

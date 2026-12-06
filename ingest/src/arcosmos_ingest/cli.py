@@ -9,8 +9,8 @@ from datetime import UTC, datetime
 
 from psycopg.rows import dict_row
 
-from . import (client_keys, gaia_dr4, gaia_octree, gaia_release, gaia_slice, gaia_tiles,
-               identity, pipeline, plans, sky_index)
+from . import (client_keys, gaia_dr4, gaia_octree, gaia_octree_upload, gaia_release,
+               gaia_slice, gaia_tiles, identity, pipeline, plans, sky_index)
 from .client_keys import ClientKeyError
 from .plans import PlanError
 from .config import ConfigError, load_config
@@ -235,6 +235,21 @@ def main(argv: list[str] | None = None) -> int:
     octree.add_argument("--capacity", type=int, default=gaia_octree.DEFAULT_CAPACITY,
                         help="stars a node holds at most, the deepest excepted (default: "
                              f"{gaia_octree.DEFAULT_CAPACITY:,})")
+    oupload = commands.add_parser(
+        "gaia-octree-upload", help="upload an octree (gaia-octree) to the public bucket the "
+                                   "Gaia app reads in production, as immutable files under a "
+                                   "versioned prefix")
+    oupload.add_argument("--octree", required=True, type=Path, help="the octree's directory")
+    oupload.add_argument("--bucket", default="arcosmos-octree",
+                         help="the public R2 bucket (default: arcosmos-octree)")
+    oupload.add_argument("--prefix", required=True,
+                         help="where under the bucket, ending in a version: gaia/dr4/v1. A new "
+                              "build takes a new version, and the app's FIELD_BASE with it")
+    oupload.add_argument("--workers", type=int, default=gaia_octree_upload.DEFAULT_WORKERS,
+                         help="files sent at once (default: "
+                              f"{gaia_octree_upload.DEFAULT_WORKERS})")
+    oupload.add_argument("--dry-run", action="store_true",
+                         help="check the octree and list what would be sent, sending nothing")
     sim = commands.add_parser(
         "simbad", help="harvest SIMBAD into PostgreSQL: everything the first time, then only "
                        "what changed since the active release")
@@ -317,6 +332,11 @@ def main(argv: list[str] | None = None) -> int:
             summary = gaia_octree.build(slice_dir=args.slice, out=args.out,
                                         capacity=args.capacity,
                                         max_distance_pc=args.max_distance)
+            print(json.dumps(summary, indent=2))
+        elif args.command == "gaia-octree-upload":
+            summary = gaia_octree_upload.run(cfg, octree=args.octree, bucket=args.bucket,
+                                             prefix=args.prefix, workers=args.workers,
+                                             dry_run=args.dry_run)
             print(json.dumps(summary, indent=2))
         elif args.command == "simbad":
             job = simbad.Simbad(full=args.full, host=args.host,

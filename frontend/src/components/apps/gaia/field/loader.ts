@@ -132,11 +132,18 @@ export interface FieldOptions {
 }
 
 /**
- * Where the octree is served. In development, `pnpm dev` serves the directory that
- * GAIA_OCTREE_DIR names in frontend/.env.local (vite.config.ts); nothing serves it in
- * production yet, so there the app draws no field.
+ * Where the octree is served.
+ * - In development, `pnpm dev` serves the directory that GAIA_OCTREE_DIR names in
+ *   frontend/.env.local (vite.config.ts).
+ * - In production it is the public bucket arcosmos-octree, on its own hostname and through
+ *   Cloudflare's cache, uploaded by `pnpm ingest gaia-octree-upload` (ingest/README.md).
+ *
+ * Its files are cached for a year as immutable, so the path names the build: a new build is
+ * uploaded under a new version, and this changes with it.
  */
-export const FIELD_BASE = "/gaia-octree";
+export const FIELD_BASE = import.meta.env.DEV
+  ? "/gaia-octree"
+  : "https://octree.arcosmos.space/gaia/dr4/v1";
 
 export const FADE_MS = 400;
 /** How quickly the cutoff follows the budget's, seconds to close most of the gap. */

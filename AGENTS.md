@@ -1994,10 +1994,18 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       GSP-Phot's model distance, flagged as such.
     - The DR3 build before it held the 1 kpc sphere of stars with parallax over error ≥ 5.
       The app reads either.
-  - **Served in development only:** `pnpm dev` serves the directory GAIA_OCTREE_DIR names in
-    `frontend/.env.local` at `/gaia-octree` (`vite.config.ts`). Nothing serves it in
-    production yet, where the app draws no field and loads the nearby-stars catalogs' stars
-    around wherever the camera settles, as the neighborhood does.
+  - **Where it's served** (`FIELD_BASE` in `field/loader.ts`):
+    - in development, `pnpm dev` serves the directory GAIA_OCTREE_DIR names in
+      `frontend/.env.local` at `/gaia-octree` (`vite.config.ts`);
+    - in production, the public R2 bucket `arcosmos-octree` on its own hostname,
+      `https://octree.arcosmos.space/gaia/dr4/v1`, through Cloudflare's cache (see Cost
+      guardrails, under Operations). `pnpm ingest gaia-octree-upload` puts it there
+      (`ingest/README.md`), each file immutable for a year, so a new build goes under a new
+      version and `FIELD_BASE` follows it.
+    - Where the octree can't be reached, the app draws no field and loads the nearby-stars
+      catalogs' stars around wherever the camera settles, as the neighborhood does.
+    - Measured on 2026-12-05 in a fresh desktop browser: the opening view fetches 124 files
+      (82 MB, 7.5 MB of it the index), and three minutes of the movie about 300 (110 MB).
   - **Which nodes** (`lod.ts`): brightest first as seen from the camera, until a budget of 2M
     stars (600k on touch screens). Where the budget ends sets the cutoff magnitude. The next
     nodes past it are prefetched.
@@ -2432,6 +2440,31 @@ and `pnpm typecheck` to check the source and the tests. The same goes for `monit
 types are `Env`.
 
 ## Operations
+
+**Cost guardrails** (reviewed 2026-12-05, before the Gaia octree went to production).
+Ordinary traffic is cheap: 100,000 visitors a month cost about $20-40. Abuse is what could run
+up a bill: the site has no quota of its own, each visitor address may make 600 API calls per
+10 s, and a Gaia-only lookup misses the response cache and costs 150-290 ms of CPU.
+
+- **In the dashboard, not the repo:**
+  - a Workers spending limit (Billing > Spend Management). At the limit new invocations are
+    blocked, so the site and the API go down instead of the bill going up;
+  - budget alerts, the only control that sees R2 and logs;
+  - a WAF rate-limiting rule per address on arcosmos.space, leaving out `/assets/`. The WAF
+    runs before the Workers, so a blocked request starts none.
+- **Logs are billed by the GB** (Cloudflare Observability, since 2026-12-01). So the API and
+  the site keep their invocation logs off (`observability.logs` in `wrangler.jsonc`) and
+  keep their own warnings and errors. Every API request is in the requests dataset anyway.
+- **The Gaia octree has a bucket of its own**, `arcosmos-octree`: a custom domain makes a
+  whole bucket public, and `arcosmos-dev` holds the Gaia tiles. Its hostname,
+  `octree.arcosmos.space`, needs:
+  - a cache rule: cache everything (JSON isn't by default), query string out of the key;
+  - a WAF rule: GET and HEAD only, no query string, paths under `/gaia/`;
+  - Tiered Cache;
+  - the bucket's CORS for the site (`ingest/octree-cors.json`);
+  - its r2.dev address off.
+
+  R2 is then read only on a cache miss, and transfer costs nothing.
 
 **The monthly refresh.** The API promises that SIMBAD and the NASA Exoplanet Archive are
 refreshed once a month (Data freshness, in the OpenAPI description). The other catalogs are
