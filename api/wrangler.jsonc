@@ -8,6 +8,12 @@
 	"compatibility_flags": ["nodejs_compat"],
 	// Production. The workers.dev address still answers, but isn't the official one.
 	"routes": [{ "pattern": "api.arcosmos.space", "custom_domain": true }],
+	// Run next to the database (PlanetScale, AWS us-east-1) and the Gaia tiles' bucket (ENAM),
+	// not next to the visitor. A lookup waits on PostgreSQL about four times in a row, each a
+	// round trip to Virginia from wherever the Worker runs; placed, the request crosses once.
+	// Applies to the fetch handler, which the site's service binding calls (env.API.fetch).
+	// So the response cache and the rate limits' per-location counts live here too.
+	"placement": { "region": "aws:us-east-1" },
 	// The site's origin, where people sign in (src/auth.ts). The site relays its /auth/*
 	// requests here. Locally, .dev.vars sets it to http://localhost:3000.
 	"vars": { "AUTH_URL": "https://arcosmos.space" },

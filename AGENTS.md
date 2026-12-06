@@ -1019,8 +1019,10 @@ limit, 100 positions at one request per 10, and stored objects only for now.
       the page cache.
   - Past the limit, a request is a 429 `rate_limited` with `Retry-After: 10`.
   - The limits are counted per Cloudflare location and are approximate, so they stop bursts.
-    Monthly quotas (below) account for usage. `RATE_TIERS` in `rate-limit.ts` repeats each
-    tier's limit for the reference and `GET /account`, so change both together.
+    The API runs in one placed location (us-east-1, under the database clients below), so
+    nearly every request counts in the same place. Monthly quotas (below) account for usage.
+    `RATE_TIERS` in `rate-limit.ts` repeats each tier's limit for the reference and
+    `GET /account`, so change both together.
 - **Every request to a documented data route** is recorded once its key is accepted, including
   those refused afterwards (400, 404, 429). It is written after the response (`waitUntil`), so
   it never delays or fails a request. The account routes (`/api-keys`, `/account`) and the docs
@@ -1184,6 +1186,34 @@ The API opens two PostgreSQL clients per request, each only when first used (`db
 - Both fall back to `DATABASE_URL` from `api/.dev.vars`, which locally is the database
   `pnpm ingest` loads.
 
+**The API Worker runs in AWS us-east-1, not near the visitor** (`"placement": { "region":
+"aws:us-east-1" }` in `api/wrangler.jsonc`, decided by the user on 2026-12-06). Cloudflare
+runs it in its data center nearest that region, beside PlanetScale and the Gaia tiles' bucket
+(`arcosmos-dev`, location ENAM). The site's Worker and its page cache stay near the visitor.
+
+- **Why:** a stored object's lookup waits on PostgreSQL about four times in a row (resolve,
+  the object's four reads, its records, its catalogs). Measured on production on 2026-12-06:
+  - 28 ms per round trip from the central US;
+  - the database's own work about 1.5 ms warm, and 26 ms cold, for about 41 pages read from
+    network storage.
+
+  Running near the visitor, every one of those waits crossed the distance. Placed, a request
+  crosses once.
+- **Placement applies to the fetch handler only,** not to RPC methods. The site calls the API
+  with `env.API.fetch` (`apiFetch`), so its calls are placed. Keep it that way, or place the
+  methods' work some other way.
+- **What moves with it:**
+  - the response cache, which now lives in one place, so the database fills it once per
+    data change instead of once per location;
+  - the rate limits' per-location counts;
+  - what each isolate keeps (the site's key, Gaia footers and rows).
+
+  A cache hit for an external client far from Virginia pays the trip there. The site
+  mostly doesn't, because its page cache answers first.
+- **To check it's in effect:** a placed response carries `cf-placement` (`remote-IAD` when
+  forwarded, `local-…` otherwise; Cloudflare may drop the header later). Compare `double2`
+  (duration) by `blob4` in the requests dataset with the days before 2026-12-06.
+
 **The R2 bucket is the real one in development** (`"remote": true` on `CATALOGS` in
 `wrangler.jsonc`): the Gaia tiles are 205 GB and exist only there. `wrangler dev` needs
 `wrangler login` for it. The API only reads the bucket. The tests don't use it
@@ -1206,7 +1236,8 @@ The API opens two PostgreSQL clients per request, each only when first used (`db
 - So a deploy, an ingest, an identity sync or a migration retires every entry by itself. For 5
   minutes after a change nothing is cached, while Hyperdrive's cache may still answer from
   before it. `pnpm ingest sky-index` alone records no run, so it isn't noticed until the next.
-- The cache is per Cloudflare location, and works only on a Custom Domain, not workers.dev.
+- The cache is per Cloudflare location (the placed one, above), and works only on a Custom
+  Domain, not workers.dev.
   Cloudflare doesn't document it for a Worker called over a service binding, as the website
   calls this one, but it works: production showed the site's repeated requests as hits on
   2026-11-20. The hit rate is `blob4` of the requests dataset (`GROUP BY blob4`).
