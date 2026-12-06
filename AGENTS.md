@@ -2032,7 +2032,7 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
   `routes/apps/gaia.tsx`, with its own `stars.arrow` relay and app label `gaia`).
   - **The two apps share no code.** Change one without touching the other; the neighborhood
     must not turn into a Gaia viewer. Where the notes below don't say otherwise, the
-    neighborhood's notes above describe it too (camera, Milky Way, movie).
+    neighborhood's notes above describe it too (camera, Milky Way).
   - **On a touch screen it moves as a phone's map does** (2026-12-06, `StarMap.tsx`,
     `camera.ts`). A mouse still turns it as the neighborhood's does. One finger turning
     the camera made the Milky Way hard to cross on a phone, and the pan moved the focus
@@ -2276,6 +2276,41 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     star's DR3 counterpart (`dr3_source_id`) in `dr3/<key>.bin`, 0 where it has none; a DR3
     one, `ids/<key>.bin`. Drawn twice, a star would be twice as bright. While the field is
     ready nothing is explored.
+  - **The movie tours the Gaia field, kiloparsecs around the Sun** (`movie.ts`, 2026-12-06),
+    not the neighborhood's 48 pc. M or its button starts it, and it stops as the
+    neighborhood's does.
+    - **Where it goes** is read from the octree's index alone (`field/places.ts`, the loader's
+      `populated()`). Its 256 pc cubes are binned by direction (12 of galactic longitude) and
+      distance from the Sun (shells out to 4.5 kpc). Each bin gives its most populated cube
+      within 400 pc of the plane, placed where its stars' light is (the index's
+      `sub_centroid`, else the cube's middle). On the DR4 octree: 49 places from 200 pc to
+      3.2 kpc.
+    - The Sun and the landmarks (`landmarks.ts`) join them. The movie asks for its places
+      again at each shot, since the field's and the far landmarks arrive as the field loads.
+    - **Shots:**
+      - a visit, closer the nearer the Sun: a star from 12 pc (Rho Cassiopeiae from 110 to
+        340), a region from 150 pc;
+      - an orbit after each visit and vista;
+      - a glide through the stars, at most 700 pc from its focus and 1.2 kpc long;
+      - a vista, 0.9 to 1.8 kpc back over a rich region, low over the disk.
+    - **It spreads.** A visit prefers a hop of 200 pc to 2.5 kpc (never past 3.5) to a place
+      far from the last 8 it saw. Places are weighted by the stars around them (the square
+      root of their count against the median, 0.3 to 1.6), landmarks 1.5 times. In ten
+      minutes it reaches 2 to 3.5 kpc from the Sun, in 6 to 8 of 8 directions.
+    - **It stays where the field looks good.** The camera keeps within 1.8 kpc of its focus
+      (`HIGHEST`), pitched −0.25 to 0.6, and the focus within 400 pc of the Sun's height.
+      From high above, the disk is too far to show its stars, and past 3 kpc the field gives
+      way to the model Galaxy. Flights pull back less than a double-click's to stay under it
+      (`FLIGHT_RHOS`). A glide headed out of the places turns toward one nearer the Sun.
+    - **It never moves fast enough to thin the field:** the eye stays under 0.6 of its
+      distance a second (the loader's `SPEED_EASY`), at most about 0.5 in the tests, and a
+      flight takes 8 to 36 s.
+    - Started outside the field (the whole Milky Way, or beyond the places), it dives in to the
+      Sun first.
+    - `movie.test.ts` pins its smoothness, bounds, spread and shot order over ten minutes, on
+      places like the DR4 octree's; `field/places.test.ts` pins the places. Played in
+      headless Chrome on 2026-12-06: about 2M stars drawn through every shot, none dropped for
+      speed.
   - **Not built yet:** glows for unloaded nodes, prefetching a flight's destination,
     decoding in a worker, and an index read in parts: the DR4 octree's is 7.3 MB, read
     whole before anything is drawn.

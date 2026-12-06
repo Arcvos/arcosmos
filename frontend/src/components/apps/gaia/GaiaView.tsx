@@ -244,7 +244,7 @@ function mapHelp(): HelpItem[] {
       does: "Fly to a star (or Enter on the picked one), or zoom in on empty space",
     },
     { keys: "H", does: "Hide the interface: tap, H or Esc brings it back" },
-    { keys: "M", does: "Play a movie of the stars: any key or click stops it" },
+    { keys: "M", does: "Play a movie touring the Galaxy's stars: any key or click stops it" },
   ];
 }
 

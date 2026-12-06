@@ -181,9 +181,9 @@ export interface FieldLocator {
  * - the Milky Way button flies out to the whole Galaxy, and back;
  * - H, or its button, hides the interface: the map draws the stars and the sky alone. A
  *   tap or click, Escape or H again brings it back; dragging and the keys still move;
- * - M, or its button, plays the movie (movie.ts): the camera tours the stars on its own,
- *   the interface hidden and the cursor too once still. Any key but F, a press or a scroll
- *   stops it where it is.
+ * - M, or its button, plays the movie (movie.ts): the camera tours the Gaia field on its own,
+ *   kiloparsecs around the Sun, the interface hidden and the cursor too once still. Any key
+ *   but F, a press or a scroll stops it where it is.
  * It turns slowly on its own until touched, unless the reader prefers reduced motion. A new
  * `resetKey` (a new center or radius) starts the camera over.
  *
@@ -319,10 +319,10 @@ export function StarMap({
       hovered.current = null;
       const seed = Math.floor(Math.random() * 2 ** 31);
       coast.current = null;
-      playing.current = {
-        movie: playMovie(movieSetOf(sceneRef.current), camera.current, seed),
-        time: 0,
-      };
+      // What it tours is asked again for each shot: the field's places come with its index,
+      // and some landmarks once the field has found them.
+      const setOf = () => movieSetOf(sceneRef.current, loaderRef.current?.populated() ?? null);
+      playing.current = { movie: playMovie(setOf, camera.current, seed), time: 0 };
       setBareRef.current(true);
       if (canvas) {
         canvas.focus({ preventScroll: true });
@@ -1286,7 +1286,7 @@ export function StarMap({
         {onMovie && (
           <ViewportButton
             aria-label="Play the movie"
-            title="Movie (M): the camera tours every star on its own. Any key or click stops it."
+            title="Movie (M): the camera tours the Galaxy's stars on its own. Any key or click stops it."
             aria-pressed={movie}
             onClick={() => onMovie(!movie)}
           >

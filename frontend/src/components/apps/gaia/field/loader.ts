@@ -28,6 +28,7 @@ import {
 } from "./octree";
 import { inView, magnitudeOf, select, type FieldEye, type Selection } from "./lod";
 import { readRecord, type FieldRecord } from "./pick";
+import { populatedField, type PopulatedField } from "./places";
 import type { FieldRequestKind, FieldRequestLog } from "./requests";
 import type { Vec3 } from "../stars";
 
@@ -205,6 +206,8 @@ export class FieldLoader {
   /** Each node's ids, by id, the least recently asked for first. */
   private readonly ids = new Map<number, Promise<BigInt64Array>>();
   private index: FieldIndex | null = null;
+  /** Where the index says the stars are, once asked (populated). */
+  private where: PopulatedField | null = null;
   /** The index once start() has read it, or null when there is none (or the loader stopped). */
   private readonly indexRead: Promise<FieldIndex | null>;
   private indexSettle: (index: FieldIndex | null) => void = () => {};
@@ -326,6 +329,16 @@ export class FieldLoader {
   /** The release the octree's stars and their source ids are from, once the index loads. */
   get release(): GaiaRelease | null {
     return this.index?.sample.release ?? null;
+  }
+
+  /**
+   * Where the octree's stars are (places.ts), for the movie to fly through: null until the
+   * index has loaded. Worked out once.
+   */
+  populated(): PopulatedField | null {
+    if (!this.index) return null;
+    this.where ??= populatedField(this.index);
+    return this.where;
   }
 
   /**
