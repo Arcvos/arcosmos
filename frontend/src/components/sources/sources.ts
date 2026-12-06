@@ -12,8 +12,9 @@ export const DATA_SOURCES: DataSource[] = [
   {
     title: "Gaia",
     to: "/sources/gaia",
-    description: "Every DR3 source hosted: positions, parallaxes and photometry for 1.8 billion.",
-    badge: "DR3",
+    description:
+      "Every DR3 and DR4 source hosted: positions, parallaxes and photometry for 2 billion.",
+    badge: "DR4",
   },
   {
     title: "SIMBAD",

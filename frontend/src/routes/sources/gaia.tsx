@@ -18,7 +18,7 @@ export const Route = createFileRoute("/sources/gaia")({
     pageHead({
       title: "Gaia | Data sources | Arcosmos",
       description:
-        "How Arcosmos uses ESA's Gaia mission: every Gaia DR3 source hosted on Arcosmos's own storage and looked up by its ID, Gaia astrometry and photometry for the stars around the Sun, and DR4 kept apart under its own name.",
+        "How Arcosmos uses ESA's Gaia mission: every source of Gaia DR3 and DR4 hosted on Arcosmos's own storage and looked up by its ID, DR4's astrophysical parameters as labelled model estimates, and the two releases kept apart under their own names.",
       canonical: siteUrl("/sources/gaia"),
       structuredData: sourceGraph("/sources/gaia"),
     }),
@@ -30,11 +30,14 @@ const FACTS: Fact[] = [
     label: "Operated by",
     value: "European Space Agency, processed by the Gaia DPAC consortium",
   },
-  { label: "Covers", value: "About 1.8 billion sources across the whole sky" },
-  { label: "Release", value: "DR3, published June 2022. DR4 arrives December 2026." },
+  {
+    label: "Covers",
+    value: "About 2.0 billion sources in DR4's main catalogue and 1.8 billion in DR3's",
+  },
+  { label: "Release", value: "DR4, published December 2, 2026. DR3, published June 2022." },
   {
     label: "In Arcosmos",
-    value: "Every DR3 source hosted, in the 32 columns most queries need",
+    value: "Every source of both: 32 columns for DR3, 98 for DR4 with its astrophysical parameters",
   },
 ];
 
@@ -43,14 +46,23 @@ const ENDPOINTS: Endpoint[] = [
     path: "/objects/{identifier}",
     does: (
       <>
-        Any Gaia DR3 source by its designation, such as <Code>Gaia DR3 5853498713190525696</Code>,
-        with Gaia's position, parallax, proper motion, radial velocity, magnitudes and RUWE.
+        Any Gaia DR3 or DR4 source by its designation, such as{" "}
+        <Code>Gaia DR4 5255978086921291648</Code>, with Gaia's position, parallax, proper motion,
+        radial velocity, magnitudes and RUWE, and DR4's model estimates.
       </>
     ),
   },
   {
     path: "/catalogs/gaia-dr3/records/{source_id}",
-    does: "One source's row, for any of the 1.8 billion, exactly as Gaia publishes it.",
+    does: "One DR3 source's row, for any of the 1.8 billion, exactly as Gaia publishes it.",
+  },
+  {
+    path: "/catalogs/gaia-dr4/records/{source_id}",
+    does: "One DR4 source's row, for any of the 2.0 billion: its 98 columns, the core first, then its astrophysical parameters.",
+  },
+  {
+    path: "/catalogs/gaia-dr3/cone",
+    does: "DR3's sources within up to 1° of a position, a page at a time, with bounds on G and parallax.",
   },
   {
     path: "/stars",
@@ -66,7 +78,7 @@ function GaiaPage() {
   return (
     <SourcePage
       name="Gaia"
-      summary="ESA's Gaia mission measured the position, distance, motion and brightness of about 1.8 billion stars and other sources. It is the backbone of modern stellar astronomy. Arcosmos hosts every source of its third data release, and the other catalogs on these pages identify stars by their Gaia source IDs."
+      summary="ESA's Gaia mission measured the position, distance, motion and brightness of about two billion stars and other sources. It is the backbone of modern stellar astronomy. Arcosmos hosts every source of its third and fourth data releases, each under its own name, and the other catalogs on these pages identify stars by their Gaia DR3 source IDs."
       homepage={{ href: "https://www.cosmos.esa.int/gaia", label: "Gaia at ESA" }}
       facts={FACTS}
     >
@@ -81,7 +93,8 @@ function GaiaPage() {
         <p>
           Gaia publishes in numbered data releases. Each release reprocesses every observation up to
           that point, so values change between releases, and so can the list of sources. DR3 covers
-          the first 34 months of observations. DR4 covers 66.
+          the first 34 months of observations. DR4, published on December 2, 2026, covers 66, from
+          July 2014 to January 2020.
         </p>
       </Section>
 
@@ -129,20 +142,89 @@ function GaiaPage() {
         </List>
       </Section>
 
-      <Section id="usage" title="How Arcosmos uses it">
+      <Section id="dr4" title="Every DR4 source">
         <p>
-          Every Gaia DR3 source is an object in the API. A designation such as{" "}
-          <Code>Gaia DR3 5853498713190525696</Code> resolves like any other name:
+          Arcosmos hosts all 2,000,033,276 sources of <Code>gaia_source</Code>, DR4's main
+          catalogue, read from ESA's bulk files on the day it was published and tiled as DR3 is.
+          DR4's values are consolidated: for each source ESA chose the solution that suits it best,
+          which may be a binary orbit rather than a single star, and says which module each value
+          came from. Each source keeps:
         </p>
         <List>
           <li>
-            About 14.5 million sources are linked through SIMBAD to a known object, and resolve to
-            it, with everything the other catalogs say about it.
+            <Code>source_id</Code>, the position, the parallax and the proper motion, each with its
+            standard error, and their 10 correlations. Positions are at epoch J2017.5.
+          </li>
+          <li>G, BP, RP and RVS magnitudes, the radial velocity and RUWE.</li>
+          <li>
+            ESA's tentative parallax zero-point for the source. Subtract it from the parallax before
+            computing a distance: uncorrected, a distance of 1 kpc comes out about 5% too long.
           </li>
           <li>
-            Any other source is read from the hosted files when asked for. It has Gaia's position
-            with its error ellipse, parallax, proper motion, radial velocity, G, BP and RP
-            magnitudes and RUWE, but no type, other names or relations.
+            ESA's warnings of unreliable astrometry and unreliable G photometry, and which module
+            supplied each value.
+          </li>
+          <li>
+            <Code>dr3_source_id</Code>, the source's probable DR3 match, from DR4's own cross-match.
+          </li>
+        </List>
+        <p>Beside them, row for row, DR4's astrophysical parameters:</p>
+        <List>
+          <li>
+            Temperature, surface gravity, metallicity, distance, extinction and radius from
+            GSP-Phot, for about half the sources.
+          </li>
+          <li>Radius, luminosity, mass, age and evolutionary stage from FLAME, for fewer.</li>
+          <li>Temperatures of ultracool dwarfs from ESP-UCD, and spectral types from ESP-ELS.</li>
+          <li>
+            ESA's preferred temperature, gravity, metallicity and extinction; the probabilities that
+            the source is a star, a quasar or a galaxy; and whether it's among ESA's quasar and
+            galaxy candidates.
+          </li>
+        </List>
+        <p>
+          These are estimates from stellar models and priors, not measurements. Their bounds are the
+          16th and 84th percentiles, two sides that can differ, and ESA's preferred values and the
+          class probabilities come with no uncertainty at all.
+        </p>
+        <p>
+          Not hosted: the 793 million sources DR4 processed but left out of its main catalogue,
+          mostly faint and with a position only or none, and the per-observation data and spectra,
+          which ESA's archive serves.
+        </p>
+      </Section>
+
+      <Section id="usage" title="How Arcosmos uses it">
+        <p>
+          Every source of either release is an object in the API. A designation such as{" "}
+          <Code>Gaia DR3 5853498713190525696</Code> or <Code>Gaia DR4 5255978086921291648</Code>{" "}
+          resolves like any other name:
+        </p>
+        <List>
+          <li>
+            About 14.5 million DR3 sources are linked through SIMBAD to a known object, and resolve
+            to it, with everything the other catalogs say about it. A DR4 source whose DR3 match is
+            one of them resolves to the same object, which lists DR3's and DR4's values side by
+            side, each with its release, never blended.
+          </li>
+          <li>
+            Any other source is read from the hosted files when asked for. DR4 is the default for
+            these: a DR3 designation resolves to the DR4 source it probably is, which keeps the DR3
+            designation among its names. About 17,000 DR3 sources whose match is ambiguous stay DR3
+            objects, as do those DR4 has no match for.
+          </li>
+          <li>
+            Such a source has Gaia's position with its error ellipse, parallax, proper motion,
+            radial velocity, magnitudes and RUWE, but no other names or relations. A DR4 source is
+            typed from its class probabilities: a star when its star probability is above 0.5, a
+            galaxy when its quasar or galaxy probability is above 0.5 and ESA's candidate list for
+            that class agrees.
+          </li>
+          <li>
+            DR4's astrophysical parameters are listed as model estimates (
+            <Code>radius_estimated</Code>, never <Code>radius</Code>), each naming the module it
+            came from, with ESA's warnings as notes. The apps fall back on a model radius last,
+            after any measured, published or estimated one.
           </li>
           <li>
             Gaia publishes each band's flux over its error, not a magnitude error, so the magnitudes
@@ -169,27 +251,28 @@ function GaiaPage() {
           <strong className="font-medium text-foreground">Fifth Catalogue of Nearby Stars</strong>{" "}
           (CNS5), every known star and brown dwarf within 25.
         </p>
-        <p>Cone searches don't include Gaia sources yet.</p>
+        <p>
+          DR3's sources can be searched by position, with bounds on G and parallax. DR4's can't yet.
+        </p>
       </Section>
 
-      <Section id="dr4" title="DR4, under its own name">
-        <p>
-          Gaia DR4 arrives in December 2026, and Arcosmos will host it once ESA publishes its bulk
-          files. It goes alongside DR3, not in its place:
-        </p>
+      <Section id="releases" title="Two releases, kept apart">
         <List>
           <li>
-            DR4 has its own list of sources. A DR3 <Code>source_id</Code> isn't guaranteed to name
-            the same star in DR4, so each release is kept under its own name, such as{" "}
-            <Code>gaia-dr3</Code>, and a value always says which release it came from.
+            DR4 numbered its sources afresh, so the same <Code>source_id</Code> can name different
+            stars in DR3 and DR4. Each release is its own catalog, <Code>gaia-dr3</Code> and{" "}
+            <Code>gaia-dr4</Code>, and every value says which it came from. Never match the two on a
+            bare source ID.
+          </li>
+          <li>
+            DR4's own cross-match links its sources to DR3's, and so to SIMBAD, from the start.
+            Nearly 97% of the DR3 sources with a probable DR4 match keep their number in DR4, and
+            Arcosmos keeps a table of the 54.6 million that DR4 renumbered.
           </li>
           <li>
             DR3's IDs stay in use for a while. SIMBAD took about two months to link Gaia DR2's IDs
-            and over a year to link EDR3's.
-          </li>
-          <li>
-            DR4 publishes a table linking its sources to DR3's, which ties them to DR3, and so to
-            SIMBAD, from the start.
+            and over a year to link EDR3's, so the catalogs on these pages still name stars by their
+            DR3 IDs.
           </li>
         </List>
       </Section>
@@ -201,8 +284,10 @@ function GaiaPage() {
       <Section id="credit" title="Credit">
         <p>
           Cite the Gaia mission paper (Gaia Collaboration, Prusti et al. 2016, A&amp;A 595, A1) and
-          the DR3 paper (Gaia Collaboration, Vallenari et al. 2023, A&amp;A 674, A1). Gaia asks that
-          work using its data also include this acknowledgement:
+          the paper of the release you use: for DR3, Gaia Collaboration, Vallenari et al. 2023,
+          A&amp;A 674, A1; for DR4, Gaia Collaboration, Brown &amp; Vallenari 2026, "Gaia Data
+          Release 4: content and properties" (submitted). Gaia asks that work using its data also
+          include this acknowledgement:
         </p>
         <Credit>
           This work has made use of data from the European Space Agency (ESA) mission Gaia
