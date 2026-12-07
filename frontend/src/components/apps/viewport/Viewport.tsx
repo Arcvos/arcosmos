@@ -5,7 +5,15 @@
 // controls and what's picked, that slides away and back. Apps whose output is a picture
 // (the neighborhood map, the object portrait, the orbit diagram) use it; everything else the
 // app shows follows below it on the page (PageBody).
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { createPortal } from "react-dom";
 import { Maximize2Icon, Minimize2Icon } from "lucide-react";
 import { cn } from "cn";
@@ -39,6 +47,12 @@ interface ViewportState {
   /** The inspector is open, not slid away to its tab. */
   inspectorOpen: boolean;
   setInspectorOpen: (open: boolean) => void;
+  /**
+   * The inspector hasn't been slid yet, and starts closed on a phone only (`closedOnPhone`).
+   * Until it is slid, CSS shows it open or closed by the screen's width, so the server's
+   * page starts right on a phone too, before the script knows the screen.
+   */
+  inspectorByScreen: boolean;
   /** The interface can be hidden altogether (H): the Viewport is `hideable`. */
   hideable: boolean;
   /**
@@ -63,6 +77,7 @@ const ViewportContext = createContext<ViewportState>({
   setInspector: () => {},
   inspectorOpen: true,
   setInspectorOpen: () => {},
+  inspectorByScreen: false,
   hideable: false,
   bare: false,
   setBare: () => {},
@@ -80,6 +95,27 @@ export function useViewport() {
  */
 const FRAME =
   "h-[calc(100dvh-var(--header-height))] sm:h-[calc(100dvh-var(--header-height)-4.5rem)] sm:min-h-[520px] sm:border-b sm:border-border/60";
+
+/**
+ * Tailwind's `sm`: from this width the inspector is a column down the frame's left, and
+ * below it a sheet across its bottom (a phone).
+ */
+const WIDE = "(min-width: 40rem)";
+
+function onWidthChange(change: () => void) {
+  const query = window.matchMedia(WIDE);
+  query.addEventListener("change", change);
+  return () => query.removeEventListener("change", change);
+}
+
+/** The screen is phone-sized (below `sm`). False on the server and while hydrating. */
+function usePhone() {
+  return useSyncExternalStore(
+    onWidthChange,
+    () => !window.matchMedia(WIDE).matches,
+    () => false,
+  );
+}
 
 /** The page of a visual app: under the fixed site header. */
 export function AppPage({ children }: { children: React.ReactNode }) {
@@ -144,6 +180,7 @@ export function Viewport({
   pending = false,
   hideable = false,
   fullscreenCorner = false,
+  closedOnPhone = false,
   ref,
 }: {
   children: React.ReactNode;
@@ -166,6 +203,11 @@ export function Viewport({
    * rather than in the inspector's footer and its tab. It hides with the interface (H).
    */
   fullscreenCorner?: boolean;
+  /**
+   * On a phone the inspector starts slid away to its tab, where as a sheet it would cover
+   * much of the visual at first sight. A wider screen starts with it open.
+   */
+  closedOnPhone?: boolean;
   /** The frame's row on the page, to scroll it into view. */
   ref?: React.Ref<HTMLDivElement>;
 }) {
@@ -178,7 +220,12 @@ export function Viewport({
   }, []);
   const [controls, setControls] = useState<HTMLElement | null>(null);
   const [inspector, setInspector] = useState<HTMLElement | null>(null);
-  const [inspectorOpen, setInspectorOpen] = useState(true);
+  // Whether someone has slid the inspector open or closed; until then it is open, but on a
+  // phone closed when `closedOnPhone`.
+  const [inspectorChoice, setInspectorChoice] = useState<boolean | null>(null);
+  const phone = usePhone();
+  const inspectorByScreen = closedOnPhone && inspectorChoice === null;
+  const inspectorOpen = inspectorChoice ?? !(closedOnPhone && phone);
   const [fullscreen, setFullscreen] = useState<Fullscreen>(null);
   const fullscreenRef = useRef<Fullscreen>(null);
   fullscreenRef.current = fullscreen;
@@ -297,7 +344,7 @@ export function Viewport({
     }
     const key = event.key.toLowerCase();
     if (key === "f") void toggleFullscreen();
-    else if (key === "i" && panel && !bare) setInspectorOpen((open) => !open);
+    else if (key === "i" && panel && !bare) setInspectorChoice(!inspectorOpen);
     else if (key === "h" && hideable) setBare(!bare);
     else if (event.key === "Escape" && bare) setBare(false);
     else return;
@@ -315,7 +362,8 @@ export function Viewport({
     selection: bottom?.(fullscreen !== null) ?? null,
     setInspector,
     inspectorOpen,
-    setInspectorOpen,
+    setInspectorOpen: setInspectorChoice,
+    inspectorByScreen,
     hideable,
     bare,
     setBare,

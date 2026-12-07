@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { cn } from "cn";
 import {
   AlignEndHorizontalIcon,
   ClapperboardIcon,
@@ -758,12 +757,9 @@ export function StarMap({
         onKeyDown={onKeyDown}
         onKeyUp={onKeyUp}
         onBlur={() => held.current.clear()}
-        className={cn(
-          "absolute inset-0 block size-full cursor-grab touch-none outline-none active:cursor-grabbing",
-          // The focus ring is interface too: none while it's hidden.
-          !viewport.bare &&
-            "focus-visible:ring-2 focus-visible:ring-nebula/60 focus-visible:ring-inset",
-        )}
+        // No focus ring: the map is the page's one visual, so a ring around the whole frame
+        // only distracts (the user's call, 2026-12-07).
+        className="absolute inset-0 block size-full cursor-grab touch-none outline-none active:cursor-grabbing"
       />
       <ViewportControls>
         <ViewportButton aria-label="Zoom in" onClick={() => zoom(1 / 1.3)}>

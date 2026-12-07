@@ -262,7 +262,9 @@ function Inspector({
   children: React.ReactNode;
 }) {
   const viewport = useViewport();
-  const { inspectorOpen: open, setInspectorOpen } = viewport;
+  // `byScreen`: not slid yet, and closed on a phone only. CSS says which, so the server's
+  // page is right before the script knows the screen.
+  const { inspectorOpen: open, inspectorByScreen: byScreen, setInspectorOpen } = viewport;
   const hideRef = useRef<HTMLButtonElement>(null);
   const showRef = useRef<HTMLButtonElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -338,8 +340,10 @@ function Inspector({
           "sm:inset-x-auto sm:top-3 sm:bottom-3 sm:left-3 sm:max-h-none sm:w-[min(22rem,calc(100%-1.5rem))]",
           "transition-[translate,opacity]",
           SLIDE,
-          !open &&
-            "translate-y-[calc(100%+1rem)] opacity-0 sm:translate-x-[calc(-100%-1rem)] sm:translate-y-0",
+          byScreen
+            ? "max-sm:translate-y-[calc(100%+1rem)] max-sm:opacity-0"
+            : !open &&
+                "translate-y-[calc(100%+1rem)] opacity-0 sm:translate-x-[calc(-100%-1rem)] sm:translate-y-0",
         )}
       >
         <div
@@ -394,9 +398,11 @@ function Inspector({
         className={cn(
           "absolute bottom-2 left-2 flex max-w-[calc(100%-1rem)] gap-1.5 sm:top-3 sm:bottom-auto sm:left-3",
           "transition-[translate,opacity] duration-200 motion-reduce:transition-none",
-          open
-            ? "pointer-events-none translate-y-2 opacity-0 sm:-translate-x-2 sm:translate-y-0"
-            : "pointer-events-auto delay-150",
+          byScreen
+            ? "pointer-events-auto sm:pointer-events-none sm:-translate-x-2 sm:opacity-0"
+            : open
+              ? "pointer-events-none translate-y-2 opacity-0 sm:-translate-x-2 sm:translate-y-0"
+              : "pointer-events-auto delay-150",
         )}
       >
         <button

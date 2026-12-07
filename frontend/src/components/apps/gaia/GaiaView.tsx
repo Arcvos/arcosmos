@@ -1178,6 +1178,7 @@ export function GaiaView({
         pending={pending}
         hideable
         fullscreenCorner
+        closedOnPhone
         panel={
           <ViewportPanel
             to="/apps/gaia"

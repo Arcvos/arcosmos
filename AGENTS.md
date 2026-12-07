@@ -1709,6 +1709,11 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
   title (and `header.detail`) and full screen, unless the frame has it in its corner. The
   tab brings it back. Focus follows, and whichever is hidden is `inert`. The free area
   changes at once, so the visual re-centers as the inspector moves.
+  - **`closedOnPhone`** (a Viewport prop) starts it slid away on a phone (below `sm`), and
+    open on a wider screen. Until someone slides it, CSS decides which
+    (`inspectorByScreen`), so the server's page is already closed on a phone and nothing
+    slides on load. The script learns the width after hydrating (`usePhone`), for `inert`
+    and the free area.
 - An app that takes more than one query passes its own form
   as `search` instead of `to` and `q`, and its examples as `ExampleLink`s. An app with one
   query whose examples set more than it, as the H–R diagram's set filters, adds them as
@@ -1951,8 +1956,10 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       zoom, pan and flight geometry.
   - **No interface** (H, or its button): the map draws only the stars and the sky. No grid,
     names, rings, marks, measurements, brackets, Galaxy labels or help text (the scene's
-    `bare`), nor the focus ring; the center is drawn as a star of the Sun's size. Dragging and
-    the keys still move. A tap or click (rather than a pick), H or Escape brings it back.
+    `bare`); the center is drawn as a star of the Sun's size. Dragging and the keys still
+    move. A tap or click (rather than a pick), H or Escape brings it back.
+  - **The map has no focus ring** (decided by the user on 2026-12-07): it framed the whole
+    app whenever the map had focus, and the map is the only thing on the page to focus.
   - **The movie** (M, or its button; `movie.ts`): the camera tours the stars on its own, the
     interface hidden, the cursor too once still. Any key but F, a press or a scroll stops it
     where it is, the interface as it was before.
@@ -2070,6 +2077,9 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     - **No examples menu, and full screen in the frame's top right corner**
       (`fullscreenCorner`; decided by the user on 2026-12-06). The examples (`EXAMPLES` in
       `routes/apps/gaia.tsx`) show only on the page that says why the map can't be drawn.
+    - **On a phone the inspector starts closed** (`closedOnPhone`; decided by the user on
+      2026-12-07): as a sheet it covered much of the map at first sight. Its tab, the
+      result's title, opens it. A pick doesn't open it, but the tab then names the star.
     - A searched star beyond the 20 ly gets its own row: `GET /sky/nearby` with a 0.001 pc
       sphere at its place. It's then drawn as one of the map's own, so a star Gaia lacks
       (Vega) shows too.
