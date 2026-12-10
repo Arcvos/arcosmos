@@ -1,0 +1,80 @@
+# Publishes the Python SDK (packages/python-sdk) to PyPI, or to TestPyPI for a trial run, with
+# PyPI's trusted publishing: no token is stored anywhere, and PyPI keeps an attestation of each
+# file, naming this repo and workflow, since the repo is public. Run it from the Actions tab once
+# the version in packages/python-sdk/pyproject.toml is on master. AGENTS.md (The npm packages)
+# gives the steps of a release.
+#
+# The trusted publishers on pypi.org and test.pypi.org name this file, release-python.yml, and
+# the GitHub environment of each target (pypi, testpypi). Renaming either stops releases until
+# both sites' settings are changed too.
+name: Release Python SDK
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Where to publish (TestPyPI for a trial run first)
+        type: choice
+        options: [testpypi, pypi]
+        default: testpypi
+
+concurrency:
+  group: release-python
+  cancel-in-progress: false
+
+jobs:
+  # Tests, builds and checks the files, with no permission to publish.
+  build:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: packages/python-sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+
+      - name: Tests
+        run: uv run pytest
+      - name: Types
+        run: uv run mypy
+
+      - name: Build
+        run: uv build --out-dir dist
+      # That the README renders on PyPI and the metadata is complete.
+      - name: Check the files
+        run: uvx twine check --strict dist/*
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-sdk-dist
+          path: packages/python-sdk/dist/
+          if-no-files-found: error
+
+  # Only this job can sign in to PyPI, and only through its environment.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: ${{ inputs.target }}
+      url: ${{ inputs.target == 'pypi' && 'https://pypi.org/project/arcosmos/' || 'https://test.pypi.org/project/arcosmos/' }}
+    permissions:
+      # The OIDC token PyPI's trusted publishing signs in with.
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-sdk-dist
+          path: dist/
+      # PyPI's own action: it signs in with the OIDC token and uploads the attestations.
+      # skip-existing makes a run whose version is already there a no-op, as the npm release
+      # skips versions npm has.
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: ${{ inputs.target == 'pypi' && 'https://upload.pypi.org/legacy/' || 'https://test.pypi.org/legacy/' }}
+          skip-existing: true

@@ -3,8 +3,11 @@
 The Arcosmos API from Python. Its methods mirror the API's routes, its types come from the
 API's own OpenAPI document, and it returns the API's JSON exactly as sent. Helpers turn the
 values into Astropy's quantities and coordinates, keeping each value's uncertainty beside it.
-Sync and async clients, on Python 3.11 or later. Not published yet: the plan for the packages
-is linked from the repo's AGENTS.md (Repo layout). Version 0.x: the surface may still change.
+Sync and async clients, on Python 3.11 or later. Version 0.x: the surface may still change.
+
+```sh
+pip install "arcosmos[astropy]"
+```
 
 ```python
 from arcosmos import Arcosmos, quantity, sky_coord
@@ -31,19 +34,21 @@ async with AsyncArcosmos() as astro:
         ...
 ```
 
-Get a key at https://arcosmos.space/api-keys.
+Get a key at https://arcosmos.space/api-keys. The
+[Python guide](https://arcosmos.space/docs/guides/python) walks through the client, and the
+[other guides](https://arcosmos.space/docs/guides) through what the API does.
 
 ## Installing
 
-From a checkout, until it is published: `pip install "./packages/python-sdk[astropy]"`. Its
-dependencies are httpx and anyio. Astropy is optional (the `astropy` extra): only `quantity`,
-`sky_coord`, `unit` and Quantity arguments need it.
+`pip install arcosmos` installs the client alone, with httpx and anyio. Astropy is optional:
+the `astropy` extra adds it, and only `quantity`, `sky_coord`, `unit` and Quantity arguments
+need it. With uv, `uv add "arcosmos[astropy]"`.
 
 ## The methods
 
 One method per route, named and grouped as the API's paths are. Path parameters come first,
 then the query or body as keyword arguments, with the API's own names. The
-[API reference](https://api.arcosmos.space/api/v1/docs) documents every parameter and field, and
+[API reference](https://arcosmos.space/docs/api) documents every parameter and field, and
 the same text is in each method's and type's docstring.
 
 | Method | Route |

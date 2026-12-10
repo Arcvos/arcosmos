@@ -1,8 +1,12 @@
 [project]
 name = "arcosmos"
-version = "0.0.0"
+# The only place the version is written: the client reads it back from the installed package
+# (__version__, and its User-Agent). A release is this line, then the Release Python SDK
+# workflow (.github/workflows/release-python.yml); AGENTS.md (The npm packages) gives the steps.
+version = "0.1.0"
 description = "The Arcosmos API from Python: objects, stars, exoplanets, catalogs and the sky, with Astropy quantities and coordinates on request."
 readme = "README.md"
+# An SPDX expression, so no License classifier: PyPI takes this in its place.
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
@@ -10,11 +14,40 @@ dependencies = [
     "anyio>=4",
     "httpx>=0.27",
 ]
+keywords = [
+    "astronomy",
+    "api",
+    "sdk",
+    "stars",
+    "exoplanets",
+    "gaia",
+    "simbad",
+    "catalogs",
+    "astropy",
+]
 classifiers = [
-    # Not published yet: PyPI refuses this classifier, as npm refuses a private package.
-    "Private :: Do Not Upload",
+    "Development Status :: 3 - Alpha",
+    "Framework :: AsyncIO",
+    "Framework :: Trio",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Education",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Astronomy",
     "Typing :: Typed",
 ]
+
+[project.urls]
+Homepage = "https://arcosmos.space"
+Documentation = "https://arcosmos.space/docs/guides/python"
+"API reference" = "https://arcosmos.space/docs/api"
+Source = "https://github.com/Arcvos/arcosmos/tree/master/packages/python-sdk"
+Issues = "https://github.com/Arcvos/arcosmos/issues"
 
 [project.optional-dependencies]
 # quantity(), sky_coord() and unit(), and Quantity values in queries.
