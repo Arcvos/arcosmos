@@ -28,13 +28,15 @@ for await (const star of astro.objects.nearby('Sun', { radius: '10 ly', has_plan
 ```
 
 Get a key at https://arcosmos.space/api-keys. Keep it on a server: a key in code a browser
-downloads is anyone's.
+downloads is anyone's. The [TypeScript guide](https://arcosmos.space/docs/guides/typescript)
+walks through the client, and the [other guides](https://arcosmos.space/docs/guides) through
+what the API does.
 
 ## The methods
 
 One method per route, named and grouped as the API's paths are. Path parameters come first,
 then the query or body with the API's own names (snake_case), then options for the request.
-The [API reference](https://api.arcosmos.space/api/v1/docs) documents every parameter and field,
+The [API reference](https://arcosmos.space/docs/api) documents every parameter and field,
 and the same text is on each type here.
 
 | Method | Route |
