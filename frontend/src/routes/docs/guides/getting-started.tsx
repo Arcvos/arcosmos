@@ -23,7 +23,7 @@ const TS_SETUP = `import { Arcosmos, ArcosmosError, quantity } from "@arcosmos/s
 
 const astro = new Arcosmos(); // reads ARCOSMOS_API_KEY`;
 
-const PYTHON_INSTALL = `pip install "arcosmos[astropy] @ git+https://github.com/Arcvos/arcosmos#subdirectory=packages/python-sdk"`;
+const PYTHON_INSTALL = `pip install "arcosmos[astropy]"`;
 
 const PYTHON_SETUP = `from arcosmos import Arcosmos, quantity
 
@@ -151,7 +151,7 @@ function GettingStarted() {
         <Snippet code="npm install @arcosmos/sdk" lang="bash" label="Copy the install command" />
         <Snippet code={TS_SETUP} lang="ts" label="Copy the setup" />
         <p>
-          For Python 3.11 or later, install from GitHub until the package is on PyPI. The{" "}
+          For Python 3.11 or later, install the SDK from PyPI. The{" "}
           <Code>astropy</Code> extra is optional: it adds Astropy quantities and coordinates.
         </p>
         <Snippet code={PYTHON_INSTALL} lang="bash" label="Copy the install command" />

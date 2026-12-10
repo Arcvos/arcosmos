@@ -22,11 +22,9 @@ export const Route = createFileRoute("/docs/guides/python")({
 // Each snippet was type-checked with mypy (strict) against packages/python-sdk and run
 // against the local API on 2026-12-06; the comments are what it printed.
 
-const SOURCE = "git+https://github.com/Arcvos/arcosmos#subdirectory=packages/python-sdk";
+const PIP = `pip install "arcosmos[astropy]"`;
 
-const PIP = `pip install "arcosmos[astropy] @ ${SOURCE}"`;
-
-const UV = `uv add "arcosmos[astropy] @ ${SOURCE}"`;
+const UV = `uv add "arcosmos[astropy]"`;
 
 const CLIENT = `from arcosmos import Arcosmos
 
@@ -164,8 +162,11 @@ function PythonGuide() {
     >
       <Section id="install" title="Install">
         <p>
-          It needs Python 3.11 or later. Until it is on PyPI, install it from GitHub, with pip or
-          uv:
+          It needs Python 3.11 or later. Install it from{" "}
+          <a href="https://pypi.org/project/arcosmos/" className={LINK_CLASS}>
+            PyPI
+          </a>
+          , with pip or uv:
         </p>
         <Snippet code={PIP} lang="bash" label="Copy the install command" />
         <Snippet code={UV} lang="bash" label="Copy the install command" />

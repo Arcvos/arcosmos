@@ -339,8 +339,8 @@ this file win.
       guides' method reference (`SDK_GROUPS` in the frontend's `sdk-methods.ts`), whose test
       fails until then.
     - `uv run pytest` and `uv run mypy` (strict, over the package, the generator and the
-      tests), on Python 3.11 and 3.13 in CI. Released on PyPI as `arcosmos` (Releases,
-      below); readied for 0.1.0 on 2026-12-10, not yet published.
+      tests), on Python 3.11 and 3.13 in CI. Published on PyPI as `arcosmos`, 0.1.0 on
+      2026-12-10 (Releases, below). The guides install it from there.
   - `@arcosmos/astronomy` (`packages/astronomy/README.md`): units and quantities, angles as text,
     positions on the sky in Astropy's frames (ICRS, FK5, Galactic, Supergalactic, the
     barycentric mean ecliptic) with their distance, proper motion and radial velocity, and
@@ -389,8 +389,11 @@ this file win.
   - **What a package ships:** `dist/` and `src/`, so its source maps and "go to definition"
     reach the real code. The packages depend on each other with `workspace:^`, published as
     `^0.1.0`, so an app that installs the SDK and astronomy gets one copy of astronomy.
-  - **On PyPI:** the Python SDK, as `arcosmos` (readied 2026-12-10). Changesets doesn't manage
-    it, and its versions are its own, not the npm SDK's.
+  - **On PyPI:** the Python SDK, as `arcosmos`. Changesets doesn't manage it, and its versions
+    are its own, not the npm SDK's.
+    - **0.1.0 went out on 2026-12-10,** to TestPyPI then PyPI, through the workflow. PyPI
+      keeps an attestation naming `Arcvos/arcosmos`, `release-python.yml` and the `pypi`
+      environment. Installed fresh from PyPI, the README's examples ran against production.
     - **A release** is the `version` line of `packages/python-sdk/pyproject.toml`, the only
       place it's written (the client reads it back for `__version__` and its User-Agent),
       with `uv lock` run after it, committed to master. Then run the Release Python SDK
