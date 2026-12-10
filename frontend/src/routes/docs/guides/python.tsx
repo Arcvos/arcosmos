@@ -1,3 +1,4 @@
+import { NOMINAL_SOLAR_IRRADIANCE } from "@arcosmos/astronomy";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import {
   Code,
@@ -299,7 +300,7 @@ function PythonGuide() {
           <li>
             <Code>unit(text)</Code> is the Astropy unit for a unit as the API writes it:{" "}
             <Code>ly</Code> is <Code>lyr</Code>, <Code>log10(X)</Code> is <Code>dex(X)</Code>, and{" "}
-            <Code>S_earth</Code> is defined at 1361 W/m².
+            <Code>S_earth</Code> is defined at {NOMINAL_SOLAR_IRRADIANCE} W/m².
           </li>
         </List>
       </Section>

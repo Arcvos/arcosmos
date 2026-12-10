@@ -1,3 +1,4 @@
+import { NOMINAL_SOLAR_IRRADIANCE } from "@arcosmos/astronomy";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import {
   Answer,
@@ -145,7 +146,8 @@ function Measurements() {
           ))}
         </p>
         <p>
-          <Code>S_earth</Code> is the flux Earth receives from the Sun, 1361 W/m², and{" "}
+          <Code>S_earth</Code> is the flux Earth receives from the Sun,{" "}
+          {NOMINAL_SOLAR_IRRADIANCE} W/m², and{" "}
           <Code>log10(…)</Code> the logarithm of a value in that unit, as catalogs give luminosities
           and surface gravities. A quantity you send takes the units its parameter lists in the{" "}
           <Link to="/docs/api" className={LINK_CLASS}>
