@@ -16,6 +16,7 @@ const MAKES_ITS_CLIENT: GuidePath[] = [
   "/docs/guides/getting-started",
   "/docs/guides/typescript",
   "/docs/guides/python",
+  "/docs/guides/mcp",
 ];
 
 /** The look of a link inside a guide's text. */

@@ -3,8 +3,27 @@
 // So a tool call is authenticated, rate limited, counted toward the caller's quota, cached
 // and recorded exactly as the same request sent directly would be. The only difference is
 // the requests dataset's `via` column (blob7), which names the tool (markVia in usage.ts).
+//
+// A first-party client's X-Arcosmos-Visitor and X-Arcosmos-App go along with the key
+// (FORWARDED_HEADERS), so its tool calls are limited per visitor and labelled by app, as
+// its direct calls are. The routes ignore them from any other key, as they would sent
+// directly. The load test relies on this (scripts/load-test.mjs, its `mcp` mix).
+import { APP_HEADER, VISITOR_HEADER } from '../v1/first-party.ts'
 import { V1_BASE } from '../v1/index.ts'
 import { markVia } from '../v1/usage.ts'
+
+/** The headers of an MCP request that its tools' requests carry too, besides Authorization. */
+export const FORWARDED_HEADERS = [VISITOR_HEADER, APP_HEADER]
+
+/** The headers a tool's requests send: the caller's Authorization, and those of FORWARDED_HEADERS it sent. */
+export function callerHeaders(request: Request): Record<string, string> {
+  const headers: Record<string, string> = {}
+  for (const name of ['authorization', ...FORWARDED_HEADERS]) {
+    const value = request.headers.get(name)
+    if (value !== null) headers[name] = value
+  }
+  return headers
+}
 
 /** The Worker's own app, called with a request: `app.fetch` with this request's env and context. */
 export type AppFetch = (request: Request) => Promise<Response>
@@ -28,7 +47,8 @@ export class Api {
     private readonly fetch: AppFetch,
     /** The origin the MCP request came to, so the inner requests share the response cache's keys. */
     private readonly origin: string,
-    private readonly authorization: string,
+    /** The caller's Authorization header, and the first-party headers it sent (callerHeaders). */
+    private readonly headers: Record<string, string>,
     /** The tool, for the requests dataset. */
     private readonly tool: string,
   ) {}
@@ -39,14 +59,14 @@ export class Api {
     for (const [name, value] of Object.entries(query)) {
       if (value !== undefined && value !== null && value !== '') url.searchParams.set(name, String(value))
     }
-    return this.send<T>(new Request(url, { headers: { authorization: this.authorization } }))
+    return this.send<T>(new Request(url, { headers: this.headers }))
   }
 
   /** POSTs JSON to a route under /api/v1. */
   post<T>(path: string, body: unknown): Promise<ApiAnswer<T>> {
     return this.send<T>(new Request(new URL(V1_BASE + path, this.origin), {
       method: 'POST',
-      headers: { authorization: this.authorization, 'content-type': 'application/json' },
+      headers: { ...this.headers, 'content-type': 'application/json' },
       body: JSON.stringify(body),
     }))
   }

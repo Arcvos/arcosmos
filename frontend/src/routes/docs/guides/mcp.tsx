@@ -1,0 +1,300 @@
+import { Link, createFileRoute } from "@tanstack/react-router";
+import {
+  Answer,
+  Code,
+  GuidePage,
+  LINK_CLASS,
+  List,
+  Note,
+  Section,
+  Snippet,
+} from "#/components/docs/guides/GuidePage";
+import { guideHead } from "#/components/docs/guides/guides";
+import { MCP_TOOLS, MCP_URL } from "#/components/docs/guides/mcp-tools";
+
+const TO = "/docs/guides/mcp";
+
+export const Route = createFileRoute("/docs/guides/mcp")({
+  head: () => guideHead(TO),
+  component: McpGuide,
+});
+
+const CLAUDE_CODE = `claude mcp add --transport http --scope user arcosmos \\
+  ${MCP_URL} \\
+  --header "Authorization: Bearer $ARCOSMOS_API_KEY"`;
+
+const MCP_JSON = `{
+  "mcpServers": {
+    "arcosmos": {
+      "type": "http",
+      "url": "${MCP_URL}",
+      "headers": { "Authorization": "Bearer \${ARCOSMOS_API_KEY}" }
+    }
+  }
+}`;
+
+const CONNECTORS_HELP =
+  "https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp";
+
+// Trimmed from get_object's answer for Betelgeuse, from the local API on 2026-12-11.
+const BETELGEUSE = {
+  object: {
+    id: "ef957432-56ce-418c-b315-f03357c83dac",
+    name: "Betelgeuse",
+    type: "star",
+    type_from: "simbad",
+    page: "https://arcosmos.space/objects/ef957432-56ce-418c-b315-f03357c83dac",
+  },
+  identifiers: ["Betelgeuse", "58 Ori", "alf Ori", "HIP 27989", "HD 39801"],
+  identifier_count: 45,
+  derived: {
+    radius: {
+      value: 694.0121787595996,
+      unit: "R_sun",
+      uncertainty: 88.20066442590186,
+      method: "angular_diameter_and_parallax",
+      inputs: [
+        {
+          quantity: "angular_diameter_limb_darkened",
+          value: 42.28,
+          unit: "mas",
+          uncertainty: 0.41,
+          reference: "2014A&A...572A..17M",
+          catalog: "jmdc",
+        },
+        {
+          quantity: "parallax",
+          value: 6.55,
+          unit: "mas",
+          uncertainty: 0.83,
+          reference: "2007A&A...474..653V",
+          catalog: "simbad",
+        },
+      ],
+    },
+  },
+  values: {
+    parallax: {
+      value: 6.55,
+      unit: "mas",
+      uncertainty: 0.83,
+      quality: "A",
+      reference: "2007A&A...474..653V",
+      catalog: "simbad",
+      others: 1,
+    },
+    spectral_type: {
+      value: "M1-M2Ia-Iab",
+      quality: "B",
+      reference: "1989ApJS...71..245K",
+      catalog: "simbad",
+    },
+  },
+  catalogs: [
+    {
+      id: "simbad",
+      name: "SIMBAD",
+      release: "2026-10-14",
+      license: "ODbL 1.0 (Open Database License)",
+      citation:
+        "This research has made use of the SIMBAD database, operated at CDS, Strasbourg, France (Wenger et al. 2000, A&AS 143, 9).",
+    },
+  ],
+};
+
+function McpGuide() {
+  return (
+    <GuidePage
+      to={TO}
+      lead={
+        <p>
+          Arcosmos runs an MCP server at <Code>{MCP_URL}</Code>, so an AI assistant can look up
+          stars, planets and galaxies, search the sky, and cite the catalogs it read, without you
+          writing any code. It takes the same API key as the API, and each tool is one of the API's
+          routes, so the answers are the API's own: values as published, with their units,
+          uncertainties and sources.
+        </p>
+      }
+    >
+      <Section id="key" title="Get a key">
+        <p>
+          <Link to="/api-keys" className={LINK_CLASS}>
+            Create a key
+          </Link>{" "}
+          as{" "}
+          <Link to="/docs/guides/getting-started" hash="key" className={LINK_CLASS}>
+            Getting started
+          </Link>{" "}
+          shows. The setups below read it from the environment variable{" "}
+          <Code>ARCOSMOS_API_KEY</Code>, so it stays out of files you might share.
+        </p>
+      </Section>
+
+      <Section id="claude-code" title="Claude Code">
+        <p>Add the server once, for every project:</p>
+        <Snippet code={CLAUDE_CODE} lang="bash" label="Copy the command" />
+        <p>
+          Your shell puts the key in when you run it, and Claude Code keeps it in its own settings.
+          In PowerShell, write it on one line, with <Code>$env:ARCOSMOS_API_KEY</Code>. Leave out{" "}
+          <Code>--scope user</Code> to add it to the current project only. <Code>/mcp</Code> inside
+          Claude Code shows whether it connected.
+        </p>
+      </Section>
+
+      <Section id="project" title="A project's .mcp.json">
+        <p>
+          To share the server with everyone working on a project, put it in <Code>.mcp.json</Code>{" "}
+          at the project's root. Claude Code reads it, and so does GitHub Copilot in VS Code. Each
+          fills in <Code>{"${ARCOSMOS_API_KEY}"}</Code> from the environment, so the file can be
+          committed and each person uses their own key.
+        </p>
+        <Snippet code={MCP_JSON} lang="json" label="Copy the configuration" />
+      </Section>
+
+      <Section id="claude" title="Claude on the web and desktop">
+        <p>
+          Add Arcosmos as a{" "}
+          <a href={CONNECTORS_HELP} target="_blank" rel="noreferrer" className={LINK_CLASS}>
+            custom connector
+          </a>
+          : give it the address <Code>{MCP_URL}</Code>, choose the sign-in "API key", paste your
+          key, and send it as "Authorization: Bearer". Claude connects from Anthropic's servers, not
+          from your computer, and keeps the key with the connector.
+        </p>
+      </Section>
+
+      <Section id="other-clients" title="Other clients">
+        <p>
+          Any client that connects to a remote MCP server over Streamable HTTP and can send a header
+          works: give it the address and the header{" "}
+          <Code>Authorization: Bearer &lt;your key&gt;</Code>. The server speaks MCP's 2026-07-28
+          revision and the 2025 revisions before it. It answers no request from a web page, so a
+          browser can't call it with your key.
+        </p>
+      </Section>
+
+      <Section id="try-it" title="Things to ask">
+        <List>
+          <li>How big is Betelgeuse compared with the Sun, and how sure is that?</li>
+          <li>Which stars are within 10 light-years of Proxima Centauri?</li>
+          <li>Which known planets within 50 light-years could be rocky and temperate?</li>
+          <li>List TRAPPIST-1's planets, with each one's period, size and temperature.</li>
+          <li>What lies within 30 arcseconds of RA 83.8221°, Dec −5.3911°?</li>
+        </List>
+        <p>
+          An assistant finds the object first, then the values it needs, and should name the
+          catalogs it read. Ask it to, if it doesn't.
+        </p>
+      </Section>
+
+      <Section id="tools" title="The tools">
+        <ul className="flex flex-col divide-y divide-border/60 overflow-hidden rounded-lg border border-border bg-void">
+          {MCP_TOOLS.map((tool) => (
+            <li key={tool.name} className="flex flex-col gap-1.5 px-4 py-3.5">
+              <code className="font-mono text-[13px] font-semibold text-foreground">
+                {tool.name}
+              </code>
+              <p className="text-sm leading-relaxed text-foreground/80">{tool.answers}</p>
+              <p className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-xs text-muted-foreground">
+                {tool.routes.map((route) => (
+                  <span key={route}>{route}</span>
+                ))}
+              </p>
+            </li>
+          ))}
+        </ul>
+        <p>
+          Every tool only reads. Quantities take a number and a unit, as the API's routes do:{" "}
+          <Code>"10 ly"</Code>, <Code>"30 arcsec"</Code>, <Code>"1.6 R_earth"</Code>. Lists give 20
+          rows unless asked for more, at most 100, and a <Code>next_cursor</Code> for the next page.
+          The{" "}
+          <Link to="/docs/api" className={LINK_CLASS}>
+            API reference
+          </Link>{" "}
+          documents each route a tool calls.
+        </p>
+      </Section>
+
+      <Section id="answers" title="What an answer holds">
+        <p>
+          A tool answers with a summary unless it's asked for <Code>detail: "full"</Code>, the
+          route's whole answer. A model reads every word it's given, and the full answer for a
+          well-studied star holds every identifier and every catalog's values. The summary keeps:
+        </p>
+        <List>
+          <li>
+            one value of each quantity, by catalog: SIMBAD's first, then the NASA Exoplanet
+            Archive's, CNS5's, JMDC's and GCNS's. <Code>others</Code> counts the values left out,
+            and <Code>get_object</Code>'s <Code>quantities</Code> asks for every value of those
+            named;
+          </li>
+          <li>
+            each value whole: its unit, its uncertainty as published, its paper and its catalog.
+            Nothing is rounded;
+          </li>
+          <li>
+            values the API derives, with their method and inputs, and Gaia DR4's model values, whose
+            names end in <Code>_estimated</Code>;
+          </li>
+          <li>every catalog drawn on, with its license and how to cite it;</li>
+          <li>the object's page on this site, for you to open.</li>
+        </List>
+        <Answer
+          value={BETELGEUSE}
+          caption="Part of get_object's answer for Betelgeuse: 4.3 KB in all, 18 KB in full"
+        />
+      </Section>
+
+      <Section id="errors" title="Errors">
+        <p>
+          When the API refuses a call, the tool's answer says why, with the API's code, message and
+          details, so the assistant can try again: a name several objects share lists the
+          candidates, a misspelled name gets suggestions, and a rate limit says how many seconds to
+          wait. The codes are those{" "}
+          <Link to="/docs/guides/getting-started" hash="errors" className={LINK_CLASS}>
+            Getting started
+          </Link>{" "}
+          lists. An answer over 150 KB is refused, with a suggestion to ask for fewer rows.
+        </p>
+      </Section>
+
+      <Section id="usage" title="Usage and limits">
+        <p>
+          Each tool call is one request to the API with your key: it counts toward your month, is
+          held to your plan's rate, and shows on your{" "}
+          <Link to="/account" className={LINK_CLASS}>
+            account
+          </Link>{" "}
+          by route. <Code>resolve_names</Code> and <Code>cross_match</Code> cost one request per 10
+          names or positions, and listing the tools costs nothing.
+        </p>
+        <Note>
+          The free plan allows 10 requests in any 10 seconds, and an assistant that runs several
+          tools at once can reach that. The{" "}
+          <Link to="/pricing" className={LINK_CLASS}>
+            paid plans
+          </Link>{" "}
+          allow more.
+        </Note>
+      </Section>
+
+      <Section id="limits" title="What the tools can't do yet">
+        <List>
+          <li>
+            Gaia's sources are reached by id (<Code>get_object</Code> on <Code>Gaia DR3 …</Code> or{" "}
+            <Code>Gaia DR4 …</Code>, <Code>get_catalog_record</Code>). The sky searches cover
+            SIMBAD's objects and the hosted catalogs, not every Gaia source.
+          </li>
+          <li>
+            The 3D searches reach about 100 pc, the nearby-stars catalogs' edge, and a cone's radius
+            is at most 1°.
+          </li>
+          <li>
+            SIMBAD's hierarchy, an object's classifications and each planet's published parameter
+            sets are in the API, not yet in a tool.
+          </li>
+        </List>
+      </Section>
+    </GuidePage>
+  );
+}

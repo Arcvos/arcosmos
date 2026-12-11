@@ -5,6 +5,7 @@
 //
 //   node scripts/load-test.mjs --target api --mix uncached        # the database's ceiling
 //   node scripts/load-test.mjs --target api --mix cached          # the response cache's
+//   node scripts/load-test.mjs --target api --mix mcp             # the same through MCP tools
 //   node scripts/load-test.mjs --target site --mix spike          # a crowd on shared pages
 //   node scripts/load-test.mjs --help
 //
@@ -18,7 +19,8 @@ const HELP = `Usage: node scripts/load-test.mjs [options]
 
   --target api|site     What to load (default api).
   --mix NAME            api: uncached (objects nobody asked for lately: the database's
-                        ceiling) or cached (the same few answers: the response cache's).
+                        ceiling), cached (the same few answers: the response cache's), or
+                        mcp (requests like uncached's, as MCP tool calls to /mcp).
                         site: spike (a few shared pages: the page cache's).
   --base URL            Where to send requests. Defaults to the local dev servers:
                         http://localhost:8787 (api), http://localhost:3000 (site).
@@ -37,7 +39,12 @@ const HELP = `Usage: node scripts/load-test.mjs [options]
 With a first-party key (pnpm ingest client-key load-test), each request names a made-up
 visitor from 198.18.0.0/15, the range set aside for benchmarks, so the per-visitor limits
 (RL_VISITOR, RL_UNCACHED) don't stop the test, just as they don't stop a crowd of real
-visitors. Any other key is held to its plan's rate and quota.
+visitors. Any other key is held to its plan's rate and quota. The MCP endpoint passes the
+visitor on to the routes its tools call, so the mcp mix is limited the same way.
+
+A tool call answers 200 even when its route refused it, so the mcp mix counts each call by
+its route's status, which the tool's error carries (a 429 or 5xx is still a failure). Its
+calls don't say whether the response cache answered, so hit% is blank for it.
 
 The site can't be tested this way past one address's limits: the site's WAF rule and the
 API's per-visitor limits count this machine as one visitor. Its pages that the page cache
@@ -91,7 +98,34 @@ const skyPoint = () => ({
   dec: ((Math.asin(randomIn(-1, 1)) * 180) / Math.PI).toFixed(5),
 });
 
-/** Each mix: weighted request makers. Each maker returns a path on the target's base. */
+/** The MCP revision the mcp mix speaks, as api/test/mcp.ts does. */
+const MCP_PROTOCOL = "2026-07-28";
+const MCP_META = {
+  "io.modelcontextprotocol/protocolVersion": MCP_PROTOCOL,
+  "io.modelcontextprotocol/clientInfo": { name: "arcosmos-load-test", version: "0" },
+  "io.modelcontextprotocol/clientCapabilities": {},
+};
+
+/** A tool's call to /mcp: one JSON-RPC request, its method and tool named in headers too. */
+const tool = (name, args) => ({
+  method: "POST",
+  path: "/mcp",
+  label: `${name} ${JSON.stringify(args)}`.slice(0, 120),
+  mcp: true,
+  headers: {
+    "content-type": "application/json",
+    accept: "application/json, text/event-stream",
+    "mcp-protocol-version": MCP_PROTOCOL,
+    "mcp-method": "tools/call",
+    "mcp-name": name,
+  },
+  body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args, _meta: MCP_META } }),
+});
+
+/**
+ * Each mix: weighted request makers. Each maker returns a path on the target's base, to
+ * GET, or a request: `{ method, path, headers, body, label, mcp }`.
+ */
 const MIXES = {
   api: {
     // What a crowd of new visitors asks for: objects nobody has looked up lately, as the
@@ -118,6 +152,22 @@ const MIXES = {
       [1, () => objectPath(pick(["Betelgeuse", "TRAPPIST-1"]), "/classifications")],
       [1, () => `/api/v1/objects/${encodeURIComponent("Proxima Centauri")}/nearby?radius=${encodeURIComponent("10 ly")}`],
     ],
+    // What assistants asking new questions cost: requests like uncached's, as MCP tool
+    // calls. Each is one request to a route (resolve_names, one per 10 names), plus the
+    // endpoint's own work: reading the JSON-RPC, a server built per call, the summary.
+    mcp: [
+      [4, () => tool("get_object", { identifier: hip() })],
+      [1, () => tool("get_system", { identifier: hip() })],
+      [1, () => tool("resolve_names", { names: Array.from({ length: 10 }, hip) })],
+      [2, () => {
+        const { ra, dec } = skyPoint();
+        return tool("cone_search", { ra: Number(ra), dec: Number(dec), radius: "30 arcsec" });
+      }],
+      [1, () => {
+        const { ra, dec } = skyPoint();
+        return tool("stars_near", { ra: Number(ra), dec: Number(dec), distance: `${randomIn(5, 90).toFixed(2)} pc`, radius: "3 pc" });
+      }],
+    ],
   },
   site: {
     // A crowd on shared links: the pages the page cache keeps.
@@ -139,10 +189,18 @@ const mixName = opts.mix ?? Object.keys(MIXES[target])[0];
 const mix = MIXES[target][mixName];
 if (!mix) fail(`--mix for ${target} must be ${Object.keys(MIXES[target]).join(" or ")}`);
 const totalWeight = mix.reduce((sum, [w]) => sum + w, 0);
-function nextPath() {
+/** The next request: a maker's, a bare path as a GET. */
+function nextRequest() {
   let r = Math.random() * totalWeight;
-  for (const [w, make] of mix) if ((r -= w) < 0) return make();
-  return mix[mix.length - 1][1]();
+  let made = mix[mix.length - 1][1];
+  for (const [w, make] of mix) {
+    if ((r -= w) < 0) {
+      made = make;
+      break;
+    }
+  }
+  const next = made();
+  return typeof next === "string" ? { method: "GET", path: next, label: next } : next;
 }
 
 const base = new URL(opts.base ?? (target === "api" ? "http://localhost:8787" : "http://localhost:3000"));
@@ -174,21 +232,48 @@ const visitor = () => `198.${18 + Math.floor(Math.random() * 2)}.${Math.floor(Ma
 
 let sent = 0;
 
+/**
+ * The status a tool's call ended with, from its JSON-RPC answer: its route's when the tool
+ * reports the route's error, 400 for arguments refused, else 200. Null when the answer
+ * isn't one.
+ */
+function toolStatus(text) {
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (body?.error) return [-32700, -32600, -32601, -32602].includes(body.error.code) ? 400 : 500;
+  const result = body?.result;
+  if (!result) return null;
+  if (!result.isError) return 200;
+  try {
+    return JSON.parse(result.content?.[0]?.text ?? "").error?.status ?? 400;
+  } catch {
+    return 400;
+  }
+}
+
 /** One request: its latency, status (0 for none), and which cache answered it. */
 async function request() {
-  const path = nextPath();
+  const { method, path, label, headers: own, body, mcp } = nextRequest();
   const started = performance.now();
   try {
     const res = await fetch(new URL(path, base), {
-      headers: target === "api" ? { ...headers, "x-arcosmos-visitor": visitor() } : headers,
+      method,
+      headers: { ...headers, ...own, ...(target === "api" ? { "x-arcosmos-visitor": visitor() } : {}) },
+      body,
       redirect: "manual",
       signal: AbortSignal.timeout(timeoutMs),
     });
-    await res.arrayBuffer();
+    const text = await res.text();
     const cache = res.headers.get("x-cache") ?? res.headers.get("x-page-cache") ?? "";
-    return { ms: performance.now() - started, status: res.status, cache, path };
+    const status = mcp && res.status === 200 ? toolStatus(text) : res.status;
+    if (status === null) return { ms: performance.now() - started, status: 0, cache, path: label, error: "not an MCP answer" };
+    return { ms: performance.now() - started, status, cache, path: label };
   } catch (err) {
-    return { ms: performance.now() - started, status: 0, cache: "", path, error: err.name === "TimeoutError" ? "timeout" : err.message };
+    return { ms: performance.now() - started, status: 0, cache: "", path: label, error: err.name === "TimeoutError" ? "timeout" : err.message };
   }
 }
 
@@ -240,7 +325,10 @@ console.log(`Load test: ${target} (${mixName}) at ${base.origin}`);
 console.log(`Steps of ${steps.join(", ")} concurrent clients, ${stepMs / 1000} s each; stops past p95 ${maxP95} ms or ${maxErrors}% failures, or at ${maxRequests} requests.`);
 if (opts["dry-run"]) {
   console.log("\nSample requests:");
-  for (let i = 0; i < 8; i++) console.log(`  GET ${new URL(nextPath(), base)}`);
+  for (let i = 0; i < 8; i++) {
+    const next = nextRequest();
+    console.log(`  ${next.method} ${new URL(next.path, base)}${next.mcp ? `  ${next.label}` : ""}`);
+  }
   process.exit(0);
 }
 

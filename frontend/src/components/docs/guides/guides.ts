@@ -44,6 +44,14 @@ export const GUIDES = [
       "Install the arcosmos Python package and fetch stars, exoplanets and galaxies, sync or async: typed answers, pages, Astropy quantities and coordinates, errors, and a reference of every method.",
   },
   {
+    to: "/docs/guides/mcp",
+    title: "MCP server",
+    summary: "Connect Claude, VS Code or any MCP client to the data, and the tools it gets.",
+    headTitle: "Astronomy MCP server for Claude, VS Code and AI agents",
+    description:
+      "Connect Claude Code, Claude, VS Code or any MCP client to Arcosmos with an API key: ten tools that look up stars, planets and galaxies, search exoplanets and nearby stars, and cite their catalogs.",
+  },
+  {
     to: "/docs/guides/resolve-names",
     title: "Resolving names",
     summary: "Any name or designation to one object: aliases, typos, ambiguity, batches.",

@@ -99,6 +99,13 @@ function GuidesIndex() {
               ).
             </li>
             <li>
+              <Link to="/docs/guides/mcp" className={LINK_CLASS}>
+                The MCP server
+              </Link>
+              , for Claude, VS Code and other AI assistants, at{" "}
+              <code className="font-mono text-[0.9em]">api.arcosmos.space/mcp</code>.
+            </li>
+            <li>
               Anything that speaks HTTP: the{" "}
               <a href="/docs/api/openapi.json" className={LINK_CLASS}>
                 OpenAPI document

@@ -12,7 +12,7 @@
 import { createMcpHandler, McpServer, originValidationResponse, type McpRequestContext } from '@modelcontextprotocol/server'
 import { ApiError } from '../v1/envelope.ts'
 import { API_KEYS_PAGE, presentedKey } from '../v1/keys.ts'
-import { Api, type AppFetch } from './call.ts'
+import { Api, callerHeaders, type AppFetch } from './call.ts'
 import { registerTools } from './tools.ts'
 
 export const MCP_PATH = '/mcp'
@@ -46,12 +46,15 @@ export const INSTRUCTIONS = [
   + 'values. Each object has a page at https://arcosmos.space/objects/<id>.',
 ].join('\n\n')
 
+/**
+ * How the server names itself to clients. Its listing in the MCP Registry (api/server.json)
+ * gives the same version: raise both when the tools change, then publish the listing again.
+ */
+export const SERVER_INFO = { name: 'arcosmos', title: 'Arcosmos', version: '1.0.0', websiteUrl: 'https://arcosmos.space' }
+
 /** The server for one request, its tools reaching the API with the caller's key. */
 export function mcpServer(api: (tool: string) => Api): McpServer {
-  const server = new McpServer(
-    { name: 'arcosmos', title: 'Arcosmos', version: '1.0.0', websiteUrl: 'https://arcosmos.space' },
-    { instructions: INSTRUCTIONS },
-  )
+  const server = new McpServer(SERVER_INFO, { instructions: INSTRUCTIONS })
   registerTools(server, api)
   return server
 }
@@ -60,15 +63,15 @@ export function mcpServer(api: (tool: string) => Api): McpServer {
 interface Caller {
   fetch: AppFetch
   origin: string
+  /** The headers its tools' requests send (callerHeaders in call.ts). */
+  headers: Record<string, string>
 }
 
 /** The server for a request, from the key and caller serveMcp passed it. */
 function serverFor(ctx: McpRequestContext): McpServer {
-  const key = ctx.authInfo?.token
   const caller = ctx.authInfo?.extra as Caller | undefined
-  if (!key || !caller) throw new Error('mcp: a request reached the server without its key')
-  const authorization = `Bearer ${key}`
-  return mcpServer((tool) => new Api(caller.fetch, caller.origin, authorization, tool))
+  if (!ctx.authInfo?.token || !caller?.headers.authorization) throw new Error('mcp: a request reached the server without its key')
+  return mcpServer((tool) => new Api(caller.fetch, caller.origin, caller.headers, tool))
 }
 
 /**
@@ -109,6 +112,6 @@ export async function serveMcp(request: Request, fetch: AppFetch): Promise<Respo
       `The Arcosmos MCP server needs an API key, sent as \`Authorization: Bearer <key>\`. Create one at ${API_KEYS_PAGE}.`))
   }
 
-  const caller: Caller = { fetch, origin: new URL(request.url).origin }
+  const caller: Caller = { fetch, origin: new URL(request.url).origin, headers: callerHeaders(request) }
   return handler.fetch(request, { authInfo: { token: key, clientId: 'arcosmos-api-key', scopes: [], extra: { ...caller } } })
 }

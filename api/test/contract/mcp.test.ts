@@ -1,13 +1,15 @@
 // The MCP endpoint (src/mcp/server.ts), without a database: who may call it, what it
 // lists, that each tool's parameters are its routes', and that a tool's call reaches its
-// route with the caller's key and is recorded as the tool's. Without a database,
-// test/setup.ts lets the fixture keys through, so routes answer until they read data.
+// route with the caller's key (and a first-party key's visitor and app) and is recorded as
+// the tool's. Without a database, test/setup.ts lets the fixture keys through, so routes
+// answer until they read data.
 import { exports } from 'cloudflare:workers'
 import { describe, expect, it } from 'vitest'
-import { INSTRUCTIONS } from '../../src/mcp/server.ts'
+import listing from '../../server.json'
+import { INSTRUCTIONS, MCP_PATH, SERVER_INFO } from '../../src/mcp/server.ts'
 import { DEFAULT_ROWS } from '../../src/mcp/tools.ts'
-import { CLIENT_KEY, TEST_KEY } from '../fixture-keys.ts'
-import { api, apiWithBindings, fakeDataset } from '../helpers.ts'
+import { CLIENT_KEY, TEST_ACCOUNT_ID, TEST_KEY } from '../fixture-keys.ts'
+import { api, apiWithBindings, fakeDataset, fakeLimiter } from '../helpers.ts'
 import { callTool, mcp, mcpInit, toolAnswer } from '../mcp.ts'
 
 /** Each tool, the operations it calls, its parameters named otherwise there, and those only the tool has. */
@@ -155,6 +157,25 @@ describe('a tool call', () => {
     expect(point.doubles?.[0]).toBe(400)
   })
 
+  it('from a first-party key, carries its visitor and app, so it is limited and labelled as its direct calls are', async () => {
+    const [dataset, visitor] = [fakeDataset(), fakeLimiter(true)]
+    const headers = { authorization: `Bearer ${CLIENT_KEY.secret}`, 'x-arcosmos-visitor': '198.18.0.9', 'x-arcosmos-app': 'load-test' }
+    const init = mcpInit('tools/call', { name: 'search_stars', arguments: { distance_max: '5' } }, headers)
+    await apiWithBindings('/mcp', init, { REQUESTS: dataset, RL_VISITOR: visitor })
+    expect(visitor.keys).toEqual([`${CLIENT_KEY.id}:198.18.0.9`])
+    expect(dataset.points.map((p) => [p.indexes, p.blobs?.[4], p.blobs?.[6]])).toEqual([[[CLIENT_KEY.id], 'load-test', 'mcp:search_stars']])
+  })
+
+  it('from an ordinary key, carries the same headers, which the route ignores as it would sent directly', async () => {
+    const [dataset, visitor, account] = [fakeDataset(), fakeLimiter(true), fakeLimiter(true)]
+    const headers = { 'x-arcosmos-visitor': '198.18.0.9', 'x-arcosmos-app': 'load-test' }
+    const init = mcpInit('tools/call', { name: 'search_stars', arguments: { distance_max: '5' } }, headers)
+    await apiWithBindings('/mcp', init, { REQUESTS: dataset, RL_VISITOR: visitor, RL_FREE: account })
+    expect(visitor.keys).toEqual([])
+    expect(account.keys).toEqual([TEST_ACCOUNT_ID])
+    expect(dataset.points.map((p) => p.blobs?.[4])).toEqual([''])
+  })
+
   it('reaches no route for a listing, so records nothing', async () => {
     const dataset = fakeDataset()
     await apiWithBindings('/mcp', mcpInit('tools/list'), { REQUESTS: dataset })
@@ -165,5 +186,22 @@ describe('a tool call', () => {
     const dataset = fakeDataset()
     await apiWithBindings('/api/v1/stars?distance_max=5', { headers: { authorization: `Bearer ${CLIENT_KEY.secret}` } }, { REQUESTS: dataset })
     expect(dataset.points.map((p) => p.blobs?.[6])).toEqual([''])
+  })
+})
+
+describe('the listing in the MCP Registry (server.json)', () => {
+  it('names the server as it names itself, at its version', () => {
+    expect(listing.title).toBe(SERVER_INFO.title)
+    expect(listing.version).toBe(SERVER_INFO.version)
+    // The registry checks the namespace against arcosmos.space's DNS, and caps the description.
+    expect(listing.name).toMatch(/^space\.arcosmos\/[a-z0-9._-]+$/)
+    expect(listing.description.length).toBeLessThanOrEqual(100)
+  })
+
+  it('points at the production endpoint, with a key as a bearer token', () => {
+    expect(listing.remotes).toEqual([expect.objectContaining({ type: 'streamable-http', url: `https://api.arcosmos.space${MCP_PATH}` })])
+    const [header] = listing.remotes[0].headers
+    expect(header).toMatchObject({ name: 'Authorization', value: 'Bearer {api_key}', isRequired: true, isSecret: true })
+    expect(header.variables.api_key).toMatchObject({ isRequired: true, isSecret: true })
   })
 })

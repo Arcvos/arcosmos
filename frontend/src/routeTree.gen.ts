@@ -57,6 +57,7 @@ import { Route as DocsGuidesConeSearchRouteImport } from './routes/docs/guides/c
 import { Route as DocsGuidesExoplanetsRouteImport } from './routes/docs/guides/exoplanets'
 import { Route as DocsGuidesGaiaRouteImport } from './routes/docs/guides/gaia'
 import { Route as DocsGuidesGettingStartedRouteImport } from './routes/docs/guides/getting-started'
+import { Route as DocsGuidesMcpRouteImport } from './routes/docs/guides/mcp'
 import { Route as DocsGuidesMeasurementsRouteImport } from './routes/docs/guides/measurements'
 import { Route as DocsGuidesNearbyStarsRouteImport } from './routes/docs/guides/nearby-stars'
 import { Route as DocsGuidesPythonRouteImport } from './routes/docs/guides/python'
@@ -308,6 +309,11 @@ const DocsGuidesGettingStartedRoute =
     path: '/docs/guides/getting-started',
     getParentRoute: () => rootRouteImport,
   } as any)
+const DocsGuidesMcpRoute = DocsGuidesMcpRouteImport.update({
+  id: '/docs/guides/mcp',
+  path: '/docs/guides/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DocsGuidesMeasurementsRoute = DocsGuidesMeasurementsRouteImport.update({
   id: '/docs/guides/measurements',
   path: '/docs/guides/measurements',
@@ -391,6 +397,7 @@ export interface FileRoutesByFullPath {
   '/docs/guides/exoplanets': typeof DocsGuidesExoplanetsRoute
   '/docs/guides/gaia': typeof DocsGuidesGaiaRoute
   '/docs/guides/getting-started': typeof DocsGuidesGettingStartedRoute
+  '/docs/guides/mcp': typeof DocsGuidesMcpRoute
   '/docs/guides/measurements': typeof DocsGuidesMeasurementsRoute
   '/docs/guides/nearby-stars': typeof DocsGuidesNearbyStarsRoute
   '/docs/guides/python': typeof DocsGuidesPythonRoute
@@ -448,6 +455,7 @@ export interface FileRoutesByTo {
   '/docs/guides/exoplanets': typeof DocsGuidesExoplanetsRoute
   '/docs/guides/gaia': typeof DocsGuidesGaiaRoute
   '/docs/guides/getting-started': typeof DocsGuidesGettingStartedRoute
+  '/docs/guides/mcp': typeof DocsGuidesMcpRoute
   '/docs/guides/measurements': typeof DocsGuidesMeasurementsRoute
   '/docs/guides/nearby-stars': typeof DocsGuidesNearbyStarsRoute
   '/docs/guides/python': typeof DocsGuidesPythonRoute
@@ -506,6 +514,7 @@ export interface FileRoutesById {
   '/docs/guides/exoplanets': typeof DocsGuidesExoplanetsRoute
   '/docs/guides/gaia': typeof DocsGuidesGaiaRoute
   '/docs/guides/getting-started': typeof DocsGuidesGettingStartedRoute
+  '/docs/guides/mcp': typeof DocsGuidesMcpRoute
   '/docs/guides/measurements': typeof DocsGuidesMeasurementsRoute
   '/docs/guides/nearby-stars': typeof DocsGuidesNearbyStarsRoute
   '/docs/guides/python': typeof DocsGuidesPythonRoute
@@ -565,6 +574,7 @@ export interface FileRouteTypes {
     | '/docs/guides/exoplanets'
     | '/docs/guides/gaia'
     | '/docs/guides/getting-started'
+    | '/docs/guides/mcp'
     | '/docs/guides/measurements'
     | '/docs/guides/nearby-stars'
     | '/docs/guides/python'
@@ -622,6 +632,7 @@ export interface FileRouteTypes {
     | '/docs/guides/exoplanets'
     | '/docs/guides/gaia'
     | '/docs/guides/getting-started'
+    | '/docs/guides/mcp'
     | '/docs/guides/measurements'
     | '/docs/guides/nearby-stars'
     | '/docs/guides/python'
@@ -679,6 +690,7 @@ export interface FileRouteTypes {
     | '/docs/guides/exoplanets'
     | '/docs/guides/gaia'
     | '/docs/guides/getting-started'
+    | '/docs/guides/mcp'
     | '/docs/guides/measurements'
     | '/docs/guides/nearby-stars'
     | '/docs/guides/python'
@@ -734,6 +746,7 @@ export interface RootRouteChildren {
   DocsGuidesExoplanetsRoute: typeof DocsGuidesExoplanetsRoute
   DocsGuidesGaiaRoute: typeof DocsGuidesGaiaRoute
   DocsGuidesGettingStartedRoute: typeof DocsGuidesGettingStartedRoute
+  DocsGuidesMcpRoute: typeof DocsGuidesMcpRoute
   DocsGuidesMeasurementsRoute: typeof DocsGuidesMeasurementsRoute
   DocsGuidesNearbyStarsRoute: typeof DocsGuidesNearbyStarsRoute
   DocsGuidesPythonRoute: typeof DocsGuidesPythonRoute
@@ -1083,6 +1096,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsGuidesGettingStartedRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/docs/guides/mcp': {
+      id: '/docs/guides/mcp'
+      path: '/docs/guides/mcp'
+      fullPath: '/docs/guides/mcp'
+      preLoaderRoute: typeof DocsGuidesMcpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/docs/guides/measurements': {
       id: '/docs/guides/measurements'
       path: '/docs/guides/measurements'
@@ -1213,6 +1233,7 @@ const rootRouteChildren: RootRouteChildren = {
   DocsGuidesExoplanetsRoute: DocsGuidesExoplanetsRoute,
   DocsGuidesGaiaRoute: DocsGuidesGaiaRoute,
   DocsGuidesGettingStartedRoute: DocsGuidesGettingStartedRoute,
+  DocsGuidesMcpRoute: DocsGuidesMcpRoute,
   DocsGuidesMeasurementsRoute: DocsGuidesMeasurementsRoute,
   DocsGuidesNearbyStarsRoute: DocsGuidesNearbyStarsRoute,
   DocsGuidesPythonRoute: DocsGuidesPythonRoute,

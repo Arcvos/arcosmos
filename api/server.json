@@ -1,0 +1,42 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "space.arcosmos/arcosmos",
+  "title": "Arcosmos",
+  "description": "Stars, exoplanets and galaxies from SIMBAD, Gaia, NASA's Exoplanet Archive and more, with sources.",
+  "version": "1.0.0",
+  "websiteUrl": "https://arcosmos.space/docs/guides/mcp",
+  "repository": {
+    "url": "https://github.com/Arcvos/arcosmos",
+    "source": "github",
+    "subfolder": "api"
+  },
+  "icons": [
+    {
+      "src": "https://arcosmos.space/favicon-192.png",
+      "mimeType": "image/png",
+      "sizes": ["192x192"]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://api.arcosmos.space/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "An Arcosmos API key, sent as a bearer token. Create one free at https://arcosmos.space/api-keys.",
+          "value": "Bearer {api_key}",
+          "isRequired": true,
+          "isSecret": true,
+          "variables": {
+            "api_key": {
+              "description": "Your Arcosmos API key, starting arc_.",
+              "isRequired": true,
+              "isSecret": true
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

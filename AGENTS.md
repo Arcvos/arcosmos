@@ -1368,12 +1368,18 @@ Claude Desktop, other agents) at `https://api.arcosmos.space/mcp`.
   2025 revisions are served too (the SDK's stateless fallback, answering as an event stream).
 - **A key, as for the API:** `Authorization: Bearer <key>`. `/mcp` checks only that one is there
   and well formed (401 otherwise, with `WWW-Authenticate: Bearer`). No keyless access. A request
-  with an `Origin` header (a browser's) is a 403. OAuth, for the claude.ai and ChatGPT connectors,
-  is a later phase, through Better Auth's OAuth provider.
+  with an `Origin` header (a browser's) is a 403. Claude's custom connectors can send an API key
+  as a bearer token (Anthropic's help pages, read 2026-12-11; not yet tried against `/mcp`).
+  OAuth, for ChatGPT's connectors and sign-in without copying a key, is a later phase, through
+  Better Auth's OAuth provider.
 - **Each tool call is a request to the API's own routes** (`Api` in `call.ts`): `app.fetch` in the
   same Worker, with the caller's Authorization header. So the key is checked there, and a tool call
   is rate limited, counted toward the quota, cached and recorded exactly as the route called
   directly. An unknown or revoked key is refused at the first tool call, as a tool error.
+  - A first-party client's `X-Arcosmos-Visitor` and `X-Arcosmos-App` go along with the key
+    (`FORWARDED_HEADERS`, 2026-12-11), so its tool calls are limited per visitor and labelled
+    by app as its direct calls are. From any other key the routes ignore them, as they would
+    sent directly. The load test's `mcp` mix relies on this.
 - **The ten tools** (`tools.ts`), each one route, two of them choosing between an object's route
   and a point's: `resolve_names`, `get_object`, `get_system`, `search_exoplanets`,
   `search_stars`, `stars_near`, `distance_between`, `cone_search`, `cross_match`,
@@ -1399,8 +1405,21 @@ Claude Desktop, other agents) at `https://api.arcosmos.space/mcp`.
   to its route called directly.
 - **Deployed on 2026-12-11** (7e3eaab). The user's first calls through a client, with a key,
   worked in production.
-- **Not yet:** the plan's fixed set of questions through clients, OAuth, and structured output
-  (`outputSchema`). No local stdio package is planned.
+- **The guide** is `/docs/guides/mcp` (Guides, under Search engines): connecting Claude Code,
+  a project's `.mcp.json` and claude.ai's custom connectors, and the tools.
+- **Its listing in the MCP Registry is `api/server.json`** (phase 2, 2026-12-11), as
+  `space.arcosmos/arcosmos`: the remote endpoint, and the key as an `Authorization` header
+  (`Bearer {api_key}`, a secret). It validates against the registry's 2025-12-11 schema.
+  - Its version is the server's (`SERVER_INFO` in `server.ts`), which `test/contract/mcp.test.ts`
+    holds. When the tools change, raise both, deploy, then publish again: the registry never
+    takes a version twice.
+  - **Publishing** proves the `space.arcosmos` namespace by DNS: an Ed25519 key pair, its
+    public half in a TXT record on `arcosmos.space` (`v=MCPv1; k=ed25519; p=<key>`), then
+    `mcp-publisher login dns --domain arcosmos.space --private-key <hex>` and
+    `mcp-publisher publish`, run in `api/`. The private key stays out of the repo.
+- **Not yet:** the listing published, the production load test's `mcp` mix, the plan's fixed
+  set of questions through clients, OAuth, and structured output (`outputSchema`). No local
+  stdio package is planned.
 
 **Every public route is declared with Zod OpenAPI.** Each route is a `createRoute` (with
 `@hono/zod-openapi`). It is chained either onto `routes` in `api/src/v1/index.ts`, or onto a
@@ -1688,10 +1707,10 @@ meant to bring visitors from search, so every public page is built to be found:
     So write a long description in the API as a lead paragraph, then titled paragraphs.
   - Its contents mark the section being read (`useReading`), and share their look and the
     reference/guides switch with the guides' (`components/docs/Contents.tsx`).
-- **Guides** (2026-12-05, `routes/docs/guides/`, `components/docs/guides/`): nine pages
-  under `/docs/guides`: getting started, one per SDK, then each how to do one thing with the
-  API (names, exoplanets, nearby stars, cone search and cross-match, Gaia, measurements). The
-  reference's contents, the footer and the sitemap link them.
+- **Guides** (2026-12-05, `routes/docs/guides/`, `components/docs/guides/`): ten pages
+  under `/docs/guides`: getting started, one per SDK, the MCP server, then each how to do one
+  thing with the API (names, exoplanets, nearby stars, cone search and cross-match, Gaia,
+  measurements). The reference's contents, the footer and the sitemap link them.
   - `GUIDES` in `guides.ts` lists them in reading order, with each page's title and
     description. A new guide is a route and an entry there.
   - Every example is in `examples.ts`: the request, from which `curlOf` writes the curl, and
@@ -1711,6 +1730,16 @@ meant to bring visitors from search, so every public page is built to be found:
       `WEBSITE_ONLY`), routes, paging and parameter names as `OPERATIONS` in `@arcosmos/sdk`
       gives them, each method on the TypeScript client, the Python generator's `METHODS`, and
       every error code with its class in `errors.py`. A new route fails it until it is listed.
+  - **The MCP guide** (`mcp.tsx`, 2026-12-11): getting a key, connecting Claude Code, a
+    project's `.mcp.json` (Claude Code, and GitHub Copilot in VS Code), Claude's custom
+    connectors, other clients, questions to ask, the tools, what an answer holds, errors and
+    limits.
+    - The tool list is `MCP_TOOLS` in `mcp-tools.ts`, each with the routes it calls.
+      `mcp-tools.test.ts` reads `api/src/mcp/tools.ts` and fails when a tool is added,
+      renamed or reordered, or calls other routes, until the list follows.
+    - Its sample answer is Betelgeuse's `get_object` summary as the local API gave it on
+      2026-12-11, trimmed. Its client set-ups follow each client's docs as read that day;
+      Cursor's were unreachable, so it isn't named.
 - **Code in the docs is colored as VS Code's Dark+ colors it** (2026-12-06,
   `components/docs/highlight.tsx`, `shiki.tsx`): Shiki with VS Code's TextMate grammars for
   bash, TypeScript, Python and JSON, on its JavaScript regex engine (no WebAssembly).
@@ -2934,6 +2963,11 @@ or a failure rate (`--help` lists the options). Mixes:
   numbers, as the lookup page asks for them), cones and nearby searches at random places.
   Nearly all miss the response cache, so this finds the database's ceiling.
 - `--target api --mix cached`: the same few answers, as a crowd on one page asks for them.
+- `--target api --mix mcp` (2026-12-11): requests like `uncached`'s, as MCP tool calls to
+  `/mcp`, which adds the endpoint's own work (the JSON-RPC, a server per call, the summary).
+  A tool call answers 200 even when its route refused it, so each is counted by its route's
+  status, which the tool's error carries. Its hit% is blank: the cache's header stays inside.
+  Locally on 2026-12-11 it matched `uncached` (about 5 calls a second at 4 clients).
 - `--target site --mix spike`: a few shared pages, which the page cache holds. From one
   machine the site's WAF rule and the per-visitor limits count every request as one
   visitor, so this checks the cached path, not the site's ceiling.
@@ -2950,7 +2984,7 @@ row from R2, which `wrangler dev` fetches through the desktop (about 1.3 s local
    Its requests are app `load-test` in the requests dataset (`blob5`).
 2. `ARCOSMOS_LOAD_TEST_KEY=<key> node scripts/load-test.mjs --base https://api.arcosmos.space
    --production --mix uncached --out uncached.json`, watching PlanetScale's dashboard (CPU,
-   memory, connections) as it runs. Then `--mix cached`.
+   memory, connections) as it runs. Then `--mix cached`, then `--mix mcp`.
 3. Revoke the key afterwards. No command does it: in SQL,
    `update api_keys set revoked_at = now() where client = 'load-test' and revoked_at is null;`
 
