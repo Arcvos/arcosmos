@@ -1406,7 +1406,8 @@ Claude Desktop, other agents) at `https://api.arcosmos.space/mcp`.
 - **Deployed on 2026-12-11** (7e3eaab). The user's first calls through a client, with a key,
   worked in production.
 - **The guide** is `/docs/guides/mcp` (Guides, under Search engines): connecting Claude Code,
-  a project's `.mcp.json` and claude.ai's custom connectors, and the tools.
+  a project's `.mcp.json` and claude.ai's custom connectors, and the tools. It and the
+  forwarded headers were deployed on 2026-12-11 (0d87aed).
 - **Its listing in the MCP Registry is `api/server.json`** (phase 2, 2026-12-11), as
   `space.arcosmos/arcosmos`: the remote endpoint, and the key as an `Authorization` header
   (`Bearer {api_key}`, a secret). It validates against the registry's 2025-12-11 schema.
