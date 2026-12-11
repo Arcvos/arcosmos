@@ -14,6 +14,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as ApiKeysRouteImport } from './routes/api-keys'
 import { Route as BrightestStarsRouteImport } from './routes/brightest-stars'
+import { Route as ConnectRouteImport } from './routes/connect'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as LargestStarsRouteImport } from './routes/largest-stars'
 import { Route as NearestStarsRouteImport } from './routes/nearest-stars'
@@ -36,6 +37,8 @@ import { Route as ConstellationsIndexRouteImport } from './routes/constellations
 import { Route as ConstellationsKeyRouteImport } from './routes/constellations/$key'
 import { Route as DocsIndexRouteImport } from './routes/docs/index'
 import { Route as LabsIndexRouteImport } from './routes/labs/index'
+import { Route as OauthConsentRouteImport } from './routes/oauth/consent'
+import { Route as OauthSignInRouteImport } from './routes/oauth/sign-in'
 import { Route as ObjectsSlugRouteImport } from './routes/objects/$slug'
 import { Route as PlanetsSlugRouteImport } from './routes/planets/$slug'
 import { Route as SourcesIndexRouteImport } from './routes/sources/index'
@@ -46,6 +49,7 @@ import { Route as SourcesSimbadRouteImport } from './routes/sources/simbad'
 import { Route as SourcesVizierRouteImport } from './routes/sources/vizier'
 import { Route as StarsSlugRouteImport } from './routes/stars/$slug'
 import { Route as SystemsSlugRouteImport } from './routes/systems/$slug'
+import { Route as DotwellKnownOauthAuthorizationServerAuthRouteImport } from './routes/[.]well-known/oauth-authorization-server/auth'
 import { Route as AppsGaiaStarsDotarrowRouteImport } from './routes/apps/gaia/stars[.]arrow'
 import { Route as AppsHrStarsDotarrowRouteImport } from './routes/apps/hr/stars[.]arrow'
 import { Route as AppsNeighborhoodStarsDotarrowRouteImport } from './routes/apps/neighborhood/stars[.]arrow'
@@ -89,6 +93,11 @@ const ApiKeysRoute = ApiKeysRouteImport.update({
 const BrightestStarsRoute = BrightestStarsRouteImport.update({
   id: '/brightest-stars',
   path: '/brightest-stars',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConnectRoute = ConnectRouteImport.update({
+  id: '/connect',
+  path: '/connect',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContactRoute = ContactRouteImport.update({
@@ -201,6 +210,16 @@ const LabsIndexRoute = LabsIndexRouteImport.update({
   path: '/labs/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OauthConsentRoute = OauthConsentRouteImport.update({
+  id: '/oauth/consent',
+  path: '/oauth/consent',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OauthSignInRoute = OauthSignInRouteImport.update({
+  id: '/oauth/sign-in',
+  path: '/oauth/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ObjectsSlugRoute = ObjectsSlugRouteImport.update({
   id: '/objects/$slug',
   path: '/objects/$slug',
@@ -252,6 +271,12 @@ const SystemsSlugRoute = SystemsSlugRouteImport.update({
   path: '/systems/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotwellKnownOauthAuthorizationServerAuthRoute =
+  DotwellKnownOauthAuthorizationServerAuthRouteImport.update({
+    id: '/.well-known/oauth-authorization-server/auth',
+    path: '/.well-known/oauth-authorization-server/auth',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AppsGaiaStarsDotarrowRoute = AppsGaiaStarsDotarrowRouteImport.update({
   id: '/stars.arrow',
   path: '/stars.arrow',
@@ -356,6 +381,7 @@ export interface FileRoutesByFullPath {
   '/account': typeof AccountRoute
   '/api-keys': typeof ApiKeysRoute
   '/brightest-stars': typeof BrightestStarsRoute
+  '/connect': typeof ConnectRoute
   '/contact': typeof ContactRoute
   '/largest-stars': typeof LargestStarsRoute
   '/nearest-stars': typeof NearestStarsRoute
@@ -374,6 +400,8 @@ export interface FileRoutesByFullPath {
   '/auth/$': typeof AuthSplatRoute
   '/compare/$pair': typeof ComparePairRoute
   '/constellations/$key': typeof ConstellationsKeyRoute
+  '/oauth/consent': typeof OauthConsentRoute
+  '/oauth/sign-in': typeof OauthSignInRoute
   '/objects/$slug': typeof ObjectsSlugRoute
   '/planets/$slug': typeof PlanetsSlugRoute
   '/sources/gaia': typeof SourcesGaiaRoute
@@ -388,6 +416,7 @@ export interface FileRoutesByFullPath {
   '/docs/': typeof DocsIndexRoute
   '/labs/': typeof LabsIndexRoute
   '/sources/': typeof SourcesIndexRoute
+  '/.well-known/oauth-authorization-server/auth': typeof DotwellKnownOauthAuthorizationServerAuthRoute
   '/apps/gaia/stars.arrow': typeof AppsGaiaStarsDotarrowRoute
   '/apps/hr/stars.arrow': typeof AppsHrStarsDotarrowRoute
   '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
@@ -414,6 +443,7 @@ export interface FileRoutesByTo {
   '/account': typeof AccountRoute
   '/api-keys': typeof ApiKeysRoute
   '/brightest-stars': typeof BrightestStarsRoute
+  '/connect': typeof ConnectRoute
   '/contact': typeof ContactRoute
   '/largest-stars': typeof LargestStarsRoute
   '/nearest-stars': typeof NearestStarsRoute
@@ -432,6 +462,8 @@ export interface FileRoutesByTo {
   '/auth/$': typeof AuthSplatRoute
   '/compare/$pair': typeof ComparePairRoute
   '/constellations/$key': typeof ConstellationsKeyRoute
+  '/oauth/consent': typeof OauthConsentRoute
+  '/oauth/sign-in': typeof OauthSignInRoute
   '/objects/$slug': typeof ObjectsSlugRoute
   '/planets/$slug': typeof PlanetsSlugRoute
   '/sources/gaia': typeof SourcesGaiaRoute
@@ -446,6 +478,7 @@ export interface FileRoutesByTo {
   '/docs': typeof DocsIndexRoute
   '/labs': typeof LabsIndexRoute
   '/sources': typeof SourcesIndexRoute
+  '/.well-known/oauth-authorization-server/auth': typeof DotwellKnownOauthAuthorizationServerAuthRoute
   '/apps/gaia/stars.arrow': typeof AppsGaiaStarsDotarrowRoute
   '/apps/hr/stars.arrow': typeof AppsHrStarsDotarrowRoute
   '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
@@ -473,6 +506,7 @@ export interface FileRoutesById {
   '/account': typeof AccountRoute
   '/api-keys': typeof ApiKeysRoute
   '/brightest-stars': typeof BrightestStarsRoute
+  '/connect': typeof ConnectRoute
   '/contact': typeof ContactRoute
   '/largest-stars': typeof LargestStarsRoute
   '/nearest-stars': typeof NearestStarsRoute
@@ -491,6 +525,8 @@ export interface FileRoutesById {
   '/auth/$': typeof AuthSplatRoute
   '/compare/$pair': typeof ComparePairRoute
   '/constellations/$key': typeof ConstellationsKeyRoute
+  '/oauth/consent': typeof OauthConsentRoute
+  '/oauth/sign-in': typeof OauthSignInRoute
   '/objects/$slug': typeof ObjectsSlugRoute
   '/planets/$slug': typeof PlanetsSlugRoute
   '/sources/gaia': typeof SourcesGaiaRoute
@@ -505,6 +541,7 @@ export interface FileRoutesById {
   '/docs/': typeof DocsIndexRoute
   '/labs/': typeof LabsIndexRoute
   '/sources/': typeof SourcesIndexRoute
+  '/.well-known/oauth-authorization-server/auth': typeof DotwellKnownOauthAuthorizationServerAuthRoute
   '/apps/gaia/stars.arrow': typeof AppsGaiaStarsDotarrowRoute
   '/apps/hr/stars.arrow': typeof AppsHrStarsDotarrowRoute
   '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
@@ -533,6 +570,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/api-keys'
     | '/brightest-stars'
+    | '/connect'
     | '/contact'
     | '/largest-stars'
     | '/nearest-stars'
@@ -551,6 +589,8 @@ export interface FileRouteTypes {
     | '/auth/$'
     | '/compare/$pair'
     | '/constellations/$key'
+    | '/oauth/consent'
+    | '/oauth/sign-in'
     | '/objects/$slug'
     | '/planets/$slug'
     | '/sources/gaia'
@@ -565,6 +605,7 @@ export interface FileRouteTypes {
     | '/docs/'
     | '/labs/'
     | '/sources/'
+    | '/.well-known/oauth-authorization-server/auth'
     | '/apps/gaia/stars.arrow'
     | '/apps/hr/stars.arrow'
     | '/apps/neighborhood/stars.arrow'
@@ -591,6 +632,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/api-keys'
     | '/brightest-stars'
+    | '/connect'
     | '/contact'
     | '/largest-stars'
     | '/nearest-stars'
@@ -609,6 +651,8 @@ export interface FileRouteTypes {
     | '/auth/$'
     | '/compare/$pair'
     | '/constellations/$key'
+    | '/oauth/consent'
+    | '/oauth/sign-in'
     | '/objects/$slug'
     | '/planets/$slug'
     | '/sources/gaia'
@@ -623,6 +667,7 @@ export interface FileRouteTypes {
     | '/docs'
     | '/labs'
     | '/sources'
+    | '/.well-known/oauth-authorization-server/auth'
     | '/apps/gaia/stars.arrow'
     | '/apps/hr/stars.arrow'
     | '/apps/neighborhood/stars.arrow'
@@ -649,6 +694,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/api-keys'
     | '/brightest-stars'
+    | '/connect'
     | '/contact'
     | '/largest-stars'
     | '/nearest-stars'
@@ -667,6 +713,8 @@ export interface FileRouteTypes {
     | '/auth/$'
     | '/compare/$pair'
     | '/constellations/$key'
+    | '/oauth/consent'
+    | '/oauth/sign-in'
     | '/objects/$slug'
     | '/planets/$slug'
     | '/sources/gaia'
@@ -681,6 +729,7 @@ export interface FileRouteTypes {
     | '/docs/'
     | '/labs/'
     | '/sources/'
+    | '/.well-known/oauth-authorization-server/auth'
     | '/apps/gaia/stars.arrow'
     | '/apps/hr/stars.arrow'
     | '/apps/neighborhood/stars.arrow'
@@ -708,6 +757,7 @@ export interface RootRouteChildren {
   AccountRoute: typeof AccountRoute
   ApiKeysRoute: typeof ApiKeysRoute
   BrightestStarsRoute: typeof BrightestStarsRoute
+  ConnectRoute: typeof ConnectRoute
   ContactRoute: typeof ContactRoute
   LargestStarsRoute: typeof LargestStarsRoute
   NearestStarsRoute: typeof NearestStarsRoute
@@ -726,6 +776,8 @@ export interface RootRouteChildren {
   AuthSplatRoute: typeof AuthSplatRoute
   ComparePairRoute: typeof ComparePairRoute
   ConstellationsKeyRoute: typeof ConstellationsKeyRoute
+  OauthConsentRoute: typeof OauthConsentRoute
+  OauthSignInRoute: typeof OauthSignInRoute
   ObjectsSlugRoute: typeof ObjectsSlugRoute
   PlanetsSlugRoute: typeof PlanetsSlugRoute
   SourcesGaiaRoute: typeof SourcesGaiaRoute
@@ -740,6 +792,7 @@ export interface RootRouteChildren {
   DocsIndexRoute: typeof DocsIndexRoute
   LabsIndexRoute: typeof LabsIndexRoute
   SourcesIndexRoute: typeof SourcesIndexRoute
+  DotwellKnownOauthAuthorizationServerAuthRoute: typeof DotwellKnownOauthAuthorizationServerAuthRoute
   DocsApiInteractiveRoute: typeof DocsApiInteractiveRoute
   DocsApiOpenapiDotjsonRoute: typeof DocsApiOpenapiDotjsonRoute
   DocsGuidesConeSearchRoute: typeof DocsGuidesConeSearchRoute
@@ -793,6 +846,13 @@ declare module '@tanstack/react-router' {
       path: '/brightest-stars'
       fullPath: '/brightest-stars'
       preLoaderRoute: typeof BrightestStarsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/connect': {
+      id: '/connect'
+      path: '/connect'
+      fullPath: '/connect'
+      preLoaderRoute: typeof ConnectRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/contact': {
@@ -949,6 +1009,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LabsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/oauth/consent': {
+      id: '/oauth/consent'
+      path: '/oauth/consent'
+      fullPath: '/oauth/consent'
+      preLoaderRoute: typeof OauthConsentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/oauth/sign-in': {
+      id: '/oauth/sign-in'
+      path: '/oauth/sign-in'
+      fullPath: '/oauth/sign-in'
+      preLoaderRoute: typeof OauthSignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/objects/$slug': {
       id: '/objects/$slug'
       path: '/objects/$slug'
@@ -1017,6 +1091,13 @@ declare module '@tanstack/react-router' {
       path: '/systems/$slug'
       fullPath: '/systems/$slug'
       preLoaderRoute: typeof SystemsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/oauth-authorization-server/auth': {
+      id: '/.well-known/oauth-authorization-server/auth'
+      path: '/.well-known/oauth-authorization-server/auth'
+      fullPath: '/.well-known/oauth-authorization-server/auth'
+      preLoaderRoute: typeof DotwellKnownOauthAuthorizationServerAuthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/apps/gaia/stars.arrow': {
@@ -1195,6 +1276,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountRoute: AccountRoute,
   ApiKeysRoute: ApiKeysRoute,
   BrightestStarsRoute: BrightestStarsRoute,
+  ConnectRoute: ConnectRoute,
   ContactRoute: ContactRoute,
   LargestStarsRoute: LargestStarsRoute,
   NearestStarsRoute: NearestStarsRoute,
@@ -1213,6 +1295,8 @@ const rootRouteChildren: RootRouteChildren = {
   AuthSplatRoute: AuthSplatRoute,
   ComparePairRoute: ComparePairRoute,
   ConstellationsKeyRoute: ConstellationsKeyRoute,
+  OauthConsentRoute: OauthConsentRoute,
+  OauthSignInRoute: OauthSignInRoute,
   ObjectsSlugRoute: ObjectsSlugRoute,
   PlanetsSlugRoute: PlanetsSlugRoute,
   SourcesGaiaRoute: SourcesGaiaRoute,
@@ -1227,6 +1311,8 @@ const rootRouteChildren: RootRouteChildren = {
   DocsIndexRoute: DocsIndexRoute,
   LabsIndexRoute: LabsIndexRoute,
   SourcesIndexRoute: SourcesIndexRoute,
+  DotwellKnownOauthAuthorizationServerAuthRoute:
+    DotwellKnownOauthAuthorizationServerAuthRoute,
   DocsApiInteractiveRoute: DocsApiInteractiveRoute,
   DocsApiOpenapiDotjsonRoute: DocsApiOpenapiDotjsonRoute,
   DocsGuidesConeSearchRoute: DocsGuidesConeSearchRoute,

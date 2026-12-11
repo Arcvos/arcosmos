@@ -2535,10 +2535,30 @@ class NewApiKey(TypedDict):
     created_at: str
     revoked_at: str | None
     """When the key was revoked. A revoked key is refused on every route."""
+    connection: KeyConnection | None
+    """
+    For a key made when someone connected an app by signing in (OAuth, at `/mcp`), the app; null for
+    a key created on the keys page. A connection has no secret anyone can send: its app sends
+    short-lived access tokens, which stop working the moment the connection is revoked, and its
+    `prefix` names no key. Connections don't count toward the plan's key limit.
+    """
     secret: str
     """
     The key. Send it as `Authorization: Bearer <key>`. It is shown only here: Arcosmos stores a hash
     of it, so a lost key can't be recovered, only replaced.
+    """
+
+
+class KeyConnection(TypedDict):
+    """
+    An app connected to the account by signing in, as an MCP client does at `/mcp` instead of
+    sending a key.
+    """
+
+    client_id: str
+    """
+    The app's OAuth client id. Most apps name themselves by the address of a document that describes
+    them, so this is usually a URL on the app's own site.
     """
 
 
@@ -2594,7 +2614,10 @@ class ApiKeysResponseMetadata(TypedDict):
     account: ApiKeysResponseMetadataAccount
     """The account the keys belong to."""
     active_keys: int
-    """How many of the account's keys are not revoked."""
+    """
+    How many of the account's keys are not revoked, connections left out: the keys the plan's limit
+    counts.
+    """
     max_active_keys: int
     """How many unrevoked keys the account may hold at once. Revoke one to create another."""
     page: Page
@@ -2617,6 +2640,13 @@ class ApiKey(TypedDict):
     created_at: str
     revoked_at: str | None
     """When the key was revoked. A revoked key is refused on every route."""
+    connection: KeyConnection | None
+    """
+    For a key made when someone connected an app by signing in (OAuth, at `/mcp`), the app; null for
+    a key created on the keys page. A connection has no secret anyone can send: its app sends
+    short-lived access tokens, which stop working the moment the connection is revoked, and its
+    `prefix` names no key. Connections don't count toward the plan's key limit.
+    """
 
 
 class ApiKeyResponseMetadata(TypedDict):
@@ -2641,6 +2671,13 @@ class ApiKeyWithUsage(TypedDict):
     created_at: str
     revoked_at: str | None
     """When the key was revoked. A revoked key is refused on every route."""
+    connection: KeyConnection | None
+    """
+    For a key made when someone connected an app by signing in (OAuth, at `/mcp`), the app; null for
+    a key created on the keys page. A connection has no secret anyone can send: its app sends
+    short-lived access tokens, which stop working the moment the connection is revoked, and its
+    `prefix` names no key. Connections don't count toward the plan's key limit.
+    """
     usage: ApiKeyUsage
 
 
@@ -2686,7 +2723,7 @@ class AccountResponse(TypedDict):
 
 class AccountKeys(TypedDict):
     active: int
-    """Keys that aren't revoked."""
+    """Keys that aren't revoked, connections left out."""
     max_active: int
     """How many unrevoked keys the account may hold at once."""
 
@@ -2785,6 +2822,13 @@ class AccountKeyUsage(TypedDict):
     name: str | None
     prefix: str
     revoked_at: str | None
+    connection: KeyConnection | None
+    """
+    For a key made when someone connected an app by signing in (OAuth, at `/mcp`), the app; null for
+    a key created on the keys page. A connection has no secret anyone can send: its app sends
+    short-lived access tokens, which stop working the moment the connection is revoked, and its
+    `prefix` names no key. Connections don't count toward the plan's key limit.
+    """
     requests: int
     last_request_at: str | None
     """The key's last request in the period."""

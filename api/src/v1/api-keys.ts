@@ -60,7 +60,7 @@ const createApiKeyRoute = apiRoute({
     + '**The key is shown once.** Arcosmos stores only a hash of it. Keep it somewhere safe, and create '
     + 'another if it is lost.\n\n'
     + 'An account may hold as many unrevoked keys at once as its plan allows (2 on Free); past that, revoke '
-    + 'one first.\n\n'
+    + 'one first. Connections, the keys apps make when someone connects them by signing in, don\'t count.\n\n'
     + notSignedInSite,
   request: {
     body: {
@@ -97,7 +97,9 @@ const listApiKeysRoute = apiRoute({
   summary: 'List an account\'s API keys',
   description:
     'The signed-in person\'s account\'s keys, revoked ones included, newest first. Only each key\'s prefix '
-    + 'is shown: the full key is shown once, when it is created.\n\n' + notSignedInSite,
+    + 'is shown: the full key is shown once, when it is created. Connections, the keys apps made when someone '
+    + 'connected them by signing in (as MCP clients do at `/mcp`), are listed too, with `connection` set.\n\n'
+    + notSignedInSite,
   request: {
     query: z.object({
       limit: limitParam(50).openapi({ description: 'Keys per page.' }),
@@ -138,7 +140,9 @@ const revokeApiKeyRoute = apiRoute({
   summary: 'Revoke an API key',
   description:
     'Revokes the key at once and for good: every later request that sends it gets a 401. Call it with the '
-    + 'key itself. Its usage stays on record.',
+    + 'key itself. Its usage stays on record.\n\n'
+    + 'Revoking a connection disconnects its app: its access tokens are refused from then on, it can\'t get '
+    + 'new ones, and connecting it again asks the person again.',
   request: { params: keyIdParams },
   responses: {
     200: json(RevokedApiKeyResponseSchema, 'The key, now revoked.'),
@@ -155,12 +159,34 @@ interface KeyRow {
   prefix: string
   created_at: Date
   revoked_at: Date | null
+  /** Set for a connection: the app that made it by signing in (oauth.ts). */
+  oauth_client_id: string | null
 }
 
-const KEY_COLUMNS = ['id', 'name', 'prefix', 'created_at', 'revoked_at']
+const KEY_COLUMNS = ['id', 'name', 'prefix', 'created_at', 'revoked_at', 'oauth_client_id']
 
-function apiKey(row: KeyRow): ApiKey {
-  return { ...row, created_at: row.created_at.toISOString(), revoked_at: row.revoked_at?.toISOString() ?? null }
+function apiKey({ oauth_client_id, ...row }: KeyRow): ApiKey {
+  return {
+    ...row,
+    created_at: row.created_at.toISOString(),
+    revoked_at: row.revoked_at?.toISOString() ?? null,
+    connection: oauth_client_id === null ? null : { client_id: oauth_client_id },
+  }
+}
+
+/**
+ * Forgets what a revoked connection's app was given: its refresh tokens, so it can't get
+ * another access token, and the person's consent, so connecting it again asks again.
+ * Access tokens already issued are refused at /mcp once the connection is revoked.
+ */
+async function forgetConnection(sql: ReturnType<V1Env['Variables']['dbFresh']>, keyId: string, clientId: string) {
+  const owner = sql`
+    select a.personal_user_id from api_keys k join accounts a on a.id = k.account_id where k.id = ${keyId}`
+  await Promise.all([
+    sql`delete from auth_oauth_refresh_token where client_id = ${clientId} and user_id = (${owner})`,
+    sql`delete from auth_oauth_access_token where client_id = ${clientId} and user_id = (${owner})`,
+    sql`delete from auth_oauth_consent where client_id = ${clientId} and user_id = (${owner})`,
+  ])
 }
 
 function metadata() {
@@ -254,8 +280,10 @@ export const apiKeys = createRouter()
         from accounts a join plans p on p.id = a.plan_id
         where a.id = ${account.id}
         for update of a`
+      // Connections (keys apps made by signing in) don't count toward the limit.
       const [{ active }] = await tx<{ active: number }[]>`
-        select count(*)::int as active from api_keys where account_id = ${account.id} and revoked_at is null`
+        select count(*)::int as active from api_keys
+        where account_id = ${account.id} and revoked_at is null and oauth_client_id is null`
       if (active >= plan.max_active_keys) {
         throw new ApiError(409, 'key_limit_reached',
           `The account's ${plan.name} plan allows ${plan.max_active_keys} keys that aren't revoked. `
@@ -288,7 +316,8 @@ export const apiKeys = createRouter()
       sql<{ total: number; active: number; max_active_keys: number }[]>`
         select
           (select count(*)::int from api_keys where account_id = a.id) as total,
-          (select count(*)::int from api_keys where account_id = a.id and revoked_at is null) as active,
+          (select count(*)::int from api_keys
+           where account_id = a.id and revoked_at is null and oauth_client_id is null) as active,
           p.max_active_keys
         from accounts a join plans p on p.id = a.plan_id
         where a.id = ${account.id}`,
@@ -326,5 +355,6 @@ export const apiKeys = createRouter()
       update api_keys set revoked_at = coalesce(revoked_at, now())
       where id = ${id}
       returning ${sql(KEY_COLUMNS)}`
+    if (row.oauth_client_id !== null) await forgetConnection(sql, id, row.oauth_client_id)
     return c.json({ data: apiKey(row), metadata: metadata() }, 200)
   })

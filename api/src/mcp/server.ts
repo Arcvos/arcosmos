@@ -9,7 +9,14 @@
 // API's own routes with that header (call.ts), which checks the key, applies its rate limit
 // and quota, and counts the call like any other: a tool call costs what its route costs.
 // An unknown or revoked key is therefore refused at the first tool call, as a tool error.
+//
+// Where OAuth is configured (MCP_URL, oauth.ts), a client may instead sign in and present an
+// access token, a JWT. The token is checked here (withAccessToken in auth.ts), and its tools'
+// requests act as the connection's key (actAs in keys.ts), without the token.
 import { createMcpHandler, McpServer, originValidationResponse, type McpRequestContext } from '@modelcontextprotocol/server'
+import { mcpChallenge, withAccessToken, type AuthBindings } from '../auth.ts'
+import { oauthConfigured, MCP_SCOPE } from '../oauth.ts'
+import type { DatabaseBindings } from '../db.ts'
 import { ApiError } from '../v1/envelope.ts'
 import { API_KEYS_PAGE, presentedKey } from '../v1/keys.ts'
 import { Api, callerHeaders, type AppFetch } from './call.ts'
@@ -65,13 +72,17 @@ interface Caller {
   origin: string
   /** The headers its tools' requests send (callerHeaders in call.ts). */
   headers: Record<string, string>
+  /** For a client that signed in, its connection's key id, which its tools act as. */
+  connection?: string
 }
 
 /** The server for a request, from the key and caller serveMcp passed it. */
 function serverFor(ctx: McpRequestContext): McpServer {
   const caller = ctx.authInfo?.extra as Caller | undefined
-  if (!ctx.authInfo?.token || !caller?.headers.authorization) throw new Error('mcp: a request reached the server without its key')
-  return mcpServer((tool) => new Api(caller.fetch, caller.origin, caller.headers, tool))
+  if (!ctx.authInfo?.token || !caller || (!caller.headers.authorization && caller.connection === undefined)) {
+    throw new Error('mcp: a request reached the server without its key')
+  }
+  return mcpServer((tool) => new Api(caller.fetch, caller.origin, caller.headers, tool, caller.connection))
 }
 
 /**
@@ -87,8 +98,19 @@ const handler = createMcpHandler(serverFor, {
 })
 
 /** A refusal of the key, as the API words it, naming the scheme to authenticate with. */
-function unauthorized(err: ApiError): Response {
-  return Response.json(err.body(), { status: 401, headers: { 'WWW-Authenticate': 'Bearer' } })
+function unauthorized(err: ApiError, env: McpBindings): Response {
+  return Response.json(err.body(), { status: 401, headers: { 'WWW-Authenticate': mcpChallenge(env) } })
+}
+
+/** What /mcp reads from the Worker's bindings: sign-in's, for clients that sign in. */
+export type McpBindings = AuthBindings & DatabaseBindings
+
+/** A JSON Web Token: three base64url parts. Keys (`arc_…`) never have a dot. */
+const JWT_SHAPE = /^[\w-]+\.[\w-]+\.[\w-]+$/
+
+/** The bearer credential of an Authorization header, whatever it is; null without one. */
+function bearerOf(request: Request): string | null {
+  return /^Bearer +(\S+) *$/i.exec(request.headers.get('authorization') ?? '')?.[1] ?? null
 }
 
 /**
@@ -96,22 +118,41 @@ function unauthorized(err: ApiError): Response {
  *
  * @param fetch The Worker's own app, to call the API's routes with.
  */
-export async function serveMcp(request: Request, fetch: AppFetch): Promise<Response> {
+export async function serveMcp(
+  request: Request,
+  fetch: AppFetch,
+  env: McpBindings,
+  ctx: Pick<ExecutionContext, 'waitUntil'>,
+): Promise<Response> {
   const rejected = originValidationResponse(request, ALLOWED_ORIGINS)
   if (rejected) return rejected
+  const origin = new URL(request.url).origin
+
+  // A bearer shaped like a JWT is an access token, where OAuth is offered. Anything else is
+  // read as a key, so a malformed one is refused as the API refuses it.
+  const bearer = bearerOf(request)
+  if (bearer !== null && JWT_SHAPE.test(bearer) && oauthConfigured(env)) {
+    return withAccessToken(request, env, ctx, (connection) => {
+      const { authorization: _, ...headers } = callerHeaders(request)
+      const caller: Caller = { fetch, origin, headers, connection }
+      return handler.fetch(request, {
+        authInfo: { token: connection, clientId: 'arcosmos-oauth', scopes: [MCP_SCOPE], extra: { ...caller } },
+      })
+    })
+  }
 
   let key: string | null
   try {
     key = presentedKey(request.headers.get('authorization') ?? undefined)
   } catch (err) {
-    if (err instanceof ApiError) return unauthorized(err)
+    if (err instanceof ApiError) return unauthorized(err, env)
     throw err
   }
   if (key === null) {
     return unauthorized(new ApiError(401, 'api_key_required',
-      `The Arcosmos MCP server needs an API key, sent as \`Authorization: Bearer <key>\`. Create one at ${API_KEYS_PAGE}.`))
+      `The Arcosmos MCP server needs an API key, sent as \`Authorization: Bearer <key>\`. Create one at ${API_KEYS_PAGE}.`), env)
   }
 
-  const caller: Caller = { fetch, origin: new URL(request.url).origin, headers: callerHeaders(request) }
+  const caller: Caller = { fetch, origin, headers: callerHeaders(request) }
   return handler.fetch(request, { authInfo: { token: key, clientId: 'arcosmos-api-key', scopes: [], extra: { ...caller } } })
 }

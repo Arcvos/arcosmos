@@ -3,6 +3,7 @@ import { LoaderCircleIcon } from "lucide-react";
 import { GitHubMark } from "#/components/brand/GitHubMark";
 import { Button } from "#/components/ui/button";
 import { authClient, type Provider } from "#/lib/auth-client";
+import { withRequest } from "#/lib/oauth-request";
 
 const PROVIDERS: { id: Provider; label: string; Logo: () => React.ReactElement }[] = [
   { id: "github", label: "Continue with GitHub", Logo: GitHubMark },
@@ -13,8 +14,18 @@ const PROVIDERS: { id: Provider; label: string; Logo: () => React.ReactElement }
  * Signing in with Google or GitHub. Better Auth answers with the provider's page, and the
  * browser goes there; the provider sends it back to `callbackURL` on this site, signed in.
  * A failed sign-in comes back to /sign-in with `?error=`.
+ *
+ * While an app is connecting (`oauthQuery`, its signed request: lib/oauth-request.ts), the
+ * request goes along, and once signed in the API carries on with it, to the page that asks
+ * whether to allow the app, instead of to `callbackURL`.
  */
-export function SignInButtons({ callbackURL = "/api-keys" }: { callbackURL?: string }) {
+export function SignInButtons({
+  callbackURL = "/api-keys",
+  oauthQuery,
+}: {
+  callbackURL?: string;
+  oauthQuery?: string;
+}) {
   const [pending, setPending] = useState<Provider | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -25,14 +36,20 @@ export function SignInButtons({ callbackURL = "/api-keys" }: { callbackURL?: str
       const { error } = await authClient.signIn.social({
         provider,
         callbackURL,
-        errorCallbackURL: `/sign-in?redirect=${encodeURIComponent(callbackURL)}`,
+        errorCallbackURL: oauthQuery
+          ? withRequest("/sign-in", oauthQuery)
+          : `/sign-in?redirect=${encodeURIComponent(callbackURL)}`,
+        // Merged into the request's body, where the API's OAuth provider looks for it.
+        ...(oauthQuery && { fetchOptions: { body: { oauth_query: oauthQuery } } }),
       });
       // On success the browser is already leaving for the provider.
       if (!error) return;
       setError(
-        error.status === 404 || error.status === 503
-          ? "Signing in with this provider isn't available right now."
-          : (error.message ?? "Signing in didn't start. Try again."),
+        (error as { error?: string }).error === "invalid_signature"
+          ? "This request to connect an app has expired. Start connecting again from the app."
+          : error.status === 404 || error.status === 503
+            ? "Signing in with this provider isn't available right now."
+            : (error.message ?? "Signing in didn't start. Try again."),
       );
     } catch {
       setError("Arcosmos couldn't be reached. Try again in a moment.");

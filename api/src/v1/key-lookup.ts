@@ -43,8 +43,21 @@ interface Row {
  * The key whose SHA-256 is `digest`, revoked or not, or undefined when there is none.
  * `period` is the month to read usage for, as `YYYY-MM-01` (period.ts).
  */
-export async function findKey(db: () => Sql, digest: string, period: string): Promise<KeyRecord | undefined> {
-  const [row] = await db()<Row[]>`
+export function findKey(db: () => Sql, digest: string, period: string): Promise<KeyRecord | undefined> {
+  return lookUp(db, period, (sql) => sql`k.secret_sha256 = ${digest}`)
+}
+
+/**
+ * The key with this id, as findKey gives it: for a request the API makes for a connection
+ * (an OAuth client's grant, oauth.ts), which presents the connection's id, never a secret.
+ */
+export function findKeyById(db: () => Sql, id: string, period: string): Promise<KeyRecord | undefined> {
+  return lookUp(db, period, (sql) => sql`k.id = ${id}`)
+}
+
+async function lookUp(db: () => Sql, period: string, where: (sql: Sql) => ReturnType<Sql>): Promise<KeyRecord | undefined> {
+  const sql = db()
+  const [row] = await sql<Row[]>`
     select k.id, k.client, k.revoked_at, k.account_id,
       p.id as plan, p.name as plan_name, p.monthly_requests::float8 as monthly_requests, p.rate_tier,
       coalesce(u.requests, 0)::float8 as used
@@ -52,7 +65,7 @@ export async function findKey(db: () => Sql, digest: string, period: string): Pr
     left join accounts a on a.id = k.account_id
     left join plans p on p.id = a.plan_id
     left join account_usage u on u.account_id = k.account_id and u.period = ${period}
-    where k.secret_sha256 = ${digest}`
+    where ${where(sql)}`
   if (!row) return undefined
   const { account_id, plan, plan_name, monthly_requests, rate_tier, used, ...key } = row
   return {

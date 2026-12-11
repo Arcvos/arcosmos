@@ -1,6 +1,7 @@
 // The shape of GET /api/v1/account: the account, its plan and quota, its keys, and what they
 // were used for.
 import { z } from '@hono/zod-openapi'
+import { connectionField } from './api-keys-schemas.ts'
 import { openEnum } from './open-enums.ts'
 
 const RequestCount = z.number().int()
@@ -21,6 +22,7 @@ const KeyUsageSchema = z.object({
   name: z.string().nullable().openapi({ example: 'Thesis pipeline' }),
   prefix: z.string().openapi({ example: 'arc_3fK9xQ' }),
   revoked_at: z.iso.datetime().nullable(),
+  connection: connectionField,
   requests: RequestCount,
   last_request_at: z.iso.datetime().nullable().openapi({ description: 'The key\'s last request in the period.' }),
 }).openapi('AccountKeyUsage')
@@ -72,7 +74,7 @@ export const AccountResponseSchema = z.object({
     plan: PlanSchema,
     quota: QuotaSchema,
     keys: z.object({
-      active: z.number().int().openapi({ description: 'Keys that aren\'t revoked.' }),
+      active: z.number().int().openapi({ description: 'Keys that aren\'t revoked, connections left out.' }),
       max_active: z.number().int().openapi({ description: 'How many unrevoked keys the account may hold at once.' }),
     }),
     usage: AccountUsageSchema,

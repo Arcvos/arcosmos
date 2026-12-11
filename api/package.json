@@ -21,6 +21,9 @@
   },
   "dependencies": {
     "@arcosmos/astronomy": "workspace:*",
+    "@better-auth/cimd": "1.7.25",
+    "@better-auth/mcp": "1.7.25",
+    "@better-auth/oauth-provider": "1.7.25",
     "@hono/zod-openapi": "^1.6.3",
     "@hscmap/healpix": "^1.4.12",
     "@modelcontextprotocol/server": "^2.5.0",

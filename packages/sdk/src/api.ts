@@ -1543,8 +1543,15 @@ export interface Schemas {
     created_at: string
     /** When the key was revoked. A revoked key is refused on every route. */
     revoked_at: string | null
+    /** For a key made when someone connected an app by signing in (OAuth, at `/mcp`), the app; null for a key created on the keys page. A connection has no secret anyone can send: its app sends short-lived access tokens, which stop working the moment the connection is revoked, and its `prefix` names no key. Connections don't count toward the plan's key limit. */
+    connection: Schemas['KeyConnection'] | null
     /** The key. Send it as `Authorization: Bearer <key>`. It is shown only here: Arcosmos stores a hash of it, so a lost key can't be recovered, only replaced. */
     secret: string
+  }
+  /** An app connected to the account by signing in, as an MCP client does at `/mcp` instead of sending a key. */
+  KeyConnection: {
+    /** The app's OAuth client id. Most apps name themselves by the address of a document that describes them, so this is usually a URL on the app's own site. */
+    client_id: string
   }
   /** The route acts for a signed-in person, and the request named none, or a session that has expired or signed out. Only Arcosmos's website, acting for someone signed in there, gets this far. */
   SignInRequiredError: {
@@ -1580,7 +1587,7 @@ export interface Schemas {
         id: string
         name: string
       }
-      /** How many of the account's keys are not revoked. */
+      /** How many of the account's keys are not revoked, connections left out: the keys the plan's limit counts. */
       active_keys: number
       /** How many unrevoked keys the account may hold at once. Revoke one to create another. */
       max_active_keys: number
@@ -1597,6 +1604,8 @@ export interface Schemas {
     created_at: string
     /** When the key was revoked. A revoked key is refused on every route. */
     revoked_at: string | null
+    /** For a key made when someone connected an app by signing in (OAuth, at `/mcp`), the app; null for a key created on the keys page. A connection has no secret anyone can send: its app sends short-lived access tokens, which stop working the moment the connection is revoked, and its `prefix` names no key. Connections don't count toward the plan's key limit. */
+    connection: Schemas['KeyConnection'] | null
   }
   ApiKeyResponse: {
     data: Schemas['ApiKeyWithUsage']
@@ -1615,6 +1624,8 @@ export interface Schemas {
     created_at: string
     /** When the key was revoked. A revoked key is refused on every route. */
     revoked_at: string | null
+    /** For a key made when someone connected an app by signing in (OAuth, at `/mcp`), the app; null for a key created on the keys page. A connection has no secret anyone can send: its app sends short-lived access tokens, which stop working the moment the connection is revoked, and its `prefix` names no key. Connections don't count toward the plan's key limit. */
+    connection: Schemas['KeyConnection'] | null
     usage: Schemas['ApiKeyUsage']
   }
   ApiKeyUsage: {
@@ -1655,7 +1666,7 @@ export interface Schemas {
     plan: Schemas['Plan']
     quota: Schemas['Quota']
     keys: {
-      /** Keys that aren't revoked. */
+      /** Keys that aren't revoked, connections left out. */
       active: number
       /** How many unrevoked keys the account may hold at once. */
       max_active: number
@@ -1727,6 +1738,8 @@ export interface Schemas {
     name: string | null
     prefix: string
     revoked_at: string | null
+    /** For a key made when someone connected an app by signing in (OAuth, at `/mcp`), the app; null for a key created on the keys page. A connection has no secret anyone can send: its app sends short-lived access tokens, which stop working the moment the connection is revoked, and its `prefix` names no key. Connections don't count toward the plan's key limit. */
+    connection: Schemas['KeyConnection'] | null
     requests: number
     /** The key's last request in the period. */
     last_request_at: string | null

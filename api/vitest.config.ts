@@ -17,9 +17,14 @@ const UNLIMITED = { simple: { limit: 1_000_000_000, period: 10 as const } }
 
 /**
  * Sign-in as the suite sees it, whatever .dev.vars says: an https origin, so session cookies
- * are named as in production, and a secret test/sessions.ts signs its sessions with.
+ * are named as in production, a secret test/sessions.ts signs its sessions with, and the
+ * MCP endpoint at the suite's API origin, which access tokens are issued for.
  */
-const AUTH = { AUTH_URL: 'https://arcosmos.test', BETTER_AUTH_SECRET: 'test-suite-secret-not-for-production' }
+const AUTH = {
+  AUTH_URL: 'https://arcosmos.test',
+  BETTER_AUTH_SECRET: 'test-suite-secret-not-for-production',
+  MCP_URL: 'https://api.test/mcp',
+}
 
 export default defineConfig({
   plugins: [

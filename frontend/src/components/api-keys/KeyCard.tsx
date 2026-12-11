@@ -1,11 +1,19 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { CircleAlertIcon, KeyRoundIcon, RotateCwIcon, TrashIcon } from "lucide-react";
+import {
+  CableIcon,
+  CircleAlertIcon,
+  KeyRoundIcon,
+  RotateCwIcon,
+  TrashIcon,
+  UnplugIcon,
+} from "lucide-react";
 import type { ApiKey, ApiKeyUsage } from "api/rpc";
 import { cn } from "cn";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
+import { clientHost } from "#/lib/oauth-request";
 import { getApiKey, revokeApiKey } from "#/server/api-keys";
 
 type Usage =
@@ -19,6 +27,10 @@ const UNREACHABLE = "The Arcosmos API couldn't be reached. It may be restarting.
  * One of the account's keys: its name and prefix, how much it has been used, and revoking
  * it. Usage by day, route and key is on the account page. The key itself isn't here: the
  * API shows it once, when it is created.
+ *
+ * A connection (an app the person allowed, `connection` set) is a key too, which its app
+ * never sees: it shows the app's name and where it's published instead of a prefix, and
+ * revoking it disconnects the app.
  */
 export function KeyCard({
   apiKey,
@@ -34,6 +46,9 @@ export function KeyCard({
   const [reloads, setReloads] = useState(0);
   const { id } = apiKey;
   const revoked = apiKey.revoked_at !== null;
+  const connection = apiKey.connection;
+  const Icon = connection ? CableIcon : KeyRoundIcon;
+  const host = connection ? clientHost(connection.client_id) : null;
 
   useEffect(() => {
     let current = true;
@@ -64,25 +79,37 @@ export function KeyCard({
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-secondary/60 text-nebula-soft">
-            <KeyRoundIcon className="size-4.5" />
+            <Icon className="size-4.5" />
           </span>
           <div className="flex min-w-0 flex-col gap-0.5">
             <h3 className="flex flex-wrap items-center gap-2 text-base font-medium">
-              <span className="truncate">{apiKey.name ?? "Unnamed key"}</span>
+              <span className="truncate">
+                {apiKey.name ?? (connection ? "Unnamed app" : "Unnamed key")}
+              </span>
               {fresh && (
                 <Badge variant="secondary" className="text-nebula-soft">
                   New
                 </Badge>
               )}
-              {revoked && <Badge variant="outline">Revoked</Badge>}
+              {revoked && (
+                <Badge variant="outline">{connection ? "Disconnected" : "Revoked"}</Badge>
+              )}
             </h3>
             <p className="text-xs text-muted-foreground">
-              <span className="font-mono">{apiKey.prefix}…</span> · Created{" "}
-              <LocalTime iso={apiKey.created_at} />
+              {connection ? (
+                <>
+                  {host ?? "Registered itself"} · Connected <LocalTime iso={apiKey.created_at} />
+                </>
+              ) : (
+                <>
+                  <span className="font-mono">{apiKey.prefix}…</span> · Created{" "}
+                  <LocalTime iso={apiKey.created_at} />
+                </>
+              )}
               {apiKey.revoked_at && (
                 <>
                   {" "}
-                  · Revoked <LocalTime iso={apiKey.revoked_at} />
+                  · {connection ? "Disconnected" : "Revoked"} <LocalTime iso={apiKey.revoked_at} />
                 </>
               )}
             </p>
@@ -96,7 +123,9 @@ export function KeyCard({
             />
             Refresh
           </Button>
-          {!revoked && <RevokeButton id={id} onRevoked={onChange} />}
+          {!revoked && (
+            <RevokeButton id={id} connection={connection !== null} onRevoked={onChange} />
+          )}
         </div>
       </header>
 
@@ -154,8 +183,16 @@ function Stat({
   );
 }
 
-/** Revokes the key after a second click. */
-function RevokeButton({ id, onRevoked }: { id: string; onRevoked: () => void }) {
+/** Revokes the key, or disconnects the app, after a second click. */
+function RevokeButton({
+  id,
+  connection,
+  onRevoked,
+}: {
+  id: string;
+  connection: boolean;
+  onRevoked: () => void;
+}) {
   const [step, setStep] = useState<"idle" | "confirm" | "revoking">("idle");
   const [error, setError] = useState<string | null>(null);
 
@@ -185,8 +222,12 @@ function RevokeButton({ id, onRevoked }: { id: string; onRevoked: () => void }) 
           className="text-muted-foreground hover:text-destructive"
           onClick={() => setStep("confirm")}
         >
-          <TrashIcon data-icon="inline-start" />
-          Revoke
+          {connection ? (
+            <UnplugIcon data-icon="inline-start" />
+          ) : (
+            <TrashIcon data-icon="inline-start" />
+          )}
+          {connection ? "Disconnect" : "Revoke"}
         </Button>
       </span>
     );
@@ -202,7 +243,13 @@ function RevokeButton({ id, onRevoked }: { id: string; onRevoked: () => void }) 
         Cancel
       </Button>
       <Button variant="destructive" size="sm" onClick={revoke} disabled={step === "revoking"}>
-        {step === "revoking" ? "Revoking…" : "Revoke for good"}
+        {connection
+          ? step === "revoking"
+            ? "Disconnecting…"
+            : "Disconnect now"
+          : step === "revoking"
+            ? "Revoking…"
+            : "Revoke for good"}
       </Button>
     </span>
   );

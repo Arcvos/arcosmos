@@ -24,9 +24,9 @@
       "headers": [
         {
           "name": "Authorization",
-          "description": "An Arcosmos API key, sent as a bearer token. Create one free at https://arcosmos.space/api-keys.",
+          "description": "An Arcosmos API key, sent as a bearer token, made free at https://arcosmos.space/api-keys. Optional: without one, the server asks you to sign in to Arcosmos (OAuth) and allow the client.",
           "value": "Bearer {api_key}",
-          "isRequired": true,
+          "isRequired": false,
           "isSecret": true,
           "variables": {
             "api_key": {

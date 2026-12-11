@@ -1035,7 +1035,8 @@ limit, 100 positions at one request per 10, and stored objects only for now.
     handler (`requireViewer`), so a malformed body is a 400 without a database read.
 - An account may hold as many unrevoked keys as its plan's `max_active_keys` (2 on Free). The
   next is a 409 `key_limit_reached`. Creating locks the account row, so two requests can't both
-  take the last place.
+  take the last place. Connections (an app the person allowed, `oauth_client_id` set; see
+  OAuth, under The MCP server) are keys too, left out of the limit and the count.
 - `GET /api-keys/{id}` (with usage by route) and `DELETE /api-keys/{id}` accept either the key
   itself, or the website for a member of the key's account. Anyone else gets the same 403
   whether or not the id exists. There is no per-request log for customers: it went with
@@ -1366,18 +1367,88 @@ Claude Desktop, other agents) at `https://api.arcosmos.space/mcp`.
   TypeScript SDK (`@modelcontextprotocol/server` 2.x, MCP revision 2026-07-28), statelessly: one
   handler per isolate, a server built per request, JSON answers. No Durable Objects. Clients of the
   2025 revisions are served too (the SDK's stateless fallback, answering as an event stream).
-- **A key, as for the API:** `Authorization: Bearer <key>`. `/mcp` checks only that one is there
-  and well formed (401 otherwise, with `WWW-Authenticate: Bearer`). No keyless access. A request
-  with an `Origin` header (a browser's) is a 403. Claude's custom connectors can send an API key
-  as a bearer token (sign-in method "API key", sent as "Authorization: Bearer"), and the user's
-  key worked that way in claude.ai on 2026-12-11. OAuth, for ChatGPT's connectors and sign-in
-  without copying a key, is a later phase, through Better Auth's OAuth provider.
-  - Any 401 sets some clients (VS Code) on OAuth discovery, which fails: the API publishes no
-    OAuth metadata (`/.well-known/oauth-protected-resource` and the rest are 404). So "Failed to
-    fetch authorization server metadata" there means the client sent no valid key.
+- **A key, or a sign-in:** a client sends an API key as for the API (`Authorization: Bearer
+  <key>`), or signs in with OAuth (below) and sends its access token, a JWT. `/mcp` tells them
+  apart by shape (`JWT_SHAPE` in `server.ts`): a key is only checked to be there and well formed,
+  a token is verified there. With neither, a 401 whose `WWW-Authenticate` names the protected
+  resource metadata and the scope (`mcpChallenge` in `auth.ts`). No anonymous access. A request
+  with an `Origin` header (a browser's) is a 403.
+  - Claude's custom connectors can send an API key as a bearer token (sign-in method "API
+    key", sent as "Authorization: Bearer"), and the user's key worked that way in claude.ai on
+    2026-12-11.
   - VS Code with Copilot read a project's `.mcp.json` and worked on 2026-12-11, once fully
     quit and started again: it reads `${ARCOSMOS_API_KEY}` at start, and keeps running after
     its windows close. The guide says so.
+- **OAuth** (phase 3, built 2026-12-11 on the user's decision that a sign-in makes a key;
+  `api/src/oauth.ts`, `db/migrations/0023`): Better Auth's OAuth 2.1 provider, through its
+  `mcp`, `cimd` and `jwt` plugins (1.7.25, pinned with `better-auth`), so a client such as
+  claude.ai, ChatGPT, VS Code or Claude Code connects with only the address.
+  - **Discovery.** The API serves the protected resource metadata (RFC 9728) at
+    `/.well-known/oauth-protected-resource/mcp`. The authorization server is the site's
+    `/auth` (issuer `https://arcosmos.space/auth`), its metadata (RFC 8414) at the site's
+    `/.well-known/oauth-authorization-server/auth`, relayed to the API like `/auth/*`
+    (`frontend/src/server/auth-relay.ts`). PKCE (S256), resource indicators (RFC 8707) and the
+    `iss` response parameter (RFC 9207).
+  - **Registration** by Client ID Metadata Document (a URL as the client id, which MCP's
+    2026-07-28 revision prefers; fetched with no redirects and a 5 s limit), or dynamically
+    (RFC 7591, unauthenticated, as most clients still register). Registering grants nothing. A
+    loopback or custom-scheme redirect makes a client native
+    (`clientRegistrationDefaultApplicationType: 'infer'`); a web client must use https.
+  - **Scopes:** `data:read`, the one `/mcp` needs, and `offline_access`. No OpenID Connect: the
+    client learns only the user's id (`sub`). Access tokens last an hour, refresh tokens 30
+    days from their last use, both stored hashed.
+  - **Each grant is a connection, stored as a key** (`api_keys.oauth_client_id`), one per
+    account and client (`api_keys_one_connection`), made at the first code exchange
+    (`connectionFor`). The access token names it in its `arcosmos_connection` claim. A refresh
+    never makes one, so a revoked connection's refresh fails with `invalid_grant`.
+  - **At /mcp** (`withAccessToken` in `auth.ts`): the token's signature, issuer, audience
+    (`MCP_URL`), `azp` and scope are checked, against signing keys read in process (a Worker
+    can't fetch its own zone) and kept per isolate for 5 minutes (`SIGNING_KEYS`). The
+    connection must be unrevoked (one query), else a 401 `invalid_token`. Tool calls then act
+    as that key (`actAs` in `keys.ts`), without the token, so rate limits, the quota, usage, the
+    requests dataset and the cache treat them as a key's.
+  - **Connections in the API** (additions, so v1-compatible): `connection` (`{ client_id }` or
+    null) on `ApiKey` and on the account's usage by key. They don't count toward
+    `max_active_keys` or `active_keys`. Revoking one (`DELETE /api-keys/{id}`) also deletes its
+    tokens and the consent, so connecting again asks again.
+  - **Locked down:** the provider's endpoints for managing clients, consents and resources, and
+    userinfo and end-session, are off (`OAUTH_DISABLED_PATHS`, 404), and `clientPrivileges` and
+    `resourcePrivileges` refuse everyone. By default any signed-in person could create and edit
+    clients.
+  - **The site's pages** (`routes/connect.tsx`, `routes/sign-in.tsx`, `routes/oauth/`,
+    `lib/oauth-request.ts`). The API sends the browser to `/oauth/sign-in` or `/oauth/consent`
+    with the request signed (`sig`, `exp`, one `ba_param` per signed parameter), and those
+    move it to `/sign-in?oauth=…` or `/connect?oauth=…` as one opaque parameter, which the
+    pages send back as `oauth_query`.
+    - **Never spread a signed request over a page's query.** The router rewrites a query to
+      its canonical form on load (on the server as a redirect), reading values as JSON and
+      writing a repeated key as a JSON array, which breaks the signature.
+      `oauth-request.test.ts` holds this, through the router's own functions
+      (`lib/search-params.ts`).
+    - Sign-in sends the request with the social sign-in (`fetchOptions.body`), and the
+      provider carries on to consent after the provider's callback. Someone already signed in
+      continues to the authorization endpoint again (`authorizeAgain`).
+    - `/connect` shows the app's name (`/auth/oauth2/public-client`), who publishes it (a URL
+      client id's host, else that it registered itself), where it sends the person back, and
+      the scopes in words. Allow and Don't allow POST `/auth/oauth2/consent`.
+    - `/api-keys` lists connections under Connected apps, each with Disconnect.
+  - **Configuration:** on where `MCP_URL` is set (`wrangler.jsonc`:
+    `https://api.arcosmos.space/mcp`, the tokens' audience). Locally the same, unless
+    `api/.dev.vars` sets `MCP_URL=http://localhost:8787/mcp`; the pages work either way.
+  - **Signing keys** (`auth_jwks`) are made on first use, encrypted with `BETTER_AUTH_SECRET`.
+    Rotating that secret leaves them unreadable, and issuing tokens fails (500) until
+    `delete from auth_jwks`. Access tokens signed before then are refused, and clients refresh.
+    Locally, the test suite and the dev server share the database but not the secret, so
+    `oauth.test.ts` clears the keys before and after it runs.
+  - **Token requests from a client's servers** (claude.ai's, ChatGPT's) count against
+    `RL_SIGN_IN` per address, 60 per 10 s, shared by all of that client's users: about one
+    refresh an hour each.
+  - **Checked on 2026-12-11:** `test/integration/oauth.test.ts` runs the whole flow. In
+    headless Chrome against the dev servers, a registered client went from signed out to
+    sign-in, signed in to `/connect`, and with Allow back to the client with a code; it
+    exchanged the code, called a tool, showed under Connected apps, and was refused once
+    disconnected. Untested here: the continuation through a real GitHub or Google sign-in,
+    which is the provider's.
 - **Each tool call is a request to the API's own routes** (`Api` in `call.ts`): `app.fetch` in the
   same Worker, with the caller's Authorization header. So the key is checked there, and a tool call
   is rate limited, counted toward the quota, cached and recorded exactly as the route called
@@ -1408,15 +1479,17 @@ Claude Desktop, other agents) at `https://api.arcosmos.space/mcp`.
   it). Listing tools reaches no route and records nothing.
 - **Tests:** `test/mcp.ts` sends 2026-07-28 requests (`callTool`); `test/unit/mcp-compact.test.ts`,
   `test/contract/mcp.test.ts`, and `test/integration/mcp.test.ts`, which holds each tool's answer
-  to its route called directly.
+  to its route called directly. `test/integration/oauth.test.ts` signs in as a client would.
 - **Deployed on 2026-12-11** (7e3eaab). The user's first calls through a client, with a key,
   worked in production.
-- **The guide** is `/docs/guides/mcp` (Guides, under Search engines): connecting Claude Code,
-  a project's `.mcp.json` and claude.ai's custom connectors, and the tools. It and the
-  forwarded headers were deployed on 2026-12-11 (0d87aed).
+- **The guide** is `/docs/guides/mcp` (Guides, under Search engines): signing in or using a
+  key, connecting Claude Code, a project's `.mcp.json` and claude.ai's custom connectors, and
+  the tools. It and the forwarded headers were deployed on 2026-12-11 (0d87aed); signing in
+  went into it with OAuth.
 - **Its listing in the MCP Registry is `api/server.json`** (phase 2, 2026-12-11), as
-  `space.arcosmos/arcosmos`: the remote endpoint, and the key as an `Authorization` header
-  (`Bearer {api_key}`, a secret). It validates against the registry's 2025-12-11 schema.
+  `space.arcosmos/arcosmos`: the remote endpoint, and the key as an optional `Authorization`
+  header (`Bearer {api_key}`, a secret), since a client may sign in instead. It validates
+  against the registry's 2025-12-11 schema.
   - Its version is the server's (`SERVER_INFO` in `server.ts`), which `test/contract/mcp.test.ts`
     holds. When the tools change, raise both, deploy, then publish again: the registry never
     takes a version twice.
@@ -1425,8 +1498,9 @@ Claude Desktop, other agents) at `https://api.arcosmos.space/mcp`.
     `mcp-publisher login dns --domain arcosmos.space --private-key <hex>` and
     `mcp-publisher publish`, run in `api/`. The private key stays out of the repo.
 - **Not yet:** the listing published, the production load test's `mcp` mix, the plan's fixed
-  set of questions through clients, OAuth, and structured output (`outputSchema`). No local
-  stdio package is planned.
+  set of questions through clients, signing in through real clients in production, pruning
+  registered clients nobody uses (unauthenticated registration adds rows, bounded only by
+  `RL_SIGN_IN`), and structured output (`outputSchema`). No local stdio package is planned.
 
 **Every public route is declared with Zod OpenAPI.** Each route is a `createRoute` (with
 `@hono/zod-openapi`). It is chained either onto `routes` in `api/src/v1/index.ts`, or onto a
@@ -3093,9 +3167,11 @@ home page; the footer links it on every page, and the sign-in page too.
   something about a person, another sign-in provider or scope, and billing.
 - **Deletion is by email request for now**, done by hand in SQL, in this order, since
   neither `api_keys.account_id` nor `accounts.personal_user_id` cascades:
-  1. the account's `api_keys` (their `api_usage_daily` rows go with them);
+  1. the account's `api_keys`, connections included (their `api_usage_daily` rows go with
+     them);
   2. its `accounts` row (`account_members` and `account_usage` go with it);
-  3. the `auth_user` row (its sessions and `auth_account` rows go with it).
+  3. the `auth_user` row (its sessions, `auth_account` rows, and apps' OAuth tokens and
+     consents go with it).
 
   The policy promises an answer within 30 days.
 - **No terms of service yet** (the user's call): only the privacy policy is linked.

@@ -24,7 +24,11 @@ export const Route = createFileRoute("/api-keys")({
   head: () => ({
     meta: [
       { title: "API keys | Arcosmos" },
-      { name: "description", content: "Create and revoke your Arcosmos API keys." },
+      {
+        name: "description",
+        content:
+          "Create and revoke your Arcosmos API keys, and disconnect the apps you've connected.",
+      },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -108,7 +112,10 @@ function Console({
   const router = useRouter();
   const [created, setCreated] = useState<Created | null>(null);
   const reload = () => void router.invalidate();
-  const current = keys.filter((k) => k.revoked_at === null);
+  // Connections (apps the person allowed, such as an MCP client) are keys too, listed apart
+  // and left out of the count of keys in use, as the API leaves them out of its limit.
+  const current = keys.filter((k) => k.revoked_at === null && k.connection === null);
+  const connected = keys.filter((k) => k.revoked_at === null && k.connection !== null);
   const revoked = keys.filter((k) => k.revoked_at !== null);
 
   return (
@@ -153,10 +160,40 @@ function Console({
         )}
       </section>
 
+      {connected.length > 0 && (
+        <section aria-labelledby="connected-apps" className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <h2 id="connected-apps" className="text-base font-medium">
+              Connected apps
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Apps you allowed to use Arcosmos as you, such as an AI assistant through the{" "}
+              <Link
+                to="/docs/guides/mcp"
+                className="text-nebula-soft underline-offset-4 hover:underline"
+              >
+                MCP server
+              </Link>
+              . Their requests count toward your quota as a key's do, but they don't take one of
+              your {max} keys. Disconnecting one stops it at once; connecting it again asks you
+              again.
+            </p>
+          </div>
+          <ul className="flex flex-col gap-4">
+            {connected.map((key) => (
+              <li key={key.id}>
+                <KeyCard apiKey={key} fresh={false} onChange={reload} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {revoked.length > 0 && (
         <section aria-labelledby="revoked-keys" className="flex flex-col gap-4">
           <h2 id="revoked-keys" className="text-base font-medium">
-            Revoked keys <span className="text-muted-foreground">({revoked.length})</span>
+            {revokedHeading(revoked)}{" "}
+            <span className="text-muted-foreground">({revoked.length})</span>
           </h2>
           <ul className="flex flex-col gap-4">
             {revoked.map((key) => (
@@ -172,6 +209,13 @@ function Console({
       )}
     </>
   );
+}
+
+/** What the list of keys no longer in use holds: revoked keys, disconnected apps, or both. */
+function revokedHeading(revoked: ApiKey[]): string {
+  const apps = revoked.filter((k) => k.connection !== null).length;
+  if (apps === 0) return "Revoked keys";
+  return apps === revoked.length ? "Disconnected apps" : "Revoked keys and disconnected apps";
 }
 
 function NewKey({ created, onDismiss }: { created: Created; onDismiss: () => void }) {

@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
-import { AUTH_BASE, handleAuth, type AuthBindings } from './auth.ts'
+import { AUTH_BASE, handleAuth, protectedResourceMetadata, type AuthBindings } from './auth.ts'
 import type { DatabaseBindings } from './db.ts'
 import { GaiaCatalog } from './gaia/catalog.ts'
 import { r2Store } from './gaia/store.ts'
@@ -30,6 +30,16 @@ app.use(`${V1_BASE}/*`, cors({ exposeHeaders: [...QUOTA_HEADERS, 'Retry-After'] 
 // Sign-in (auth.ts). The website relays its own /auth/* requests here over the service
 // binding; this Worker answers them only for the site's origin, never as the API's.
 app.on(['GET', 'POST'], `${AUTH_BASE}/*`, (c) => handleAuth(c.req.raw, c.env, c.executionCtx))
+
+// OAuth discovery for /mcp (oauth.ts). The authorization server's metadata (RFC 8414) is
+// the issuer's, the site's /auth, which MCP clients look for at this path on the site; the
+// site relays it like the rest of /auth. The protected resource metadata (RFC 9728) is the
+// API's, at the path RFC 9728 derives from /mcp. Both are 404s without MCP_URL.
+app.get(`/.well-known/oauth-authorization-server${AUTH_BASE}`, (c) => handleAuth(c.req.raw, c.env, c.executionCtx))
+app.get(`/.well-known/oauth-protected-resource${MCP_PATH}`, (c) => {
+  const metadata = protectedResourceMetadata(c.env)
+  return metadata ? c.json(metadata, 200, { 'Cache-Control': 'public, max-age=3600' }) : c.notFound()
+})
 
 // --- Internal: Gaia tile read-path benchmark (prototype, not part of the public API) ---
 
@@ -96,7 +106,7 @@ const routes = app.route(V1_BASE, v1)
 
 // The MCP endpoint (mcp/server.ts). Its tools call the routes above through this app, in
 // the same Worker, with this request's bindings and context.
-app.all(MCP_PATH, (c) => serveMcp(c.req.raw, async (request) => app.fetch(request, c.env, c.executionCtx)))
+app.all(MCP_PATH, (c) => serveMcp(c.req.raw, async (request) => app.fetch(request, c.env, c.executionCtx), c.env, c.executionCtx))
 
 app.notFound((c) =>
   c.req.path.startsWith('/api/')

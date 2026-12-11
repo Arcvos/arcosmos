@@ -6832,6 +6832,17 @@
             "format": "date-time",
             "description": "When the key was revoked. A revoked key is refused on every route."
           },
+          "connection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KeyConnection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a key made when someone connected an app by signing in (OAuth, at `/mcp`), the app; null for a key created on the keys page. A connection has no secret anyone can send: its app sends short-lived access tokens, which stop working the moment the connection is revoked, and its `prefix` names no key. Connections don't count toward the plan's key limit."
+          },
           "secret": {
             "type": "string",
             "description": "The key. Send it as `Authorization: Bearer <key>`. It is shown only here: Arcosmos stores a hash of it, so a lost key can't be recovered, only replaced.",
@@ -6844,8 +6855,23 @@
           "prefix",
           "created_at",
           "revoked_at",
+          "connection",
           "secret"
         ]
+      },
+      "KeyConnection": {
+        "type": "object",
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "description": "The app's OAuth client id. Most apps name themselves by the address of a document that describes them, so this is usually a URL on the app's own site.",
+            "example": "https://claude.ai/oauth/mcp-oauth-client-metadata"
+          }
+        },
+        "required": [
+          "client_id"
+        ],
+        "description": "An app connected to the account by signing in, as an MCP client does at `/mcp` instead of sending a key."
       },
       "SignInRequiredError": {
         "type": "object",
@@ -6983,7 +7009,7 @@
               },
               "active_keys": {
                 "type": "integer",
-                "description": "How many of the account's keys are not revoked."
+                "description": "How many of the account's keys are not revoked, connections left out: the keys the plan's limit counts."
               },
               "max_active_keys": {
                 "type": "integer",
@@ -7040,6 +7066,17 @@
             ],
             "format": "date-time",
             "description": "When the key was revoked. A revoked key is refused on every route."
+          },
+          "connection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KeyConnection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a key made when someone connected an app by signing in (OAuth, at `/mcp`), the app; null for a key created on the keys page. A connection has no secret anyone can send: its app sends short-lived access tokens, which stop working the moment the connection is revoked, and its `prefix` names no key. Connections don't count toward the plan's key limit."
           }
         },
         "required": [
@@ -7047,7 +7084,8 @@
           "name",
           "prefix",
           "created_at",
-          "revoked_at"
+          "revoked_at",
+          "connection"
         ]
       },
       "ApiKeyResponse": {
@@ -7114,6 +7152,17 @@
             "format": "date-time",
             "description": "When the key was revoked. A revoked key is refused on every route."
           },
+          "connection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KeyConnection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a key made when someone connected an app by signing in (OAuth, at `/mcp`), the app; null for a key created on the keys page. A connection has no secret anyone can send: its app sends short-lived access tokens, which stop working the moment the connection is revoked, and its `prefix` names no key. Connections don't count toward the plan's key limit."
+          },
           "usage": {
             "$ref": "#/components/schemas/ApiKeyUsage"
           }
@@ -7124,6 +7173,7 @@
           "prefix",
           "created_at",
           "revoked_at",
+          "connection",
           "usage"
         ]
       },
@@ -7297,7 +7347,7 @@
             "properties": {
               "active": {
                 "type": "integer",
-                "description": "Keys that aren't revoked."
+                "description": "Keys that aren't revoked, connections left out."
               },
               "max_active": {
                 "type": "integer",
@@ -7547,6 +7597,17 @@
             ],
             "format": "date-time"
           },
+          "connection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KeyConnection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a key made when someone connected an app by signing in (OAuth, at `/mcp`), the app; null for a key created on the keys page. A connection has no secret anyone can send: its app sends short-lived access tokens, which stop working the moment the connection is revoked, and its `prefix` names no key. Connections don't count toward the plan's key limit."
+          },
           "requests": {
             "type": "integer"
           },
@@ -7564,6 +7625,7 @@
           "name",
           "prefix",
           "revoked_at",
+          "connection",
           "requests",
           "last_request_at"
         ]
@@ -11453,7 +11515,7 @@
           "API keys"
         ],
         "summary": "Create an API key",
-        "description": "Creates a key for the signed-in person's account and returns it in `secret`. Send it with every request as `Authorization: Bearer <key>`, and each request is recorded against it. `GET /api-keys/{id}` then shows what the key has been used for.\n\n**The key is shown once.** Arcosmos stores only a hash of it. Keep it somewhere safe, and create another if it is lost.\n\nAn account may hold as many unrevoked keys at once as its plan allows (2 on Free); past that, revoke one first.\n\nOnly Arcosmos's website, for someone signed in, may call this route; any other key gets a 403. Create and list keys at [arcosmos.space](https://arcosmos.space/api-keys).",
+        "description": "Creates a key for the signed-in person's account and returns it in `secret`. Send it with every request as `Authorization: Bearer <key>`, and each request is recorded against it. `GET /api-keys/{id}` then shows what the key has been used for.\n\n**The key is shown once.** Arcosmos stores only a hash of it. Keep it somewhere safe, and create another if it is lost.\n\nAn account may hold as many unrevoked keys at once as its plan allows (2 on Free); past that, revoke one first. Connections, the keys apps make when someone connects them by signing in, don't count.\n\nOnly Arcosmos's website, for someone signed in, may call this route; any other key gets a 403. Create and list keys at [arcosmos.space](https://arcosmos.space/api-keys).",
         "requestBody": {
           "content": {
             "application/json": {
@@ -11581,7 +11643,7 @@
           "API keys"
         ],
         "summary": "List an account's API keys",
-        "description": "The signed-in person's account's keys, revoked ones included, newest first. Only each key's prefix is shown: the full key is shown once, when it is created.\n\nOnly Arcosmos's website, for someone signed in, may call this route; any other key gets a 403. Create and list keys at [arcosmos.space](https://arcosmos.space/api-keys).",
+        "description": "The signed-in person's account's keys, revoked ones included, newest first. Only each key's prefix is shown: the full key is shown once, when it is created. Connections, the keys apps made when someone connected them by signing in (as MCP clients do at `/mcp`), are listed too, with `connection` set.\n\nOnly Arcosmos's website, for someone signed in, may call this route; any other key gets a 403. Create and list keys at [arcosmos.space](https://arcosmos.space/api-keys).",
         "parameters": [
           {
             "schema": {
@@ -11822,7 +11884,7 @@
           "API keys"
         ],
         "summary": "Revoke an API key",
-        "description": "Revokes the key at once and for good: every later request that sends it gets a 401. Call it with the key itself. Its usage stays on record.",
+        "description": "Revokes the key at once and for good: every later request that sends it gets a 401. Call it with the key itself. Its usage stays on record.\n\nRevoking a connection disconnects its app: its access tokens are refused from then on, it can't get new ones, and connecting it again asks the person again.",
         "parameters": [
           {
             "schema": {

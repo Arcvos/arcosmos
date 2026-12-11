@@ -21,9 +21,11 @@
 import { betterAuth, type BetterAuthOptions } from 'better-auth'
 import { PostgresJSDialect } from 'kysely-postgres-js'
 import { freshConnectionString, openDatabase, type DatabaseBindings, type Sql } from './db.ts'
+import { createMcpProtectedRequestHandler, type McpProtectedRequestHandlerOptions } from '@better-auth/mcp'
+import { CONNECTION_CLAIM, MCP_SCOPE, OAUTH_DISABLED_PATHS, oauthConfigured, oauthPlugins, type OAuthBindings } from './oauth.ts'
 import type { Limiter } from './v1/rate-limit.ts'
 
-export interface AuthBindings {
+export interface AuthBindings extends OAuthBindings {
   /** The site's origin, where people sign in: `https://arcosmos.space`, or `http://localhost:3000` locally. */
   AUTH_URL?: string
   BETTER_AUTH_SECRET?: string
@@ -50,7 +52,13 @@ function configured(env: AuthBindings): env is AuthBindings & { AUTH_URL: string
   return Boolean(env.AUTH_URL && env.BETTER_AUTH_SECRET)
 }
 
-function createAuth(env: AuthBindings & { AUTH_URL: string; BETTER_AUTH_SECRET: string }, sql: Sql) {
+/**
+ * Better Auth's options for one request. `oauth` adds the authorization server's plugins
+ * (oauth.ts), for the requests that need them: /auth/* and access tokens at /mcp. Checking a
+ * session leaves them out, since each instance seeds the MCP resource when it starts: a read.
+ * Exported for scripts/oauth-schema.ts, which writes the plugins' tables from them.
+ */
+export function authOptions(env: AuthBindings & { AUTH_URL: string; BETTER_AUTH_SECRET: string }, sql: Sql, oauth = false) {
   const socialProviders: BetterAuthOptions['socialProviders'] = {}
   if (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) {
     socialProviders.google = { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET }
@@ -58,13 +66,16 @@ function createAuth(env: AuthBindings & { AUTH_URL: string; BETTER_AUTH_SECRET: 
   if (env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET) {
     socialProviders.github = { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET }
   }
-  return betterAuth({
+  return {
     appName: 'Arcosmos',
     baseURL: env.AUTH_URL,
     basePath: AUTH_BASE,
     secret: env.BETTER_AUTH_SECRET,
     database: { dialect: new PostgresJSDialect({ postgres: sql }), type: 'postgres' },
     socialProviders,
+    plugins: oauth && oauthConfigured(env) ? oauthPlugins(env, sql) : [],
+    // The JWT plugin's own route signs a session as a JWT. Only access tokens are signed here.
+    disabledPaths: ['/token', ...OAUTH_DISABLED_PATHS],
     // The tables are prefixed and snake_case, like the rest of the database.
     user: {
       modelName: 'auth_user',
@@ -116,7 +127,12 @@ function createAuth(env: AuthBindings & { AUTH_URL: string; BETTER_AUTH_SECRET: 
         },
       },
     },
-  })
+  } satisfies BetterAuthOptions
+}
+
+/** A Better Auth instance for one request (authOptions). */
+function createAuth(env: AuthBindings & { AUTH_URL: string; BETTER_AUTH_SECRET: string }, sql: Sql, oauth = false) {
+  return betterAuth(authOptions(env, sql, oauth))
 }
 
 /**
@@ -146,7 +162,113 @@ export async function handleAuth(
   }
   const sql = openDatabase(url)
   try {
-    return await createAuth(env, sql).handler(request)
+    return await createAuth(env, sql, true).handler(request)
+  } finally {
+    ctx.waitUntil(sql.end())
+  }
+}
+
+/** Who issues access tokens for /mcp: Better Auth's base URL, the site's /auth. */
+export function oauthIssuer(env: { AUTH_URL: string }): string {
+  return new URL(AUTH_BASE, env.AUTH_URL).href
+}
+
+/**
+ * Where a client learns how to get a token for /mcp (RFC 9728): the API's
+ * /.well-known/oauth-protected-resource/mcp, which MCP clients try first.
+ */
+export function protectedResourceMetadataUrl(env: { MCP_URL: string }): string {
+  const resource = new URL(env.MCP_URL)
+  return new URL(`/.well-known/oauth-protected-resource${resource.pathname}`, resource.origin).href
+}
+
+/** The protected resource metadata (RFC 9728) for /mcp, or null where OAuth isn't offered. */
+export function protectedResourceMetadata(env: AuthBindings): Record<string, unknown> | null {
+  if (!configured(env) || !oauthConfigured(env)) return null
+  return {
+    resource: env.MCP_URL,
+    authorization_servers: [oauthIssuer(env)],
+    scopes_supported: [MCP_SCOPE],
+    bearer_methods_supported: ['header'],
+    resource_name: 'Arcosmos',
+    resource_documentation: new URL('/docs/guides/mcp', env.AUTH_URL).href,
+  }
+}
+
+/**
+ * The WWW-Authenticate challenge of a 401 at /mcp. Where OAuth is offered it names the
+ * protected resource metadata, which sets a client on signing in; otherwise it is bare, so
+ * no client starts a flow that can't finish.
+ */
+export function mcpChallenge(env: AuthBindings, error?: { code: string; description: string }): string {
+  if (!configured(env) || !oauthConfigured(env)) return 'Bearer'
+  const params = [`resource_metadata="${protectedResourceMetadataUrl(env)}"`, `scope="${MCP_SCOPE}"`]
+  if (error) params.unshift(`error="${error.code}"`, `error_description="${error.description}"`)
+  return `Bearer ${params.join(', ')}`
+}
+
+/**
+ * What the token check is given. Beside its documented options, the handler reads a key set
+ * from a function (`jwksFetch`), cached under `jwksCacheKey` (@better-auth/mcp's
+ * createProtectedRequestHandler, verifyAccessTokenRequest in @better-auth/core). Its public
+ * type leaves those out; the packages are pinned to an exact version, so this can't drift.
+ */
+type VerifierOptions = McpProtectedRequestHandlerOptions & {
+  jwksFetch: () => Promise<unknown>
+  jwksCacheKey: object
+}
+
+/**
+ * The cache key of the signing keys, per isolate: the verifier keeps the key set for five
+ * minutes, and reads it again sooner for a token signed by a key it hasn't seen. A key per
+ * request, as requireMcpAuth uses, would read them on every call to /mcp.
+ */
+const SIGNING_KEYS = {}
+
+/**
+ * Answers a request to /mcp that presents an access token rather than a key. The token must
+ * be one this server signed for /mcp, unexpired, with the scope; then the connection it
+ * names must still be active. `handle` is called with the connection's key id. Otherwise
+ * the answer is a 401 whose challenge sends the client back to sign in (403 for a scope).
+ */
+export async function withAccessToken(
+  request: Request,
+  env: AuthBindings & DatabaseBindings,
+  ctx: Pick<ExecutionContext, 'waitUntil'>,
+  handle: (connection: string) => Promise<Response>,
+): Promise<Response> {
+  const url = freshConnectionString(env)
+  if (!configured(env) || !oauthConfigured(env) || !url) {
+    return Response.json({ error: { code: 'unavailable', message: 'Sign-in is not configured.' } }, { status: 503 })
+  }
+  // postgres.js connects on the first query, so a request whose token is refused before the
+  // connection check, with the signing keys cached, opens no connection at all.
+  const sql = openDatabase(url)
+  try {
+    const options: VerifierOptions = {
+      issuer: oauthIssuer(env),
+      audience: env.MCP_URL,
+      jwtVerifyOptions: { requiredClaims: ['azp'] },
+      requiredScopes: [MCP_SCOPE],
+      // The signing keys, read in process and kept per isolate (SIGNING_KEYS).
+      jwksFetch: () => createAuth(env, sql, true).api.getJwks(),
+      jwksCacheKey: SIGNING_KEYS,
+    }
+    const verify = createMcpProtectedRequestHandler(options, async (_request, claims) => {
+      const connection = claims[CONNECTION_CLAIM]
+      const [active] = typeof connection === 'string'
+        ? await sql`select 1 from api_keys where id = ${connection} and revoked_at is null`
+        : []
+      if (!active) {
+        const description = 'This connection was revoked. Connect Arcosmos again.'
+        return Response.json({ jsonrpc: '2.0', error: { code: -32001, message: description }, id: null }, {
+          status: 401,
+          headers: { 'WWW-Authenticate': mcpChallenge(env, { code: 'invalid_token', description }) },
+        })
+      }
+      return handle(connection as string)
+    })
+    return await verify(request)
   } finally {
     ctx.waitUntil(sql.end())
   }

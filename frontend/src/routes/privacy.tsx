@@ -13,7 +13,7 @@ import { breadcrumbs } from "#/lib/structured-data";
 // - a table or log holding something about a person;
 // - another sign-in provider, or more scopes from one;
 // - billing.
-const EFFECTIVE = "December 6, 2026";
+const EFFECTIVE = "December 11, 2026";
 const PRIVACY_EMAIL = "privacy@arcosmos.space";
 
 export const Route = createFileRoute("/privacy")({
@@ -99,8 +99,8 @@ function PrivacyPage() {
 
           <Section id="signing-in" title="Signing in">
             <p>
-              You need an account only to create API keys. You sign in with Google or GitHub, so we
-              hold no passwords. When you sign in:
+              You need an account only to create API keys or connect an app. You sign in with Google
+              or GitHub, so we hold no passwords. When you sign in:
             </p>
             <List>
               <li>
@@ -135,6 +135,41 @@ function PrivacyPage() {
                 Using the apps while signed in is recorded under the website, not your account.
               </li>
             </List>
+          </Section>
+
+          <Section id="connected-apps" title="Connected apps">
+            <p>
+              An app, such as an AI assistant using our{" "}
+              <Link to="/docs/guides/mcp" className={LINK_CLASS}>
+                MCP server
+              </Link>
+              , can ask to use Arcosmos with your account. You sign in here, and we show you which
+              app is asking, what it may do, and where it will send you back, before you choose. If
+              you allow it, we keep:
+            </p>
+            <List>
+              <li>
+                <Term>The app's registration:</Term> its name, the addresses it sends people back
+                to, and what it publishes about itself (its website, logo, terms). The app supplies
+                these, not you.
+              </li>
+              <li>
+                <Term>Your consent:</Term> which app, what you allowed, and when.
+              </li>
+              <li>
+                <Term>The connection,</Term> kept as a key of your account named after the app, and
+                listed on your API keys page. Its requests are recorded and counted as a key's are.
+              </li>
+              <li>
+                <Term>The app's tokens:</Term> access tokens that last an hour, and refresh tokens
+                that last 30 days unless used. We store only hashes of them.
+              </li>
+            </List>
+            <p>
+              The app learns only an id for your account: not your name, your email address, your
+              API keys, or anything of your Google or GitHub account. Disconnecting it on your API
+              keys page stops it at once, and deletes its tokens and your consent.
+            </p>
           </Section>
 
           <Section id="google-user-data" title="Google user data">
@@ -226,6 +261,10 @@ function PrivacyPage() {
                 <Term>Your account, keys and usage counts:</Term> until your account is deleted.
               </li>
               <li>
+                <Term>Connected apps:</Term> until you disconnect them or your account is deleted.
+                Their tokens expire as described above.
+              </li>
+              <li>
                 <Term>Sessions:</Term> signing out deletes a session. One that expires stops working
                 at once, and its record is deleted with your account.
               </li>
@@ -249,9 +288,9 @@ function PrivacyPage() {
               <li>tell you what we hold about you, and give you a copy;</li>
               <li>correct anything that's wrong;</li>
               <li>
-                or delete your account, with its keys (which stop working at once), sessions,
-                sign-in records and usage counts. The request record can't be edited, and what it
-                holds about your key is gone within three months.
+                or delete your account, with its keys and connected apps (which stop working at
+                once), sessions, sign-in records and usage counts. The request record can't be
+                edited, and what it holds about your key is gone within three months.
               </li>
             </List>
             <p>
@@ -265,10 +304,10 @@ function PrivacyPage() {
 
           <Section id="security" title="Security">
             <p>
-              Everything travels over HTTPS. API keys are stored only as hashes, sign-in tokens are
-              encrypted, and the API reaches the database through a role that can change only what
-              it needs to. No system is perfectly secure: if a breach affects your data, we'll tell
-              you as the law requires.
+              Everything travels over HTTPS. API keys and apps' tokens are stored only as hashes,
+              sign-in tokens are encrypted, and the API reaches the database through a role that can
+              change only what it needs to. No system is perfectly secure: if a breach affects your
+              data, we'll tell you as the law requires.
             </p>
           </Section>
 

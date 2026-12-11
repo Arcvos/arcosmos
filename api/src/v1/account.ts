@@ -55,6 +55,7 @@ interface KeyUsageRow {
   name: string | null
   prefix: string
   revoked_at: Date | null
+  oauth_client_id: string | null
   requests: number
   last_request_at: Date | null
 }
@@ -87,7 +88,8 @@ export const account = createRouter()
         select a.name, a.created_at,
           p.id as plan_id, p.name as plan_name, p.monthly_requests::float8 as monthly_requests,
           p.max_active_keys, p.rate_tier,
-          (select count(*)::int from api_keys k where k.account_id = a.id and k.revoked_at is null) as active,
+          (select count(*)::int from api_keys k
+           where k.account_id = a.id and k.revoked_at is null and k.oauth_client_id is null) as active,
           coalesce((select u.requests::float8 from account_usage u
                     where u.account_id = a.id and u.period = ${month}), 0) as used
         from accounts a join plans p on p.id = a.plan_id
@@ -114,7 +116,7 @@ export const account = createRouter()
         group by method, route
         order by requests desc, route, method`,
       sql<KeyUsageRow[]>`
-        select k.id, k.name, k.prefix, k.revoked_at,
+        select k.id, k.name, k.prefix, k.revoked_at, k.oauth_client_id,
           coalesce(sum(u.requests), 0)::int as requests, max(u.last_at) as last_request_at
         from api_keys k
         left join api_usage_daily u on u.api_key_id = k.id and u.day >= ${firstDay}::date
@@ -132,8 +134,9 @@ export const account = createRouter()
       by_status: { success: totals.success, client_error: totals.client_error, server_error: totals.server_error },
       by_day: byDay,
       by_route: byRoute,
-      by_key: byKey.map((k) => ({
+      by_key: byKey.map(({ oauth_client_id, ...k }) => ({
         ...k,
+        connection: oauth_client_id === null ? null : { client_id: oauth_client_id },
         revoked_at: k.revoked_at?.toISOString() ?? null,
         last_request_at: k.last_request_at?.toISOString() ?? null,
       })),

@@ -1,11 +1,30 @@
 // The shapes of /api/v1/api-keys: a key, its usage, and an account's keys.
 import { z } from '@hono/zod-openapi'
-import { PageSchema } from './schemas.ts'
+import { orNull, PageSchema } from './schemas.ts'
 
 const metadata = {
   api_version: z.literal('v1'),
   generated_at: z.iso.datetime(),
 }
+
+export const KeyConnectionSchema = z.object({
+  client_id: z.string().openapi({
+    description: 'The app\'s OAuth client id. Most apps name themselves by the address of a document that '
+      + 'describes them, so this is usually a URL on the app\'s own site.',
+    example: 'https://claude.ai/oauth/mcp-oauth-client-metadata',
+  }),
+}).openapi('KeyConnection', {
+  description: 'An app connected to the account by signing in, as an MCP client does at `/mcp` instead of '
+    + 'sending a key.',
+})
+
+/** Whether a key is a connection, and to which app. */
+export const connectionField = orNull(KeyConnectionSchema).openapi({
+  description: 'For a key made when someone connected an app by signing in (OAuth, at `/mcp`), the app; null '
+    + 'for a key created on the keys page. A connection has no secret anyone can send: its app sends '
+    + 'short-lived access tokens, which stop working the moment the connection is revoked, and its `prefix` '
+    + 'names no key. Connections don\'t count toward the plan\'s key limit.',
+})
 
 const keyFields = {
   id: z.uuid().openapi({ description: 'The key\'s id. It isn\'t secret: it names the key in paths.' }),
@@ -18,6 +37,7 @@ const keyFields = {
   revoked_at: z.iso.datetime().nullable().openapi({
     description: 'When the key was revoked. A revoked key is refused on every route.',
   }),
+  connection: connectionField,
 }
 
 export const ApiKeySchema = z.object(keyFields).openapi('ApiKey')
@@ -70,7 +90,10 @@ export const ApiKeysResponseSchema = z.object({
       id: z.uuid(),
       name: z.string().openapi({ example: 'Ada Lovelace' }),
     }).openapi({ description: 'The account the keys belong to.' }),
-    active_keys: z.number().int().openapi({ description: 'How many of the account\'s keys are not revoked.' }),
+    active_keys: z.number().int().openapi({
+      description: 'How many of the account\'s keys are not revoked, connections left out: the keys the plan\'s '
+        + 'limit counts.',
+    }),
     max_active_keys: z.number().int().openapi({
       description: 'How many unrevoked keys the account may hold at once. Revoke one to create another.',
     }),

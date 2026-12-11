@@ -16,7 +16,7 @@ import { ApiError } from './envelope.ts'
 import {
   APP_HEADER, SESSION_HEADER, VISITOR_HEADER, appHeader, sessionHeader, visitorHeader,
 } from './first-party.ts'
-import { findKey, type AccountQuota, type KeyRecord } from './key-lookup.ts'
+import { findKey, findKeyById, type AccountQuota, type KeyRecord } from './key-lookup.ts'
 import { periodOf } from './period.ts'
 import type { V1Env } from './router.ts'
 
@@ -133,20 +133,39 @@ export class FirstPartyKeys {
 
 const firstPartyKeys = new FirstPartyKeys()
 
+/** The key each request the API makes for a connection acts as, keyed by the request (actAs). */
+const actingKeys = new WeakMap<Request, string>()
+
+/**
+ * Makes a request the API sends itself act as a key, by its id: how /mcp calls the routes
+ * for an OAuth client's connection (oauth.ts), whose token isn't a key and isn't passed on.
+ * Kept beside the request rather than in a header, so no client can claim it.
+ */
+export function actAs(request: Request, keyId: string): Request {
+  actingKeys.set(request, keyId)
+  return request
+}
+
 /**
  * Middleware that requires a good key and sets `apiKey`. One indexed lookup per request,
  * on the uncached database client, so a revoked key is refused at once; a first-party key
  * is looked up once a minute per isolate instead (FirstPartyKeys).
  */
 export const authenticate: MiddlewareHandler<V1Env> = async (c, next) => {
-  const key = presentedKey(c.req.header('authorization'))
-  if (key === null) {
-    throw new ApiError(401, 'api_key_required',
-      `Every request needs an API key, sent as \`Authorization: Bearer <key>\`. Create one at ${API_KEYS_PAGE}.`)
-  }
-  const digest = await keyDigest(key)
   const now = Date.now()
-  const row = await firstPartyKeys.lookup(digest, now, () => findKey(c.var.dbFresh, digest, periodOf(new Date(now))))
+  const acting = actingKeys.get(c.req.raw)
+  let row: KeyRecord | undefined
+  if (acting !== undefined) {
+    row = await findKeyById(c.var.dbFresh, acting, periodOf(new Date(now)))
+  } else {
+    const key = presentedKey(c.req.header('authorization'))
+    if (key === null) {
+      throw new ApiError(401, 'api_key_required',
+        `Every request needs an API key, sent as \`Authorization: Bearer <key>\`. Create one at ${API_KEYS_PAGE}.`)
+    }
+    const digest = await keyDigest(key)
+    row = await firstPartyKeys.lookup(digest, now, () => findKey(c.var.dbFresh, digest, periodOf(new Date(now))))
+  }
   if (!row) throw invalidKey('Arcosmos issued no such key. Check that it was copied whole.')
   if (row.revoked_at) throw invalidKey('This API key was revoked. Create a new one.')
   // Only a first-party key speaks for its visitors; from any other key the headers are ignored.

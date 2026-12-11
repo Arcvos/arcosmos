@@ -30,11 +30,26 @@ const TOOLS: Record<string, { operations: string[]; renamed?: Record<string, str
 const SHARED_OWN = ['detail']
 
 describe('who may call /mcp', () => {
-  it('needs an API key, and names the scheme', async () => {
+  it('needs an API key or a sign-in, and says where to sign in', async () => {
     const { response, body } = await mcp('tools/list', {}, { authorization: '' })
     expect(response.status).toBe(401)
-    expect(response.headers.get('www-authenticate')).toBe('Bearer')
+    // MCP_URL is set (vitest.config.ts), so the challenge names the protected resource metadata.
+    expect(response.headers.get('www-authenticate')).toBe(
+      'Bearer resource_metadata="https://api.test/.well-known/oauth-protected-resource/mcp", scope="data:read"')
     expect(body.error.code).toBe('api_key_required')
+  })
+
+  it('publishes its protected resource metadata', async () => {
+    const response = await exports.default.fetch(new Request('https://api.test/.well-known/oauth-protected-resource/mcp'))
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({
+      resource: 'https://api.test/mcp',
+      authorization_servers: ['https://arcosmos.test/auth'],
+      scopes_supported: ['data:read'],
+      bearer_methods_supported: ['header'],
+      resource_name: 'Arcosmos',
+      resource_documentation: 'https://arcosmos.test/docs/guides/mcp',
+    })
   })
 
   it('refuses a malformed key as the API does', async () => {
@@ -198,10 +213,11 @@ describe('the listing in the MCP Registry (server.json)', () => {
     expect(listing.description.length).toBeLessThanOrEqual(100)
   })
 
-  it('points at the production endpoint, with a key as a bearer token', () => {
+  it('points at the production endpoint, with a key as a bearer token or a sign-in', () => {
     expect(listing.remotes).toEqual([expect.objectContaining({ type: 'streamable-http', url: `https://api.arcosmos.space${MCP_PATH}` })])
     const [header] = listing.remotes[0].headers
-    expect(header).toMatchObject({ name: 'Authorization', value: 'Bearer {api_key}', isRequired: true, isSecret: true })
+    // Optional: a client that sends no key is asked to sign in (OAuth, src/oauth.ts).
+    expect(header).toMatchObject({ name: 'Authorization', value: 'Bearer {api_key}', isRequired: false, isSecret: true })
     expect(header.variables.api_key).toMatchObject({ isRequired: true, isSecret: true })
   })
 })

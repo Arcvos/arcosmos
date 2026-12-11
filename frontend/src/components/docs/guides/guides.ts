@@ -49,7 +49,7 @@ export const GUIDES = [
     summary: "Connect Claude, VS Code or any MCP client to the data, and the tools it gets.",
     headTitle: "Astronomy MCP server for Claude, VS Code and AI agents",
     description:
-      "Connect Claude Code, Claude, VS Code or any MCP client to Arcosmos with an API key: ten tools that look up stars, planets and galaxies, search exoplanets and nearby stars, and cite their catalogs.",
+      "Connect Claude Code, Claude, VS Code or any MCP client to Arcosmos, by signing in or with an API key: ten tools that look up stars, planets and galaxies, search exoplanets and nearby stars, and cite their catalogs.",
   },
   {
     to: "/docs/guides/resolve-names",

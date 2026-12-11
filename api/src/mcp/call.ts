@@ -10,6 +10,7 @@
 // directly. The load test relies on this (scripts/load-test.mjs, its `mcp` mix).
 import { APP_HEADER, VISITOR_HEADER } from '../v1/first-party.ts'
 import { V1_BASE } from '../v1/index.ts'
+import { actAs } from '../v1/keys.ts'
 import { markVia } from '../v1/usage.ts'
 
 /** The headers of an MCP request that its tools' requests carry too, besides Authorization. */
@@ -51,6 +52,11 @@ export class Api {
     private readonly headers: Record<string, string>,
     /** The tool, for the requests dataset. */
     private readonly tool: string,
+    /**
+     * For an OAuth client, the id of the connection's key, which its requests act as (actAs):
+     * the client's token isn't a key, and isn't passed on. Undefined for a caller with a key.
+     */
+    private readonly connection?: string,
   ) {}
 
   /** GETs a route under /api/v1; `path` is already encoded, and empty query values are left out. */
@@ -73,6 +79,7 @@ export class Api {
 
   private async send<T>(request: Request): Promise<ApiAnswer<T>> {
     markVia(request, `mcp:${this.tool}`)
+    if (this.connection !== undefined) actAs(request, this.connection)
     let response: Response
     try {
       response = await this.fetch(request)

@@ -106,7 +106,7 @@ describeWithDatabase('an account', () => {
     await api(`/api/v1/api-keys/${revoked.id}`, asSignedIn(session, { method: 'DELETE' }))
     const { usage } = await getAccount(session)
     expect(usage.by_key).toEqual([
-      { id: unused.id, name: 'unused', prefix: unused.secret.slice(0, 10), revoked_at: null, requests: 0, last_request_at: null },
+      { id: unused.id, name: 'unused', prefix: unused.secret.slice(0, 10), revoked_at: null, connection: null, requests: 0, last_request_at: null },
     ])
   })
 })

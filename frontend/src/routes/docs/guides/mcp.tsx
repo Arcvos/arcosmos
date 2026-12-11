@@ -19,9 +19,17 @@ export const Route = createFileRoute("/docs/guides/mcp")({
   component: McpGuide,
 });
 
+const CLAUDE_CODE_SIGN_IN = `claude mcp add --transport http --scope user arcosmos ${MCP_URL}`;
+
 const CLAUDE_CODE = `claude mcp add --transport http --scope user arcosmos \\
   ${MCP_URL} \\
   --header "Authorization: Bearer $ARCOSMOS_API_KEY"`;
+
+const MCP_JSON_SIGN_IN = `{
+  "mcpServers": {
+    "arcosmos": { "type": "http", "url": "${MCP_URL}" }
+  }
+}`;
 
 const MCP_JSON = `{
   "mcpServers": {
@@ -110,16 +118,28 @@ function McpGuide() {
         <p>
           Arcosmos runs an MCP server at <Code>{MCP_URL}</Code>, so an AI assistant can look up
           stars, planets and galaxies, search the sky, and cite the catalogs it read, without you
-          writing any code. It takes the same API key as the API, and each tool is one of the API's
-          routes, so the answers are the API's own: values as published, with their units,
-          uncertainties and sources.
+          writing any code. A client signs in to your Arcosmos account, or sends an API key, and
+          each tool is one of the API's routes, so the answers are the API's own: values as
+          published, with their units, uncertainties and sources.
         </p>
       }
     >
-      <Section id="key" title="Get a key">
+      <Section id="sign-in" title="Sign in, or use a key">
         <p>
+          A client that signs in to MCP servers (Claude's connectors, Claude Code, VS Code) needs
+          only the address. The first time, it opens arcosmos.space, where you sign in with GitHub
+          or Google and see what the client asks for and where it will send you back. Allow it, and
+          it stays connected until you disconnect it on your{" "}
           <Link to="/api-keys" className={LINK_CLASS}>
-            Create a key
+            API keys
+          </Link>{" "}
+          page, where it's listed under Connected apps. It never sees a key, and it doesn't take one
+          of your plan's keys.
+        </p>
+        <p>
+          For a client that can't sign in, or a script, send a key instead.{" "}
+          <Link to="/api-keys" className={LINK_CLASS}>
+            Create one
           </Link>{" "}
           as{" "}
           <Link to="/docs/guides/getting-started" hash="key" className={LINK_CLASS}>
@@ -131,29 +151,39 @@ function McpGuide() {
       </Section>
 
       <Section id="claude-code" title="Claude Code">
-        <p>Add the server once, for every project:</p>
-        <Snippet code={CLAUDE_CODE} lang="bash" label="Copy the command" />
+        <p>Add the server once, for every project, then sign in:</p>
+        <Snippet code={CLAUDE_CODE_SIGN_IN} lang="bash" label="Copy the command" />
+        <p>
+          Inside Claude Code, <Code>/mcp</Code> lists it: choose it and Authenticate, and your
+          browser opens to sign in. To send a key instead:
+        </p>
+        <Snippet code={CLAUDE_CODE} lang="bash" label="Copy the command with a key" />
         <p>
           Your shell puts the key in when you run it, and Claude Code keeps it in its own settings.
           In PowerShell, write it on one line, with <Code>$env:ARCOSMOS_API_KEY</Code>. Leave out{" "}
-          <Code>--scope user</Code> to add it to the current project only. <Code>/mcp</Code> inside
-          Claude Code shows whether it connected.
+          <Code>--scope user</Code> to add it to the current project only. <Code>/mcp</Code> shows
+          whether it connected.
         </p>
       </Section>
 
       <Section id="project" title="A project's .mcp.json">
         <p>
           To share the server with everyone working on a project, put it in <Code>.mcp.json</Code>{" "}
-          at the project's root. Claude Code reads it, and so does GitHub Copilot in VS Code. Each
-          fills in <Code>{"${ARCOSMOS_API_KEY}"}</Code> from the environment, so the file can be
-          committed and each person uses their own key.
+          at the project's root. Claude Code reads it, and so does GitHub Copilot in VS Code. With
+          only the address, each person signs in with their own account when the client first
+          connects:
         </p>
-        <Snippet code={MCP_JSON} lang="json" label="Copy the configuration" />
+        <Snippet code={MCP_JSON_SIGN_IN} lang="json" label="Copy the configuration" />
         <p>
-          Each reads the variable when it starts. VS Code keeps running in the background after
-          its windows close, so quit it fully after setting the key, then restart the server
-          (MCP: List Servers). If it asks you to sign in, or says it can't fetch "authorization
-          server metadata", it sent no valid key: the server takes an API key, not a sign-in.
+          With a key instead, each client fills in <Code>{"${ARCOSMOS_API_KEY}"}</Code> from the
+          environment, so the file can still be committed and each person uses their own key:
+        </p>
+        <Snippet code={MCP_JSON} lang="json" label="Copy the configuration with a key" />
+        <p>
+          Each reads the variable when it starts. VS Code keeps running in the background after its
+          windows close, so quit it fully after setting the key, then restart the server (MCP: List
+          Servers). If it asks you to sign in although you gave a key, the key it sent wasn't valid,
+          or wasn't set when it started.
         </p>
       </Section>
 
@@ -163,19 +193,20 @@ function McpGuide() {
           <a href={CONNECTORS_HELP} target="_blank" rel="noreferrer" className={LINK_CLASS}>
             custom connector
           </a>
-          : give it the address <Code>{MCP_URL}</Code>, choose the sign-in "API key", paste your
-          key, and send it as "Authorization: Bearer". Claude connects from Anthropic's servers, not
-          from your computer, and keeps the key with the connector.
+          with the address <Code>{MCP_URL}</Code>. Connecting it opens arcosmos.space to sign in and
+          allow it. To send a key instead, choose the sign-in "API key", paste your key, and send it
+          as "Authorization: Bearer". Claude connects from Anthropic's servers, not from your
+          computer, and keeps its sign-in or the key with the connector.
         </p>
       </Section>
 
       <Section id="other-clients" title="Other clients">
         <p>
-          Any client that connects to a remote MCP server over Streamable HTTP and can send a header
-          works: give it the address and the header{" "}
-          <Code>Authorization: Bearer &lt;your key&gt;</Code>. The server speaks MCP's 2026-07-28
-          revision and the 2025 revisions before it. It answers no request from a web page, so a
-          browser can't call it with your key.
+          Any client that connects to a remote MCP server over Streamable HTTP works, if it signs in
+          as MCP's authorization describes or can send a header: give it the address, and the header{" "}
+          <Code>Authorization: Bearer &lt;your key&gt;</Code> if it doesn't sign in. The server
+          speaks MCP's 2026-07-28 revision and the 2025 revisions before it. It answers no request
+          from a web page, so a browser can't call it with your key.
         </p>
       </Section>
 
@@ -266,13 +297,14 @@ function McpGuide() {
 
       <Section id="usage" title="Usage and limits">
         <p>
-          Each tool call is one request to the API with your key: it counts toward your month, is
-          held to your plan's rate, and shows on your{" "}
+          Each tool call is one request to the API with your key, or as the app you connected: it
+          counts toward your month, is held to your plan's rate, and shows on your{" "}
           <Link to="/account" className={LINK_CLASS}>
             account
           </Link>{" "}
-          by route. <Code>resolve_names</Code> and <Code>cross_match</Code> cost one request per 10
-          names or positions, and listing the tools costs nothing.
+          by route and by key, a connected app under its own name. <Code>resolve_names</Code> and{" "}
+          <Code>cross_match</Code> cost one request per 10 names or positions, and listing the tools
+          costs nothing.
         </p>
         <Note>
           The free plan allows 10 requests in any 10 seconds, and an assistant that runs several

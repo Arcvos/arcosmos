@@ -14,9 +14,12 @@
 	// Applies to the fetch handler, which the site's service binding calls (env.API.fetch).
 	// So the response cache and the rate limits' per-location counts live here too.
 	"placement": { "region": "aws:us-east-1" },
-	// The site's origin, where people sign in (src/auth.ts). The site relays its /auth/*
-	// requests here. Locally, .dev.vars sets it to http://localhost:3000.
-	"vars": { "AUTH_URL": "https://arcosmos.space" },
+	// AUTH_URL: the site's origin, where people sign in (src/auth.ts). The site relays its
+	// /auth/* requests here. Locally, .dev.vars sets it to http://localhost:3000.
+	// MCP_URL: the MCP endpoint's address, which access tokens are issued for (src/oauth.ts).
+	// Set, MCP clients may sign in instead of sending a key. Locally, .dev.vars may set it to
+	// http://localhost:8787/mcp.
+	"vars": { "AUTH_URL": "https://arcosmos.space", "MCP_URL": "https://api.arcosmos.space/mcp" },
 	"r2_buckets": [
 		{
 			// Catalog tiles (Gaia subset) and retained raw files.
