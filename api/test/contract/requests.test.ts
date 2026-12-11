@@ -16,7 +16,7 @@ afterEach(() => {
 })
 
 describe('a recorded request', () => {
-  it('is one data point: the key, then method, route, path, cache, app and account, then status and duration', async () => {
+  it('is one data point: the key, then method, route, path, cache, app, account and via, then status and duration', async () => {
     const dataset = fakeDataset()
     const path = badQuery()
     const { response } = await apiWithBindings(`/api/v1${path}`, withKey(TEST_KEY), { REQUESTS: dataset })
@@ -25,7 +25,7 @@ describe('a recorded request', () => {
     const cache = response.headers.get('x-cache') ?? ''
     expect(dataset.points).toEqual([{
       indexes: [TEST_KEY.id],
-      blobs: ['GET', '/catalogs', path, cache, '', TEST_ACCOUNT_ID],
+      blobs: ['GET', '/catalogs', path, cache, '', TEST_ACCOUNT_ID, ''],
       doubles: [400, expect.any(Number)],
     }])
     expect(dataset.points[0].doubles![1]).toBeGreaterThanOrEqual(0)
@@ -35,7 +35,7 @@ describe('a recorded request', () => {
     const dataset = fakeDataset()
     const headers = { 'x-arcosmos-app': 'lookup', 'x-arcosmos-visitor': '198.51.100.4' }
     await apiWithBindings(`/api/v1${badQuery()}`, withKey(CLIENT_KEY, { headers }), { REQUESTS: dataset })
-    expect(dataset.points.map((p) => [p.indexes, p.blobs?.slice(4)])).toEqual([[[CLIENT_KEY.id], ['lookup', '']]])
+    expect(dataset.points.map((p) => [p.indexes, p.blobs?.slice(4)])).toEqual([[[CLIENT_KEY.id], ['lookup', '', '']]])
   })
 
   it('names no app when a first-party key names none, nor for an ordinary key that sends one', async () => {

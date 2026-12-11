@@ -39,10 +39,25 @@ export interface RequestRecord {
   duration_ms: number
   /** For a first-party key: the app that made the request (first-party.ts). */
   client_app: string | null
+  /** What made the request on the caller's behalf, as `mcp:get_object` (markVia), else null. */
+  via: string | null
 }
 
 /** Paths are cut to this length, so a very long query can't bloat the record. */
 const MAX_PATH = 2000
+
+/** What made each request on its caller's behalf, keyed by the request itself (markVia). */
+const vias = new WeakMap<Request, string>()
+
+/**
+ * Marks a request the API makes to itself for a caller, as the MCP endpoint's tools do
+ * (`mcp:get_object`), so the requests dataset can tell it from the caller's own (blob7).
+ * Kept beside the request rather than in a header, so no client can claim it.
+ */
+export function markVia(request: Request, via: string): Request {
+  vias.set(request, via)
+  return request
+}
 
 /** Whether a documented route manages an account or its keys rather than reading data. */
 export function isAccountRoute(route: string): boolean {
@@ -92,6 +107,7 @@ export function requestRecord(c: Context<V1Env>, base: string, documented: Set<s
     status: c.res.status,
     duration_ms: Math.max(0, Date.now() - started),
     client_app: key.app,
+    via: vias.get(c.req.raw) ?? null,
   }
 }
 
@@ -152,7 +168,8 @@ export async function saveUsage(sql: Sql, record: RequestRecord, usage: UsageInc
  *   with its query, at most MAX_PATH characters; blob4: the response cache's answer
  *   (X-Cache, `HIT` or `MISS`), empty when the cache wasn't consulted (cache.ts); blob5: the
  *   app a first-party key names (X-Arcosmos-App), else empty; blob6: the key's account,
- *   empty for a first-party key.
+ *   empty for a first-party key; blob7: what made the request on the caller's behalf
+ *   (markVia), as `mcp:get_object` for an MCP tool, else empty.
  * - double1: the status; double2: the duration in milliseconds.
  *
  * Analytics Engine stamps `timestamp` itself, as the point is written: after the response.
@@ -168,7 +185,7 @@ export function writeRequest(
     if (!dataset) throw new Error('the REQUESTS dataset is not bound')
     dataset.writeDataPoint({
       indexes: [record.api_key_id],
-      blobs: [record.method, record.route, record.path, cache ?? '', record.client_app ?? '', account ?? ''],
+      blobs: [record.method, record.route, record.path, cache ?? '', record.client_app ?? '', account ?? '', record.via ?? ''],
       doubles: [record.status, record.duration_ms],
     })
   } catch (err) {

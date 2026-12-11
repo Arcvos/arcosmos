@@ -239,7 +239,7 @@ projects (uv): ingestion and the Python SDK.
 
 | Path        | Stack                                                                 |
 | ----------- | --------------------------------------------------------------------- |
-| `api/`      | Hono on Cloudflare Workers, managed with Wrangler. `src/v1/` is the public API; `src/auth.ts` is sign-in; `src/gaia/` reads Gaia tiles from R2 |
+| `api/`      | Hono on Cloudflare Workers, managed with Wrangler. `src/v1/` is the public API; `src/mcp/` is its MCP server; `src/auth.ts` is sign-in; `src/gaia/` reads Gaia tiles from R2 |
 | `frontend/` | TanStack Start, React 19, Tailwind 4, built with Vite+ (`vp`, not `vite`) |
 | `monitor/`  | A Worker on a cron trigger that checks production and emails alerts. See Operations |
 | `packages/` | The npm packages: `@arcosmos/sdk` (the API client), `arcosmos` (the same, under its plain name), `@arcosmos/astronomy` (units, quantities, angles, frames, time) and `@arcosmos/erfa` (ERFA in TypeScript); and `python-sdk`, the API client for Python (uv). See below |
@@ -1100,6 +1100,7 @@ limit, 100 positions at one request per 10, and stored objects only for now.
     | `blob4` | the response cache's `X-Cache`, `HIT` or `MISS`, or empty when not consulted |
     | `blob5` | the app a first-party key names (`X-Arcosmos-App`, such as `lookup`), else empty |
     | `blob6` | the key's account, empty for a first-party key |
+    | `blob7` | what made the request for the caller: `mcp:<tool>` for an MCP tool's call (see The MCP server), else empty |
     | `double1` | the status |
     | `double2` | the duration in milliseconds |
     | `timestamp` | when the point was written, just after the response |
@@ -1355,6 +1356,49 @@ runs it in its data center nearest that region, beside PlanetScale and the Gaia 
 - **Object ids are permanent.** Nothing deletes an `astronomical_objects` row, and a merged object's
   id resolves to the object it merged into (`merged_from`). The policy tells clients to store ids,
   not names.
+
+**The MCP server** (`api/src/mcp/`, built 2026-12-11 as phase 1 of the Claude Doc
+[Arcosmos MCP server: the plan](https://claude.ai/artifact/DGHBq9mKnsgT5A67hvYY3b), on the
+recommendations the user accepted) serves the API's data as tools for MCP clients (Claude Code,
+Claude Desktop, other agents) at `https://api.arcosmos.space/mcp`.
+
+- **It lives in the API Worker** (`app.all('/mcp')` in `api/src/index.ts`), on the official
+  TypeScript SDK (`@modelcontextprotocol/server` 2.x, MCP revision 2026-07-28), statelessly: one
+  handler per isolate, a server built per request, JSON answers. No Durable Objects. Clients of the
+  2025 revisions are served too (the SDK's stateless fallback, answering as an event stream).
+- **A key, as for the API:** `Authorization: Bearer <key>`. `/mcp` checks only that one is there
+  and well formed (401 otherwise, with `WWW-Authenticate: Bearer`). No keyless access. A request
+  with an `Origin` header (a browser's) is a 403. OAuth, for the claude.ai and ChatGPT connectors,
+  is a later phase, through Better Auth's OAuth provider.
+- **Each tool call is a request to the API's own routes** (`Api` in `call.ts`): `app.fetch` in the
+  same Worker, with the caller's Authorization header. So the key is checked there, and a tool call
+  is rate limited, counted toward the quota, cached and recorded exactly as the route called
+  directly. An unknown or revoked key is refused at the first tool call, as a tool error.
+- **The ten tools** (`tools.ts`), each one route, two of them choosing between an object's route
+  and a point's: `resolve_names`, `get_object`, `get_system`, `search_exoplanets`,
+  `search_stars`, `stars_near`, `distance_between`, `cone_search`, `cross_match`,
+  `get_catalog_record`. All read-only. Lists default to 20 rows, at most 100.
+- **Answers are summaries** (`compact.ts`) unless a call asks for `detail: "full"`, the route's
+  answer as sent. A summary drops reference URLs, catalog rows and repeated releases, and keeps one
+  value of each quantity: by the lookup's catalog order (SIMBAD, the archive, CNS5, JMDC, GCNS,
+  then the rest), ESA's preferred model value first, then one with an uncertainty. `others`
+  counts the values left out, and `get_object`'s `quantities` gives every value of those
+  quantities. Nothing is rounded, and every answer lists its catalogs with license and citation.
+  - Measured locally on 2026-12-11: Proxima Centauri 11.5 KB against 35 KB in full, Betelgeuse
+    4.3 against 18, TRAPPIST-1's system 22 against 48, 20 exoplanets within 50 ly 31 against 83.
+    The tool list is about 20 KB. An answer over 150 KB (`MAX_TEXT`) is refused with a
+    suggestion to ask for less.
+- **Tools follow v1's policy:** a tool or parameter may be added, never removed, renamed or given
+  another meaning, and a summary may gain fields, never lose them. A tool's parameters take its
+  route's names (or a named rename); `test/contract/mcp.test.ts` holds each to the OpenAPI document.
+- **The requests dataset names the tool:** `blob7` is `mcp:<tool>` for a tool's call to a route,
+  empty otherwise (`markVia` in `usage.ts`, keyed by the request object, so no header can claim
+  it). Listing tools reaches no route and records nothing.
+- **Tests:** `test/mcp.ts` sends 2026-07-28 requests (`callTool`); `test/unit/mcp-compact.test.ts`,
+  `test/contract/mcp.test.ts`, and `test/integration/mcp.test.ts`, which holds each tool's answer
+  to its route called directly.
+- **Not yet:** a run of real questions through a client (locally and in production), OAuth,
+  structured output (`outputSchema`), and the deploy. No local stdio package is planned.
 
 **Every public route is declared with Zod OpenAPI.** Each route is a `createRoute` (with
 `@hono/zod-openapi`). It is chained either onto `routes` in `api/src/v1/index.ts`, or onto a

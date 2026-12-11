@@ -4,6 +4,7 @@ import { AUTH_BASE, handleAuth, type AuthBindings } from './auth.ts'
 import type { DatabaseBindings } from './db.ts'
 import { GaiaCatalog } from './gaia/catalog.ts'
 import { r2Store } from './gaia/store.ts'
+import { MCP_PATH, serveMcp } from './mcp/server.ts'
 import { routes as v1, V1_BASE } from './v1/index.ts'
 import { QUOTA_HEADERS } from './v1/quota.ts'
 import type { Limiter, RateLimitBindings } from './v1/rate-limit.ts'
@@ -92,6 +93,10 @@ internal.get('/gaia/source/:id', async (c) => {
 app.route('/internal', internal)
 
 const routes = app.route(V1_BASE, v1)
+
+// The MCP endpoint (mcp/server.ts). Its tools call the routes above through this app, in
+// the same Worker, with this request's bindings and context.
+app.all(MCP_PATH, (c) => serveMcp(c.req.raw, async (request) => app.fetch(request, c.env, c.executionCtx)))
 
 app.notFound((c) =>
   c.req.path.startsWith('/api/')
