@@ -1449,6 +1449,9 @@ Claude Desktop, other agents) at `https://api.arcosmos.space/mcp`.
     exchanged the code, called a tool, showed under Connected apps, and was refused once
     disconnected. Untested here: the continuation through a real GitHub or Google sign-in,
     which is the provider's.
+  - **Deployed on 2026-12-11** (c184ac2). Claude Code's VS Code extension then connected in
+    production by address alone, signed in through `/connect`, and showed under Connected
+    apps.
 - **Each tool call is a request to the API's own routes** (`Api` in `call.ts`): `app.fetch` in the
   same Worker, with the caller's Authorization header. So the key is checked there, and a tool call
   is rate limited, counted toward the quota, cached and recorded exactly as the route called
@@ -1498,9 +1501,10 @@ Claude Desktop, other agents) at `https://api.arcosmos.space/mcp`.
     `mcp-publisher login dns --domain arcosmos.space --private-key <hex>` and
     `mcp-publisher publish`, run in `api/`. The private key stays out of the repo.
 - **Not yet:** the listing published, the production load test's `mcp` mix, the plan's fixed
-  set of questions through clients, signing in through real clients in production, pruning
-  registered clients nobody uses (unauthenticated registration adds rows, bounded only by
-  `RL_SIGN_IN`), and structured output (`outputSchema`). No local stdio package is planned.
+  set of questions through clients, signing in from claude.ai, ChatGPT and VS Code with
+  Copilot, pruning registered clients nobody uses (unauthenticated registration adds rows,
+  bounded only by `RL_SIGN_IN`), and structured output (`outputSchema`). No local stdio
+  package is planned.
 
 **Every public route is declared with Zod OpenAPI.** Each route is a `createRoute` (with
 `@hono/zod-openapi`). It is chained either onto `routes` in `api/src/v1/index.ts`, or onto a
