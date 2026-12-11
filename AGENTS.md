@@ -372,9 +372,11 @@ this file win.
     to hold the plain name, as `stripe` and `openai` are their SDKs. Changesets releases it
     with the SDK at the SDK's version (`fixed` in `.changeset/config.json`), and its test
     holds both. The repo's root package is `arcosmos-monorepo`, so the names don't clash.
-  - **Each change to a package adds a changeset** (`pnpm changeset`). A release is
-    `pnpm changeset version`, committed to master, then the Release workflow
-    (`.github/workflows/release.yml`), run from the Actions tab.
+  - **Each change to a package adds a changeset** (`pnpm changeset`), a change to the Python
+    SDK too (below). A release is `pnpm version-packages` (`scripts/version-packages.mjs`:
+    `changeset version`, then the Python SDK's version), committed to master, then the Release
+    workflow (`.github/workflows/release.yml`), run from the Actions tab. It publishes to npm,
+    then starts the Python SDK's release to PyPI.
   - **The workflow publishes with npm's trusted publishing:** no token is stored, and npm adds
     a provenance statement to each version. It runs `scripts/publish-packages.mjs`, which
     publishes each package whose version npm lacks, after the packages it depends on. pnpm
@@ -389,23 +391,46 @@ this file win.
   - **What a package ships:** `dist/` and `src/`, so its source maps and "go to definition"
     reach the real code. The packages depend on each other with `workspace:^`, published as
     `^0.1.0`, so an app that installs the SDK and astronomy gets one copy of astronomy.
-  - **On PyPI:** the Python SDK, as `arcosmos`. Changesets doesn't manage it, and its versions
-    are its own, not the npm SDK's.
+  - **On PyPI:** the Python SDK, as `arcosmos`, at the npm SDK's version.
+    - **The API clients share one version** (decided by the user on 2026-12-11):
+      `@arcosmos/sdk` and `arcosmos` on npm, and `arcosmos` on PyPI. A version means the same
+      methods in both languages; the methods themselves can't drift, since both are generated
+      from the API's OpenAPI document and CI holds the chain (under Built so far).
+      - Changesets sets it. A change to the Python SDK alone still adds a changeset, naming
+        `@arcosmos/sdk` and saying what changed for Python; that package's changelog covers
+        both.
+      - `pnpm version-packages` writes it into `packages/python-sdk/pyproject.toml` and
+        `uv.lock`. Don't edit either by hand: the client reads the version back for
+        `__version__` and its User-Agent.
+      - `pnpm check:packages` fails, in CI and before each release, when the four copies
+        differ (`scripts/sdk-versions.mjs`, which also runs alone and prints them).
+      - Only plain `x.y.z` versions: npm and PyPI write a pre-release differently
+        (`0.2.0-beta.1`, `0.2.0b1`), so those wait until one is needed.
+      - The cost: a release can carry nothing new for one language (0.1.1 changes only the
+        npm READMEs).
     - **0.1.0 went out on 2026-12-10,** to TestPyPI then PyPI, through the workflow. PyPI
       keeps an attestation naming `Arcvos/arcosmos`, `release-python.yml` and the `pypi`
       environment. Installed fresh from PyPI, the README's examples ran against production.
-    - **A release** is the `version` line of `packages/python-sdk/pyproject.toml`, the only
-      place it's written (the client reads it back for `__version__` and its User-Agent),
-      with `uv lock` run after it, committed to master. Then run the Release Python SDK
-      workflow (`.github/workflows/release-python.yml`) from the Actions tab: first to
-      `testpypi`, its default, then to `pypi`.
+    - **A release reaches PyPI through the Release workflow.** Once npm has the version, its
+      `python` job starts the Release Python SDK workflow (`release-python.yml`) on the same
+      commit with the target `pypi`, unless PyPI has the version already. Its publish job then
+      waits for the `pypi` environment's approval.
+      - That workflow refuses a version the npm SDK doesn't share, a PyPI release of a version
+        npm lacks, and, when the Release workflow started it, any commit but the one npm's
+        came from (master moved on: check what changed, then run it by hand).
+      - To try a release first, run it by hand with `testpypi`, its default, before the
+        Release workflow.
+      - The `python` job may start it because a `workflow_dispatch` is one of the events
+        `GITHUB_TOKEN` can trigger a run with (`actions: write`). PyPI's trusted publisher
+        still sees `release-python.yml`.
     - **The workflow** tests, builds and checks the files (`twine check --strict`) in one job,
       and publishes them in another, the only one allowed an OIDC token, through the GitHub
       environment its target names (`pypi`, `testpypi`). It publishes with PyPI's trusted
       publishing and PyPI's own action (`pypa/gh-action-pypi-publish`), which uploads an
       attestation for each file. A version already there is skipped.
-    - **PyPI never takes a version twice,** even after it is deleted: a broken release is
-      yanked and followed by the next version. So try a release on TestPyPI first.
+    - **PyPI never takes a version twice,** even after it is deleted, nor does npm: a broken
+      release is yanked (deprecated on npm) and followed by the next version, on both. So try
+      a release on TestPyPI first.
     - **No first release by hand:** unlike npm, PyPI takes a trusted publisher for a project
       that doesn't exist yet (a pending publisher, under Publishing in the account), and the
       first run creates the project. One is set on pypi.org and one on test.pypi.org:
@@ -413,6 +438,8 @@ this file win.
       `testpypi`. Renaming the file or an environment breaks that setting.
     - **Who owns it:** the user's PyPI account, until the organization requested for Arcvos LLC
       (pending on 2026-12-10) is approved and the project moves into it.
+    - **The monitor** checks hourly that npm and PyPI give the same latest version, and alerts
+      once they have differed for a day (`sdk-versions`, under Operations).
 - **The workspace reads the TypeScript source:** a package's `exports` point at `src/`, and
   `publishConfig.exports` at the `dist/` its build makes for npm. The source uses only syntax a
   type stripper can erase (`erasableSyntaxOnly`), so Node runs it as is.
@@ -2744,6 +2771,7 @@ pnpm deploy         # the API, the frontend and the monitor
 pnpm test           # the API's suite, the monitor's and the npm packages' (pnpm --filter api test:watch to rerun on change)
 pnpm check:packages # the rules between the npm packages, and that the API and apps use them
 pnpm changeset      # describe a change to an npm package, for its version and changelog
+pnpm version-packages   # a release's versions: the changesets', then the Python SDK takes the SDK's
 uv --directory packages/python-sdk run pytest   # the Python SDK's tests (and `run mypy`)
 pnpm ingest <command>   # catalog ingestion; `pnpm ingest --help` lists commands
 pnpm ingest:prod <command>   # the same against production, from ingest/.env.production
@@ -2884,6 +2912,7 @@ outside, as a client would:
 | `site` | The lookup page for Sirius, which calls the API over the service binding |
 | `errors` | How many data requests the API answered 5xx in 15 minutes, from the requests dataset (`arcosmos_requests`) through the Analytics SQL binding. At least 10, and 5% of all, fails |
 | `fresh:simbad`, `fresh:nasa-exoplanet-archive` | Hourly: whether the active release is under 38 days old |
+| `sdk-versions` | Hourly: whether npm's latest `@arcosmos/sdk` and `arcosmos` and PyPI's latest `arcosmos` are one version. A release reaches npm first and PyPI after an approval, so they may differ for 24 hours (`SDK_LAG_HOURS`), counted from the newest's publication |
 
 - **Alerts:** a check that fails two runs in a row is emailed once, and once more when it passes
   again (`monitor/src/alerts.ts`). The state lives in KV.

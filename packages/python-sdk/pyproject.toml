@@ -1,8 +1,9 @@
 [project]
 name = "arcosmos"
-# The only place the version is written: the client reads it back from the installed package
-# (__version__, and its User-Agent). A release is this line, then the Release Python SDK
-# workflow (.github/workflows/release-python.yml); AGENTS.md (The npm packages) gives the steps.
+# @arcosmos/sdk's version: the API clients release as one. `pnpm version-packages` writes it
+# here and in uv.lock, and `pnpm check:packages` fails when they differ (scripts/sdk-versions.mjs),
+# so don't edit it by hand. The client reads it back from the installed package (__version__,
+# and its User-Agent). AGENTS.md (The npm packages, Releases) gives the steps of a release.
 version = "0.1.0"
 description = "The Arcosmos API from Python: objects, stars, exoplanets, catalogs and the sky, with Astropy quantities and coordinates on request."
 readme = "README.md"

@@ -61,6 +61,99 @@ export function checkFreshness(apiUrl: string, apiKey: string, catalog: string, 
     })
 }
 
+/**
+ * The API clients, which release as one version (AGENTS.md, The npm packages, Releases): the
+ * TypeScript SDK under both its npm names, and the Python SDK on PyPI.
+ */
+export const NPM_CLIENTS = ['@arcosmos/sdk', 'arcosmos'] as const
+export const PYPI_CLIENT = 'arcosmos'
+
+/**
+ * How long the registries may disagree. A release reaches npm first, and PyPI once someone
+ * approves its publish job, so for a while they differ.
+ */
+export const SDK_LAG_HOURS = 24
+
+interface Published {
+  /** Where, for the detail: `npm @arcosmos/sdk`. */
+  where: string
+  version: string
+  /** When that version was published, as an ISO time. */
+  published: string
+}
+
+/**
+ * Whether npm and PyPI give the API clients the same latest version. It fails once they have
+ * differed for SDK_LAG_HOURS, counted from the newest one's publication: a release that
+ * stopped half way, or one published to a single registry.
+ */
+export async function checkSdkVersions(fetcher: Fetch, now: Date): Promise<CheckResult> {
+  const check = 'sdk-versions'
+  const started = Date.now()
+  try {
+    const found = await Promise.all([
+      ...NPM_CLIENTS.map((name) => npmLatest(name, fetcher)),
+      pypiLatest(PYPI_CLIENT, fetcher),
+    ])
+    const ms = Date.now() - started
+    const newest = found.reduce((a, b) => (compareVersions(b.version, a.version) > 0 ? b : a))
+    if (found.every((f) => f.version === newest.version)) {
+      return { check, ok: true, detail: `${newest.version} on npm and PyPI`, ms }
+    }
+    const hours = Math.floor((now.getTime() - Date.parse(newest.published)) / 3_600_000)
+    const versions = found.map((f) => `${f.where} ${f.version}`).join(', ')
+    return {
+      check,
+      ok: hours < SDK_LAG_HOURS,
+      detail: `${versions}: apart for ${hours} h${hours < SDK_LAG_HOURS ? `, under ${SDK_LAG_HOURS}` : ''}`,
+      ms,
+    }
+  } catch (err) {
+    return { check, ok: false, detail: errorText(err), ms: Date.now() - started }
+  }
+}
+
+/** The `latest` version of an npm package, from its registry document. */
+async function npmLatest(name: string, fetcher: Fetch): Promise<Published> {
+  const where = `npm ${name}`
+  const body = await registryJson(`https://registry.npmjs.org/${name.replace('/', '%2F')}`, where, fetcher) as {
+    'dist-tags'?: { latest?: string }
+    time?: Record<string, string>
+  }
+  const version = body['dist-tags']?.latest
+  const published = version ? body.time?.[version] : undefined
+  if (!version || !published) throw new Error(`${where}: no latest version in the registry's answer`)
+  return { where, version, published }
+}
+
+/** The latest version of a PyPI project (yanked and pre-release versions aside), from its JSON API. */
+async function pypiLatest(name: string, fetcher: Fetch): Promise<Published> {
+  const where = `PyPI ${name}`
+  const body = await registryJson(`https://pypi.org/pypi/${name}/json`, where, fetcher) as {
+    info?: { version?: string }
+    urls?: { upload_time_iso_8601?: string }[]
+  }
+  const version = body.info?.version
+  // `urls` are the latest version's files; the first upload is when it was published.
+  const published = body.urls?.map((u) => u.upload_time_iso_8601).filter((t): t is string => !!t).sort()[0]
+  if (!version || !published) throw new Error(`${where}: no latest version in the registry's answer`)
+  return { where, version, published }
+}
+
+async function registryJson(url: string, where: string, fetcher: Fetch): Promise<unknown> {
+  const response = await fetcher(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(TIMEOUT_MS) })
+  if (response.status !== 200) throw new Error(`${where}: HTTP ${response.status}`)
+  return response.json()
+}
+
+/** Compares x.y.z versions by number; anything else sorts below them. */
+export function compareVersions(a: string, b: string): number {
+  const parts = (v: string) => /^(\d+)\.(\d+)\.(\d+)$/.exec(v)?.slice(1).map(Number) ?? [-1, -1, -1]
+  const [pa, pb] = [parts(a), parts(b)]
+  for (let i = 0; i < 3; i += 1) if (pa[i] !== pb[i]) return pa[i] - pb[i]
+  return 0
+}
+
 /** The Analytics SQL binding, as far as the monitor uses it. */
 export type AnalyticsSql = Pick<AnalyticsSQLBinding, 'query'>
 

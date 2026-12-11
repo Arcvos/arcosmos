@@ -8,9 +8,12 @@
 // - erfa and astronomy need no key and no network: no network calls.
 // - The API and the apps (api/, frontend/, monitor/) take their astronomy from the packages:
 //   no constant, frame matrix or rounding rule of their own (ASTRONOMY_RULES below).
+// - The API clients are one version: @arcosmos/sdk, arcosmos, and the Python SDK's
+//   pyproject.toml and uv.lock (sdk-versions.mjs).
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { versionProblems } from './sdk-versions.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const packagesDir = join(root, 'packages')
@@ -142,6 +145,8 @@ for (const dir of APP_SOURCES) {
 for (const e of ASTRONOMY_EXCEPTIONS) {
   if (!used.has(e)) problems.push(`scripts/check-packages.mjs: the exception for ${e.file} (${e.rule}) is no longer needed`)
 }
+
+problems.push(...versionProblems())
 
 if (problems.length) {
   console.error(`Package rules broken:\n${problems.map((p) => `  ${p}`).join('\n')}`)

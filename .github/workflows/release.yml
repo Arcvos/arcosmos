@@ -1,7 +1,8 @@
 # Publishes the npm packages (packages/*) whose versions npm doesn't have yet, with npm's trusted
 # publishing: no token is stored anywhere, and npm adds a provenance statement to each, since the
-# repo is public. Run it from the Actions tab once the commit from `pnpm changeset version` is on
-# master. AGENTS.md (The npm packages) gives the steps of a release.
+# repo is public. Then it starts the Python SDK's release to PyPI, at the same version, on the
+# same commit. Run it from the Actions tab once the commit from `pnpm version-packages` is on
+# master. AGENTS.md (The npm packages, Releases) gives the steps of a release.
 #
 # Each package's trusted publisher on npmjs.com names this file, release.yml, so renaming it
 # stops releases until every package's setting is changed too.
@@ -45,3 +46,37 @@ jobs:
         run: |
           npm --version
           node scripts/publish-packages.mjs
+
+  # The Python SDK releases at the npm SDK's version (scripts/sdk-versions.mjs, which the
+  # package checks above hold). PyPI's trusted publisher names release-python.yml, so the upload
+  # has to run there: this starts it on this commit, and its publish job waits for the pypi
+  # environment's approval. Running this workflow again starts it again only while PyPI lacks
+  # the version.
+  python:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # To start the other workflow. A workflow_dispatch is one of the events GITHUB_TOKEN may
+      # trigger a run with.
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the PyPI release, unless PyPI has this version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=$(node -p "require('./packages/sdk/package.json').version")
+          status=$(curl -s -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/arcosmos/$version/json")
+          case "$status" in
+            200)
+              echo "arcosmos $version is on PyPI already." | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            404)
+              gh workflow run release-python.yml --ref master -f target=pypi -f commit="$GITHUB_SHA"
+              echo "Started the Release Python SDK workflow for arcosmos $version. Approve its publish job." | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            *)
+              echo "::error::PyPI answered HTTP $status about arcosmos $version"
+              exit 1 ;;
+          esac

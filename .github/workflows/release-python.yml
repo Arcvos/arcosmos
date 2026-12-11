@@ -1,8 +1,11 @@
 # Publishes the Python SDK (packages/python-sdk) to PyPI, or to TestPyPI for a trial run, with
 # PyPI's trusted publishing: no token is stored anywhere, and PyPI keeps an attestation of each
-# file, naming this repo and workflow, since the repo is public. Run it from the Actions tab once
-# the version in packages/python-sdk/pyproject.toml is on master. AGENTS.md (The npm packages)
-# gives the steps of a release.
+# file, naming this repo and workflow, since the repo is public.
+#
+# The API clients release as one version (scripts/sdk-versions.mjs), npm first: the Release
+# workflow (release.yml) publishes the npm packages, then starts this one with the target pypi
+# and the commit it published. Run it by hand for a TestPyPI trial before that, or for PyPI
+# again if a run was stopped. AGENTS.md (The npm packages, Releases) gives the steps.
 #
 # The trusted publishers on pypi.org and test.pypi.org name this file, release-python.yml, and
 # the GitHub environment of each target (pypi, testpypi). Renaming either stops releases until
@@ -17,6 +20,11 @@ on:
         type: choice
         options: [testpypi, pypi]
         default: testpypi
+      commit:
+        description: Set by the Release workflow, the commit whose npm packages it published. Leave it empty.
+        type: string
+        required: false
+        default: ''
 
 concurrency:
   group: release-python
@@ -35,6 +43,30 @@ jobs:
         working-directory: packages/python-sdk
     steps:
       - uses: actions/checkout@v4
+
+      # The version is the npm SDK's, and PyPI never gets one npm doesn't have: a release
+      # reaches npm first. Started by the Release workflow, the commit must be the one it
+      # published from.
+      - name: Check the version
+        working-directory: .
+        env:
+          TARGET: ${{ inputs.target }}
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          if [ -n "$COMMIT" ] && [ "$COMMIT" != "$GITHUB_SHA" ]; then
+            echo "::error::master has moved on since the npm release ($COMMIT, now $GITHUB_SHA). Check what changed, then run this workflow again by hand."
+            exit 1
+          fi
+          node scripts/sdk-versions.mjs
+          version=$(node -p "require('./packages/sdk/package.json').version")
+          if [ "$TARGET" = pypi ]; then
+            status=$(curl -s -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/@arcosmos/sdk/$version")
+            if [ "$status" != 200 ]; then
+              echo "::error::@arcosmos/sdk $version isn't on npm (HTTP $status). Run the Release workflow: it publishes npm's, then starts this one."
+              exit 1
+            fi
+          fi
+
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --locked
 

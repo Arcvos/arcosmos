@@ -3,7 +3,7 @@
 // when a check starts failing and when it recovers. AGENTS.md (Monitoring) says how to set
 // it up.
 import { advance, alertEmail, type States } from './alerts.ts'
-import { FRESH_CATALOGS, checkApi, checkErrors, checkFreshness, checkSite } from './checks.ts'
+import { FRESH_CATALOGS, checkApi, checkErrors, checkFreshness, checkSdkVersions, checkSite } from './checks.ts'
 
 /** Secrets, set with `wrangler secret put`; wrangler's generated Env doesn't know them. */
 interface Secrets {
@@ -23,13 +23,14 @@ export default {
       return
     }
     const now = new Date(controller.scheduledTime)
-    // The releases change monthly, so once an hour is plenty.
+    // Catalog releases change monthly and SDK versions allow a day, so once an hour is plenty.
     const hourly = now.getUTCMinutes() < 5
     const results = await Promise.all([
       checkApi(env.API_URL, env.ARCOSMOS_API_KEY, fetch),
       checkSite(env.SITE_URL, fetch),
       checkErrors(env.ANALYTICS_SQL, now),
       ...(hourly ? FRESH_CATALOGS.map((id) => checkFreshness(env.API_URL, env.ARCOSMOS_API_KEY!, id, fetch, now)) : []),
+      ...(hourly ? [checkSdkVersions(fetch, now)] : []),
     ])
 
     // The probes dataset (arcosmos_probes): index1 and blob1 the check, blob2 its detail,

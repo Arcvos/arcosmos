@@ -12,7 +12,8 @@
     "ingest": "uv run --project ingest arcosmos-ingest",
     "ingest:prod": "uv run --project ingest arcosmos-ingest --prod",
     "test": "pnpm -r --if-present run test",
-    "check:packages": "node scripts/check-packages.mjs"
+    "check:packages": "node scripts/check-packages.mjs",
+    "version-packages": "node scripts/version-packages.mjs"
   },
   "devDependencies": {
     "@changesets/cli": "^3.1.0"

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
-  APP_LABEL, ERROR_WINDOW_MINUTES, MAX_AGE_DAYS, checkApi, checkErrors, checkFreshness, checkSite,
-  type AnalyticsSql, type Fetch,
+  APP_LABEL, ERROR_WINDOW_MINUTES, MAX_AGE_DAYS, SDK_LAG_HOURS, checkApi, checkErrors, checkFreshness, checkSdkVersions,
+  checkSite, compareVersions, type AnalyticsSql, type Fetch,
 } from '../src/checks.ts'
 
 const API = 'https://api.example'
@@ -111,5 +111,65 @@ describe('checkErrors', () => {
     const sql = { query: async () => { throw new Error('no such dataset') } } as unknown as AnalyticsSql
     expect(await checkErrors(sql, NOW))
       .toMatchObject({ ok: false, detail: 'the requests dataset could not be read: no such dataset' })
+  })
+})
+
+describe('checkSdkVersions', () => {
+  const hoursAgo = (hours: number) => new Date(NOW.getTime() - hours * 3_600_000).toISOString()
+
+  /** npm and PyPI answering with these latest versions, each published so many hours ago. */
+  function registries(npm: { version: string; hours: number }, pypi: { version: string; hours: number },
+                      status: Record<string, number> = {}) {
+    const calls: string[] = []
+    const fetcher: Fetch = async (url) => {
+      calls.push(url)
+      if (status[url]) return new Response('down', { status: status[url] })
+      if (url.startsWith('https://registry.npmjs.org/')) {
+        return Response.json({ 'dist-tags': { latest: npm.version }, time: { '0.0.1': hoursAgo(9999), [npm.version]: hoursAgo(npm.hours) } })
+      }
+      return Response.json({ info: { version: pypi.version }, urls: [{ upload_time_iso_8601: hoursAgo(pypi.hours) }, { upload_time_iso_8601: hoursAgo(pypi.hours - 0.5) }] })
+    }
+    return { fetcher, calls }
+  }
+
+  it('passes when npm\'s two names and PyPI are one version', async () => {
+    const { fetcher, calls } = registries({ version: '0.1.1', hours: 30 }, { version: '0.1.1', hours: 29 })
+    expect(await checkSdkVersions(fetcher, NOW)).toMatchObject({ check: 'sdk-versions', ok: true, detail: '0.1.1 on npm and PyPI' })
+    expect(calls.sort()).toEqual([
+      'https://pypi.org/pypi/arcosmos/json',
+      'https://registry.npmjs.org/@arcosmos%2Fsdk',
+      'https://registry.npmjs.org/arcosmos',
+    ])
+  })
+
+  it('passes while PyPI is behind for less than a day, as during a release', async () => {
+    const { fetcher } = registries({ version: '0.1.1', hours: 3 }, { version: '0.1.0', hours: 200 })
+    expect(await checkSdkVersions(fetcher, NOW)).toMatchObject({
+      ok: true, detail: `npm @arcosmos/sdk 0.1.1, npm arcosmos 0.1.1, PyPI arcosmos 0.1.0: apart for 3 h, under ${SDK_LAG_HOURS}`,
+    })
+  })
+
+  it('fails once they have been apart for a day, counted from the newest', async () => {
+    const { fetcher } = registries({ version: '0.1.1', hours: SDK_LAG_HOURS }, { version: '0.1.0', hours: 200 })
+    expect(await checkSdkVersions(fetcher, NOW)).toMatchObject({
+      ok: false, detail: `npm @arcosmos/sdk 0.1.1, npm arcosmos 0.1.1, PyPI arcosmos 0.1.0: apart for ${SDK_LAG_HOURS} h`,
+    })
+  })
+
+  it('fails when PyPI is ahead, which the release order should never allow', async () => {
+    const { fetcher } = registries({ version: '0.1.9', hours: 500 }, { version: '0.1.10', hours: 48 })
+    expect(await checkSdkVersions(fetcher, NOW)).toMatchObject({ ok: false, detail: expect.stringContaining('apart for 48 h') })
+  })
+
+  it('fails, naming the registry, when one can\'t be read', async () => {
+    const { fetcher } = registries({ version: '0.1.1', hours: 1 }, { version: '0.1.1', hours: 1 },
+      { 'https://pypi.org/pypi/arcosmos/json': 503 })
+    expect(await checkSdkVersions(fetcher, NOW)).toMatchObject({ ok: false, detail: 'PyPI arcosmos: HTTP 503' })
+  })
+
+  it('compares versions by number', () => {
+    expect(compareVersions('0.1.10', '0.1.9')).toBeGreaterThan(0)
+    expect(compareVersions('1.0.0', '1.0.0')).toBe(0)
+    expect(compareVersions('0.2.0b1', '0.1.0')).toBeLessThan(0)
   })
 })
