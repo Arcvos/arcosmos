@@ -380,7 +380,9 @@ sources, under `catalogs/gaia/dr4/test-1` and `catalogs/gaia/dr4-ap/test-1`.
   `gaia-octree --max-distance 20000` built the app's octree from it in 62 minutes on an NVMe
   SSD, into `D:/arcosmos-gaia/octree-dr4-20kpc`: 968,637,492 stars (29,728,754 placed
   beyond 20 kpc left out) in 100,331 nodes over 12 levels, 34.9 GB with both ids' files,
-  and a 7.3 MB index. It is local only: nothing serves it in production.
+  and a 7.3 MB index. Production serves it from the public R2 bucket `arcosmos-octree`, at
+  `https://octree.arcosmos.space/gaia/dr4/v1` (uploaded 2026-12-06; AGENTS.md, Cost
+  guardrails).
   - **The root cube has the Sun a third of the way across.** The first build centered it,
     so the Sun was a corner of eight nodes at every level. Each large node around the
     starting camera then held a few stars beside it, the app takes a node whole by its
