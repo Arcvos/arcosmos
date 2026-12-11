@@ -9,7 +9,9 @@ them through one API, so you ask for a star by name and don't need to know which
 the answer.
 
 - **Website and apps:** [arcosmos.space](https://arcosmos.space)
-- **API reference:** [api.arcosmos.space/api/v1/docs](https://api.arcosmos.space/api/v1/docs)
+- **API reference:** [arcosmos.space/docs/api](https://arcosmos.space/docs/api)
+- **Guides:** [arcosmos.space/docs/guides](https://arcosmos.space/docs/guides): getting started,
+  the two SDKs, and a guide for each thing the API does.
 - **API keys:** [arcosmos.space/api-keys](https://arcosmos.space/api-keys). Sign in with Google or
   GitHub. The free plan allows 10,000 requests a month.
 
@@ -57,11 +59,13 @@ The website's apps are ordinary clients of the same API, and each shows the API 
 ## The SDKs
 
 The SDKs for TypeScript and Python have one method per API route, and are typed from the API's
-own OpenAPI document. Both are version 0.x, so their surface may still change.
+own OpenAPI document. Both are version 0.x, so their surface may still change. The site has a
+guide to each: [TypeScript](https://arcosmos.space/docs/guides/typescript) and
+[Python](https://arcosmos.space/docs/guides/python).
 
 - **TypeScript:** `npm install @arcosmos/sdk`. The plain name `arcosmos` is the same package.
-- **Python:** not on PyPI yet. Install it from a checkout:
-  `pip install "./packages/python-sdk[astropy]"`.
+- **Python:** `pip install "arcosmos[astropy]"`, from PyPI. The `astropy` extra is optional: it
+  turns values into Astropy quantities and coordinates.
 
 ```ts
 import { Arcosmos, quantity } from '@arcosmos/sdk'
