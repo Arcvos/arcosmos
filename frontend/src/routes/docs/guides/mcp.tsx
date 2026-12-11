@@ -149,6 +149,12 @@ function McpGuide() {
           committed and each person uses their own key.
         </p>
         <Snippet code={MCP_JSON} lang="json" label="Copy the configuration" />
+        <p>
+          Each reads the variable when it starts. VS Code keeps running in the background after
+          its windows close, so quit it fully after setting the key, then restart the server
+          (MCP: List Servers). If it asks you to sign in, or says it can't fetch "authorization
+          server metadata", it sent no valid key: the server takes an API key, not a sign-in.
+        </p>
       </Section>
 
       <Section id="claude" title="Claude on the web and desktop">

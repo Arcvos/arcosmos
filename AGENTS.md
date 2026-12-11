@@ -1369,9 +1369,15 @@ Claude Desktop, other agents) at `https://api.arcosmos.space/mcp`.
 - **A key, as for the API:** `Authorization: Bearer <key>`. `/mcp` checks only that one is there
   and well formed (401 otherwise, with `WWW-Authenticate: Bearer`). No keyless access. A request
   with an `Origin` header (a browser's) is a 403. Claude's custom connectors can send an API key
-  as a bearer token (Anthropic's help pages, read 2026-12-11; not yet tried against `/mcp`).
-  OAuth, for ChatGPT's connectors and sign-in without copying a key, is a later phase, through
-  Better Auth's OAuth provider.
+  as a bearer token (sign-in method "API key", sent as "Authorization: Bearer"), and the user's
+  key worked that way in claude.ai on 2026-12-11. OAuth, for ChatGPT's connectors and sign-in
+  without copying a key, is a later phase, through Better Auth's OAuth provider.
+  - Any 401 sets some clients (VS Code) on OAuth discovery, which fails: the API publishes no
+    OAuth metadata (`/.well-known/oauth-protected-resource` and the rest are 404). So "Failed to
+    fetch authorization server metadata" there means the client sent no valid key.
+  - VS Code with Copilot read a project's `.mcp.json` and worked on 2026-12-11, once fully
+    quit and started again: it reads `${ARCOSMOS_API_KEY}` at start, and keeps running after
+    its windows close. The guide says so.
 - **Each tool call is a request to the API's own routes** (`Api` in `call.ts`): `app.fetch` in the
   same Worker, with the caller's Authorization header. So the key is checked there, and a tool call
   is rate limited, counted toward the quota, cached and recorded exactly as the route called
