@@ -2280,8 +2280,12 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       and the pixels drawn over the map (`PerfReadout.tsx`). The route keeps both
       (`validateSearch`) and GaiaView reads them once, so a search keeps them.
     - Checked in headless Chrome as a 390 × 844 phone (on the desktop's RTX 3070) on
-      2026-12-06: it climbed from 600k to 2M in about 12 s and held. Not yet tried on a real
-      phone.
+      2026-12-06: it climbed from 600k to 2M in about 12 s and held.
+    - On a real phone, a Samsung Galaxy S23 (a 2023 flagship) in production on 2026-12-06: it
+      settled at 2M with a p90 of about 16.7 ms. Pinned at 4M it drew cleanly, but lagged
+      while the camera moved: a still view is drawn once, and moving draws every star each
+      frame. Mid-range and older phones, and the 600k floor on a low-end one, are still
+      unmeasured.
   - **The loader's bounds** (`loader.ts`), pinned by a fast fly-through in `loader.test.ts`:
     - at most 6 fetches in flight, and a fetch no longer wanted is aborted;
     - the GPU holds at most 1.5 times the budget, least recently drawn evicted first (1.5
