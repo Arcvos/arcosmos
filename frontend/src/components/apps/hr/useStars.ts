@@ -19,9 +19,17 @@ class StarsError extends Error {}
 
 let loading: Promise<Plotted> | null = null;
 
+/**
+ * Who is told the bytes received as the stream arrives: every diagram mounted while it loads,
+ * not only the one that started it (React mounts an effect twice in development).
+ */
+const listeners = new Set<(bytes: number) => void>();
+
 /** Every star, placed, loaded once however often it's asked for. A failed load is forgotten. */
-function loadStars(onProgress: (bytes: number) => void): Promise<Plotted> {
-  loading ??= fetchStars(onProgress).catch((error: unknown) => {
+function loadStars(): Promise<Plotted> {
+  loading ??= fetchStars((bytes) => {
+    for (const listener of listeners) listener(bytes);
+  }).catch((error: unknown) => {
     loading = null;
     throw error;
   });
@@ -71,11 +79,13 @@ export function useStars(): StarsState {
   useEffect(() => {
     let cancelled = false;
     let shown = 0;
-    loadStars((bytes) => {
-      if (cancelled || bytes - shown < PROGRESS_STEP) return;
+    const onProgress = (bytes: number) => {
+      if (bytes - shown < PROGRESS_STEP) return;
       shown = bytes;
       setReceived(bytes);
-    })
+    };
+    listeners.add(onProgress);
+    loadStars()
       .then((loaded) => {
         if (cancelled) return;
         setPlotted(loaded);
@@ -88,6 +98,7 @@ export function useStars(): StarsState {
       });
     return () => {
       cancelled = true;
+      listeners.delete(onProgress);
     };
   }, []);
 

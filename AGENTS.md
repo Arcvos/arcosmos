@@ -2554,6 +2554,10 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     `/apps/hr/stars.arrow` and the app label `hr`, and reads it with the neighborhood's
     `readAllStars`. `placeStars` (`plot.ts`) keeps the 324,464 rows with an absolute G and
     a color as typed arrays. The 7,540 others aren't plotted, and a notice says so.
+    - **The diagram says while it loads** (`StarsLoading` in `HrView.tsx`): a spinner and
+      the megabytes received, centered in the free area, or why the stars didn't load. The
+      stream takes a second to a few, and the plot was empty meanwhile. The server's page
+      has it, so it shows from the first paint.
     - The 137 bright stars with CNS5's Hipparcos values are placed at the BP − RP of a
       main-sequence star at the temperature their G − RP gives (`bpRpForTemperature` in
       `scales.ts`), flagged `converted`, and their cards say so.

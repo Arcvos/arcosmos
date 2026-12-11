@@ -1,11 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRightIcon, SquareDashedMousePointerIcon } from "lucide-react";
+import { cn } from "cn";
+import {
+  ArrowRightIcon,
+  CircleAlertIcon,
+  LoaderCircleIcon,
+  SquareDashedMousePointerIcon,
+} from "lucide-react";
 import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
 import { labelOfRow } from "#/components/apps/neighborhood/allStars";
 import { centerKey } from "#/components/apps/neighborhood/stars";
 import { CatalogCard, PanelHeading } from "#/components/apps/parts";
-import { AppPage, PageBody, Viewport } from "#/components/apps/viewport/Viewport";
+import { SURFACE } from "#/components/apps/viewport/overlay";
+import { AppPage, PageBody, Stage, Viewport } from "#/components/apps/viewport/Viewport";
 import {
   ViewportPanel,
   type ExampleLink,
@@ -349,15 +356,11 @@ export function HrView({
     ...(recordCall ? [recordCall] : []),
   ];
 
+  // While the stars load, the diagram itself says so (StarsLoading), not the panel.
   const notices: Notice[] = [];
   if (stars.error) {
     notices.push({ tone: "error", text: `The stars didn't load: ${stars.error}` });
-  } else if (!plotted) {
-    notices.push({
-      tone: "info",
-      text: `Loading every star in CNS5 and GCNS${stars.received > 0 ? ` (${megabytes(stars.received)} so far)` : ""}…`,
-    });
-  } else {
+  } else if (plotted) {
     notices.push({
       tone: "info",
       text: `${plotted.unplotted.toLocaleString("en-US")} of the catalogs' ${plotted.all.count.toLocaleString("en-US")} rows have no G magnitude or no color, and aren't plotted. ${plotted.convertedCount} bright stars Gaia has no G for are placed by CNS5's values from Hipparcos.`,
@@ -517,6 +520,7 @@ export function HrView({
           onSelect={(box) => change({ sel: box ? selectionParam(box) : undefined })}
           onBrushing={setBrushing}
         />
+        {!plotted && <StarsLoading received={stars.received} error={stars.error} />}
       </Viewport>
 
       <PageBody>
@@ -628,5 +632,38 @@ function Reading({ title, children }: { title: string; children: React.ReactNode
       <h3 className="text-sm font-medium">{title}</h3>
       <p className="text-sm leading-relaxed text-muted-foreground">{children}</p>
     </Card>
+  );
+}
+
+/**
+ * Over the empty diagram while its stars load, so it doesn't look stuck: a spinner and how
+ * much of the stream has arrived, or why it didn't. The server's page has it too, so it shows
+ * from the first paint, centered in the space the inspector leaves.
+ */
+function StarsLoading({ received, error }: { received: number; error: string | null }) {
+  return (
+    <Stage className="pointer-events-none flex items-center justify-center p-6">
+      <div
+        role="status"
+        className={cn(SURFACE, "flex max-w-xs items-center gap-3 px-4 py-3 text-sm")}
+      >
+        {error ? (
+          <>
+            <CircleAlertIcon className="size-4 shrink-0 text-destructive" />
+            <span className="text-foreground">The stars didn't load: {error}</span>
+          </>
+        ) : (
+          <>
+            <LoaderCircleIcon className="size-5 shrink-0 animate-spin text-nebula-soft" />
+            <span className="flex flex-col gap-0.5">
+              <span className="text-foreground">Loading the stars…</span>
+              <span className="text-xs text-muted-foreground">
+                {received > 0 ? `${megabytes(received)} so far` : "Every star in CNS5 and GCNS"}
+              </span>
+            </span>
+          </>
+        )}
+      </div>
+    </Stage>
   );
 }
