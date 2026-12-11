@@ -1,4 +1,5 @@
 import type { LinkProps } from "@tanstack/react-router";
+import { SIZES_HOME } from "./sizes/examples";
 import {
   ChartScatterIcon,
   ListChecksIcon,
@@ -11,10 +12,23 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+/** A link to a page of the site: its route, and the params a route with them needs. */
+export interface AppLink {
+  to: LinkProps["to"];
+  params?: LinkProps["params"];
+}
+
 export interface AppEntry {
   /** The app's name, as every link to it reads. */
   title: string;
+  /** The app's route, which names it everywhere: its head, share image and structured data. */
   to: LinkProps["to"];
+  /**
+   * The page the app opens on, where its route moves (301) without a query, for an app with
+   * no page of its own. Every link to the app leads there (appLink), and the sitemap and the
+   * app's structured data name it (appPath).
+   */
+  opensAt?: AppLink;
   /** One line, for the header's menu. */
   description: string;
   /** A few sentences in the words people search with, for the apps page and the home page. */
@@ -80,6 +94,7 @@ export const APPS: AppEntry[] = [
   {
     title: "Star size comparison",
     to: "/apps/sizes",
+    opensAt: SIZES_HOME,
     description: "Any two stars or planets side by side at their true relative size.",
     summary:
       "Put any two stars or planets side by side at their true relative size: the Sun beside Betelgeuse, Earth beside Jupiter, a red dwarf beside a hypergiant. Every radius is traced to the measurement it comes from.",
@@ -94,3 +109,18 @@ export const APPS: AppEntry[] = [
     icon: ListChecksIcon,
   },
 ];
+
+/** Where a link to an app leads: the page it opens on, else its route. */
+export function appLink(app: AppEntry): AppLink {
+  return app.opensAt ?? { to: app.to };
+}
+
+/** The path of the page an app opens on, its params filled in: /compare/sun-vs-betelgeuse. */
+export function appPath(app: AppEntry): string {
+  const { to, params } = appLink(app);
+  // An app's params are plain values, never the router's function of the current ones.
+  const values = typeof params === "object" ? (params as Record<string, string>) : {};
+  return String(to).replace(/\$(\w+)/g, (_, name: string) =>
+    encodeURIComponent(values[name] ?? ""),
+  );
+}

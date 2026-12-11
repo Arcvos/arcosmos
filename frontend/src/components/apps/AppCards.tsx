@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRightIcon } from "lucide-react";
 import { Badge } from "#/components/ui/badge";
-import { APPS, type AppEntry } from "./app-list";
+import { APPS, appLink, type AppEntry } from "./app-list";
 
 /**
  * The apps as cards, each a link with its name and what it does in the words people search
@@ -20,10 +20,12 @@ export function AppCards({
     <ul className="grid gap-3 sm:grid-cols-2">
       {apps.map((app) => {
         const Icon = app.icon;
+        const link = appLink(app);
         return (
           <li key={app.title} className="flex">
             <Link
-              to={app.to}
+              to={link.to}
+              params={link.params}
               className="group flex w-full gap-4 rounded-xl border border-border bg-background/40 p-5 transition-colors hover:border-nebula/50 hover:bg-secondary/40"
             >
               <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-secondary/60 text-nebula-soft">

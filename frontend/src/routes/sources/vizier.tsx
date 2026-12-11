@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { SIZES_HOME } from "#/components/apps/sizes/examples";
 import { Card } from "#/components/ui/card";
 import {
   Code,
@@ -279,7 +280,7 @@ function VizierPage() {
         <p>
           With JSDC, about 83% of the Hipparcos stars brighter than Hp = 6 have a radius, against
           about 10% from measured diameters alone. The{" "}
-          <Link to="/apps/sizes" className={LINK_CLASS}>
+          <Link {...SIZES_HOME} className={LINK_CLASS}>
             Size comparison
           </Link>{" "}
           draws two of them side by side, and says which kind of radius each is.

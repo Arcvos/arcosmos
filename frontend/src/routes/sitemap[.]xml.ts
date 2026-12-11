@@ -29,7 +29,10 @@ export const Route = createFileRoute("/sitemap.xml")({
         } catch (err) {
           console.error("The sitemap's object pages couldn't be listed:", err);
         }
-        return new Response(sitemapXml([...sitemapUrls(), ...notable]), {
+        // Once each: an app that opens on a notable page (the size comparison, on the Sun
+        // beside Betelgeuse) lists it among the apps already.
+        const urls = [...new Set([...sitemapUrls(), ...notable])];
+        return new Response(sitemapXml(urls), {
           headers: {
             "Content-Type": "application/xml; charset=utf-8",
             "Cache-Control": `public, max-age=${notable.length > 0 ? 86400 : 300}`,

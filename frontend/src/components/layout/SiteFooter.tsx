@@ -1,12 +1,15 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
-import { APPS } from "#/components/apps/app-list";
+import { APPS, appLink } from "#/components/apps/app-list";
 import { Wordmark } from "#/components/brand/Wordmark";
 import { STAR_LISTS } from "#/components/lists/lists";
 import { DATA_SOURCES } from "#/components/sources/sources";
 import { SOURCE_REPO } from "#/lib/site";
 
-/** A page of the site (`to`), or a page elsewhere (`href`). */
-type FooterLink = { title: string } & ({ to: LinkProps["to"] } | { href: string });
+/** A page of the site (`to`, with its `params`), or a page elsewhere (`href`). */
+type FooterLink = { title: string } & (
+  | { to: LinkProps["to"]; params?: LinkProps["params"] }
+  | { href: string }
+);
 
 const DEVELOPERS: FooterLink[] = [
   { title: "API reference", to: "/docs/api" },
@@ -33,7 +36,11 @@ const LINK = "text-sm text-foreground/75 transition-colors hover:text-foreground
  */
 export function SiteFooter() {
   const columns: { title: string; to?: LinkProps["to"]; links: FooterLink[] }[] = [
-    { title: "Apps", to: "/apps", links: APPS },
+    {
+      title: "Apps",
+      to: "/apps",
+      links: APPS.map((app) => ({ title: app.title, ...appLink(app) })),
+    },
     { title: "Star lists", links: STAR_LISTS },
     { title: "Data sources", to: "/sources", links: DATA_SOURCES },
     // No Classroom (/labs) column for now, as the header has no Classroom link.
@@ -63,7 +70,7 @@ export function SiteFooter() {
                 {column.links.map((link) => (
                   <li key={link.title}>
                     {"to" in link ? (
-                      <Link to={link.to} className={LINK}>
+                      <Link to={link.to} params={link.params} className={LINK}>
                         {link.title}
                       </Link>
                     ) : (

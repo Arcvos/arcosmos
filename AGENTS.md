@@ -1536,8 +1536,8 @@ meant to bring visitors from search, so every public page is built to be found:
   constellation's is its page at a path (below). The neighborhood's canonical names its
   result by its canonical name (`?q=Betelgeuse` for `?q=alf Ori`), keeps only what changes
   the page (the radius), and leaves out what is only a view (picks, filters). An app's
-  default result is the bare path. The H–R diagram, the Gaia viewer and the batch resolver
-  are always their bare path.
+  default result is the bare path, except the size comparison's (below). The H–R diagram,
+  the Gaia viewer and the batch resolver are always their bare path.
 - **Every object has a page at a path** (decided by the user on 2026-12-05): the lookup app
   on that object, `/stars/betelgeuse`, `/planets/trappist-1-e`, `/objects/andromeda`
   (`lib/object-paths.ts`; the routes `routes/{stars,planets,objects}/$slug.tsx` share
@@ -1575,7 +1575,8 @@ meant to bring visitors from search, so every public page is built to be found:
 - **Systems, comparisons and constellations have pages at paths too** (2026-12-05), each the
   app itself, with the object pages' rules: the app's query form moves to the page with a
   301, a query that names nothing or several things stays there (`noindex`), a path that
-  names nothing is a 404 saying why, and the app without a query is its own page.
+  names nothing is a 404 saying why, and the app without a query is its own page (but the
+  size comparison's, below).
   - **A system's page** (`/systems/trappist-1`, `routes/systems/$slug.tsx`,
     `components/apps/system/SystemPage.tsx`) is keyed by its root, the object the viewer
     names it by: the system object, else its star. A planet or another star of the system
@@ -1589,6 +1590,19 @@ meant to bring visitors from search, so every public page is built to be found:
     reader chose the sides, but the canonical puts the smaller body first, equal sizes by key
     (`canonicalPairKey`). An object beside itself, or a side that can't be drawn, is
     `noindex`.
+  - **The size comparison has no page of its own** (decided by the user on 2026-12-11):
+    `/apps/sizes` without a query moves (301) to the pair it opens on,
+    `/compare/sun-vs-betelgeuse` (`SIZES_HOME` in `sizes/examples.ts`).
+    - **Why:** the app's page drew that pair at another address, so searching the pair
+      again moved the reader to the pair's page. Folding the pair into `/apps/sizes`
+      instead would have lost the page titled for "sun vs betelgeuse size comparison".
+    - **The cost:** no page is titled for "star size comparison" alone. So that pair's page
+      says "star size comparison" in its title, and `appHead` describes it as the app
+      (`WebApplication`), since its canonical is the app's own address.
+    - **Links:** the app list names it as the app's `opensAt`, so the menus, footer, cards,
+      sitemap and structured data reach it directly (`appLink`, `appPath` in `app-list.ts`).
+      The app's route still names it for its head and share image. Links with a query
+      (`/apps/sizes?a=Sun&b=…`) still move to their pair's page.
   - **A constellation's page** (`/constellations/orion`, `routes/constellations/$key.tsx`)
     is the carousel on it; the picked star stays a search parameter. Paging moves from one
     constellation's page to the next on the one route, so the carousel isn't remounted and
@@ -1626,12 +1640,14 @@ meant to bring visitors from search, so every public page is built to be found:
   (`SiteFooter.tsx`) and the hubs `/apps` and `/sources` link every app, star list and source
   in the server's HTML. All of them, the home page and the sitemap read the list of apps from
   `components/apps/app-list.ts`, and the footer and the sitemap the star lists from
-  `components/lists/lists.ts`. Add an app or a list there.
+  `components/lists/lists.ts`. Add an app or a list there. Every list links an app with
+  `appLink`, which leads to the page it opens on (`opensAt`) where it has no page of its own.
 - **Structured data** (`lib/structured-data.ts`), as one JSON-LD graph per indexed page: the
   site and its publisher on the home page, each app's own page as a free `WebApplication`
-  (`appHead`), breadcrumbs everywhere else (a result's crumb is its title up to the colon),
-  and each lab activity as a `LearningResource`. Only leaf routes give it: the router
-  doesn't dedupe JSON-LD as it does meta tags.
+  (`appHead`; for an app with no page of its own, the page it opens on), breadcrumbs
+  everywhere else (a result's crumb is its title up to the colon), and each lab activity as
+  a `LearningResource`. Only leaf routes give it: the router doesn't dedupe JSON-LD as it
+  does meta tags.
 - **`/sitemap.xml`** (`lib/sitemap.ts`) lists the home page, the hubs, every app, star list,
   constellation, source, lab and activity, the reference, the guides, pricing, about,
   contact and the privacy policy, each by its canonical address. Then
@@ -2458,7 +2474,8 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     whole before anything is drawn.
 - **Size comparison** (`/apps/sizes`, and each pair's page, `/compare/sun-vs-betelgeuse`:
   see Search engines) draws two stars or planets side by side at their true relative size,
-  the first on the left. Without a query it shows the Sun and Betelgeuse.
+  the first on the left. It opens on the Sun and Betelgeuse: `/apps/sizes` without a query
+  moves (301) to that pair's page, the app's only page (see Search engines).
   - It calls `GET /objects/{q}` for each, then its `/classifications` by id
     (`server/sizes.ts`). The star is drawn with the portrait's look (`portraitOf`, its first
     star), at the radius the lookup shows (`sizes/radius.ts`):

@@ -16,3 +16,11 @@ export const SIZE_EXAMPLES: PairExample[] = [
 
 /** The pair the app opens on without a query. */
 export const DEFAULT_PAIR = { a: "Sun", b: "Betelgeuse" };
+
+/**
+ * The default pair's page, where the app opens: /apps/sizes without a query moves here (301),
+ * and every link to the app leads here, so the app and the pair share one address. Its key is
+ * written out rather than looked up, since the page itself moves to the pair's own key (301)
+ * if the API ever names a side differently.
+ */
+export const SIZES_HOME = { to: "/compare/$pair", params: { pair: "sun-vs-betelgeuse" } } as const;

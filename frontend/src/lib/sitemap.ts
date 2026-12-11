@@ -1,7 +1,7 @@
 // The pages the sitemap lists: every public page that stands on its own, by the address its
 // head names as canonical. Pages for someone signed in, and pages of one query's result that
 // nothing else links to, are left out; search engines find those through links, if at all.
-import { APPS } from "#/components/apps/app-list";
+import { APPS, appPath } from "#/components/apps/app-list";
 import { constellationUrl } from "#/components/apps/constellations/address";
 import { FIGURES } from "#/components/apps/constellations/figures";
 import { GUIDES } from "#/components/docs/guides/guides";
@@ -15,7 +15,7 @@ export function sitemapUrls(): string[] {
   return [
     siteUrl("/"),
     siteUrl("/apps"),
-    ...APPS.map((app) => siteUrl(String(app.to))),
+    ...APPS.map((app) => siteUrl(appPath(app))),
     ...STAR_LISTS.map((list) => siteUrl(list.to)),
     ...FIGURES.map((figure) => constellationUrl(figure.key)),
     siteUrl("/sources"),

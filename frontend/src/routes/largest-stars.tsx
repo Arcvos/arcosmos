@@ -1,5 +1,6 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ObjectLink, ReferenceLink } from "#/components/apps/parts";
+import { SIZES_HOME } from "#/components/apps/sizes/examples";
 import { ContentPage, PageHeading, PageSection } from "#/components/layout/ContentPage";
 import {
   ListNotes,
@@ -81,7 +82,7 @@ function LargestStarsPage() {
         </p>
         <p>
           Each star links to a{" "}
-          <Link to="/apps/sizes" className="text-nebula-soft hover:underline">
+          <Link {...SIZES_HOME} className="text-nebula-soft hover:underline">
             size comparison
           </Link>{" "}
           that draws it beside the Sun, to scale.

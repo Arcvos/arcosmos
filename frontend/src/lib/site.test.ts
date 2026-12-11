@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { APPS } from "#/components/apps/app-list";
+import { APPS, appPath } from "#/components/apps/app-list";
 import { constellationUrl } from "#/components/apps/constellations/address";
 import { FIGURES } from "#/components/apps/constellations/figures";
 import { GUIDES } from "#/components/docs/guides/guides";
@@ -77,7 +77,10 @@ describe("the sitemap", () => {
     expect(urls).toContain(`${SITE_ORIGIN}/apps`);
     expect(urls).toContain(`${SITE_ORIGIN}/sources`);
     expect(urls).toContain(`${SITE_ORIGIN}/about`);
-    for (const app of APPS) expect(urls).toContain(`${SITE_ORIGIN}${String(app.to)}`);
+    for (const app of APPS) expect(urls).toContain(`${SITE_ORIGIN}${appPath(app)}`);
+    // An app with no page of its own is listed at the page it opens on, not its route.
+    expect(urls).toContain(`${SITE_ORIGIN}/compare/sun-vs-betelgeuse`);
+    expect(urls).not.toContain(`${SITE_ORIGIN}/apps/sizes`);
     for (const list of STAR_LISTS) expect(urls).toContain(`${SITE_ORIGIN}${list.to}`);
   });
 

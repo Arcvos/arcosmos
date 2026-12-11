@@ -5,12 +5,11 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { AppUnreachable } from "#/components/apps/AppLayout";
-import { DEFAULT_PAIR, SIZE_EXAMPLES } from "#/components/apps/sizes/examples";
+import { DEFAULT_PAIR, SIZE_EXAMPLES, SIZES_HOME } from "#/components/apps/sizes/examples";
 import { InlinePanel, SizesView } from "#/components/apps/sizes/SizesView";
 import { PanelPage } from "#/components/apps/viewport/Viewport";
-import { siteUrl } from "#/lib/site";
 import { appHead } from "#/lib/structured-data";
-import { compareSizes, findComparison } from "#/server/sizes";
+import { findComparison } from "#/server/sizes";
 
 interface SizesSearch {
   /** The first star or planet, drawn on the left. */
@@ -24,10 +23,12 @@ function searchString(raw: unknown) {
   return typeof raw === "string" ? raw.trim() : typeof raw === "number" ? String(raw) : "";
 }
 
-// The size comparison app. Without a query it is the app's own page, open on the Sun and
-// Betelgeuse. Two queries that each name one object move (301) to their comparison's page
-// (/compare/sun-vs-betelgeuse, routes/compare/$pair.tsx), so the search boxes, the swap button
-// and old links all end there. A side that names none, or several, stays here to say why.
+// The size comparison app's search. It has no page of its own: without a query it moves (301)
+// to the pair it opens on (/compare/sun-vs-betelgeuse, SIZES_HOME), so the app and that pair
+// share one address and searching the pair again stays put. Two queries that each name one
+// object move (301) to their comparison's page (routes/compare/$pair.tsx), so the search
+// boxes, the swap button and old links all end there. A side that names none, or several,
+// stays here to say why.
 export const Route = createFileRoute("/apps/sizes")({
   validateSearch: (search: Record<string, unknown>): SizesSearch => {
     const a = searchString(search.a);
@@ -36,7 +37,7 @@ export const Route = createFileRoute("/apps/sizes")({
   },
   loaderDeps: ({ search }) => ({ a: search.a, b: search.b }),
   loader: async ({ deps }) => {
-    if (!deps.a && !deps.b) return compareSizes({ data: DEFAULT_PAIR });
+    if (!deps.a && !deps.b) throw redirect({ ...SIZES_HOME, statusCode: 301 });
     const queries = { a: deps.a ?? DEFAULT_PAIR.a, b: deps.b ?? DEFAULT_PAIR.b };
     const found = await findComparison({ data: queries });
     if (found.key !== null) {
@@ -44,14 +45,13 @@ export const Route = createFileRoute("/apps/sizes")({
     }
     return found.comparison;
   },
-  head: ({ match }) =>
+  // Only a query that named nothing, or several things, is shown here: not a page to index.
+  head: () =>
     appHead("/apps/sizes", {
       title: "Star size comparison: any two stars or planets to scale | Arcosmos",
       description:
         "Compare the sizes of any two stars or planets side by side at their true scale: the Sun beside Betelgeuse, Earth beside Jupiter, a red dwarf beside a supergiant. Every radius is traced to the measurement it comes from.",
-      canonical: siteUrl("/apps/sizes"),
-      // A query stays here only when a side named nothing, or several things.
-      noindex: Boolean(match.search.a || match.search.b),
+      noindex: true,
     }),
   component: SizesPage,
   errorComponent: SizesError,

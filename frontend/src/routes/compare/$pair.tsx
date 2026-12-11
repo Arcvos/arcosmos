@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-router";
 import { AppUnreachable } from "#/components/apps/AppLayout";
 import { inProse } from "#/components/apps/head-text";
-import { DEFAULT_PAIR, SIZE_EXAMPLES } from "#/components/apps/sizes/examples";
+import { DEFAULT_PAIR, SIZE_EXAMPLES, SIZES_HOME } from "#/components/apps/sizes/examples";
 import {
   InlinePanel,
   SizesView,
@@ -25,7 +25,8 @@ import { viewComparison } from "#/server/sizes";
 // objects, each side keyed as its object's page is (lib/object-paths.ts). Any other key for
 // the same pair (another name, an id) moves here with a 301, and a side that names nothing
 // is a 404 showing why. Either order is a page, as the reader chose which side is which; the
-// canonical address puts the smaller body first.
+// canonical address puts the smaller body first. The pair the app opens on
+// (/compare/sun-vs-betelgeuse, SIZES_HOME) is the app's own page as well.
 
 type ComparePageData = Extract<Awaited<ReturnType<typeof viewComparison>>, { kind: "page" }>;
 
@@ -56,11 +57,15 @@ export const Route = createFileRoute("/compare/$pair")({
     const [first, second] = loaderData.comparison.stars.map((side) =>
       "data" in side.object ? side.object.data.id : null,
     );
+    const key = canonicalPairKey(loaderData.keys, pair.radii);
+    // The pair the app opens on: its page is the app's own too, so it names the app's search
+    // as well, and appHead describes it as the app.
+    const home = key === SIZES_HOME.params.pair;
     return appHead("/apps/sizes", {
-      title: `${pair.names[0]} vs ${pair.names[1]}: size comparison | Arcosmos`,
+      title: `${pair.names[0]} vs ${pair.names[1]}: ${home ? "star size comparison" : "size comparison"} | Arcosmos`,
       // The search a pair's page answers: "how big is Betelgeuse compared to the Sun".
-      description: `How big is ${inProse(larger)} compared to ${inProse(smaller)}? ${pair.sentence} See the two side by side at their true relative size, each radius traced to its measurement.`,
-      canonical: siteUrl(`/compare/${canonicalPairKey(loaderData.keys, pair.radii)}`),
+      description: `How big is ${inProse(larger)} compared to ${inProse(smaller)}? ${pair.sentence} See the two side by side at their true relative size${home ? ", or any other two stars or planets" : ""}, each radius traced to its measurement.`,
+      canonical: siteUrl(`/compare/${key}`),
       // An object beside itself says nothing a search would want.
       noindex: first === second,
     });

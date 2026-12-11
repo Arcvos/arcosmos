@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { SIZES_HOME } from "#/components/apps/sizes/examples";
 import {
   Code,
   Endpoints,
@@ -152,7 +153,7 @@ function LiteraturePage() {
         </p>
         <p>
           The{" "}
-          <Link to="/apps/sizes" className={LINK_CLASS}>
+          <Link {...SIZES_HOME} className={LINK_CLASS}>
             Size comparison
           </Link>{" "}
           and the{" "}

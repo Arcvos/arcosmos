@@ -2,7 +2,7 @@
 // home page, each app as a free web application, where every page sits in the site
 // (breadcrumbs), and each lab activity as a learning resource. pageHead writes it as one
 // JSON-LD graph; the router escapes it.
-import { APPS } from "#/components/apps/app-list";
+import { APPS, appPath } from "#/components/apps/app-list";
 import { DATA_SOURCES } from "#/components/sources/sources";
 import { appImage } from "./share-images";
 import { SITE_NAME, SITE_ORIGIN, pageHead, siteUrl, type PageHeadOptions } from "./site";
@@ -56,15 +56,22 @@ export const APPS_CRUMB: Crumb = { name: "Apps", url: siteUrl("/apps") };
 export const SOURCES_CRUMB: Crumb = { name: "Data sources", url: siteUrl("/sources") };
 export const CLASSROOM_CRUMB: Crumb = { name: "Classroom", url: siteUrl("/labs") };
 
+/** The address of an app's own page: the page it opens on (appPath), else its route. */
+function appUrl(to: string) {
+  const app = APPS.find((a) => a.to === to);
+  return siteUrl(app ? appPath(app) : to);
+}
+
 /**
  * An app's page. Its own page (no `result`) describes the app as a free web application; a
  * result's page (an object, a pair, a map) only adds the result to the trail, since the page
- * is about the result.
+ * is about the result. An app that opens on a result's page (the size comparison, on the Sun
+ * beside Betelgeuse) is described there.
  */
 export function appGraph(to: string, result?: Crumb): Thing[] {
   const app = APPS.find((a) => a.to === to);
   if (!app) return [];
-  const own: Crumb = { name: app.title, url: siteUrl(to) };
+  const own: Crumb = { name: app.title, url: appUrl(to) };
   if (result) return [breadcrumbs([APPS_CRUMB, own, result])];
   return [
     {
@@ -97,7 +104,7 @@ export function sourceGraph(to: string): Thing[] {
 export function appHead(to: string, options: PageHeadOptions) {
   const { title, canonical } = options;
   const result =
-    canonical === undefined || canonical === siteUrl(to)
+    canonical === undefined || canonical === appUrl(to)
       ? undefined
       : { name: title.replace(/ \| Arcosmos$/, "").split(": ")[0], url: canonical };
   return pageHead({

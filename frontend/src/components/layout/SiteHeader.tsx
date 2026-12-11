@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { ArrowRightIcon, DatabaseIcon, MenuIcon, type LucideIcon } from "lucide-react";
-import { APPS as APP_LIST } from "#/components/apps/app-list";
+import { APPS as APP_LIST, appLink } from "#/components/apps/app-list";
 import { GitHubMark } from "#/components/brand/GitHubMark";
 import { Wordmark } from "#/components/brand/Wordmark";
 import { AccountMenu, MobileAccountButton } from "#/components/layout/AccountMenu";
@@ -37,7 +37,7 @@ import {
 import { SOURCE_REPO } from "#/lib/site";
 
 /** A page that exists goes through the router (`to`); a placeholder is a plain `href`. */
-type Destination = { to: LinkProps["to"] } | { href: string };
+type Destination = { to: LinkProps["to"]; params?: LinkProps["params"] } | { href: string };
 
 type NavEntry = {
   title: string;
@@ -52,12 +52,12 @@ type NavEntry = {
 const SOURCES: NavEntry[] = DATA_SOURCES;
 
 // Demo apps built on the public API (components/apps/app-list.ts).
-const APPS: NavEntry[] = APP_LIST.map(({ title, to, description, icon, badge }) => ({
-  title,
-  to,
-  description,
-  icon,
-  badge,
+const APPS: NavEntry[] = APP_LIST.map((app) => ({
+  title: app.title,
+  ...appLink(app),
+  description: app.description,
+  icon: app.icon,
+  badge: app.badge,
 }));
 
 type HeaderLink = { title: string } & Destination;
@@ -226,7 +226,11 @@ function NavAnchor({
   dest,
   ...props
 }: { dest: Destination } & Omit<React.ComponentProps<"a">, "href">) {
-  return "to" in dest ? <Link to={dest.to} {...props} /> : <a href={dest.href} {...props} />;
+  return "to" in dest ? (
+    <Link to={dest.to} params={dest.params} {...props} />
+  ) : (
+    <a href={dest.href} {...props} />
+  );
 }
 
 /** One of LINKS as an anchor, titled. */

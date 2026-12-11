@@ -58,16 +58,49 @@ describe("breadcrumbs", () => {
 });
 
 describe("an app's page", () => {
-  const base = { title: "Star size comparison: any two stars | Arcosmos", description: "." };
+  const base = { title: "Star lookup: find any star | Arcosmos", description: "." };
 
   it("describes the app as a free web application on its own page", () => {
-    const graph = graphOf(appHead("/apps/sizes", { ...base, canonical: siteUrl("/apps/sizes") }))!;
+    const graph = graphOf(
+      appHead("/apps/lookup", { ...base, canonical: siteUrl("/apps/lookup") }),
+    )!;
     expect(typesOf(graph["@graph"])).toEqual(["WebApplication", "BreadcrumbList"]);
     expect(graph["@graph"][0]).toMatchObject({
-      url: `${SITE_ORIGIN}/apps/sizes`,
+      url: `${SITE_ORIGIN}/apps/lookup`,
       isAccessibleForFree: true,
       offers: { price: "0" },
     });
+  });
+
+  it("describes an app with no page of its own at the page it opens on", () => {
+    const home = `${SITE_ORIGIN}/compare/sun-vs-betelgeuse`;
+    const own = graphOf(
+      appHead("/apps/sizes", {
+        title: "Sun vs Betelgeuse: star size comparison | Arcosmos",
+        description: ".",
+        canonical: home,
+      }),
+    )!["@graph"];
+    expect(typesOf(own)).toEqual(["WebApplication", "BreadcrumbList"]);
+    expect(own[0]).toMatchObject({ name: "Star size comparison", url: home });
+
+    // Another pair is a result of the app, whose own crumb is that page too.
+    const other = graphOf(
+      appHead("/apps/sizes", {
+        title: "Rigel vs Betelgeuse: size comparison | Arcosmos",
+        description: ".",
+        canonical: `${SITE_ORIGIN}/compare/rigel-vs-betelgeuse`,
+      }),
+    )!["@graph"];
+    expect(typesOf(other)).toEqual(["BreadcrumbList"]);
+    const crumbs = other[0].itemListElement as { name: string; item: string }[];
+    expect(crumbs.map((c) => c.name)).toEqual([
+      "Home",
+      "Apps",
+      "Star size comparison",
+      "Rigel vs Betelgeuse",
+    ]);
+    expect(crumbs[2].item).toBe(home);
   });
 
   it("names a result in the trail by its title up to the colon", () => {
