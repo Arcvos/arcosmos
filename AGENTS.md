@@ -1397,8 +1397,10 @@ Claude Desktop, other agents) at `https://api.arcosmos.space/mcp`.
 - **Tests:** `test/mcp.ts` sends 2026-07-28 requests (`callTool`); `test/unit/mcp-compact.test.ts`,
   `test/contract/mcp.test.ts`, and `test/integration/mcp.test.ts`, which holds each tool's answer
   to its route called directly.
-- **Not yet:** a run of real questions through a client (locally and in production), OAuth,
-  structured output (`outputSchema`), and the deploy. No local stdio package is planned.
+- **Deployed on 2026-12-11** (7e3eaab). The user's first calls through a client, with a key,
+  worked in production.
+- **Not yet:** the plan's fixed set of questions through clients, OAuth, and structured output
+  (`outputSchema`). No local stdio package is planned.
 
 **Every public route is declared with Zod OpenAPI.** Each route is a `createRoute` (with
 `@hono/zod-openapi`). It is chained either onto `routes` in `api/src/v1/index.ts`, or onto a
