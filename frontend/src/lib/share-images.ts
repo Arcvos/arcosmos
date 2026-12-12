@@ -23,8 +23,8 @@ export const SHARE_IMAGE_SIZE = { width: 1200, height: 630 } as const;
 
 export const SHARE_IMAGES = {
   site: {
-    src: "/share/site.jpg",
-    alt: "The Arcosmos wordmark and the words Ask the sky by name, over a black hole and its glowing disk.",
+    src: "/share/home.jpg",
+    alt: "The Arcosmos wordmark and the words One API for astronomical data, over a black hole and its glowing disk.",
   },
   lookup: {
     src: "/share/lookup.jpg",

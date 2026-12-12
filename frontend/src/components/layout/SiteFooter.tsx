@@ -88,9 +88,11 @@ export function SiteFooter() {
           <Link to="/" aria-label="Arcosmos home" className="w-fit">
             <Wordmark className="text-[0.8rem]" />
           </Link>
+          {/* Every page says what Arcosmos is, in the site's own words (SITE_SUMMARY). */}
           <p>
-            Data from ESA's Gaia mission, CDS (SIMBAD and VizieR) and the NASA Exoplanet Archive,
-            every value credited to its catalog.
+            Arcosmos is one API for astronomical data, run by Arcvos LLC. Data from ESA's Gaia
+            mission, CDS (SIMBAD and VizieR) and the NASA Exoplanet Archive, every value credited to
+            its catalog.
           </p>
         </div>
       </div>

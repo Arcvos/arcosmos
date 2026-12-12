@@ -3,15 +3,14 @@ import { ArrowRightIcon } from "lucide-react";
 import { AppCards } from "#/components/apps/AppCards";
 import { Flythrough } from "#/components/home/Flythrough";
 import { Hero } from "#/components/home/Hero";
-import { pageHead, siteUrl } from "#/lib/site";
+import { HOME_DESCRIPTION, HOME_TITLE, pageHead, siteUrl } from "#/lib/site";
 import { siteGraph } from "#/lib/structured-data";
 
 export const Route = createFileRoute("/")({
   head: () =>
     pageHead({
-      title: "Arcosmos | Ask the sky by name",
-      description:
-        "Look up stars and exoplanets by name. Arcosmos puts Gaia, SIMBAD, VizieR and the NASA Exoplanet Archive behind one API, with every value traced to its source.",
+      title: HOME_TITLE,
+      description: HOME_DESCRIPTION,
       canonical: siteUrl("/"),
       structuredData: siteGraph(),
     }),

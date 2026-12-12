@@ -17,6 +17,7 @@ import { Route as BrightestStarsRouteImport } from './routes/brightest-stars'
 import { Route as ConnectRouteImport } from './routes/connect'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as LargestStarsRouteImport } from './routes/largest-stars'
+import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as NearestStarsRouteImport } from './routes/nearest-stars'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PrivacyRouteImport } from './routes/privacy'
@@ -109,6 +110,11 @@ const ContactRoute = ContactRouteImport.update({
 const LargestStarsRoute = LargestStarsRouteImport.update({
   id: '/largest-stars',
   path: '/largest-stars',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
+  id: '/llms.txt',
+  path: '/llms.txt',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NearestStarsRoute = NearestStarsRouteImport.update({
@@ -390,6 +396,7 @@ export interface FileRoutesByFullPath {
   '/connect': typeof ConnectRoute
   '/contact': typeof ContactRoute
   '/largest-stars': typeof LargestStarsRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/nearest-stars': typeof NearestStarsRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
@@ -453,6 +460,7 @@ export interface FileRoutesByTo {
   '/connect': typeof ConnectRoute
   '/contact': typeof ContactRoute
   '/largest-stars': typeof LargestStarsRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/nearest-stars': typeof NearestStarsRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
@@ -517,6 +525,7 @@ export interface FileRoutesById {
   '/connect': typeof ConnectRoute
   '/contact': typeof ContactRoute
   '/largest-stars': typeof LargestStarsRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/nearest-stars': typeof NearestStarsRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
@@ -582,6 +591,7 @@ export interface FileRouteTypes {
     | '/connect'
     | '/contact'
     | '/largest-stars'
+    | '/llms.txt'
     | '/nearest-stars'
     | '/pricing'
     | '/privacy'
@@ -645,6 +655,7 @@ export interface FileRouteTypes {
     | '/connect'
     | '/contact'
     | '/largest-stars'
+    | '/llms.txt'
     | '/nearest-stars'
     | '/pricing'
     | '/privacy'
@@ -708,6 +719,7 @@ export interface FileRouteTypes {
     | '/connect'
     | '/contact'
     | '/largest-stars'
+    | '/llms.txt'
     | '/nearest-stars'
     | '/pricing'
     | '/privacy'
@@ -772,6 +784,7 @@ export interface RootRouteChildren {
   ConnectRoute: typeof ConnectRoute
   ContactRoute: typeof ContactRoute
   LargestStarsRoute: typeof LargestStarsRoute
+  LlmsDottxtRoute: typeof LlmsDottxtRoute
   NearestStarsRoute: typeof NearestStarsRoute
   PricingRoute: typeof PricingRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -880,6 +893,13 @@ declare module '@tanstack/react-router' {
       path: '/largest-stars'
       fullPath: '/largest-stars'
       preLoaderRoute: typeof LargestStarsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/llms.txt': {
+      id: '/llms.txt'
+      path: '/llms.txt'
+      fullPath: '/llms.txt'
+      preLoaderRoute: typeof LlmsDottxtRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/nearest-stars': {
@@ -1299,6 +1319,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConnectRoute: ConnectRoute,
   ContactRoute: ContactRoute,
   LargestStarsRoute: LargestStarsRoute,
+  LlmsDottxtRoute: LlmsDottxtRoute,
   NearestStarsRoute: NearestStarsRoute,
   PricingRoute: PricingRoute,
   PrivacyRoute: PrivacyRoute,

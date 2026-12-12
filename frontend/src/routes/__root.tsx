@@ -6,6 +6,7 @@ import { ContentPage, PageHeading, PageSection } from '#/components/layout/Conte
 import { SiteFooter } from '#/components/layout/SiteFooter'
 import { SiteHeader } from '#/components/layout/SiteHeader'
 import { TooltipProvider } from '#/components/ui/tooltip'
+import { HOME_DESCRIPTION, HOME_TITLE } from '#/lib/site'
 
 import appCss from '../styles.css?url'
 
@@ -20,12 +21,11 @@ export const Route = createRootRoute({
         content: 'width=device-width, initial-scale=1, viewport-fit=cover',
       },
       {
-        title: 'Arcosmos | Ask the sky by name',
+        title: HOME_TITLE,
       },
       {
         name: 'description',
-        content:
-          'Look up stars and exoplanets by name. Arcosmos puts Gaia, SIMBAD, VizieR and the NASA Exoplanet Archive behind one API, with every value traced to its source.',
+        content: HOME_DESCRIPTION,
       },
       {
         name: 'theme-color',

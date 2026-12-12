@@ -14,6 +14,23 @@ export const SITE_ORIGIN = "https://arcosmos.space";
 
 export const SITE_NAME = "Arcosmos";
 
+/**
+ * What Arcosmos is, in the words the site always uses for it: the home page's heading and
+ * description, the about page, the footer, the structured data and /llms.txt. Search engines
+ * and AI answers learn a name from the sentences it keeps appearing in, so say it the same way
+ * everywhere ("one API for astronomical data"), never a synonym.
+ */
+export const SITE_SUMMARY =
+  "Arcosmos is one API for astronomical data: ESA's Gaia, SIMBAD, VizieR and the NASA Exoplanet Archive in one schema, with every value traced to its source.";
+
+/** The home page's title and description, which a page with no head of its own shows too. */
+export const HOME_TITLE = "Arcosmos: one API for astronomical data, Gaia to exoplanets";
+export const HOME_DESCRIPTION =
+  "Arcosmos is one API for astronomical data. Look up stars and exoplanets by name from Gaia, SIMBAD, VizieR and the NASA Exoplanet Archive, every value traced to its source.";
+
+/** Who runs Arcosmos, as the privacy policy names it. */
+export const SITE_OPERATOR = "Arcvos LLC";
+
 /** Where the site's code lives: the header and the about page link it. */
 export const SOURCE_REPO = "https://github.com/Arcvos/arcosmos";
 

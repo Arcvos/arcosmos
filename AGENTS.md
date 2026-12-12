@@ -1693,6 +1693,28 @@ meant to bring visitors from search, so every public page is built to be found:
   description, Open Graph, and a canonical link on `https://arcosmos.space` (`siteUrl`),
   whatever address served it. Give a leaf route its own canonical, never the root: TanStack's
   head dedupes meta tags by name, but not links.
+- **Arcosmos is always described in the same words** (2026-12-12, after the user found that
+  Google's AI overview didn't know the name): "one API for astronomical data"
+  (`SITE_SUMMARY` in `lib/site.ts`). Search engines and AI answers learn what a name means
+  from the sentences it keeps appearing in, so it is used, not a synonym, in:
+  - the home page's heading ("Arcosmos: One API for Astronomical Data", the name in hidden
+    text) and title;
+  - the about page's first sentence;
+  - the footer, on every page;
+  - the structured data and `/llms.txt`.
+
+  The rest of it:
+  - **The organization** is described in full on the home and about pages
+    (`organization()` in `lib/structured-data.ts`): Arcosmos, run by Arcvos LLC, with its
+    pages elsewhere as `sameAs` (`SAME_AS`: the GitHub repo, npm, PyPI). Add a profile there
+    once it exists and links back. The home page and the API reference also describe the
+    API as a `WebAPI`.
+  - **`/llms.txt`** (`lib/llms-txt.ts`, the llmstxt.org format) sums Arcosmos up for AI
+    assistants and agents, built from the guides, apps and sources lists. Google says it
+    doesn't read it.
+  - **Most of what makes Google know a name is off the site:** Search Console and Bing
+    Webmaster Tools, profiles that use the same words and link back, and other sites
+    mentioning it.
 - **Every page previews with an image** (2026-12-05, `lib/share-images.ts`, in
   `public/share/`): a large card, 1200 × 630, with alt text.
   - An app's pages, results included, take the app's (`appImage`, through `appHead`), and a

@@ -1,7 +1,8 @@
 // Renders the share images in public/share/: the picture a link previews with (Open Graph
 // and Twitter cards; lib/share-images.ts says which page shows which). Each app's is its own
 // visual, captured from the running site in headless Chrome, with the app's name beside it
-// in the site's type. The site's own (`site`) is the home page's hero.
+// in the site's type. The site's own (`home`, the key `site` in lib/share-images.ts) is the
+// home page's hero.
 //
 //   pnpm dev            (the frontend on http://localhost:3000, and the API)
 //   node frontend/scripts/build-share-images.mjs [--site <url>] [--only lookup,sizes]
@@ -49,7 +50,9 @@ const GAIA_SKY = "Milky Way: ESA/Gaia/DPAC, CC BY-SA 3.0 IGO";
  */
 const SHOTS = [
   {
-    name: "site",
+    // site.jpg until the hero's heading changed on 2026-12-12: a new name, so previews
+    // cached by the old address don't keep the old words.
+    name: "home",
     kind: "hero",
     path: "/",
     settle: 6000,

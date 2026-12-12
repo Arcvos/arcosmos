@@ -1,7 +1,8 @@
-// What a page is, in schema.org's terms, for search engines: the site and its publisher on the
-// home page, each app as a free web application, where every page sits in the site
-// (breadcrumbs), and each lab activity as a learning resource. pageHead writes it as one
-// JSON-LD graph; the router escapes it.
+// What a page is, in schema.org's terms, for search engines: the site, its publisher and the
+// API on the home page (the publisher again on the about page, the API on its reference), each
+// app as a free web application, where every page sits in the site (breadcrumbs), and each lab
+// activity as a learning resource. pageHead writes it as one JSON-LD graph; the router escapes
+// it.
 import { APPS, appPath } from "#/components/apps/app-list";
 import { DATA_SOURCES } from "#/components/sources/sources";
 import {
@@ -10,31 +11,95 @@ import {
   appImage,
   type ShareImage,
 } from "./share-images";
-import { SITE_NAME, SITE_ORIGIN, pageHead, siteUrl, type PageHeadOptions } from "./site";
+import {
+  SITE_NAME,
+  SITE_OPERATOR,
+  SITE_ORIGIN,
+  SITE_SUMMARY,
+  SOURCE_REPO,
+  pageHead,
+  siteUrl,
+  type PageHeadOptions,
+} from "./site";
 
 /** One node of a page's graph. */
 export type Thing = Record<string, unknown>;
 
 const ORGANIZATION_ID = `${SITE_ORIGIN}/#organization`;
 const WEBSITE_ID = `${SITE_ORIGIN}/#website`;
+const API_ID = `${SITE_ORIGIN}/#api`;
+
+/**
+ * Arcosmos's own pages elsewhere, which say they are Arcosmos and link back here. Search
+ * engines join them into one entity by this list, so add a profile here (LinkedIn, X,
+ * Bluesky) once it exists and links to the site.
+ */
+export const SAME_AS = [
+  SOURCE_REPO,
+  "https://www.npmjs.com/org/arcosmos",
+  "https://pypi.org/project/arcosmos/",
+];
+
+/**
+ * Who publishes the site: Arcosmos, the name it's known by, run by Arcvos LLC. Described in
+ * full on the home page and the about page, where search engines look for it.
+ */
+function organization(): Thing {
+  return {
+    "@type": "Organization",
+    "@id": ORGANIZATION_ID,
+    name: SITE_NAME,
+    legalName: SITE_OPERATOR,
+    url: `${SITE_ORIGIN}/`,
+    logo: `${SITE_ORIGIN}/favicon-192.png`,
+    description: SITE_SUMMARY,
+    founder: { "@type": "Person", name: "Austin Davis" },
+    sameAs: SAME_AS,
+    contactPoint: {
+      "@type": "ContactPoint",
+      contactType: "customer support",
+      url: siteUrl("/contact"),
+    },
+  };
+}
+
+/** The API itself, what Arcosmos is: on the home page and its reference. */
+export function apiNode(): Thing {
+  return {
+    "@type": "WebAPI",
+    "@id": API_ID,
+    name: "Arcosmos API",
+    description:
+      "One API for astronomical data: object resolution by name or designation, stars, exoplanets, nearby-star and cone searches, cross-matching, and catalog records from Gaia DR3 and DR4, SIMBAD, VizieR and the NASA Exoplanet Archive, each value with its unit, uncertainty and source.",
+    documentation: siteUrl("/docs/api"),
+    provider: { "@id": ORGANIZATION_ID },
+  };
+}
 
 /** The site and who publishes it, for the home page. */
 export function siteGraph(): Thing[] {
   return [
-    {
-      "@type": "Organization",
-      "@id": ORGANIZATION_ID,
-      name: SITE_NAME,
-      url: `${SITE_ORIGIN}/`,
-      logo: `${SITE_ORIGIN}/favicon-192.png`,
-    },
+    organization(),
     {
       "@type": "WebSite",
       "@id": WEBSITE_ID,
       name: SITE_NAME,
       url: `${SITE_ORIGIN}/`,
+      description: SITE_SUMMARY,
+      inLanguage: "en",
       publisher: { "@id": ORGANIZATION_ID },
     },
+    apiNode(),
+  ];
+}
+
+/** The about page: a page about the organization, described there in full. */
+export function aboutGraph(): Thing[] {
+  const url = siteUrl("/about");
+  return [
+    { "@type": "AboutPage", url, name: "About Arcosmos", mainEntity: { "@id": ORGANIZATION_ID } },
+    organization(),
+    breadcrumbs([{ name: "About", url }]),
   ];
 }
 

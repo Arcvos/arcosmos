@@ -4,18 +4,19 @@ import { GitHubMark } from "#/components/brand/GitHubMark";
 import { LINK_CLASS, List, Section } from "#/components/sources/SourcePage";
 import { Button } from "#/components/ui/button";
 import { SOURCE_REPO, pageHead, siteUrl } from "#/lib/site";
-import { breadcrumbs } from "#/lib/structured-data";
+import { aboutGraph } from "#/lib/structured-data";
 
 // What Arcosmos is, and why it was started. The wording is the owner's, drafted to be edited:
-// change it freely, but keep the overview at the top to two or three sentences.
+// change it freely, but keep the overview at the top to two or three sentences, opening with
+// what the site always calls Arcosmos (SITE_SUMMARY in lib/site.ts).
 export const Route = createFileRoute("/about")({
   head: () =>
     pageHead({
       title: "About | Arcosmos",
       description:
-        "Arcosmos brings Gaia, SIMBAD, VizieR and the NASA Exoplanet Archive together behind one API, so the public record of the sky is easy to reach. Why Austin Davis started it, and what it holds to.",
+        "Arcosmos is one API for astronomical data, bringing Gaia, SIMBAD, VizieR and the NASA Exoplanet Archive together so the public record of the sky is easy to reach. Why Austin Davis started it, and what it holds to.",
       canonical: siteUrl("/about"),
-      structuredData: [breadcrumbs([{ name: "About", url: siteUrl("/about") }])],
+      structuredData: aboutGraph(),
     }),
   component: AboutPage,
 });
@@ -34,8 +35,8 @@ function AboutPage() {
             The sky's data, within reach
           </h1>
           <p className="max-w-[62ch] text-lg leading-relaxed text-foreground/85">
-            Arcosmos brings the most-used astronomical catalogs (ESA's Gaia, SIMBAD, VizieR and the
-            NASA Exoplanet Archive) together behind one API. Ask for a star by name and its
+            Arcosmos is one API for astronomical data. It brings the most-used catalogs (ESA's Gaia,
+            SIMBAD, VizieR and the NASA Exoplanet Archive) together: ask for a star by name and its
             measurements come back in one consistent shape, each with its uncertainty and the
             catalog it came from. The free apps on this site are built on that same API, so anyone
             can explore the data without writing a single query.

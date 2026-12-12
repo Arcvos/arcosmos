@@ -22,7 +22,7 @@ import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { pageHead, siteUrl } from "#/lib/site";
-import { breadcrumbs } from "#/lib/structured-data";
+import { apiNode, breadcrumbs } from "#/lib/structured-data";
 import { apiReference } from "#/server/docs";
 
 /** Body text: descriptions of parameters, responses and the parts folded under a route. */
@@ -44,7 +44,10 @@ export const Route = createFileRoute("/docs/api/")({
       description:
         "Every endpoint of the Arcosmos API: resolve any star or galaxy by name, search the nearest stars and exoplanets, cone searches and cross-matches, and catalog records, with parameters, responses and examples.",
       canonical: siteUrl("/docs/api"),
-      structuredData: [breadcrumbs([{ name: "API reference", url: siteUrl("/docs/api") }])],
+      structuredData: [
+        apiNode(),
+        breadcrumbs([{ name: "API reference", url: siteUrl("/docs/api") }]),
+      ],
     }),
   component: ReferencePage,
   errorComponent: ReferenceUnreachable,

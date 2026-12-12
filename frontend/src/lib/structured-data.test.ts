@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
-import { SITE_ORIGIN, pageHead, siteUrl } from "./site";
+import { SITE_ORIGIN, SITE_SUMMARY, pageHead, siteUrl } from "./site";
 import {
+  SAME_AS,
+  aboutGraph,
   appHead,
   breadcrumbs,
   learningResource,
@@ -29,7 +31,34 @@ describe("structured data in a page's head", () => {
     });
     const ld = graphOf(head);
     expect(ld?.["@context"]).toBe("https://schema.org");
-    expect(typesOf(ld!["@graph"])).toEqual(["Organization", "WebSite"]);
+    expect(typesOf(ld!["@graph"])).toEqual(["Organization", "WebSite", "WebAPI"]);
+  });
+
+  it("says what Arcosmos is, who runs it, and where else it is", () => {
+    const [organization, website, api] = siteGraph();
+    expect(organization).toMatchObject({
+      name: "Arcosmos",
+      legalName: "Arcvos LLC",
+      description: SITE_SUMMARY,
+      sameAs: SAME_AS,
+    });
+    expect(SITE_SUMMARY).toMatch(/^Arcosmos is one API for astronomical data/);
+    for (const url of SAME_AS) expect(url).toMatch(/^https:\/\//);
+    expect(website).toMatchObject({
+      description: SITE_SUMMARY,
+      publisher: { "@id": organization["@id"] },
+    });
+    expect(api).toMatchObject({
+      documentation: `${SITE_ORIGIN}/docs/api`,
+      provider: { "@id": organization["@id"] },
+    });
+  });
+
+  it("describes the organization on the about page too", () => {
+    const graph = aboutGraph();
+    expect(typesOf(graph)).toEqual(["AboutPage", "Organization", "BreadcrumbList"]);
+    expect(graph[0].mainEntity).toEqual({ "@id": graph[1]["@id"] });
+    expect(graph[1]).toEqual(siteGraph()[0]);
   });
 
   it("is left out of a page kept out of search", () => {
