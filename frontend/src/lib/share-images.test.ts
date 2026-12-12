@@ -1,9 +1,17 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { APPS } from "#/components/apps/app-list";
-import { SHARE_IMAGE_SIZE, SHARE_IMAGES, appImage } from "./share-images";
+import COMPARISON_IMAGES from "./comparison-images.json";
+import {
+  SHARE_IMAGE_SIZE,
+  SHARE_IMAGES,
+  appImage,
+  comparisonImage,
+  comparisonImageSrc,
+} from "./share-images";
 import { SITE_ORIGIN, pageHead } from "./site";
+import { sitemapXml } from "./sitemap";
 import { appHead } from "./structured-data";
 
 /** A JPEG's size, from its start-of-frame marker. */
@@ -33,6 +41,50 @@ describe("the share images", () => {
     expect(appImage("/apps/sizes")).toBe(SHARE_IMAGES.sizes);
     expect(appImage("/apps/gaia")).toBe(SHARE_IMAGES.site);
     for (const app of APPS) expect(appImage(String(app.to)).src).toMatch(/^\/share\//);
+  });
+});
+
+describe("the comparisons' pictures", () => {
+  const entries = Object.entries(COMPARISON_IMAGES);
+
+  it("are each a JPEG in public/share/compare/, named for its comparison", () => {
+    for (const [key, entry] of entries) {
+      expect(entry.src.startsWith(`/share/compare/${key}-`), entry.src).toBe(true);
+      expect(entry.src.slice(`/share/compare/${key}-`.length)).toMatch(/^[0-9a-f]{8}\.jpg$/);
+      const bytes = readFileSync(join(process.cwd(), "public", entry.src));
+      expect(jpegSize(bytes), entry.src).toEqual(SHARE_IMAGE_SIZE);
+      expect(entry.title, key).toMatch(/ vs /);
+    }
+  });
+
+  it("leave no picture behind that the list doesn't name", () => {
+    const listed = new Set(entries.map(([, entry]) => entry.src));
+    const files = readdirSync(join(process.cwd(), "public", "share", "compare"), {
+      withFileTypes: true,
+    }).filter((f) => f.isFile());
+    for (const file of files) expect(listed).toContain(`/share/compare/${file.name}`);
+  });
+
+  it("show only while they say what the page says", () => {
+    const [key, entry] = entries[0] ?? [];
+    if (!key || !entry) return;
+    expect(comparisonImage(key, entry.sentence)).toEqual({
+      src: entry.src,
+      alt: `${entry.title}, drawn to scale. ${entry.sentence}`,
+    });
+    expect(comparisonImage(key, "Another sentence.")).toBeNull();
+    expect(comparisonImage("nothing-vs-nobody", entry.sentence)).toBeNull();
+  });
+
+  it("are named in the sitemap beside their pages", () => {
+    const [key] = entries[0] ?? [];
+    if (!key) return;
+    const xml = sitemapXml([`${SITE_ORIGIN}/compare/${key}`, `${SITE_ORIGIN}/pricing`]);
+    expect(xml).toContain('xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"');
+    expect(xml).toContain(
+      `<image:image><image:loc>${SITE_ORIGIN}${comparisonImageSrc(key)}</image:loc></image:image>`,
+    );
+    expect(xml).toContain(`<url><loc>${SITE_ORIGIN}/pricing</loc></url>`);
   });
 });
 

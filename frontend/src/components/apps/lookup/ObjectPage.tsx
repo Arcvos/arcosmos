@@ -92,7 +92,7 @@ export function objectPageHead(page: ObjectPageData | undefined, path: ObjectPat
 export function ObjectPage({ page }: { page: ObjectPageData }) {
   // True while another object loads; this one stays up, dimmed, until it arrives.
   const pending = useRouterState({ select: (s) => s.status === "pending" });
-  const { origin, query, object, related } = page;
+  const { origin, query, object, related, key } = page;
   if ("error" in object || !related) {
     return "error" in object ? (
       <LookupProblem query={query} origin={origin} error={object} pending={pending} />
@@ -106,6 +106,7 @@ export function ObjectPage({ page }: { page: ObjectPageData }) {
       origin={origin}
       body={object}
       related={related}
+      objectKey={key}
       pending={pending}
       examples={LOOKUP_EXAMPLES}
     />

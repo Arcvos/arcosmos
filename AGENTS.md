@@ -1639,7 +1639,25 @@ meant to bring visitors from search, so every public page is built to be found:
     (LICENSING.md).
   - Previews are cached by address, so an image redrawn to say something else takes a new
     file name.
-  - Not built yet: a result's own picture (an object's portrait, a pair's comparison).
+  - **A size comparison has a picture of its own** (2026-12-12, `public/share/compare/`): its
+    frame, with the pair and its sentence ("Antares is about 680 times as wide as the Sun.")
+    in the hidden column.
+    - `build-share-images.mjs --pairs all` draws every comparison the sitemap lists
+      (`--pairs <key>,…` some). It names each file for its key and a hash of its words, and
+      records it in `src/lib/comparison-images.json` with the sentence it was drawn with.
+    - The page shows it in its article and previews with it only while its own sentence is
+      the same (`comparisonImage` in `lib/share-images.ts`), so a radius that changes hides
+      the picture until it's redrawn. Draw them from a site with production's data, and
+      again after an ingest that changes a radius. The sitemap names each beside its page
+      (Google's image extension), whatever it says.
+    - **They're free to reuse under CC BY 4.0** (decided by the user on 2026-12-12,
+      LICENSING.md), credited to Arcosmos with a link to the page, so a reused picture links
+      back. The caption says so, and the page's JSON-LD gives an `ImageObject` with its
+      `license`, `acquireLicensePage` and `creditText` (`licensedImage` in
+      `lib/structured-data.ts`), for image search's "Licensable" label.
+    - About 80 KB each, so about 8 MB for the notable pairs, kept in the repo.
+    - `share-images.test.ts` holds each listed file to the list, and every file to an entry.
+  - Not built yet: an object's own picture (its portrait).
 - **One canonical address per result.** An object's, a system's, a size comparison's and a
   constellation's is its page at a path (below). The neighborhood's canonical names its
   result by its canonical name (`?q=Betelgeuse` for `?q=alf Ori`), keeps only what changes
@@ -1676,7 +1694,8 @@ meant to bring visitors from search, so every public page is built to be found:
     values as published, a distance from a parallax and a ratio of radii rounded to theirs.
     The distance is the one the derived radius used where there is one, else a parallax at
     5 sigma or better (SIMBAD's first), else a published distance. A star or planet with a
-    radius links to its size comparison beside the Sun or Earth.
+    radius links to its size comparison beside the Sun or Earth, at that comparison's
+    canonical address, built from the page's own key (`canonicalPairKey`), so no redirect.
   - Canonical names are SIMBAD's main ids, so some slugs are designations or SIMBAD's
     spellings (`/stars/koi-351` for Kepler-90, `/objects/ori-nebula`). Better-known names
     wait for an identity sync, so they were left alone.
@@ -1698,6 +1717,26 @@ meant to bring visitors from search, so every public page is built to be found:
     reader chose the sides, but the canonical puts the smaller body first, equal sizes by key
     (`canonicalPairKey`). An object beside itself, or a side that can't be drawn, is
     `noindex`.
+    - **It reads as an article under the drawing** (`sizes/article.ts`, `ArticleView.tsx`,
+      2026-12-12, on the user's request to rank for searches such as "sun vs antares
+      size"). It's in the server's HTML, so a search engine reads what the drawing shows:
+      - how many times wider, with the diameters in km and miles;
+      - how many fit inside by volume (a Solar System planet's from its equatorial and
+        polar radii);
+      - a table of radius, diameter, volume and distance from the Sun;
+      - for a star reaching 0.1 au or more, where its surface would be in the Sun's place,
+        against the planets' orbits;
+      - each body's summary (`summaryOf`), and how each radius was measured: its inputs,
+        their papers and their share of the uncertainty.
+
+      Its numbers follow the apps' rules: published values as published, computed ones
+      rounded to their uncertainty. `article.test.ts` holds its wording.
+    - Its title gives the ratio ("Sun vs Antares size comparison: 680 times wider"), and
+      its description the volume.
+    - **It links other comparisons by their own addresses** ("More size comparisons",
+      `sizes/related.ts`): the notable ones that draw either body, the larger's first, up
+      to 12, then the index `/compare`. `notableComparisons` (`server/comparisons.ts`)
+      resolves `NOTABLE_PAIR_GROUPS` in batches and keeps the answer an hour per isolate.
   - **The size comparison has no page of its own** (decided by the user on 2026-12-11):
     `/apps/sizes` without a query moves (301) to the pair it opens on,
     `/compare/sun-vs-betelgeuse` (`SIZES_HOME` in `sizes/examples.ts`).
@@ -1717,12 +1756,15 @@ meant to bring visitors from search, so every public page is built to be found:
     slides. `/apps/constellations` opens on the first and keeps a pick there;
     `?c=` moves to the constellation's page.
   - **Links into the apps by query stay** (`/apps/sizes?a=Sun&b=<id>`,
-    `/apps/system?q=<id>`): one hop to the page, as a link to an object's id is.
+    `/apps/system?q=<id>`): one hop to the page, as a link to an object's id is. But where
+    the keys are known, a comparison is linked at its own address: from an object's page,
+    `/largest-stars`, `/compare` and the other comparisons.
 - **A title names the search its page answers**, from the page's own data where it has it:
   "Betelgeuse: size, distance and temperature", "Stars within 50 light-years of Proxima
   Centauri: 3D map", "TRAPPIST-1 system: 7 planets and their orbits", a pair's ratio in its
-  description. An app's own page is titled for the app's search ("Star size comparison: any
-  two stars or planets to scale"). The wording helpers are `components/apps/head-text.ts`.
+  title and description. An app's own page is titled for the app's search ("Star size
+  comparison: any two stars or planets to scale"). The wording helpers are
+  `components/apps/head-text.ts`.
 - **A panel's H1 reads its eyebrow before its title** ("Star size comparison: Sun vs
   Betelgeuse"), visually unchanged, so every app page's heading names the app as well as the
   result. A header whose eyebrow doesn't read that way gives its own `heading`.
@@ -1743,7 +1785,12 @@ meant to bring visitors from search, so every public page is built to be found:
     the radius the lookup leads with (`starRadius`), with its evidence. A star whose only
     radius is Gaia DR4's model is left out: on 2026-12-05 NML Cyg's model radius was 171
     R☉. The API can't sort every star by radius, so the page says it ranks a chosen set.
+    Each star links its comparison with the Sun at that page's address (`withComparisons`,
+    one batch of `objectKeysOf` in `server/object-pages.ts`).
   - `/constellations`: an index of the viewer's figures, from `figures.ts` alone.
+  - `/compare` (`routes/compare/index.tsx`, 2026-12-12): every notable comparison
+    (`NOTABLE_PAIR_GROUPS` in `lib/notable-objects.ts`) under its group's heading, each at
+    its own address. Without the API, it says so, as the other lists do.
 - **Crawlable links:** the header's menus render their links only when opened, so the footer
   (`SiteFooter.tsx`) and the hubs `/apps` and `/sources` link every app, star list and source
   in the server's HTML. All of them, the home page and the sitemap read the list of apps from
@@ -1765,7 +1812,8 @@ meant to bring visitors from search, so every public page is built to be found:
   - objects: the constellations' stars, the literature compilation's, the Solar System,
     famous nearby stars, exoplanets and deep-sky objects;
   - systems (`NOTABLE_SYSTEMS`), each named by its root, so its key is its object's;
-  - comparisons (`NOTABLE_PAIRS`), each written smaller first, as its canonical has it.
+  - comparisons (`NOTABLE_PAIRS`, the groups' pairs in one list), each written smaller
+    first, as its canonical has it, with its picture where it has one (`<image:image>`).
 
   The systems and pairs were each checked against their pages on 2026-12-05; one that
   stops drawing or changes order should leave the list.
@@ -2663,7 +2711,8 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       from the top of the view.
   - Radii the API derives are rounded to their uncertainty, published ones printed as
     published. The ratio is rounded to the two radii's combined uncertainty.
-  - Below the frame, each card shows where its radius comes from (`RadiusBlock`).
+  - Below the frame: the pair's article (see Search engines), then each card showing where
+    its radius comes from (`RadiusBlock`), then links to other comparisons.
 - **H–R diagram** (`/apps/hr?q=…&d=…&poe=…&eye=true&regions=false&radii=true&bright=false&sel=…`,
   `components/apps/hr/`) plots every star of the nearby-stars table by BP − RP and absolute
   G. It is the first app built for teaching: OpenStax *Astronomy 2e* sections 18.4 (the

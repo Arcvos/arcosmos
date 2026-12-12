@@ -32,6 +32,7 @@ import { Route as AppsResolveRouteImport } from './routes/apps/resolve'
 import { Route as AppsSizesRouteImport } from './routes/apps/sizes'
 import { Route as AppsSystemRouteImport } from './routes/apps/system'
 import { Route as AuthSplatRouteImport } from './routes/auth/$'
+import { Route as CompareIndexRouteImport } from './routes/compare/index'
 import { Route as ComparePairRouteImport } from './routes/compare/$pair'
 import { Route as ConstellationsIndexRouteImport } from './routes/constellations/index'
 import { Route as ConstellationsKeyRouteImport } from './routes/constellations/$key'
@@ -183,6 +184,11 @@ const AppsSystemRoute = AppsSystemRouteImport.update({
 const AuthSplatRoute = AuthSplatRouteImport.update({
   id: '/auth/$',
   path: '/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CompareIndexRoute = CompareIndexRouteImport.update({
+  id: '/compare/',
+  path: '/compare/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ComparePairRoute = ComparePairRouteImport.update({
@@ -412,6 +418,7 @@ export interface FileRoutesByFullPath {
   '/stars/$slug': typeof StarsSlugRoute
   '/systems/$slug': typeof SystemsSlugRoute
   '/apps/': typeof AppsIndexRoute
+  '/compare/': typeof CompareIndexRoute
   '/constellations/': typeof ConstellationsIndexRoute
   '/docs/': typeof DocsIndexRoute
   '/labs/': typeof LabsIndexRoute
@@ -474,6 +481,7 @@ export interface FileRoutesByTo {
   '/stars/$slug': typeof StarsSlugRoute
   '/systems/$slug': typeof SystemsSlugRoute
   '/apps': typeof AppsIndexRoute
+  '/compare': typeof CompareIndexRoute
   '/constellations': typeof ConstellationsIndexRoute
   '/docs': typeof DocsIndexRoute
   '/labs': typeof LabsIndexRoute
@@ -537,6 +545,7 @@ export interface FileRoutesById {
   '/stars/$slug': typeof StarsSlugRoute
   '/systems/$slug': typeof SystemsSlugRoute
   '/apps/': typeof AppsIndexRoute
+  '/compare/': typeof CompareIndexRoute
   '/constellations/': typeof ConstellationsIndexRoute
   '/docs/': typeof DocsIndexRoute
   '/labs/': typeof LabsIndexRoute
@@ -601,6 +610,7 @@ export interface FileRouteTypes {
     | '/stars/$slug'
     | '/systems/$slug'
     | '/apps/'
+    | '/compare/'
     | '/constellations/'
     | '/docs/'
     | '/labs/'
@@ -663,6 +673,7 @@ export interface FileRouteTypes {
     | '/stars/$slug'
     | '/systems/$slug'
     | '/apps'
+    | '/compare'
     | '/constellations'
     | '/docs'
     | '/labs'
@@ -725,6 +736,7 @@ export interface FileRouteTypes {
     | '/stars/$slug'
     | '/systems/$slug'
     | '/apps/'
+    | '/compare/'
     | '/constellations/'
     | '/docs/'
     | '/labs/'
@@ -788,6 +800,7 @@ export interface RootRouteChildren {
   StarsSlugRoute: typeof StarsSlugRoute
   SystemsSlugRoute: typeof SystemsSlugRoute
   AppsIndexRoute: typeof AppsIndexRoute
+  CompareIndexRoute: typeof CompareIndexRoute
   ConstellationsIndexRoute: typeof ConstellationsIndexRoute
   DocsIndexRoute: typeof DocsIndexRoute
   LabsIndexRoute: typeof LabsIndexRoute
@@ -972,6 +985,13 @@ declare module '@tanstack/react-router' {
       path: '/auth/$'
       fullPath: '/auth/$'
       preLoaderRoute: typeof AuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/compare/': {
+      id: '/compare/'
+      path: '/compare'
+      fullPath: '/compare/'
+      preLoaderRoute: typeof CompareIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/compare/$pair': {
@@ -1307,6 +1327,7 @@ const rootRouteChildren: RootRouteChildren = {
   StarsSlugRoute: StarsSlugRoute,
   SystemsSlugRoute: SystemsSlugRoute,
   AppsIndexRoute: AppsIndexRoute,
+  CompareIndexRoute: CompareIndexRoute,
   ConstellationsIndexRoute: ConstellationsIndexRoute,
   DocsIndexRoute: DocsIndexRoute,
   LabsIndexRoute: LabsIndexRoute,

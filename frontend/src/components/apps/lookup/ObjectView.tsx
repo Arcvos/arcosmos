@@ -4,15 +4,17 @@ import { ArrowRightIcon } from "lucide-react";
 import type { CatalogInfo } from "api/rpc";
 import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
 import { CopyButton } from "#/components/apps/CopyButton";
+import { inProse } from "#/components/apps/head-text";
 import { PortraitCanvas, PortraitCaption } from "#/components/apps/portrait/ObjectPortrait";
 import { isSun, portraitOf } from "#/components/apps/portrait/portrait";
-import { planetRadius, starRadius } from "#/components/apps/sizes/radius";
+import { EARTH_IN_SOLAR_RADII, planetRadius, starRadius } from "#/components/apps/sizes/radius";
 import type { Example } from "#/components/apps/SearchForm";
 import { AppPage, PageBody, PanelPage, Viewport } from "#/components/apps/viewport/Viewport";
 import { OverlayCard } from "#/components/apps/viewport/overlay";
 import { ViewportPanel, type PanelHeader } from "#/components/apps/viewport/ViewportPanel";
 import { Card } from "#/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
+import { canonicalPairKey, pairSide } from "#/lib/object-paths";
 import { HIERARCHY_PAGE } from "#/server/objects";
 import { ClassificationsPanel } from "./ClassificationsPanel";
 import { keyFacts } from "./facts";
@@ -44,6 +46,7 @@ export function ObjectView({
   origin,
   body,
   related,
+  objectKey = null,
   pending,
   examples,
 }: {
@@ -54,6 +57,8 @@ export function ObjectView({
   origin: string;
   body: ObjectBody;
   related: Related;
+  /** The object's key on its own page (lib/object-paths.ts), for links to its comparisons. */
+  objectKey?: string | null;
   pending: boolean;
   examples?: Example[];
 }) {
@@ -138,7 +143,7 @@ export function ObjectView({
 
   const details = (
     <>
-      <Summary sentences={summary} object={object} />
+      <Summary sentences={summary} object={object} objectKey={objectKey} />
       <ResolutionNote resolution={body.metadata.resolution} catalogs={catalogs} />
 
       <Card className="gap-5 px-5 py-5 sm:px-6">
@@ -224,34 +229,77 @@ export function ObjectView({
   );
 }
 
+/** The bodies an object's size is compared with: their pages' keys and radii in R☉. */
+const BESIDE = {
+  Sun: { key: "sun", radius: 1 },
+  Earth: { key: "earth", radius: EARTH_IN_SOLAR_RADII },
+} as const;
+
 /**
  * The summary's plain sentences (summary.ts), and for a star or planet whose size is known,
- * the size comparison beside the Sun or Earth.
+ * the size comparison beside the Sun or Earth. On the object's own page the link goes to the
+ * comparison's page by its canonical key (the smaller body first), so a search engine reaches
+ * it directly; elsewhere, through the app's query, which moves there.
  */
-function Summary({ sentences, object }: { sentences: string[]; object: ObjectData }) {
+function Summary({
+  sentences,
+  object,
+  objectKey,
+}: {
+  sentences: string[];
+  object: ObjectData;
+  objectKey: string | null;
+}) {
   if (sentences.length === 0) return null;
   const sun = isSun(object);
   const planet = object.object_type === "planet";
-  const beside = planet
-    ? planetRadius(object) && object.canonical_name !== "Earth"
-      ? "Earth"
+  const radius = planet
+    ? object.canonical_name !== "Earth"
+      ? planetRadius(object)
       : null
-    : !sun && starRadius(object, false)
-      ? "Sun"
+    : !sun
+      ? starRadius(object, false)
       : null;
+  if (!radius) return <SummaryText sentences={sentences} />;
+  const beside = planet ? "Earth" : "Sun";
+  const other = BESIDE[beside];
+  const className =
+    "inline-flex items-center gap-1 self-start text-sm font-medium text-nebula-soft underline-offset-3 hover:underline";
+  const label = (
+    <>
+      Compare {inProse(object.canonical_name)}'s size with {beside === "Sun" ? "the Sun" : "Earth"}
+      <ArrowRightIcon className="size-3.5" />
+    </>
+  );
+  return (
+    <SummaryText sentences={sentences}>
+      {objectKey ? (
+        <Link
+          to="/compare/$pair"
+          params={{
+            pair: canonicalPairKey(
+              [other.key, pairSide(objectKey, object.id)],
+              [other.radius, radius.value],
+            ),
+          }}
+          className={className}
+        >
+          {label}
+        </Link>
+      ) : (
+        <Link to="/apps/sizes" search={{ a: beside, b: object.id }} className={className}>
+          {label}
+        </Link>
+      )}
+    </SummaryText>
+  );
+}
+
+function SummaryText({ sentences, children }: { sentences: string[]; children?: React.ReactNode }) {
   return (
     <div className="flex max-w-[72ch] flex-col gap-2">
       <p className="text-base leading-relaxed text-foreground/90">{sentences.join(" ")}</p>
-      {beside && (
-        <Link
-          to="/apps/sizes"
-          search={{ a: beside, b: object.id }}
-          className="inline-flex items-center gap-1 self-start text-sm font-medium text-nebula-soft underline-offset-3 hover:underline"
-        >
-          Compare its size with {beside === "Sun" ? "the Sun" : "Earth"}
-          <ArrowRightIcon className="size-3.5" />
-        </Link>
-      )}
+      {children}
     </div>
   );
 }

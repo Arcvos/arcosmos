@@ -1,0 +1,492 @@
+{
+  "61-cyg-a-vs-sun": {
+    "src": "/share/compare/61-cyg-a-vs-sun-56761bc5.jpg",
+    "title": "61 Cyg A vs Sun",
+    "sentence": "The Sun is about 1.5 times as wide as 61 Cyg A."
+  },
+  "aldebaran-vs-betelgeuse": {
+    "src": "/share/compare/aldebaran-vs-betelgeuse-550527d5.jpg",
+    "title": "Aldebaran vs Betelgeuse",
+    "sentence": "Betelgeuse is about 17.0 times as wide as Aldebaran."
+  },
+  "antares-vs-betelgeuse": {
+    "src": "/share/compare/antares-vs-betelgeuse-e42dff11.jpg",
+    "title": "Antares vs Betelgeuse",
+    "sentence": "Betelgeuse is about 1.15 times as wide as Antares."
+  },
+  "arcturus-vs-aldebaran": {
+    "src": "/share/compare/arcturus-vs-aldebaran-12290be7.jpg",
+    "title": "Arcturus vs Aldebaran",
+    "sentence": "Aldebaran is about 1.83 times as wide as Arcturus."
+  },
+  "barnards-star-vs-sun": {
+    "src": "/share/compare/barnards-star-vs-sun-ef280104.jpg",
+    "title": "Barnard's star vs Sun",
+    "sentence": "The Sun is about 5.34 times as wide as Barnard's star."
+  },
+  "betelgeuse-vs-garnet-star": {
+    "src": "/share/compare/betelgeuse-vs-garnet-star-ebf0514b.jpg",
+    "title": "Betelgeuse vs Garnet Star",
+    "sentence": "Garnet Star is about 1.23 times as wide as Betelgeuse."
+  },
+  "betelgeuse-vs-uy-sct": {
+    "src": "/share/compare/betelgeuse-vs-uy-sct-c3925232.jpg",
+    "title": "Betelgeuse vs UY Sct",
+    "sentence": "UY Sct is about 1.45 times as wide as Betelgeuse."
+  },
+  "betelgeuse-vs-woh-g64": {
+    "src": "/share/compare/betelgeuse-vs-woh-g64-c96c678a.jpg",
+    "title": "Betelgeuse vs WOH G64",
+    "sentence": "WOH G64 is about 1.96 times as wide as Betelgeuse."
+  },
+  "earth-vs-55-cnc-e": {
+    "src": "/share/compare/earth-vs-55-cnc-e-3070287b.jpg",
+    "title": "Earth vs 55 Cnc e",
+    "sentence": "55 Cnc e is about 1.87 times as wide as Earth."
+  },
+  "earth-vs-gj-1214-b": {
+    "src": "/share/compare/earth-vs-gj-1214-b-a94d07c4.jpg",
+    "title": "Earth vs GJ 1214 b",
+    "sentence": "GJ 1214 b is about 2.73 times as wide as Earth."
+  },
+  "earth-vs-jupiter": {
+    "src": "/share/compare/earth-vs-jupiter-851050b3.jpg",
+    "title": "Earth vs Jupiter",
+    "sentence": "Jupiter is about 11.2 times as wide as Earth."
+  },
+  "earth-vs-k2-18-b": {
+    "src": "/share/compare/earth-vs-k2-18-b-04d8e0ef.jpg",
+    "title": "Earth vs K2-18 b",
+    "sentence": "K2-18 b is about 2.37 times as wide as Earth."
+  },
+  "earth-vs-kepler-186-f": {
+    "src": "/share/compare/earth-vs-kepler-186-f-4b099992.jpg",
+    "title": "Earth vs Kepler-186 f",
+    "sentence": "Kepler-186 f is about 1.17 times as wide as Earth."
+  },
+  "earth-vs-kepler-22-b": {
+    "src": "/share/compare/earth-vs-kepler-22-b-0063f438.jpg",
+    "title": "Earth vs Kepler-22 b",
+    "sentence": "Kepler-22 b is about 2.10 times as wide as Earth."
+  },
+  "earth-vs-kepler-442-b": {
+    "src": "/share/compare/earth-vs-kepler-442-b-0c91832c.jpg",
+    "title": "Earth vs Kepler-442 b",
+    "sentence": "Kepler-442 b is about 1.34 times as wide as Earth."
+  },
+  "earth-vs-kepler-452-b": {
+    "src": "/share/compare/earth-vs-kepler-452-b-37dd74f9.jpg",
+    "title": "Earth vs Kepler-452 b",
+    "sentence": "Kepler-452 b is about 1.63 times as wide as Earth."
+  },
+  "earth-vs-kepler-62-f": {
+    "src": "/share/compare/earth-vs-kepler-62-f-edb8c8f9.jpg",
+    "title": "Earth vs Kepler-62 f",
+    "sentence": "Kepler-62 f is about 1.41 times as wide as Earth."
+  },
+  "earth-vs-lhs-1140-b": {
+    "src": "/share/compare/earth-vs-lhs-1140-b-3eb0b417.jpg",
+    "title": "Earth vs LHS 1140 b",
+    "sentence": "LHS 1140 b is about 1.73 times as wide as Earth."
+  },
+  "earth-vs-neptune": {
+    "src": "/share/compare/earth-vs-neptune-bd07e360.jpg",
+    "title": "Earth vs Neptune",
+    "sentence": "Neptune is about 3.88 times as wide as Earth."
+  },
+  "earth-vs-proxima-centauri": {
+    "src": "/share/compare/earth-vs-proxima-centauri-0d3b95eb.jpg",
+    "title": "Earth vs Proxima Centauri",
+    "sentence": "Proxima Centauri is about 16.8 times as wide as Earth."
+  },
+  "earth-vs-saturn": {
+    "src": "/share/compare/earth-vs-saturn-9ed178fc.jpg",
+    "title": "Earth vs Saturn",
+    "sentence": "Saturn is about 9.45 times as wide as Earth."
+  },
+  "earth-vs-sirius-b": {
+    "src": "/share/compare/earth-vs-sirius-b-cc457bc3.jpg",
+    "title": "Earth vs Sirius B",
+    "sentence": "Sirius B is about 16.9 times as wide as Earth."
+  },
+  "earth-vs-sun": {
+    "src": "/share/compare/earth-vs-sun-c8ca13d3.jpg",
+    "title": "Earth vs Sun",
+    "sentence": "The Sun is about 109 times as wide as Earth."
+  },
+  "earth-vs-toi-700-d": {
+    "src": "/share/compare/earth-vs-toi-700-d-8f2b4344.jpg",
+    "title": "Earth vs TOI-700 d",
+    "sentence": "TOI-700 d is about 1.14 times as wide as Earth."
+  },
+  "earth-vs-uranus": {
+    "src": "/share/compare/earth-vs-uranus-b39f9f6e.jpg",
+    "title": "Earth vs Uranus",
+    "sentence": "Uranus is about 4.01 times as wide as Earth."
+  },
+  "jupiter-vs-hat-p-67-b": {
+    "src": "/share/compare/jupiter-vs-hat-p-67-b-a055a57e.jpg",
+    "title": "Jupiter vs HAT-P-67 b",
+    "sentence": "HAT-P-67 b is about 2.14 times as wide as Jupiter."
+  },
+  "jupiter-vs-hd-189733-b": {
+    "src": "/share/compare/jupiter-vs-hd-189733-b-e59adb7a.jpg",
+    "title": "Jupiter vs HD 189733 b",
+    "sentence": "HD 189733 b is about 1.13 times as wide as Jupiter."
+  },
+  "jupiter-vs-hd-209458-b": {
+    "src": "/share/compare/jupiter-vs-hd-209458-b-cdc66ead.jpg",
+    "title": "Jupiter vs HD 209458 b",
+    "sentence": "HD 209458 b is about 1.39 times as wide as Jupiter."
+  },
+  "jupiter-vs-kelt-9-b": {
+    "src": "/share/compare/jupiter-vs-kelt-9-b-cb7b398c.jpg",
+    "title": "Jupiter vs KELT-9 b",
+    "sentence": "KELT-9 b is about 1.94 times as wide as Jupiter."
+  },
+  "jupiter-vs-proxima-centauri": {
+    "src": "/share/compare/jupiter-vs-proxima-centauri-e941cfe6.jpg",
+    "title": "Jupiter vs Proxima Centauri",
+    "sentence": "Proxima Centauri is about 1.5 times as wide as Jupiter."
+  },
+  "jupiter-vs-sun": {
+    "src": "/share/compare/jupiter-vs-sun-5b9ce309.jpg",
+    "title": "Jupiter vs Sun",
+    "sentence": "The Sun is about 9.73 times as wide as Jupiter."
+  },
+  "jupiter-vs-trappist-1": {
+    "src": "/share/compare/jupiter-vs-trappist-1-14d9b0c0.jpg",
+    "title": "Jupiter vs TRAPPIST-1",
+    "sentence": "TRAPPIST-1 is about 1.16 times as wide as Jupiter."
+  },
+  "jupiter-vs-wasp-12-b": {
+    "src": "/share/compare/jupiter-vs-wasp-12-b-8ae19b79.jpg",
+    "title": "Jupiter vs WASP-12 b",
+    "sentence": "WASP-12 b is about 1.96 times as wide as Jupiter."
+  },
+  "jupiter-vs-wasp-121-b": {
+    "src": "/share/compare/jupiter-vs-wasp-121-b-218236a8.jpg",
+    "title": "Jupiter vs WASP-121 b",
+    "sentence": "WASP-121 b is about 1.74 times as wide as Jupiter."
+  },
+  "jupiter-vs-wasp-17-b": {
+    "src": "/share/compare/jupiter-vs-wasp-17-b-f2332573.jpg",
+    "title": "Jupiter vs WASP-17 b",
+    "sentence": "WASP-17 b is about 1.87 times as wide as Jupiter."
+  },
+  "mars-vs-earth": {
+    "src": "/share/compare/mars-vs-earth-8b91a2c4.jpg",
+    "title": "Mars vs Earth",
+    "sentence": "Earth is about 1.88 times as wide as Mars."
+  },
+  "mars-vs-venus": {
+    "src": "/share/compare/mars-vs-venus-e082bfe8.jpg",
+    "title": "Mars vs Venus",
+    "sentence": "Venus is about 1.78 times as wide as Mars."
+  },
+  "mercury-vs-earth": {
+    "src": "/share/compare/mercury-vs-earth-ea07f9ee.jpg",
+    "title": "Mercury vs Earth",
+    "sentence": "Earth is about 2.61 times as wide as Mercury."
+  },
+  "mercury-vs-mars": {
+    "src": "/share/compare/mercury-vs-mars-b227e05d.jpg",
+    "title": "Mercury vs Mars",
+    "sentence": "Mars is about 1.39 times as wide as Mercury."
+  },
+  "neptune-vs-uranus": {
+    "src": "/share/compare/neptune-vs-uranus-6a531561.jpg",
+    "title": "Neptune vs Uranus",
+    "sentence": "Uranus is about 1.03 times as wide as Neptune."
+  },
+  "polaris-vs-rigel": {
+    "src": "/share/compare/polaris-vs-rigel-2d4970dd.jpg",
+    "title": "Polaris vs Rigel",
+    "sentence": "Rigel is about 1.58 times as wide as Polaris."
+  },
+  "proxima-centauri-vs-betelgeuse": {
+    "src": "/share/compare/proxima-centauri-vs-betelgeuse-0d999e99.jpg",
+    "title": "Proxima Centauri vs Betelgeuse",
+    "sentence": "Betelgeuse is about 5100 times as wide as Proxima Centauri."
+  },
+  "proxima-centauri-vs-sun": {
+    "src": "/share/compare/proxima-centauri-vs-sun-33f835cb.jpg",
+    "title": "Proxima Centauri vs Sun",
+    "sentence": "The Sun is about 6.48 times as wide as Proxima Centauri."
+  },
+  "ran-vs-sun": {
+    "src": "/share/compare/ran-vs-sun-ba8a59d3.jpg",
+    "title": "Ran vs Sun",
+    "sentence": "The Sun is about 1.36 times as wide as Ran."
+  },
+  "rigel-vs-betelgeuse": {
+    "src": "/share/compare/rigel-vs-betelgeuse-02d89df0.jpg",
+    "title": "Rigel vs Betelgeuse",
+    "sentence": "Betelgeuse is about 10.6 times as wide as Rigel."
+  },
+  "rigel-vs-deneb": {
+    "src": "/share/compare/rigel-vs-deneb-8b078d1b.jpg",
+    "title": "Rigel vs Deneb",
+    "sentence": "Deneb is about 1.52 times as wide as Rigel."
+  },
+  "saturn-vs-jupiter": {
+    "src": "/share/compare/saturn-vs-jupiter-eb5e07e8.jpg",
+    "title": "Saturn vs Jupiter",
+    "sentence": "Jupiter is about 1.19 times as wide as Saturn."
+  },
+  "saturn-vs-sun": {
+    "src": "/share/compare/saturn-vs-sun-8c66b5a1.jpg",
+    "title": "Saturn vs Sun",
+    "sentence": "The Sun is about 11.5 times as wide as Saturn."
+  },
+  "sirius-b-vs-sun": {
+    "src": "/share/compare/sirius-b-vs-sun-164c8db3.jpg",
+    "title": "Sirius B vs Sun",
+    "sentence": "The Sun is about 6.47 times as wide as Sirius B."
+  },
+  "sirius-vs-betelgeuse": {
+    "src": "/share/compare/sirius-vs-betelgeuse-c37e6f53.jpg",
+    "title": "Sirius vs Betelgeuse",
+    "sentence": "Betelgeuse is about 464 times as wide as Sirius."
+  },
+  "sirius-vs-procyon": {
+    "src": "/share/compare/sirius-vs-procyon-fcc84697.jpg",
+    "title": "Sirius vs Procyon",
+    "sentence": "Procyon is about 1.21 times as wide as Sirius."
+  },
+  "sirius-vs-rigel": {
+    "src": "/share/compare/sirius-vs-rigel-49039529.jpg",
+    "title": "Sirius vs Rigel",
+    "sentence": "Rigel is about 43.6 times as wide as Sirius."
+  },
+  "sirius-vs-vega": {
+    "src": "/share/compare/sirius-vs-vega-e71b1bbe.jpg",
+    "title": "Sirius vs Vega",
+    "sentence": "Vega is about 1.59 times as wide as Sirius."
+  },
+  "sun-vs-achernar": {
+    "src": "/share/compare/sun-vs-achernar-b1843022.jpg",
+    "title": "Sun vs Achernar",
+    "sentence": "Achernar is about 8.83 times as wide as the Sun."
+  },
+  "sun-vs-aldebaran": {
+    "src": "/share/compare/sun-vs-aldebaran-dd9c635b.jpg",
+    "title": "Sun vs Aldebaran",
+    "sentence": "Aldebaran is about 46.4 times as wide as the Sun."
+  },
+  "sun-vs-alnilam": {
+    "src": "/share/compare/sun-vs-alnilam-2426ef5d.jpg",
+    "title": "Sun vs Alnilam",
+    "sentence": "Alnilam is about 27.2 times as wide as the Sun."
+  },
+  "sun-vs-altair": {
+    "src": "/share/compare/sun-vs-altair-dccde9a6.jpg",
+    "title": "Sun vs Altair",
+    "sentence": "Altair is about 1.82 times as wide as the Sun."
+  },
+  "sun-vs-antares": {
+    "src": "/share/compare/sun-vs-antares-18c53cbe.jpg",
+    "title": "Sun vs Antares",
+    "sentence": "Antares is about 680 times as wide as the Sun."
+  },
+  "sun-vs-arcturus": {
+    "src": "/share/compare/sun-vs-arcturus-bb7c6c8b.jpg",
+    "title": "Sun vs Arcturus",
+    "sentence": "Arcturus is about 25.4 times as wide as the Sun."
+  },
+  "sun-vs-bellatrix": {
+    "src": "/share/compare/sun-vs-bellatrix-8d223bc0.jpg",
+    "title": "Sun vs Bellatrix",
+    "sentence": "Bellatrix is about 5.91 times as wide as the Sun."
+  },
+  "sun-vs-betelgeuse": {
+    "src": "/share/compare/sun-vs-betelgeuse-13356c86.jpg",
+    "title": "Sun vs Betelgeuse",
+    "sentence": "Betelgeuse is about 788 times as wide as the Sun."
+  },
+  "sun-vs-canopus": {
+    "src": "/share/compare/sun-vs-canopus-d9f6f0d6.jpg",
+    "title": "Sun vs Canopus",
+    "sentence": "Canopus is about 70.5 times as wide as the Sun."
+  },
+  "sun-vs-capella": {
+    "src": "/share/compare/sun-vs-capella-e43fa436.jpg",
+    "title": "Sun vs Capella",
+    "sentence": "Capella is about 13.5 times as wide as the Sun."
+  },
+  "sun-vs-deneb": {
+    "src": "/share/compare/sun-vs-deneb-452f1b59.jpg",
+    "title": "Sun vs Deneb",
+    "sentence": "Deneb is about 113 times as wide as the Sun."
+  },
+  "sun-vs-enif": {
+    "src": "/share/compare/sun-vs-enif-3fd8d9d7.jpg",
+    "title": "Sun vs Enif",
+    "sentence": "Enif is about 170 times as wide as the Sun."
+  },
+  "sun-vs-fomalhaut": {
+    "src": "/share/compare/sun-vs-fomalhaut-e1920819.jpg",
+    "title": "Sun vs Fomalhaut",
+    "sentence": "Fomalhaut is about 1.84 times as wide as the Sun."
+  },
+  "sun-vs-garnet-star": {
+    "src": "/share/compare/sun-vs-garnet-star-0bcb96d9.jpg",
+    "title": "Sun vs Garnet Star",
+    "sentence": "Garnet Star is about 970 times as wide as the Sun."
+  },
+  "sun-vs-mintaka": {
+    "src": "/share/compare/sun-vs-mintaka-88b8fafd.jpg",
+    "title": "Sun vs Mintaka",
+    "sentence": "Mintaka is about 9.0 times as wide as the Sun."
+  },
+  "sun-vs-mirach": {
+    "src": "/share/compare/sun-vs-mirach-86bd61c5.jpg",
+    "title": "Sun vs Mirach",
+    "sentence": "Mirach is about 93.4 times as wide as the Sun."
+  },
+  "sun-vs-nml-cyg": {
+    "src": "/share/compare/sun-vs-nml-cyg-adf10e3a.jpg",
+    "title": "Sun vs NML Cyg",
+    "sentence": "NML Cyg is about 310 times as wide as the Sun."
+  },
+  "sun-vs-pistol-star": {
+    "src": "/share/compare/sun-vs-pistol-star-0c92ffe0.jpg",
+    "title": "Sun vs Pistol Star",
+    "sentence": "Pistol Star is about 306 times as wide as the Sun."
+  },
+  "sun-vs-polaris": {
+    "src": "/share/compare/sun-vs-polaris-3d438874.jpg",
+    "title": "Sun vs Polaris",
+    "sentence": "Polaris is about 46.8 times as wide as the Sun."
+  },
+  "sun-vs-pollux": {
+    "src": "/share/compare/sun-vs-pollux-a2adf2f6.jpg",
+    "title": "Sun vs Pollux",
+    "sentence": "Pollux is about 9.06 times as wide as the Sun."
+  },
+  "sun-vs-procyon": {
+    "src": "/share/compare/sun-vs-procyon-f5d70004.jpg",
+    "title": "Sun vs Procyon",
+    "sentence": "Procyon is about 2.06 times as wide as the Sun."
+  },
+  "sun-vs-regulus": {
+    "src": "/share/compare/sun-vs-regulus-71ef4003.jpg",
+    "title": "Sun vs Regulus",
+    "sentence": "Regulus is about 4.35 times as wide as the Sun."
+  },
+  "sun-vs-rho-cas": {
+    "src": "/share/compare/sun-vs-rho-cas-f69af5fd.jpg",
+    "title": "Sun vs rho Cas",
+    "sentence": "rho Cas is about 631 times as wide as the Sun."
+  },
+  "sun-vs-rigel": {
+    "src": "/share/compare/sun-vs-rigel-08fde354.jpg",
+    "title": "Sun vs Rigel",
+    "sentence": "Rigel is about 74.1 times as wide as the Sun."
+  },
+  "sun-vs-rigel-kentaurus": {
+    "src": "/share/compare/sun-vs-rigel-kentaurus-b47dcff8.jpg",
+    "title": "Sun vs Rigel Kentaurus",
+    "sentence": "Rigel Kentaurus is about 1.23 times as wide as the Sun."
+  },
+  "sun-vs-s-per": {
+    "src": "/share/compare/sun-vs-s-per-032f24e9.jpg",
+    "title": "Sun vs S Per",
+    "sentence": "S Per is about 780 times as wide as the Sun."
+  },
+  "sun-vs-saiph": {
+    "src": "/share/compare/sun-vs-saiph-3ed90824.jpg",
+    "title": "Sun vs Saiph",
+    "sentence": "Saiph is about 13.0 times as wide as the Sun."
+  },
+  "sun-vs-scheat": {
+    "src": "/share/compare/sun-vs-scheat-acb2e408.jpg",
+    "title": "Sun vs Scheat",
+    "sentence": "Scheat is about 116 times as wide as the Sun."
+  },
+  "sun-vs-sirius": {
+    "src": "/share/compare/sun-vs-sirius-4206382d.jpg",
+    "title": "Sun vs Sirius",
+    "sentence": "Sirius is about 1.7 times as wide as the Sun."
+  },
+  "sun-vs-spica": {
+    "src": "/share/compare/sun-vs-spica-5b9678be.jpg",
+    "title": "Sun vs Spica",
+    "sentence": "Spica is about 7.16 times as wide as the Sun."
+  },
+  "sun-vs-stephenson-2-18": {
+    "src": "/share/compare/sun-vs-stephenson-2-18-2fc4d4be.jpg",
+    "title": "Sun vs Stephenson 2-18",
+    "sentence": "Stephenson 2-18 is about 2150 times as wide as the Sun."
+  },
+  "sun-vs-uy-sct": {
+    "src": "/share/compare/sun-vs-uy-sct-caee1746.jpg",
+    "title": "Sun vs UY Sct",
+    "sentence": "UY Sct is about 1140 times as wide as the Sun."
+  },
+  "sun-vs-vega": {
+    "src": "/share/compare/sun-vs-vega-84a7078c.jpg",
+    "title": "Sun vs Vega",
+    "sentence": "Vega is about 2.71 times as wide as the Sun."
+  },
+  "sun-vs-vy-cma": {
+    "src": "/share/compare/sun-vs-vy-cma-8019f8e1.jpg",
+    "title": "Sun vs VY CMa",
+    "sentence": "VY CMa is about 1420 times as wide as the Sun."
+  },
+  "sun-vs-westerlund-1-26": {
+    "src": "/share/compare/sun-vs-westerlund-1-26-d21d671e.jpg",
+    "title": "Sun vs Westerlund 1-26",
+    "sentence": "Westerlund 1-26 is about 1530 times as wide as the Sun."
+  },
+  "sun-vs-woh-g64": {
+    "src": "/share/compare/sun-vs-woh-g64-f07117d8.jpg",
+    "title": "Sun vs WOH G64",
+    "sentence": "WOH G64 is about 1540 times as wide as the Sun."
+  },
+  "tau-cet-vs-sun": {
+    "src": "/share/compare/tau-cet-vs-sun-eb853483.jpg",
+    "title": "tau Cet vs Sun",
+    "sentence": "The Sun is about 1.23 times as wide as tau Cet."
+  },
+  "toliman-vs-sun": {
+    "src": "/share/compare/toliman-vs-sun-c83894e1.jpg",
+    "title": "Toliman vs Sun",
+    "sentence": "The Sun is about 1.14 times as wide as Toliman."
+  },
+  "trappist-1-e-vs-earth": {
+    "src": "/share/compare/trappist-1-e-vs-earth-98a01efe.jpg",
+    "title": "TRAPPIST-1 e vs Earth",
+    "sentence": "Earth is about 1.09 times as wide as TRAPPIST-1 e."
+  },
+  "trappist-1-vs-sun": {
+    "src": "/share/compare/trappist-1-vs-sun-38bf6b4e.jpg",
+    "title": "TRAPPIST-1 vs Sun",
+    "sentence": "The Sun is about 8.39 times as wide as TRAPPIST-1."
+  },
+  "uy-sct-vs-stephenson-2-18": {
+    "src": "/share/compare/uy-sct-vs-stephenson-2-18-af66b87c.jpg",
+    "title": "UY Sct vs Stephenson 2-18",
+    "sentence": "Stephenson 2-18 is about 1.88 times as wide as UY Sct."
+  },
+  "uy-sct-vs-vy-cma": {
+    "src": "/share/compare/uy-sct-vs-vy-cma-5edd064d.jpg",
+    "title": "UY Sct vs VY CMa",
+    "sentence": "VY CMa is about 1.25 times as wide as UY Sct."
+  },
+  "vega-vs-arcturus": {
+    "src": "/share/compare/vega-vs-arcturus-06807d09.jpg",
+    "title": "Vega vs Arcturus",
+    "sentence": "Arcturus is about 9.36 times as wide as Vega."
+  },
+  "venus-vs-earth": {
+    "src": "/share/compare/venus-vs-earth-2c52780b.jpg",
+    "title": "Venus vs Earth",
+    "sentence": "Earth is about 1.05 times as wide as Venus."
+  },
+  "wolf-359-vs-sun": {
+    "src": "/share/compare/wolf-359-vs-sun-1ddbce61.jpg",
+    "title": "Wolf 359 vs Sun",
+    "sentence": "The Sun is about 6.63 times as wide as Wolf 359."
+  }
+}

@@ -11,8 +11,36 @@ import {
 } from "#/components/apps/sizes/radius";
 import { LARGE_STARS } from "#/components/lists/large-stars";
 import { LIST_LENGTH } from "#/components/lists/lists";
+import { canonicalPairKey, pairSide } from "#/lib/object-paths";
 import { api, apiOrigin } from "./api";
 import { fetchObject } from "./object-keys";
+import { objectKeysOf } from "./object-pages";
+
+/**
+ * Each star's comparison with the Sun by its page's own key (/compare/sun-vs-antares), so the
+ * list links the page itself rather than the app's query, which moves there. Null for every
+ * star when the keys can't be found: the list then links the query.
+ */
+async function withComparisons<
+  T extends { object: { id: string; canonical_name: string }; value: number },
+>(rows: T[]): Promise<(T & { compare: string | null })[]> {
+  let keys: Map<string, string> | null = null;
+  try {
+    keys = await objectKeysOf(
+      rows.map((r) => r.object),
+      "lists",
+    );
+  } catch (err) {
+    console.error("The largest stars' page keys couldn't be found:", err);
+  }
+  return rows.map((row) => {
+    const key = keys?.get(row.object.id);
+    const compare = key
+      ? canonicalPairKey(["sun", pairSide(key, row.object.id)], [1, row.value])
+      : null;
+    return { ...row, compare };
+  });
+}
 
 /** An answer's body, or the error it carries as an exception, for the page's error state. */
 function dataOf<T>(body: T): Exclude<T, { error: unknown }> {
@@ -137,7 +165,7 @@ export const largestStars = createServerFn({ method: "GET" }).handler(async () =
   rows.sort((a, b) => b.value - a.value);
   return {
     origin: apiOrigin(),
-    rows,
+    rows: await withComparisons(rows),
     candidates: LARGE_STARS.length,
     catalogs: [...catalogs.values()],
   };

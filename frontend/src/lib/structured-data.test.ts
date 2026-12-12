@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 import { SITE_ORIGIN, pageHead, siteUrl } from "./site";
-import { appHead, breadcrumbs, learningResource, siteGraph, sourceGraph } from "./structured-data";
+import {
+  appHead,
+  breadcrumbs,
+  learningResource,
+  licensedImage,
+  siteGraph,
+  sourceGraph,
+} from "./structured-data";
 
 /** The graph a head writes as JSON-LD, or null when it writes none. */
 function graphOf(head: { meta: object[] }) {
@@ -115,6 +122,27 @@ describe("an app's page", () => {
     const crumbs = graph[0].itemListElement as { name: string; item: string }[];
     expect(crumbs.map((c) => c.name)).toEqual(["Home", "Apps", "Object lookup", "Betelgeuse"]);
     expect(crumbs.at(-1)?.item).toBe(canonical);
+  });
+
+  it("adds a comparison's picture after the trail, with its license and credit", () => {
+    const canonical = `${SITE_ORIGIN}/compare/sun-vs-antares`;
+    const image = { src: "/share/compare/sun-vs-antares-0123abcd.jpg", alt: "Sun vs Antares." };
+    const graph = graphOf(
+      appHead("/apps/sizes", {
+        title: "Sun vs Antares size comparison: 680 times wider | Arcosmos",
+        description: ".",
+        canonical,
+        image,
+        structuredData: [licensedImage(image, canonical)],
+      }),
+    )!["@graph"];
+    expect(typesOf(graph)).toEqual(["BreadcrumbList", "ImageObject"]);
+    expect(graph[1]).toMatchObject({
+      contentUrl: `${SITE_ORIGIN}${image.src}`,
+      license: "https://creativecommons.org/licenses/by/4.0/",
+      acquireLicensePage: canonical,
+      creditText: "Arcosmos",
+    });
   });
 });
 

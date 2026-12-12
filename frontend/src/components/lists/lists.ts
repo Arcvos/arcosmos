@@ -1,6 +1,6 @@
 // The site's star lists: pages that answer a search with a table ("nearest stars",
-// "brightest stars", "largest stars"), and the constellations' index. The footer and the
-// sitemap list them from here.
+// "brightest stars", "largest stars"), and the indexes of the constellations and the size
+// comparisons. The footer and the sitemap list them from here.
 import type { LinkProps } from "@tanstack/react-router";
 import { siteUrl } from "#/lib/site";
 import { breadcrumbs, type Thing } from "#/lib/structured-data";
@@ -15,6 +15,7 @@ export const STAR_LISTS: StarList[] = [
   { title: "The brightest stars", to: "/brightest-stars" },
   { title: "The largest stars", to: "/largest-stars" },
   { title: "Constellations", to: "/constellations" },
+  { title: "Star size comparisons", to: "/compare" },
 ];
 
 /** How many stars the nearest and brightest lists show. */

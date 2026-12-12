@@ -6,16 +6,29 @@
 //   pnpm dev            (the frontend on http://localhost:3000, and the API)
 //   node frontend/scripts/build-share-images.mjs [--site <url>] [--only lookup,sizes]
 //
+// With --pairs, it draws the size comparisons' own pictures instead, into public/share/compare/:
+// every comparison the site's sitemap lists (--pairs all), or those named by their canonical
+// keys (--pairs sun-vs-antares,earth-vs-jupiter). Each is the comparison's frame with the pair
+// and its sentence ("Antares is about 680 times as wide as the Sun.") beside it, named for
+// its key and a hash of those words, and recorded in src/lib/comparison-images.json. A page
+// shows its picture only while its own sentence is the same, so draw them from a site with
+// production's data (after an ingest that changes a radius, again), and commit both.
+//
 // Chrome or Edge is found in its usual place, or named by CHROME. It runs with a profile of
 // its own, so a browser already open is left alone. The images are 1200 × 630, the size
 // Open Graph asks for, drawn at twice that and scaled down.
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "public", "share");
+const FRONTEND = join(dirname(fileURLToPath(import.meta.url)), "..");
+const OUT = join(FRONTEND, "public", "share");
+/** The comparisons' pictures, and the list of them the site reads (lib/share-images.ts). */
+const PAIRS_OUT = join(OUT, "compare");
+const PAIRS_MANIFEST = join(FRONTEND, "src", "lib", "comparison-images.json");
 const WIDTH = 1200;
 const HEIGHT = 630;
 // An app's frame (components/apps/viewport) is the window less the header (4rem) and the
@@ -121,6 +134,7 @@ function argument(name) {
 
 const site = (argument("site") ?? "http://localhost:3000").replace(/\/$/, "");
 const only = argument("only")?.split(",");
+const pairs = argument("pairs");
 const shots = only ? SHOTS.filter((s) => only.includes(s.name)) : SHOTS;
 
 function browserPath() {
@@ -229,7 +243,7 @@ const MAKE = `const make = (css, text) => {
  * night's color from the left. The inspector stays in the layout, hidden, and so does the
  * app's own credit where the shot gives one, since it is written larger here.
  */
-function appOverlay({ title, line, credit, width = 460 }) {
+function appOverlay({ title, line, credit, width = 460, titleSize = 50 }) {
   return `(async () => {
     await document.fonts.ready;
     ${TIDY}
@@ -263,7 +277,7 @@ function appOverlay({ title, line, credit, width = 460 }) {
       "flex-direction:column;gap:16px;color:white");
     words.append(
       make("font-family:var(--font-display);font-weight:900;font-stretch:125%;" +
-        "text-transform:uppercase;font-size:50px;line-height:0.98;text-wrap:balance",
+        "text-transform:uppercase;font-size:${titleSize}px;line-height:0.98;text-wrap:balance",
         ${JSON.stringify(title)}),
       make("font-family:var(--font-sans);font-size:26px;line-height:1.25;" +
         "color:rgb(255 255 255 / 0.8);text-wrap:balance", ${JSON.stringify(line)}),
@@ -315,13 +329,103 @@ async function pan(browser, [dx, dy]) {
   await browser.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 8, y: 8 });
 }
 
+/** Opens a page in an app's window, and waits for it to draw. */
+async function open(browser, path, settle) {
+  await browser.send("Emulation.setDeviceMetricsOverride", {
+    width: WIDTH,
+    height: APP_WINDOW_HEIGHT,
+    deviceScaleFactor: 2,
+    mobile: false,
+  });
+  await browser.send("Page.navigate", { url: `${site}${path}` });
+  await sleep(settle);
+}
+
+/** A shot of the clip, at the image's size: the page is drawn at twice it. */
+async function capture(browser, clip) {
+  if (Math.round(clip.width) !== WIDTH || Math.round(clip.height) !== HEIGHT) {
+    throw new Error(`The picture is ${clip.width} × ${clip.height}`);
+  }
+  await sleep(500);
+  const { data } = await browser.send("Page.captureScreenshot", {
+    format: "jpeg",
+    quality: 86,
+    clip: { ...clip, scale: 0.5 },
+  });
+  return Buffer.from(data, "base64");
+}
+
+/** The canonical keys of the comparisons to draw: those named, or every one in the sitemap. */
+async function pairKeys() {
+  if (pairs !== "all")
+    return pairs
+      .split(",")
+      .map((key) => key.trim())
+      .filter(Boolean);
+  const xml = await (await fetch(`${site}/sitemap.xml`)).text();
+  const keys = [...xml.matchAll(/<loc>[^<]*\/compare\/([^<?#/]+)<\/loc>/g)].map((m) => m[1]);
+  return [...new Set(keys)];
+}
+
+/** Page code that reads the pair's title and sentence, which the article carries. */
+const PAIR_WORDS = `(() => {
+  const el = document.querySelector("[data-share-sentence]");
+  return el ? {
+    path: location.pathname,
+    title: el.getAttribute("data-share-title"),
+    sentence: el.getAttribute("data-share-sentence"),
+  } : null;
+})()`;
+
+/** The comparisons' pictures, each recorded in the manifest as it's written. */
+async function drawPairs(browser) {
+  mkdirSync(PAIRS_OUT, { recursive: true });
+  const manifest = existsSync(PAIRS_MANIFEST)
+    ? JSON.parse(readFileSync(PAIRS_MANIFEST, "utf8"))
+    : {};
+  const save = () => {
+    const sorted = Object.fromEntries(
+      Object.entries(manifest).sort(([a], [b]) => a.localeCompare(b)),
+    );
+    writeFileSync(PAIRS_MANIFEST, `${JSON.stringify(sorted, null, 2)}\n`);
+  };
+  const keys = await pairKeys();
+  console.log(`${keys.length} comparisons`);
+  for (const key of keys) {
+    await open(browser, `/compare/${key}`, 5000);
+    const words = await browser.evaluate(PAIR_WORDS);
+    if (!words) {
+      console.warn(`${key}: skipped, the page draws no pair`);
+      continue;
+    }
+    if (words.path !== `/compare/${key}`) {
+      console.warn(`${key}: skipped, the page moved to ${words.path}`);
+      continue;
+    }
+    const { title, sentence } = words;
+    const titleSize = title.length > 24 ? 38 : title.length > 16 ? 44 : 50;
+    const clip = await browser.evaluate(appOverlay({ title, line: sentence, titleSize }));
+    const bytes = await capture(browser, clip);
+    const hash = createHash("sha1").update(`${title}\n${sentence}`).digest("hex").slice(0, 8);
+    const src = `/share/compare/${key}-${hash}.jpg`;
+    const before = manifest[key]?.src;
+    if (before && before !== src) rmSync(join(FRONTEND, "public", before), { force: true });
+    writeFileSync(join(FRONTEND, "public", src), bytes);
+    manifest[key] = { src, title, sentence };
+    save();
+    console.log(`${key}: ${src} (${Math.round(bytes.length / 1024)} KB) ${sentence}`);
+  }
+}
+
 const browser = await launch();
 try {
   await browser.send("Page.enable");
   await browser.send("Runtime.enable");
   mkdirSync(OUT, { recursive: true });
 
-  for (const shot of shots) {
+  if (pairs) await drawPairs(browser);
+
+  for (const shot of pairs ? [] : shots) {
     const hero = shot.kind === "hero";
     await browser.send("Emulation.setDeviceMetricsOverride", {
       width: WIDTH,

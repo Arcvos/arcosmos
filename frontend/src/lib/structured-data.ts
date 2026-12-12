@@ -4,7 +4,12 @@
 // JSON-LD graph; the router escapes it.
 import { APPS, appPath } from "#/components/apps/app-list";
 import { DATA_SOURCES } from "#/components/sources/sources";
-import { appImage } from "./share-images";
+import {
+  COMPARISON_IMAGE_LICENSE,
+  SHARE_IMAGE_SIZE,
+  appImage,
+  type ShareImage,
+} from "./share-images";
 import { SITE_NAME, SITE_ORIGIN, pageHead, siteUrl, type PageHeadOptions } from "./site";
 
 /** One node of a page's graph. */
@@ -97,9 +102,10 @@ export function sourceGraph(to: string): Thing[] {
 }
 
 /**
- * An app page's head: pageHead's, with the app's graph and its share image. A page whose
- * canonical address isn't the app's own is a result's, named in the trail by its title up to
- * the first colon: "Betelgeuse" for "Betelgeuse: size, distance and temperature | Arcosmos".
+ * An app page's head: pageHead's, with the app's graph and its share image, and any other
+ * nodes the page gives after them. A page whose canonical address isn't the app's own is a
+ * result's, named in the trail by its title up to the first colon: "Betelgeuse" for
+ * "Betelgeuse: size, distance and temperature | Arcosmos".
  */
 export function appHead(to: string, options: PageHeadOptions) {
   const { title, canonical } = options;
@@ -110,8 +116,28 @@ export function appHead(to: string, options: PageHeadOptions) {
   return pageHead({
     image: appImage(to),
     ...options,
-    structuredData: appGraph(to, result),
+    structuredData: [...appGraph(to, result), ...(options.structuredData ?? [])],
   });
+}
+
+/**
+ * A picture the site offers for reuse, with its license, so an image search can say so and
+ * how to credit it: a size comparison's picture, CC BY 4.0, credited to Arcosmos, on the page
+ * that says so.
+ */
+export function licensedImage(image: ShareImage, page: string): Thing {
+  return {
+    "@type": "ImageObject",
+    contentUrl: `${SITE_ORIGIN}${image.src}`,
+    caption: image.alt,
+    width: SHARE_IMAGE_SIZE.width,
+    height: SHARE_IMAGE_SIZE.height,
+    encodingFormat: "image/jpeg",
+    license: COMPARISON_IMAGE_LICENSE.url,
+    acquireLicensePage: page,
+    creditText: SITE_NAME,
+    creator: { "@type": "Organization", name: SITE_NAME, url: `${SITE_ORIGIN}/` },
+  };
 }
 
 /** A lab activity: a free learning resource of so many minutes, for introductory astronomy. */

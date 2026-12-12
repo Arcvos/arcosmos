@@ -27,6 +27,9 @@ export const SOLAR_RADIUS_KM = NOMINAL_SOLAR_RADIUS / 1000;
  */
 export const EARTH_RADIUS_KM = NOMINAL_EARTH_RADIUS / 1000;
 
+/** Earth's radius in solar radii, by the IAU's nominal values: as the comparison draws it. */
+export const EARTH_IN_SOLAR_RADII = EARTH_RADIUS_KM / SOLAR_RADIUS_KM;
+
 /**
  * A radius to draw. `value` is in solar radii, the one scale both sides share, whatever the
  * radius is published in: a planet's published R⊕ is converted for the drawing and the ratio,

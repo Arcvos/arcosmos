@@ -130,13 +130,23 @@ function LargestStarsPage() {
                   </div>
                 </TableCell>
                 <TableCell>
-                  <Link
-                    to="/apps/sizes"
-                    search={{ a: "Sun", b: row.object.id }}
-                    className="text-xs whitespace-nowrap text-nebula-soft hover:underline"
-                  >
-                    Beside the Sun
-                  </Link>
+                  {row.compare ? (
+                    <Link
+                      to="/compare/$pair"
+                      params={{ pair: row.compare }}
+                      className="text-xs whitespace-nowrap text-nebula-soft hover:underline"
+                    >
+                      Beside the Sun
+                    </Link>
+                  ) : (
+                    <Link
+                      to="/apps/sizes"
+                      search={{ a: "Sun", b: row.object.id }}
+                      className="text-xs whitespace-nowrap text-nebula-soft hover:underline"
+                    >
+                      Beside the Sun
+                    </Link>
+                  )}
                 </TableCell>
               </TableRow>
             ))}

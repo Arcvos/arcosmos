@@ -3,6 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import type { Candidate, CatalogInfo, Suggestion } from "api/rpc";
 import {
   ArrowLeftRightIcon,
+  ArrowRightIcon,
   CircleAlertIcon,
   MinusIcon,
   PlusIcon,
@@ -35,8 +36,14 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "#/components/ui/input-group";
+import type { ShareImage } from "#/lib/share-images";
+import type { ComparisonGroup } from "#/server/comparisons";
+import type { ComparisonPage } from "#/server/object-pages";
 import type { compareSizes } from "#/server/sizes";
+import { comparisonArticle, type ArticleSide, type ComparisonArticle } from "./article";
+import { ArticleView } from "./ArticleView";
 import { canZoom, magnification, zoomBy } from "./layout";
+import { pairOfPath, relatedComparisons } from "./related";
 import { planetSpec, WORLD_LABEL, type PlanetSpec } from "./planet";
 import { SizeCanvas, type ComparedBody } from "./SizeCanvas";
 import {
@@ -172,6 +179,10 @@ export interface DrawnPair {
   radii: [number, number];
   /** How the two compare: "Betelgeuse is about 760 times as wide as the Sun." */
   sentence: string;
+  /** How many times as wide the larger is, as the sentence gives it; null for the same size. */
+  times: string | null;
+  /** The words the page gives under the drawing. */
+  article: ComparisonArticle | null;
 }
 
 /**
@@ -183,6 +194,10 @@ export function drawnPair(comparison: Comparison): DrawnPair | null {
   const [first, second] = comparison.stars.map(outcomeOf);
   if (first.kind !== "body" || second.kind !== "body") return null;
   const names: [string, string] = [first.object.canonical_name, second.object.canonical_name];
+  const article = comparisonArticle([
+    articleSide(first, comparison.stars[0]),
+    articleSide(second, comparison.stars[1]),
+  ]);
   const [larger, smaller] =
     first.radius.value >= second.radius.value ? [first, second] : [second, first];
   const bySize: [string, string] = [larger.object.canonical_name, smaller.object.canonical_name];
@@ -195,6 +210,8 @@ export function drawnPair(comparison: Comparison): DrawnPair | null {
       bySize,
       radii,
       sentence: `${largerName} and ${smallerName} are the same size.`,
+      times: null,
+      article,
     };
   }
   const value = ratioAbout(larger.radius, smaller.radius);
@@ -203,6 +220,21 @@ export function drawnPair(comparison: Comparison): DrawnPair | null {
     bySize,
     radii,
     sentence: `${largerName} is about ${value} times as wide as ${smallerName}.`,
+    times: value,
+    article,
+  };
+}
+
+/** A side that can be drawn, as its article reads it (article.ts). */
+function articleSide(o: Extract<Outcome, { kind: "body" }>, side: Side): ArticleSide {
+  const classifications =
+    side.classifications && "data" in side.classifications ? side.classifications.data : [];
+  return {
+    object: o.object,
+    catalogs: o.catalogs,
+    radius: o.radius,
+    classifications,
+    body: o.look.kind,
   };
 }
 
@@ -228,6 +260,8 @@ export function SizesView({
   comparison,
   pending,
   examples,
+  notable = [],
+  image = null,
 }: {
   /** The queries compared, the first drawn on the left. */
   a: string;
@@ -235,6 +269,10 @@ export function SizesView({
   comparison: Comparison;
   pending: boolean;
   examples?: PairExample[];
+  /** The notable comparisons, for links to those that draw either body. */
+  notable?: ComparisonGroup[];
+  /** The pair's own picture (lib/share-images.ts), where there is one up to date. */
+  image?: ShareImage | null;
 }) {
   const { origin, stars: sides } = comparison;
   const outcomes = useMemo(() => sides.map(outcomeOf), [sides]);
@@ -269,7 +307,8 @@ export function SizesView({
   // Memoized with the loader's data: the drawing restarts only for a new pair.
   const pair = useMemo(() => {
     const [first, second] = outcomes;
-    if (first.kind !== "body" || second.kind !== "body") return null;
+    const words = drawnPair(comparison);
+    if (first.kind !== "body" || second.kind !== "body" || !words) return null;
     const label = (o: typeof first): ComparedBody => ({
       name: o.object.canonical_name,
       radius: radiusLine(o.radius),
@@ -279,8 +318,10 @@ export function SizesView({
       drawn: [first, second] as const,
       radii: [first.radius.value, second.radius.value] as [number, number],
       compared: [label(first), label(second)] as [ComparedBody, ComparedBody],
+      article: words.article,
+      sentence: words.sentence,
     };
-  }, [outcomes]);
+  }, [outcomes, comparison]);
 
   const search = <SizesSearch key={`${a}|${b}`} a={a} b={b} pending={pending} />;
 
@@ -297,7 +338,7 @@ export function SizesView({
     );
   }
 
-  const { drawn, radii, compared } = pair;
+  const { drawn, radii, compared, article, sentence } = pair;
   const [larger, smaller] =
     drawn[0].radius.value >= drawn[1].radius.value ? [drawn[0], drawn[1]] : [drawn[1], drawn[0]];
   const ratio = ratioText(larger.radius, smaller.radius);
@@ -370,6 +411,14 @@ export function SizesView({
         />
       </Viewport>
       <PageBody>
+        {article && (
+          <ArticleView
+            article={article}
+            objects={[drawn[0].object, drawn[1].object]}
+            sentence={sentence}
+            image={image}
+          />
+        )}
         <section className="flex flex-col gap-3">
           <PanelHeading>Where these sizes come from</PanelHeading>
           <div className="grid gap-4 md:grid-cols-2">
@@ -378,8 +427,44 @@ export function SizesView({
             ))}
           </div>
         </section>
+        <RelatedComparisons
+          pages={relatedComparisons(notable, larger.object.id, smaller.object.id)}
+        />
       </PageBody>
     </AppPage>
+  );
+}
+
+/**
+ * Links to other comparisons that draw either body, by their own addresses, and to every
+ * comparison. Nothing when none is known (the API couldn't list them).
+ */
+function RelatedComparisons({ pages }: { pages: ComparisonPage[] }) {
+  if (pages.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-3">
+      <PanelHeading>More size comparisons</PanelHeading>
+      <ul className="flex flex-wrap gap-2">
+        {pages.map((page) => (
+          <li key={page.path}>
+            <Link
+              to="/compare/$pair"
+              params={{ pair: pairOfPath(page.path) }}
+              className="inline-flex h-8 items-center rounded-full border border-border bg-background/40 px-3.5 text-sm text-foreground/85 transition-colors hover:border-nebula/60 hover:text-foreground"
+            >
+              {page.objects[0].name} vs {page.objects[1].name}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <Link
+        to="/compare"
+        className="inline-flex items-center gap-1 self-start text-sm font-medium text-nebula-soft underline-offset-3 hover:underline"
+      >
+        Every size comparison
+        <ArrowRightIcon className="size-3.5" />
+      </Link>
+    </section>
   );
 }
 

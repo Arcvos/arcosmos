@@ -92,7 +92,7 @@ export const viewObjectPage = createServerFn({ method: "GET" })
     const query = queryOfKey(key);
     const object = await fetchObject(query);
     const origin = apiOrigin();
-    if ("error" in object) return { moved: null, origin, query, object, related: null };
+    if ("error" in object) return { moved: null, origin, query, object, related: null, key: null };
 
     const home = sectionOf(object.data.object_type);
     // A key that is the object's own slug resolved to it, so it's checked already.
@@ -100,7 +100,8 @@ export const viewObjectPage = createServerFn({ method: "GET" })
       ? { section: home, key }
       : await verifiedPath(object.data);
     if (path.section !== section || path.key !== key) return { moved: path };
-    return { moved: null, origin, query, object, related: await relatedOf(object.data.id) };
+    // The page's own key, checked to resolve back to the object, for links that name it.
+    return { moved: null, origin, query, object, related: await relatedOf(object.data.id), key };
   });
 
 /** A further page of an object's SIMBAD hierarchy, members or parents, by its cursor. */

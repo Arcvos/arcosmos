@@ -5,6 +5,11 @@
 //
 // Link previews are cached by address for days or weeks, so an image redrawn to say
 // something else should take a new file name.
+//
+// A size comparison's page has a picture of its own (public/share/compare/), listed in
+// comparison-images.json, which the script writes as it renders them (--pairs).
+
+import COMPARISON_IMAGES from "./comparison-images.json";
 
 export interface ShareImage {
   /** The image's path on the site. */
@@ -72,4 +77,40 @@ const APP_IMAGES: Record<string, ShareImage> = {
 /** The image an app's pages preview with: its own, else the site's. */
 export function appImage(to: string): ShareImage {
   return APP_IMAGES[to] ?? SHARE_IMAGES.site;
+}
+
+/**
+ * The license the comparisons' pictures are offered under (decided by the user on
+ * 2026-12-12, LICENSING.md): reuse them with credit to Arcosmos and a link to the page.
+ */
+export const COMPARISON_IMAGE_LICENSE = {
+  name: "CC BY 4.0",
+  url: "https://creativecommons.org/licenses/by/4.0/",
+} as const;
+
+/** A comparison's picture as the script recorded it: its file, and the words drawn on it. */
+interface ComparisonImageEntry {
+  src: string;
+  /** The pair, as its page names it: "Sun vs Antares". */
+  title: string;
+  /** The page's sentence it was drawn with: "Antares is about 680 times as wide as the Sun." */
+  sentence: string;
+}
+
+const COMPARISONS: Record<string, ComparisonImageEntry | undefined> = COMPARISON_IMAGES;
+
+/**
+ * A comparison's own picture, by the comparison's canonical key, while it says what the page
+ * says: drawn with the same sentence, so a radius that has changed since never shows its old
+ * ratio. Null when there's none, or it's out of date.
+ */
+export function comparisonImage(key: string, sentence: string): ShareImage | null {
+  const entry = COMPARISONS[key];
+  if (!entry || entry.sentence !== sentence) return null;
+  return { src: entry.src, alt: `${entry.title}, drawn to scale. ${entry.sentence}` };
+}
+
+/** A comparison's picture's path, by its canonical key, whatever it says (the sitemap's). */
+export function comparisonImageSrc(key: string): string | null {
+  return COMPARISONS[key]?.src ?? null;
 }

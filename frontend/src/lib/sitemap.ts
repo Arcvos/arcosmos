@@ -8,6 +8,7 @@ import { GUIDES } from "#/components/docs/guides/guides";
 import { STAR_LISTS } from "#/components/lists/lists";
 import { DATA_SOURCES } from "#/components/sources/sources";
 import { LABS, stepUrl } from "#/lib/labs";
+import { comparisonImageSrc } from "#/lib/share-images";
 import { SITE_ORIGIN, siteUrl } from "#/lib/site";
 
 /** Every address the sitemap lists, in the order of the site's own menus. */
@@ -35,12 +36,28 @@ export function sitemapUrls(): string[] {
   ];
 }
 
-/** The sitemap itself, in the sitemaps.org format. */
+/** A size comparison's own picture, by its page's address (lib/share-images.ts), or null. */
+function imageOf(url: string): string | null {
+  const key = url.match(/\/compare\/([^/?#]+)$/)?.[1];
+  const src = key ? comparisonImageSrc(key) : null;
+  return src ? siteUrl(src) : null;
+}
+
+/**
+ * The sitemap itself, in the sitemaps.org format, with Google's image extension naming the
+ * size comparisons' own pictures, so an image search finds them.
+ */
 export function sitemapXml(urls: string[]) {
-  const entries = urls.map((url) => `  <url><loc>${escapeXml(url)}</loc></url>`);
+  const entries = urls.map((url) => {
+    const image = imageOf(url);
+    const loc = `<loc>${escapeXml(url)}</loc>`;
+    return image
+      ? `  <url>${loc}<image:image><image:loc>${escapeXml(image)}</image:loc></image:image></url>`
+      : `  <url>${loc}</url>`;
+  });
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">',
     ...entries,
     "</urlset>",
     "",
