@@ -1498,9 +1498,13 @@ Claude Desktop, other agents) at `https://api.arcosmos.space/mcp`.
     takes a version twice.
   - **Publishing** proves the `space.arcosmos` namespace by DNS: an Ed25519 key pair, its
     public half in a TXT record on `arcosmos.space` (`v=MCPv1; k=ed25519; p=<key>`), then
-    `mcp-publisher login dns --domain arcosmos.space --private-key <hex>` and
-    `mcp-publisher publish`, run in `api/`. The private key stays out of the repo.
-- **Not yet:** the listing published, the production load test's `mcp` mix, the plan's fixed
+    `mcp-publisher login dns --domain arcosmos.space --private-key-file <hex file>`,
+    `mcp-publisher validate` and `mcp-publisher publish`, run in `api/`. The private key
+    stays out of the repo, in a file on the user's machine, so it never goes on a command
+    line.
+  - **Published on 2026-12-12** as version 1.0.0 (`mcp-publisher` 1.8.26), and listed as
+    active. The TXT record stays: each publish proves the namespace again.
+- **Not yet:** the production load test's `mcp` mix, the plan's fixed
   set of questions through clients, signing in from claude.ai, ChatGPT and VS Code with
   Copilot, pruning registered clients nobody uses (unauthenticated registration adds rows,
   bounded only by `RL_SIGN_IN`), and structured output (`outputSchema`). No local stdio
