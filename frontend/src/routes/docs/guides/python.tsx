@@ -61,7 +61,7 @@ print(data["distance"]["value"], data["distance"]["unit"])  # 2.867592811682429 
 # GET /objects/{identifier}/nearby?radius=10 ly&has_planets=true: then keyword arguments
 nearby = astro.objects.nearby("Sun", radius="10 ly", has_planets=True)
 print([s["object"] and s["object"]["canonical_name"] for s in nearby.data])
-# ['Proxima Centauri', "Barnard's star", 'GJ 411']
+# ['Proxima Centauri', "Barnard's star", 'Lalande 21185']
 
 # POST /objects/resolve: the body, as keyword arguments too
 resolved = astro.objects.resolve(identifiers=["Vega", "HD 209458"])["data"]

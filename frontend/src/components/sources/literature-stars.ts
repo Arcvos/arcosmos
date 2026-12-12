@@ -13,4 +13,6 @@ export const LITERATURE_STARS: { name: string; q: string }[] = [
   { name: "RW Cephei", q: "RW Cep" },
   { name: "ρ Cassiopeiae", q: "rho Cas" },
   { name: "The Pistol Star", q: "Pistol Star" },
+  { name: "Betelgeuse", q: "Betelgeuse" },
+  { name: "Antares", q: "Antares" },
 ];

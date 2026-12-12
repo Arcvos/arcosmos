@@ -50,7 +50,7 @@ class Object(TypedDict):
       - The parallax is SIMBAD's, the one it adopts for the star, else the most precise other one.
         It must be positive and at least 5 times its error, beyond which `1 / parallax` is a poor
         distance. When the literature compilation gives a usable parallax or a distance (below), its
-        most precise one is used instead.
+        first usable one is used instead.
       - A star whose surface is extended or pulsates (Mira variables, Cepheids, red supergiants) has
         no single size: its diameter depends on the wavelength and the date. The diameter's `basis`
         gives the band and its `note` the catalog's caveats.
@@ -66,7 +66,7 @@ class Object(TypedDict):
       the star belongs to, or parallaxes averaged): `R = theta * d * au / (2 R_sun)`, about `107.516
       * theta * d` for theta in mas and d in kpc. The compilation lists a distance only where a
       star's radius should be computed at it, so its parallaxes (masers, say) and distances with an
-      error come before the catalogs' parallaxes, the most precise of them first; an asymmetric
+      error come before the catalogs' parallaxes, the first usable one it lists first; an asymmetric
       error counts as its larger side.
     - `radius` by `luminosity_and_temperature`: by the Stefan-Boltzmann law, `R / R_sun = sqrt(L /
       L_sun) * (5772 K / T)^2`, with the IAU nominal solar temperature, from a luminosity (or
@@ -74,13 +74,21 @@ class Object(TypedDict):
       compilation gives together. One sigma: `sigma_R / R = sqrt((sigma_L / 2L)^2 + (2 sigma_T /
       T)^2)`, or null when either has no error. A `log_luminosity` converts to `L` with each end of
       its error, `10^(log L + sigma)` and `10^(log L - sigma)`, and the larger side is `sigma_L`.
-      Among several publications, the most precise pair, else the first listed. It is given only
-      when no angular diameter can be placed: the luminosity rests on the distance and extinction
-      its paper assumed, and the temperature on a model, so it is the least direct.
+      Among several publications, the first luminosity the compilation lists whose publication also
+      gives a temperature. It is given only when no angular diameter can be placed: the luminosity
+      rests on the distance and extinction its paper assumed, and the temperature on a model, so it
+      is the least direct.
 
     The error of an input is its symmetric error, or the larger side of an asymmetric one; an error
     of zero counts as none. At most one `radius` is given, by the first method above that has its
     inputs.
+
+    Where the literature compilation gives several values of an input, its curators decide which is
+    used by the order they list them in, not by their precision: a value superseded by a better
+    measurement never leads, a more direct method comes first (a parallax before a kinematic
+    distance, a temperature fitted to a spectrum before one adopted), published values come before
+    preprints, and then the more precise and the newer. The values passed over are still listed in
+    `measurements`.
     """
     sources: list[CatalogRecord]
 

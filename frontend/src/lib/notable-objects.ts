@@ -27,7 +27,7 @@ const NAMED = [
   "alf Cen B",
   "Barnard's star",
   "Wolf 359",
-  // Lalande 21185, a name that doesn't resolve yet.
+  // Lalande 21185, whose name resolves only once the literature compilation's names are synced.
   "HD 95735",
   "Sirius B",
   "UV Ceti",
@@ -340,7 +340,7 @@ export const NOTABLE_PAIR_GROUPS: PairGroup[] = [
     pairs: [
       ["Rigel", "Betelgeuse"],
       ["Betelgeuse", "UY Sct"],
-      ["Betelgeuse", "Antares"],
+      ["Antares", "Betelgeuse"],
       ["UY Sct", "Stephenson 2-18"],
       ["UY Sct", "VY CMa"],
       ["Sirius", "Vega"],

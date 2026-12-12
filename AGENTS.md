@@ -534,20 +534,54 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
     paper with its bibcode. It covers the famous red supergiants and hypergiants: VY CMa's
     diameter is in a paper JMDC lacks, μ Cep has no usable parallax, and Stephenson 2-18 has
     only a luminosity and a temperature.
-    - So far 13 stars (2026-12-01): VY CMa, NML Cyg, S Per, UY Sct, KY Cyg, Westerlund
-      1-26, Stephenson 2-18, WOH G64, Alnilam, μ Cep, RW Cep, ρ Cas and the Pistol Star.
+    - So far 15 stars: VY CMa, NML Cyg, S Per, UY Sct, KY Cyg, Westerlund 1-26, Stephenson
+      2-18, WOH G64, Alnilam, μ Cep, RW Cep, ρ Cas and the Pistol Star (2026-12-01), then
+      Betelgeuse and Antares (2026-12-12), whose catalog radii rested on Hipparcos 2007's
+      parallax and, for Antares, an 800 nm diameter.
       Research agents read each value in the paper itself (ar5iv, arXiv), quoting it; values
       they couldn't confirm, or converted themselves, were left out.
     - μ Cep deliberately has no distance: Cep OB2 membership is disputed and the other
       distances come from comparing it with Betelgeuse, so it shows its first published
       radius (Montargès et al. 2019, 972 ± 228 R☉) instead of one derived from a guess.
+    - **Betelgeuse and Antares, by the Precedence rules (2026-12-12):**
+      - Betelgeuse's radius is now about 788 ± 54 R☉, where it was 694 ± 88: Ohnaka et al.
+        2011's K-band continuum diameter at MacLeod et al. 2025's parallax, 5.8 ± 0.4 mas
+        (Hipparcos and radio positions fitted with its companion). Harper et al. 2017's
+        4.51 ± 0.80 mas follows it, and would give about 1010 R☉.
+      - Antares keeps Hipparcos 2007's parallax, which the catalogs give. Gaia has none, and
+        the Upper Sco subgroups named after it placed it by sky position and disagree (139 to
+        158 pc), so no distance is listed. Its K-band continuum diameter (Ohnaka et al. 2013)
+        replaces JMDC's 800 nm one: about 682 ± 116 R☉, where it was 726 ± 123.
+      - Antares is now the smaller of the two, so the size comparison's canonical pair is
+        `antares-vs-betelgeuse` (`NOTABLE_PAIRS`).
     - The file is the catalog's source, reviewed like code. Its header gives the rules:
       - copy values exactly, with their errors;
       - prefer inputs (diameter, distance) to conclusions, and add the paper's own radius;
       - prefer near-infrared continuum or Rosseland diameters for red supergiants;
       - note the distance a luminosity or radius assumed.
+    - **Where papers disagree, the order of a star's values is the decision** (the header's
+      Precedence, written 2026-12-12 on the user's request). The API and the apps take the
+      first usable value of each kind, never the most precise: the diameter, the distance
+      (a parallax or a distance), the luminosity and temperature (a pair from one paper,
+      placed by its luminosity) and the published radius. The curator lists each kind best
+      first, by six rules in turn:
+      1. not superseded (a better later measurement, the authors' revision, a paper showing
+         it wrong);
+      2. the more direct method (a parallax or a cluster's member parallaxes before a
+         kinematic or comparative distance; never a distance from the star's own model);
+      3. published before preprint;
+      4. at the star's listed distance;
+      5. the more precise;
+      6. the newer.
+
+      A new paper leads only where the rules put it first, and a star's comment says which
+      value leads and why where the rules leave it unclear. So Stephenson 2-18 keeps Fok et
+      al. 2012's pair (2150 R☉, no error) while Siebert et al.'s preprint (about 1840 R☉)
+      waits for publication. Before the rules, the code took the compilation's most precise
+      value, and an equal tie the first listed.
     - `pnpm ingest literature` checks every value (`sources/literature.py`: known quantity
-      and unit, positive errors, a well-formed bibcode) and loads `literature.entries`, one
+      and unit, positive errors, a well-formed bibcode, and rule 3: a star's preprint comes
+      after every published value of its kind) and loads `literature.entries`, one
       row per value naming its own quantity and unit, and `literature.aliases`. A release
       is the date and the file's checksum, so an unchanged file is skipped.
     - Identity sync links each star by its `name`, a SIMBAD identifier, as JMDC's are
@@ -567,6 +601,17 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
         user on 2026-12-06). Erakis still resolves.
       - That tie-break can pass over other stars' IAU names too. The lasting fix, not built,
         is to host the IAU Catalog of Star Names and rank its names first.
+      - For nearby stars best known by a name SIMBAD spells otherwise (2026-12-12): 18 stars
+        with names alone, no values, at the end of the file. Lalande 21185 (SIMBAD's
+        `LAL 21185`), Groombridge 34 A and B (`Gmb 34`), 1618 and 1830, Struve 2398 A and B,
+        Kruger 60 with its A and B, Luyten 726-8, Lacaille 9352 (else the archive's host name
+        GJ 887), Kapteyn's Star (else "Kapteyn"), van Maanen's Star (else "vMA 2") and Van
+        Biesbroeck's Star. Aliases make "Luyten 726-8 A", "Luyten 726-8 B" and "Luyten
+        789-6" resolve (to UV Cet's pair and EZ Aqr). A pair SIMBAD has no object for gives
+        its name to its brighter star as an alias ("Groombridge 34", "Struve 2398").
+      - Mapping catalog words in `normalize_identifier` instead ("Lalande" to `LAL`) was
+        ruled out: SIMBAD's `KR 60` is a radio source, not Kruger 60, and a changed function
+        makes the next SIMBAD delta recompute all of `simbad.ident`'s keys.
     - Its record table reads the quantity and unit from columns (`quantity: { column }` in
       `measurements.ts`) and an error as `either` symmetric or two positive sides.
   - **The Sun's planets** come from the Solar System compilation (`solar-system`, from
@@ -595,22 +640,23 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
          JMDC rows that hold the LD/UD ratio instead;
        - it can't be one JMDC notes as revised later;
        - the literature compilation's diameter comes before any catalog's, even a more
-         precise one: its curator chose it (μ Cep's K-band diameter over JMDC's 800 nm one);
+         precise one: its curator chose it (μ Cep's K-band diameter over JMDC's 800 nm one).
+         Of its own, the first usable one it lists (`preferLiterature`);
        - the parallax is SIMBAD's, else the most precise, at 5 sigma or better.
     2. `angular_diameter_and_distance`: the same at a distance the compilation gives
        (cluster, association, averaged parallaxes). The compilation lists a distance only
        where the radius should be computed at it, so its usable parallaxes (masers) and
-       distances with an error come before the catalogs' parallaxes, the most precise of
-       them first (`radiusDistance`). VY CMa's averaged 1.17 kpc beats either of its two
-       maser parallaxes. An asymmetric error counts as its larger side.
+       distances with an error come before the catalogs' parallaxes, the first it lists
+       first (`radiusDistance`). VY CMa's averaged 1.17 kpc is listed before its two maser
+       parallaxes. An asymmetric error counts as its larger side.
     3. `estimated_angular_diameter_and_parallax` and `..._and_distance`: the same from
        JSDC's estimate, when no measured diameter qualifies. An estimate with a chi-square
        above 5 is skipped, as JSDC flags those itself. A measured diameter always wins,
        however precise the estimate.
     4. `luminosity_and_temperature`: by the Stefan-Boltzmann law against the nominal Sun
        (5772 K), from a luminosity (or log luminosity) and a temperature that one paper in
-       the compilation gives together. The most precise pair, else the first listed. Null
-       uncertainty when the paper gives no errors. A log luminosity converts with each end of
+       the compilation gives together: the first luminosity listed whose paper also gives a
+       temperature, whatever their errors. Null uncertainty when the paper gives no errors. A log luminosity converts with each end of
        its error, and the larger side counts. Only from the compilation: the Exoplanet
        Archive's composite values mix papers, and its hosts publish radii anyway.
 - **Any Gaia DR3 source is an object, without a stored row** (`gaia-objects.ts`,
@@ -740,6 +786,26 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
     `fixtureBucket({ dr4: true })` serves it beside DR3's.
     - The response cache is shared, so the DR4 suite asks for URLs of its own (other
       spellings of the same identifiers).
+- **An object's canonical name** is its best identifier by `CANONICAL_NAME_ORDER`
+  (`_set_canonical_names` in `identity.py`, which defines each kind): a display name, then
+  proper names, then designations.
+  - **SIMBAD's designations that serve as names beat ours** (2026-12-12, on the user's
+    report that Wolf 359 was "GJ 406"): Bayer and Flamsteed, Wolf, Ross, then GCVS letter
+    names (`SIMBAD_NAME_DESIGNATIONS`), any of the object's identifiers, not only the
+    main one (Ross 154's is `CD-23 14742`). So Wolf 359, Ross 154, AD Leo, EV Lac, UV Cet,
+    61 Cyg A and AB Dor are no longer GJ, CNS5 or HIP numbers. A GCVS name that is only a
+    number (`V1285 Aql`) ranks after HIP, so GJ 735 stays.
+  - They compete only for objects our own catalogs name or designate (CNS5, the archive,
+    the compilations). An object only SIMBAD knows keeps SIMBAD's main identifier.
+  - A designation written as another SIMBAD object's is written doesn't count: GJ 9332 A is
+    `* Y Vel`, and `V* Y Vel` is a Mira. Case counts there, so the brown dwarf `eps Ind B`
+    isn't the planet `eps Ind b`.
+  - An archive host name that is a designation still ranks above them ("GJ 887" for
+    Lacaille 9352, "GJ 411" for Lalande 21185): the literature compilation's display names
+    fix those.
+  - The local sync on 2026-12-12 renamed 663 objects, all of them ones our catalogs name,
+    and linked all 18 of the compilation's names-only stars. Production needs
+    `pnpm ingest:prod literature`, then `pnpm ingest:prod identity`.
 - **Names resolve through `resolve_identifier`** (SQL, `db/migrations/0006`, `0016`): the query
   is normalized (`normalize_identifier`: case, spacing, punctuation, Greek letters and their
   names, constellation genitives), matched against our identifiers and SIMBAD's, and ranked by

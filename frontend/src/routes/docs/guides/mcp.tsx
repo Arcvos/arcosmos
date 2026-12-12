@@ -44,7 +44,7 @@ const MCP_JSON = `{
 const CONNECTORS_HELP =
   "https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp";
 
-// Trimmed from get_object's answer for Betelgeuse, from the local API on 2026-12-11.
+// Trimmed from get_object's answer for Betelgeuse, from the local API on 2026-12-12.
 const BETELGEUSE = {
   object: {
     id: "ef957432-56ce-418c-b315-f03357c83dac",
@@ -57,26 +57,26 @@ const BETELGEUSE = {
   identifier_count: 45,
   derived: {
     radius: {
-      value: 694.0121787595996,
+      value: 787.6479564173767,
       unit: "R_sun",
-      uncertainty: 88.20066442590186,
+      uncertainty: 54.3319342597717,
       method: "angular_diameter_and_parallax",
       inputs: [
         {
           quantity: "angular_diameter_limb_darkened",
-          value: 42.28,
+          value: 42.49,
           unit: "mas",
-          uncertainty: 0.41,
-          reference: "2014A&A...572A..17M",
-          catalog: "jmdc",
+          uncertainty: 0.06,
+          reference: "2011A&A...529A.163O",
+          catalog: "literature",
         },
         {
           quantity: "parallax",
-          value: 6.55,
+          value: 5.8,
           unit: "mas",
-          uncertainty: 0.83,
-          reference: "2007A&A...474..653V",
-          catalog: "simbad",
+          uncertainty: 0.4,
+          reference: "2025ApJ...978...50M",
+          catalog: "literature",
         },
       ],
     },
@@ -89,7 +89,7 @@ const BETELGEUSE = {
       quality: "A",
       reference: "2007A&A...474..653V",
       catalog: "simbad",
-      others: 1,
+      others: 3,
     },
     spectral_type: {
       value: "M1-M2Ia-Iab",

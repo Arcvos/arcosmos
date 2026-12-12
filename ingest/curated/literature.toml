@@ -1,5 +1,6 @@
 # The Arcosmos literature compilation: values for well-known stars that the hosted catalogs
-# miss or can't place, each copied by hand from the publication its bibcode names.
+# miss or can't place, each copied by hand from the publication its bibcode names, and the
+# names some nearby stars are best known by (at the end, with no values).
 #
 # `pnpm ingest literature` loads it, and `pnpm ingest identity` links each star to its
 # object by `name` and adds its `aliases`. sources/literature.py checks every value.
@@ -15,21 +16,17 @@
 #   compute the radius, and recompute it when a better distance comes. Add the paper's own
 #   radius too, so a reader sees both.
 # - List a parallax or distance only where the star's radius should be computed at it: the
-#   API takes the most precise of them before any catalog's parallax. A distance a paper
-#   merely assumed goes in that paper's notes.
+#   API takes the first usable one (see Precedence, below) before any catalog's parallax. A
+#   distance a paper merely assumed goes in that paper's notes.
 # - For an angular diameter, prefer a near-infrared continuum or Rosseland-mean diameter.
 #   Red supergiants look much larger in broad or molecular bands, which measure the layers
 #   around the star rather than its photosphere. Name the band and method in `basis`.
 # - A luminosity or radius depends on the distance its paper assumed: say which in `note`.
 # - A luminosity and a temperature from one paper give a radius by the Stefan-Boltzmann law
 #   when no angular diameter can be placed. So list at most one luminosity and one
-#   temperature per paper, the pair it uses together, and put any others in notes. Where
-#   several papers give a pair and none has errors, the first listed is used: list the
-#   preferred one first.
-# - Where a star has several published radii, list the preferred one first: the apps show
-#   the first published radius when the API derives none from a measured diameter.
+#   temperature per paper, the pair it uses together, and put any others in notes.
 # - Preprints are allowed, with a note, under the arXiv bibcode ADS gives them
-#   (2026arXiv260931362S).
+#   (2026arXiv260931362S). Precedence, rule 3, says where they go.
 # - `name` is a SIMBAD identifier of the star that names no other object once normalized
 #   (identity sync ignores case and punctuation): "* mu. Cep" is also the variable MU Cep,
 #   so mu Cep goes by HD 206936. A star that links to no single object is logged.
@@ -46,10 +43,52 @@
 # - Quantities: angular_diameter_limb_darkened (limb-darkened or Rosseland), mas;
 #   angular_diameter_uniform_disk, mas; parallax, mas; distance, pc or kpc;
 #   effective_temperature, K; luminosity, L_sun; log_luminosity, log10(L_sun); radius, R_sun.
+#
+# Precedence: where papers disagree, the order of a star's values is the decision. The API
+# and the apps choose among four kinds of value, and take the first usable one listed, not
+# the most precise:
+# - its limb-darkened angular diameter (usable with an error), before any catalog's;
+# - its distance: a parallax (usable at 5 sigma or better) or a distance (usable with an
+#   error), before any catalog's parallax;
+# - its luminosity and temperature: a pair from one paper, placed where its luminosity is
+#   (a luminosity whose paper gives no temperature is no pair);
+# - its published radius, which the apps show where the API derives none from a measured
+#   diameter.
+# So list each kind best first, by these rules in turn:
+# 1. Not superseded. A value replaced by a later measurement of the same thing with better
+#    data (a Gaia-era cluster distance over a Hipparcos parallax, a mean of two parallaxes
+#    over either), revised by its own authors, or shown wrong by a later paper never leads.
+#    Keep it after the others, with a note saying so.
+# 2. The more direct method:
+#    - a distance from a parallax (masers included), or from the members' parallaxes of a
+#      cluster or association whose membership isn't in doubt, before a kinematic or
+#      photometric distance or one from comparing the star with another. Don't list a
+#      distance inferred from the star's own modelled radius or luminosity: a radius
+#      computed at it only gives the model back. It goes in notes;
+#    - for a red supergiant, a near-infrared continuum or Rosseland diameter (above);
+#    - a luminosity from the whole spectral energy distribution, corrected for extinction,
+#      before one from a single band and a bolometric correction; a temperature from an
+#      angular diameter and the bolometric flux, or fitted to a spectrum, before one
+#      adopted or read off a spectral type;
+#    - a radius from an angular diameter before one from a luminosity and a temperature.
+# 3. Published before preprint. A preprint comes after every published value of its kind,
+#    so it can't lead by accident when the values ahead of it turn out unusable. Once it is
+#    published, give it the journal's bibcode and place it again. Loading checks this.
+# 4. At the star's distance: where the star lists a distance, a pair or radius that assumes
+#    it before one that assumes another.
+# 5. The more precise. A value without an error counts as the least precise.
+# 6. The newer.
+# A new paper goes where these rules place it, and leads only if they put it first: newer
+# data wins under rule 1, as a better measurement, not for being newer. Where the rules
+# leave the order unclear, the star's comment says which value leads and why. Values of no
+# kind here (a uniform disk, a luminosity without its temperature) are there for the
+# record, in any order: keep each paper's values together where the rules allow.
 
 # --- VY CMa ------------------------------------------------------------------------------
 # The ~600 to ~3000 R_sun spread in older work comes from the distance (1.5 kpc before the
 # maser parallaxes), the temperature, and broad-band diameters inflated by molecular layers.
+# Its distance is the mean of the two maser parallaxes, listed before them (Precedence,
+# rule 1).
 
 [[star]]
 name = "V* VY CMa"
@@ -74,6 +113,16 @@ aliases = []
   note = "Published as 18.7 ± 0.3 (statistical) ± 0.4 (systematic) mas, combined here in quadrature. An apparent broad-band size: Wittkowski et al. 2012 show it is inflated by molecular layers around the star."
 
   [[star.values]]
+  quantity = "distance"
+  value = 1.17
+  error_plus = 0.08
+  error_minus = 0.07
+  unit = "kpc"
+  basis = "Mean of the two maser parallax distances, Choi et al. 2008 (VERA) and Zhang et al. 2012 (VLBA)"
+  bibcode = "2012A&A...540L..12W"
+  note = "More precise than either parallax alone."
+
+  [[star.values]]
   quantity = "parallax"
   value = 0.88
   error = 0.08
@@ -90,16 +139,6 @@ aliases = []
   basis = "VLBA phase-referenced astrometry of 43 GHz SiO masers"
   bibcode = "2012ApJ...744...23Z"
   note = "Gives d = 1.20 +0.13/-0.10 kpc."
-
-  [[star.values]]
-  quantity = "distance"
-  value = 1.17
-  error_plus = 0.08
-  error_minus = 0.07
-  unit = "kpc"
-  basis = "Mean of the two maser parallax distances, Choi et al. 2008 (VERA) and Zhang et al. 2012 (VLBA)"
-  bibcode = "2012A&A...540L..12W"
-  note = "More precise than either parallax alone."
 
   [[star.values]]
   quantity = "effective_temperature"
@@ -388,6 +427,9 @@ aliases = ["Wd1-26", "Wd1-W26"]
 # (5.5 to 5.8 kpc), and its membership is disputed: its radial velocity differs from the
 # cluster's (Davies et al. 2007; Verheyen et al. 2012, "likely a field RSG"; Humphreys et
 # al. 2020, "doubtful"). If it isn't a member, its luminosity and radius are unknown.
+# Fok et al. 2012's pair leads. Siebert et al.'s, which would give about 1840 R_sun, comes
+# after it while it is a preprint (Precedence, rule 3); the other papers give a luminosity
+# without a temperature.
 
 [[star]]
 name = "Cl* Stephenson 2 DFK 1"
@@ -835,3 +877,243 @@ aliases = []
   basis = "Ks photometry with A_Ks = 2.99 and a bolometric correction of -1.5 (Figer et al. 1998's recipe)"
   bibcode = "2010ApJ...713L..33M"
   note = "Assumes d = 8 kpc. No error given. The authors say Najarro et al. 2009's spectroscopic value is probably more accurate. Lau et al. 2014 quote it as about 3.3 × 10^6 L_sun, the figure often cited."
+
+# --- Betelgeuse (alf Ori) ----------------------------------------------------------------
+# Its radius has always rested on its distance. It is too bright for Gaia, and its disk is
+# about seven times its parallax, so its light centre wanders. Hipparcos 2007 gives
+# 6.55 ± 0.83 mas (153 pc). Combining Hipparcos with radio positions, Harper et al. found
+# 5.07 ± 1.10 mas (2008) and 4.51 ± 0.80 mas (2017, 222 pc), allowing for "cosmic noise"
+# from its surface. MacLeod et al. 2025 refit the Hipparcos and radio data with a companion
+# on its 2,100-day long secondary period (probably imaged by Howell et al. 2025) and find
+# 5.8 ± 0.4 mas (172 pc), which leads as the more precise (Precedence, rule 5). Joyce et
+# al. 2020's 168 pc agrees, but comes from the star's modelled radius, so it isn't listed
+# (rule 2). At Harper et al. 2017's parallax the radius would be about 1010 R_sun.
+#
+# The two K-band continuum diameters agree within 0.5%. Ohnaka et al. 2011's leads as the
+# more precise (rule 5), though it was measured along one position angle; JMDC's 42.28 mas
+# is Montarges et al. 2014's. Of the published radii, MacLeod et al.'s, from a diameter and
+# a parallax, leads over Joyce et al.'s, from evolution and pulsation models (rule 2), and
+# Montarges et al.'s comes last, at a distance its authors' source has since revised (rule 1).
+
+[[star]]
+name = "* alf Ori"
+aliases = []
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 42.49
+  error = 0.06
+  unit = "mas"
+  basis = "VLTI/AMBER, K-band continuum, power-law limb-darkened disk, 2009 January 5-6"
+  bibcode = "2011A&A...529A.163O"
+  note = "Measured along one position angle, 73°. Its uniform disk is 42.05 ± 0.05 mas. Haubois et al. 2009 give a Rosseland diameter of 45.03 ± 0.12 mas in the H band, from a MARCS model."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 3690
+  error = 54
+  unit = "K"
+  basis = "From the K-band continuum diameter and Perrin et al. 2004's bolometric flux"
+  bibcode = "2011A&A...529A.163O"
+  note = "The authors propose it as the temperature of the continuum-forming layer, nearly free of molecular lines."
+
+  [[star.values]]
+  quantity = "parallax"
+  value = 5.8
+  error = 0.4
+  unit = "mas"
+  basis = "Hipparcos intermediate data and radio positions, fitted with a companion on the 2,100-day long secondary period"
+  bibcode = "2025ApJ...978...50M"
+  note = "172 +13/-11 pc. The fit removes the noise Hipparcos added to its positions; fitted with a free noise term instead, it no longer prefers the companion. Joyce et al. 2020's model-based 168 +27/-15 pc agrees."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 782
+  error = 55
+  unit = "R_sun"
+  basis = "Montarges et al. 2014's 42.28 mas diameter at the parallax's distance"
+  bibcode = "2025ApJ...978...50M"
+  note = "Assumes d = 172 pc. The paper's Table 5 gives with it a luminosity of 9.3 ± 1.3 × 10^4 L_sun, from the parallax and stellar models."
+
+  [[star.values]]
+  quantity = "parallax"
+  value = 4.51
+  error = 0.80
+  unit = "mas"
+  basis = "Hipparcos 2007 intermediate data with VLA, e-MERLIN and ALMA positions, allowing for radio cosmic noise"
+  bibcode = "2017AJ....154...11H"
+  note = "222 +48/-33 pc. Revises Harper et al. 2008's 5.07 ± 1.10 mas. With proper motions from the radio positions alone, 5.27 ± 0.78 mas."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 764
+  error = 30
+  unit = "R_sun"
+  basis = "Evolutionary and seismic models matched to its fundamental-mode pulsation period"
+  bibcode = "2020ApJ...902...63J"
+  note = "The paper gives \"1 sigma uncertainties of roughly 30 R_sun\" and reports a 3-sigma range of +116/-62 R_sun. Its distance, 168 pc, comes from this radius and the diameter."
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 42.28
+  error = 0.43
+  unit = "mas"
+  basis = "VLTI/AMBER, K-band continuum below 2.245 µm, power-law limb-darkened disk, all position angles, 2011 January-February"
+  bibcode = "2014A&A...572A..17M"
+  note = "JMDC lists it as ± 0.41 mas, the error of its uniform disk (41.01 ± 0.41 mas). MacLeod et al. 2025 compute their radius from it."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 897
+  error = 211
+  unit = "R_sun"
+  basis = "The 42.28 mas K-band diameter at the adopted distance"
+  bibcode = "2014A&A...572A..17M"
+  note = "Assumes d = 197 ± 45 pc (Harper et al. 2008), which Harper et al. 2017 revised."
+
+# --- Antares (alf Sco) -------------------------------------------------------------------
+# A red supergiant in Upper Scorpius, with a hot companion (Antares B, an object of its
+# own). Gaia has no parallax for it (DR4 gives only its position), so its distance is
+# Hipparcos 2007's 5.89 ± 1.00 mas, about 170 pc, which every paper here assumes and the
+# catalogs give: none is listed. Its membership of Upper Sco is firm (de Zeeuw et al.
+# 1999), but the Gaia DR3 subgroups named after it took it in by its place on the sky, and
+# they disagree: 139 pc (Ratzenbock et al. 2023), about 150 pc (the median position of
+# Miret-Roig et al. 2022's members), 158 pc (Briceno-Morales & Chaname 2023). So none is
+# listed (rule 2); at them the radius would be about 560 to 640 R_sun.
+#
+# The AMBER K-band continuum diameters agree within 0.3 mas, and Ohnaka et al. 2013's 2009
+# epoch leads as the most precise (rule 5). Molecular layers make the star look larger
+# elsewhere: the lunar occultations (41.3 ± 0.1 mas, Richichi & Lisi 1990), JMDC's 800 nm
+# diameter, and PIONIER's H band (38.3 to 39.7 mas, Montarges et al. 2017). Pecaut et al.
+# 2012's log L 4.99 ± 0.15 takes its temperature from the spectral type.
+
+[[star]]
+name = "* alf Sco"
+aliases = []
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 37.38
+  error = 0.06
+  unit = "mas"
+  basis = "VLTI/AMBER, K-band continuum below the CO band head (2.28-2.295 µm), power-law limb-darkened disk, 2009 April 24-25"
+  bibcode = "2013A&A...555A..24O"
+  note = "The 2010 epoch gives 37.31 ± 0.09 mas. The fits' reduced chi-squared are 3.9 and 3.3, so the errors are understated. Its uniform disk is 36.97 ± 0.05 mas."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 3660
+  error = 120
+  unit = "K"
+  basis = "From the K-band continuum diameters and the bolometric flux (U band to 10 µm, dereddened)"
+  bibcode = "2013A&A...555A..24O"
+  note = "The error includes the flux's variation over time, assumed to be Betelgeuse's."
+
+  [[star.values]]
+  quantity = "log_luminosity"
+  value = 4.88
+  error = 0.23
+  unit = "log10(L_sun)"
+  basis = "Bolometric flux from the U band to 10 µm, dereddened (A_V = 0.43), at the Hipparcos 2007 parallax"
+  bibcode = "2013A&A...555A..24O"
+  note = "Assumes a parallax of 5.89 ± 1.00 mas."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 680
+  unit = "R_sun"
+  basis = "The K-band continuum diameters at the Hipparcos 2007 parallax"
+  bibcode = "2013A&A...555A..24O"
+  note = "Assumes a parallax of 5.89 ± 1.00 mas. No error given. Harper et al. 2026 give 684 R_sun from the two epochs' mean, 37.4 ± 0.1 mas, at 170 pc."
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 37.61
+  error = 0.12
+  unit = "mas"
+  basis = "VLTI/AMBER, K-band continuum (2.28-2.31 µm), mean over the continuum channels, power-law limb-darkened disk, 2014 April 21-28"
+  bibcode = "2017Natur.548..310O"
+  note = "The fit's median reduced chi-squared is 11, from inhomogeneities over the disk."
+
+# --- Names of nearby stars ---------------------------------------------------------------
+# These stars have no values here, only the names they are best known by, where SIMBAD
+# spells them otherwise (LAL 21185 for Lalande 21185, Gmb 34 for Groombridge 34, L 726-8
+# for Luyten 726-8) or canonical naming would pass them over (the Exoplanet Archive's host
+# name GJ 887 for Lacaille 9352). A name SIMBAD writes the usual way needs no entry:
+# identity sync already prefers Bayer, Flamsteed, Wolf, Ross and variable-star names to GJ
+# numbers (Wolf 359, Ross 154, UV Cet). Where SIMBAD has no object for a pair as a whole,
+# the pair's name is an alias of its brighter star, as "GJ 15" resolves to GJ 15 A.
+
+[[star]]
+name = "LAL 21185"
+display_name = "Lalande 21185"
+
+[[star]]
+name = "Gmb 34"
+display_name = "Groombridge 34 A"
+aliases = ["Groombridge 34"]
+
+[[star]]
+name = "GJ 15 B"
+display_name = "Groombridge 34 B"
+
+[[star]]
+name = "Gmb 1618"
+display_name = "Groombridge 1618"
+
+[[star]]
+name = "Gmb 1830"
+display_name = "Groombridge 1830"
+
+[[star]]
+name = "HD 173739"
+display_name = "Struve 2398 A"
+aliases = ["Struve 2398"]
+
+[[star]]
+name = "HD 173740"
+display_name = "Struve 2398 B"
+
+[[star]]
+name = "HD 239960"
+display_name = "Kruger 60"
+
+[[star]]
+name = "GJ 860 A"
+display_name = "Kruger 60 A"
+
+[[star]]
+name = "HD 239960B"
+display_name = "Kruger 60 B"
+
+[[star]]
+name = "L 726-8"
+display_name = "Luyten 726-8"
+
+[[star]]
+name = "L 726-8 A"
+aliases = ["Luyten 726-8 A"]
+
+[[star]]
+name = "L 726-8 B"
+aliases = ["Luyten 726-8 B"]
+
+[[star]]
+name = "L 789-6"
+aliases = ["Luyten 789-6"]
+
+[[star]]
+name = "HD 217987"
+display_name = "Lacaille 9352"
+
+[[star]]
+name = "HD 33793"
+display_name = "Kapteyn's Star"
+
+[[star]]
+name = "Wolf 28"
+display_name = "van Maanen's Star"
+
+[[star]]
+name = "GJ 752 B"
+display_name = "Van Biesbroeck's Star"

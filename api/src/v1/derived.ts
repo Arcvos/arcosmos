@@ -37,7 +37,9 @@ export const MAX_ESTIMATE_CHI2 = 5
 /**
  * The hand-made compilation of published values (ingest/curated/literature.toml). Its
  * inputs were chosen for a purpose, such as a near-infrared diameter over a molecular-band
- * one, so they come before the catalogs' own.
+ * one, so they come before the catalogs' own. Where its papers disagree, its curators decide
+ * by the order they list a star's values in (the file's Precedence rules), so the first
+ * usable one is taken, never the most precise.
  */
 export const LITERATURE = 'literature'
 
@@ -85,15 +87,15 @@ function mostPrecise(candidates: Measurement[], unit: string): Measurement | nul
   return best?.m ?? null
 }
 
-/** The most precise of the compilation's candidates when it has one, else of all of them. */
+/** The compilation's first usable candidate, in the order it lists them, else the most precise. */
 function preferLiterature(candidates: Measurement[], unit: string): Measurement | null {
-  return mostPrecise(candidates.filter(fromLiterature), unit) ?? mostPrecise(candidates, unit)
+  return candidates.find((m) => fromLiterature(m) && measured(m, unit)) ?? mostPrecise(candidates, unit)
 }
 
 /**
  * The measured angular diameter a radius is computed from. `rows` holds the measurements of
  * each catalog row, so a limb-darkened diameter is checked against its own row's uniform
- * disk. The literature compilation's come first.
+ * disk. The literature compilation's first usable one comes before any other.
  */
 export function radiusDiameter(rows: Measurement[][]): Measurement | null {
   const candidates = rows.flatMap((row) => {
@@ -124,30 +126,17 @@ export function radiusParallax(measurements: Measurement[]): Measurement | null 
 }
 
 /**
- * The distance a radius is computed at: the literature compilation's most precise usable
- * parallax or distance (in pc or kpc, with an error; an asymmetric error counts as its
- * larger side), else the catalogs' parallax (radiusParallax). The compilation's come first
- * because they were added for the purpose: a maser parallax, a cluster's distance, or
- * parallaxes averaged as the paper did (VY CMa's 1.17 kpc, more precise than either).
- * A parallax's relative error is its distance's, to first order.
+ * The distance a radius is computed at: the literature compilation's first usable parallax
+ * or distance (in pc or kpc, with an error), in the order it lists them, else the catalogs'
+ * parallax (radiusParallax). The compilation's come first because they were added for the
+ * purpose: a maser parallax, a cluster's distance, or parallaxes averaged as the paper did
+ * (VY CMa's 1.17 kpc, listed before the two it averages).
  */
 export function radiusDistance(measurements: Measurement[]): Measurement | null {
-  let best: { m: Measurement; relative: number } | null = null
-  for (const m of measurements) {
-    if (!fromLiterature(m)) continue
-    let relative: number
-    if (m.quantity === 'parallax') {
-      if (!usableParallax(m)) continue
-      const v = measured(m, 'mas')!
-      relative = v.error / v.value
-    } else if (m.quantity === 'distance' && (m.unit === 'pc' || m.unit === 'kpc')) {
-      const v = withError(m)
-      if (!v?.error) continue
-      relative = v.error / v.value
-    } else continue
-    if (!best || relative < best.relative) best = { m, relative }
-  }
-  return best?.m ?? radiusParallax(measurements)
+  const curated = measurements.find((m) => fromLiterature(m) && (
+    usableParallax(m)
+    || (m.quantity === 'distance' && (m.unit === 'pc' || m.unit === 'kpc') && !!withError(m)?.error)))
+  return curated ?? radiusParallax(measurements)
 }
 
 /**
@@ -243,29 +232,23 @@ function luminosityOf(m: Measurement): { value: number; error: number | null } |
 /**
  * A star's radius from a luminosity and an effective temperature that one publication in the
  * literature compilation gives together, by the Stefan-Boltzmann law:
- * R / R_sun = sqrt(L / L_sun) * (T_sun / T)^2. With several such publications, the most
- * precise; without errors, the first the compilation lists. Null without a pair.
+ * R / R_sun = sqrt(L / L_sun) * (T_sun / T)^2. With several such publications, the first
+ * luminosity the compilation lists whose publication also gives a temperature (its first),
+ * whatever their errors. Null without a pair.
  */
 export function radiusFromLuminosity(measurements: Measurement[]): DerivedValue | null {
-  const byPaper = new Map<string, { l?: Measurement; t?: Measurement }>()
-  for (const m of measurements) {
-    const bibcode = m.reference?.bibcode
-    if (!fromLiterature(m) || !bibcode) continue
-    const pair = byPaper.get(bibcode) ?? {}
-    if (!pair.l && luminosityOf(m)) pair.l = m
-    if (!pair.t && m.quantity === 'effective_temperature' && m.unit === 'K' && withError(m)) pair.t = m
-    byPaper.set(bibcode, pair)
-  }
-  let best: { d: DerivedValue; relative: number } | null = null
-  for (const { l, t } of byPaper.values()) {
-    if (!l || !t) continue
-    const lum = quantityOf(luminosityOf(l)!, 'L_sun').div(SOLAR_LUMINOSITY)
+  const curated = measurements.filter((m) => fromLiterature(m) && m.reference?.bibcode)
+  for (const l of curated) {
+    const luminosity = luminosityOf(l)
+    if (!luminosity) continue
+    const t = curated.find((m) => m.reference!.bibcode === l.reference!.bibcode
+      && m.quantity === 'effective_temperature' && m.unit === 'K' && withError(m))
+    if (!t) continue
+    const lum = quantityOf(luminosity, 'L_sun').div(SOLAR_LUMINOSITY)
     const temp = SOLAR_TEMPERATURE.div(quantityOf(withError(t)!, 'K'))
-    const d = radius(lum.pow(0.5).times(temp.pow(2)).times(SOLAR_RADIUS), 'luminosity_and_temperature', [l, t])
-    const rank = d.uncertainty === null ? Infinity : d.uncertainty.value / d.value
-    if (!best || rank < best.relative) best = { d, relative: rank }
+    return radius(lum.pow(0.5).times(temp.pow(2)).times(SOLAR_RADIUS), 'luminosity_and_temperature', [l, t])
   }
-  return best?.d ?? null
+  return null
 }
 
 /**

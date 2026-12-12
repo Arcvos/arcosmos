@@ -57,14 +57,14 @@ console.log(star.canonical_name, star.object_type); // Betelgeuse star
 
 const parallax = star.measurements.find((m) => m.quantity === "parallax")!;
 console.log(parallax.value, parallax.unit, parallax.uncertainty); // 6.55 mas { kind: 'symmetric', value: 0.83 }
-console.log(metadata.catalogs.map((c) => c.id)); // [ 'hipparcos', 'jmdc', 'jsdc', 'simbad' ]`,
+console.log(metadata.catalogs.map((c) => c.id)); // [ 'hipparcos', 'jmdc', 'jsdc', 'literature', 'simbad' ]`,
     python: `answer = astro.objects.get("Betelgeuse")
 star = answer["data"]
 print(star["canonical_name"], star["object_type"])  # Betelgeuse star
 
 parallax = next(m for m in star["measurements"] if m["quantity"] == "parallax")
 print(parallax["value"], parallax["unit"], parallax["uncertainty"])  # 6.55 mas {'kind': 'symmetric', 'value': 0.83}
-print([c["id"] for c in answer["metadata"]["catalogs"]])  # ['hipparcos', 'jmdc', 'jsdc', 'simbad']`,
+print([c["id"] for c in answer["metadata"]["catalogs"]])  # ['hipparcos', 'jmdc', 'jsdc', 'literature', 'simbad']`,
   },
   pages: {
     request: { path: "/stars", query: { distance_max: "10 pc", sort: "distance", limit: "50" } },
@@ -259,10 +259,10 @@ for star in data["stars"]:
     ts: `for await (const star of astro.objects.nearby("Sun", { radius: "20 ly", has_planets: true })) {
   console.log(star.object?.canonical_name, star.planet_count);
 }
-// Proxima Centauri 2, Barnard's star 4, GJ 411 2, …`,
+// Proxima Centauri 2, Barnard's star 4, Lalande 21185 2, …`,
     python: `for star in astro.objects.nearby("Sun", radius="20 ly", has_planets=True):
     print(star["object"] and star["object"]["canonical_name"], star["planet_count"])
-# Proxima Centauri 2, Barnard's star 4, GJ 411 2, …`,
+# Proxima Centauri 2, Barnard's star 4, Lalande 21185 2, …`,
   },
   skyNearby: {
     request: {
@@ -296,7 +296,7 @@ print(quantity(data["distance"]).to("ly"))  # 9.352836842249124 ± 0.03194589063
 })) {
   console.log(star.object?.canonical_name, star.photometry.absolute_g_mag?.value);
 }
-// Sirius B 11.39145351662943, vMA 2 14.124832579641176 (van Maanen's star), …`,
+// Sirius B 11.39145351662943, van Maanen's Star 14.124832579641176, …`,
     python: `for star in astro.stars.search(
     distance_max="10 pc",
     absolute_g_mag_min="10 mag",
@@ -304,7 +304,7 @@ print(quantity(data["distance"]).to("ly"))  # 9.352836842249124 ± 0.03194589063
 ):
     absolute_g = star["photometry"]["absolute_g_mag"]
     print(star["object"] and star["object"]["canonical_name"], absolute_g and absolute_g["value"])
-# Sirius B 11.39145351662943, vMA 2 14.124832579641176 (van Maanen's star), …`,
+# Sirius B 11.39145351662943, van Maanen's Star 14.124832579641176, …`,
   },
 
   // --- Cone search and cross-match -------------------------------------------------------
@@ -414,17 +414,17 @@ print(quantity(parallax).to("arcsec"))  # 0.7680665391873573 ± 5.62012340000000
     request: { path: "/objects/Betelgeuse" },
     ts: `const { data } = await astro.objects.get("Betelgeuse");
 const radius = data.derived.find((d) => d.quantity === "radius")!;
-console.log(radius.value, radius.unit, radius.method); // 694.01… R_sun angular_diameter_and_parallax
+console.log(radius.value, radius.unit, radius.method); // 787.64… R_sun angular_diameter_and_parallax
 for (const input of radius.inputs) console.log(input.quantity, input.value, input.source.catalog);
-// angular_diameter_limb_darkened 42.28 jmdc
-// parallax 6.55 simbad`,
+// angular_diameter_limb_darkened 42.49 literature
+// parallax 5.8 literature`,
     python: `data = astro.objects.get("Betelgeuse")["data"]
 radius = next(d for d in data["derived"] if d["quantity"] == "radius")
-print(radius["value"], radius["unit"], radius["method"])  # 694.01… R_sun angular_diameter_and_parallax
+print(radius["value"], radius["unit"], radius["method"])  # 787.64… R_sun angular_diameter_and_parallax
 for i in radius["inputs"]:
     print(i["quantity"], i["value"], i["source"]["catalog"])
-# angular_diameter_limb_darkened 42.28 jmdc
-# parallax 6.55 simbad`,
+# angular_diameter_limb_darkened 42.49 literature
+# parallax 5.8 literature`,
   },
 } satisfies Record<string, GuideExample>;
 

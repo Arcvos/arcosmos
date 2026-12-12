@@ -5,12 +5,17 @@ diameters measured in papers JMDC doesn't hold (VY CMa). Some have parallaxes to
 give a distance (mu Cep). Some have a size only ever inferred from a luminosity and a
 temperature (Stephenson 2-18). ingest/curated/literature.toml holds those values, one per
 published measurement, each with the bibcode of the paper it was copied from, and the
-names people search for the stars by.
+names people search for the stars by. Some stars have only names: nearby stars best known
+by a name SIMBAD spells otherwise (Lalande 21185, SIMBAD's LAL 21185).
 
 The file is the catalog's source and is reviewed like code. A release is the file as it
 stands: its identifier is the date and the start of the file's checksum, so an unchanged
 file is skipped and a changed one is a new release. Loading checks every value (known
 quantity, its unit, positive errors, a well-formed bibcode) and stops at the first problem.
+
+Where papers disagree, the order of a star's values is the decision: the API takes the
+first usable value of each kind, as the file's Precedence rules order them. Loading checks
+the one rule a program can: a preprint comes after the published values of its kind.
 """
 
 from __future__ import annotations
@@ -45,7 +50,9 @@ CATALOG = CatalogInfo(
         "Values for well-known stars that the hosted catalogs miss or can't place, each "
         "copied by hand from the publication its reference names: measured angular "
         "diameters, parallaxes from radio interferometry, distances from cluster or "
-        "association membership, effective temperatures, luminosities and published radii."
+        "association membership, effective temperatures, luminosities and published radii. "
+        "It also gives some nearby stars the names they are best known by, where SIMBAD "
+        "spells them otherwise (Lalande 21185, SIMBAD's LAL 21185)."
     ),
     citation="Compiled by Arcosmos. Cite the publication given for each value.",
 )
@@ -138,10 +145,48 @@ def parse(source: str) -> Compilation:
             raise IngestError(f"{where}: values must be an array of tables ([[star.values]])")
         if not values and not names_given:
             raise IngestError(f"{where}: has neither values nor names")
-        for j, v in enumerate(values, start=1):
-            entries.append({"star": name,
-                            **parse_value(f"{where}, value {j}", v, UNITS, SIGNED)})
+        star_entries = [{"star": name, **parse_value(f"{where}, value {j}", v, UNITS, SIGNED)}
+                        for j, v in enumerate(values, start=1)]
+        check_preprints(where, star_entries)
+        entries.extend(star_entries)
     return Compilation(entries, aliases)
+
+
+# The kinds of value the API and the apps take the first usable one of (Precedence, in the
+# file's header). A luminosity is one only with a temperature from its paper: the pair, placed
+# where its luminosity is.
+KINDS = {
+    "angular_diameter_limb_darkened": "angular diameter",
+    "parallax": "distance",
+    "distance": "distance",
+    "luminosity": "luminosity and temperature",
+    "log_luminosity": "luminosity and temperature",
+    "radius": "radius",
+}
+
+
+def is_preprint(bibcode: str) -> bool:
+    """An arXiv preprint, as ADS writes its bibcode: 2026arXiv260931362S."""
+    return bibcode[4:9] == "arXiv"
+
+
+def check_preprints(where: str, values: list[dict[str, Any]]) -> None:
+    """Precedence, rule 3: a star's preprint comes after every published value of its kind,
+    so it can't lead when the values ahead of it turn out unusable."""
+    with_temperature = {v["bibcode"] for v in values if v["quantity"] == "effective_temperature"}
+    first_preprint: dict[str, str] = {}
+    for v in values:
+        kind = KINDS.get(v["quantity"])
+        if kind is None or (kind == "luminosity and temperature"
+                            and v["bibcode"] not in with_temperature):
+            continue
+        if is_preprint(v["bibcode"]):
+            first_preprint.setdefault(kind, v["bibcode"])
+        elif kind in first_preprint:
+            raise IngestError(
+                f"{where}: the preprint {first_preprint[kind]}'s {kind} is listed before "
+                f"{v['bibcode']}'s; a preprint comes after every published value of its kind "
+                f"(Precedence, rule 3)")
 
 
 class LiteratureJob:

@@ -163,7 +163,12 @@ function Measurements() {
           with the <Code>method</Code> used and the <Code>inputs</Code> it used, each as listed in
           the measurements. So far that is a star's radius, from the best evidence it has: a
           measured angular diameter and a parallax or distance first, then an estimated diameter,
-          then a luminosity and a temperature from one paper.
+          then a luminosity and a temperature from one paper. For the famous stars in Arcosmos's{" "}
+          <Link to="/sources/literature" className={LINK_CLASS}>
+            literature compilation
+          </Link>
+          , as Betelgeuse is, its values come first, in the order its rules set where papers
+          disagree.
         </p>
         <Example name="derived" />
         <p>

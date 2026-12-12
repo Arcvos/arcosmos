@@ -149,9 +149,14 @@ never writes it.
 
 The literature compilation (`curated/literature.toml`) is written by hand: values for
 well-known stars that the catalogs miss or can't place, each copied from the paper its
-bibcode names, and names people search for them by. The file's header gives the rules.
-`pnpm ingest literature` checks every value and loads `literature.entries` (one row per
-value, with its quantity and unit) and `literature.aliases`. Its release is the date and the
+bibcode names, and names people search for them by. Some stars have names alone: nearby
+stars best known by a name SIMBAD spells otherwise (Lalande 21185, SIMBAD's LAL 21185).
+The file's header gives the rules.
+Where papers disagree, the order of a star's values is the decision: the API takes the
+first usable one of each kind, by the header's Precedence rules, not the most precise.
+`pnpm ingest literature` checks every value, and that a star's preprint comes after the
+published values of its kind, then loads `literature.entries` (one row per value, in the
+file's order, with its quantity and unit) and `literature.aliases`. Its release is the date and the
 start of the file's checksum, so loading an unchanged file is skipped. Identity sync links
 each star by its `name` and adds its aliases as identifiers (namespace `popular_name`) and its
 `display_name`, if any, as its canonical name (namespace `display_name`), so

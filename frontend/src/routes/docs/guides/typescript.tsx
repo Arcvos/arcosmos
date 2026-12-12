@@ -56,7 +56,7 @@ console.log(data.distance.value, data.distance.unit); // 2.867592811682429 pc
 // GET /objects/{identifier}/nearby?radius=10 ly&has_planets=true: then the query
 const nearby = await astro.objects.nearby("Sun", { radius: "10 ly", has_planets: true });
 console.log(nearby.data.map((s) => s.object?.canonical_name));
-// [ 'Proxima Centauri', "Barnard's star", 'GJ 411' ]
+// [ 'Proxima Centauri', "Barnard's star", 'Lalande 21185' ]
 
 // POST /objects/resolve: the body
 const resolved = await astro.objects.resolve({ identifiers: ["Vega", "HD 209458"] });

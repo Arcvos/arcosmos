@@ -93,8 +93,13 @@ export function Section({
   );
 }
 
-export function List({ children }: { children: React.ReactNode }) {
-  return <ul className="flex list-disc flex-col gap-2 pl-5 marker:text-nebula-soft">{children}</ul>;
+/** A list in a section's text, numbered when the order is what it says (a ranking, steps). */
+export function List({ children, ordered }: { children: React.ReactNode; ordered?: boolean }) {
+  return ordered ? (
+    <ol className="flex list-decimal flex-col gap-2 pl-5 marker:text-nebula-soft">{children}</ol>
+  ) : (
+    <ul className="flex list-disc flex-col gap-2 pl-5 marker:text-nebula-soft">{children}</ul>
+  );
 }
 
 /** The look of a link to another page of the site, inside a section's text. */

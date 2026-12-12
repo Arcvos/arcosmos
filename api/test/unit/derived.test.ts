@@ -161,14 +161,32 @@ describe('radius from angular diameter and parallax', () => {
     expect(radiusDistance([SIMBAD_PLX, lit('parallax', 0.83, 0.2, 'mas')])).toBe(SIMBAD_PLX)
   })
 
-  it('takes the compilation\'s most precise distance, parallax or not', () => {
-    // VY CMa: two maser parallaxes, and the paper's average of them, more precise than either.
+  it('takes the compilation\'s first usable diameter, as its curators order them, not the most precise', () => {
+    // Alnilam: VERITAS's 0.660 ± 0.018 mas, then PIONIER's 0.667 ± 0.035.
+    const veritas = [lit('angular_diameter_limb_darkened', 0.66, 0.018)]
+    const pionier = [lit('angular_diameter_limb_darkened', 0.667, 0.035)]
+    expect(radiusDiameter([veritas, pionier])).toBe(veritas[0])
+    expect(radiusDiameter([pionier, veritas])).toBe(pionier[0])
+    // One without an error isn't usable, and the next is taken.
+    const bare = [lit('angular_diameter_limb_darkened', 0.7, null)]
+    expect(radiusDiameter([bare, pionier, veritas])).toBe(pionier[0])
+    // The catalogs' own are still ranked by precision, after the compilation's.
+    const precise = row(0.65, 0.63, 0.005)
+    expect(radiusDiameter([precise, pionier])).toBe(pionier[0])
+    expect(radiusDiameter([row(0.65, 0.63, 0.02), precise])).toBe(precise[0])
+  })
+
+  it('takes the compilation\'s first usable distance, parallax or not, as its curators order them', () => {
+    // VY CMa: the paper's average of two maser parallaxes, listed before them.
     const choi = lit('parallax', 0.88, 0.08, 'mas') // 9.1%
     const zhang = lit('parallax', 0.83, 0.08, 'mas') // 9.6%
     const mean = lit('distance', 1.17, null, 'kpc', { uncertainty: { kind: 'asymmetric', plus: 0.08, minus: -0.07 } }) // 6.8%
-    expect(radiusDistance([choi, zhang, mean])).toBe(mean)
-    expect(radiusDistance([choi, zhang])).toBe(choi)
-    expect(radiusDistance([lit('distance', 1.17, 0.2, 'kpc'), zhang])).toBe(zhang)
+    expect(radiusDistance([mean, choi, zhang])).toBe(mean)
+    // Listed first, the less precise is still taken: the order is the curators' decision.
+    expect(radiusDistance([choi, zhang, mean])).toBe(choi)
+    expect(radiusDistance([zhang, choi])).toBe(zhang)
+    // Unusable ones are passed over: a parallax under 5 sigma, a distance without an error.
+    expect(radiusDistance([lit('parallax', 0.83, 0.2, 'mas'), lit('distance', 1.17, null, 'kpc'), zhang])).toBe(zhang)
   })
 
   it('places a diameter at the compilation\'s distance when no parallax is usable', () => {
@@ -184,11 +202,12 @@ describe('radius from angular diameter and parallax', () => {
     expect(r.uncertainty!.value).toBeCloseTo(value * Math.hypot(0.3 / 11.3, 0.08 / 1.17), 9)
     expect(r.inputs).toEqual([diameter, distance])
 
-    // In pc too; a more precise curated parallax wins; an estimate gets its own method.
+    // In pc too; the first curated distance wins, a parallax or not; an estimate gets its own method.
     const pc = lit('distance', 1170, 80, 'pc')
+    const plx = lit('parallax', 0.855, 0.03, 'mas')
     expect(radiusFromAngularDiameter([[diameter], [pc]])!.value).toBeCloseTo(value, 9)
-    expect(radiusFromAngularDiameter([[diameter], [pc], [lit('parallax', 0.855, 0.03, 'mas')]])!.method)
-      .toBe('angular_diameter_and_parallax')
+    expect(radiusFromAngularDiameter([[diameter], [pc], [plx]])!.method).toBe('angular_diameter_and_distance')
+    expect(radiusFromAngularDiameter([[diameter], [plx], [pc]])!.method).toBe('angular_diameter_and_parallax')
     // A curated distance comes before the catalogs' parallax.
     expect(radiusFromAngularDiameter([[diameter], [pc], [SIMBAD_PLX]])!.method)
       .toBe('angular_diameter_and_distance')
@@ -201,8 +220,6 @@ describe('radius from angular diameter and parallax', () => {
     expect(radiusDistance([m('distance', 1.2, 0.1, 'gcns', { unit: 'kpc' })])).toBeNull()
     expect(radiusDistance([lit('distance', 1.2, null, 'kpc')])).toBeNull()
     expect(radiusDistance([lit('distance', 1.2, 0.1, 'ly')])).toBeNull()
-    const precise = lit('distance', 1.2, 0.05, 'kpc')
-    expect(radiusDistance([lit('distance', 1.1, 0.2, 'kpc'), precise])).toBe(precise)
     expect(radiusFromAngularDiameter([[diameter], [lit('distance', 1.2, null, 'kpc')]])).toBeNull()
   })
 
@@ -233,14 +250,14 @@ describe('radius from luminosity and temperature', () => {
     ])!.value).toBe(1)
   })
 
-  it('propagates errors, reads a log luminosity, and takes the most precise pair', () => {
-    const pair = (bibcode: string, logL: number, eLogL: number, t: number, eT: number) => [
-      lit('log_luminosity', logL, eLogL, 'log10(L_sun)', { reference: ref(bibcode) }),
-      lit('effective_temperature', t, eT, 'K', { reference: ref(bibcode) }),
-    ]
-    const loose = pair(FOK, 5.64, 0.2, 3200, 300)
+  const pair = (bibcode: string, logL: number, eLogL: number | null, t: number, eT: number | null) => [
+    lit('log_luminosity', logL, eLogL, 'log10(L_sun)', { reference: ref(bibcode) }),
+    lit('effective_temperature', t, eT, 'K', { reference: ref(bibcode) }),
+  ]
+
+  it('propagates errors and reads a log luminosity', () => {
     const tight = pair(LATER, 5.51, 0.05, 3200, 100)
-    const r = radiusFromLuminosity([...loose, ...tight])!
+    const r = radiusFromLuminosity(tight)!
     expect(r.inputs).toEqual(tight)
     const L = 10 ** 5.51
     const value = Math.sqrt(L) * (NOMINAL_SOLAR_TEMPERATURE / 3200) ** 2
@@ -248,6 +265,30 @@ describe('radius from luminosity and temperature', () => {
     // The log luminosity's error converts end by end, and the larger side counts: 10^0.05 - 1
     // of L (12.2%), wider than first order's ln 10 × 0.05 (11.5%).
     expect(r.uncertainty!.value).toBeCloseTo(value * Math.hypot((10 ** 0.05 - 1) / 2, 2 * 100 / 3200), 6)
+  })
+
+  it('takes the first pair the compilation lists, as its curators order them, not the most precise', () => {
+    const loose = pair(FOK, 5.64, 0.2, 3200, 300)
+    const tight = pair(LATER, 5.51, 0.05, 3200, 100)
+    expect(radiusFromLuminosity([...loose, ...tight])!.inputs).toEqual(loose)
+    expect(radiusFromLuminosity([...tight, ...loose])!.inputs).toEqual(tight)
+    // Stephenson 2-18: Fok et al.'s pair, without errors, before a preprint's with one.
+    const fok = pair(FOK, 5.64, null, 3200, null)
+    const preprint = [
+      lit('luminosity', 321_000, 115_000, 'L_sun', { reference: ref('2026arXiv260931362S') }),
+      lit('effective_temperature', 3200, null, 'K', { reference: ref('2026arXiv260931362S') }),
+    ]
+    expect(radiusFromLuminosity([...fok, ...preprint])!.inputs).toEqual(fok)
+    expect(radiusFromLuminosity([...preprint, ...fok])!.inputs).toEqual(preprint)
+  })
+
+  it('passes over a luminosity whose paper gives no temperature, and places a pair by its luminosity', () => {
+    const alone = lit('luminosity', 630_000, null, 'L_sun', { reference: ref(LATER) })
+    const fok = pair(FOK, 5.64, null, 3200, null)
+    expect(radiusFromLuminosity([alone, ...fok])!.inputs).toEqual(fok)
+    // A paper's temperature listed before another's luminosity doesn't move its pair ahead.
+    const [laterL, laterT] = pair(LATER, 5.51, 0.05, 3200, 100)
+    expect(radiusFromLuminosity([laterT, fok[0], fok[1], laterL])!.inputs).toEqual(fok)
   })
 
   it('pairs only values from one paper in the compilation', () => {

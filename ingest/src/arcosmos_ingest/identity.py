@@ -79,11 +79,20 @@ DERIVED_PLANET_NAME_CONFIDENCE = 0.9
 # SIMBAD's main identifier is its editors' choice, so it leads when it's a proper name
 # ('NAME Proxima Centauri' over 'NAME Proxima'). A traditional name ('Aldebaran') beats
 # another source's name that is really a designation ('alf Tau', the Exoplanet Archive's
-# host name), which beats SIMBAD's other proper names ('Bergfors-6' for WASP-12). A main
-# identifier that is a designation comes last. _set_canonical_names defines the kinds.
+# host name), which beats SIMBAD's other proper names ('Bergfors-6' for WASP-12). SIMBAD's
+# designations that serve nearby stars as names (SIMBAD_NAME_DESIGNATIONS: 'Wolf 359',
+# 'Ross 154', 'AD Leo') beat our catalogs' designations ('GJ 406'). A main identifier that
+# is any other designation comes last. _set_canonical_names defines the kinds.
+# SIMBAD namespaces whose designations people use as names, best first: Bayer and
+# Flamsteed ('eps Eri', '61 Cyg A'), the Wolf and Ross proper-motion catalogs, then GCVS
+# variable-star names ('AD Leo', 'EV Lac'). Each is a kind 'simbad:<namespace>'. A GCVS
+# name that is only a number ('V1285 Aql') is 'simbad:variable_star_number', after HIP.
+SIMBAD_NAME_DESIGNATIONS = ["bayer_flamsteed", "wolf", "ross", "variable_star"]
 CANONICAL_NAME_ORDER = ["display_name", "simbad_main_name", "name", "simbad_traditional_name",
-                        "name_designation", "simbad_name", "gj", "hd", "hip", "cns5",
-                        "gaia_dr3", "tic", "gaia_dr2", "simbad_main"]
+                        "name_designation", "simbad_name",
+                        *(f"simbad:{n}" for n in SIMBAD_NAME_DESIGNATIONS),
+                        "gj", "hd", "hip", "simbad:variable_star_number", "cns5", "gaia_dr3",
+                        "tic", "gaia_dr2", "simbad_main"]
 # Linking an object to a SIMBAD object by a shared identifier: identifiers below this
 # confidence don't count, and the best match must reach it.
 MIN_SIMBAD_LINK = 0.9
@@ -1517,6 +1526,16 @@ def _set_canonical_names(conn: psycopg.Connection, inputs: dict, stats: dict) ->
     digits ('Proxima Centauri b', over the archive's 'Proxima Cen b'). SIMBAD files some
     planet designations that way too ('NAME CD-59 7727Ab', 'NAME G 139-21b'), which beat
     the archive's own names ('WASP-145 A b', 'GJ 1214 b'): about 200 planets.
+
+    SIMBAD's designations in SIMBAD_NAME_DESIGNATIONS compete only for objects our own
+    catalogs give names or designations to. There they beat our designations: CNS5's
+    'GJ 406' would otherwise name Wolf 359, whose SIMBAD main identifier is a designation
+    and so came last. Ross 154's main identifier is 'CD-23 14742', so any of the object's
+    identifiers counts, not only the main one. Objects only SIMBAD knows keep SIMBAD's main
+    identifier: there, SIMBAD's editors chose it over the object's other designations. A
+    designation written as another SIMBAD object's is written doesn't count: GJ 9332 A is
+    SIMBAD's '* Y Vel', and the Mira 'V* Y Vel' is another star. Case still tells names
+    apart here, as normalizing doesn't: 'eps Ind B' is the brown dwarf, 'eps Ind b' a planet.
     """
     own_candidates = sql.SQL("""
         select object_id, namespace, identifier, confidence from object_identifiers
@@ -1564,6 +1583,21 @@ def _set_canonical_names(conn: psycopg.Connection, inputs: dict, stats: dict) ->
             from object_catalog_records r
             join {basic} b on b.oid = r.record_key::bigint
             where r.catalog_id = {simbad} and r.confidence >= 0.9
+            union all
+            select r.object_id,
+                   'simbad:' || case when i.namespace = 'variable_star'
+                                          and simbad_display_name(i.id) ~ '^V[0-9]'
+                                     then 'variable_star_number' else i.namespace end,
+                   simbad_display_name(i.id), r.confidence
+            from (select distinct object_id from own_names) d
+            join object_catalog_records r on r.object_id = d.object_id
+                                         and r.catalog_id = {simbad}
+            join {ident} i on i.oidref = r.record_key::bigint
+                          and i.namespace = any(%(designations)s)
+            where r.confidence >= 0.9
+              and not exists (select 1 from {ident} j
+                              where j.normalized = i.normalized and j.oidref <> i.oidref
+                                and simbad_display_name(j.id) = simbad_display_name(i.id))
         """).format(ident=s["ident"], basic=s["basic"], simbad=sql.Literal(SIMBAD_ID))
     # The other sources' names (some 40,000) first, so SIMBAD's can be weighed against them.
     conn.execute(sql.SQL("""
@@ -1580,7 +1614,8 @@ def _set_canonical_names(conn: psycopg.Connection, inputs: dict, stats: dict) ->
         from (select * from own_names {simbad}) candidates
         order by object_id, array_position(%(order)s::text[], namespace),
                  confidence desc, length(identifier), identifier
-    """).format(simbad=simbad_candidates), {"order": CANONICAL_NAME_ORDER})
+    """).format(simbad=simbad_candidates), {"order": CANONICAL_NAME_ORDER,
+                                            "designations": SIMBAD_NAME_DESIGNATIONS})
     conn.execute("analyze best_names")
     renamed = conn.execute("""
         update astronomical_objects o

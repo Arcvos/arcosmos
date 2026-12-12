@@ -29,7 +29,10 @@ export const Route = createFileRoute("/sources/literature")({
 
 const FACTS: Fact[] = [
   { label: "Compiled by", value: "Arcosmos, from the papers cited for each value" },
-  { label: "Covers", value: "13 famous supergiants and hypergiants so far" },
+  {
+    label: "Covers",
+    value: "15 famous supergiants and hypergiants so far, and the names of 18 nearby stars",
+  },
   { label: "In Arcosmos", value: "Hosted in full, each change a new release" },
   { label: "Credit", value: "The paper given for each value" },
 ];
@@ -61,7 +64,9 @@ function LiteraturePage() {
           The largest and most luminous stars are often the hardest to measure, and the hosted
           catalogs miss many of them. VY Canis Majoris's diameter was measured in a paper JMDC
           doesn't hold. μ Cephei has no usable parallax. Stephenson 2-18's size has only ever been
-          inferred from its luminosity and temperature.
+          inferred from its luminosity and temperature. And where the catalogs do hold a star, as
+          they hold Betelgeuse and Antares, its size can rest on a dated parallax or a diameter
+          measured in a molecular band.
         </p>
         <p>
           So Arcosmos compiles values for them from the papers themselves: measured angular
@@ -114,6 +119,35 @@ function LiteraturePage() {
           </li>
         </List>
         <p>
+          Where papers disagree, the order the file lists a star's values in is the decision. For
+          its diameter, its distance, its luminosity and temperature, and its published radius,
+          Arcosmos uses the first value it can, not the most precise. Each star's values are put in
+          order by these rules, each deciding only where those before it don't:
+        </p>
+        <List ordered>
+          <li>
+            Not superseded. A value replaced by a later measurement with better data, revised by its
+            authors, or shown wrong by a later paper never comes first. It stays listed, with a note
+            saying why.
+          </li>
+          <li>
+            The more direct method. A distance from a parallax, or from the parallaxes of a
+            cluster's members, comes before one from the star's motion or brightness, or from
+            comparing it with another star. A temperature fitted to a spectrum comes before one
+            assumed.
+          </li>
+          <li>Published papers before preprints. Loading checks this one.</li>
+          <li>Values that assume the star's adopted distance before those that assume another.</li>
+          <li>The more precise.</li>
+          <li>The newer.</li>
+        </List>
+        <p>
+          A new paper comes first only where the rules put it first: newer data wins as a better
+          measurement, not for being newer. Stephenson 2-18's radius is computed from Fok et al.
+          (2012), about 2,150 R☉. A 2026 preprint would give about 1,840 R☉, and waits until it is
+          published.
+        </p>
+        <p>
           Loading checks every value: a known quantity, an accepted unit, positive errors and a
           well-formed bibcode. Each change to the file is a new release, named for its date and
           checksum, so a result always says which version of the compilation it used.
@@ -131,8 +165,8 @@ function LiteraturePage() {
             since it was chosen for that star.
           </li>
           <li>
-            So do its distances. VY Canis Majoris's radius is computed at 1.17 kpc, the mean of two
-            maser parallaxes, which is more precise than either alone.
+            So do its distances. VY Canis Majoris's radius is computed at 1.17 kpc, the mean of its
+            two maser parallaxes, which the file lists before either.
           </li>
           <li>
             Where no diameter can be placed, a luminosity and a temperature from one paper give the
@@ -143,6 +177,17 @@ function LiteraturePage() {
             disputed, so it shows its first published radius, 972 ± 228 R☉ (Montargès et al. 2019),
             rather than one computed at a guessed distance.
           </li>
+          <li>
+            Betelgeuse's radius is computed at the parallax of MacLeod et al. (2025), 5.8 ± 0.4 mas,
+            from Hipparcos and radio positions fitted with its companion. The parallaxes before it,
+            from 4.5 to 6.6 mas, would make it anywhere from about 700 to 1,010 R☉.
+          </li>
+          <li>
+            Antares keeps Hipparcos's parallax, 5.89 ± 1.00 mas: Gaia measured none, and the groups
+            in Upper Scorpius named after it took it in by its place on the sky, not its own
+            parallax. Its diameter is a K-band continuum one, in place of the catalogs' 800 nm
+            diameter, which its molecular layers enlarge.
+          </li>
         </List>
         <p>
           Three stars whose SIMBAD names are only designations go by the names astronomers use:
@@ -150,6 +195,12 @@ function LiteraturePage() {
           goes by the Garnet Star, the name the IAU approved for it in 2024, rather than Erakis, an
           older name SIMBAD also lists. Other familiar names, such as St2-18 for Stephenson 2-18,
           resolve to the star without renaming it.
+        </p>
+        <p>
+          The compilation also holds names alone, with no values, for nearby stars best known by a
+          name SIMBAD spells otherwise: Lalande 21185 (SIMBAD's LAL 21185), Groombridge 34 and 1618,
+          Struve 2398, Kruger 60 and Luyten 726-8, among others. Lacaille 9352 goes by that name
+          rather than GJ 887, the name its planets' entries in the NASA Exoplanet Archive give it.
         </p>
         <p>
           The{" "}

@@ -91,6 +91,52 @@ def test_signed_quantities_may_be_negative():
     assert parse(log_l).entries[1]["value"] == -0.5
 
 
+PREPRINT = "2026arXiv260931362S"
+
+
+def value(quantity: str, number: float, unit: str, bibcode: str) -> str:
+    return f'''
+  [[star.values]]
+  quantity = "{quantity}"
+  value = {number}
+  unit = "{unit}"
+  basis = "a method"
+  bibcode = "{bibcode}"
+'''
+
+
+def test_a_preprint_comes_after_the_published_values_of_its_kind():
+    published = value("parallax", 0.83, "mas", "2012ApJ...744...23Z")
+    preprint = value("parallax", 0.9, "mas", PREPRINT)
+    assert len(parse(STAR + published + preprint).entries) == 4
+    with pytest.raises(IngestError, match=f"the preprint {PREPRINT}'s distance is listed before "
+                                          "2012ApJ...744...23Z's"):
+        parse(STAR + preprint + published)
+    # The first published value of the kind is the curated distance, so a preprint parallax
+    # listed before it fails too: a parallax and a distance are one kind.
+    with pytest.raises(IngestError, match="distance is listed before 2012A&A...540L..12W's"):
+        parse(STAR.replace('  [[star.values]]\n  quantity = "distance"',
+                           preprint + '\n  [[star.values]]\n  quantity = "distance"'))
+
+
+def test_a_luminosity_is_placed_as_a_pair_only_with_its_papers_temperature():
+    published = (value("log_luminosity", 5.64, "log10(L_sun)", "2012ApJ...760...65F")
+                 + value("effective_temperature", 3200, "K", "2012ApJ...760...65F"))
+    lone = value("luminosity", 630000, "L_sun", "2020AJ....160..145H")
+    pair = (value("luminosity", 321000, "L_sun", PREPRINT)
+            + value("effective_temperature", 3200, "K", PREPRINT))
+    # A preprint's pair after the published pair, or a published luminosity without its
+    # temperature after the preprint's pair: either is fine.
+    parse(STAR + published + pair + lone)
+    with pytest.raises(IngestError, match="luminosity and temperature is listed before"):
+        parse(STAR + pair + published)
+    # A preprint's luminosity without a temperature is no pair, and may go anywhere.
+    parse(STAR + value("luminosity", 321000, "L_sun", PREPRINT) + published)
+    # Kinds no choice is made among (a uniform disk) may too.
+    parse(STAR + value("angular_diameter_uniform_disk", 18.7, "mas", PREPRINT)
+          + value("angular_diameter_uniform_disk", 18.7, "mas", "2004ApJ...605..436M"))
+
+
 def test_the_compilation_itself_is_valid():
     c = parse(SOURCE.read_text(encoding="utf-8"))
     assert c.entries, "the compilation has no values"
