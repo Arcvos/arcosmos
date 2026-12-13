@@ -46,6 +46,10 @@ export const SHARE_IMAGES = {
     src: "/share/system.jpg",
     alt: "TRAPPIST-1's seven planets on their orbits around their star, with the words System viewer.",
   },
+  habitableZone: {
+    src: "/share/habitable-zone.jpg",
+    alt: "A chart of thousands of exoplanets by the starlight each receives and its star's temperature, with the habitable zone as a slanting green band and Venus, Earth and Mars marked, beside the words Habitable zone chart.",
+  },
   constellations: {
     src: "/share/constellations.jpg",
     alt: "Orion's stars joined into its figure, Betelgeuse and Rigel named, with the words Constellations.",
@@ -71,6 +75,7 @@ const APP_IMAGES: Record<string, ShareImage> = {
   "/apps/neighborhood": SHARE_IMAGES.neighborhood,
   "/apps/hr": SHARE_IMAGES.hr,
   "/apps/system": SHARE_IMAGES.system,
+  "/apps/habitable-zone": SHARE_IMAGES.habitableZone,
   "/apps/constellations": SHARE_IMAGES.constellations,
 };
 

@@ -6,7 +6,8 @@ export type AppRoute =
   | "/apps/system"
   | "/apps/neighborhood"
   | "/apps/gaia"
-  | "/apps/hr";
+  | "/apps/hr"
+  | "/apps/habitable-zone";
 
 /** An example query, and what it shows (as the link's title). */
 export interface Example {

@@ -84,6 +84,11 @@ export const MAIN_SEQUENCE: readonly MainSequenceStar[] = ROWS.filter(
   ([, t]) => t >= LOWEST && t <= HIGHEST,
 ).map(([type, temperature, logLuminosity]) => ({ type, temperature, logLuminosity }));
 
+/** Every row of the table, F0 V to M9.5 V, hottest first: the habitable zone chart's spectral classes. */
+export const MAIN_SEQUENCE_TABLE: readonly MainSequenceStar[] = ROWS.map(
+  ([type, temperature, logLuminosity]) => ({ type, temperature, logLuminosity }),
+);
+
 /** The row a URL's `star` names ("K5V", any case, spaces aside), or null. */
 export function mainSequenceStar(type: string | undefined): MainSequenceStar | null {
   if (!type) return null;

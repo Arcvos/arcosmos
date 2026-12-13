@@ -35,6 +35,7 @@ export type AppLabel =
   | "sizes"
   | "scale"
   | "hr"
+  | "habitable-zone"
   | "constellations"
   | "lists"
   | "labs"

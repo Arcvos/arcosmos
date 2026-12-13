@@ -9,6 +9,7 @@ const APPS: ReadonlySet<AppLabel> = new Set([
   "gaia",
   "sizes",
   "hr",
+  "habitable-zone",
 ]);
 
 /** How many names a search box offers. */

@@ -2,6 +2,7 @@ import type { LinkProps } from "@tanstack/react-router";
 import { SIZES_HOME } from "./sizes/examples";
 import {
   ChartScatterIcon,
+  EarthIcon,
   ListChecksIcon,
   OrbitIcon,
   ScalingIcon,
@@ -90,6 +91,14 @@ export const APPS: AppEntry[] = [
     summary:
       "See an exoplanet system's planets on their orbits, from TRAPPIST-1's seven to Kepler-90's eight, with every parameter set the NASA Exoplanet Archive lists side by side.",
     icon: SunIcon,
+  },
+  {
+    title: "Habitable zone chart",
+    to: "/apps/habitable-zone",
+    description: "Every known exoplanet by its starlight and its star, against the habitable zone.",
+    summary:
+      "Every exoplanet with a known starlight, plotted against its star's temperature over the habitable zone, the band where an Earth-like planet could keep liquid water. Find the rocky planets in the zone, filter by size, discovery method and distance, and select any group to count and download.",
+    icon: EarthIcon,
   },
   {
     title: "Star size comparison",

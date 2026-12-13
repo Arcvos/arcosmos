@@ -1710,9 +1710,9 @@ the shared component allows null wherever it is used.
   - locally, from `frontend/.dev.vars`;
   - when deployed, set with `wrangler secret put ARCOSMOS_API_KEY`.
 - With each call, `api(app)` also sends the visitor's `cf-connecting-ip`, and the app label
-  (`lookup`, `system`, `resolve`, `neighborhood`, `gaia`, `sizes`, `hr`, `constellations`, `labs`, `api-keys`,
-  `account`, `lists` for the star lists, `sitemap` for the sitemap's object pages, and `scale`
-  for the scale-of-the-universe prototype).
+  (`lookup`, `system`, `resolve`, `neighborhood`, `gaia`, `sizes`, `hr`, `habitable-zone`,
+  `constellations`, `labs`, `api-keys`, `account`, `lists` for the star lists, `sitemap` for
+  the sitemap's object pages, and `scale` for the scale-of-the-universe prototype).
 - Requests travel over the `API` service binding (`apiFetch` in `server/api.ts`), never a
   plain `fetch` to the API's URL. A Worker can't fetch another Worker on the same
   workers.dev subdomain or zone: it gets error 1042. `API_URL` is only the public address
@@ -2317,6 +2317,48 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     - **The page names the zone:** its title and description name the planets in the
       conservative zone (`zoneSummaryOf`). Its notes below the frame say what's drawn, from
       what, and what the model leaves out, in the server's HTML.
+- **Habitable zone chart** (`/apps/habitable-zone?q=…&sizes=…&calcr=true&calc=hide&method=…&ly=…&sel=…&masses=true`,
+  `components/apps/hz/`, `server/habitable-zone.ts`; built 2026-12-13, phase 3 of the
+  habitable zone plan). Every archive planet with a published starlight and star
+  temperature (5,821 of 6,464), across by starlight (log, more to the left) and up by its
+  star's temperature, over the zone. **Its look is provisional,** as the system viewer's
+  zone is: the labs' design is being reworked.
+  - **Data.** It loads `GET /exoplanets/all` once (`planets.ts`), through its own relay at
+    `/apps/habitable-zone/planets.arrow` and the app label `habitable-zone`, and keeps it as
+    typed arrays (`placePlanets` in `chart.ts`). A starlight or temperature that is a limit
+    isn't plotted.
+  - **The zone is the package's** (`habitableZoneFlux`, `habitableZonePlace`), so a count here
+    and a ring in the system viewer agree. The band is drawn only over the model's 2600 to
+    7200 K, conservative inside optimistic; "Other masses" (`masses=true`) adds the runaway
+    greenhouse edge for 0.1 and 5 M⊕, dashed. A planet whose star lies outside is placed by
+    the nearest end's edges, counted, and its card says so.
+  - **Sizes** by the radius a paper measured: rocky to 1.6 R⊕, giant above 6, between them
+    (`sizeOfRadius`). A radius the archive calculated from the mass counts as no measured
+    radius unless `calcr=true`, and is drawn hollow either way. Points are colored by the size
+    the filters count, so hiding a size hides every point of its color.
+  - **Filters** (all in the URL): sizes, calculated radii, `calc=hide` (only papers'
+    starlight), discovery method, distance from the Sun (`ly`).
+  - **The Sun's planets** are marked from `GET /objects/Sun/system`, at L / a² with the Sun's
+    nominal luminosity and temperature (`solar.ts`), so Earth sits at 1.
+  - **A search** (`q`) asks `GET /objects/{q}/system`: a star's planets are ringed and listed
+    with their zones, and a planet named is picked too. Only `q` reaches the server.
+  - **A picked planet's card** gives its starlight, star temperature, radius and distance as
+    published, with errors, its place by both zones, and L / a² where it differs from the
+    archive's starlight by more than 20%. Its papers come from `GET /objects/{id}` and its
+    star's, asked for on the pick (`usePapers.ts`). The archive keeps a star's values per
+    planet, and the star's record is its first planet's row, so a temperature from another
+    row is named as such. It links to the system viewer, the object's page and the size
+    comparison beside Earth (a measured radius only).
+  - **Box selection** (Shift + drag, B, or the button; `sel` as starlight and temperature)
+    counts the planets by size and zone, and downloads them as CSV (`export.ts`): values as
+    published, each planet's place, and whether its star lies outside the model.
+  - **Controls:** drag pans, scrolling, pinch and double click zoom, 0 shows the zone's
+    window, A every planet, a click picks (one of the Sun's planets first), Escape clears.
+    Names give way where another name is (`drawMarks` in `draw.ts`).
+  - Its page is one canonical, `/apps/habitable-zone`, titled for a search's object
+    ("TRAPPIST-1 and the habitable zone"); its share image is `habitable-zone.jpg`.
+  - **Not built yet:** Gaia DR4's exoplanet candidates on the chart, a planet's swing on an
+    eccentric orbit, and the lab's activities.
 - **Batch resolver** (`/apps/resolve`). Its state lives in the page, not the URL, since a list
   doesn't fit in one:
   - It sends a pasted list of up to 500 lines as batches of 100, one `POST /objects/resolve`
@@ -3241,8 +3283,9 @@ lab, on the H–R diagram, and nothing is charged for or gated but the instructo
   as a slanted band, and the zone as rings in the system viewer. Phase 1 (data and model) was
   built on 2026-12-13: the zone in `@arcosmos/astronomy`, the Sun's planets' orbits and the
   Sun's nominal values in the Solar System compilation, and `GET /exoplanets/all`. Phase 2,
-  the zone in the system viewer, was built the same day (System viewer, above). It is public,
-  and its styling waits on the labs' redesign.
+  the zone in the system viewer, was built the same day (System viewer, above), and phase 3,
+  the chart (`/apps/habitable-zone`, above). Both are public, and their styling waits on the
+  labs' redesign.
 - **Not built yet:** instructor accounts, classes with join codes, saved responses, a
   gradebook, LMS integration, and billing. The sign-in page's wording still speaks only of
   API keys.

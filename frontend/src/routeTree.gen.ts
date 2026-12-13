@@ -26,6 +26,7 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AppsIndexRouteImport } from './routes/apps/index'
 import { Route as AppsConstellationsRouteImport } from './routes/apps/constellations'
 import { Route as AppsGaiaRouteImport } from './routes/apps/gaia'
+import { Route as AppsHabitableZoneRouteImport } from './routes/apps/habitable-zone'
 import { Route as AppsHrRouteImport } from './routes/apps/hr'
 import { Route as AppsLookupRouteImport } from './routes/apps/lookup'
 import { Route as AppsNeighborhoodRouteImport } from './routes/apps/neighborhood'
@@ -54,6 +55,7 @@ import { Route as StarsSlugRouteImport } from './routes/stars/$slug'
 import { Route as SystemsSlugRouteImport } from './routes/systems/$slug'
 import { Route as DotwellKnownOauthAuthorizationServerAuthRouteImport } from './routes/[.]well-known/oauth-authorization-server/auth'
 import { Route as AppsGaiaStarsDotarrowRouteImport } from './routes/apps/gaia/stars[.]arrow'
+import { Route as AppsHabitableZonePlanetsDotarrowRouteImport } from './routes/apps/habitable-zone/planets[.]arrow'
 import { Route as AppsHrStarsDotarrowRouteImport } from './routes/apps/hr/stars[.]arrow'
 import { Route as AppsNeighborhoodStarsDotarrowRouteImport } from './routes/apps/neighborhood/stars[.]arrow'
 import { Route as DocsApiIndexRouteImport } from './routes/docs/api/index'
@@ -156,6 +158,11 @@ const AppsConstellationsRoute = AppsConstellationsRouteImport.update({
 const AppsGaiaRoute = AppsGaiaRouteImport.update({
   id: '/apps/gaia',
   path: '/apps/gaia',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppsHabitableZoneRoute = AppsHabitableZoneRouteImport.update({
+  id: '/apps/habitable-zone',
+  path: '/apps/habitable-zone',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppsHrRoute = AppsHrRouteImport.update({
@@ -300,6 +307,12 @@ const AppsGaiaStarsDotarrowRoute = AppsGaiaStarsDotarrowRouteImport.update({
   path: '/stars.arrow',
   getParentRoute: () => AppsGaiaRoute,
 } as any)
+const AppsHabitableZonePlanetsDotarrowRoute =
+  AppsHabitableZonePlanetsDotarrowRouteImport.update({
+    id: '/planets.arrow',
+    path: '/planets.arrow',
+    getParentRoute: () => AppsHabitableZoneRoute,
+  } as any)
 const AppsHrStarsDotarrowRoute = AppsHrStarsDotarrowRouteImport.update({
   id: '/stars.arrow',
   path: '/stars.arrow',
@@ -410,6 +423,7 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/apps/constellations': typeof AppsConstellationsRoute
   '/apps/gaia': typeof AppsGaiaRouteWithChildren
+  '/apps/habitable-zone': typeof AppsHabitableZoneRouteWithChildren
   '/apps/hr': typeof AppsHrRouteWithChildren
   '/apps/lookup': typeof AppsLookupRoute
   '/apps/neighborhood': typeof AppsNeighborhoodRouteWithChildren
@@ -439,6 +453,7 @@ export interface FileRoutesByFullPath {
   '/sources/': typeof SourcesIndexRoute
   '/.well-known/oauth-authorization-server/auth': typeof DotwellKnownOauthAuthorizationServerAuthRoute
   '/apps/gaia/stars.arrow': typeof AppsGaiaStarsDotarrowRoute
+  '/apps/habitable-zone/planets.arrow': typeof AppsHabitableZonePlanetsDotarrowRoute
   '/apps/hr/stars.arrow': typeof AppsHrStarsDotarrowRoute
   '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
   '/docs/api/interactive': typeof DocsApiInteractiveRoute
@@ -475,6 +490,7 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/apps/constellations': typeof AppsConstellationsRoute
   '/apps/gaia': typeof AppsGaiaRouteWithChildren
+  '/apps/habitable-zone': typeof AppsHabitableZoneRouteWithChildren
   '/apps/hr': typeof AppsHrRouteWithChildren
   '/apps/lookup': typeof AppsLookupRoute
   '/apps/neighborhood': typeof AppsNeighborhoodRouteWithChildren
@@ -504,6 +520,7 @@ export interface FileRoutesByTo {
   '/sources': typeof SourcesIndexRoute
   '/.well-known/oauth-authorization-server/auth': typeof DotwellKnownOauthAuthorizationServerAuthRoute
   '/apps/gaia/stars.arrow': typeof AppsGaiaStarsDotarrowRoute
+  '/apps/habitable-zone/planets.arrow': typeof AppsHabitableZonePlanetsDotarrowRoute
   '/apps/hr/stars.arrow': typeof AppsHrStarsDotarrowRoute
   '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
   '/docs/api/interactive': typeof DocsApiInteractiveRoute
@@ -541,6 +558,7 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/apps/constellations': typeof AppsConstellationsRoute
   '/apps/gaia': typeof AppsGaiaRouteWithChildren
+  '/apps/habitable-zone': typeof AppsHabitableZoneRouteWithChildren
   '/apps/hr': typeof AppsHrRouteWithChildren
   '/apps/lookup': typeof AppsLookupRoute
   '/apps/neighborhood': typeof AppsNeighborhoodRouteWithChildren
@@ -570,6 +588,7 @@ export interface FileRoutesById {
   '/sources/': typeof SourcesIndexRoute
   '/.well-known/oauth-authorization-server/auth': typeof DotwellKnownOauthAuthorizationServerAuthRoute
   '/apps/gaia/stars.arrow': typeof AppsGaiaStarsDotarrowRoute
+  '/apps/habitable-zone/planets.arrow': typeof AppsHabitableZonePlanetsDotarrowRoute
   '/apps/hr/stars.arrow': typeof AppsHrStarsDotarrowRoute
   '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
   '/docs/api/interactive': typeof DocsApiInteractiveRoute
@@ -608,6 +627,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/apps/constellations'
     | '/apps/gaia'
+    | '/apps/habitable-zone'
     | '/apps/hr'
     | '/apps/lookup'
     | '/apps/neighborhood'
@@ -637,6 +657,7 @@ export interface FileRouteTypes {
     | '/sources/'
     | '/.well-known/oauth-authorization-server/auth'
     | '/apps/gaia/stars.arrow'
+    | '/apps/habitable-zone/planets.arrow'
     | '/apps/hr/stars.arrow'
     | '/apps/neighborhood/stars.arrow'
     | '/docs/api/interactive'
@@ -673,6 +694,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/apps/constellations'
     | '/apps/gaia'
+    | '/apps/habitable-zone'
     | '/apps/hr'
     | '/apps/lookup'
     | '/apps/neighborhood'
@@ -702,6 +724,7 @@ export interface FileRouteTypes {
     | '/sources'
     | '/.well-known/oauth-authorization-server/auth'
     | '/apps/gaia/stars.arrow'
+    | '/apps/habitable-zone/planets.arrow'
     | '/apps/hr/stars.arrow'
     | '/apps/neighborhood/stars.arrow'
     | '/docs/api/interactive'
@@ -738,6 +761,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/apps/constellations'
     | '/apps/gaia'
+    | '/apps/habitable-zone'
     | '/apps/hr'
     | '/apps/lookup'
     | '/apps/neighborhood'
@@ -767,6 +791,7 @@ export interface FileRouteTypes {
     | '/sources/'
     | '/.well-known/oauth-authorization-server/auth'
     | '/apps/gaia/stars.arrow'
+    | '/apps/habitable-zone/planets.arrow'
     | '/apps/hr/stars.arrow'
     | '/apps/neighborhood/stars.arrow'
     | '/docs/api/interactive'
@@ -804,6 +829,7 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   AppsConstellationsRoute: typeof AppsConstellationsRoute
   AppsGaiaRoute: typeof AppsGaiaRouteWithChildren
+  AppsHabitableZoneRoute: typeof AppsHabitableZoneRouteWithChildren
   AppsHrRoute: typeof AppsHrRouteWithChildren
   AppsLookupRoute: typeof AppsLookupRoute
   AppsNeighborhoodRoute: typeof AppsNeighborhoodRouteWithChildren
@@ -969,6 +995,13 @@ declare module '@tanstack/react-router' {
       path: '/apps/gaia'
       fullPath: '/apps/gaia'
       preLoaderRoute: typeof AppsGaiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/apps/habitable-zone': {
+      id: '/apps/habitable-zone'
+      path: '/apps/habitable-zone'
+      fullPath: '/apps/habitable-zone'
+      preLoaderRoute: typeof AppsHabitableZoneRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/apps/hr': {
@@ -1167,6 +1200,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppsGaiaStarsDotarrowRouteImport
       parentRoute: typeof AppsGaiaRoute
     }
+    '/apps/habitable-zone/planets.arrow': {
+      id: '/apps/habitable-zone/planets.arrow'
+      path: '/planets.arrow'
+      fullPath: '/apps/habitable-zone/planets.arrow'
+      preLoaderRoute: typeof AppsHabitableZonePlanetsDotarrowRouteImport
+      parentRoute: typeof AppsHabitableZoneRoute
+    }
     '/apps/hr/stars.arrow': {
       id: '/apps/hr/stars.arrow'
       path: '/stars.arrow'
@@ -1308,6 +1348,17 @@ const AppsGaiaRouteWithChildren = AppsGaiaRoute._addFileChildren(
   AppsGaiaRouteChildren,
 )
 
+interface AppsHabitableZoneRouteChildren {
+  AppsHabitableZonePlanetsDotarrowRoute: typeof AppsHabitableZonePlanetsDotarrowRoute
+}
+
+const AppsHabitableZoneRouteChildren: AppsHabitableZoneRouteChildren = {
+  AppsHabitableZonePlanetsDotarrowRoute: AppsHabitableZonePlanetsDotarrowRoute,
+}
+
+const AppsHabitableZoneRouteWithChildren =
+  AppsHabitableZoneRoute._addFileChildren(AppsHabitableZoneRouteChildren)
+
 interface AppsHrRouteChildren {
   AppsHrStarsDotarrowRoute: typeof AppsHrStarsDotarrowRoute
 }
@@ -1347,6 +1398,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   AppsConstellationsRoute: AppsConstellationsRoute,
   AppsGaiaRoute: AppsGaiaRouteWithChildren,
+  AppsHabitableZoneRoute: AppsHabitableZoneRouteWithChildren,
   AppsHrRoute: AppsHrRouteWithChildren,
   AppsLookupRoute: AppsLookupRoute,
   AppsNeighborhoodRoute: AppsNeighborhoodRouteWithChildren,

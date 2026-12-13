@@ -96,6 +96,13 @@ const SHOTS = [
     line: "Exoplanet systems on their orbits",
   },
   {
+    name: "habitable-zone",
+    path: "/apps/habitable-zone",
+    settle: 7000,
+    title: "Habitable zone chart",
+    line: "Every known exoplanet against the zone",
+  },
+  {
     name: "constellations",
     path: "/constellations/orion",
     settle: 7000,

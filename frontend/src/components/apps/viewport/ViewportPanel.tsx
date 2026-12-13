@@ -582,6 +582,7 @@ const APP_LABELS: Record<AppRoute, AppLabel> = {
   "/apps/neighborhood": "neighborhood",
   "/apps/gaia": "gaia",
   "/apps/hr": "hr",
+  "/apps/habitable-zone": "habitable-zone",
 };
 
 /**
