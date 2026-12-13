@@ -44,11 +44,17 @@ class Field:
 
 
 def read_fields(path: Path) -> list[Field]:
-    root = ET.parse(path).getroot()
+    return parse_fields(path.read_bytes(), path.name)
+
+
+def parse_fields(xml: bytes, where: str) -> list[Field]:
+    """The FIELDs a VOTable declares, such as the one a VOParquet file carries in its
+    metadata (IVOA.VOTable-Parquet.content)."""
+    root = ET.fromstring(xml)
     status = root.find(".//{*}INFO[@name='QUERY_STATUS']")
     if status is not None and status.get("value") != "OK":
         message = (status.text or "").strip() or status.get("value")
-        raise ValueError(f"{path.name}: query failed upstream: {message}")
+        raise ValueError(f"{where}: query failed upstream: {message}")
 
     fields = []
     for element in root.findall(".//{*}FIELD"):
@@ -63,5 +69,5 @@ def read_fields(path: Path) -> list[Field]:
             if description is not None else None,
         ))
     if not fields:
-        raise ValueError(f"{path.name} declares no columns")
+        raise ValueError(f"{where} declares no columns")
     return fields

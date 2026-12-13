@@ -29,6 +29,7 @@ pnpm ingest gaia-dr4-tiles --build v1 --stage G:/arcosmos-gaia/dr4-stage
                                     # Gaia DR4 core + companion (see below) -> R2 catalogs/gaia/dr4{,-ap}/v1
 pnpm ingest gaia-dr4-links --build v1   # DR3 sources DR4 renumbered    -> R2 catalogs/gaia/dr4-links/v1
 pnpm ingest gaia-release --release dr4 --build v1 --links v1   # register them as the gaia-dr4 catalog
+pnpm ingest gaia-dr4-candidates    # DR4's exoplanet candidates and their solutions -> gaia_dr4_candidates.*
 pnpm ingest resolve "Proxima Centauri b"
 pnpm ingest status         # releases and recent runs
 pnpm ingest client-key arcosmos-web   # API key of a first-party client (see below)
@@ -344,6 +345,28 @@ pnpm ingest gaia-dr4-tiles --build test-2 --stage G:/arcosmos-gaia/dr4-stage --r
 - **The API's test fixture** of DR4 rows (`api/test/fixtures/gaia-dr4-build.ts`) is generated
   from the published builds by `uv run --project ingest python
   api/test/fixtures/gaia-dr4-build.py`.
+
+### Exoplanet candidates
+
+`pnpm ingest gaia-dr4-candidates` loads Gaia DR4's 9,595 exoplanet candidates into
+PostgreSQL, as the catalog `gaia-dr4-exoplanet-candidates` (schema `gaia_dr4_candidates`).
+It also loads the rows of the tables behind them that are about the candidates' sources:
+orbits, masses, transits and ESA's validation. [GAIA_DR4.md](../GAIA_DR4.md) (Exoplanet
+candidates) says what each table holds and how the API uses it. The code is
+[gaia_dr4_candidates.py](src/arcosmos_ingest/sources/gaia_dr4_candidates.py).
+
+- **From ESA:** the list and the ten other tables, each read whole from the bulk repository
+  (about 3.1 GB) and filtered to the candidates' sources. Only the rows kept are retained.
+- **From our DR4 build:** `hosts`, each candidate's source from the core and companion tiles
+  of `v1` (`HOST_BUILD`). Each is looked for in the tile its id points to, then in the
+  rings around it. This reads the id columns of about 1,300 tiles and takes about 5 minutes.
+- **Renumbered DR3 ids:** a source not found under its number is looked up in the links
+  build (`HOST_LINKS_BUILD`) as a DR3 id. The 9 candidates ESA lists by a DR3 id are found
+  this way, and `hosts.found_by` says how each source was found.
+- **Checks before publishing:** every candidate has one host, and every other table's rows
+  are about a host.
+- **A run** took about 7 minutes on the desktop on 2026-12-13. It needs the R2 credentials,
+  for the builds. `--refresh` downloads ESA's files again.
 
 ## Gaia slices and octrees, for the Gaia app
 

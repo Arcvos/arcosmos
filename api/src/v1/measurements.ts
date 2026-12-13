@@ -24,18 +24,20 @@ interface QuantitySpec {
   /** The unit, or the column holding it. */
   unit: string | null | { column: string }
   uncertainty?: UncertaintySpec
-  /** Limit flag column: 1 means an upper limit, -1 a lower limit. */
-  limit?: string
+  /** Limit flag column: 1 means an upper limit, -1 a lower limit; or the kind of limit every value is. */
+  limit?: string | { fixed: 'upper' | 'lower' }
   /** The column saying what the value is of or how it was obtained, or the columns it's written from. */
   basis?: string | { columns: string[]; text: (row: Row) => string | null }
   quality?: string
-  /** Column holding the catalog's free-text note on the value. */
-  note?: string
+  /** Column holding the catalog's free-text note on the value, or the columns a note is written from. */
+  note?: string | { columns: string[]; text: (row: Row) => string | null }
   reference?: { column: string; format: 'bibcode' | 'html_link' }
   /** Read the quantity only when this column's value is (or isn't) one of these. */
   when?: { column: string; in?: string[]; notIn?: string[] }
   /** True of a row where the catalog wrote a placeholder, not a value. Reads `columns`. */
   placeholder?: { columns: string[]; test: (row: Row) => boolean }
+  /** Read the quantity only from a row this is true of. Reads `columns`. */
+  only?: { columns: string[]; test: (row: Row) => boolean }
 }
 
 export interface RecordTable {
@@ -346,6 +348,180 @@ const HIPPARCOS: RecordTable = {
   ],
 }
 
+// Gaia DR4's exoplanet candidates (gaia-dr4-exoplanet-candidates): ESA's list, and the rows
+// of other DR4 tables about the candidates' sources. A candidate's record is its row of the
+// list, keyed by its id (Gaia-ASOI-00001). Each other table's record is every row it has for
+// one source, keyed '<table>:<source_id>': solution_id doesn't key them, since it names the
+// processing run (one value for nearly all of nss_two_body_orbit), and a source can have
+// several solutions (an Orbital and an OrbitalAlternative), told apart by solution_type.
+
+export const GAIA_DR4_CANDIDATES = 'gaia-dr4-exoplanet-candidates'
+const CANDIDATE_SCHEMA = 'gaia_dr4_candidates'
+
+/** One orbit's elements as Gaia DR4's NSS tables give them, each with its error column. */
+function nssOrbit(suffix: string, basis: QuantitySpec['basis']): QuantitySpec[] {
+  const q = (quantity: string, column: string, unit: string | null): QuantitySpec => ({
+    quantity, value: `${column}${suffix}`, unit, uncertainty: symmetric(`${column}${suffix}_error`), basis,
+  })
+  return [
+    q('orbital_period', 'period', 'd'),
+    q('eccentricity', 'eccentricity', null),
+    q('inclination', 'inclination', 'deg'),
+    q('argument_of_periastron', 'arg_periastron', 'deg'),
+    q('longitude_of_ascending_node', 'pos_ascending_node', 'deg'),
+    q('photocentre_semi_major_axis', 'semi_major_axis', 'mas'),
+    q('radial_velocity_semi_amplitude', 'semi_amplitude_primary', 'km/s'),
+  ]
+}
+
+const SOLUTION_PARALLAX: QuantitySpec = {
+  quantity: 'parallax', value: 'parallax', unit: 'mas', uncertainty: symmetric('parallax_error'), basis: 'solution_type',
+  note: { columns: [], text: () => "The solution's own parallax, fitted with the orbit." },
+}
+
+function nssOrbits(table: string): RecordTable {
+  return {
+    table: `${CANDIDATE_SCHEMA}.${table}`, key: 'source_id', rows: 'all', order: 'solution_type',
+    extra: ['solution_type'],
+    quantities: [...nssOrbit('', 'solution_type'), SOLUTION_PARALLAX],
+  }
+}
+
+/** A multiple-orbit solution's second orbit (OrbitalAlternativeMultiple, SB1SB1). */
+const SECOND_ORBIT = {
+  columns: ['solution_type'],
+  text: (row: Row) => `${text(row.solution_type) ?? 'multiple orbits'}, second orbit`,
+}
+
+function nssMultipleOrbits(table: string): RecordTable {
+  return {
+    ...nssOrbits(table),
+    quantities: [...nssOrbit('', 'solution_type'), ...nssOrbit('2', SECOND_ORBIT), SOLUTION_PARALLAX],
+  }
+}
+
+/** What each letter of nss_masses' flag warns of, in ESA's words. */
+const MASS_FLAGS: Record<string, string> = {
+  M: 'M, a mass warning (the primary is a giant, the inner orbit\'s lower case, a parallax uncertain by over 20%, or FLAME flags it)',
+  G: 'G, a goodness-of-fit warning (an input solution fits poorly)',
+  S: 'S, a signal-to-noise warning (an input solution has a poor SNR)',
+  P: 'P, a photometry warning',
+  A: 'A, an OrbitalAlternative solution was used',
+}
+
+function massFlags(row: Row): string | null {
+  const flag = text(row.flag)
+  if (!flag) return null
+  return `ESA's flags: ${[...flag].map((f) => MASS_FLAGS[f] ?? f).join('; ')}.`
+}
+
+const massNote = (explanation: string | null) => ({
+  columns: ['flag'],
+  text: (row: Row) => [explanation, massFlags(row)].filter(Boolean).join(' ') || null,
+})
+
+const m2Missing = { columns: ['m2'], test: (row: Row) => num(row.m2) === null }
+
+function nssMasses(table: string): RecordTable {
+  return {
+    table: `${CANDIDATE_SCHEMA}.${table}`, key: 'source_id', rows: 'all', order: 'combination_method',
+    extra: ['combination_method'],
+    quantities: [
+      {
+        quantity: 'mass', value: 'm2', unit: 'M_sun', basis: 'combination_method',
+        uncertainty: { kind: 'percentiles', p16: 'm2_lower', p84: 'm2_upper' },
+        note: massNote("The companion's mass (m2), with its 16th and 84th percentiles."),
+      },
+      {
+        quantity: 'mass', value: 'm2_lower', unit: 'M_sun', basis: 'combination_method', limit: { fixed: 'lower' },
+        only: m2Missing,
+        note: massNote('ESA gives no single mass for the companion: this is m2_lower, the 16th percentile of its '
+          + 'mass at the smallest flux ratio tested (fluxratio_lower), or for SB1_M1, where the inclination is '
+          + 'unknown, the only bound ESA gives.'),
+      },
+      {
+        quantity: 'mass', value: 'm2_upper', unit: 'M_sun', basis: 'combination_method', limit: { fixed: 'upper' },
+        only: m2Missing,
+        note: massNote('ESA gives no single mass for the companion: this is m2_upper, the 84th percentile of its '
+          + 'mass at the largest flux ratio tested (fluxratio_upper).'),
+      },
+      {
+        quantity: 'host_mass', value: 'm1', unit: 'M_sun', basis: 'combination_method',
+        uncertainty: { kind: 'percentiles', p16: 'm1_lower', p84: 'm1_upper' },
+        note: massNote("The primary's mass (m1); m1_ref names where it came from."),
+      },
+      {
+        quantity: 'exoplanet_candidate_probability', value: 'exoplanet_candidate_hrd_proba', unit: null,
+        basis: 'combination_method',
+        note: massNote('ESA\'s probability that the companion is less massive than 20 Jupiter masses, from the '
+          + 'primary\'s place in the H-R diagram (exoplanet_candidate_hrd_proba).'),
+      },
+      {
+        quantity: 'low_mass_companion_probability', value: 'lowmass_candidate_hrd_proba', unit: null,
+        basis: 'combination_method',
+        note: massNote('ESA\'s probability that the companion is less massive than 80 Jupiter masses, from the '
+          + 'primary\'s place in the H-R diagram (lowmass_candidate_hrd_proba). It assumes the companion gives '
+          + 'little light.'),
+      },
+    ],
+  }
+}
+
+const TRANSIT = { columns: [], text: () => 'planetary transit' }
+
+const VARI_PLANETARY_TRANSIT: RecordTable = {
+  table: `${CANDIDATE_SCHEMA}.vari_planetary_transit`, key: 'source_id', rows: 'all',
+  // transit_depth is in mmag, a unit measurements aren't written in yet: the record has it.
+  quantities: [
+    { quantity: 'orbital_period', value: 'transit_period', unit: 'd', basis: TRANSIT },
+    { quantity: 'transit_duration', value: 'transit_duration', unit: 'd', basis: TRANSIT },
+  ],
+}
+
+function validation(table: string, quantities: QuantitySpec[] = []): RecordTable {
+  return {
+    table: `${CANDIDATE_SCHEMA}.${table}`, key: 'source_id', rows: 'all', order: 'solution_type',
+    extra: ['solution_type'], quantities,
+  }
+}
+
+const K1_A0 = validation('nss_orbital_alternative_validation_criteria_k1_a0', [{
+  quantity: 'mass', value: 'm2_dark', unit: 'M_jup', basis: 'solution_type',
+  note: {
+    columns: ['m1_origin'],
+    text: (row) => "ESA's m2_dark: the companion's mass from the photocentre's orbit, taking the companion to "
+      + `give no light (dark inversion), with the primary's mass from ${text(row.m1_origin) ?? 'nss_masses'}.`,
+  },
+}])
+
+/** A candidate catalog's record tables, by the table its keys name (the list's ids have no prefix). */
+export const CANDIDATE_RECORD_TABLES: Readonly<Record<string, RecordTable>> = {
+  gaia_exoplanet_candidates: {
+    table: `${CANDIDATE_SCHEMA}.gaia_exoplanet_candidates`, key: 'gaia_candidate_id', quantities: [],
+  },
+  nss_two_body_orbit: nssOrbits('nss_two_body_orbit'),
+  nss_two_body_orbit_supp: nssOrbits('nss_two_body_orbit_supp'),
+  nss_multiple_orbits: nssMultipleOrbits('nss_multiple_orbits'),
+  nss_multiple_orbits_supp: nssMultipleOrbits('nss_multiple_orbits_supp'),
+  nss_masses: nssMasses('nss_masses'),
+  nss_masses_supp: nssMasses('nss_masses_supp'),
+  vari_planetary_transit: VARI_PLANETARY_TRANSIT,
+  nss_orbital_alternative_validation_criteria_k1_a0: K1_A0,
+  nss_orbital_alternative_validation_criteria_k1_a23: validation('nss_orbital_alternative_validation_criteria_k1_a23'),
+  nss_orbital_alternative_validation_criteria_k2_a0: validation('nss_orbital_alternative_validation_criteria_k2_a0'),
+}
+
+/** The record key of a source's rows in one of the candidate catalog's tables. */
+export const candidateRecordKey = (table: string, sourceId: string) => `${table}:${sourceId}`
+
+function candidateRecordTable(recordKey: string): { spec: RecordTable; key: string } | null {
+  const colon = recordKey.indexOf(':')
+  if (colon < 0) return { spec: CANDIDATE_RECORD_TABLES.gaia_exoplanet_candidates, key: recordKey }
+  const spec = Object.hasOwn(CANDIDATE_RECORD_TABLES, recordKey.slice(0, colon))
+    ? CANDIDATE_RECORD_TABLES[recordKey.slice(0, colon)] : undefined
+  return spec && spec.key === 'source_id' ? { spec, key: recordKey.slice(colon + 1) } : null
+}
+
 const ARCHIVE_ID = 'nasa-exoplanet-archive'
 
 /** The table and key to read a catalog record from, if its catalog has measurements. */
@@ -359,6 +535,7 @@ export function recordTable(catalog: string, recordKey: string): { spec: RecordT
     case 'literature': return { spec: LITERATURE, key: recordKey }
     case 'hipparcos': return { spec: HIPPARCOS, key: recordKey }
     case 'solar-system': return { spec: SOLAR_SYSTEM, key: recordKey }
+    case GAIA_DR4_CANDIDATES: return candidateRecordTable(recordKey)
     case ARCHIVE_ID:
       if (recordKey.startsWith('planet:')) return { spec: ARCHIVE_PLANET, key: recordKey.slice(7) }
       if (recordKey.startsWith('host:')) return { spec: ARCHIVE_HOST, key: recordKey.slice(5) }
@@ -370,6 +547,7 @@ export function recordTable(catalog: string, recordKey: string): { spec: RecordT
 /** Every catalog's record table (companions are read through their table), so tests can check them all. */
 export const RECORD_TABLES: readonly RecordTable[] = [
   SIMBAD, ARCHIVE_PLANET, ARCHIVE_HOST, CNS5, GCNS, JMDC, JSDC, LITERATURE, SOLAR_SYSTEM, HIPPARCOS,
+  ...Object.values(CANDIDATE_RECORD_TABLES),
 ]
 
 /** A record key as its catalog writes it (the archive's keys carry a planet:/host: prefix). */
@@ -390,8 +568,10 @@ export function columnsOf(spec: RecordTable): string[] {
     if (u?.kind === 'error_ellipse') { columns.add(u.major); columns.add(u.minor); columns.add(u.angle) }
     if (u?.kind === 'percentiles') { columns.add(u.p16); columns.add(u.p84) }
     const basis = typeof q.basis === 'string' ? [q.basis] : q.basis?.columns ?? []
-    for (const c of [q.limit, ...basis, q.quality, q.note, q.reference?.column, q.when?.column,
-                     ...(q.placeholder?.columns ?? [])]) if (c) columns.add(c)
+    const note = typeof q.note === 'string' ? [q.note] : q.note?.columns ?? []
+    for (const c of [typeof q.limit === 'string' ? q.limit : undefined, ...basis, q.quality, ...note,
+                     q.reference?.column, q.when?.column, ...(q.placeholder?.columns ?? []),
+                     ...(q.only?.columns ?? [])]) if (c) columns.add(c)
   }
   if (spec.rank) columns.add(spec.rank.column)
   return [...columns]
@@ -497,13 +677,15 @@ export function measurementsFrom(spec: RecordTable, row: Row, source: Source): M
       if (q.when.notIn && v !== null && q.when.notIn.includes(v)) continue
     }
     if (q.placeholder?.test(row)) continue
+    if (q.only && !q.only.test(row)) continue
     const raw = row[q.value]
     const value = typeof raw === 'string' ? text(raw) : num(raw)
     if (value === null) continue
-    const flag = q.limit ? num(row[q.limit]) : null
+    const flag = typeof q.limit === 'string' ? num(row[q.limit])
+      : q.limit ? (q.limit.fixed === 'upper' ? 1 : -1) : null
     const basis = typeof q.basis === 'string' ? text(row[q.basis]) : q.basis ? q.basis.text(row) : null
     const quality = q.quality ? text(row[q.quality]) : null
-    const note = q.note ? text(row[q.note]) : null
+    const note = typeof q.note === 'string' ? text(row[q.note]) : q.note ? q.note.text(row) : null
     const ref = reference(row, q.reference)
     const quantity = typeof q.quantity === 'string' ? q.quantity : text(row[q.quantity.column])
     if (quantity === null) continue

@@ -99,7 +99,10 @@ const getCatalogRowRoute = apiRoute({
     + 'giving every measurement of the star, one row each, in `rows`. Hipparcos: the HIP number. Gaia DR3: '
     + 'the source id, for any of its 1.81 billion sources. Gaia DR4: the DR4 source id, for any of the 2.0 '
     + 'billion sources of its main catalogue, with its astrophysical parameters (table '
-    + '`astrophysical_parameters`) after its core columns (`gaia_source`).\n\n'
+    + '`astrophysical_parameters`) after its core columns (`gaia_source`). Gaia DR4 exoplanet candidates: a '
+    + 'candidate id (`Gaia-ASOI-00012`), giving its row of ESA\'s list, or a table and a DR4 source id '
+    + '(`nss_two_body_orbit:4373465352415301632`), giving every row that table has for the source, in `rows`. '
+    + 'A list of values (such as `correlations`) is written as PostgreSQL writes an array, `{0.1,-0.2}`.\n\n'
     + '`nearby-stars` has no records of its own: its rows are CNS5 and GCNS records, which `source` names '
     + 'in nearby-search results.',
   request: {
@@ -230,15 +233,19 @@ function tables(columns: ColumnRow[]): CatalogDetail['tables'] {
 const ARCHIVE = 'nasa-exoplanet-archive'
 
 /**
- * Where a record key can be looked up in a catalog, in order. The archive keys records
- * internally as 'planet:<pl_name>' and 'host:<hostname>', and `source.record` shows the
- * bare name, so both are tried.
+ * Where a record key can be looked up in a catalog, in order, with the key to look up there
+ * and what comes before it in `source.record`. The archive keys records internally as
+ * 'planet:<pl_name>' and 'host:<hostname>', and `source.record` shows the bare name, so
+ * both are tried. A Gaia DR4 candidate table's key is 'table:<source_id>'.
  */
-function recordTables(catalog: string, key: string): RecordTable[] {
+function recordTables(catalog: string, key: string): { spec: RecordTable; key: string; prefix: string }[] {
   const found = catalog === ARCHIVE
     ? [recordTable(catalog, `planet:${key}`), recordTable(catalog, `host:${key}`)]
     : [recordTable(catalog, key)]
-  return found.flatMap((f) => (f ? [f.spec] : []))
+  return found.flatMap((f) => (f ? [{
+    ...f,
+    prefix: catalog !== ARCHIVE && key.endsWith(f.key) ? key.slice(0, key.length - f.key.length) : '',
+  }] : []))
 }
 
 const INTEGER_RANGE: Record<string, bigint> = {
@@ -364,11 +371,11 @@ export const catalogs = createRouter()
       throw new ApiError(404, 'not_found', `${catalog.name} has no active release to read records from.`)
     }
 
-    for (const spec of specs) {
+    for (const { spec, key: tableKey, prefix } of specs) {
       const table = spec.table.split('.').at(-1)
       const docs = columns.filter((col) => col.table_name === table && publicColumn(col))
       const keyColumn = docs.find((col) => col.column_name === spec.key)
-      const record = keyColumn ? keyFor(key, keyColumn.pg_type) : null
+      const record = keyColumn ? keyFor(tableKey, keyColumn.pg_type) : null
       if (!keyColumn || record === null) continue
 
       const order = spec.order ? sql`order by ${sql(spec.order)}` : sql``
@@ -387,7 +394,7 @@ export const catalogs = createRouter()
       }))
       return c.json({
         data: {
-          source: { catalog: catalog.id, release: catalog.release, record },
+          source: { catalog: catalog.id, release: catalog.release, record: prefix + record },
           table: keyColumn.table_name,
           key_column: keyColumn.column_name,
           columns: values(row),

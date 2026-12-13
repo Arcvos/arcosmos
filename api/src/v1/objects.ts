@@ -402,6 +402,29 @@ export async function resolveOutcomes(sql: Sql, queries: string[], parallel = 5)
   return outcomes
 }
 
+/**
+ * Resolves names against stored objects alone, in one round trip: no Gaia tiles are read
+ * and no names are suggested, so a name nothing stored answers to is not_found. For lists
+ * that name many objects by designations a stored object may hold, as the exoplanet
+ * candidates name their hosts' Gaia DR3 sources.
+ */
+export async function storedOutcomes(sql: Sql, names: string[]): Promise<Outcome[]> {
+  if (names.length === 0) return []
+  const rows = await sql<(CandidateRow & { ord: number })[]>`
+    select q.ord::int as ord, r.*
+    from json_array_elements_text(${JSON.stringify(names)}::text::json) with ordinality as q(query, ord)
+    cross join lateral resolve_identifier(q.query) r
+    order by q.ord, r.confidence desc, r.letter_match desc, r.name_match desc,
+             r.citations desc nulls last, r.canonical_name`
+  const byOrd = new Map<number, CandidateRow[]>()
+  for (const row of rows) {
+    const list = byOrd.get(row.ord)
+    if (list) list.push(row)
+    else byOrd.set(row.ord, [row])
+  }
+  return names.map((name, i) => nameOutcome(name, byOrd.get(i + 1) ?? []))
+}
+
 /** Resolves an identifier (already validated by IdentifierSchema) to one object, or throws. */
 export async function resolveObject(sql: Sql, query: string): Promise<{ id: string; resolution: Resolution }> {
   const outcome = await resolveOutcome(sql, query)

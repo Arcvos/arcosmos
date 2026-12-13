@@ -17,8 +17,8 @@ from .config import ConfigError, load_config
 from .db import MigrationError, connect, migrate
 from .rawstore import RawStoreError
 from .releases import IngestError
-from .sources import (cds_catalogs, literature, nasa_exoplanet_archive, nearby_stars, simbad,
-                      solar_system)
+from .sources import (cds_catalogs, gaia_dr4_candidates, literature, nasa_exoplanet_archive,
+                      nearby_stars, simbad, solar_system)
 from .tap import TapError
 
 # Command name -> (job, help). Run order for nearby stars: cns5, gcns, nearby-stars.
@@ -37,6 +37,9 @@ JOBS = {
                   "load Hipparcos, the New Reduction (van Leeuwen 2007): the bright stars"),
     "solar-system": (solar_system.JOB,
                      "load the Solar System compilation (ingest/curated/solar_system.toml)"),
+    "gaia-dr4-candidates": (gaia_dr4_candidates.JOB,
+                            "load Gaia DR4's exoplanet candidates, with their orbits, masses, "
+                            "transits and hosts (reads ESA's files and the DR4 build on R2)"),
 }
 
 

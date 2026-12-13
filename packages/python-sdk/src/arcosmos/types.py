@@ -216,7 +216,13 @@ class Measurement(TypedDict):
     84th percentiles ESA publishes (`percentiles`), or none where ESA gives none. Gaia DR4 also
     gives `parallax_zero_point`, ESA's tentative zero-point for the source, to subtract from its
     parallax before computing a distance; `class_probability_star`, `_quasar` and `_galaxy`
-    (probabilities, not classifications); and `photometric_variability`, its variability flag.
+    (probabilities, not classifications); and `photometric_variability`, its variability flag. Gaia
+    DR4's exoplanet candidates (`GET /exoplanets/candidates`) add an orbit's elements as its
+    solution publishes them: `argument_of_periastron`, `longitude_of_ascending_node`,
+    `photocentre_semi_major_axis` (the orbit of the light's centre on the sky, an angle),
+    `radial_velocity_semi_amplitude` (the primary's), and `transit_duration`; from nss_masses, the
+    companion's `mass` and the primary's `host_mass`, and ESA's `exoplanet_candidate_probability`
+    and `low_mass_companion_probability` (that the companion is below 20 and 80 Jupiter masses).
     """
     value: float | str
     """The value as published."""
@@ -224,7 +230,7 @@ class Measurement(TypedDict):
     """
     Written one way for every catalog: deg, arcmin, mas, mas/yr, km/s, km, pc, kpc, AU, d, Gyr, K,
     mag, dex, R_earth, M_earth, R_sun, M_sun, L_sun, S_earth (flux relative to Earth's),
-    log10(L_sun), log10(cm/s^2). Null for a dimensionless value or a label.
+    log10(L_sun), log10(cm/s^2), M_jup. Null for a dimensionless value or a label.
     """
     uncertainty: SymmetricUncertainty | AsymmetricUncertainty | ErrorEllipse | PercentileUncertainty | None
     limit: NotRequired[Literal["upper", "lower"]]
@@ -1793,6 +1799,204 @@ class ExoplanetQuery(TypedDict):
     calculated: Literal["include", "exclude"]
     sort: Literal["distance", "name", "radius", "mass", "orbital_period", "equilibrium_temperature", "insolation_flux", "discovery_year"]
     order: Literal["asc", "desc"]
+
+
+class ExoplanetCandidateSearchResponse(TypedDict):
+    data: list[ExoplanetCandidate]
+    metadata: ExoplanetCandidateSearchMetadata
+
+
+class ExoplanetCandidateGaiaSource(TypedDict):
+    """The candidate's source in Gaia DR4."""
+
+    designation: str
+    dr3_designation: str | None
+    """The source's probable Gaia DR3 counterpart (`dr3_source_id`)."""
+    position: Position | None
+    measurements: list[Measurement]
+    """
+    The source's Gaia DR4 values as `GET /objects/{identifier}` gives them: parallax, the parallax
+    zero-point, magnitudes, RUWE and class probabilities. ESA leaves gaia_source's parallax empty
+    for some orbital solutions; the solution's own parallax is in `solutions`.
+    """
+
+
+class ExoplanetCandidate(TypedDict):
+    """
+    One of Gaia DR4's exoplanet candidates: a companion Gaia found by its star's motion, a transit
+    or a radial velocity, with the solutions it rests on. A candidate, not a confirmed planet: it is
+    never an object of its own, nor listed by `GET /exoplanets` or `GET
+    /objects/{identifier}/planets`. `source` is its row of the list.
+    """
+
+    id: str
+    """ESA's candidate id (`gaia_candidate_id`)."""
+    method: Literal["astrometry", "transit", "radial_velocity"] | str
+    """
+    How Gaia found it, from the id's prefix: `astrometry` (Gaia-ASOI), `transit` (Gaia-TROI) or
+    `radial_velocity` (Gaia-RVOI).
+    """
+    confirmed_as: str | None
+    """The name the planet was confirmed under (`gaia_confirmed_id`), as published."""
+    known_system: str | None
+    """The known system the source belongs to (`known_system`), as published."""
+    selected_by: list[str]
+    """
+    The criteria that selected it (`origin`, split at semicolons), as ESA writes them: such as
+    `ExoProba`, `LowmassProba`, `PDark`, `M2Upper`, `KnownOrbit`, `Gaia DR3`, `Gaia DR4`.
+    """
+    solution_types: list[str]
+    """
+    The solution types it rests on (`solution_type`, split at semicolons). A type starting `DR3` is
+    a Gaia DR3 solution, which Arcosmos doesn't host.
+    """
+    flags: list[str]
+    """
+    The words of ESA's `comments` that aren't candidate ids, as published: the kind of false
+    positive a candidate was discarded as (`REJECTED`, `SPURIOUS`, `SB1`, `SB2`, `DIB`, `SIB`, ...),
+    or `REVIEW`. Empty for a candidate ESA raised no doubt about.
+    """
+    related_candidates: list[str]
+    """Other candidates ESA's `comments` names: the same source's candidate by another method."""
+    comments: str | None
+    """ESA's `comments`, as published."""
+    host: ObjectSummary | None
+    """
+    The object the candidate's source is, as `GET /objects/{identifier}` resolves its Gaia DR4
+    designation: the stored object its Gaia DR3 counterpart names, else the DR4 source as an object
+    of its own.
+    """
+    gaia_source: ExoplanetCandidateGaiaSource
+    """The candidate's source in Gaia DR4."""
+    parallax: Measurement | None
+    """
+    The parallax `distance_max` and `sort=distance` use, as published, with no zero-point
+    correction: gaia_source's, else that of the first solution in `solution_types` that has one
+    (`basis` names its type, and `source` its record). ESA leaves gaia_source's parallax empty for
+    many sources with an orbital solution. Null when neither has one.
+    """
+    solutions: list[ExoplanetCandidateSolution]
+    """Gaia DR4's orbital and transit solutions for the source, in table order."""
+    masses: list[ExoplanetCandidateMasses]
+    validation: list[ExoplanetCandidateValidation]
+    source: Source
+
+
+class ExoplanetCandidateSolution(TypedDict):
+    """
+    One Gaia DR4 solution for the candidate's source. `source.record` is the record of every row the
+    table has for the source, which `GET /catalogs/{id}/records/{key}` gives with all of its
+    columns.
+    """
+
+    table: Literal["nss_two_body_orbit", "nss_two_body_orbit_supp", "nss_multiple_orbits", "nss_multiple_orbits_supp", "vari_planetary_transit"] | str
+    """The Gaia DR4 table the solution is a row of."""
+    solution_type: str | None
+    """
+    The solution's type as ESA writes it (`Orbital`, `OrbitalAlternative`, `SB1`, ...); null for a
+    transit.
+    """
+    measurements: list[Measurement]
+    """
+    The solution's values as published, each with its error: the orbit's period, eccentricity,
+    inclination, argument of periastron, longitude of the ascending node, the photocentre's
+    semi-major axis (an angle, in mas), the primary's radial-velocity semi-amplitude, and the
+    solution's own parallax; a second orbit's with `basis` saying so; or a transit's period and
+    duration.
+    """
+    source: Source
+
+
+class ExoplanetCandidateMasses(TypedDict):
+    """One row of Gaia DR4's nss_masses for the candidate's source."""
+
+    combination_method: str | None
+    """
+    Which solutions the masses were derived from, as ESA writes it (`ORBITAL_M1`, `SB1_M1`, ...).
+    """
+    measurements: list[Measurement]
+    """
+    The companion's `mass` (m2) with its 16th and 84th percentiles; where ESA gives no single mass,
+    a lower and an upper limit (`m2_lower`, `m2_upper`), each noted with what it is; the primary's
+    `host_mass` (m1); and ESA's probabilities that the companion is less massive than 20 and 80
+    Jupiter masses. Each note carries ESA's warning flags.
+    """
+    source: Source
+
+
+class ExoplanetCandidateValidation(TypedDict):
+    """
+    ESA's validation of an orbital solution (the nss_orbital_alternative_validation_criteria
+    tables). Fields the table lacks are null.
+    """
+
+    table: Literal["nss_orbital_alternative_validation_criteria_k1_a0", "nss_orbital_alternative_validation_criteria_k1_a23", "nss_orbital_alternative_validation_criteria_k2_a0"] | str
+    solution_type: str | None
+    strict_sample: bool | None
+    """Whether ESA puts the solution in its strict sample."""
+    gold_sample: bool | None
+    """Whether ESA puts the solution in its gold sample."""
+    tier: str | None
+    """The companion mass range (by its dark-companion mass) ESA's mixture model places it in."""
+    white_dwarf_candidate: bool | None
+    """Whether ESA finds the companion may be a white dwarf."""
+    measurements: list[Measurement]
+    """
+    The companion's dark-inversion `mass` (m2_dark, in Jupiter masses), where the table has one.
+    """
+    source: Source
+
+
+class ExoplanetCandidateSearchMetadata(TypedDict):
+    api_version: Literal["v1"]
+    generated_at: str
+    query: ExoplanetCandidateQuery
+    page: Page
+    catalogs: list[Catalog]
+
+
+class ExoplanetCandidateQueryDistanceMax(TypedDict):
+    value: float
+    """The value as given."""
+    unit: Literal["pc", "ly"]
+    """The unit as given."""
+    pc: float
+    """The value in pc, the unit it is compared in."""
+
+
+class ExoplanetCandidateQuery(TypedDict):
+    """The search as applied: every parameter, null when not given, defaults filled in."""
+
+    method: list[Literal["astrometry", "transit", "radial_velocity"]] | None
+    flagged: Literal["include", "exclude"]
+    confirmed: Literal["include", "exclude", "only"]
+    distance_max: ExoplanetCandidateQueryDistanceMax | None
+    sort: Literal["id", "distance"]
+    order: Literal["asc", "desc"]
+
+
+class ExoplanetCandidateResponse(TypedDict):
+    data: ExoplanetCandidate
+    metadata: ExoplanetCandidateMetadata
+
+
+class ExoplanetCandidateMetadata(TypedDict):
+    api_version: Literal["v1"]
+    generated_at: str
+    catalogs: list[Catalog]
+
+
+class ObjectExoplanetCandidatesResponse(TypedDict):
+    data: list[ExoplanetCandidate]
+    metadata: ObjectExoplanetCandidatesMetadata
+
+
+class ObjectExoplanetCandidatesMetadata(TypedDict):
+    api_version: Literal["v1"]
+    generated_at: str
+    resolution: Resolution
+    target: ObjectSummary
+    catalogs: list[Catalog]
 
 
 class ClassificationsResponse(TypedDict):

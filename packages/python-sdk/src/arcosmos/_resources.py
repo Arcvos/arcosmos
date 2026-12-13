@@ -22,6 +22,9 @@ from .types import (
     ConeMatch,
     DistanceBetweenResponse,
     Exoplanet,
+    ExoplanetCandidate,
+    ExoplanetCandidateResponse,
+    ExoplanetCandidateSearchResponse,
     ExoplanetSearchResponse,
     HierarchyLink,
     HierarchyResponse,
@@ -31,6 +34,7 @@ from .types import (
     NearbyResponse,
     NearbyStar,
     ObjectConeResponse,
+    ObjectExoplanetCandidatesResponse,
     ObjectResponse,
     PlanetsResponse,
     PointNearbyResponse,
@@ -276,6 +280,19 @@ class ObjectsResource:
             path={"identifier": identifier},
         ))
 
+    def exoplanet_candidates(self, identifier: str) -> ObjectExoplanetCandidatesResponse:
+        """List the Gaia DR4 exoplanet candidates an object hosts.
+
+        `GET /objects/{identifier}/exoplanet-candidates`
+
+        Args:
+            identifier: The host: a name, designation or object id.
+        """
+        return cast(ObjectExoplanetCandidatesResponse, self._client._call(
+            "listObjectExoplanetCandidates",
+            path={"identifier": identifier},
+        ))
+
 
 class SkyResource:
     """Searches by position: `/sky`."""
@@ -481,7 +498,7 @@ class StarsResource:
 
 
 class ExoplanetsResource:
-    """The NASA Exoplanet Archive's planets: `/exoplanets`."""
+    """The NASA Exoplanet Archive's planets and Gaia DR4's exoplanet candidates: `/exoplanets`."""
 
     def __init__(self, client: _SyncCaller) -> None:
         self._client = client
@@ -571,6 +588,59 @@ class ExoplanetsResource:
             "searchExoplanets",
             query={"distance_min": distance_min, "distance_max": distance_max, "radius_min": radius_min, "radius_max": radius_max, "mass_min": mass_min, "mass_max": mass_max, "mass_basis": mass_basis, "orbital_period_min": orbital_period_min, "orbital_period_max": orbital_period_max, "equilibrium_temperature_min": equilibrium_temperature_min, "equilibrium_temperature_max": equilibrium_temperature_max, "insolation_flux_min": insolation_flux_min, "insolation_flux_max": insolation_flux_max, "discovery_method": discovery_method, "discovery_year_min": discovery_year_min, "discovery_year_max": discovery_year_max, "calculated": calculated, "sort": sort, "order": order, "limit": limit, "cursor": cursor},
         )
+
+    def candidates(
+        self,
+        *,
+        method: Sequence[Literal["radial_velocity", "astrometry", "transit"]] | None = None,
+        flagged: Literal["include", "exclude"] | None = None,
+        confirmed: Literal["include", "exclude", "only"] | None = None,
+        distance_max: QuantityLike | None = None,
+        sort: Literal["id", "distance"] | None = None,
+        order: Literal["asc", "desc"] | None = None,
+        limit: int | None = None,
+        cursor: str | None = None,
+    ) -> Page[ExoplanetCandidateSearchResponse, ExoplanetCandidate]:
+        """Search Gaia DR4 exoplanet candidates.
+
+        `GET /exoplanets/candidates`
+
+        Returns the first page. Iterate it for every result, page after page.
+
+        Args:
+            method: Only candidates found by one of these methods, comma-separated: `astrometry`
+                (Gaia-ASOI), `transit` (Gaia-TROI), `radial_velocity` (Gaia-RVOI).
+            flagged: With `exclude`, candidates ESA's comments flag (see `flags`: false
+                positives, and those it wants reviewed) are left out.
+            confirmed: `only` the candidates since confirmed (`confirmed_as`, such as Gaia-4),
+                `exclude` the others.
+            distance_max: Farthest host distance (see Distance above). A number and a unit: `pc`
+                or `ly`. Text with a unit, or an Astropy Quantity (pc, ly).
+            sort: The order: `id`, ESA's candidate id by character code (by method, then
+                number), or `distance`. Ties are broken by id.
+            order: `asc` smallest first, `desc` largest first. Candidates without a distance
+                still come last.
+            limit: Candidates per page.
+            cursor: The previous page's `metadata.page.next_cursor`, to get the next page.
+                Repeat the same filters and order with it. Leave it out for the first page.
+        """
+        return self._client._paged(
+            "searchExoplanetCandidates",
+            query={"method": method, "flagged": flagged, "confirmed": confirmed, "distance_max": distance_max, "sort": sort, "order": order, "limit": limit, "cursor": cursor},
+        )
+
+    def candidate(self, id: str) -> ExoplanetCandidateResponse:
+        """Look up a Gaia DR4 exoplanet candidate.
+
+        `GET /exoplanets/candidates/{id}`
+
+        Args:
+            id: The candidate id.
+        """
+        return cast(ExoplanetCandidateResponse, self._client._call(
+            "getExoplanetCandidate",
+            path={"id": id},
+        ))
 
 
 class CatalogsResource:
@@ -951,6 +1021,19 @@ class AsyncObjectsResource:
             path={"identifier": identifier},
         ))
 
+    async def exoplanet_candidates(self, identifier: str) -> ObjectExoplanetCandidatesResponse:
+        """List the Gaia DR4 exoplanet candidates an object hosts.
+
+        `GET /objects/{identifier}/exoplanet-candidates`
+
+        Args:
+            identifier: The host: a name, designation or object id.
+        """
+        return cast(ObjectExoplanetCandidatesResponse, await self._client._call(
+            "listObjectExoplanetCandidates",
+            path={"identifier": identifier},
+        ))
+
 
 class AsyncSkyResource:
     """Searches by position: `/sky`."""
@@ -1156,7 +1239,7 @@ class AsyncStarsResource:
 
 
 class AsyncExoplanetsResource:
-    """The NASA Exoplanet Archive's planets: `/exoplanets`."""
+    """The NASA Exoplanet Archive's planets and Gaia DR4's exoplanet candidates: `/exoplanets`."""
 
     def __init__(self, client: _AsyncCaller) -> None:
         self._client = client
@@ -1246,6 +1329,59 @@ class AsyncExoplanetsResource:
             "searchExoplanets",
             query={"distance_min": distance_min, "distance_max": distance_max, "radius_min": radius_min, "radius_max": radius_max, "mass_min": mass_min, "mass_max": mass_max, "mass_basis": mass_basis, "orbital_period_min": orbital_period_min, "orbital_period_max": orbital_period_max, "equilibrium_temperature_min": equilibrium_temperature_min, "equilibrium_temperature_max": equilibrium_temperature_max, "insolation_flux_min": insolation_flux_min, "insolation_flux_max": insolation_flux_max, "discovery_method": discovery_method, "discovery_year_min": discovery_year_min, "discovery_year_max": discovery_year_max, "calculated": calculated, "sort": sort, "order": order, "limit": limit, "cursor": cursor},
         )
+
+    def candidates(
+        self,
+        *,
+        method: Sequence[Literal["radial_velocity", "astrometry", "transit"]] | None = None,
+        flagged: Literal["include", "exclude"] | None = None,
+        confirmed: Literal["include", "exclude", "only"] | None = None,
+        distance_max: QuantityLike | None = None,
+        sort: Literal["id", "distance"] | None = None,
+        order: Literal["asc", "desc"] | None = None,
+        limit: int | None = None,
+        cursor: str | None = None,
+    ) -> AsyncPaged[ExoplanetCandidateSearchResponse, ExoplanetCandidate]:
+        """Search Gaia DR4 exoplanet candidates.
+
+        `GET /exoplanets/candidates`
+
+        Returns the first page. Iterate it for every result, page after page.
+
+        Args:
+            method: Only candidates found by one of these methods, comma-separated: `astrometry`
+                (Gaia-ASOI), `transit` (Gaia-TROI), `radial_velocity` (Gaia-RVOI).
+            flagged: With `exclude`, candidates ESA's comments flag (see `flags`: false
+                positives, and those it wants reviewed) are left out.
+            confirmed: `only` the candidates since confirmed (`confirmed_as`, such as Gaia-4),
+                `exclude` the others.
+            distance_max: Farthest host distance (see Distance above). A number and a unit: `pc`
+                or `ly`. Text with a unit, or an Astropy Quantity (pc, ly).
+            sort: The order: `id`, ESA's candidate id by character code (by method, then
+                number), or `distance`. Ties are broken by id.
+            order: `asc` smallest first, `desc` largest first. Candidates without a distance
+                still come last.
+            limit: Candidates per page.
+            cursor: The previous page's `metadata.page.next_cursor`, to get the next page.
+                Repeat the same filters and order with it. Leave it out for the first page.
+        """
+        return self._client._paged(
+            "searchExoplanetCandidates",
+            query={"method": method, "flagged": flagged, "confirmed": confirmed, "distance_max": distance_max, "sort": sort, "order": order, "limit": limit, "cursor": cursor},
+        )
+
+    async def candidate(self, id: str) -> ExoplanetCandidateResponse:
+        """Look up a Gaia DR4 exoplanet candidate.
+
+        `GET /exoplanets/candidates/{id}`
+
+        Args:
+            id: The candidate id.
+        """
+        return cast(ExoplanetCandidateResponse, await self._client._call(
+            "getExoplanetCandidate",
+            path={"id": id},
+        ))
 
 
 class AsyncCatalogsResource:

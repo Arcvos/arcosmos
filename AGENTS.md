@@ -101,6 +101,8 @@ clean public API.
     Parquet by `pnpm ingest gaia-dr4-tiles`. The current builds are `catalogs/gaia/dr4/v1`
     (267 GB), `catalogs/gaia/dr4-ap/v1` (163 GB) and the DR3-to-DR4 links
     `catalogs/gaia/dr4-links/v1` (558 MB); the API reads them (see Gaia DR4, under Objects).
+    Its exoplanet candidates and the solutions behind them are in PostgreSQL instead
+    (`pnpm ingest gaia-dr4-candidates`; Exoplanets, under the API).
     **[GAIA_DR4.md](GAIA_DR4.md) is the full plan:** what we take, how it's built, the
     identity rules, how the apps use it, and the warnings it needs.
   - DR4's `dr3_neighbourhood` table links its sources to DR3's, and so to SIMBAD, from day one.
@@ -115,7 +117,7 @@ clean public API.
 
 | Tier               | Data                                                                       | Where                          |
 | ------------------ | -------------------------------------------------------------------------- | ------------------------------ |
-| Hosted in full     | NASA Exoplanet Archive, nearby stars, alias index, SIMBAD (objects, identifiers, types, hierarchy), popular small VizieR catalogs | PostgreSQL |
+| Hosted in full     | NASA Exoplanet Archive, nearby stars, alias index, SIMBAD (objects, identifiers, types, hierarchy), popular small VizieR catalogs, Gaia DR4's exoplanet candidates with their solutions | PostgreSQL |
 | Hosted as a subset | Every Gaia DR3 row, 33 columns including errors and correlations; every Gaia DR4 `gaia_source` row, 44 columns plus a companion of 56 astrophysical-parameter columns, and the DR3-to-DR4 links | R2, HATS Parquet               |
 | Fetched on demand  | Other Gaia columns, SIMBAD measurements and bibliography, names newer than the last SIMBAD sync, long-tail VizieR catalogs | Upstream, throttled and cached |
 
@@ -1055,6 +1057,10 @@ limit, 100 positions at one request per 10, and stored objects only for now.
 - `GET /catalogs/{id}/records/{key}` returns one row as published. A JMDC record returns all
   of its rows, in `rows`. A `gaia-dr3` or `gaia-dr4` record is read from the Gaia tiles, for
   any source id (DR4's with its astrophysical parameters, after the core columns).
+- A `gaia-dr4-exoplanet-candidates` record is a candidate by its id (`Gaia-ASOI-00047`), or
+  the rows one of the tables behind it holds for a source, as `<table>:<source_id>`
+  (`nss_two_body_orbit:…`), which is what each solution's `source.record` names. Array
+  columns are written as PostgreSQL writes them (`{0.1,-0.2}`).
 
 **Exoplanets** (`exoplanets.ts`)
 
@@ -1065,6 +1071,39 @@ limit, 100 positions at one request per 10, and stored objects only for now.
 - A limit value counts only toward a bound it settles: an upper limit can meet `_max`, a lower
   limit `_min`.
 - `calculated=exclude` ignores values the archive calculated itself.
+- **Gaia DR4's exoplanet candidates** (`candidates.ts`, `candidates-schemas.ts`, built
+  2026-12-13; [GAIA_DR4.md](GAIA_DR4.md), Exoplanet candidates). There are 9,595, each with
+  the DR4 solutions it rests on, from `gaia_dr4_candidates.*`, which
+  `pnpm ingest gaia-dr4-candidates` loads.
+  - `GET /exoplanets/candidates` filters by method (`astrometry`, `transit`,
+    `radial_velocity`, from the id's prefix), ESA's flags (`flagged=exclude`), confirmation
+    and host distance, sorted by id or distance, with cursors.
+  - `GET /exoplanets/candidates/{id}` takes the id as ESA writes it or loosely
+    (`gaia-asoi-12`, `candidateId`).
+  - `GET /objects/{identifier}/exoplanet-candidates` lists the candidates whose host is the
+    object.
+  - **Candidates are never objects,** and never join `/exoplanets` or `/planets`, whose
+    meaning v1 fixes. Each gives its host as `GET /objects` resolves its source's DR4
+    designation (`storedOutcomes` in `objects.ts`, one query per page): the stored object
+    its DR3 counterpart names, else the DR4 source as an object of its own.
+  - **Its values are measurements** from the candidate record tables in `measurements.ts`
+    (`CANDIDATE_RECORD_TABLES`): each solution's orbit, each mass with ESA's probabilities
+    that the companion is under 20 and 80 Jupiter masses, transits, and ESA's validation.
+    ESA's `comments` become `flags` (REJECTED, SPURIOUS, SB2, REVIEW...) and
+    `related_candidates`, shown, never dropped.
+  - **A host's distance** is 1000 / parallax, as published: `gaia_source`'s, else the
+    parallax of the first solution in `solution_types` that has one. ESA leaves
+    `gaia_source`'s parallax empty for 18% of the hosts, which have an orbital solution.
+  - ESA's list gives a DR3 id for 9 candidates carried over from DR3. The ingest finds their
+    DR4 sources through the links build, so `candidate_source_id` and the host's DR4
+    `source_id` can differ.
+  - **Open:** 643 hosts have no DR3 counterpart in our build, and 435 of those have a stored
+    object under the same number as a DR3 designation (Gaia-ASOI-01310's host is Stein
+    2051 B's number). They stay DR4 objects of their own, as `GET /objects` has them, since
+    a bare number mustn't be joined across releases. A positional check would link them,
+    for both routes.
+  - **Not built yet:** transit depth as a measurement (in mmag), the combined RV solutions,
+    an MCP tool, and the apps.
 
 **API keys** (`api-keys.ts`, `keys.ts`, `first-party.ts`, `session.ts`, `rate-limit.ts`,
 `usage.ts`; `db/migrations/0009`, `0010`, `0011`, `0014`)

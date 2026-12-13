@@ -430,7 +430,7 @@
         "properties": {
           "quantity": {
             "type": "string",
-            "description": "What was measured: parallax, proper_motion_ra, proper_motion_dec, radial_velocity, redshift, distance, effective_temperature, radius, mass, minimum_mass, metallicity, luminosity, log_luminosity, log_surface_gravity, age, orbital_period, semi_major_axis, eccentricity, inclination, equilibrium_temperature, insolation_flux, spectral_type, morphological_type, classification, angular_size_major_axis, angular_size_minor_axis, angular_size_position_angle, angular_diameter_limb_darkened, angular_diameter_uniform_disk, angular_diameter_limb_darkened_estimated, angular_diameter_estimate_chi2, magnitude_<system>_<band> (`magnitude_gaia_g`), magnitude_<band> (`magnitude_v`), color_<system>_<band>_<band> (`color_johnson_b_v`), and others. A magnitude named by its band alone (`magnitude_u`, `_b`, `_v`, `_r`, `_i`, `_j`, `_h`, `_k`) is one of SIMBAD's, compiled from the paper its reference names, so the band's exact system varies with the paper (R and I Johnson's or Cousins', J, H and K 2MASS's or another survey's). Its `basis`, where SIMBAD gives one, says whether it is a Vega or an AB magnitude. `classification` is the catalog's own code for the object's type (SIMBAD's main type, such as `LP?`), not the canonical type an object's `object_type` gives. `proper_motion_ra` is mu_alpha* = mu_alpha cos(dec). A star's angular diameter is limb-darkened when corrected for its darker edge, the diameter of the star itself; a uniform disk fitted to the data is a few percent smaller, depending on the wavelength. An `_estimated` diameter was not measured: JSDC computes it from the star's magnitudes and spectral type, through surface-brightness relations calibrated on measured diameters, and `angular_diameter_estimate_chi2` says how far its estimates from different pairs of magnitudes disagree. Gaia DR4's astrophysical parameters are model estimates too, so each quantity ends in `_estimated`: `effective_temperature_estimated`, `log_surface_gravity_estimated`, `metallicity_estimated`, `distance_estimated`, `extinction_gaia_g_estimated`, `reddening_gaia_bp_rp_estimated`, `radius_estimated`, `luminosity_estimated`, `mass_estimated`, `age_estimated`, `evolutionary_stage_estimated` and `spectral_type_estimated`. Their `basis` names the pipeline (GSP-Phot, FLAME, ESP-UCD, ESP-ELS), and their uncertainty is the 16th and 84th percentiles ESA publishes (`percentiles`), or none where ESA gives none. Gaia DR4 also gives `parallax_zero_point`, ESA's tentative zero-point for the source, to subtract from its parallax before computing a distance; `class_probability_star`, `_quasar` and `_galaxy` (probabilities, not classifications); and `photometric_variability`, its variability flag.",
+            "description": "What was measured: parallax, proper_motion_ra, proper_motion_dec, radial_velocity, redshift, distance, effective_temperature, radius, mass, minimum_mass, metallicity, luminosity, log_luminosity, log_surface_gravity, age, orbital_period, semi_major_axis, eccentricity, inclination, equilibrium_temperature, insolation_flux, spectral_type, morphological_type, classification, angular_size_major_axis, angular_size_minor_axis, angular_size_position_angle, angular_diameter_limb_darkened, angular_diameter_uniform_disk, angular_diameter_limb_darkened_estimated, angular_diameter_estimate_chi2, magnitude_<system>_<band> (`magnitude_gaia_g`), magnitude_<band> (`magnitude_v`), color_<system>_<band>_<band> (`color_johnson_b_v`), and others. A magnitude named by its band alone (`magnitude_u`, `_b`, `_v`, `_r`, `_i`, `_j`, `_h`, `_k`) is one of SIMBAD's, compiled from the paper its reference names, so the band's exact system varies with the paper (R and I Johnson's or Cousins', J, H and K 2MASS's or another survey's). Its `basis`, where SIMBAD gives one, says whether it is a Vega or an AB magnitude. `classification` is the catalog's own code for the object's type (SIMBAD's main type, such as `LP?`), not the canonical type an object's `object_type` gives. `proper_motion_ra` is mu_alpha* = mu_alpha cos(dec). A star's angular diameter is limb-darkened when corrected for its darker edge, the diameter of the star itself; a uniform disk fitted to the data is a few percent smaller, depending on the wavelength. An `_estimated` diameter was not measured: JSDC computes it from the star's magnitudes and spectral type, through surface-brightness relations calibrated on measured diameters, and `angular_diameter_estimate_chi2` says how far its estimates from different pairs of magnitudes disagree. Gaia DR4's astrophysical parameters are model estimates too, so each quantity ends in `_estimated`: `effective_temperature_estimated`, `log_surface_gravity_estimated`, `metallicity_estimated`, `distance_estimated`, `extinction_gaia_g_estimated`, `reddening_gaia_bp_rp_estimated`, `radius_estimated`, `luminosity_estimated`, `mass_estimated`, `age_estimated`, `evolutionary_stage_estimated` and `spectral_type_estimated`. Their `basis` names the pipeline (GSP-Phot, FLAME, ESP-UCD, ESP-ELS), and their uncertainty is the 16th and 84th percentiles ESA publishes (`percentiles`), or none where ESA gives none. Gaia DR4 also gives `parallax_zero_point`, ESA's tentative zero-point for the source, to subtract from its parallax before computing a distance; `class_probability_star`, `_quasar` and `_galaxy` (probabilities, not classifications); and `photometric_variability`, its variability flag. Gaia DR4's exoplanet candidates (`GET /exoplanets/candidates`) add an orbit's elements as its solution publishes them: `argument_of_periastron`, `longitude_of_ascending_node`, `photocentre_semi_major_axis` (the orbit of the light's centre on the sky, an angle), `radial_velocity_semi_amplitude` (the primary's), and `transit_duration`; from nss_masses, the companion's `mass` and the primary's `host_mass`, and ESA's `exoplanet_candidate_probability` and `low_mass_companion_probability` (that the companion is below 20 and 80 Jupiter masses).",
             "example": "parallax"
           },
           "value": {
@@ -450,7 +450,7 @@
               "string",
               "null"
             ],
-            "description": "Written one way for every catalog: deg, arcmin, mas, mas/yr, km/s, km, pc, kpc, AU, d, Gyr, K, mag, dex, R_earth, M_earth, R_sun, M_sun, L_sun, S_earth (flux relative to Earth's), log10(L_sun), log10(cm/s^2). Null for a dimensionless value or a label.",
+            "description": "Written one way for every catalog: deg, arcmin, mas, mas/yr, km/s, km, pc, kpc, AU, d, Gyr, K, mag, dex, R_earth, M_earth, R_sun, M_sun, L_sun, S_earth (flux relative to Earth's), log10(L_sun), log10(cm/s^2), M_jup. Null for a dimensionless value or a label.",
             "example": "mas"
           },
           "uncertainty": {
@@ -4815,6 +4815,586 @@
           "order"
         ],
         "description": "The search as applied: every parameter, null when not given, defaults filled in. A physical bound is echoed as given and in the unit it is compared in, under that unit's name: `{ \"value\": 50, \"unit\": \"ly\", \"pc\": 15.33 }`."
+      },
+      "ExoplanetCandidateSearchResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExoplanetCandidate"
+            }
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/ExoplanetCandidateSearchMetadata"
+          }
+        },
+        "required": [
+          "data",
+          "metadata"
+        ]
+      },
+      "ExoplanetCandidate": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ESA's candidate id (`gaia_candidate_id`).",
+            "example": "Gaia-ASOI-00012"
+          },
+          "method": {
+            "description": "How Gaia found it, from the id's prefix: `astrometry` (Gaia-ASOI), `transit` (Gaia-TROI) or `radial_velocity` (Gaia-RVOI).",
+            "example": "astrometry",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "astrometry",
+                  "transit",
+                  "radial_velocity"
+                ]
+              },
+              {
+                "type": "string",
+                "description": "A value added after this list was written. More may be added within v1: handle one you don't know."
+              }
+            ]
+          },
+          "confirmed_as": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name the planet was confirmed under (`gaia_confirmed_id`), as published.",
+            "example": "Gaia-4"
+          },
+          "known_system": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The known system the source belongs to (`known_system`), as published."
+          },
+          "selected_by": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The criteria that selected it (`origin`, split at semicolons), as ESA writes them: such as `ExoProba`, `LowmassProba`, `PDark`, `M2Upper`, `KnownOrbit`, `Gaia DR3`, `Gaia DR4`.",
+            "example": [
+              "ExoProba",
+              "Gaia DR4"
+            ]
+          },
+          "solution_types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The solution types it rests on (`solution_type`, split at semicolons). A type starting `DR3` is a Gaia DR3 solution, which Arcosmos doesn't host.",
+            "example": [
+              "Orbital"
+            ]
+          },
+          "flags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The words of ESA's `comments` that aren't candidate ids, as published: the kind of false positive a candidate was discarded as (`REJECTED`, `SPURIOUS`, `SB1`, `SB2`, `DIB`, `SIB`, ...), or `REVIEW`. Empty for a candidate ESA raised no doubt about.",
+            "example": []
+          },
+          "related_candidates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Other candidates ESA's `comments` names: the same source's candidate by another method.",
+            "example": []
+          },
+          "comments": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ESA's `comments`, as published."
+          },
+          "host": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ObjectSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The object the candidate's source is, as `GET /objects/{identifier}` resolves its Gaia DR4 designation: the stored object its Gaia DR3 counterpart names, else the DR4 source as an object of its own."
+          },
+          "gaia_source": {
+            "type": "object",
+            "properties": {
+              "designation": {
+                "type": "string",
+                "example": "Gaia DR4 2662295608063872"
+              },
+              "dr3_designation": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The source's probable Gaia DR3 counterpart (`dr3_source_id`).",
+                "example": "Gaia DR3 2662295608063872"
+              },
+              "position": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Position"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "measurements": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Measurement"
+                },
+                "description": "The source's Gaia DR4 values as `GET /objects/{identifier}` gives them: parallax, the parallax zero-point, magnitudes, RUWE and class probabilities. ESA leaves gaia_source's parallax empty for some orbital solutions; the solution's own parallax is in `solutions`."
+              }
+            },
+            "required": [
+              "designation",
+              "dr3_designation",
+              "position",
+              "measurements"
+            ],
+            "description": "The candidate's source in Gaia DR4."
+          },
+          "parallax": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Measurement"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The parallax `distance_max` and `sort=distance` use, as published, with no zero-point correction: gaia_source's, else that of the first solution in `solution_types` that has one (`basis` names its type, and `source` its record). ESA leaves gaia_source's parallax empty for many sources with an orbital solution. Null when neither has one."
+          },
+          "solutions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExoplanetCandidateSolution"
+            },
+            "description": "Gaia DR4's orbital and transit solutions for the source, in table order."
+          },
+          "masses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExoplanetCandidateMasses"
+            }
+          },
+          "validation": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExoplanetCandidateValidation"
+            }
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          }
+        },
+        "required": [
+          "id",
+          "method",
+          "confirmed_as",
+          "known_system",
+          "selected_by",
+          "solution_types",
+          "flags",
+          "related_candidates",
+          "comments",
+          "host",
+          "gaia_source",
+          "parallax",
+          "solutions",
+          "masses",
+          "validation",
+          "source"
+        ],
+        "description": "One of Gaia DR4's exoplanet candidates: a companion Gaia found by its star's motion, a transit or a radial velocity, with the solutions it rests on. A candidate, not a confirmed planet: it is never an object of its own, nor listed by `GET /exoplanets` or `GET /objects/{identifier}/planets`. `source` is its row of the list."
+      },
+      "ExoplanetCandidateSolution": {
+        "type": "object",
+        "properties": {
+          "table": {
+            "description": "The Gaia DR4 table the solution is a row of.",
+            "example": "nss_two_body_orbit",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "nss_two_body_orbit",
+                  "nss_two_body_orbit_supp",
+                  "nss_multiple_orbits",
+                  "nss_multiple_orbits_supp",
+                  "vari_planetary_transit"
+                ]
+              },
+              {
+                "type": "string",
+                "description": "A value added after this list was written. More may be added within v1: handle one you don't know."
+              }
+            ]
+          },
+          "solution_type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The solution's type as ESA writes it (`Orbital`, `OrbitalAlternative`, `SB1`, ...); null for a transit.",
+            "example": "Orbital"
+          },
+          "measurements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Measurement"
+            },
+            "description": "The solution's values as published, each with its error: the orbit's period, eccentricity, inclination, argument of periastron, longitude of the ascending node, the photocentre's semi-major axis (an angle, in mas), the primary's radial-velocity semi-amplitude, and the solution's own parallax; a second orbit's with `basis` saying so; or a transit's period and duration."
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          }
+        },
+        "required": [
+          "table",
+          "solution_type",
+          "measurements",
+          "source"
+        ],
+        "description": "One Gaia DR4 solution for the candidate's source. `source.record` is the record of every row the table has for the source, which `GET /catalogs/{id}/records/{key}` gives with all of its columns."
+      },
+      "ExoplanetCandidateMasses": {
+        "type": "object",
+        "properties": {
+          "combination_method": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Which solutions the masses were derived from, as ESA writes it (`ORBITAL_M1`, `SB1_M1`, ...).",
+            "example": "ORBITAL_M1"
+          },
+          "measurements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Measurement"
+            },
+            "description": "The companion's `mass` (m2) with its 16th and 84th percentiles; where ESA gives no single mass, a lower and an upper limit (`m2_lower`, `m2_upper`), each noted with what it is; the primary's `host_mass` (m1); and ESA's probabilities that the companion is less massive than 20 and 80 Jupiter masses. Each note carries ESA's warning flags."
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          }
+        },
+        "required": [
+          "combination_method",
+          "measurements",
+          "source"
+        ],
+        "description": "One row of Gaia DR4's nss_masses for the candidate's source."
+      },
+      "ExoplanetCandidateValidation": {
+        "type": "object",
+        "properties": {
+          "table": {
+            "example": "nss_orbital_alternative_validation_criteria_k1_a0",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "nss_orbital_alternative_validation_criteria_k1_a0",
+                  "nss_orbital_alternative_validation_criteria_k1_a23",
+                  "nss_orbital_alternative_validation_criteria_k2_a0"
+                ]
+              },
+              {
+                "type": "string",
+                "description": "A value added after this list was written. More may be added within v1: handle one you don't know."
+              }
+            ]
+          },
+          "solution_type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "OrbitalAlternative"
+          },
+          "strict_sample": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether ESA puts the solution in its strict sample."
+          },
+          "gold_sample": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether ESA puts the solution in its gold sample."
+          },
+          "tier": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The companion mass range (by its dark-companion mass) ESA's mixture model places it in.",
+            "example": "T1"
+          },
+          "white_dwarf_candidate": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether ESA finds the companion may be a white dwarf."
+          },
+          "measurements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Measurement"
+            },
+            "description": "The companion's dark-inversion `mass` (m2_dark, in Jupiter masses), where the table has one."
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          }
+        },
+        "required": [
+          "table",
+          "solution_type",
+          "strict_sample",
+          "gold_sample",
+          "tier",
+          "white_dwarf_candidate",
+          "measurements",
+          "source"
+        ],
+        "description": "ESA's validation of an orbital solution (the nss_orbital_alternative_validation_criteria tables). Fields the table lacks are null."
+      },
+      "ExoplanetCandidateSearchMetadata": {
+        "type": "object",
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "enum": [
+              "v1"
+            ]
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "query": {
+            "$ref": "#/components/schemas/ExoplanetCandidateQuery"
+          },
+          "page": {
+            "$ref": "#/components/schemas/Page"
+          },
+          "catalogs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Catalog"
+            }
+          }
+        },
+        "required": [
+          "api_version",
+          "generated_at",
+          "query",
+          "page",
+          "catalogs"
+        ]
+      },
+      "ExoplanetCandidateQuery": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "astrometry",
+                "transit",
+                "radial_velocity"
+              ]
+            }
+          },
+          "flagged": {
+            "type": "string",
+            "enum": [
+              "include",
+              "exclude"
+            ]
+          },
+          "confirmed": {
+            "type": "string",
+            "enum": [
+              "include",
+              "exclude",
+              "only"
+            ]
+          },
+          "distance_max": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "value": {
+                "type": "number",
+                "description": "The value as given."
+              },
+              "unit": {
+                "type": "string",
+                "enum": [
+                  "pc",
+                  "ly"
+                ],
+                "description": "The unit as given."
+              },
+              "pc": {
+                "type": "number",
+                "description": "The value in pc, the unit it is compared in."
+              }
+            },
+            "required": [
+              "value",
+              "unit",
+              "pc"
+            ]
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "id",
+              "distance"
+            ]
+          },
+          "order": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          }
+        },
+        "required": [
+          "method",
+          "flagged",
+          "confirmed",
+          "distance_max",
+          "sort",
+          "order"
+        ],
+        "description": "The search as applied: every parameter, null when not given, defaults filled in."
+      },
+      "ExoplanetCandidateResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ExoplanetCandidate"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/ExoplanetCandidateMetadata"
+          }
+        },
+        "required": [
+          "data",
+          "metadata"
+        ]
+      },
+      "ExoplanetCandidateMetadata": {
+        "type": "object",
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "enum": [
+              "v1"
+            ]
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "catalogs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Catalog"
+            }
+          }
+        },
+        "required": [
+          "api_version",
+          "generated_at",
+          "catalogs"
+        ]
+      },
+      "ObjectExoplanetCandidatesResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExoplanetCandidate"
+            }
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/ObjectExoplanetCandidatesMetadata"
+          }
+        },
+        "required": [
+          "data",
+          "metadata"
+        ]
+      },
+      "ObjectExoplanetCandidatesMetadata": {
+        "type": "object",
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "enum": [
+              "v1"
+            ]
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resolution": {
+            "$ref": "#/components/schemas/Resolution"
+          },
+          "target": {
+            "$ref": "#/components/schemas/ObjectSummary"
+          },
+          "catalogs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Catalog"
+            }
+          }
+        },
+        "required": [
+          "api_version",
+          "generated_at",
+          "resolution",
+          "target",
+          "catalogs"
+        ]
       },
       "ClassificationsResponse": {
         "type": "object",
@@ -9665,7 +10245,7 @@
           "Catalogs"
         ],
         "summary": "Look up a catalog record",
-        "description": "One record of a catalog, exactly as its active release holds it: every column, each value as stored with the unit and description the catalog gives it. Use it to check a measurement against its source: `source.catalog` is the `id` and `source.record` the `key`.\n\n**Keys.** SIMBAD: the oid. CNS5: the CNS5 number. GCNS: the Gaia EDR3 source id. NASA Exoplanet Archive: a planet name (`pl_name`), giving its row in the composite parameters table, or a host name (`hostname`), giving the row its stellar parameters are read from (its first planet in the archive's order). JMDC: the star's name as the catalog writes it (`ID1`, such as `HD39801`), giving every measurement of the star, one row each, in `rows`. Hipparcos: the HIP number. Gaia DR3: the source id, for any of its 1.81 billion sources. Gaia DR4: the DR4 source id, for any of the 2.0 billion sources of its main catalogue, with its astrophysical parameters (table `astrophysical_parameters`) after its core columns (`gaia_source`).\n\n`nearby-stars` has no records of its own: its rows are CNS5 and GCNS records, which `source` names in nearby-search results.",
+        "description": "One record of a catalog, exactly as its active release holds it: every column, each value as stored with the unit and description the catalog gives it. Use it to check a measurement against its source: `source.catalog` is the `id` and `source.record` the `key`.\n\n**Keys.** SIMBAD: the oid. CNS5: the CNS5 number. GCNS: the Gaia EDR3 source id. NASA Exoplanet Archive: a planet name (`pl_name`), giving its row in the composite parameters table, or a host name (`hostname`), giving the row its stellar parameters are read from (its first planet in the archive's order). JMDC: the star's name as the catalog writes it (`ID1`, such as `HD39801`), giving every measurement of the star, one row each, in `rows`. Hipparcos: the HIP number. Gaia DR3: the source id, for any of its 1.81 billion sources. Gaia DR4: the DR4 source id, for any of the 2.0 billion sources of its main catalogue, with its astrophysical parameters (table `astrophysical_parameters`) after its core columns (`gaia_source`). Gaia DR4 exoplanet candidates: a candidate id (`Gaia-ASOI-00012`), giving its row of ESA's list, or a table and a DR4 source id (`nss_two_body_orbit:4373465352415301632`), giving every row that table has for the source, in `rows`. A list of values (such as `correlations`) is written as PostgreSQL writes an array, `{0.1,-0.2}`.\n\n`nearby-stars` has no records of its own: its rows are CNS5 and GCNS records, which `source` names in nearby-search results.",
         "parameters": [
           {
             "schema": {
@@ -10366,6 +10946,456 @@
                       "$ref": "#/components/schemas/InvalidApiKeyError"
                     }
                   ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this account's keys in a short time, or the account has used its monthly quota.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer",
+                  "example": 10
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/RateLimitedError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/QuotaExceededError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed on our side.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is not configured or cannot be reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnavailableError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exoplanets/candidates": {
+      "get": {
+        "operationId": "searchExoplanetCandidates",
+        "tags": [
+          "Exoplanets"
+        ],
+        "summary": "Search Gaia DR4 exoplanet candidates",
+        "description": "Gaia DR4 lists 9,595 exoplanet candidates (Gaia Collaboration, Sozzetti et al. 2026): companions Gaia found by the wobble of their star (Gaia-ASOI, astrometry), by a transit in its photometry (Gaia-TROI) or by its radial velocity (Gaia-RVOI), and the Gaia DR3 candidates carried over. Each comes with the DR4 solutions it rests on, as published: orbits, masses, transit periods and ESA's validation.\n\n**Candidates, not planets.** None is an object of its own, and none is listed by `GET /exoplanets` or `GET /objects/{identifier}/planets`. Most masses are of companions that may be brown dwarfs or low-mass stars: `masses` gives ESA's probabilities that the companion is below 20 and 80 Jupiter masses. ESA's `comments` mark candidates it found to be false positives (`REJECTED`, `SPURIOUS`, `SB2`, ...) or wants reviewed; they are in `flags`.\n\n**Hosts.** `host` is the object `GET /objects/{identifier}` resolves the source's Gaia DR4 designation to: the stored object its Gaia DR3 counterpart names, else the DR4 source as an object of its own.\n\n**Filters.** Every filter is optional, and a candidate must pass all that are given. Results come in pages, ordered by `sort`.\n\n**Distance.** `distance_max` and `sort=distance` use the host's parallax as published, with no zero-point correction: gaia_source's, else that of the first solution in `solution_types` that has one, since ESA leaves gaia_source's parallax empty for many sources with an orbital solution. The distance is 1000 / parallax in parsecs. A candidate with neither, or a parallax of zero or less, has no distance: `distance_max` leaves it out and `sort=distance` puts it last. Each candidate's `parallax` is the value used.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "pattern": "^(?:radial_velocity|astrometry|transit)(?:,(?:radial_velocity|astrometry|transit))*$",
+              "description": "Only candidates found by one of these methods, comma-separated: `astrometry` (Gaia-ASOI), `transit` (Gaia-TROI), `radial_velocity` (Gaia-RVOI).",
+              "example": "astrometry"
+            },
+            "required": false,
+            "description": "Only candidates found by one of these methods, comma-separated: `astrometry` (Gaia-ASOI), `transit` (Gaia-TROI), `radial_velocity` (Gaia-RVOI).",
+            "name": "method",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "include",
+                "exclude"
+              ],
+              "default": "include",
+              "description": "With `exclude`, candidates ESA's comments flag (see `flags`: false positives, and those it wants reviewed) are left out."
+            },
+            "required": false,
+            "description": "With `exclude`, candidates ESA's comments flag (see `flags`: false positives, and those it wants reviewed) are left out.",
+            "name": "flagged",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "include",
+                "exclude",
+                "only"
+              ],
+              "default": "include",
+              "description": "`only` the candidates since confirmed (`confirmed_as`, such as Gaia-4), `exclude` the others."
+            },
+            "required": false,
+            "description": "`only` the candidates since confirmed (`confirmed_as`, such as Gaia-4), `exclude` the others.",
+            "name": "confirmed",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^\\s*(\\d+(?:\\.\\d*)?|\\.\\d+)\\s*(pc|ly)\\s*$",
+              "example": "50 pc",
+              "description": "Farthest host distance (see Distance above). A number and a unit: `pc` or `ly`."
+            },
+            "required": false,
+            "description": "Farthest host distance (see Distance above). A number and a unit: `pc` or `ly`.",
+            "name": "distance_max",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "id",
+                "distance"
+              ],
+              "default": "id",
+              "description": "The order: `id`, ESA's candidate id by character code (by method, then number), or `distance`. Ties are broken by id."
+            },
+            "required": false,
+            "description": "The order: `id`, ESA's candidate id by character code (by method, then number), or `distance`. Ties are broken by id.",
+            "name": "sort",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "default": "asc",
+              "description": "`asc` smallest first, `desc` largest first. Candidates without a distance still come last."
+            },
+            "required": false,
+            "description": "`asc` smallest first, `desc` largest first. Candidates without a distance still come last.",
+            "name": "order",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "Candidates per page."
+            },
+            "required": false,
+            "description": "Candidates per page.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000,
+              "description": "The previous page's `metadata.page.next_cursor`, to get the next page. Repeat the same filters and order with it. Leave it out for the first page."
+            },
+            "required": false,
+            "description": "The previous page's `metadata.page.next_cursor`, to get the next page. Repeat the same filters and order with it. Leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The candidates that pass every filter, possibly none.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExoplanetCandidateSearchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter is invalid: a distance without a unit, an unknown method, or a cursor from another search.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request sent no API key, or one that is malformed, unknown or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiKeyRequiredError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/InvalidApiKeyError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this account's keys in a short time, or the account has used its monthly quota.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer",
+                  "example": 10
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/RateLimitedError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/QuotaExceededError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed on our side.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is not configured or cannot be reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnavailableError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exoplanets/candidates/{id}": {
+      "get": {
+        "operationId": "getExoplanetCandidate",
+        "tags": [
+          "Exoplanets"
+        ],
+        "summary": "Look up a Gaia DR4 exoplanet candidate",
+        "description": "One of Gaia DR4's exoplanet candidates, by ESA's id, with the solutions it rests on and its host.\n\nGaia DR4 lists 9,595 exoplanet candidates (Gaia Collaboration, Sozzetti et al. 2026): companions Gaia found by the wobble of their star (Gaia-ASOI, astrometry), by a transit in its photometry (Gaia-TROI) or by its radial velocity (Gaia-RVOI), and the Gaia DR3 candidates carried over. Each comes with the DR4 solutions it rests on, as published: orbits, masses, transit periods and ESA's validation.\n\n**Candidates, not planets.** None is an object of its own, and none is listed by `GET /exoplanets` or `GET /objects/{identifier}/planets`. Most masses are of companions that may be brown dwarfs or low-mass stars: `masses` gives ESA's probabilities that the companion is below 20 and 80 Jupiter masses. ESA's `comments` mark candidates it found to be false positives (`REJECTED`, `SPURIOUS`, `SB2`, ...) or wants reviewed; they are in `flags`.\n\n**Hosts.** `host` is the object `GET /objects/{identifier}` resolves the source's Gaia DR4 designation to: the stored object its Gaia DR3 counterpart names, else the DR4 source as an object of its own.\n\n**Ids.** As ESA writes them (`Gaia-ASOI-00012`), in any case, and with or without the leading zeros (`gaia-asoi-12`).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40,
+              "description": "The candidate id.",
+              "example": "Gaia-ASOI-00012"
+            },
+            "required": true,
+            "description": "The candidate id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The candidate.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExoplanetCandidateResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request sent no API key, or one that is malformed, unknown or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiKeyRequiredError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/InvalidApiKeyError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No candidate has the id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this account's keys in a short time, or the account has used its monthly quota.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer",
+                  "example": 10
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/RateLimitedError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/QuotaExceededError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed on our side.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is not configured or cannot be reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnavailableError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/objects/{identifier}/exoplanet-candidates": {
+      "get": {
+        "operationId": "listObjectExoplanetCandidates",
+        "tags": [
+          "Objects"
+        ],
+        "summary": "List the Gaia DR4 exoplanet candidates an object hosts",
+        "description": "Resolves the identifier as `GET /objects/{identifier}` does, then returns Gaia DR4's exoplanet candidates whose host is that object, ordered by id: those whose source is the object's Gaia DR4 source, or the DR4 counterpart of a Gaia DR3 source it lists. Candidates are not planets: `GET /objects/{identifier}/planets` never lists them. An object with none, a planet included, returns an empty list.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]*$",
+              "description": "The host: a name, designation or object id.",
+              "example": "HD 81040"
+            },
+            "required": true,
+            "description": "The host: a name, designation or object id.",
+            "name": "identifier",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The candidates, possibly none.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectExoplanetCandidatesResponse"
+                }
+              }
+            }
+          },
+          "300": {
+            "description": "The identifier names several objects equally well. `details.candidates` lists them.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AmbiguousIdentifierError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The identifier is blank, longer than 200 characters, or has control characters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request sent no API key, or one that is malformed, unknown or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiKeyRequiredError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/InvalidApiKeyError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No object is known by the identifier.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnknownIdentifierError"
                 }
               }
             }

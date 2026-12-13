@@ -125,6 +125,13 @@ export const SDK_GROUPS: SdkGroup[] = [
         python: "objects.classifications(identifier)",
         summary: "Every type SIMBAD assigns an object, with where each came from.",
       },
+      {
+        operation: "listObjectExoplanetCandidates",
+        route: "GET /objects/{identifier}/exoplanet-candidates",
+        ts: "objects.exoplanetCandidates(identifier)",
+        python: "objects.exoplanet_candidates(identifier)",
+        summary: "Gaia DR4's exoplanet candidates around an object.",
+      },
     ],
   },
   {
@@ -213,7 +220,7 @@ export const SDK_GROUPS: SdkGroup[] = [
   {
     ts: "exoplanets",
     python: "exoplanets",
-    summary: "The NASA Exoplanet Archive's planets.",
+    summary: "The NASA Exoplanet Archive's planets, and Gaia DR4's exoplanet candidates.",
     methods: [
       {
         operation: "searchExoplanets",
@@ -244,6 +251,22 @@ export const SDK_GROUPS: SdkGroup[] = [
         ],
         summary: "Planets filtered by distance, size, mass, orbit and discovery.",
         paged: true,
+      },
+      {
+        operation: "searchExoplanetCandidates",
+        route: "GET /exoplanets/candidates",
+        ts: "exoplanets.candidates(query?)",
+        python: "exoplanets.candidates(**query)",
+        optional: ["method", "flagged", "confirmed", "distance_max", "sort", "order", ...PAGE],
+        summary: "Gaia DR4's exoplanet candidates, filtered by method, flags, confirmation and distance.",
+        paged: true,
+      },
+      {
+        operation: "getExoplanetCandidate",
+        route: "GET /exoplanets/candidates/{id}",
+        ts: "exoplanets.candidate(id)",
+        python: "exoplanets.candidate(id)",
+        summary: "One Gaia DR4 exoplanet candidate, with its host and every solution.",
       },
     ],
   },

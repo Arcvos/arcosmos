@@ -29,7 +29,7 @@ disagrees with the code, the code wins; update this file with it.
 | --- | --- | --- | --- |
 | Core tiles: 44 columns | `gaia_source`, `dr3_neighbourhood` | 2,000,033,276 | R2, `catalogs/gaia/dr4/<build>/` |
 | Companion tiles: 56 columns | `ap_xp`, `gaia_source`, `all_source_flags` | the same, row for row | R2, `catalogs/gaia/dr4-ap/<build>/` |
-| Exoplanet candidates and their solutions (planned) | `gaia_exoplanet_candidates`, NSS and transit tables | about 9,600 candidates | PostgreSQL |
+| Exoplanet candidates and their solutions | `gaia_exoplanet_candidates`, NSS and transit tables | 9,595 candidates | PostgreSQL, schema `gaia_dr4_candidates` |
 
 **Not taken:** sources outside `gaia_source`; epoch data and spectra (the archive serves them
 through DataLink); non-single-star solutions beyond the candidates' (later, if wanted); the
@@ -53,7 +53,7 @@ on release day (HTTP 429, a cap of 50 queued jobs per user).
   multipart hashes, not the MD5s.
 - **Folders used:** `GaiaSource/`, `Cross_match/Dr3Neighbourhood/`,
   `Astrophysical_parameters/ApXp/`, `All-source/AllSourceFlags/`, and for the candidates
-  `Performance_verification/` and `Non-single_stars/`.
+  `Performance_verification/`, `Non-single_stars/` and `Variability/VariPlanetaryTransit/`.
 - **Partitioning:** `data/region=<R>/sector_001/<Table>_<R>_001_00N.parquet`. A region `R` is
   a HEALPix pixel: a hexadecimal base pixel (0 to B) and one digit 0 to 3 per level below it,
   so its order is `len(R) - 1`. 1,788 regions at orders 2 to 6, at most 3.5 million sources
@@ -284,31 +284,89 @@ Use concurrent ranged reads with retries, as the build's own reads of ESA do.
 5. Coverage is partial: about half the sources have GSP-Phot values, fewer have FLAME's.
 6. `unreliable_astrometry` and `unreliable_g_photometry` are ESA's own warnings; show them.
 
-## Exoplanet candidates (planned)
+## Exoplanet candidates
 
-- **`gaia_exoplanet_candidates`** is 9,595 rows on 9,581 sources: Gaia-ASOI (astrometric,
-  8,225), Gaia-TROI (transit, 1,309) and Gaia-RVOI (radial velocity, 61). It holds ids, not
-  parameters.
-- **The parameters are elsewhere:**
-  - orbits in `nss_two_body_orbit` and `nss_two_body_orbit_supp`, matched on `source_id` and
-    `solution_type`;
-  - masses with bounds in `nss_masses`;
-  - gold, strict and tier ratings in `nss_orbital_alternative_validation_criteria_*`, which
-    also lists the brown-dwarf candidates;
-  - transits in `vari_planetary_transit`;
-  - combined RV solutions in `rv_combined_orbital_solutions`.
+Built 2026-12-13: `pnpm ingest gaia-dr4-candidates`
+([gaia_dr4_candidates.py](ingest/src/arcosmos_ingest/sources/gaia_dr4_candidates.py), with
+tests) and the API's `candidates.ts`.
 
-  All are small and go to PostgreSQL.
-- **Quirks:** empty strings stand in for nulls; `origin` and `solution_type` are lists
-  separated by `;`; some candidates rest on DR3 solutions; `comments` marks false positives
-  (REJECTED 87, SB2 27, REVIEW 12, SPURIOUS 3), which must be shown, not dropped.
-- **Hosts:** 5,720 of the 9,581 host sources already resolve locally as `Gaia DR3 <same
-  number>`. The others are Gaia-only. Candidates relate to stored host objects, a bounded
-  set, not rows created per lookup.
-- **In the API,** candidates are additions (`GET /exoplanets/candidates`, typed as
-  candidates) and never join `/planets` or `/exoplanets`, whose meaning v1 fixes.
-- **Confirmed planets** (Gaia-# b) reach us through the NASA Exoplanet Archive's monthly
+- **`gaia_exoplanet_candidates`** is 9,595 rows on 9,581 sources:
+  - Gaia-ASOI, astrometric, 8,225;
+  - Gaia-TROI, transit, 1,309;
+  - Gaia-RVOI, radial velocity, 61.
+
+  It holds ids, not parameters. 914 name a known system, and some have since been
+  confirmed (`gaia_confirmed_id`: Gaia-ASOI-00047 is Gaia-4).
+- **What's loaded** goes into the schema `gaia_dr4_candidates`, one release per load, as the
+  catalog `gaia-dr4-exoplanet-candidates`:
+  - the list, as published;
+  - the rows about the candidates' sources from the tables behind them:
+    - orbits: `nss_two_body_orbit` (9,369) and its supplement (802);
+    - acceleration, jerk and two-companion solutions: `nss_multiple_orbits` (405) and its
+      supplement (44);
+    - masses with bounds: `nss_masses` (7,610) and its supplement (801);
+    - transits: `vari_planetary_transit` (1,007);
+    - ESA's checks: the three `nss_orbital_alternative_validation_criteria_*` tables (2,835,
+      413 and 22);
+  - `hosts`: each candidate's source as our DR4 build `v1` has it (15 core columns and the
+    class probabilities), not ESA's copy.
+
+  Each ESA table is read whole and filtered (about 3.1 GB, mostly `nss_two_body_orbit`).
+  Columns keep ESA's names, types and documentation, and an empty string loads as null.
+- **9 candidates give a DR3 id.** ESA documents the list's `source_id` as a DR4 id, but 9
+  carried over from DR3 give DR3's, which DR4 renumbered:
+  - the candidates are Gaia-RVOI-00002, -00004 and -00007, Gaia-TROI-00014 and -00035, and
+    WASP-11, WASP-26, WASP-66 and WASP-103;
+  - the hosts pass looks each source up under its number, then as a DR3 id in the links
+    build, and each of the 9 has one probable DR4 match;
+  - `hosts.candidate_source_id` is the number the list gives, and `found_by` says which way
+    the source was found (`source_id` 9,572, `dr3_neighbourhood` 9);
+  - the solution tables are filtered by both numbers.
+- **Quirks:** `origin` and `solution_type` are lists separated by `;`. `comments` holds ESA's
+  flags and other candidates' ids. The flags are REJECTED 87, SB2 26, REVIEW 12, SPURIOUS 3,
+  SB1, SIB and DIB. The API splits them into `flags` and `related_candidates`, and shows them,
+  never drops them.
+- **18% of hosts have no parallax in `gaia_source`** (1,771 of 9,581): ESA leaves it empty
+  for many sources with an orbital solution, which carries a parallax of its own. So a host's
+  distance comes from `gaia_source`'s parallax, else from the first solution its
+  `solution_type` names that has one (a main table before its supplement), with no zero-point
+  correction.
+- **Hosts are what `GET /objects/{identifier}` gives for the DR4 designation:** the stored
+  object that the DR4 row's `dr3_source_id` leads to (5,386 hosts locally), else the DR4
+  source as an object of its own, with a computed id.
+- **643 hosts have no DR3 counterpart in our build,** and none of them has a `gaia_source`
+  parallax.
+  - 435 of them have a stored object under the same number as a DR3 designation, and are
+    probably that star. Gaia-ASOI-01310's host, DR4 470826482637310848, is Stein 2051 B by
+    that number: a white dwarf at 5.5 pc, while its solution's parallax is 181 mas.
+  - The identity rules forbid joining on a bare number, so these hosts stay DR4 objects of
+    their own, as `GET /objects` has them.
+  - A positional check against the same-number DR3 row would link them, for both routes. It
+    isn't built: that is the user's call.
+- **In the API** (additions under v1):
+  - `GET /exoplanets/candidates`: filtered by method, flags, confirmation and host distance,
+    sorted by id or distance, with cursors;
+  - `GET /exoplanets/candidates/{id}`: one candidate, by its id as ESA writes it or loosely
+    (`gaia-asoi-12`);
+  - `GET /objects/{identifier}/exoplanet-candidates`: the candidates whose host is the
+    object;
+  - `GET /catalogs/gaia-dr4-exoplanet-candidates/records/{key}`: a candidate by its id, or a
+    table's rows for a source as `<table>:<source_id>`.
+
+  Each candidate carries its host, its DR4 source's position and measurements, the parallax
+  used, and every solution, mass and validation row, each one's values as measurements with
+  their record. Candidates are never objects, and never join `/planets` or `/exoplanets`,
+  whose meaning v1 fixes.
+- **Confirmed planets** (Gaia-4 b) reach us through the NASA Exoplanet Archive's monthly
   refresh.
+- **Measured locally:** one candidate 116 ms, a page of 200 by distance 200 ms, an object's
+  candidates 93 ms.
+- **Not built yet:**
+  - transit depth as a measurement: it is in mmag, which `@arcosmos/astronomy` lacks, so
+    only the record has it;
+  - `rv_combined_orbital_solutions`;
+  - an MCP tool;
+  - the apps.
 
 ## Measurements behind this
 
@@ -395,7 +453,9 @@ sources, under `catalogs/gaia/dr4/test-1` and `catalogs/gaia/dr4-ap/test-1`.
 
   The Gaia app reads DR4 octrees: it names picks `Gaia DR4 <id>`, hides its own stars by
   their DR3 counterparts, and warns of model distances and ESA's flags.
-- **Next:** the exoplanet candidates.
+- **2026-12-13: the exoplanet candidates** (above), loaded locally with their solutions and
+  served by the API and both SDKs. Production needs `pnpm ingest:prod gaia-dr4-candidates`,
+  then an API deploy.
 
 ## The v1 build
 
@@ -426,5 +486,5 @@ and uploads at about 350 Mbps. Three runs were needed, each resuming the last:
    that fails the checks is staged afresh, which a test covers.
 
 The logs are `G:/arcosmos-gaia/dr4-v1-build*.log`.
-- **Not built yet:** the exoplanet candidates. The API, DR3-to-DR4 resolution, the
-  model-radius evidence and the viewer's octree have been built on it since (Status, above).
+- **Built on it since** (Status, above): the API, DR3-to-DR4 resolution, the model-radius
+  evidence, the viewer's octree and the exoplanet candidates' hosts.

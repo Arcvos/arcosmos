@@ -89,6 +89,9 @@ export class Arcosmos extends Client {
     /** Every type SIMBAD assigns an object, with where each came from. `GET /objects/{identifier}/classifications` */
     classifications: (identifier: string, options?: RequestOptions): Answer<'listClassifications'> =>
       call(this, 'listClassifications', { path: { identifier } }, options),
+    /** Gaia DR4's exoplanet candidates around an object. `GET /objects/{identifier}/exoplanet-candidates` */
+    exoplanetCandidates: (identifier: string, options?: RequestOptions): Answer<'listObjectExoplanetCandidates'> =>
+      call(this, 'listObjectExoplanetCandidates', { path: { identifier } }, options),
   }
 
   /** Searches by position: `/sky`. */
@@ -119,11 +122,17 @@ export class Arcosmos extends Client {
     all: (options?: RequestOptions): Promise<Response> => this.request('allStars', {}, options),
   }
 
-  /** The NASA Exoplanet Archive's planets: `/exoplanets`. */
+  /** The NASA Exoplanet Archive's planets and Gaia DR4's exoplanet candidates: `/exoplanets`. */
   readonly exoplanets = {
     /** Planets filtered by distance, size, mass, orbit and discovery. `GET /exoplanets` */
     search: (query: Query<'searchExoplanets'> = {}, options?: RequestOptions): Pages<'searchExoplanets'> =>
       paged(this, 'searchExoplanets', undefined, query, options),
+    /** Gaia DR4's exoplanet candidates, filtered by method, flags, confirmation and distance. `GET /exoplanets/candidates` */
+    candidates: (query: Query<'searchExoplanetCandidates'> = {}, options?: RequestOptions): Pages<'searchExoplanetCandidates'> =>
+      paged(this, 'searchExoplanetCandidates', undefined, query, options),
+    /** One Gaia DR4 exoplanet candidate, with its host and every solution. `GET /exoplanets/candidates/{id}` */
+    candidate: (id: string, options?: RequestOptions): Answer<'getExoplanetCandidate'> =>
+      call(this, 'getExoplanetCandidate', { path: { id } }, options),
   }
 
   /** The catalogs behind every value, their releases and rows: `/catalogs`. */

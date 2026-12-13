@@ -218,13 +218,18 @@ class Source:
 
 
 def _read_columns(fetch: Callable[[int, int], bytes], pool: ThreadPoolExecutor, size: int,
-                  columns: list[str], where: str) -> tuple[pa.Table, int, int]:
+                  columns: list[str], where: str,
+                  row_groups: Callable[[pq.FileMetaData], list[int]] | None = None,
+                  ) -> tuple[pa.Table, int, int]:
     """Some columns of a remote Parquet file of `size` bytes, read with `fetch(start, end)`:
     the table, the rows its footer declares, and the bytes fetched.
 
     The file is rebuilt in memory at its full size, but only the footer, the leading magic
     number and those columns' chunks are fetched, the chunks concurrently on `pool`.
     pyarrow reads nothing else, so the zeros in between are never decoded.
+
+    `row_groups`, given the footer, chooses the row groups to read, in order; by default,
+    all of them. The table then holds only those groups' rows.
     """
     buf = bytearray(size)
     tail = max(0, size - FOOTER_TAIL)
@@ -239,8 +244,10 @@ def _read_columns(fetch: Callable[[int, int], bytes], pool: ThreadPoolExecutor, 
     metadata = pq.read_metadata(pa.BufferReader(pa.py_buffer(buf)))
 
     wanted = set(columns)
+    groups = (list(range(metadata.num_row_groups)) if row_groups is None
+              else row_groups(metadata))
     spans = [(0, 4)]
-    for g in range(metadata.num_row_groups):
+    for g in groups:
         group = metadata.row_group(g)
         for c in range(group.num_columns):
             chunk = group.column(c)
@@ -259,7 +266,9 @@ def _read_columns(fetch: Callable[[int, int], bytes], pool: ThreadPoolExecutor, 
         buf[start:start + len(data)] = data
         fetched += len(data)
 
-    table = pq.ParquetFile(pa.BufferReader(pa.py_buffer(buf))).read(columns=columns)
+    parquet = pq.ParquetFile(pa.BufferReader(pa.py_buffer(buf)))
+    table = (parquet.read(columns=columns) if row_groups is None
+             else parquet.read_row_groups(groups, columns=columns))
     return table.select(columns), metadata.num_rows, fetched
 
 

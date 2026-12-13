@@ -19,6 +19,7 @@ import { catalogs } from './catalogs.ts'
 import { classifications } from './classifications.ts'
 import { objectConeRoute, searchObjectCone, searchSkyCone, skyConeRoute } from './cone.ts'
 import { ApiError } from './envelope.ts'
+import { candidates } from './candidates.ts'
 import { exoplanets } from './exoplanets.ts'
 import { gaiaLookup, withGaia } from './gaia-sources.ts'
 import { listMembersRoute, listParentsRoute, loadHierarchy } from './hierarchy.ts'
@@ -303,6 +304,7 @@ export const routes = v1
   .route('/', catalogs)
   .route('/', catalogCone)
   .route('/', exoplanets)
+  .route('/', candidates)
   .route('/', classifications)
   .route('/', stars)
   .route('/', allStarsRouter)

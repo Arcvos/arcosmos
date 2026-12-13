@@ -78,7 +78,7 @@ export const ErrorEllipseSchema = z.object({
  */
 export const MEASUREMENT_UNITS = [
   'deg', 'arcmin', 'mas', 'mas/yr', 'km/s', 'km', 'pc', 'kpc', 'AU', 'd', 'Gyr', 'K', 'mag', 'dex', 'R_earth', 'M_earth',
-  'R_sun', 'M_sun', 'L_sun', 'S_earth', 'log10(L_sun)', 'log10(cm/s^2)',
+  'R_sun', 'M_sun', 'L_sun', 'S_earth', 'log10(L_sun)', 'log10(cm/s^2)', 'M_jup',
 ] as const
 
 const SymmetricUncertaintySchema = z.object({
@@ -134,7 +134,13 @@ export const MeasurementSchema = z.object({
       + '(`percentiles`), or none where ESA gives none. Gaia DR4 also gives `parallax_zero_point`, ESA\'s '
       + 'tentative zero-point for the source, to subtract from its parallax before computing a distance; '
       + '`class_probability_star`, `_quasar` and `_galaxy` (probabilities, not classifications); and '
-      + '`photometric_variability`, its variability flag.',
+      + '`photometric_variability`, its variability flag. '
+      + "Gaia DR4's exoplanet candidates (`GET /exoplanets/candidates`) add an orbit's elements as its solution "
+      + 'publishes them: `argument_of_periastron`, `longitude_of_ascending_node`, '
+      + '`photocentre_semi_major_axis` (the orbit of the light\'s centre on the sky, an angle), '
+      + "`radial_velocity_semi_amplitude` (the primary's), and `transit_duration`; from nss_masses, the "
+      + "companion's `mass` and the primary's `host_mass`, and ESA's `exoplanet_candidate_probability` and "
+      + '`low_mass_companion_probability` (that the companion is below 20 and 80 Jupiter masses).',
     example: 'parallax',
   }),
   value: z.union([z.number(), z.string()]).openapi({ description: 'The value as published.', example: 768.0665 }),

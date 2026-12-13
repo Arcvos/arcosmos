@@ -97,11 +97,11 @@ export interface Schemas {
   }
   /** One value from one catalog record, exactly as published. Values are never converted, averaged or combined: a SIMBAD parallax and a CNS5 parallax are two measurements. A value the catalog leaves empty is omitted, never zeroed. */
   Measurement: {
-    /** What was measured: parallax, proper_motion_ra, proper_motion_dec, radial_velocity, redshift, distance, effective_temperature, radius, mass, minimum_mass, metallicity, luminosity, log_luminosity, log_surface_gravity, age, orbital_period, semi_major_axis, eccentricity, inclination, equilibrium_temperature, insolation_flux, spectral_type, morphological_type, classification, angular_size_major_axis, angular_size_minor_axis, angular_size_position_angle, angular_diameter_limb_darkened, angular_diameter_uniform_disk, angular_diameter_limb_darkened_estimated, angular_diameter_estimate_chi2, magnitude_<system>_<band> (`magnitude_gaia_g`), magnitude_<band> (`magnitude_v`), color_<system>_<band>_<band> (`color_johnson_b_v`), and others. A magnitude named by its band alone (`magnitude_u`, `_b`, `_v`, `_r`, `_i`, `_j`, `_h`, `_k`) is one of SIMBAD's, compiled from the paper its reference names, so the band's exact system varies with the paper (R and I Johnson's or Cousins', J, H and K 2MASS's or another survey's). Its `basis`, where SIMBAD gives one, says whether it is a Vega or an AB magnitude. `classification` is the catalog's own code for the object's type (SIMBAD's main type, such as `LP?`), not the canonical type an object's `object_type` gives. `proper_motion_ra` is mu_alpha* = mu_alpha cos(dec). A star's angular diameter is limb-darkened when corrected for its darker edge, the diameter of the star itself; a uniform disk fitted to the data is a few percent smaller, depending on the wavelength. An `_estimated` diameter was not measured: JSDC computes it from the star's magnitudes and spectral type, through surface-brightness relations calibrated on measured diameters, and `angular_diameter_estimate_chi2` says how far its estimates from different pairs of magnitudes disagree. Gaia DR4's astrophysical parameters are model estimates too, so each quantity ends in `_estimated`: `effective_temperature_estimated`, `log_surface_gravity_estimated`, `metallicity_estimated`, `distance_estimated`, `extinction_gaia_g_estimated`, `reddening_gaia_bp_rp_estimated`, `radius_estimated`, `luminosity_estimated`, `mass_estimated`, `age_estimated`, `evolutionary_stage_estimated` and `spectral_type_estimated`. Their `basis` names the pipeline (GSP-Phot, FLAME, ESP-UCD, ESP-ELS), and their uncertainty is the 16th and 84th percentiles ESA publishes (`percentiles`), or none where ESA gives none. Gaia DR4 also gives `parallax_zero_point`, ESA's tentative zero-point for the source, to subtract from its parallax before computing a distance; `class_probability_star`, `_quasar` and `_galaxy` (probabilities, not classifications); and `photometric_variability`, its variability flag. */
+    /** What was measured: parallax, proper_motion_ra, proper_motion_dec, radial_velocity, redshift, distance, effective_temperature, radius, mass, minimum_mass, metallicity, luminosity, log_luminosity, log_surface_gravity, age, orbital_period, semi_major_axis, eccentricity, inclination, equilibrium_temperature, insolation_flux, spectral_type, morphological_type, classification, angular_size_major_axis, angular_size_minor_axis, angular_size_position_angle, angular_diameter_limb_darkened, angular_diameter_uniform_disk, angular_diameter_limb_darkened_estimated, angular_diameter_estimate_chi2, magnitude_<system>_<band> (`magnitude_gaia_g`), magnitude_<band> (`magnitude_v`), color_<system>_<band>_<band> (`color_johnson_b_v`), and others. A magnitude named by its band alone (`magnitude_u`, `_b`, `_v`, `_r`, `_i`, `_j`, `_h`, `_k`) is one of SIMBAD's, compiled from the paper its reference names, so the band's exact system varies with the paper (R and I Johnson's or Cousins', J, H and K 2MASS's or another survey's). Its `basis`, where SIMBAD gives one, says whether it is a Vega or an AB magnitude. `classification` is the catalog's own code for the object's type (SIMBAD's main type, such as `LP?`), not the canonical type an object's `object_type` gives. `proper_motion_ra` is mu_alpha* = mu_alpha cos(dec). A star's angular diameter is limb-darkened when corrected for its darker edge, the diameter of the star itself; a uniform disk fitted to the data is a few percent smaller, depending on the wavelength. An `_estimated` diameter was not measured: JSDC computes it from the star's magnitudes and spectral type, through surface-brightness relations calibrated on measured diameters, and `angular_diameter_estimate_chi2` says how far its estimates from different pairs of magnitudes disagree. Gaia DR4's astrophysical parameters are model estimates too, so each quantity ends in `_estimated`: `effective_temperature_estimated`, `log_surface_gravity_estimated`, `metallicity_estimated`, `distance_estimated`, `extinction_gaia_g_estimated`, `reddening_gaia_bp_rp_estimated`, `radius_estimated`, `luminosity_estimated`, `mass_estimated`, `age_estimated`, `evolutionary_stage_estimated` and `spectral_type_estimated`. Their `basis` names the pipeline (GSP-Phot, FLAME, ESP-UCD, ESP-ELS), and their uncertainty is the 16th and 84th percentiles ESA publishes (`percentiles`), or none where ESA gives none. Gaia DR4 also gives `parallax_zero_point`, ESA's tentative zero-point for the source, to subtract from its parallax before computing a distance; `class_probability_star`, `_quasar` and `_galaxy` (probabilities, not classifications); and `photometric_variability`, its variability flag. Gaia DR4's exoplanet candidates (`GET /exoplanets/candidates`) add an orbit's elements as its solution publishes them: `argument_of_periastron`, `longitude_of_ascending_node`, `photocentre_semi_major_axis` (the orbit of the light's centre on the sky, an angle), `radial_velocity_semi_amplitude` (the primary's), and `transit_duration`; from nss_masses, the companion's `mass` and the primary's `host_mass`, and ESA's `exoplanet_candidate_probability` and `low_mass_companion_probability` (that the companion is below 20 and 80 Jupiter masses). */
     quantity: string
     /** The value as published. */
     value: number | string
-    /** Written one way for every catalog: deg, arcmin, mas, mas/yr, km/s, km, pc, kpc, AU, d, Gyr, K, mag, dex, R_earth, M_earth, R_sun, M_sun, L_sun, S_earth (flux relative to Earth's), log10(L_sun), log10(cm/s^2). Null for a dimensionless value or a label. */
+    /** Written one way for every catalog: deg, arcmin, mas, mas/yr, km/s, km, pc, kpc, AU, d, Gyr, K, mag, dex, R_earth, M_earth, R_sun, M_sun, L_sun, S_earth (flux relative to Earth's), log10(L_sun), log10(cm/s^2), M_jup. Null for a dimensionless value or a label. */
     unit: string | null
     uncertainty: Schemas['SymmetricUncertainty'] | Schemas['AsymmetricUncertainty'] | Schemas['ErrorEllipse'] | Schemas['PercentileUncertainty'] | null
     /** Set when the value is a limit rather than a measurement. */
@@ -1084,6 +1084,126 @@ export interface Schemas {
     calculated: 'include' | 'exclude'
     sort: 'distance' | 'name' | 'radius' | 'mass' | 'orbital_period' | 'equilibrium_temperature' | 'insolation_flux' | 'discovery_year'
     order: 'asc' | 'desc'
+  }
+  ExoplanetCandidateSearchResponse: {
+    data: Schemas['ExoplanetCandidate'][]
+    metadata: Schemas['ExoplanetCandidateSearchMetadata']
+  }
+  /** One of Gaia DR4's exoplanet candidates: a companion Gaia found by its star's motion, a transit or a radial velocity, with the solutions it rests on. A candidate, not a confirmed planet: it is never an object of its own, nor listed by `GET /exoplanets` or `GET /objects/{identifier}/planets`. `source` is its row of the list. */
+  ExoplanetCandidate: {
+    /** ESA's candidate id (`gaia_candidate_id`). */
+    id: string
+    /** How Gaia found it, from the id's prefix: `astrometry` (Gaia-ASOI), `transit` (Gaia-TROI) or `radial_velocity` (Gaia-RVOI). */
+    method: ('astrometry' | 'transit' | 'radial_velocity') | (string & {})
+    /** The name the planet was confirmed under (`gaia_confirmed_id`), as published. */
+    confirmed_as: string | null
+    /** The known system the source belongs to (`known_system`), as published. */
+    known_system: string | null
+    /** The criteria that selected it (`origin`, split at semicolons), as ESA writes them: such as `ExoProba`, `LowmassProba`, `PDark`, `M2Upper`, `KnownOrbit`, `Gaia DR3`, `Gaia DR4`. */
+    selected_by: string[]
+    /** The solution types it rests on (`solution_type`, split at semicolons). A type starting `DR3` is a Gaia DR3 solution, which Arcosmos doesn't host. */
+    solution_types: string[]
+    /** The words of ESA's `comments` that aren't candidate ids, as published: the kind of false positive a candidate was discarded as (`REJECTED`, `SPURIOUS`, `SB1`, `SB2`, `DIB`, `SIB`, ...), or `REVIEW`. Empty for a candidate ESA raised no doubt about. */
+    flags: string[]
+    /** Other candidates ESA's `comments` names: the same source's candidate by another method. */
+    related_candidates: string[]
+    /** ESA's `comments`, as published. */
+    comments: string | null
+    /** The object the candidate's source is, as `GET /objects/{identifier}` resolves its Gaia DR4 designation: the stored object its Gaia DR3 counterpart names, else the DR4 source as an object of its own. */
+    host: Schemas['ObjectSummary'] | null
+    /** The candidate's source in Gaia DR4. */
+    gaia_source: {
+      designation: string
+      /** The source's probable Gaia DR3 counterpart (`dr3_source_id`). */
+      dr3_designation: string | null
+      position: Schemas['Position'] | null
+      /** The source's Gaia DR4 values as `GET /objects/{identifier}` gives them: parallax, the parallax zero-point, magnitudes, RUWE and class probabilities. ESA leaves gaia_source's parallax empty for some orbital solutions; the solution's own parallax is in `solutions`. */
+      measurements: Schemas['Measurement'][]
+    }
+    /** The parallax `distance_max` and `sort=distance` use, as published, with no zero-point correction: gaia_source's, else that of the first solution in `solution_types` that has one (`basis` names its type, and `source` its record). ESA leaves gaia_source's parallax empty for many sources with an orbital solution. Null when neither has one. */
+    parallax: Schemas['Measurement'] | null
+    /** Gaia DR4's orbital and transit solutions for the source, in table order. */
+    solutions: Schemas['ExoplanetCandidateSolution'][]
+    masses: Schemas['ExoplanetCandidateMasses'][]
+    validation: Schemas['ExoplanetCandidateValidation'][]
+    source: Schemas['Source']
+  }
+  /** One Gaia DR4 solution for the candidate's source. `source.record` is the record of every row the table has for the source, which `GET /catalogs/{id}/records/{key}` gives with all of its columns. */
+  ExoplanetCandidateSolution: {
+    /** The Gaia DR4 table the solution is a row of. */
+    table: ('nss_two_body_orbit' | 'nss_two_body_orbit_supp' | 'nss_multiple_orbits' | 'nss_multiple_orbits_supp' | 'vari_planetary_transit') | (string & {})
+    /** The solution's type as ESA writes it (`Orbital`, `OrbitalAlternative`, `SB1`, ...); null for a transit. */
+    solution_type: string | null
+    /** The solution's values as published, each with its error: the orbit's period, eccentricity, inclination, argument of periastron, longitude of the ascending node, the photocentre's semi-major axis (an angle, in mas), the primary's radial-velocity semi-amplitude, and the solution's own parallax; a second orbit's with `basis` saying so; or a transit's period and duration. */
+    measurements: Schemas['Measurement'][]
+    source: Schemas['Source']
+  }
+  /** One row of Gaia DR4's nss_masses for the candidate's source. */
+  ExoplanetCandidateMasses: {
+    /** Which solutions the masses were derived from, as ESA writes it (`ORBITAL_M1`, `SB1_M1`, ...). */
+    combination_method: string | null
+    /** The companion's `mass` (m2) with its 16th and 84th percentiles; where ESA gives no single mass, a lower and an upper limit (`m2_lower`, `m2_upper`), each noted with what it is; the primary's `host_mass` (m1); and ESA's probabilities that the companion is less massive than 20 and 80 Jupiter masses. Each note carries ESA's warning flags. */
+    measurements: Schemas['Measurement'][]
+    source: Schemas['Source']
+  }
+  /** ESA's validation of an orbital solution (the nss_orbital_alternative_validation_criteria tables). Fields the table lacks are null. */
+  ExoplanetCandidateValidation: {
+    table: ('nss_orbital_alternative_validation_criteria_k1_a0' | 'nss_orbital_alternative_validation_criteria_k1_a23' | 'nss_orbital_alternative_validation_criteria_k2_a0') | (string & {})
+    solution_type: string | null
+    /** Whether ESA puts the solution in its strict sample. */
+    strict_sample: boolean | null
+    /** Whether ESA puts the solution in its gold sample. */
+    gold_sample: boolean | null
+    /** The companion mass range (by its dark-companion mass) ESA's mixture model places it in. */
+    tier: string | null
+    /** Whether ESA finds the companion may be a white dwarf. */
+    white_dwarf_candidate: boolean | null
+    /** The companion's dark-inversion `mass` (m2_dark, in Jupiter masses), where the table has one. */
+    measurements: Schemas['Measurement'][]
+    source: Schemas['Source']
+  }
+  ExoplanetCandidateSearchMetadata: {
+    api_version: 'v1'
+    generated_at: string
+    query: Schemas['ExoplanetCandidateQuery']
+    page: Schemas['Page']
+    catalogs: Schemas['Catalog'][]
+  }
+  /** The search as applied: every parameter, null when not given, defaults filled in. */
+  ExoplanetCandidateQuery: {
+    method: ('astrometry' | 'transit' | 'radial_velocity')[] | null
+    flagged: 'include' | 'exclude'
+    confirmed: 'include' | 'exclude' | 'only'
+    distance_max: {
+      /** The value as given. */
+      value: number
+      /** The unit as given. */
+      unit: 'pc' | 'ly'
+      /** The value in pc, the unit it is compared in. */
+      pc: number
+    } | null
+    sort: 'id' | 'distance'
+    order: 'asc' | 'desc'
+  }
+  ExoplanetCandidateResponse: {
+    data: Schemas['ExoplanetCandidate']
+    metadata: Schemas['ExoplanetCandidateMetadata']
+  }
+  ExoplanetCandidateMetadata: {
+    api_version: 'v1'
+    generated_at: string
+    catalogs: Schemas['Catalog'][]
+  }
+  ObjectExoplanetCandidatesResponse: {
+    data: Schemas['ExoplanetCandidate'][]
+    metadata: Schemas['ObjectExoplanetCandidatesMetadata']
+  }
+  ObjectExoplanetCandidatesMetadata: {
+    api_version: 'v1'
+    generated_at: string
+    resolution: Schemas['Resolution']
+    target: Schemas['ObjectSummary']
+    catalogs: Schemas['Catalog'][]
   }
   ClassificationsResponse: {
     data: Schemas['Classification'][]
@@ -2071,6 +2191,59 @@ export interface Operations {
     error: Schemas['InvalidRequestError'] | Schemas['ApiKeyRequiredError'] | Schemas['InvalidApiKeyError'] | Schemas['RateLimitedError'] | Schemas['QuotaExceededError'] | Schemas['InternalError'] | Schemas['UnavailableError']
   }
   /**
+   * Search Gaia DR4 exoplanet candidates
+   *
+   * `GET /exoplanets/candidates`
+   */
+  searchExoplanetCandidates: {
+    path: Record<string, never>
+    query: {
+      /** Only candidates found by one of these methods, comma-separated: `astrometry` (Gaia-ASOI), `transit` (Gaia-TROI), `radial_velocity` (Gaia-RVOI). */
+      method?: readonly ('radial_velocity' | 'astrometry' | 'transit')[]
+      /** With `exclude`, candidates ESA's comments flag (see `flags`: false positives, and those it wants reviewed) are left out. */
+      flagged?: 'include' | 'exclude'
+      /** `only` the candidates since confirmed (`confirmed_as`, such as Gaia-4), `exclude` the others. */
+      confirmed?: 'include' | 'exclude' | 'only'
+      /** Farthest host distance (see Distance above). A number and a unit: `pc` or `ly`. */
+      distance_max?: `${number} pc` | `${number} ly` | Quantity<'length'>
+      /** The order: `id`, ESA's candidate id by character code (by method, then number), or `distance`. Ties are broken by id. */
+      sort?: 'id' | 'distance'
+      /** `asc` smallest first, `desc` largest first. Candidates without a distance still come last. */
+      order?: 'asc' | 'desc'
+      /** Candidates per page. */
+      limit?: number
+      /** The previous page's `metadata.page.next_cursor`, to get the next page. Repeat the same filters and order with it. Leave it out for the first page. */
+      cursor?: string
+    }
+    body: never
+    response: Schemas['ExoplanetCandidateSearchResponse']
+    error: Schemas['InvalidRequestError'] | Schemas['ApiKeyRequiredError'] | Schemas['InvalidApiKeyError'] | Schemas['RateLimitedError'] | Schemas['QuotaExceededError'] | Schemas['InternalError'] | Schemas['UnavailableError']
+  }
+  /**
+   * Look up a Gaia DR4 exoplanet candidate
+   *
+   * `GET /exoplanets/candidates/{id}`
+   */
+  getExoplanetCandidate: {
+    path: { id: string }
+    query: Record<string, never>
+    body: never
+    response: Schemas['ExoplanetCandidateResponse']
+    error: Schemas['ApiKeyRequiredError'] | Schemas['InvalidApiKeyError'] | Schemas['NotFoundError'] | Schemas['RateLimitedError'] | Schemas['QuotaExceededError'] | Schemas['InternalError'] | Schemas['UnavailableError']
+  }
+  /**
+   * List the Gaia DR4 exoplanet candidates an object hosts
+   *
+   * `GET /objects/{identifier}/exoplanet-candidates`
+   */
+  listObjectExoplanetCandidates: {
+    path: { identifier: string }
+    query: Record<string, never>
+    body: never
+    response: Schemas['ObjectExoplanetCandidatesResponse']
+    error: Schemas['AmbiguousIdentifierError'] | Schemas['InvalidRequestError'] | Schemas['ApiKeyRequiredError'] | Schemas['InvalidApiKeyError'] | Schemas['UnknownIdentifierError'] | Schemas['RateLimitedError'] | Schemas['QuotaExceededError'] | Schemas['InternalError'] | Schemas['UnavailableError']
+  }
+  /**
    * List every type SIMBAD assigns an object
    *
    * `GET /objects/{identifier}/classifications`
@@ -2334,6 +2507,9 @@ export const OPERATIONS = {
   getCatalogRecord: { method: 'GET', path: '/catalogs/{id}/records/{key}', query: {}, response: 'json', paged: false },
   catalogCone: { method: 'GET', path: '/catalogs/{id}/cone', query: { ra: {}, dec: {}, radius: { units: ['arcsec', 'arcmin', 'deg'] }, g_mag_min: { units: ['mag'] }, g_mag_max: { units: ['mag'] }, parallax_min: { units: ['mas', 'arcsec'] }, parallax_max: { units: ['mas', 'arcsec'] }, parallax_over_error_min: {}, limit: {}, cursor: {} }, response: 'json', paged: true },
   searchExoplanets: { method: 'GET', path: '/exoplanets', query: { distance_min: { units: ['pc', 'ly'] }, distance_max: { units: ['pc', 'ly'] }, radius_min: { units: ['R_earth', 'R_jup'] }, radius_max: { units: ['R_earth', 'R_jup'] }, mass_min: { units: ['M_earth', 'M_jup'] }, mass_max: { units: ['M_earth', 'M_jup'] }, mass_basis: {}, orbital_period_min: { units: ['d', 'h', 'yr'] }, orbital_period_max: { units: ['d', 'h', 'yr'] }, equilibrium_temperature_min: { units: ['K'] }, equilibrium_temperature_max: { units: ['K'] }, insolation_flux_min: { units: ['S_earth'] }, insolation_flux_max: { units: ['S_earth'] }, discovery_method: {}, discovery_year_min: {}, discovery_year_max: {}, calculated: {}, sort: {}, order: {}, limit: {}, cursor: {} }, response: 'json', paged: true },
+  searchExoplanetCandidates: { method: 'GET', path: '/exoplanets/candidates', query: { method: {}, flagged: {}, confirmed: {}, distance_max: { units: ['pc', 'ly'] }, sort: {}, order: {}, limit: {}, cursor: {} }, response: 'json', paged: true },
+  getExoplanetCandidate: { method: 'GET', path: '/exoplanets/candidates/{id}', query: {}, response: 'json', paged: false },
+  listObjectExoplanetCandidates: { method: 'GET', path: '/objects/{identifier}/exoplanet-candidates', query: {}, response: 'json', paged: false },
   listClassifications: { method: 'GET', path: '/objects/{identifier}/classifications', query: {}, response: 'json', paged: false },
   listTypes: { method: 'GET', path: '/types', query: {}, response: 'json', paged: false },
   getType: { method: 'GET', path: '/types/{otype}', query: {}, response: 'json', paged: false },
