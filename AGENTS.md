@@ -653,9 +653,9 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
       step leaves these objects out, so a SIMBAD namesake never joins one.
     - `GET /objects/Sun/planets` and `/system` list them, each relation naming its catalog.
       `planet_count` and `has_planets` stay the archive's, as documented: 0 for the Sun.
-    - The system viewer reads orbits from the archive's parameter sets, so it still lists them
-      as not drawn (phase 2 of the habitable zone plan draws them). Moons and dwarf planets
-      would be more bodies of the file (a new `type`).
+    - The system viewer draws their orbits from these values (`diagramPlanet` in its
+      `orbits.ts` takes the archive's value first, else the first listed). Moons and dwarf
+      planets would be more bodies of the file (a new `type`).
     - Production needs `pnpm ingest:prod solar-system`, then `identity`, before the API's
       deploy: the API reads the entries' new `reference` and `url` columns.
   - `derived` holds values the API computes from those measurements, each with its `method`
@@ -2262,6 +2262,40 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     the diagram labels both as illustrative.
   - `compare` names the body whose parameter sets are compared; changing it doesn't reload the
     data (`shouldReload: false`).
+  - **The habitable zone** (2026-12-13, phase 2 of the habitable zone plan; `zone.ts`,
+    `HabitableZone.tsx`, `main-sequence.ts`, `useSolarSystem.ts`, `search.ts`). **Its look
+    is provisional:** the labs' design is being reworked. It uses the overlay primitives and
+    one color, `--color-habitable` in `styles.css`; the logic is in `zone.ts`, apart from it.
+    - **Drawn on every system page,** under the orbits: the optimistic zone, with the
+      conservative inside it, by `habitableZone` from `@arcosmos/astronomy`. The host's
+      luminosity and temperature are the archive's (`log_luminosity`), else the first listed
+      (the Sun's nominal luminosity, in W).
+      - A host outside 2600 to 7200 K gets the nearest end's zone, with a notice.
+      - No zone is drawn for planets orbiting a multiple star's center, nor for a host with no
+        luminosity, and the panel says why.
+    - **A planet's place is by L/a²** (`planetPlace`), with where its eccentric orbit swings
+      between. Its card shows the archive's insolation too where the two differ by more than
+      20% (`INSOLATION_TOLERANCE`).
+    - **A what-if star:** a slider puts a main-sequence star in the host's place, F1 V to
+      M7.5 V. The values are Pecaut & Mamajek 2013's table (`MAIN_SEQUENCE`), only the types
+      inside the model's range.
+      - The zone moves, and the planets keep their orbits: the drawing keeps the host's own
+        reach.
+      - The log scale runs linear inside its innermost distance, so a zone closer in than
+        every orbit is still drawn. The panel says when the zone lies inside the innermost
+        orbit, or beyond the drawing.
+    - **The Sun's planets** can be drawn over any other system, dashed, at the same scale.
+      - They come from `GET /objects/Sun/system`, asked for when first shown
+        (`viewSolarSystem`).
+      - Drawn: those inside the drawing, and the next one out, so TRAPPIST-1 gets Mercury
+        alone.
+    - **The drawing** reaches the planets' farthest points and the host's zone. The default
+      scale counts the zone and the Sun's planets.
+    - **The URL keeps the view:** `zone=false`, `sun=true` and `star=K5V` sit beside
+      `compare`. They are kept through the 301s and left out of the canonical.
+    - **The page names the zone:** its title and description name the planets in the
+      conservative zone (`zoneSummaryOf`). Its notes below the frame say what's drawn, from
+      what, and what the model leaves out, in the server's HTML.
 - **Batch resolver** (`/apps/resolve`). Its state lives in the page, not the URL, since a list
   doesn't fit in one:
   - It sends a pasted list of up to 500 lines as batches of 100, one `POST /objects/resolve`
@@ -3185,7 +3219,9 @@ lab, on the H–R diagram, and nothing is charged for or gated but the instructo
   a chart of every archive planet's starlight against its star's temperature, with the zone
   as a slanted band, and the zone as rings in the system viewer. Phase 1 (data and model) was
   built on 2026-12-13: the zone in `@arcosmos/astronomy`, the Sun's planets' orbits and the
-  Sun's nominal values in the Solar System compilation, and `GET /exoplanets/all`.
+  Sun's nominal values in the Solar System compilation, and `GET /exoplanets/all`. Phase 2,
+  the zone in the system viewer, was built the same day (System viewer, above). It is public,
+  and its styling waits on the labs' redesign.
 - **Not built yet:** instructor accounts, classes with join codes, saved responses, a
   gradebook, LMS integration, and billing. The sign-in page's wording still speaks only of
   API keys.

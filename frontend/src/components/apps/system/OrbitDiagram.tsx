@@ -2,33 +2,21 @@ import { useEffect, useMemo, useState } from "react";
 import { PauseIcon, PlayIcon } from "lucide-react";
 import { cn } from "cn";
 import { segment, SEGMENTS, toggle } from "#/components/apps/viewport/overlay";
+import type { HabitableZone } from "@arcosmos/astronomy";
 import {
   defaultScale,
+  drawingReach,
   eccentricAnomaly,
   niceLength,
   roundLabel,
   startingAnomaly,
   trueAnomaly,
+  type DiagramPlanet,
   type OrbitScale,
 } from "./orbits";
+import type { OverlayOrbit } from "./zone";
 
-/** What the diagram needs to draw one planet, all from published composite values. */
-export interface DiagramPlanet {
-  id: string;
-  name: string;
-  /** Its letter, or its name when it has none. */
-  label: string;
-  /** Semi-major axis, AU. */
-  a: number;
-  /** Eccentricity; 0 when none is published. */
-  e: number;
-  /** Orbital period, days; null when none is published, and the planet doesn't move. */
-  period: number | null;
-  /** Radius, Earth radii; null when none is published. */
-  radius: number | null;
-  /** True when the archive calculated the radius from the mass. */
-  radiusCalculated: boolean;
-}
+export type { DiagramPlanet } from "./orbits";
 
 const SIZE = 560;
 const CENTER = SIZE / 2;
@@ -53,10 +41,19 @@ export function canPlay(planets: DiagramPlanet[]) {
   return daysPerSecondOf(planets) > 0;
 }
 
-/** The scale a set of orbits reads best on: log when they span a wide range. */
-export function scaleFor(planets: DiagramPlanet[]): OrbitScale {
-  return defaultScale(planets.map((p) => p.a));
+/**
+ * The scale a set of orbits reads best on, with any other distances the drawing holds (the
+ * habitable zone's edges): log when they span a wide range.
+ */
+export function scaleFor(planets: DiagramPlanet[], radii: number[] = []): OrbitScale {
+  return defaultScale([...planets.map((p) => p.a), ...radii]);
 }
+
+/** The star's drawn radius, px, at most: it shrinks to stay inside the innermost orbit. */
+const STAR = 7;
+const STAR_MIN = 2;
+/** Where an orbit's label sits, radians from the top, moving left, for the Nth orbit. */
+const OVERLAY_LABEL_STEP = 0.36;
 
 /**
  * A top-down view of one star's planets, filling its box (a viewport's Stage) as a square.
@@ -64,6 +61,11 @@ export function scaleFor(planets: DiagramPlanet[]): OrbitScale {
  * its closest approach to the right, since the direction isn't published. Dots are sized
  * by published radius. Positions along the orbits are made up; when playing, each planet
  * moves at its published period. OrbitControls sets the scale and plays it.
+ *
+ * Under the orbits, the habitable zone (`zone`) as two bands, the optimistic and inside it
+ * the conservative; over them, other orbits at the same scale (`overlay`, the Sun's planets),
+ * dashed. The drawing reaches the planets' farthest points and `radii` (the host's own
+ * zone), so a zone put in the star's place can fall outside it, and the planets stay put.
  */
 export function OrbitDiagram({
   hostName,
@@ -74,6 +76,9 @@ export function OrbitDiagram({
   hoveredId,
   onHover,
   onSelect,
+  zone = null,
+  radii = [],
+  overlay = [],
 }: {
   hostName: string;
   planets: DiagramPlanet[];
@@ -83,6 +88,12 @@ export function OrbitDiagram({
   hoveredId: string | null;
   onHover: (id: string | null) => void;
   onSelect: (id: string) => void;
+  /** The habitable zone to draw, or null for none. */
+  zone?: HabitableZone | null;
+  /** Distances in au the drawing must reach besides the planets'. */
+  radii?: number[];
+  /** Orbits drawn over these, at the same scale. */
+  overlay?: OverlayOrbit[];
 }) {
   const [days, setDays] = useState(0);
   const daysPerSecond = daysPerSecondOf(planets);
@@ -103,23 +114,36 @@ export function OrbitDiagram({
   }, [playing, daysPerSecond]);
 
   const geometry = useMemo(() => {
-    const reach = Math.max(...planets.map((p) => p.a * (1 + p.e)));
+    const reach = drawingReach(planets, [...radii, ...overlay.map((o) => o.a * (1 + o.e))]);
     const pxPerAu = OUTER / reach;
-    const axes = planets.map((p) => p.a);
+    const axes = [...planets.map((p) => p.a), ...radii, ...overlay.map((o) => o.a)];
     const [minA, maxA] = [Math.min(...axes), Math.max(...axes)];
+    // Inside the innermost distance the log scale turns linear down to the star, so a
+    // what-if zone closer in than every orbit is still drawn, in its place.
     const logRadius = (a: number) =>
       maxA === minA
-        ? OUTER * 0.7
-        : INNER_LOG +
-          ((Math.log(a) - Math.log(minA)) / (Math.log(maxA) - Math.log(minA))) *
-            (OUTER - INNER_LOG);
+        ? (OUTER * 0.7 * Math.min(a, minA)) / minA
+        : a < minA
+          ? (INNER_LOG * a) / minA
+          : INNER_LOG +
+            ((Math.log(a) - Math.log(minA)) / (Math.log(maxA) - Math.log(minA))) *
+              (OUTER - INNER_LOG);
     const largest = Math.max(0, ...planets.map((p) => p.radius ?? 0));
     const dot = (p: DiagramPlanet) =>
       p.radius === null || largest === 0
         ? 3
         : Math.max(SMALLEST_DOT, (LARGEST_DOT * p.radius) / largest);
-    return { pxPerAu, reach, minA, maxA, logRadius, dot };
-  }, [planets]);
+    // The star stays inside the innermost orbit, so it never hides a planet.
+    const innermost = Math.min(
+      ...planets.map((p) => (scale === "log" ? logRadius(p.a) : pxPerAu * p.a * (1 - p.e))),
+    );
+    const star = Math.max(STAR_MIN, Math.min(STAR, innermost * 0.5));
+    return { pxPerAu, reach, minA, maxA, logRadius, dot, star };
+  }, [planets, radii, overlay, scale]);
+
+  /** A distance from the star (au) as drawn, px; never below 0. */
+  const radiusOf = (au: number) =>
+    Math.max(0, scale === "log" ? geometry.logRadius(au) : geometry.pxPerAu * au);
 
   const position = (p: DiagramPlanet, index: number) => {
     const mean = startingAnomaly(index) + (p.period ? (2 * Math.PI * days) / p.period : 0);
@@ -137,7 +161,7 @@ export function OrbitDiagram({
     <svg
       viewBox={`0 0 ${SIZE} ${SIZE}`}
       role="group"
-      aria-label={`The orbits of ${hostName}'s planets, seen from above`}
+      aria-label={`The orbits of ${hostName}'s planets, seen from above${zone ? ", with the habitable zone" : ""}${overlay.length > 0 ? ", and the Sun's planets at the same scale" : ""}`}
       className="size-full select-none"
     >
       <defs>
@@ -148,6 +172,7 @@ export function OrbitDiagram({
       </defs>
 
       <g transform={`translate(${CENTER} ${CENTER})`}>
+        {zone && <ZoneBands zone={zone} radiusOf={radiusOf} />}
         {scale === "log" && <LogRings {...geometry} />}
 
         {planets.map((p) => {
@@ -184,8 +209,12 @@ export function OrbitDiagram({
           );
         })}
 
-        <circle r={30} fill="url(#star-glow)" />
-        <circle r={7} className="fill-warm" />
+        {overlay.map((o, i) => (
+          <OverlayOrbitMark key={o.id} orbit={o} index={i} scale={scale} radius={radiusOf(o.a)} />
+        ))}
+
+        <circle r={geometry.star * (30 / STAR)} fill="url(#star-glow)" />
+        <circle r={geometry.star} className="fill-warm" />
 
         {/*
             Always in the same order: moving a planet's element to draw it on top would cancel
@@ -355,6 +384,101 @@ function LogRings({
           </g>
         );
       })}
+    </g>
+  );
+}
+
+/** An annulus between two radii, px, as one path: filled, it leaves the inside clear. */
+function annulus(inner: number, outer: number) {
+  const ring = (r: number) => `M ${r} 0 A ${r} ${r} 0 1 0 ${-r} 0 A ${r} ${r} 0 1 0 ${r} 0 Z`;
+  return inner > 0 ? `${ring(outer)} ${ring(inner)}` : ring(outer);
+}
+
+/** The narrowest band, px, that still carries its name. */
+const LABELED_BAND = 14;
+
+/**
+ * The habitable zone as two bands around the star: the optimistic zone (recent Venus to
+ * early Mars), and over it the conservative one (runaway to maximum greenhouse), stronger,
+ * with its edges outlined.
+ */
+function ZoneBands({ zone, radiusOf }: { zone: HabitableZone; radiusOf: (au: number) => number }) {
+  const { recentVenus, runawayGreenhouse, maximumGreenhouse, earlyMars } = zone.distance;
+  const [optimisticIn, optimisticOut] = [radiusOf(recentVenus), radiusOf(earlyMars)];
+  const [conservativeIn, conservativeOut] = [
+    radiusOf(runawayGreenhouse),
+    radiusOf(maximumGreenhouse),
+  ];
+  if (optimisticOut <= 0) return null;
+  const labelAt = (conservativeIn + conservativeOut) / 2;
+  return (
+    <g aria-hidden>
+      <path
+        d={annulus(optimisticIn, optimisticOut)}
+        fillRule="evenodd"
+        className="fill-habitable/10"
+      />
+      <path
+        d={annulus(conservativeIn, conservativeOut)}
+        fillRule="evenodd"
+        className="fill-habitable/22"
+      />
+      <circle r={conservativeIn} className="fill-none stroke-habitable/45" strokeWidth={1} />
+      <circle r={conservativeOut} className="fill-none stroke-habitable/45" strokeWidth={1} />
+      {conservativeOut - conservativeIn >= LABELED_BAND && (
+        <text
+          y={labelAt}
+          dy={4}
+          textAnchor="middle"
+          className="fill-habitable/90 font-mono text-[11px] tracking-[0.08em] uppercase"
+        >
+          Habitable zone
+        </text>
+      )}
+    </g>
+  );
+}
+
+/** One of another system's orbits (the Sun's planets), dashed, named along it. */
+function OverlayOrbitMark({
+  orbit,
+  index,
+  scale,
+  radius,
+}: {
+  orbit: OverlayOrbit;
+  index: number;
+  scale: OrbitScale;
+  /** The orbit's semi-major axis as drawn, px. */
+  radius: number;
+}) {
+  const e = scale === "linear" ? orbit.e : 0;
+  const ry = radius * Math.sqrt(1 - e ** 2);
+  // Each name at its own angle, from the top leftwards, so neighbouring names don't meet.
+  const angle = Math.PI / 2 + index * OVERLAY_LABEL_STEP;
+  const x = radius * (Math.cos(angle) - e);
+  const y = -ry * Math.sin(angle);
+  return (
+    <g aria-hidden>
+      <ellipse
+        cx={-radius * e}
+        rx={radius}
+        ry={ry}
+        className="fill-none stroke-cool/55"
+        strokeWidth={1}
+        strokeDasharray="4 4"
+      />
+      <text
+        x={x}
+        y={y - 5}
+        textAnchor="middle"
+        className="fill-cool/85 font-mono text-[11px]"
+        style={{ paintOrder: "stroke" }}
+        stroke="var(--color-card)"
+        strokeWidth={3}
+      >
+        {orbit.name}
+      </text>
     </g>
   );
 }

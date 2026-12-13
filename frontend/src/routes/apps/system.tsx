@@ -7,11 +7,12 @@ import {
   systemRedirect,
 } from "#/components/apps/system/SystemPage";
 import { SystemView } from "#/components/apps/system/SystemView";
+import { withZoneView, zoneViewOf, type ZoneView } from "#/components/apps/system/search";
 import { siteUrl } from "#/lib/site";
 import { appHead } from "#/lib/structured-data";
 import { findSystemPage, viewSystem } from "#/server/system";
 
-interface SystemSearch {
+interface SystemSearch extends ZoneView {
   q?: string;
   /** The planet or star whose published parameter sets are compared, by canonical name. */
   compare?: string;
@@ -30,15 +31,15 @@ export const Route = createFileRoute("/apps/system")({
   validateSearch: (search: Record<string, unknown>): SystemSearch => {
     const q = searchString(search.q);
     const compare = searchString(search.compare);
-    return { ...(q && { q }), ...(compare && { compare }) };
+    return { ...(q && { q }), ...(compare && { compare }), ...zoneViewOf(search) };
   },
   loaderDeps: ({ search }) => ({ q: search.q }),
   loader: async ({ deps, location }) => {
     if (!deps.q) return viewSystem({ data: DEFAULT_SYSTEM });
     const found = await findSystemPage({ data: deps.q });
     if (found.kind === "found") {
-      const { compare } = location.search as SystemSearch;
-      throw systemRedirect(found.key, compare ?? found.planet);
+      const { compare, ...view } = location.search as SystemSearch;
+      throw systemRedirect(found.key, compare ?? found.planet, view);
     }
     return found.view;
   },
@@ -59,7 +60,8 @@ export const Route = createFileRoute("/apps/system")({
 });
 
 function SystemAppPage() {
-  const { q, compare } = Route.useSearch();
+  const search = Route.useSearch();
+  const { q, compare } = search;
   const view = Route.useLoaderData();
   const navigate = Route.useNavigate();
   const pending = useRouterState({ select: (s) => s.status === "pending" });
@@ -86,6 +88,14 @@ function SystemAppPage() {
       }
       pending={pending}
       examples={SYSTEM_EXAMPLES}
+      zoneView={search}
+      onZoneView={(view) =>
+        void navigate({
+          search: (prev) => withZoneView(prev, view),
+          replace: true,
+          resetScroll: false,
+        })
+      }
     />
   );
 }

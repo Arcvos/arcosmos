@@ -1,15 +1,11 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import type { CatalogInfo, Measurement } from "api/rpc";
 import { ArrowDownIcon, ArrowRightIcon } from "lucide-react";
 import { cn } from "cn";
+import { inProse } from "#/components/apps/head-text";
 import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
-import {
-  catalogShortName,
-  formatMeasurement,
-  formatUncertainty,
-  isCalculated,
-} from "#/components/apps/format";
+import { catalogShortName, formatMeasurement, formatUncertainty } from "#/components/apps/format";
 import {
   CompactUncertainty,
   Hint,
@@ -38,15 +34,33 @@ import {
 } from "#/components/apps/viewport/ViewportPanel";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
-import { OrbitControls, OrbitDiagram, canPlay, scaleFor, type DiagramPlanet } from "./OrbitDiagram";
+import { PlanetZone, ZoneControls, ZoneNotes, type PlacedPlanet } from "./HabitableZone";
+import { OrbitControls, OrbitDiagram, canPlay, scaleFor } from "./OrbitDiagram";
 import { PlanetTable } from "./PlanetTable";
 import { SolutionsPanel, type Body } from "./SolutionsPanel";
-import { shortName, valueOf, type OrbitScale } from "./orbits";
+import { mainSequenceStar } from "./main-sequence";
+import { diagramPlanet, drawingReach, type DiagramPlanet, type OrbitScale } from "./orbits";
+import type { ZoneView } from "./search";
 import type { ObjectSummary, Planet, SolutionsEntry, SystemBody, SystemStar } from "./types";
+import { useSolarSystem } from "./useSolarSystem";
+import {
+  edgesOf,
+  hostStar,
+  planetPlace,
+  solarOverlay,
+  whatIfStar,
+  zoneOf,
+  type PlanetPlace,
+  type ZoneStar,
+} from "./zone";
 import { idPath } from "#/lib/object-paths";
 import { objectLink } from "#/lib/object-routes";
 
 const ARCHIVE = "nasa-exoplanet-archive";
+
+/** No distances or orbits beyond the planets': one array each, so a memo keeps. */
+const NO_RADII: number[] = [];
+const NO_OVERLAY: never[] = [];
 
 /** A star, or a system as a whole, that planets orbit: one orbit diagram each. */
 interface Host {
@@ -60,6 +74,25 @@ interface Host {
 /** How many planets the system draws: every host's, as the viewer counts them. */
 export function planetCount(body: SystemBody) {
   return hostsOf(body).reduce((n, host) => n + host.planets.length, 0);
+}
+
+/**
+ * The habitable zone of the first star whose planets are drawn, as its own measurements give
+ * it, and which of those planets lie in it: for the page's head. Null without a zone.
+ */
+export function zoneSummaryOf(body: SystemBody) {
+  const host = hostsOf(body).find((h) => h.kind === "star");
+  const star = host && hostStar(host.measurements);
+  if (!host || !star) return null;
+  const placed = host.planets.flatMap((p) => {
+    const d = diagramPlanet(p);
+    return d ? [{ name: p.canonical_name, place: planetPlace(star, d.a, d.e).place }] : [];
+  });
+  if (placed.length === 0) return null;
+  return {
+    hostName: host.object.canonical_name,
+    conservative: placed.filter((p) => p.place === "conservative").map((p) => p.name),
+  };
 }
 
 function hostsOf(body: SystemBody): Host[] {
@@ -98,6 +131,8 @@ export function SystemView({
   onCompare,
   pending,
   examples,
+  zoneView = {},
+  onZoneView,
 }: {
   /** The query in the URL; none for the default system. */
   q: string | undefined;
@@ -111,10 +146,14 @@ export function SystemView({
   onCompare: (name: string) => void;
   pending: boolean;
   examples?: Example[];
+  /** The habitable zone's view, from the URL. */
+  zoneView?: ZoneView;
+  /** Sets the zone's view; without it, the zone's controls aren't shown. */
+  onZoneView?: (view: ZoneView) => void;
 }) {
   const { system, stars } = body.data;
   const { target, found_by: foundBy, catalogs } = body.metadata;
-  const hosts = hostsOf(body);
+  const hosts = useMemo(() => hostsOf(body), [body]);
   const planets = hosts.flatMap((h) => h.planets);
   const name = system?.object ?? stars[0]?.object ?? target;
 
@@ -146,8 +185,52 @@ export function SystemView({
   const [hostId, setHostId] = useState<string | null>(null);
   const selectedHost = hosts.find((h) => h.planets.some((p) => p.id === selected?.object.id));
   const host = hosts.find((h) => h.object.id === hostId) ?? selectedHost ?? hosts[0];
-  const drawn = host ? host.planets.flatMap((p) => toDiagram(p) ?? []) : [];
+  const drawn = useMemo(
+    () => (host ? host.planets.flatMap((p) => diagramPlanet(p) ?? []) : []),
+    [host],
+  );
   const undrawn = host ? host.planets.filter((p) => !drawn.some((d) => d.id === p.id)) : [];
+
+  // The habitable zone: the host's as measured, unless another star is put in its place.
+  // The drawing reaches the host's own zone, so the planets stay put as the star changes.
+  const zoneShown = zoneView.zone !== false;
+  const isSun = host?.object.canonical_name === "Sun";
+  const zoneState = useMemo(() => {
+    const measured = host?.kind === "star" ? hostStar(host.measurements) : null;
+    const row = mainSequenceStar(zoneView.star);
+    const star = row ? whatIfStar(row) : measured;
+    return {
+      measured,
+      star,
+      zone: star ? zoneOf(star) : null,
+      radii: measured ? edgesOf(zoneOf(measured)) : [],
+    };
+  }, [host, zoneView.star]);
+  const radii = zoneShown ? zoneState.radii : NO_RADII;
+  const zoneWhy =
+    !host || zoneState.measured
+      ? null
+      : host.kind === "system"
+        ? `No habitable zone is drawn around ${host.object.canonical_name}'s center: these planets orbit more than one star, and the zone depends on all their light.`
+        : `No habitable zone is drawn: Arcosmos holds no luminosity and temperature for ${inProse(host.object.canonical_name)}.`;
+
+  // The Sun's planets, drawn over the system at the same scale, when asked for.
+  const sunWanted = zoneView.sun === true && !isSun;
+  const solar = useSolarSystem(sunWanted);
+  const reach = drawingReach(drawn, radii);
+  const solarOrbits = solar.status === "done" ? solar.orbits : null;
+  const overlay = useMemo(
+    () => (sunWanted && solarOrbits ? solarOverlay(solarOrbits, reach) : NO_OVERLAY),
+    [sunWanted, solarOrbits, reach],
+  );
+  const zoneStar = zoneState.star;
+  const innermost = drawn.reduce<DiagramPlanet | null>(
+    (inner, p) => (!inner || p.a * (1 - p.e) < inner.a * (1 - inner.e) ? p : inner),
+    null,
+  );
+  const placed: PlacedPlanet[] = zoneStar
+    ? drawn.map((p) => ({ id: p.id, label: p.label, place: planetPlace(zoneStar, p.a, p.e) }))
+    : [];
 
   const [scaleChoice, setScaleChoice] = useState<OrbitScale | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -160,7 +243,8 @@ export function SystemView({
     setScaleChoice(null);
     setPlaying(false);
   }
-  const scale = scaleChoice ?? scaleFor(drawn);
+  // The Sun's planets count too: beside TRAPPIST-1, Mercury alone is 33 times b's distance.
+  const scale = scaleChoice ?? scaleFor(drawn, [...radii, ...overlay.map((o) => o.a)]);
 
   function selectBody(id: string) {
     const b = bodies.find((x) => x.object.id === id);
@@ -182,6 +266,7 @@ export function SystemView({
       path: `/objects/${s.id}/solutions`,
       body: s.body,
     })),
+    ...(sunWanted && solar.status === "done" ? [solar.call] : []),
   ];
 
   const hostFacts = host ? factsOf(host) : [];
@@ -205,11 +290,16 @@ export function SystemView({
           },
         ]
       : []),
-    {
-      label: "Parameter sets",
-      value: totalSets,
-      source: "Every set the NASA Exoplanet Archive publishes for these planets and stars",
-    },
+    // The Sun's planets have none: the archive lists exoplanets.
+    ...(totalSets > 0
+      ? [
+          {
+            label: "Parameter sets",
+            value: totalSets,
+            source: "Every set the NASA Exoplanet Archive publishes for these planets and stars",
+          },
+        ]
+      : []),
   ].slice(0, 4);
   const header: PanelHeader = {
     eyebrow: planets.length > 0 ? "Planets of" : "System of",
@@ -234,6 +324,17 @@ export function SystemView({
           {
             tone: "info" as const,
             text: `SIMBAD lists more stars under ${name.canonical_name}; only the first ${stars.length} are shown.`,
+          },
+        ]
+      : []),
+    ...(zoneShown && zoneState.zone?.clamped
+      ? [
+          {
+            tone: "info" as const,
+            text:
+              zoneState.star?.kind === "whatIf"
+                ? `The habitable zone's model covers 2600 to 7200 K; this star's zone is the one for ${zoneState.zone.temperature} K.`
+                : `${inProse(host?.object.canonical_name ?? "", true)}'s ${Math.round(zoneState.star?.temperature ?? 0)} K is outside the 2600 to 7200 K the habitable zone's model covers, so its zone is drawn as for a ${zoneState.zone.temperature} K star.`,
           },
         ]
       : []),
@@ -285,6 +386,22 @@ export function SystemView({
           />
         </div>
       )}
+      {host && drawn.length > 0 && onZoneView && (
+        <ZoneControls
+          view={zoneView}
+          onView={onZoneView}
+          hostName={host.object.canonical_name}
+          isSun={isSun}
+          measured={zoneState.measured}
+          star={zoneState.star}
+          zone={zoneState.zone}
+          reach={reach}
+          innermost={innermost}
+          solar={solar}
+          why={zoneWhy}
+          catalogs={catalogs}
+        />
+      )}
     </ViewportPanel>
   );
 
@@ -319,11 +436,22 @@ export function SystemView({
 
       {hosts.length > 0 && <Legend />}
 
+      {host && drawn.length > 0 && (
+        <ZoneNotes
+          hostName={host.object.canonical_name}
+          star={zoneState.star}
+          zone={zoneState.zone}
+          planets={placed}
+          catalogs={catalogs}
+          why={zoneWhy}
+        />
+      )}
+
       {system && stars.length > 0 && (
         <StarsSection system={system.object} stars={stars} catalogs={catalogs} />
       )}
 
-      {selected && (
+      {selected && totalSets > 0 && (
         <section id="solutions" className="flex scroll-mt-24 flex-col gap-3">
           <PanelHeading>Every published parameter set</PanelHeading>
           <SolutionsPanel
@@ -347,6 +475,17 @@ export function SystemView({
 
   const picked =
     selected?.kind === "planet" ? planets.find((p) => p.id === selected.object.id) : null;
+  const pickedPlace = picked && placed.find((p) => p.id === picked.id);
+  const pickedZone =
+    picked && pickedPlace && zoneStar
+      ? {
+          place: pickedPlace.place,
+          star: zoneStar,
+          insolation: picked.measurements.find(
+            (m) => m.quantity === "insolation_flux" && m.source.catalog === ARCHIVE,
+          ),
+        }
+      : null;
   return (
     <AppPage>
       <Viewport
@@ -354,7 +493,13 @@ export function SystemView({
         panel={panel(false)}
         bottom={(fullscreen) =>
           picked ? (
-            <PlanetSummary planet={picked} catalogs={catalogs} fullscreen={fullscreen} />
+            <PlanetSummary
+              planet={picked}
+              catalogs={catalogs}
+              fullscreen={fullscreen}
+              sets={setCounts.get(picked.id) ?? 0}
+              zone={zoneShown ? pickedZone : null}
+            />
           ) : null
         }
       >
@@ -369,6 +514,9 @@ export function SystemView({
             hoveredId={hoveredId}
             onHover={setHoveredId}
             onSelect={selectBody}
+            zone={zoneShown ? zoneState.zone : null}
+            radii={radii}
+            overlay={overlay}
           />
         </Stage>
       </Viewport>
@@ -439,25 +587,6 @@ function factsOf(host: Host): Fact[] {
   });
 }
 
-function toDiagram(planet: Planet): DiagramPlanet | null {
-  const a = valueOf(planet.measurements, "semi_major_axis");
-  if (!a || a.value <= 0) return null;
-  const e = valueOf(planet.measurements, "eccentricity");
-  const period = valueOf(planet.measurements, "orbital_period");
-  const radius = valueOf(planet.measurements, "radius");
-  return {
-    id: planet.id,
-    name: planet.canonical_name,
-    label: shortName(planet.canonical_name),
-    a: a.value,
-    // An eccentricity that is a limit, or out of range, is drawn as a circle.
-    e: e && !e.limit && e.value >= 0 && e.value < 1 ? e.value : 0,
-    period: period && period.value > 0 ? period.value : null,
-    radius: radius && radius.value > 0 ? radius.value : null,
-    radiusCalculated: radius ? isCalculated(radius) : false,
-  };
-}
-
 /** The diagram's keys and gestures, for the panel's help. */
 function orbitHelp(): HelpItem[] {
   return [
@@ -479,15 +608,20 @@ function PlanetSummary({
   planet,
   catalogs,
   fullscreen,
+  sets,
+  zone,
 }: {
   planet: Planet;
   catalogs: CatalogInfo[];
   fullscreen: boolean;
+  /** How many parameter sets the archive publishes for it. */
+  sets: number;
+  /** Where it sits against the habitable zone drawn, if one is. */
+  zone: { place: PlanetPlace; star: ZoneStar; insolation: Measurement | undefined } | null;
 }) {
+  // The archive's composite values, else the first listed (the Sun's planets' compilation).
   const facts = PLANET_FACTS.flatMap(([quantity, label]) => {
-    const m = planet.measurements.find(
-      (x) => x.quantity === quantity && x.source.catalog === ARCHIVE,
-    );
+    const m = hostValue(planet.measurements, quantity);
     return m ? [{ label, m }] : [];
   });
   return (
@@ -512,7 +646,8 @@ function PlanetSummary({
           The {catalogShortName(ARCHIVE, catalogs)} publishes no composite orbit or size for it.
         </p>
       )}
-      {!fullscreen && (
+      {zone && <PlanetZone {...zone} catalogs={catalogs} />}
+      {!fullscreen && sets > 0 && (
         <Button asChild variant="ghost" size="xs" className="self-start text-nebula-soft">
           <a href="#solutions">
             Every published parameter set
@@ -546,6 +681,11 @@ function HostCard({
   onCompare: (id: string) => void;
   hasStars: boolean;
 }) {
+  // The planets' values are the archive's, or another catalog's (the Sun's planets').
+  const planetCatalogs = new Set(
+    host.planets.flatMap((p) => p.measurements.map((m) => m.source.catalog)),
+  );
+  const fromArchive = planetCatalogs.has(ARCHIVE);
   // Named once when every fact comes from one catalog, else on each fact.
   const factCatalogs = new Set(facts.map((f) => f.m.source.catalog));
   const oneCatalog = factCatalogs.size === 1 ? [...factCatalogs][0] : null;
@@ -623,8 +763,10 @@ function HostCard({
           onCompare={onCompare}
         />
         <p className="px-4 py-3 text-xs text-muted-foreground">
-          The NASA Exoplanet Archive's composite values, exactly as published. Hover a value for the
-          paper it comes from.
+          {fromArchive
+            ? "The NASA Exoplanet Archive's composite values, exactly as published."
+            : `Values exactly as published, from the ${[...planetCatalogs].map((c) => catalogShortName(c, catalogs)).join(" and ")}.`}{" "}
+          Hover a value for the paper it comes from.
         </p>
       </div>
     </Card>

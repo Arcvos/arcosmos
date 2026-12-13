@@ -19,6 +19,8 @@
   /* Code colors in the Flythrough section, outside the palette. */
   --color-warm: #ffb27a;
   --color-cool: #9cc0ff;
+  /* The habitable zone, green as diagrams of it conventionally are: the palette's one green. */
+  --color-habitable: #6fdc9c;
 
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;

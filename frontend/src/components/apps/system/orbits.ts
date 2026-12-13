@@ -2,7 +2,10 @@
 // is ever printed as a measurement. The diagram's planets sit at made-up points on their
 // orbits (the API publishes neither a time of periastron nor its direction), and only the
 // shapes, sizes and relative speeds come from published values.
+import { q } from "@arcosmos/astronomy";
 import type { Measurement } from "api/rpc";
+import { isCalculated } from "#/components/apps/format";
+import type { Planet } from "./types";
 
 const ARCHIVE = "nasa-exoplanet-archive";
 
@@ -23,10 +26,75 @@ export function shortName(name: string) {
   return /\s([a-z]{1,2})$/.exec(name)?.[1] ?? name;
 }
 
+/** What the diagram needs to draw one planet, all from published values. */
+export interface DiagramPlanet {
+  id: string;
+  name: string;
+  /** Its letter, or its name when it has none. */
+  label: string;
+  /** Semi-major axis, AU. */
+  a: number;
+  /** Eccentricity; 0 when none is published. */
+  e: number;
+  /** Orbital period, days; null when none is published, and the planet doesn't move. */
+  period: number | null;
+  /** Radius, Earth radii; null when none is published. */
+  radius: number | null;
+  /** True when the archive calculated the radius from the mass. */
+  radiusCalculated: boolean;
+}
+
+/** A measurement's value in another unit, as drawn; null without a unit it converts from. */
+function valueIn(m: Measurement & { value: number }, unit: string) {
+  if (!m.unit) return null;
+  try {
+    const value = q(m.value, m.unit).to(unit).value;
+    return Number.isFinite(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A planet as the diagram draws it, or null without a semi-major axis. Its values are the
+ * archive's where it gives them, else the first listed (the Solar System compilation's for
+ * the Sun's planets), each converted to the unit the diagram draws in: the Sun's planets
+ * give periods in years and radii in km.
+ */
+export function diagramPlanet(planet: Planet): DiagramPlanet | null {
+  const aM = valueOf(planet.measurements, "semi_major_axis");
+  const a = aM && valueIn(aM, "AU");
+  if (!a || a <= 0) return null;
+  const e = valueOf(planet.measurements, "eccentricity");
+  const periodM = valueOf(planet.measurements, "orbital_period");
+  const period = periodM && valueIn(periodM, "d");
+  const radiusM = valueOf(planet.measurements, "radius");
+  const radius = radiusM && valueIn(radiusM, "R_earth");
+  return {
+    id: planet.id,
+    name: planet.canonical_name,
+    label: shortName(planet.canonical_name),
+    a,
+    // An eccentricity that is a limit, or out of range, is drawn as a circle.
+    e: e && !e.limit && e.value >= 0 && e.value < 1 ? e.value : 0,
+    period: period && period > 0 ? period : null,
+    radius: radius && radius > 0 ? radius : null,
+    radiusCalculated: radiusM ? isCalculated(radiusM) : false,
+  };
+}
+
 export type OrbitScale = "linear" | "log";
 
 /** Linear when the orbits span less than this ratio of sizes; log otherwise. */
 const LINEAR_SPAN = 20;
+
+/**
+ * How far from the star a drawing must reach, au: every planet's farthest point, and any
+ * other distance it must hold (the habitable zone's edges).
+ */
+export function drawingReach(planets: DiagramPlanet[], radii: number[] = []) {
+  return Math.max(...planets.map((p) => p.a * (1 + p.e)), ...radii);
+}
 
 export function defaultScale(axes: number[]): OrbitScale {
   if (axes.length < 2) return "linear";

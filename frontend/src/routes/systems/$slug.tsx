@@ -13,9 +13,10 @@ import {
   systemRedirect,
 } from "#/components/apps/system/SystemPage";
 import { SystemView } from "#/components/apps/system/SystemView";
+import { withZoneView, zoneViewOf, type ZoneView } from "#/components/apps/system/search";
 import { viewSystemPage } from "#/server/system";
 
-interface SystemSearch {
+interface SystemSearch extends ZoneView {
   /** The planet or star whose published parameter sets are compared, by canonical name. */
   compare?: string;
 }
@@ -27,13 +28,13 @@ interface SystemSearch {
 export const Route = createFileRoute("/systems/$slug")({
   validateSearch: (search: Record<string, unknown>): SystemSearch => {
     const compare = typeof search.compare === "string" ? search.compare.trim() : "";
-    return compare ? { compare } : {};
+    return { ...(compare ? { compare } : {}), ...zoneViewOf(search) };
   },
   loader: async ({ params, location }) => {
     const page = await viewSystemPage({ data: params.slug });
     if (page.kind === "moved") {
-      const { compare } = location.search as SystemSearch;
-      throw systemRedirect(page.key, compare ?? page.planet);
+      const { compare, ...view } = location.search as SystemSearch;
+      throw systemRedirect(page.key, compare ?? page.planet, view);
     }
     const system = page.view.system;
     if ("error" in system && system.error.code === "not_found") throw notFound({ data: page });
@@ -49,7 +50,8 @@ export const Route = createFileRoute("/systems/$slug")({
 });
 
 function SystemPage() {
-  const { compare } = Route.useSearch();
+  const search = Route.useSearch();
+  const { compare } = search;
   const { query, view } = Route.useLoaderData();
   const navigate = Route.useNavigate();
   // True while another system loads; this one stays up, dimmed, until it arrives.
@@ -76,6 +78,14 @@ function SystemPage() {
       }
       pending={pending}
       examples={SYSTEM_EXAMPLES}
+      zoneView={search}
+      onZoneView={(view) =>
+        void navigate({
+          search: (prev) => withZoneView(prev, view),
+          replace: true,
+          resetScroll: false,
+        })
+      }
     />
   );
 }

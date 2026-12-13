@@ -4,7 +4,7 @@
 import { redirect, type NotFoundRouteProps } from "@tanstack/react-router";
 import { pathSegment } from "#/components/apps/ApiCallsSheet";
 import { AppUnreachable } from "#/components/apps/AppLayout";
-import { counted, inProse } from "#/components/apps/head-text";
+import { counted, inProse, listInProse } from "#/components/apps/head-text";
 import { QueryProblem } from "#/components/apps/QueryProblem";
 import type { Example } from "#/components/apps/SearchForm";
 import { PanelPage } from "#/components/apps/viewport/Viewport";
@@ -12,7 +12,8 @@ import { ViewportPanel } from "#/components/apps/viewport/ViewportPanel";
 import { siteUrl } from "#/lib/site";
 import { appHead } from "#/lib/structured-data";
 import type { viewSystemPage } from "#/server/system";
-import { planetCount } from "./SystemView";
+import { zoneViewOf, type ZoneView } from "./search";
+import { planetCount, zoneSummaryOf } from "./SystemView";
 import type { SystemResult } from "./types";
 
 /** Systems that show what the viewer handles. */
@@ -36,11 +37,15 @@ export type SystemPageData = Extract<Awaited<ReturnType<typeof viewSystemPage>>,
  * A permanent redirect to a system's page, keeping the body compared: the one the reader had
  * picked, else the planet the query named.
  */
-export function systemRedirect(key: string, compare: string | null | undefined) {
+export function systemRedirect(
+  key: string,
+  compare: string | null | undefined,
+  zoneView: ZoneView = {},
+) {
   return redirect({
     to: "/systems/$slug",
     params: { slug: key },
-    search: compare ? { compare } : {},
+    search: { ...(compare ? { compare } : {}), ...zoneViewOf(zoneView as Record<string, unknown>) },
     statusCode: 301,
   });
 }
@@ -60,19 +65,26 @@ export function systemPageHead(page: SystemPageData | undefined, key: string) {
   const name = (system?.object ?? stars[0]?.object ?? body.metadata.target).canonical_name;
   const planets = planetCount(body);
   const one = planets === 1;
+  const zone = zoneSummaryOf(body);
+  const orbits = one ? "its orbit" : "their orbits";
+  // Which planets lie in the conservative zone, by the zone the page draws.
+  const inZone = zone
+    ? zone.conservative.length > 0
+      ? ` ${listInProse(zone.conservative)} ${zone.conservative.length === 1 ? "lies" : "lie"} in its conservative habitable zone.`
+      : ` ${one ? "It doesn't lie" : "None lies"} in its conservative habitable zone.`
+    : "";
   return appHead("/apps/system", {
-    // The Sun's planets have no orbits drawn.
     title:
       name === "Sun"
-        ? `The Solar System's ${counted(planets, "planet")} | Arcosmos`
+        ? `The Solar System: ${counted(planets, "planet")}, their orbits and habitable zone | Arcosmos`
         : planets > 0
-          ? `${name} system: ${counted(planets, "planet")} and ${one ? "its orbit" : "their orbits"} | Arcosmos`
+          ? `${name} system: ${counted(planets, "planet")}, ${orbits}${zone ? " and habitable zone" : ""} | Arcosmos`
           : `${name}: no known planets | Arcosmos`,
     description:
       name === "Sun"
-        ? `The Sun's ${counted(planets, "planet")}, with their radii from the IAU's working group on cartographic coordinates.`
+        ? `The Sun's ${counted(planets, "planet")} on their orbits, from JPL's orbital elements, with the Sun's habitable zone and the planets' radii from the IAU.${inZone}`
         : planets > 0
-          ? `${one ? "The planet" : `The ${counted(planets, "planet")}`} of ${inProse(name)}, drawn on ${one ? "its orbit" : "their orbits"} from the NASA Exoplanet Archive, with every parameter set published for ${one ? "it" : "each"} side by side.`
+          ? `${one ? "The planet" : `The ${counted(planets, "planet")}`} of ${inProse(name)}, drawn on ${orbits} from the NASA Exoplanet Archive${zone ? ", with the star's habitable zone" : ""}, and every parameter set published for ${one ? "it" : "each"} side by side.${inZone}`
           : `No planets are known around ${inProse(name)}.`,
     canonical: siteUrl(`/systems/${key}`),
     // A system with no planets to draw: its stars are the lookup's pages.

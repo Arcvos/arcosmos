@@ -38,6 +38,12 @@ export const viewSystem = createServerFn({ method: "GET" })
   .handler(async ({ data: query }) => viewOf(await fetchSystem(query)));
 
 /**
+ * The Sun's system (GET /objects/Sun/system), relayed as the API answers it: the viewer
+ * draws its planets' orbits over another system, at the same scale, when asked to.
+ */
+export const viewSolarSystem = createServerFn({ method: "GET" }).handler(() => fetchSystem("Sun"));
+
+/**
  * The object a system goes by, as the viewer names it: the system itself, else its star,
  * else the object asked for.
  */
