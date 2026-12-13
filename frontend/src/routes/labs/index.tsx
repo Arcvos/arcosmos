@@ -1,9 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { ArrowRightIcon } from "lucide-react";
+import { LabCard } from "#/components/labs/LabCard";
 import { LabsHeading, LabsPage, LabsSection, Point } from "#/components/labs/LabPages";
-import { Button } from "#/components/ui/button";
-import { Card } from "#/components/ui/card";
-import { LABS } from "#/lib/labs";
+import { LABS, UPCOMING, labPage } from "#/lib/labs";
 import { pageHead, siteUrl } from "#/lib/site";
 import { CLASSROOM_CRUMB, breadcrumbs } from "#/lib/structured-data";
 
@@ -22,7 +20,7 @@ export const Route = createFileRoute("/labs/")({
 function Classroom() {
   return (
     <LabsPage>
-      <LabsHeading eyebrow="Classroom" title="Labs on Real Data">
+      <LabsHeading title="Labs on Real Data">
         <p>
           Labs for introductory astronomy, built on the same instruments as the apps on this site.
           Students work on real catalog data, a step at a time, and every answer is checked against
@@ -37,34 +35,39 @@ function Classroom() {
             This copy of Arcosmos has no labs. Their content isn't part of its open-source code.
           </p>
         )}
-        <div className="grid gap-4 md:grid-cols-2">
+        <ul className="grid gap-x-6 gap-y-10 md:grid-cols-2">
           {LABS.map((lab) => (
-            <Card key={lab.id} className="gap-3 px-5 py-5">
-              <div className="flex flex-col gap-1.5">
-                <h3 className="text-base font-medium">{lab.title}</h3>
-                <p className="text-sm leading-relaxed text-muted-foreground">{lab.summary}</p>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {lab.textbook} · {lab.activities.length} activities
-              </p>
-              <ul className="flex flex-col gap-1 text-sm text-foreground/85">
-                {lab.activities.map((activity) => (
-                  <li key={activity.id}>
-                    {activity.title}
-                    <span className="text-muted-foreground"> · {activity.minutes} min</span>
-                  </li>
-                ))}
-              </ul>
-              <Button asChild size="sm" className="mt-auto self-start">
-                <Link to="/labs/$lab" params={{ lab: lab.id }}>
-                  Open the lab
-                  <ArrowRightIcon data-icon="inline-end" />
-                </Link>
-              </Button>
-            </Card>
+            <li key={lab.id}>
+              <LabCard
+                title={lab.title}
+                image={lab.image}
+                summary={lab.summary}
+                badge={count(lab.activities.length, "activity", "activities")}
+                facts={[minutesOf(lab.activities.map((a) => a.minutes)), lab.textbook]}
+                link={labPage(lab)}
+              />
+            </li>
           ))}
-        </div>
+        </ul>
       </LabsSection>
+
+      {UPCOMING.length > 0 && (
+        <LabsSection title="Coming soon">
+          <ul className="grid gap-x-6 gap-y-10 md:grid-cols-2">
+            {UPCOMING.map((lab) => (
+              <li key={lab.id}>
+                <LabCard
+                  title={lab.title}
+                  image={lab.image}
+                  summary={lab.summary}
+                  badge="Coming soon"
+                  facts={[lab.textbook]}
+                />
+              </li>
+            ))}
+          </ul>
+        </LabsSection>
+      )}
 
       <LabsSection title="How a lab works">
         <div className="grid gap-4 md:grid-cols-3">
@@ -100,4 +103,16 @@ function Classroom() {
       </LabsSection>
     </LabsPage>
   );
+}
+
+function count(n: number, one: string, many: string) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+/** How long an activity takes: "15–20 min each", or "20 min" for one. */
+function minutesOf(minutes: number[]) {
+  const least = Math.min(...minutes);
+  const most = Math.max(...minutes);
+  const span = least === most ? `${least} min` : `${least}–${most} min`;
+  return minutes.length > 1 ? `${span} each` : span;
 }

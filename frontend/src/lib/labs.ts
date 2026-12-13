@@ -6,9 +6,13 @@
 // A lab's folder holds:
 // - lab.ts, exporting LAB: the lab, its activities and what its pages say. It goes to the
 //   browser, so it must not import keys.ts.
+// - its card's picture, imported by lab.ts (scripts/build-lab-cards.mjs there draws it).
 // - keys.ts, exporting keyTo: the instructor's keys. Only server/labs.ts reaches it.
+//
+// Labs still being built are listed in upcoming/upcoming.ts there, as a card each (UPCOMING).
 import type { HrActivity } from "#/components/apps/hr/lab";
 import { stepAt } from "#/components/labs/engine";
+import type { LabImage } from "#/components/labs/LabCard";
 import type { PageLink } from "#/components/labs/LabStep";
 import type { ReportSource } from "#/components/labs/report";
 
@@ -28,6 +32,8 @@ export interface Lab {
   /** As its pages' titles and its reports name it: "H–R diagram lab". */
   short: string;
   summary: string;
+  /** Its card's picture on /labs: its instrument as the lab uses it, imported from its folder. */
+  image: LabImage;
   textbook: string;
   /** The lab page's description, for search engines and link previews. */
   description: string;
@@ -53,6 +59,23 @@ export const LABS: Lab[] = Object.values(found)
 export const LAB_FOLDERS = Object.fromEntries(
   Object.entries(found).map(([path, { LAB }]) => [LAB.id, path.split("/").at(-2)]),
 );
+
+/** A lab still being built, shown on /labs as coming soon: its card, and no page yet. */
+export interface UpcomingLab {
+  id: string;
+  title: string;
+  summary: string;
+  image: LabImage;
+  textbook: string;
+}
+
+const upcoming = import.meta.glob<{ UPCOMING: UpcomingLab[] }>(
+  "../../private/upcoming/upcoming.ts",
+  { eager: true },
+);
+
+/** The labs this copy is building, in the order its list gives. */
+export const UPCOMING: UpcomingLab[] = Object.values(upcoming).flatMap((file) => file.UPCOMING);
 
 export function labOf(id: string | undefined) {
   return LABS.find((lab) => lab.id === id) ?? null;

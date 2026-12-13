@@ -50,6 +50,7 @@ const LAB: Lab = {
   title: "A test lab",
   short: "Test lab",
   summary: "For the tests.",
+  image: { src: "/test-lab.webp", alt: "A test picture." },
   textbook: "None",
   description: "For the tests.",
   note: "",

@@ -16,19 +16,23 @@ export function ContentPage({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** A page's heading: what section it is in, its title, and a paragraph under it. */
+/** A page's heading: what section it is in (if it says), its title, and a paragraph under it. */
 export function PageHeading({
   eyebrow,
   title,
   children,
 }: {
-  eyebrow: React.ReactNode;
+  eyebrow?: React.ReactNode;
   title: string;
   children: React.ReactNode;
 }) {
   return (
     <header className="flex max-w-3xl flex-col gap-4">
-      <p className="text-xs font-medium tracking-[0.16em] text-nebula-soft uppercase">{eyebrow}</p>
+      {eyebrow && (
+        <p className="text-xs font-medium tracking-[0.16em] text-nebula-soft uppercase">
+          {eyebrow}
+        </p>
+      )}
       <h1 className="font-display text-[clamp(1.9rem,4.5vw,3.25rem)] leading-[0.98] font-black text-balance font-stretch-125% uppercase">
         {title}
       </h1>

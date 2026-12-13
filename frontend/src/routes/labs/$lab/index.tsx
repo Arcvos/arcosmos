@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { ArrowRightIcon, CircleAlertIcon } from "lucide-react";
 import { infoOf } from "#/components/labs/engine";
 import {
@@ -89,17 +89,7 @@ function LabPage({ lab }: { lab: Lab }) {
   const last = lab.sections.length - 1;
   return (
     <LabsPage>
-      <LabsHeading
-        eyebrow={
-          <>
-            <Link to="/labs" className="hover:text-foreground">
-              Classroom
-            </Link>{" "}
-            · Lab
-          </>
-        }
-        title={lab.title}
-      >
+      <LabsHeading title={lab.title}>
         <p>{lab.summary}</p>
         <p className="text-sm">
           Goes with {lab.textbook}. {lab.note}

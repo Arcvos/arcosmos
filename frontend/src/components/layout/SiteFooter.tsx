@@ -43,7 +43,7 @@ export function SiteFooter() {
     },
     { title: "Star lists", links: STAR_LISTS },
     { title: "Data sources", to: "/sources", links: DATA_SOURCES },
-    // No Classroom (/labs) column for now, as the header has no Classroom link.
+    // No Classroom (/labs) column for now: the header links it only under `vp dev`.
     { title: "Developers", to: "/docs/api", links: DEVELOPERS },
     { title: "About", to: "/about", links: ABOUT },
   ];

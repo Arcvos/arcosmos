@@ -2993,8 +2993,8 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
   - **Not built yet:** turning a figure in 3D by its stars' parallaxes, real faint stars
     behind it, and other sky cultures' figures.
 
-**Classroom** (`/labs`, left out of the header and footer for now; the H–R diagram and the
-sitemap still link it) is the section for teaching: labs built on the apps' instruments. The
+**Classroom** (`/labs`, linked in the header only under `vp dev`, for building labs, and left
+out of the footer; the H–R diagram and the sitemap still link it) is the section for teaching: labs built on the apps' instruments. The
 apps under `/apps` stay free and public; the labs are what is to be sold. So far there is one
 lab, on the H–R diagram, and nothing is charged for or gated but the instructor's keys.
 
@@ -3009,7 +3009,9 @@ lab, on the H–R diagram, and nothing is charged for or gated but the instructo
     Each lab's folder holds:
     - `lab.ts`, exporting `LAB`: the lab, its activities, and its page's and reports' words;
     - `activities.ts`, the activities;
-    - `keys.ts`, the keys (`keyTo`).
+    - `keys.ts`, the keys (`keyTo`);
+    - `card.webp`, its card's picture on `/labs` (its `image`), drawn from the running site by
+      the private repo's `scripts/build-lab-cards.mjs`.
 - **The labs are what gets sold and the core is open source**, so the site's public code never
   imports lab content:
   - **The registry** (`src/lib/labs.ts`) finds each lab by glob (`private/labs/*/lab.ts`), so a
@@ -3022,10 +3024,21 @@ lab, on the H–R diagram, and nothing is charged for or gated but the instructo
   - Content may import the engine, an instrument's lab interface and the registry's types.
     `lab.ts` goes to the browser, so it must never import `keys.ts`.
 - **Pages** (`routes/labs/`):
-  - `/labs` lists the labs and says how one works, or that this copy has none.
-  - `/labs/<lab>` (`$lab/index.tsx`) is a lab's own page: its activities, each with "Start as a
-    student" and its key, and what its `lab.ts` says students and instructors get. An unknown
-    lab goes to `/labs`.
+  - `/labs` lists the labs and says how one works, or that this copy has none. Each lab is a
+    `LabCard` (`components/labs/LabCard.tsx`, 2026-12-13): its title above a picture of its
+    instrument, the whole a link. Hovered or focused, a drawer slides up over the picture's
+    foot with the summary, the activities' length and the textbook; where there's no hover (a
+    phone), it sits under the picture. The page is meant to be where instructors are sent to
+    browse, so it should look its best.
+  - Under them, **Coming soon**: labs still being built, from the private repo's
+    `upcoming/upcoming.ts` (`UPCOMING` in `lib/labs.ts`, found by glob like the labs). Each
+    is a `LabCard` with no link: not clickable, its picture dimmed until hovered, and no
+    "Open the lab". So far the scale of the universe, the habitable zone, our place in the
+    Milky Way, and what planets are made of (2026-12-13). A lab that opens moves from that
+    list to a folder of its own.
+  - `/labs/<lab>` (`$lab/index.tsx`) is a lab's own page, its title with no breadcrumb above
+    it: its activities, each with "Start as a student" and its key, and what its `lab.ts`
+    says students and instructors get. An unknown lab goes to `/labs`.
   - `/labs/<lab>/<activity>?step=…` (`$lab/$activity.tsx`) runs an activity on its lab's
     instrument.
     - Every lab so far is on the H–R diagram, so its search is the diagram's own (`HrSearch`)
@@ -3068,8 +3081,8 @@ lab, on the H–R diagram, and nothing is charged for or gated but the instructo
 - A step's `id` names its saved answer: don't reuse one for a different question.
 - The step's text has no scroll box of its own: the inspector scrolls as a whole, with the
   search kept at its top.
-- **A new lab** is a folder under `frontend/private/labs/`, with its `lab.ts`, activities and
-  `keys.ts`. No route or list changes.
+- **A new lab** is a folder under `frontend/private/labs/`, with its `lab.ts`, activities,
+  `keys.ts` and card picture (a shot added to `build-lab-cards.mjs`). No route or list changes.
   - It needs an instrument with a lab interface.
   - A lab on an instrument other than the H–R diagram also needs that instrument's branch in
     the activity's route.

@@ -62,8 +62,10 @@ const APPS: NavEntry[] = APP_LIST.map((app) => ({
 
 type HeaderLink = { title: string } & Destination;
 
-// Classroom (/labs) is left out for now; the footer still links it.
 const LINKS: HeaderLink[] = [
+  // Classroom (/labs) is linked only under `vp dev`, for building labs: Vite replaces
+  // `import.meta.env.DEV` with false in `vp build`, so the link isn't in a deployed site.
+  ...(import.meta.env.DEV ? [{ title: "Classroom", to: "/labs" } as const] : []),
   { title: "Docs", to: "/docs/api" },
   { title: "Pricing", to: "/pricing" },
   { title: "About", to: "/about" },
