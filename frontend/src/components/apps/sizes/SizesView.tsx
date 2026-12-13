@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import type { Candidate, CatalogInfo, Suggestion } from "api/rpc";
 import {
   ArrowLeftRightIcon,
   ArrowRightIcon,
@@ -10,14 +9,11 @@ import {
   RotateCcwIcon,
 } from "lucide-react";
 import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
-import { catalogShortName, objectTypeLabel } from "#/components/apps/format";
+import { objectTypeLabel } from "#/components/apps/format";
 import { inProse } from "#/components/apps/head-text";
 import { NameCompletionBox } from "#/components/apps/NameCompletion";
 import { RadiusBlock } from "#/components/apps/lookup/RadiusBlock";
-import type { ObjectData } from "#/components/apps/lookup/types";
 import { seedOf } from "#/components/apps/portrait/ObjectPortrait";
-import { isSun, portraitOf } from "#/components/apps/portrait/portrait";
-import type { BodyLook } from "#/components/apps/portrait/renderer";
 import { Hint, ObjectLink, PanelHeading, TypeBadge } from "#/components/apps/parts";
 import { AppPage, PageBody, PanelPage, Viewport } from "#/components/apps/viewport/Viewport";
 import {
@@ -44,129 +40,25 @@ import { comparisonArticle, type ArticleSide, type ComparisonArticle } from "./a
 import { ArticleView } from "./ArticleView";
 import { canZoom, magnification, zoomBy } from "./layout";
 import { pairOfPath, relatedComparisons } from "./related";
-import { planetSpec, WORLD_LABEL, type PlanetSpec } from "./planet";
+import { outcomeOf, radiusLine, radiusSource, type Outcome, type Side } from "./outcome";
+import { WORLD_LABEL, type PlanetSpec } from "./planet";
 import { SizeCanvas, type ComparedBody } from "./SizeCanvas";
 import {
   EARTH_RADIUS_KM,
   SOLAR_RADIUS_KM,
-  missingPlanetRadiusReason,
-  missingRadiusReason,
-  modelPipeline,
-  planetRadius,
-  radiusEvidence,
   radiusText,
   ratioAbout,
   ratioText,
-  starRadius,
-  type Radius,
   type RatioRounding,
 } from "./radius";
 
 export type Comparison = Awaited<ReturnType<typeof compareSizes>>;
-type Side = Comparison["stars"][number];
 
 /** A pair the panel offers while it shows the default comparison. */
 export interface PairExample {
   a: string;
   b: string;
   shows: string;
-}
-
-/** What one side of the comparison came to: a star or a planet with a radius, or why not. */
-type Outcome =
-  | {
-      kind: "body";
-      object: ObjectData;
-      catalogs: CatalogInfo[];
-      radius: Radius;
-      look: BodyLook;
-    }
-  | {
-      kind: "problem";
-      query: string;
-      title: string;
-      text?: string;
-      candidates?: Candidate[];
-      /** Names that look like a query nothing matched, offered as "Did you mean". */
-      suggestions?: Suggestion[];
-    };
-
-function outcomeOf(side: Side): Outcome {
-  const { query, object: body } = side;
-  if ("error" in body) {
-    const error = body.error;
-    if (error.code === "ambiguous_identifier") {
-      return {
-        kind: "problem",
-        query,
-        title: `“${query}” names several objects`,
-        text: "Pick the one you mean:",
-        candidates: error.details.candidates,
-      };
-    }
-    if (error.code === "not_found") {
-      return {
-        kind: "problem",
-        query,
-        title: `No object is known by “${query}”`,
-        text: "Names are matched ignoring case, spacing, punctuation and common spelling variants. Designations need their catalog prefix, such as HD 10700.",
-        suggestions: error.details?.suggestions,
-      };
-    }
-    return {
-      kind: "problem",
-      query,
-      title: `“${query}” couldn't be looked up`,
-      text: error.message,
-    };
-  }
-  const object = body.data;
-  const catalogs = body.metadata.catalogs;
-  const name = object.canonical_name;
-  if (object.object_type === "planet") {
-    const radius = planetRadius(object);
-    if (!radius) {
-      return {
-        kind: "problem",
-        query,
-        title: `${name}'s size hasn't been measured`,
-        text: missingPlanetRadiusReason(object),
-      };
-    }
-    const planet = planetSpec(object, (radius.value * SOLAR_RADIUS_KM) / EARTH_RADIUS_KM);
-    return { kind: "body", object, catalogs, radius, look: { kind: "planet", planet } };
-  }
-  const classifications =
-    side.classifications && "data" in side.classifications ? side.classifications.data : [];
-  const radius = starRadius(object, isSun(object));
-  const portrait = portraitOf(object, classifications, (id) => catalogShortName(id, catalogs));
-  if (portrait?.kind !== "stars") {
-    const type = objectTypeLabel(object.object_type).toLowerCase();
-    return {
-      kind: "problem",
-      query,
-      title: `${name} isn't a star or a planet`,
-      text:
-        object.object_type === null
-          ? "No catalog says what kind of object it is. The comparison draws stars and planets."
-          : `It's ${withArticle(type)}. The comparison draws stars and planets.`,
-    };
-  }
-  if (!radius) {
-    return {
-      kind: "problem",
-      query,
-      title: `No radius is known for ${name}`,
-      text: missingRadiusReason(object),
-    };
-  }
-  return {
-    kind: "body",
-    object,
-    catalogs,
-    radius,
-    look: { kind: "star", star: portrait.stars[0] },
-  };
 }
 
 /** A comparison both of whose sides can be drawn, as its page's head describes it. */
@@ -236,16 +128,6 @@ function articleSide(o: Extract<Outcome, { kind: "body" }>, side: Side): Article
     classifications,
     body: o.look.kind,
   };
-}
-
-function withArticle(text: string) {
-  return `${/^[aeiou]/i.test(text) ? "an" : "a"} ${text}`;
-}
-
-/** The radius as one string: "694 ± 88 R☉". */
-function radiusLine(r: Radius) {
-  const { value, uncertainty } = radiusText(r);
-  return uncertainty ? `${value} ${uncertainty}` : value;
 }
 
 /**
@@ -495,34 +377,6 @@ const ROUNDED: Record<RatioRounding, string> = {
   uncertainty: "rounded to the two radii's combined uncertainty",
   digits: "to three significant digits, as a radius has no published uncertainty",
   sun: "to four significant digits: the Sun's radius is the IAU's nominal 695,700 km, a unit rounded from measurements",
-};
-
-/** Where a radius the panel shows comes from, for its tooltip. */
-function radiusSource(r: Radius, catalogs: CatalogInfo[]) {
-  switch (r.kind) {
-    case "sun":
-      return "The unit: the IAU's nominal solar radius (2015 Resolution B3)";
-    case "derived":
-      return DERIVED_SOURCE[radiusEvidence(r.derived)](
-        r.derived.method.endsWith("_distance") ? "a published distance" : "its parallax",
-      );
-    case "published": {
-      const { catalog, release } = r.measurement.source;
-      return `${catalogShortName(catalog, catalogs)}${release ? ` ${release}` : ""}, as published`;
-    }
-    case "model":
-      return `A model estimate, not a measurement: ${modelPipeline(r.measurement)}'s radius from ${catalogShortName(r.measurement.source.catalog, catalogs)}, fitted with stellar models. No measured or estimated angular diameter is known. Printed as published, with the fit's 16th and 84th percentiles.`;
-  }
-}
-
-/** Where a derived radius comes from, for its tooltip, given where its distance comes from. */
-const DERIVED_SOURCE = {
-  measured: (distance: string) =>
-    `Computed by Arcosmos from its measured angular diameter and ${distance}, and rounded to its uncertainty. The card below shows both.`,
-  estimated: (distance: string) =>
-    `An estimate: computed by Arcosmos from the angular diameter JSDC estimates from its brightness and spectral type, and ${distance}, rounded to its uncertainty. No measured diameter is known. The card below shows both inputs.`,
-  inferred: () =>
-    "Inferred, not measured: computed by Arcosmos with the Stefan–Boltzmann law from the luminosity and temperature a publication gives. No one has measured its angular size, and published values for such stars differ widely. The card below shows both inputs.",
 };
 
 /** Pairs offered when a query didn't give a star or a planet with a radius. */

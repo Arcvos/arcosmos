@@ -8,7 +8,7 @@ export const GAP = 0.06;
 /** At the widest view, the pair spans at most this share of the frame's width... */
 const FIT_WIDTH = 0.86;
 /** ...and the larger star at most this share of its height. */
-const FIT_HEIGHT = 0.78;
+export const FIT_HEIGHT = 0.78;
 /** At the closest view, the smaller star's diameter is this share of the frame's shorter side. */
 const CLOSE = 0.5;
 /** Below this ratio of closest to widest scale there's nothing to zoom into. */

@@ -1612,7 +1612,8 @@ the shared component allows null wherever it is used.
   - when deployed, set with `wrangler secret put ARCOSMOS_API_KEY`.
 - With each call, `api(app)` also sends the visitor's `cf-connecting-ip`, and the app label
   (`lookup`, `system`, `resolve`, `neighborhood`, `gaia`, `sizes`, `hr`, `constellations`, `labs`, `api-keys`,
-  `account`, `lists` for the star lists, and `sitemap` for the sitemap's object pages).
+  `account`, `lists` for the star lists, `sitemap` for the sitemap's object pages, and `scale`
+  for the scale-of-the-universe prototype).
 - Requests travel over the `API` service binding (`apiFetch` in `server/api.ts`), never a
   plain `fetch` to the API's URL. A Worker can't fetch another Worker on the same
   workers.dev subdomain or zone: it gets error 1042. `API_URL` is only the public address
@@ -3086,6 +3087,21 @@ lab, on the H–R diagram, and nothing is charged for or gated but the instructo
   - It needs an instrument with a lab interface.
   - A lab on an instrument other than the H–R diagram also needs that instrument's branch in
     the activity's route.
+- **The scale of the universe** is the next lab, designed in the Claude Doc
+  [Scale of the universe lab: design](https://claude.ai/artifact/WppMPQagUbaNiNuvrbSJg6). Its
+  zoom from Earth to Betelgeuse runs as a prototype at `/dev/scale` (`routes/dev/scale.tsx`,
+  2026-12-13), a 404 outside development (`import.meta.env.DEV` in `beforeLoad`).
+  - One canvas draws every body on one row at true relative size (`components/apps/scale/`),
+    with the size comparison's shader generalized to any number of bodies (`chainFragment`,
+    `startChain`, drawn back to front by radius). `sizes/outcome.ts` holds what a body is
+    drawn as, for both.
+  - A scene frames one body (`SOLO` frame heights in radius) or a pair, as the comparison's
+    widest view does. A flight follows the body two scenes share: its scale eases on a log
+    scale and its place on screen glides (`cameraAt` in `chain.ts`).
+  - The row's gaps are twice the comparison's (`ROW_GAP`), so the next body stays out of the
+    frame until its scene; `chain.test.ts` holds this at several aspects.
+  - Its code is still in the client's main chunk, and its server function (`viewChain`)
+    answers in production, as the size comparison's does.
 - **Not built yet:** instructor accounts, classes with join codes, saved responses, a
   gradebook, LMS integration, and billing. The sign-in page's wording still speaks only of
   API keys.

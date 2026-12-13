@@ -1,12 +1,13 @@
 // Draws a portrait into a canvas with WebGL2. Loaded only in the browser, when a portrait
 // mounts, so none of it reaches the server bundle.
 import { closeRadii, layoutAt } from "#/components/apps/sizes/layout";
+import type { ChainView } from "#/components/apps/scale/chain";
 import type { PlanetSpec, World } from "#/components/apps/sizes/planet";
 import type { Insets } from "#/components/apps/viewport/insets";
 import { fitCanvas, startRenderLoop } from "#/lib/canvas";
 import type { Portrait, StarSpec } from "./portrait";
 import { displayColor, type SizeClass } from "./spectral";
-import { NOISE_SIZE, PULSAR_FRAGMENT, STAR_FRAGMENT, VERTEX } from "./shaders";
+import { NOISE_SIZE, PULSAR_FRAGMENT, STAR_FRAGMENT, VERTEX, chainFragment } from "./shaders";
 
 /** Stars move slowly, so 30 frames per second looks smooth. */
 const MAX_FPS = 30;
@@ -201,6 +202,7 @@ const WORLD_SPIN: Record<World, number> = { rocky: 0.02, neptune: 0.035, giant: 
  * it's drawn. `grain` is each star's granules per unit of its sphere, `spin` each body's
  * turn in radians per second, `spike` how far a point-like star's diffraction spikes reach,
  * in frame heights. A planet sets none of a star's light: no granules, glow, wind or flares.
+ * `slots` is how many bodies the shader holds: two, but for the scale instrument's chain.
  */
 function bodyUniforms(
   gl: WebGL2RenderingContext,
@@ -213,18 +215,20 @@ function bodyUniforms(
     flares,
     spike,
   }: { grain: number[]; spin: number[]; flares: boolean; spike: number },
+  slots = 2,
 ) {
+  const each = Array.from({ length: slots }, (_, i) => i);
   const star = (i: number) => (bodies[i]?.kind === "star" ? bodies[i].star : null);
   const per = (f: (s: StarSpec, i: number) => number) =>
     new Float32Array(
-      [0, 1].map((i) => {
+      each.map((i) => {
         const s = star(i);
         return s ? f(s, i) : 0;
       }),
     );
   const colors = (pick: (b: BodyLook) => [number, number, number]) =>
     new Float32Array(
-      [0, 1].flatMap((i) => {
+      each.flatMap((i) => {
         const b = bodies[i];
         if (!b) return [0, 0, 0];
         return b.kind === "star" ? displayColor(pick(b)) : pick(b);
@@ -244,7 +248,7 @@ function bodyUniforms(
   gl.uniform1fv(
     uniform("uWorld"),
     new Float32Array(
-      [0, 1].map((i) => {
+      each.map((i) => {
         const b = bodies[i];
         return b?.kind === "planet" ? WORLD_CODE[b.planet.world] : 0;
       }),
@@ -253,7 +257,7 @@ function bodyUniforms(
   gl.uniform1fv(
     uniform("uFlat"),
     new Float32Array(
-      [0, 1].map((i) => {
+      each.map((i) => {
         const b = bodies[i];
         return b?.kind === "planet" ? b.planet.flattening : 0;
       }),
@@ -267,7 +271,7 @@ function bodyUniforms(
     uniform("uGrain"),
     per((_, i) => grain[i]),
   );
-  gl.uniform1fv(uniform("uSpin"), new Float32Array([0, 1].map((i) => (bodies[i] ? spin[i] : 0))));
+  gl.uniform1fv(uniform("uSpin"), new Float32Array(each.map((i) => (bodies[i] ? spin[i] : 0))));
   gl.uniform1fv(uniform("uGlow"), per(glowOf));
   gl.uniform1fv(
     uniform("uWind"),
@@ -283,29 +287,30 @@ function bodyUniforms(
   );
   gl.uniform1fv(
     uniform("uSeed"),
-    new Float32Array([0, 1].map((i) => (bodies[i] ? (seed * (i + 1) * 0.618) % 1 : 0))),
+    new Float32Array(each.map((i) => (bodies[i] ? (seed * (i + 1) * 0.618) % 1 : 0))),
   );
   gl.uniform3fv(
     uniform("uAir"),
     new Float32Array(
-      [0, 1].flatMap((i) => {
+      each.flatMap((i) => {
         const b = bodies[i];
         return b?.kind === "planet" && b.planet.air ? b.planet.air : [0, 0, 0];
       }),
     ),
   );
-  gl.uniform1fv(uniform("uMapped"), new Float32Array([0, 0]));
+  gl.uniform1fv(uniform("uMapped"), new Float32Array(slots));
 }
 
-/** The texture units the two planets' maps are bound to (unit 0 holds the noise). */
-const MAP_UNITS = [1, 2] as const;
+/** The texture unit body `i`'s map is bound to (unit 0 holds the noise). */
+const mapUnit = (i: number) => i + 1;
 
 /**
- * A texture on each map unit, one blank texel until a map loads into it, so the star shader
- * never samples an empty unit (portraits, which have no planets, included).
+ * A texture on each body's map unit, one blank texel until a map loads into it, so the star
+ * shader never samples an empty unit (portraits, which have no planets, included).
  */
-function mapTextures(gl: WebGL2RenderingContext, uniform: Uniform) {
-  return MAP_UNITS.map((unit, i) => {
+function mapTextures(gl: WebGL2RenderingContext, uniform: Uniform, slots = 2) {
+  return Array.from({ length: slots }, (_, i) => {
+    const unit = mapUnit(i);
     const texture = gl.createTexture();
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -327,9 +332,9 @@ function loadMaps(
   textures: WebGLTexture[],
   loaded: () => void,
 ) {
-  const mapped = new Float32Array(2);
-  const width = new Float32Array(2);
-  const gain = new Float32Array(2);
+  const mapped = new Float32Array(textures.length);
+  const width = new Float32Array(textures.length);
+  const gain = new Float32Array(textures.length);
   let stopped = false;
   bodies.forEach((b, i) => {
     const map = b.kind === "planet" ? b.planet.map : null;
@@ -338,7 +343,7 @@ function loadMaps(
     image.decoding = "async";
     image.onload = () => {
       if (stopped || gl.isContextLost()) return;
-      gl.activeTexture(gl.TEXTURE0 + MAP_UNITS[i]);
+      gl.activeTexture(gl.TEXTURE0 + mapUnit(i));
       gl.bindTexture(gl.TEXTURE_2D, textures[i]);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
       gl.generateMipmap(gl.TEXTURE_2D);
@@ -515,6 +520,84 @@ function comparisonScene(
 }
 
 /**
+ * Where planet `i` of a chain is lit from: the side of the row its nearest star is on, else
+ * the upper left, as in the size comparison (lightFor).
+ */
+function chainLight(bodies: BodyLook[], i: number): [number, number, number] {
+  let star = -1;
+  bodies.forEach((b, j) => {
+    if (b.kind === "star" && (star < 0 || Math.abs(j - i) < Math.abs(star - i))) star = j;
+  });
+  const side = star > i ? 1 : -1;
+  return [0.55 * side, 0.3, 0.78];
+}
+
+/**
+ * The scale instrument's chain: any number of bodies in a row, each drawn as the size
+ * comparison draws it, where `view` puts them on each frame (scale/chain.ts). Surface detail
+ * is sized for a body about half the frame tall, the largest a scene draws one. A body the
+ * view doesn't show isn't drawn. Larger bodies are layered behind smaller ones, so a glow
+ * never washes over a disk. `onFrame` is told each view drawn, for labels that follow it.
+ */
+function chainScene(
+  gl: WebGL2RenderingContext,
+  bodies: BodyLook[],
+  seed: number,
+  view: () => ChainView,
+  onFrame: (view: ChainView) => void,
+  mapLoaded: () => void,
+): Scene & { stopMaps: () => void } {
+  const slots = bodies.length;
+  const { uniform } = fullscreen(gl, chainFragment(slots));
+  const textures = mapTextures(gl, uniform, slots);
+  bodyUniforms(
+    gl,
+    uniform,
+    bodies,
+    seed,
+    {
+      grain: bodies.map(() => GRAIN_PER_RADIUS * RADIUS.hypergiant),
+      spin: bodies.map((b) => (b.kind === "star" ? SPIN[b.star.size] : WORLD_SPIN[b.planet.world])),
+      flares: false,
+      spike: 0.05,
+    },
+    slots,
+  );
+  gl.uniform3fv(
+    uniform("uLight"),
+    new Float32Array(bodies.flatMap((_, i) => chainLight(bodies, i))),
+  );
+  const stopMaps = loadMaps(gl, uniform, bodies, textures, mapLoaded);
+
+  let width = 0;
+  let height = 0;
+  return {
+    resize(w, h, _ratio, area) {
+      width = w;
+      height = h;
+      gl.uniform2f(uniform("uRes"), w, h);
+      frameUniform(gl, uniform, h, area);
+    },
+    draw(time) {
+      if (!width) return;
+      const v = view();
+      gl.uniform2fv(uniform("uCenter"), new Float32Array(v.centers.flat()));
+      gl.uniform1fv(
+        uniform("uRadius"),
+        new Float32Array(v.radii.map((r, i) => (v.shown[i] ? r : 0))),
+      );
+      const order = v.radii.map((_, i) => i).sort((a, b) => v.radii[b] - v.radii[a]);
+      gl.uniform1iv(uniform("uOrder"), new Int32Array(order));
+      gl.viewport(0, 0, width, height);
+      gl.uniform1f(uniform("uTime"), time % 3600);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      onFrame(v);
+    },
+    stopMaps,
+  };
+}
+
+/**
  * A neutron star turning about an axis tipped toward the viewer, with its magnetic axis
  * inclined from the spin axis by about as much, so a pulsar's beam sweeps across the
  * viewer once a turn. Real pulsars turn up to hundreds of times a second; this one is
@@ -683,10 +766,51 @@ export function startComparison(
   };
 }
 
+/** A running chain: a portrait whose view comes from the scale instrument's camera. */
+export interface ChainRun extends PortraitRun {
+  /** Draws a frame now: after the camera moves with the loop at rest (reduced motion). */
+  redraw: () => void;
+}
+
+/**
+ * Starts drawing the bodies of a chain in a row (scale/chain.ts), each frame where `view`
+ * puts them, telling `onFrame` each view drawn. Smooth at up to 60 frames a second, since
+ * the camera flies. Returns its controls, or null when the device can't draw it, as
+ * startPortrait does.
+ */
+export function startChain(
+  canvas: HTMLCanvasElement,
+  bodies: BodyLook[],
+  seed: number,
+  initialInsets: Insets,
+  view: () => ChainView,
+  onFrame: (view: ChainView) => void,
+): ChainRun | null {
+  const gl = context(canvas);
+  if (!gl) return null;
+  let mapLoaded = () => {};
+  let scene: ReturnType<typeof chainScene>;
+  try {
+    scene = chainScene(gl, bodies, seed, view, onFrame, () => mapLoaded());
+  } catch (error) {
+    console.error("Scale chain drawing disabled:", error);
+    return null;
+  }
+  const run = runScene(canvas, scene, initialInsets, 1.25, 1, 60);
+  mapLoaded = run.redraw;
+  return {
+    ...run,
+    stop: () => {
+      scene.stopMaps();
+      run.stop();
+    },
+  };
+}
+
 /**
  * Draws `scene` into `canvas` until stopped: sized to the canvas, centered in the space the
  * insets leave, paused while off screen. `maxRatio` and `fraction` set its resolution
- * (fitCanvas).
+ * (fitCanvas), `maxFps` how often it draws.
  */
 function runScene(
   canvas: HTMLCanvasElement,
@@ -694,6 +818,7 @@ function runScene(
   initialInsets: Insets,
   maxRatio: number,
   fraction: number,
+  maxFps = MAX_FPS,
 ): PortraitRun & { redraw: () => void } {
   let insets = initialInsets;
   const measure = () => {
@@ -715,7 +840,7 @@ function runScene(
   };
   measure();
   const loop = startRenderLoop(canvas, (time) => scene.draw(time), {
-    maxFps: MAX_FPS,
+    maxFps,
     // Reduced motion draws one still frame; this one has the stars settled and no flare.
     startTime: 2,
     restTime: 4,

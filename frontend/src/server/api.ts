@@ -33,6 +33,7 @@ export type AppLabel =
   | "neighborhood"
   | "gaia"
   | "sizes"
+  | "scale"
   | "hr"
   | "constellations"
   | "lists"

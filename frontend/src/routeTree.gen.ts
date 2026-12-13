@@ -37,6 +37,7 @@ import { Route as CompareIndexRouteImport } from './routes/compare/index'
 import { Route as ComparePairRouteImport } from './routes/compare/$pair'
 import { Route as ConstellationsIndexRouteImport } from './routes/constellations/index'
 import { Route as ConstellationsKeyRouteImport } from './routes/constellations/$key'
+import { Route as DevScaleRouteImport } from './routes/dev/scale'
 import { Route as DocsIndexRouteImport } from './routes/docs/index'
 import { Route as LabsIndexRouteImport } from './routes/labs/index'
 import { Route as OauthConsentRouteImport } from './routes/oauth/consent'
@@ -210,6 +211,11 @@ const ConstellationsIndexRoute = ConstellationsIndexRouteImport.update({
 const ConstellationsKeyRoute = ConstellationsKeyRouteImport.update({
   id: '/constellations/$key',
   path: '/constellations/$key',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevScaleRoute = DevScaleRouteImport.update({
+  id: '/dev/scale',
+  path: '/dev/scale',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DocsIndexRoute = DocsIndexRouteImport.update({
@@ -413,6 +419,7 @@ export interface FileRoutesByFullPath {
   '/auth/$': typeof AuthSplatRoute
   '/compare/$pair': typeof ComparePairRoute
   '/constellations/$key': typeof ConstellationsKeyRoute
+  '/dev/scale': typeof DevScaleRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/oauth/sign-in': typeof OauthSignInRoute
   '/objects/$slug': typeof ObjectsSlugRoute
@@ -477,6 +484,7 @@ export interface FileRoutesByTo {
   '/auth/$': typeof AuthSplatRoute
   '/compare/$pair': typeof ComparePairRoute
   '/constellations/$key': typeof ConstellationsKeyRoute
+  '/dev/scale': typeof DevScaleRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/oauth/sign-in': typeof OauthSignInRoute
   '/objects/$slug': typeof ObjectsSlugRoute
@@ -542,6 +550,7 @@ export interface FileRoutesById {
   '/auth/$': typeof AuthSplatRoute
   '/compare/$pair': typeof ComparePairRoute
   '/constellations/$key': typeof ConstellationsKeyRoute
+  '/dev/scale': typeof DevScaleRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/oauth/sign-in': typeof OauthSignInRoute
   '/objects/$slug': typeof ObjectsSlugRoute
@@ -608,6 +617,7 @@ export interface FileRouteTypes {
     | '/auth/$'
     | '/compare/$pair'
     | '/constellations/$key'
+    | '/dev/scale'
     | '/oauth/consent'
     | '/oauth/sign-in'
     | '/objects/$slug'
@@ -672,6 +682,7 @@ export interface FileRouteTypes {
     | '/auth/$'
     | '/compare/$pair'
     | '/constellations/$key'
+    | '/dev/scale'
     | '/oauth/consent'
     | '/oauth/sign-in'
     | '/objects/$slug'
@@ -736,6 +747,7 @@ export interface FileRouteTypes {
     | '/auth/$'
     | '/compare/$pair'
     | '/constellations/$key'
+    | '/dev/scale'
     | '/oauth/consent'
     | '/oauth/sign-in'
     | '/objects/$slug'
@@ -801,6 +813,7 @@ export interface RootRouteChildren {
   AuthSplatRoute: typeof AuthSplatRoute
   ComparePairRoute: typeof ComparePairRoute
   ConstellationsKeyRoute: typeof ConstellationsKeyRoute
+  DevScaleRoute: typeof DevScaleRoute
   OauthConsentRoute: typeof OauthConsentRoute
   OauthSignInRoute: typeof OauthSignInRoute
   ObjectsSlugRoute: typeof ObjectsSlugRoute
@@ -1033,6 +1046,13 @@ declare module '@tanstack/react-router' {
       path: '/constellations/$key'
       fullPath: '/constellations/$key'
       preLoaderRoute: typeof ConstellationsKeyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dev/scale': {
+      id: '/dev/scale'
+      path: '/dev/scale'
+      fullPath: '/dev/scale'
+      preLoaderRoute: typeof DevScaleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/docs/': {
@@ -1336,6 +1356,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthSplatRoute: AuthSplatRoute,
   ComparePairRoute: ComparePairRoute,
   ConstellationsKeyRoute: ConstellationsKeyRoute,
+  DevScaleRoute: DevScaleRoute,
   OauthConsentRoute: OauthConsentRoute,
   OauthSignInRoute: OauthSignInRoute,
   ObjectsSlugRoute: ObjectsSlugRoute,

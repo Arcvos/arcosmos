@@ -7,7 +7,8 @@
  * hot rim, flames licking up from the limb and a corona; cloud bands instead for a brown
  * dwarf; starspots and flares with a rising loop for an active star. In the size comparison
  * either may be a planet instead (uWorld): a lit sphere of rock, haze or bands, which the
- * page calls illustrative. PULSAR draws a neutron star with its dipole field lines and, for
+ * page calls illustrative. chainFragment draws the same bodies, any number of them, in a row
+ * (the scale instrument). PULSAR draws a neutron star with its dipole field lines and, for
  * a pulsar, two beams that flash as they sweep past.
  *
  * Noise comes from a small texture of random values (renderer.ts), one fetch per octave,
@@ -91,35 +92,44 @@ vec3 finish(vec3 col) {
 }
 `;
 
-export const STAR_FRAGMENT = `${COMMON}
-uniform int uCount;
-uniform int uFront;
-uniform vec2 uCenter[2];
-uniform float uRadius[2];
-uniform vec3 uColor[2];
-uniform vec3 uLanes[2];   // the color of the dark lanes between convection cells
-uniform float uGran[2];   // convection cells per unit of sphere; 0 for cloud bands
-uniform float uGrain[2];  // granules per unit of sphere, so each is a few pixels across
-uniform float uSpin[2];   // radians per second
-uniform float uGlow[2];
-uniform float uWind[2];   // turbulence in the corona: a Wolf-Rayet star's wind
-uniform float uFlares[2];
-uniform float uSpots[2];
-uniform float uSeed[2];
+/**
+ * The star shader's uniforms and functions, for `slots` bodies: everything but `main`, which
+ * says how the bodies are layered. STAR_FRAGMENT has two; the scale instrument's chain
+ * (chainFragment) has as many as it draws.
+ */
+function starBodies(slots: number) {
+  const maps = Array.from({ length: slots }, (_, i) => `uniform sampler2D uMap${i};`).join("\n");
+  // Sampler arrays take only constant indices, so the map is chosen by a chain of tests.
+  const reads = Array.from({ length: slots }, (_, i) => `textureLod(uMap${i}, uv, lod).rgb`);
+  const pick = reads
+    .slice(0, -1)
+    .reduceRight((rest, read, i) => `i == ${i} ? ${read} : ${rest}`, reads[slots - 1]);
+  return `uniform int uCount;
+uniform vec2 uCenter[${slots}];
+uniform float uRadius[${slots}];
+uniform vec3 uColor[${slots}];
+uniform vec3 uLanes[${slots}];   // the color of the dark lanes between convection cells
+uniform float uGran[${slots}];   // convection cells per unit of sphere; 0 for cloud bands
+uniform float uGrain[${slots}];  // granules per unit of sphere, so each is a few pixels across
+uniform float uSpin[${slots}];   // radians per second
+uniform float uGlow[${slots}];
+uniform float uWind[${slots}];   // turbulence in the corona: a Wolf-Rayet star's wind
+uniform float uFlares[${slots}];
+uniform float uSpots[${slots}];
+uniform float uSeed[${slots}];
 uniform float uSpike;     // how far a point-like star's diffraction spikes reach, in frame heights
 // 0 for a star; a planet is 1 rocky, 2 Neptune-like, 3 a gas giant. A planet's colors are
 // uColor (ground, haze or belts) and uLanes (highlands, clouds or zones).
-uniform float uWorld[2];
-uniform vec3 uLight[2];   // where a planet's light comes from: x right, y up, z toward the viewer
-uniform float uFlat[2];   // a planet's flattening, 1 - polar / equatorial radius
-uniform vec3 uAir[2];     // the glow of a planet's atmosphere; black for none
+uniform float uWorld[${slots}];
+uniform vec3 uLight[${slots}];   // where a planet's light comes from: x right, y up, z toward the viewer
+uniform float uFlat[${slots}];   // a planet's flattening, 1 - polar / equatorial radius
+uniform vec3 uAir[${slots}];     // the glow of a planet's atmosphere; black for none
 // A planet's global map (simple cylindrical, north up, east to the right), once loaded:
 // uMapped is 1 then, uMapWidth its width in texels, uMapGain a brightness to draw it at.
-uniform sampler2D uMap0;
-uniform sampler2D uMap1;
-uniform float uMapped[2];
-uniform float uMapWidth[2];
-uniform float uMapGain[2];
+${maps}
+uniform float uMapped[${slots}];
+uniform float uMapWidth[${slots}];
+uniform float uMapGain[${slots}];
 
 // The photosphere's heat at a point of the turning sphere, about 1 on average: large
 // convection cells, brighter where hot gas wells up, under granulation in tangled threads,
@@ -297,7 +307,7 @@ float fbmLod(vec3 p) {
 
 // Planet \`i\`'s map at \`uv\`, linear, read at mip level \`lod\` (explicit, as for the noise).
 vec3 mapAt(int i, vec2 uv, float lod) {
-  vec3 c = i == 0 ? textureLod(uMap0, uv, lod).rgb : textureLod(uMap1, uv, lod).rgb;
+  vec3 c = ${pick};
   return pow(c, vec3(2.2)) * uMapGain[i];
 }
 
@@ -392,6 +402,12 @@ Star starAt(int i, vec2 p) {
   return shade(p, uCenter[i], uRadius[i], uColor[i], uLanes[i], uGran[i], uGrain[i], uSpin[i],
                uGlow[i], uWind[i], uFlares[i], uSpots[i], uSeed[i]);
 }
+`;
+}
+
+export const STAR_FRAGMENT = `${COMMON}
+${starBodies(2)}
+uniform int uFront;
 
 void main() {
   vec2 p = (gl_FragCoord.xy - uFrame.xy) / uFrame.z;
@@ -408,6 +424,41 @@ void main() {
   outColor = vec4(finish(col), 1.0);
 }
 `;
+
+/**
+ * The scale instrument's chain: `slots` bodies in a row, each a star or a planet as in the
+ * size comparison, layered back to front by uOrder, so a larger body's glow never washes
+ * over a smaller one's disk. A body with no radius is off screen and skipped. With two
+ * bodies it layers them as STAR_FRAGMENT does.
+ */
+export function chainFragment(slots: number) {
+  return `${COMMON}
+${starBodies(slots)}
+uniform int uOrder[${slots}];
+
+void main() {
+  vec2 p = (gl_FragCoord.xy - uFrame.xy) / uFrame.z;
+  vec3 col = space(p, uSeed[0]);
+  Star s[${slots}];
+  for (int i = 0; i < ${slots}; i++) {
+    s[i] = Star(vec3(0.0), 0.0, vec3(0.0));
+    if (i < uCount && uRadius[i] > 0.0) s[i] = starAt(i, p);
+  }
+  for (int k = 0; k < ${slots}; k++) {
+    if (k >= uCount) break;
+    int i = uOrder[k];
+    // What the bodies in front of it cover of its light.
+    float open = 1.0;
+    for (int j = k + 1; j < ${slots}; j++) {
+      if (j >= uCount) break;
+      open *= 1.0 - s[uOrder[j]].cover;
+    }
+    col = mix(col, s[i].surface, s[i].cover) + s[i].light * open;
+  }
+  outColor = vec4(finish(col), 1.0);
+}
+`;
+}
 
 export const PULSAR_FRAGMENT = `${COMMON}
 uniform vec3 uMag;      // the magnetic axis: x right, y up, z toward the viewer
