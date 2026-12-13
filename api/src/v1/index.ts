@@ -21,6 +21,7 @@ import { objectConeRoute, searchObjectCone, searchSkyCone, skyConeRoute } from '
 import { ApiError } from './envelope.ts'
 import { candidates } from './candidates.ts'
 import { exoplanets } from './exoplanets.ts'
+import { allExoplanetsRouter } from './exoplanets-all.ts'
 import { gaiaLookup, withGaia } from './gaia-sources.ts'
 import { listMembersRoute, listParentsRoute, loadHierarchy } from './hierarchy.ts'
 import { API_KEYS_PAGE, PRICING_PAGE, authenticate } from './keys.ts'
@@ -304,6 +305,7 @@ export const routes = v1
   .route('/', catalogs)
   .route('/', catalogCone)
   .route('/', exoplanets)
+  .route('/', allExoplanetsRouter)
   .route('/', candidates)
   .route('/', classifications)
   .route('/', stars)

@@ -230,7 +230,7 @@ class Measurement(TypedDict):
     """
     Written one way for every catalog: deg, arcmin, mas, mas/yr, km/s, km, pc, kpc, AU, d, Gyr, K,
     mag, dex, R_earth, M_earth, R_sun, M_sun, L_sun, S_earth (flux relative to Earth's),
-    log10(L_sun), log10(cm/s^2), M_jup. Null for a dimensionless value or a label.
+    log10(L_sun), log10(cm/s^2), M_jup, yr, W. Null for a dimensionless value or a label.
     """
     uncertainty: SymmetricUncertainty | AsymmetricUncertainty | ErrorEllipse | PercentileUncertainty | None
     limit: NotRequired[Literal["upper", "lower"]]

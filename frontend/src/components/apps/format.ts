@@ -24,6 +24,7 @@ const UNITS: Record<string, string> = {
   deg: "°",
   arcmin: "′",
   d: "days",
+  yr: "years",
   R_earth: "R⊕",
   M_earth: "M⊕",
   R_sun: "R☉",

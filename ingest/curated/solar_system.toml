@@ -1,15 +1,17 @@
 # The Arcosmos Solar System compilation: the Sun's planets, which no hosted catalog lists
 # (SIMBAD leaves out the Solar System), with values copied by hand from the publication each
-# bibcode names.
+# bibcode names, or the page each url names where there is no publication.
 #
 # `pnpm ingest solar-system` loads it, and `pnpm ingest identity` gives each body an object
-# of its own, named `name`, and an `orbits` relation to the body `orbits` names (the Sun is
-# CNS5's object). sources/solar_system.py checks every value.
+# of its own, named `name`, and an `orbits` relation to the body `orbits` names. A body with
+# no `orbits`, the Sun, is CNS5's object, which identity sync links by name instead, so its
+# values join the Sun's. sources/solar_system.py checks every value.
 #
 # Rules for values are the literature compilation's (literature.toml): copy a value as the
-# paper gives it, in its unit, with its one-sigma error, and name its bibcode. Say in `note`
-# what the paper says about it that a reader needs: its reference surface, whether it's
-# recommended or given for comparison.
+# source gives it, in its unit, with its one-sigma error, and name its bibcode. A source
+# with no bibcode (JPL's pages) is named by `reference` and `url` instead. Say in `note` what
+# the source says about it that a reader needs: its reference surface, whether it's
+# recommended or given for comparison, what it was fitted over.
 #
 # Radii are the IAU Working Group on Cartographic Coordinates and Rotational Elements', from
 # its 2015 report (Archinal et al. 2018, Celest Mech Dyn Astr 130:22, Table 4, "Size and
@@ -17,9 +19,41 @@
 # correction (131:61) changes figures 1 and 2 and Phobos's rotation, not Table 4. Where the
 # table says "Same", the radius is the mean radius, written out here.
 #
-# Quantities: radius (the mean radius), equatorial_radius, polar_radius, all in km. The
-# size comparison draws a planet with its equatorial radius across and its polar radius
-# from pole to pole.
+# Orbits are JPL's approximate Keplerian elements (Standish and Williams, Table 1 of
+# https://ssd.jpl.nasa.gov/planets/approx_pos.html, the fit for 1800 AD to 2050 AD), at
+# J2000: each planet's semi-major axis and eccentricity, read 2026-12-13. Earth's are the
+# Earth-Moon barycenter's, as the table gives them. Periods are the sidereal orbital periods
+# of JPL's planetary physical parameters (https://ssd.jpl.nasa.gov/planets/phys_par.html),
+# read the same day.
+#
+# The Sun's luminosity and effective temperature are IAU 2015 Resolution B3's nominal
+# values (Prsa et al. 2016, AJ 152, 41), which the habitable zone is computed from.
+#
+# Quantities: radius (the mean radius), equatorial_radius, polar_radius, all in km;
+# semi_major_axis in AU; eccentricity, with no unit; orbital_period in yr; luminosity in W;
+# effective_temperature in K. The size comparison draws a planet with its equatorial radius
+# across and its polar radius from pole to pole.
+
+[[body]]
+name = "Sun"
+type = "star"
+# No `orbits`: the Sun is CNS5's object, which identity sync links this record to.
+
+  [[body.values]]
+  quantity = "luminosity"
+  value = 3.828e26
+  unit = "W"
+  basis = "Nominal solar luminosity"
+  bibcode = "2016AJ....152...41P"
+  note = "Exact by definition: a conversion factor, not a measurement of the Sun. It rounds the current best estimate of the mean solar radiative luminosity, (3.8275 ± 0.0014) × 10^26 W, from the solar cycle 23-averaged total solar irradiance of 1361 ± 0.5 W m-2 at 1 au."
+
+  [[body.values]]
+  quantity = "effective_temperature"
+  value = 5772
+  unit = "K"
+  basis = "Nominal solar effective temperature"
+  bibcode = "2016AJ....152...41P"
+  note = "Exact by definition: a conversion factor, not a measurement of the Sun. It truncates the current best estimate, 5772.0 ± 0.8 K, from the Stefan-Boltzmann law with the best estimates of the Sun's radius and luminosity."
 
 [[body]]
 name = "Mercury"
@@ -53,6 +87,32 @@ orbits = "Sun"
   bibcode = "2018CeMDA.130...22A"
   note = "Given for comparison or other uses."
 
+  [[body.values]]
+  quantity = "semi_major_axis"
+  value = 0.38709927
+  unit = "AU"
+  basis = "Semi-major axis of the orbit at J2000, mean ecliptic and equinox of J2000"
+  reference = "JPL Solar System Dynamics, Approximate Positions of the Planets (Standish and Williams)"
+  url = "https://ssd.jpl.nasa.gov/planets/approx_pos.html"
+  note = "A best fit to JPL's ephemeris over 1800 AD to 2050 AD, not any sort of mean, and not valid outside that interval, as the page says. It changes by +0.00000037 au per century."
+
+  [[body.values]]
+  quantity = "eccentricity"
+  value = 0.20563593
+  basis = "Eccentricity of the orbit at J2000"
+  reference = "JPL Solar System Dynamics, Approximate Positions of the Planets (Standish and Williams)"
+  url = "https://ssd.jpl.nasa.gov/planets/approx_pos.html"
+  note = "A best fit to JPL's ephemeris over 1800 AD to 2050 AD, not any sort of mean, and not valid outside that interval, as the page says. It changes by +0.00001906 per century."
+
+  [[body.values]]
+  quantity = "orbital_period"
+  value = 0.2408467
+  unit = "yr"
+  basis = "Sidereal orbital period"
+  reference = "JPL Solar System Dynamics, Planetary Physical Parameters"
+  url = "https://ssd.jpl.nasa.gov/planets/phys_par.html"
+  note = "JPL derives it from the mean longitude rates of the Explanatory Supplement to the Astronomical Almanac (1992), Table 5.8.1."
+
 [[body]]
 name = "Venus"
 type = "planet"
@@ -83,6 +143,32 @@ orbits = "Sun"
   basis = "Polar radius"
   bibcode = "2018CeMDA.130...22A"
   note = "The table gives \"Same\": the mean radius."
+
+  [[body.values]]
+  quantity = "semi_major_axis"
+  value = 0.72333566
+  unit = "AU"
+  basis = "Semi-major axis of the orbit at J2000, mean ecliptic and equinox of J2000"
+  reference = "JPL Solar System Dynamics, Approximate Positions of the Planets (Standish and Williams)"
+  url = "https://ssd.jpl.nasa.gov/planets/approx_pos.html"
+  note = "A best fit to JPL's ephemeris over 1800 AD to 2050 AD, not any sort of mean, and not valid outside that interval, as the page says. It changes by +0.00000390 au per century."
+
+  [[body.values]]
+  quantity = "eccentricity"
+  value = 0.00677672
+  basis = "Eccentricity of the orbit at J2000"
+  reference = "JPL Solar System Dynamics, Approximate Positions of the Planets (Standish and Williams)"
+  url = "https://ssd.jpl.nasa.gov/planets/approx_pos.html"
+  note = "A best fit to JPL's ephemeris over 1800 AD to 2050 AD, not any sort of mean, and not valid outside that interval, as the page says. It changes by -0.00004107 per century."
+
+  [[body.values]]
+  quantity = "orbital_period"
+  value = 0.61519726
+  unit = "yr"
+  basis = "Sidereal orbital period"
+  reference = "JPL Solar System Dynamics, Planetary Physical Parameters"
+  url = "https://ssd.jpl.nasa.gov/planets/phys_par.html"
+  note = "JPL derives it from the mean longitude rates of the Explanatory Supplement to the Astronomical Almanac (1992), Table 5.8.1."
 
 [[body]]
 name = "Earth"
@@ -116,6 +202,32 @@ orbits = "Sun"
   bibcode = "2018CeMDA.130...22A"
   note = "Given for comparison only. An IAU resolution (2015 Resolution B3) adopted 6356.8 km."
 
+  [[body.values]]
+  quantity = "semi_major_axis"
+  value = 1.00000261
+  unit = "AU"
+  basis = "Semi-major axis of the Earth-Moon barycenter's orbit at J2000, mean ecliptic and equinox of J2000"
+  reference = "JPL Solar System Dynamics, Approximate Positions of the Planets (Standish and Williams)"
+  url = "https://ssd.jpl.nasa.gov/planets/approx_pos.html"
+  note = "A best fit to JPL's ephemeris over 1800 AD to 2050 AD, not any sort of mean, and not valid outside that interval, as the page says. It changes by +0.00000562 au per century. The table gives the Earth-Moon barycenter's orbit (EM Bary), not Earth's own."
+
+  [[body.values]]
+  quantity = "eccentricity"
+  value = 0.01671123
+  basis = "Eccentricity of the Earth-Moon barycenter's orbit at J2000"
+  reference = "JPL Solar System Dynamics, Approximate Positions of the Planets (Standish and Williams)"
+  url = "https://ssd.jpl.nasa.gov/planets/approx_pos.html"
+  note = "A best fit to JPL's ephemeris over 1800 AD to 2050 AD, not any sort of mean, and not valid outside that interval, as the page says. It changes by -0.00004392 per century. The table gives the Earth-Moon barycenter's orbit (EM Bary), not Earth's own."
+
+  [[body.values]]
+  quantity = "orbital_period"
+  value = 1.0000174
+  unit = "yr"
+  basis = "Sidereal orbital period"
+  reference = "JPL Solar System Dynamics, Planetary Physical Parameters"
+  url = "https://ssd.jpl.nasa.gov/planets/phys_par.html"
+  note = "JPL derives it from the mean longitude rates of the Explanatory Supplement to the Astronomical Almanac (1992), Table 5.8.1."
+
 [[body]]
 name = "Mars"
 type = "planet"
@@ -145,6 +257,32 @@ orbits = "Sun"
   basis = "Average of the north and south polar radii"
   bibcode = "2018CeMDA.130...22A"
   note = "North 3373.19 ± 0.1 km, south 3379.21 ± 0.1 km."
+
+  [[body.values]]
+  quantity = "semi_major_axis"
+  value = 1.52371034
+  unit = "AU"
+  basis = "Semi-major axis of the orbit at J2000, mean ecliptic and equinox of J2000"
+  reference = "JPL Solar System Dynamics, Approximate Positions of the Planets (Standish and Williams)"
+  url = "https://ssd.jpl.nasa.gov/planets/approx_pos.html"
+  note = "A best fit to JPL's ephemeris over 1800 AD to 2050 AD, not any sort of mean, and not valid outside that interval, as the page says. It changes by +0.00001847 au per century."
+
+  [[body.values]]
+  quantity = "eccentricity"
+  value = 0.09339410
+  basis = "Eccentricity of the orbit at J2000"
+  reference = "JPL Solar System Dynamics, Approximate Positions of the Planets (Standish and Williams)"
+  url = "https://ssd.jpl.nasa.gov/planets/approx_pos.html"
+  note = "A best fit to JPL's ephemeris over 1800 AD to 2050 AD, not any sort of mean, and not valid outside that interval, as the page says. It changes by +0.00007882 per century."
+
+  [[body.values]]
+  quantity = "orbital_period"
+  value = 1.8808476
+  unit = "yr"
+  basis = "Sidereal orbital period"
+  reference = "JPL Solar System Dynamics, Planetary Physical Parameters"
+  url = "https://ssd.jpl.nasa.gov/planets/phys_par.html"
+  note = "JPL derives it from the mean longitude rates of the Explanatory Supplement to the Astronomical Almanac (1992), Table 5.8.1."
 
 [[body]]
 name = "Jupiter"
@@ -178,6 +316,32 @@ orbits = "Sun"
   bibcode = "2018CeMDA.130...22A"
   note = "Adopted by an IAU resolution (2015 Resolution B3)."
 
+  [[body.values]]
+  quantity = "semi_major_axis"
+  value = 5.20288700
+  unit = "AU"
+  basis = "Semi-major axis of the orbit at J2000, mean ecliptic and equinox of J2000"
+  reference = "JPL Solar System Dynamics, Approximate Positions of the Planets (Standish and Williams)"
+  url = "https://ssd.jpl.nasa.gov/planets/approx_pos.html"
+  note = "A best fit to JPL's ephemeris over 1800 AD to 2050 AD, not any sort of mean, and not valid outside that interval, as the page says. It changes by -0.00011607 au per century."
+
+  [[body.values]]
+  quantity = "eccentricity"
+  value = 0.04838624
+  basis = "Eccentricity of the orbit at J2000"
+  reference = "JPL Solar System Dynamics, Approximate Positions of the Planets (Standish and Williams)"
+  url = "https://ssd.jpl.nasa.gov/planets/approx_pos.html"
+  note = "A best fit to JPL's ephemeris over 1800 AD to 2050 AD, not any sort of mean, and not valid outside that interval, as the page says. It changes by -0.00013253 per century."
+
+  [[body.values]]
+  quantity = "orbital_period"
+  value = 11.862615
+  unit = "yr"
+  basis = "Sidereal orbital period"
+  reference = "JPL Solar System Dynamics, Planetary Physical Parameters"
+  url = "https://ssd.jpl.nasa.gov/planets/phys_par.html"
+  note = "JPL derives it from the mean longitude rates of the Explanatory Supplement to the Astronomical Almanac (1992), Table 5.8.1."
+
 [[body]]
 name = "Saturn"
 type = "planet"
@@ -207,6 +371,32 @@ orbits = "Sun"
   unit = "km"
   basis = "Polar radius at the one-bar level"
   bibcode = "2018CeMDA.130...22A"
+
+  [[body.values]]
+  quantity = "semi_major_axis"
+  value = 9.53667594
+  unit = "AU"
+  basis = "Semi-major axis of the orbit at J2000, mean ecliptic and equinox of J2000"
+  reference = "JPL Solar System Dynamics, Approximate Positions of the Planets (Standish and Williams)"
+  url = "https://ssd.jpl.nasa.gov/planets/approx_pos.html"
+  note = "A best fit to JPL's ephemeris over 1800 AD to 2050 AD, not any sort of mean, and not valid outside that interval, as the page says. It changes by -0.00125060 au per century."
+
+  [[body.values]]
+  quantity = "eccentricity"
+  value = 0.05386179
+  basis = "Eccentricity of the orbit at J2000"
+  reference = "JPL Solar System Dynamics, Approximate Positions of the Planets (Standish and Williams)"
+  url = "https://ssd.jpl.nasa.gov/planets/approx_pos.html"
+  note = "A best fit to JPL's ephemeris over 1800 AD to 2050 AD, not any sort of mean, and not valid outside that interval, as the page says. It changes by -0.00050991 per century."
+
+  [[body.values]]
+  quantity = "orbital_period"
+  value = 29.447498
+  unit = "yr"
+  basis = "Sidereal orbital period"
+  reference = "JPL Solar System Dynamics, Planetary Physical Parameters"
+  url = "https://ssd.jpl.nasa.gov/planets/phys_par.html"
+  note = "JPL derives it from the mean longitude rates of the Explanatory Supplement to the Astronomical Almanac (1992), Table 5.8.1."
 
 [[body]]
 name = "Uranus"
@@ -238,6 +428,32 @@ orbits = "Sun"
   basis = "Polar radius at the one-bar level"
   bibcode = "2018CeMDA.130...22A"
 
+  [[body.values]]
+  quantity = "semi_major_axis"
+  value = 19.18916464
+  unit = "AU"
+  basis = "Semi-major axis of the orbit at J2000, mean ecliptic and equinox of J2000"
+  reference = "JPL Solar System Dynamics, Approximate Positions of the Planets (Standish and Williams)"
+  url = "https://ssd.jpl.nasa.gov/planets/approx_pos.html"
+  note = "A best fit to JPL's ephemeris over 1800 AD to 2050 AD, not any sort of mean, and not valid outside that interval, as the page says. It changes by -0.00196176 au per century."
+
+  [[body.values]]
+  quantity = "eccentricity"
+  value = 0.04725744
+  basis = "Eccentricity of the orbit at J2000"
+  reference = "JPL Solar System Dynamics, Approximate Positions of the Planets (Standish and Williams)"
+  url = "https://ssd.jpl.nasa.gov/planets/approx_pos.html"
+  note = "A best fit to JPL's ephemeris over 1800 AD to 2050 AD, not any sort of mean, and not valid outside that interval, as the page says. It changes by -0.00004397 per century."
+
+  [[body.values]]
+  quantity = "orbital_period"
+  value = 84.016846
+  unit = "yr"
+  basis = "Sidereal orbital period"
+  reference = "JPL Solar System Dynamics, Planetary Physical Parameters"
+  url = "https://ssd.jpl.nasa.gov/planets/phys_par.html"
+  note = "JPL derives it from the mean longitude rates of the Explanatory Supplement to the Astronomical Almanac (1992), Table 5.8.1."
+
 [[body]]
 name = "Neptune"
 type = "planet"
@@ -267,3 +483,29 @@ orbits = "Sun"
   unit = "km"
   basis = "Polar radius at the one-bar level"
   bibcode = "2018CeMDA.130...22A"
+
+  [[body.values]]
+  quantity = "semi_major_axis"
+  value = 30.06992276
+  unit = "AU"
+  basis = "Semi-major axis of the orbit at J2000, mean ecliptic and equinox of J2000"
+  reference = "JPL Solar System Dynamics, Approximate Positions of the Planets (Standish and Williams)"
+  url = "https://ssd.jpl.nasa.gov/planets/approx_pos.html"
+  note = "A best fit to JPL's ephemeris over 1800 AD to 2050 AD, not any sort of mean, and not valid outside that interval, as the page says. It changes by +0.00026291 au per century."
+
+  [[body.values]]
+  quantity = "eccentricity"
+  value = 0.00859048
+  basis = "Eccentricity of the orbit at J2000"
+  reference = "JPL Solar System Dynamics, Approximate Positions of the Planets (Standish and Williams)"
+  url = "https://ssd.jpl.nasa.gov/planets/approx_pos.html"
+  note = "A best fit to JPL's ephemeris over 1800 AD to 2050 AD, not any sort of mean, and not valid outside that interval, as the page says. It changes by +0.00005105 per century."
+
+  [[body.values]]
+  quantity = "orbital_period"
+  value = 164.79132
+  unit = "yr"
+  basis = "Sidereal orbital period"
+  reference = "JPL Solar System Dynamics, Planetary Physical Parameters"
+  url = "https://ssd.jpl.nasa.gov/planets/phys_par.html"
+  note = "JPL derives it from the mean longitude rates of the Explanatory Supplement to the Astronomical Almanac (1992), Table 5.8.1."

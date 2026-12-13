@@ -165,13 +165,16 @@ run `pnpm ingest identity` after loading it. A star that links to nothing is log
 warning: its name is probably misspelled.
 
 The Solar System compilation (`curated/solar_system.toml`) is written the same way: the
-Sun's planets, which no hosted catalog lists, with values copied from papers. So far their
+Sun's planets, which no hosted catalog lists, with values copied from their sources: their
 mean, equatorial and polar radii, from the IAU working group's report (Archinal et al. 2018,
-Table 4). `pnpm ingest solar-system` checks every value as the literature compilation's are
+Table 4), and their orbits' semi-major axes, eccentricities and periods, from JPL's pages.
+Those have no bibcode, so each names its source by `reference` and `url` instead. The Sun's
+own entry holds IAU 2015 Resolution B3's nominal luminosity and temperature.
+`pnpm ingest solar-system` checks every value as the literature compilation's are
 (`sources/curated.py`) and loads `solar_system.bodies` and `solar_system.entries`. Identity
-sync gives each body an object of its own, named as the file names it, with an `orbits`
-relation to the body its `orbits` names (the Sun is CNS5's object), so run `pnpm ingest
-identity` after loading it.
+sync gives each planet an object of its own, named as the file names it, with an `orbits`
+relation to the body its `orbits` names, and links the Sun's entry, which orbits nothing, to
+CNS5's Sun, so run `pnpm ingest identity` after loading it.
 
 Hipparcos (`hipparcos.stars`, 117,955 rows) is the 2007 new reduction, `hip2.dat`: its
 astrometry at epoch J1991.25, positions in radians, with the 1997 catalogue's Hp, B-V and

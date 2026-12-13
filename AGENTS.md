@@ -361,6 +361,14 @@ this file win.
     - `distanceFromParallax` and `distanceModulus` are Astropy's `Distance(parallax=...)` and
       `distmod`, errors to first order; `parallaxDistancePc` and `distanceModulusPc` the same
       on plain numbers (NaN at zero or less).
+    - **The habitable zone** (`habitable-zone.ts`, 2026-12-13): Kopparapu et al. 2014's four
+      edges (recent Venus, runaway greenhouse, maximum greenhouse, early Mars) as starlight
+      for a temperature (`habitableZoneFlux`), as distances for a luminosity too
+      (`habitableZone`), and where a planet's starlight puts it (`habitableZonePlace`). The
+      runaway greenhouse takes the planet's mass (0.1, 1 or 5 Earth masses). The fits hold for
+      2600 to 7200 K; a star outside gets the nearest end's edges and `clamped: true`, so a
+      page says so. Plain numbers, no errors yet. The apps, the API and the habitable zone lab
+      are to use it, so a drawn ring and a checked answer agree.
   - `@arcosmos/erfa` (`packages/erfa/README.md`): the 90 ERFA functions those need, translated
     line for line, one module each, with ERFA's leap-second table replaceable at run time
     (`setLeapSeconds`). More are translated as the library needs them, with ERFA's own tests
@@ -475,7 +483,7 @@ this file win.
     table, the parameter sets and Gaia's measurements to it, and each must parse in the
     package; `test/integration/units.test.ts` does the same for units read from a column
     (the literature and Solar System compilations). Adding `km` (the Solar System's radii)
-    came from this.
+    came from this, and `yr` and `W` (its orbital periods and the Sun's luminosity).
   - The frontend's galactic frame is the package's (`frameRotation`) in the neighborhood map,
     the Gaia app and the constellations' sky, so Astropy's, 25 mas from the Hipparcos matrix
     they had. The Gaia octree builder takes the same rotation from Astropy
@@ -620,18 +628,36 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
     `ingest/curated/solar_system.toml`), written as the literature compilation is and checked
     by the same code (`sources/curated.py`). No other catalog lists them: SIMBAD leaves out
     the Solar System.
-    - So far each planet's mean `radius`, `equatorial_radius` and `polar_radius`, in km, from
+    - Each planet's mean `radius`, `equatorial_radius` and `polar_radius`, in km, from
       the IAU working group's report (Archinal et al. 2018, Table 4; its 2019 correction
       doesn't touch the table). The giants' are at the one-bar level, and Earth's are "for
       comparison only" (the IAU's nominal 6378.1 and 6356.8 km round them). Each value's
       `note` carries what the report says of it.
-    - Identity sync gives each body an object of its own, typed and named as the file says,
-      orbiting the body its `orbits` names: the Sun is CNS5's object (`_sync_solar_system`).
-      The SIMBAD link step leaves these objects out, so a SIMBAD namesake never joins one.
+    - **Its orbit** (2026-12-13, for the habitable zone lab): `semi_major_axis` (AU) and
+      `eccentricity` (no unit) at J2000 from JPL's approximate Keplerian elements (Table 1,
+      the fit for 1800 to 2050 AD), each note giving the page's rate per century; Earth's are
+      the Earth-Moon barycenter's, as the table gives them. `orbital_period` (yr) is JPL's
+      sidereal period from its planetary physical parameters.
+    - **JPL's pages have no bibcode**, so those values name their source by `reference` and
+      `url` instead (`links` in `parse_value`, only for this file), which the API gives as
+      the reference's label and address (`link` on a record table's bibcode reference). JPL's
+      numbers are a later fit than the 1992 Explanatory Supplement's table, so that book's
+      bibcode would be wrong for them.
+    - **The Sun's own entry** holds IAU 2015 Resolution B3's nominal `luminosity`
+      (3.828e26 W) and `effective_temperature` (5772 K), noted as exact conversion factors,
+      not measurements. A body with no `orbits` (only a star may have none) isn't made an
+      object: identity sync links its record to the one object another catalog names so,
+      CNS5's Sun (match method `catalog_name`), which keeps its own name and type.
+    - Identity sync gives each other body an object of its own, typed and named as the file
+      says, orbiting the body its `orbits` names (`_sync_solar_system`). The SIMBAD link
+      step leaves these objects out, so a SIMBAD namesake never joins one.
     - `GET /objects/Sun/planets` and `/system` list them, each relation naming its catalog.
       `planet_count` and `has_planets` stay the archive's, as documented: 0 for the Sun.
-    - No orbits yet, so the system viewer lists them as not drawn. Moons and dwarf planets
+    - The system viewer reads orbits from the archive's parameter sets, so it still lists them
+      as not drawn (phase 2 of the habitable zone plan draws them). Moons and dwarf planets
       would be more bodies of the file (a new `type`).
+    - Production needs `pnpm ingest:prod solar-system`, then `identity`, before the API's
+      deploy: the API reads the entries' new `reference` and `url` columns.
   - `derived` holds values the API computes from those measurements, each with its `method`
     and its `inputs` (the measurements used, as listed). So far a star's radius
     (`derived.ts`, rules in the `derived` field's description), at most one, by the first
@@ -1071,6 +1097,19 @@ limit, 100 positions at one request per 10, and stored objects only for now.
 - A limit value counts only toward a bound it settles: an upper limit can meet `_max`, a lower
   limit `_min`.
 - `calculated=exclude` ignores values the archive calculated itself.
+- `GET /exoplanets/all` (`exoplanets-all.ts`, 2026-12-13) is every planet of the composite
+  table at once (about 6,500), as an Apache Arrow IPC stream like `GET /stars/all`, for the
+  habitable zone chart. Each of ten quantities (insolation, the host's temperature and log
+  luminosity, semi-major axis, eccentricity, period, radius, mass, equilibrium temperature,
+  distance) comes as five columns: the value, `_error_plus` and `_error_minus` as published,
+  `_limit` (`upper` or `lower`) and `_calculated`. Then `mass_basis` and
+  `discovery_method` in GET /exoplanets's words, and the discovery year.
+  - Values are float64, the archive's doubles exactly, where the stars' stream uses float32:
+    about 2.4 MB, 0.85 MB gzipped (2026-12-13).
+  - Ids are the planet's object and its host's, found as GET /exoplanets finds them. Rows are
+    in name order, byte by byte (`collate "C"`), one record batch.
+  - Each dictionary column has a dictionary type of its own, so each carries its own id in
+    the stream. `utf8` comes from `stars-all.ts`.
 - **Gaia DR4's exoplanet candidates** (`candidates.ts`, `candidates-schemas.ts`, built
   2026-12-13; [GAIA_DR4.md](GAIA_DR4.md), Exoplanet candidates). There are 9,595, each with
   the DR4 solutions it rests on, from `gaia_dr4_candidates.*`, which
@@ -3141,6 +3180,12 @@ lab, on the H–R diagram, and nothing is charged for or gated but the instructo
     frame until its scene; `chain.test.ts` holds this at several aspects.
   - Its code is still in the client's main chunk, and its server function (`viewChain`)
     answers in production, as the size comparison's does.
+- **The habitable zone** is the lab after that, planned in the Claude Doc
+  [Arcosmos habitable zone lab: the plan](https://claude.ai/artifact/DHuWodswiMGhRBjEJo9mPU):
+  a chart of every archive planet's starlight against its star's temperature, with the zone
+  as a slanted band, and the zone as rings in the system viewer. Phase 1 (data and model) was
+  built on 2026-12-13: the zone in `@arcosmos/astronomy`, the Sun's planets' orbits and the
+  Sun's nominal values in the Solar System compilation, and `GET /exoplanets/all`.
 - **Not built yet:** instructor accounts, classes with join codes, saved responses, a
   gradebook, LMS integration, and billing. The sign-in page's wording still speaks only of
   API keys.

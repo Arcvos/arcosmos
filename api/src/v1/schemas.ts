@@ -78,7 +78,7 @@ export const ErrorEllipseSchema = z.object({
  */
 export const MEASUREMENT_UNITS = [
   'deg', 'arcmin', 'mas', 'mas/yr', 'km/s', 'km', 'pc', 'kpc', 'AU', 'd', 'Gyr', 'K', 'mag', 'dex', 'R_earth', 'M_earth',
-  'R_sun', 'M_sun', 'L_sun', 'S_earth', 'log10(L_sun)', 'log10(cm/s^2)', 'M_jup',
+  'R_sun', 'M_sun', 'L_sun', 'S_earth', 'log10(L_sun)', 'log10(cm/s^2)', 'M_jup', 'yr', 'W',
 ] as const
 
 const SymmetricUncertaintySchema = z.object({

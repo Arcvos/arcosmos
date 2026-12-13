@@ -79,6 +79,7 @@ METHODS = {
     "searchExoplanets": ("exoplanets", "search"),
     "searchExoplanetCandidates": ("exoplanets", "candidates"),
     "getExoplanetCandidate": ("exoplanets", "candidate"),
+    "allExoplanets": ("exoplanets", "all"),
     "listCatalogs": ("catalogs", "list"),
     "getCatalog": ("catalogs", "get"),
     "getCatalogRecord": ("catalogs", "record"),

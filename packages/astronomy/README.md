@@ -9,8 +9,8 @@ npm install @arcosmos/astronomy
 ```
 
 So far it has units and quantities, angles as text, positions on the sky in Astropy's frames
-with their distance and space motion, distances from parallaxes, and times in Astropy's time
-scales, built on `@arcosmos/erfa`, a TypeScript translation of ERFA.
+with their distance and space motion, distances from parallaxes, a star's habitable zone, and times
+in Astropy's time scales, built on `@arcosmos/erfa`, a TypeScript translation of ERFA.
 
 ```ts
 import { q, unit, fromMeasurement } from '@arcosmos/astronomy'
@@ -189,6 +189,31 @@ distanceModulusPc(1.30197)
   biased once the error passes about a tenth of the parallax, and Gaia's parallaxes carry a
   zero-point offset.
 
+## The habitable zone
+
+```ts
+import { habitableZone, habitableZoneFlux, habitableZonePlace } from '@arcosmos/astronomy'
+
+const sun = habitableZone(5772, 1) // temperature in K, luminosity in L_sun
+sun.distance // { recentVenus: 0.751, runawayGreenhouse: 0.951, maximumGreenhouse: 1.677, earlyMars: 1.769 } au
+sun.flux // the same edges as starlight, in S_earth
+
+habitableZone(2566, 5.53e-4) // TRAPPIST-1: clamped to 2600 K, and `clamped: true` says so
+habitableZonePlace(1 / 0.723 ** 2, 5772) // Venus: 'interior', more light than the zone allows
+habitableZoneFlux(3300, { planetMass: 5 }) // the inner edge for a planet of 5 Earth masses
+```
+
+- **Kopparapu et al. 2014** (ApJL 787, L29), the model most habitable-zone work quotes: each
+  edge is a starlight fitted as a polynomial in the star's effective temperature (its Table 1,
+  `KOPPARAPU_2014`), and lies at sqrt(L / S_eff) au. A cooler star's zone sits at less starlight,
+  since its redder light is reflected less.
+- **Four edges, inner to outer:** recent Venus and early Mars bound the optimistic zone, the
+  runaway and maximum greenhouse the conservative one. Only the runaway greenhouse depends on the
+  planet's mass, fitted for 0.1, 1 (the default) and 5 Earth masses.
+- **The fits hold for 2600 to 7200 K.** A star outside that range gets the edges of the nearest
+  end, and `clamped` says so, so a page can say so too. Plain numbers only, with no errors.
+- **A model's answer, not a measurement:** a planet in the zone may have no water or atmosphere.
+
 ## Printing a computed value
 
 Published values are printed as published. A value computed from them is rounded to what
@@ -218,6 +243,8 @@ A quantity is typed by its kind where the type system knows its unit: `q(10, 'ly
   angles.
 - `test/fixtures/astropy-time.json`: conversions between every scale and format, text read and
   refused, and arithmetic across leap seconds.
+- `test/habitable-zone.test.ts` holds the zone to Kopparapu et al. 2014: its Table 1, its
+  abstract's inner edges for 0.1 and 5 Earth masses, and the Sun's zone.
 - `test/fixtures/astropy-motion.json`: 93 calls to `apply_space_motion` (6 refused), on real
   stars from SIMBAD and random ones, in every frame, with the inputs Astropy passed to `pmsafe`;
   and proper motions, distances and radial velocities through every frame for 56 stars.

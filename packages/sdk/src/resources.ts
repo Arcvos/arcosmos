@@ -133,6 +133,11 @@ export class Arcosmos extends Client {
     /** One Gaia DR4 exoplanet candidate, with its host and every solution. `GET /exoplanets/candidates/{id}` */
     candidate: (id: string, options?: RequestOptions): Answer<'getExoplanetCandidate'> =>
       call(this, 'getExoplanetCandidate', { path: { id } }, options),
+    /**
+     * Every planet of the archive's composite table as an Apache Arrow IPC stream, about 6,500
+     * rows. Read the Response with apache-arrow's `tableFromIPC(response)`. `GET /exoplanets/all`
+     */
+    all: (options?: RequestOptions): Promise<Response> => this.request('allExoplanets', {}, options),
   }
 
   /** The catalogs behind every value, their releases and rows: `/catalogs`. */

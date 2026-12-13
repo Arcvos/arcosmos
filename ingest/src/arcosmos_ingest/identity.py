@@ -9,7 +9,8 @@ Runs as one transaction over the active releases and is safe to repeat:
   3. Planets: one object each, orbiting its host's object, named as the archive names it
      and as each established host designation plus the planet letter ('GJ 551 b').
      The Solar System compilation's bodies, when a release is active: one object each,
-     orbiting the body the file names (the Sun is CNS5's object). See _sync_solar_system.
+     orbiting the body the file names (the Sun is CNS5's object), but for the Sun's own
+     entry, which links to CNS5's object by name. See _sync_solar_system.
   4. GCNS records are linked to objects that share their Gaia source id.
   5. SIMBAD, when a release is active (see _sync_simbad):
      a. merges: when SIMBAD merged an object into another, the successor joins the
@@ -656,12 +657,18 @@ def _sync_solar_system(conn: psycopg.Connection, inputs: dict, stats: dict) -> N
     """The Solar System compilation's bodies: an object each, named and typed as the file
     says, orbiting the body it names.
 
-    No other catalog lists them (SIMBAD leaves out the Solar System), so each gets an object
-    of its own, keyed by its name, as an archive planet does; _link_to_simbad leaves them
-    out, since any SIMBAD object sharing a name would be a namesake. A body's `orbits`
-    names another body of the file, else the one object an identifier of another catalog
-    names so: the Sun is CNS5's object, named "Sun". A body whose `orbits` names no single
-    object is logged, and gets no relation.
+    No other catalog lists the planets (SIMBAD leaves out the Solar System), so each body
+    that orbits another gets an object of its own, keyed by its name, as an archive planet
+    does; _link_to_simbad leaves them out, since any SIMBAD object sharing a name would be a
+    namesake. A body's `orbits` names another body of the file, else the one object an
+    identifier of another catalog names so. A body whose `orbits` names no single object is
+    logged, and gets no relation.
+
+    A body that orbits nothing, the Sun, is another catalog's object (CNS5's, named "Sun"):
+    its record links to the one object an identifier of another catalog names so, as a
+    literature star's does (_link_literature), so its values join that object's. Its object
+    keeps its own name and type. One that names no single object is logged, and linked to
+    nothing.
     """
     ss = inputs[SOLAR_SYSTEM_ID]
     release = ss["release_id"]
@@ -670,16 +677,61 @@ def _sync_solar_system(conn: psycopg.Connection, inputs: dict, stats: dict) -> N
         create temp table solar_bodies on commit drop as
         select source_row, name, type, orbits from {bodies}
     """).format(bodies=ss["bodies"]))
+    conn.execute("""
+        create temp table solar_orbiting on commit drop as
+        select * from solar_bodies where orbits is not null
+    """)
+
+    # The bodies that orbit nothing: other catalogs' objects, found by name.
+    conn.execute("""
+        create temp table solar_links on commit drop as
+        with candidates as (
+            select distinct s.name, s.source_row, coalesce(o.merged_into, o.id) as object_id
+            from solar_bodies s
+            join object_identifiers i on i.normalized = normalize_identifier(s.name)
+            join astronomical_objects o on o.id = i.object_id
+            where s.orbits is null
+              and i.confidence >= %(min)s and i.source_catalog_id <> %(ss)s
+        )
+        select name, source_row, (array_agg(object_id))[1] as object_id, count(*) as objects
+        from candidates
+        group by name, source_row
+    """, params)
+    conn.execute("""
+        delete from object_catalog_records r
+        using solar_bodies s
+        where r.catalog_id = %(ss)s and r.record_key = s.name and s.orbits is null
+          and not exists (select 1 from solar_links l
+                          where l.name = s.name and l.objects = 1 and l.object_id = r.object_id)
+    """, params)
+    linked = conn.execute("""
+        insert into object_catalog_records
+            (catalog_id, record_key, object_id, release_id, source_row, match_method, confidence)
+        select %(ss)s, name, object_id, %(release)s, source_row, 'catalog_name', 1
+        from solar_links
+        where objects = 1
+        on conflict (catalog_id, record_key) do update set
+            release_id = excluded.release_id, source_row = excluded.source_row,
+            match_method = excluded.match_method, confidence = excluded.confidence,
+            last_seen_at = now()
+    """, params).rowcount
+    unlinked = [r[0] for r in conn.execute("""
+        select s.name from solar_bodies s
+        where s.orbits is null
+          and not exists (select 1 from solar_links l where l.name = s.name and l.objects = 1)
+        order by s.name""")]
+
     created = _create_missing_objects(
-        conn, catalog_id=SOLAR_SYSTEM_ID, source="solar_bodies", key="s.name", name="s.name",
-        object_type="s.type", release_id=release)
-    _refresh_records(conn, catalog_id=SOLAR_SYSTEM_ID, source="solar_bodies", key="s.name",
+        conn, catalog_id=SOLAR_SYSTEM_ID, source="solar_orbiting", key="s.name",
+        name="s.name", object_type="s.type", release_id=release)
+    _refresh_records(conn, catalog_id=SOLAR_SYSTEM_ID, source="solar_orbiting", key="s.name",
                      release_id=release)
-    # The file says what each body is, unless another catalog typed its object first.
+    # The file says what each body it made an object for is, unless another catalog typed
+    # that object first.
     retyped = conn.execute("""
         update astronomical_objects o
         set object_type = s.type, object_type_catalog_id = %(ss)s, updated_at = now()
-        from solar_bodies s
+        from solar_orbiting s
         join object_catalog_records r on r.catalog_id = %(ss)s and r.record_key = s.name
         where o.id = r.object_id
           and (o.object_type_catalog_id is null or o.object_type_catalog_id = %(ss)s)
@@ -690,7 +742,7 @@ def _sync_solar_system(conn: psycopg.Connection, inputs: dict, stats: dict) -> N
                                  source_catalog_id, source_release_id, source_row)
         select r.object_id, 'name', s.name, 1.0, 'catalog_record', %(ss)s, %(release)s,
                s.source_row
-        from solar_bodies s
+        from solar_orbiting s
         join object_catalog_records r on r.catalog_id = %(ss)s and r.record_key = s.name
     """, params)
 
@@ -729,18 +781,23 @@ def _sync_solar_system(conn: psycopg.Connection, inputs: dict, stats: dict) -> N
         join object_catalog_records r on r.catalog_id = %(ss)s and r.record_key = s.name
     """, params)
     orphans = [r[0] for r in conn.execute("""
-        select s.name from solar_bodies s
+        select s.name from solar_orbiting s
         where not exists (select 1 from solar_parents p where p.name = s.name and p.objects = 1)
         order by s.name""")]
     stats[SOLAR_SYSTEM_ID] = {
         "objects_created": created,
         "objects_retyped": retyped,
+        "linked_to_other_catalogs_objects": linked,
+        "not_linked": unlinked,
         "without_a_parent": orphans,
         **_apply_identifiers(conn, [SOLAR_SYSTEM_ID]),
         **_apply_relations(conn, [SOLAR_SYSTEM_ID]),
     }
     if orphans:
         log.warning("solar-system: bodies whose `orbits` names no single object: %s", orphans)
+    if unlinked:
+        log.warning("solar-system: bodies that orbit nothing whose name names no single "
+                    "object: %s", unlinked)
     log.info("%s: %s", SOLAR_SYSTEM_ID, stats[SOLAR_SYSTEM_ID])
 
 

@@ -450,7 +450,7 @@
               "string",
               "null"
             ],
-            "description": "Written one way for every catalog: deg, arcmin, mas, mas/yr, km/s, km, pc, kpc, AU, d, Gyr, K, mag, dex, R_earth, M_earth, R_sun, M_sun, L_sun, S_earth (flux relative to Earth's), log10(L_sun), log10(cm/s^2), M_jup. Null for a dimensionless value or a label.",
+            "description": "Written one way for every catalog: deg, arcmin, mas, mas/yr, km/s, km, pc, kpc, AU, d, Gyr, K, mag, dex, R_earth, M_earth, R_sun, M_sun, L_sun, S_earth (flux relative to Earth's), log10(L_sun), log10(cm/s^2), M_jup, yr, W. Null for a dimensionless value or a label.",
             "example": "mas"
           },
           "uncertainty": {
@@ -10925,6 +10925,102 @@
           },
           "400": {
             "description": "A parameter is invalid: a bound without a unit, a minimum above its maximum, or a cursor from another search.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request sent no API key, or one that is malformed, unknown or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiKeyRequiredError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/InvalidApiKeyError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this account's keys in a short time, or the account has used its monthly quota.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer",
+                  "example": 10
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/RateLimitedError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/QuotaExceededError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed on our side.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is not configured or cannot be reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnavailableError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exoplanets/all": {
+      "get": {
+        "operationId": "allExoplanets",
+        "tags": [
+          "Exoplanets"
+        ],
+        "summary": "Every exoplanet, as Apache Arrow",
+        "description": "Every planet in the NASA Exoplanet Archive's composite table at once, about 6,500 rows, as an Apache Arrow IPC stream (`application/vnd.apache.arrow.stream`), which pyarrow, polars, DuckDB and Arrow's JavaScript library read directly, for instance `pyarrow.ipc.open_stream(response.content).read_all()`. It takes no parameters.\n\n**What it is for.** Charting or matching every planet at once, such as each planet's starlight against its star's temperature for the habitable zone, which in `GET /exoplanets` would take 14 pages. Each value is the composite table's, a float64 as published, with its errors, limit flag and whether the archive calculated it. The composite table takes each value from the paper the archive chose for it, so one planet's values can come from different papers: `GET /objects/{identifier}/solutions` lists every published set.\n\n**Columns**, in order, each documented in its field metadata (`unit`, `description`):\n- `id`: The planet's Arcosmos object id, as `object.id` in GET /exoplanets. Null where identity sync has linked none.\n- `name`: The archive's name for the planet (`pl_name`), as `name` in GET /exoplanets and the record key of `GET /catalogs/nasa-exoplanet-archive/records/{key}`.\n- `host_id`: The host star's Arcosmos object id, as `host.object.id` in GET /exoplanets. Null where none is linked.\n- `host_name`: The archive's name for the host (`hostname`).\n- `insolation_flux` (S_earth): Starlight the planet receives, relative to what Earth receives from the Sun. The archive's `pl_insol`, as published. Null where it gives none.\n- `insolation_flux_error_plus` (S_earth): The upper error (>= 0), as published (`pl_insolerr1`). Null where none is given.\n- `insolation_flux_error_minus` (S_earth): The lower error (<= 0), as published (`pl_insolerr2`). Null where none is given.\n- `insolation_flux_limit`: `upper` or `lower` when the value is a limit rather than a measurement (`pl_insollim`), else null.\n- `insolation_flux_calculated`: True when the archive calculated the value itself rather than taking it from a paper (its reference is \"Calculated Value\"), false otherwise, null where there is no value.\n- `host_effective_temperature` (K): The host star's effective temperature. The archive's `st_teff`, as published. Null where it gives none.\n- `host_effective_temperature_error_plus` (K): The upper error (>= 0), as published (`st_tefferr1`). Null where none is given.\n- `host_effective_temperature_error_minus` (K): The lower error (<= 0), as published (`st_tefferr2`). Null where none is given.\n- `host_effective_temperature_limit`: `upper` or `lower` when the value is a limit rather than a measurement (`st_tefflim`), else null.\n- `host_effective_temperature_calculated`: True when the archive calculated the value itself rather than taking it from a paper (its reference is \"Calculated Value\"), false otherwise, null where there is no value.\n- `host_log_luminosity` (log10(L_sun)): The host star's luminosity, as log10 of the Sun's. The archive's `st_lum`, as published. Null where it gives none.\n- `host_log_luminosity_error_plus` (log10(L_sun)): The upper error (>= 0), as published (`st_lumerr1`). Null where none is given.\n- `host_log_luminosity_error_minus` (log10(L_sun)): The lower error (<= 0), as published (`st_lumerr2`). Null where none is given.\n- `host_log_luminosity_limit`: `upper` or `lower` when the value is a limit rather than a measurement (`st_lumlim`), else null.\n- `host_log_luminosity_calculated`: True when the archive calculated the value itself rather than taking it from a paper (its reference is \"Calculated Value\"), false otherwise, null where there is no value.\n- `semi_major_axis` (AU): The orbit's semi-major axis. The archive's `pl_orbsmax`, as published. Null where it gives none.\n- `semi_major_axis_error_plus` (AU): The upper error (>= 0), as published (`pl_orbsmaxerr1`). Null where none is given.\n- `semi_major_axis_error_minus` (AU): The lower error (<= 0), as published (`pl_orbsmaxerr2`). Null where none is given.\n- `semi_major_axis_limit`: `upper` or `lower` when the value is a limit rather than a measurement (`pl_orbsmaxlim`), else null.\n- `semi_major_axis_calculated`: True when the archive calculated the value itself rather than taking it from a paper (its reference is \"Calculated Value\"), false otherwise, null where there is no value.\n- `eccentricity`: The orbit's eccentricity. The archive's `pl_orbeccen`, as published. Null where it gives none.\n- `eccentricity_error_plus`: The upper error (>= 0), as published (`pl_orbeccenerr1`). Null where none is given.\n- `eccentricity_error_minus`: The lower error (<= 0), as published (`pl_orbeccenerr2`). Null where none is given.\n- `eccentricity_limit`: `upper` or `lower` when the value is a limit rather than a measurement (`pl_orbeccenlim`), else null.\n- `eccentricity_calculated`: True when the archive calculated the value itself rather than taking it from a paper (its reference is \"Calculated Value\"), false otherwise, null where there is no value.\n- `orbital_period` (d): The orbital period. The archive's `pl_orbper`, as published. Null where it gives none.\n- `orbital_period_error_plus` (d): The upper error (>= 0), as published (`pl_orbpererr1`). Null where none is given.\n- `orbital_period_error_minus` (d): The lower error (<= 0), as published (`pl_orbpererr2`). Null where none is given.\n- `orbital_period_limit`: `upper` or `lower` when the value is a limit rather than a measurement (`pl_orbperlim`), else null.\n- `orbital_period_calculated`: True when the archive calculated the value itself rather than taking it from a paper (its reference is \"Calculated Value\"), false otherwise, null where there is no value.\n- `radius` (R_earth): The planet's radius. The archive's `pl_rade`, as published. Null where it gives none.\n- `radius_error_plus` (R_earth): The upper error (>= 0), as published (`pl_radeerr1`). Null where none is given.\n- `radius_error_minus` (R_earth): The lower error (<= 0), as published (`pl_radeerr2`). Null where none is given.\n- `radius_limit`: `upper` or `lower` when the value is a limit rather than a measurement (`pl_radelim`), else null.\n- `radius_calculated`: True when the archive calculated the value itself rather than taking it from a paper (its reference is \"Calculated Value\"), false otherwise, null where there is no value.\n- `mass` (M_earth): The planet's mass, of the kind `mass_basis` gives. The archive's `pl_bmasse`, as published. Null where it gives none.\n- `mass_error_plus` (M_earth): The upper error (>= 0), as published (`pl_bmasseerr1`). Null where none is given.\n- `mass_error_minus` (M_earth): The lower error (<= 0), as published (`pl_bmasseerr2`). Null where none is given.\n- `mass_limit`: `upper` or `lower` when the value is a limit rather than a measurement (`pl_bmasselim`), else null.\n- `mass_calculated`: True when the archive calculated the value itself rather than taking it from a paper (its reference is \"Calculated Value\"), false otherwise, null where there is no value.\n- `equilibrium_temperature` (K): The planet's equilibrium temperature. The archive's `pl_eqt`, as published. Null where it gives none.\n- `equilibrium_temperature_error_plus` (K): The upper error (>= 0), as published (`pl_eqterr1`). Null where none is given.\n- `equilibrium_temperature_error_minus` (K): The lower error (<= 0), as published (`pl_eqterr2`). Null where none is given.\n- `equilibrium_temperature_limit`: `upper` or `lower` when the value is a limit rather than a measurement (`pl_eqtlim`), else null.\n- `equilibrium_temperature_calculated`: True when the archive calculated the value itself rather than taking it from a paper (its reference is \"Calculated Value\"), false otherwise, null where there is no value.\n- `distance` (pc): The system's distance from the Sun. The archive's `sy_dist`, as published. Null where it gives none.\n- `distance_error_plus` (pc): The upper error (>= 0), as published (`sy_disterr1`). Null where none is given.\n- `distance_error_minus` (pc): The lower error (<= 0), as published (`sy_disterr2`). Null where none is given.\n- `distance_limit`: `upper` or `lower` when the value is a limit rather than a measurement (`sy_distlim`), else null.\n- `distance_calculated`: True when the archive calculated the value itself rather than taking it from a paper (its reference is \"Calculated Value\"), false otherwise, null where there is no value.\n- `mass_basis`: What `mass` is, as `mass_basis` in GET /exoplanets: `mass`, `msini`, `mass_radius_relation`. Null where there is no mass.\n- `discovery_method`: How the planet was found, as `discovery_method` in GET /exoplanets. Null where the archive gives none.\n- `discovery_year`: The year the discovery was published.\n\n**Metadata.** The stream's schema metadata holds `api_version`, `generated_at`, and `catalogs`: the archive's release, license and citation, as JSON, as `metadata.catalogs` elsewhere.\n\n**Order.** By `name`, byte by byte, as `GET /exoplanets?sort=name` orders it. One record batch.",
+        "responses": {
+          "200": {
+            "description": "Every planet in the composite table, as an Arrow IPC stream.",
+            "content": {
+              "application/vnd.apache.arrow.stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query parameter was given: the route takes none.",
             "content": {
               "application/json": {
                 "schema": {

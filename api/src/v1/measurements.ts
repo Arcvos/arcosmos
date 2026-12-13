@@ -31,7 +31,12 @@ interface QuantitySpec {
   quality?: string
   /** Column holding the catalog's free-text note on the value, or the columns a note is written from. */
   note?: string | { columns: string[]; text: (row: Row) => string | null }
-  reference?: { column: string; format: 'bibcode' | 'html_link' }
+  /**
+   * The column naming the value's publication, as a bibcode or an HTML link. A bibcode column
+   * may fall back on a citation and an address (`link`'s columns) where it's empty, for a
+   * source with no bibcode, such as JPL's pages.
+   */
+  reference?: { column: string; format: 'bibcode' | 'html_link'; link?: { label: string; url: string } }
   /** Read the quantity only when this column's value is (or isn't) one of these. */
   when?: { column: string; in?: string[]; notIn?: string[] }
   /** True of a row where the catalog wrote a placeholder, not a value. Reads `columns`. */
@@ -307,9 +312,12 @@ const LITERATURE: RecordTable = {
 
 // The Solar System compilation (ingest/curated/solar_system.toml): the Sun's planets, which
 // no other hosted catalog lists, with values copied by hand from papers, written as the
-// literature compilation's are. A record is a body, keyed by its name. So far each planet's
-// mean radius (`radius`), `equatorial_radius` and `polar_radius`, in km, from the IAU's
-// working group on cartographic coordinates (Archinal et al. 2018).
+// literature compilation's are. A record is a body, keyed by its name: each planet's mean
+// radius (`radius`), `equatorial_radius` and `polar_radius`, in km, from the IAU's working
+// group on cartographic coordinates (Archinal et al. 2018); its orbit's `semi_major_axis`
+// (AU), `eccentricity` and `orbital_period` (yr), from JPL's pages, which have no bibcode
+// and are named by a citation and an address; and the Sun's nominal `luminosity` (W) and
+// `effective_temperature` (K), from IAU 2015 Resolution B3.
 const SOLAR_SYSTEM: RecordTable = {
   table: 'solar_system.entries',
   key: 'body',
@@ -318,7 +326,8 @@ const SOLAR_SYSTEM: RecordTable = {
   quantities: [{
     quantity: { column: 'quantity' }, value: 'value', unit: { column: 'unit' },
     uncertainty: { kind: 'either', error: 'error', plus: 'error_plus', minus: 'error_minus' },
-    basis: 'basis', note: 'note', reference: { column: 'bibcode', format: 'bibcode' },
+    basis: 'basis', note: 'note',
+    reference: { column: 'bibcode', format: 'bibcode', link: { label: 'reference', url: 'url' } },
   }],
 }
 
@@ -570,7 +579,7 @@ export function columnsOf(spec: RecordTable): string[] {
     const basis = typeof q.basis === 'string' ? [q.basis] : q.basis?.columns ?? []
     const note = typeof q.note === 'string' ? [q.note] : q.note?.columns ?? []
     for (const c of [typeof q.limit === 'string' ? q.limit : undefined, ...basis, q.quality, ...note,
-                     q.reference?.column, q.when?.column, ...(q.placeholder?.columns ?? []),
+                     q.reference?.column, q.reference?.link?.label, q.reference?.link?.url, q.when?.column, ...(q.placeholder?.columns ?? []),
                      ...(q.only?.columns ?? [])]) if (c) columns.add(c)
   }
   if (spec.rank) columns.add(spec.rank.column)
@@ -664,7 +673,12 @@ const ARCHIVE_SITE = 'https://exoplanetarchive.ipac.caltech.edu/'
 export function reference(row: Row, spec: QuantitySpec['reference']): Reference | undefined {
   if (!spec) return undefined
   const value = text(row[spec.column])
-  return spec.format === 'bibcode' ? bibcodeReference(value) : htmlLinkReference(value, ARCHIVE_SITE)
+  if (spec.format === 'html_link') return htmlLinkReference(value, ARCHIVE_SITE)
+  const bibcode = bibcodeReference(value)
+  if (bibcode || !spec.link) return bibcode
+  const label = text(row[spec.link.label])
+  const url = text(row[spec.link.url])
+  return label || url ? { ...(label && { label }), ...(url && { url }) } : undefined
 }
 
 /** Every quantity the row has a value for. A missing value is left out, never zeroed. */

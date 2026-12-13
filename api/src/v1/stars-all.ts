@@ -129,7 +129,7 @@ function float32(rows: Row[], value: (row: Row) => number | null): Data<Float32>
  * (vectorFromArray) generate code with `new Function`, which Workers forbid. Tests don't
  * catch that, since the test runtime allows it.
  */
-function utf8(values: readonly (string | null)[]): Data<Utf8> {
+export function utf8(values: readonly (string | null)[]): Data<Utf8> {
   const encoder = new TextEncoder()
   const offsets = new Int32Array(values.length + 1)
   const valid = new Uint8Array((values.length + 7) >> 3)

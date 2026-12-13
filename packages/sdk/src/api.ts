@@ -101,7 +101,7 @@ export interface Schemas {
     quantity: string
     /** The value as published. */
     value: number | string
-    /** Written one way for every catalog: deg, arcmin, mas, mas/yr, km/s, km, pc, kpc, AU, d, Gyr, K, mag, dex, R_earth, M_earth, R_sun, M_sun, L_sun, S_earth (flux relative to Earth's), log10(L_sun), log10(cm/s^2), M_jup. Null for a dimensionless value or a label. */
+    /** Written one way for every catalog: deg, arcmin, mas, mas/yr, km/s, km, pc, kpc, AU, d, Gyr, K, mag, dex, R_earth, M_earth, R_sun, M_sun, L_sun, S_earth (flux relative to Earth's), log10(L_sun), log10(cm/s^2), M_jup, yr, W. Null for a dimensionless value or a label. */
     unit: string | null
     uncertainty: Schemas['SymmetricUncertainty'] | Schemas['AsymmetricUncertainty'] | Schemas['ErrorEllipse'] | Schemas['PercentileUncertainty'] | null
     /** Set when the value is a limit rather than a measurement. */
@@ -2191,6 +2191,18 @@ export interface Operations {
     error: Schemas['InvalidRequestError'] | Schemas['ApiKeyRequiredError'] | Schemas['InvalidApiKeyError'] | Schemas['RateLimitedError'] | Schemas['QuotaExceededError'] | Schemas['InternalError'] | Schemas['UnavailableError']
   }
   /**
+   * Every exoplanet, as Apache Arrow
+   *
+   * `GET /exoplanets/all`
+   */
+  allExoplanets: {
+    path: Record<string, never>
+    query: Record<string, never>
+    body: never
+    response: Response
+    error: Schemas['InvalidRequestError'] | Schemas['ApiKeyRequiredError'] | Schemas['InvalidApiKeyError'] | Schemas['RateLimitedError'] | Schemas['QuotaExceededError'] | Schemas['InternalError'] | Schemas['UnavailableError']
+  }
+  /**
    * Search Gaia DR4 exoplanet candidates
    *
    * `GET /exoplanets/candidates`
@@ -2507,6 +2519,7 @@ export const OPERATIONS = {
   getCatalogRecord: { method: 'GET', path: '/catalogs/{id}/records/{key}', query: {}, response: 'json', paged: false },
   catalogCone: { method: 'GET', path: '/catalogs/{id}/cone', query: { ra: {}, dec: {}, radius: { units: ['arcsec', 'arcmin', 'deg'] }, g_mag_min: { units: ['mag'] }, g_mag_max: { units: ['mag'] }, parallax_min: { units: ['mas', 'arcsec'] }, parallax_max: { units: ['mas', 'arcsec'] }, parallax_over_error_min: {}, limit: {}, cursor: {} }, response: 'json', paged: true },
   searchExoplanets: { method: 'GET', path: '/exoplanets', query: { distance_min: { units: ['pc', 'ly'] }, distance_max: { units: ['pc', 'ly'] }, radius_min: { units: ['R_earth', 'R_jup'] }, radius_max: { units: ['R_earth', 'R_jup'] }, mass_min: { units: ['M_earth', 'M_jup'] }, mass_max: { units: ['M_earth', 'M_jup'] }, mass_basis: {}, orbital_period_min: { units: ['d', 'h', 'yr'] }, orbital_period_max: { units: ['d', 'h', 'yr'] }, equilibrium_temperature_min: { units: ['K'] }, equilibrium_temperature_max: { units: ['K'] }, insolation_flux_min: { units: ['S_earth'] }, insolation_flux_max: { units: ['S_earth'] }, discovery_method: {}, discovery_year_min: {}, discovery_year_max: {}, calculated: {}, sort: {}, order: {}, limit: {}, cursor: {} }, response: 'json', paged: true },
+  allExoplanets: { method: 'GET', path: '/exoplanets/all', query: {}, response: 'arrow', paged: false },
   searchExoplanetCandidates: { method: 'GET', path: '/exoplanets/candidates', query: { method: {}, flagged: {}, confirmed: {}, distance_max: { units: ['pc', 'ly'] }, sort: {}, order: {}, limit: {}, cursor: {} }, response: 'json', paged: true },
   getExoplanetCandidate: { method: 'GET', path: '/exoplanets/candidates/{id}', query: {}, response: 'json', paged: false },
   listObjectExoplanetCandidates: { method: 'GET', path: '/objects/{identifier}/exoplanet-candidates', query: {}, response: 'json', paged: false },

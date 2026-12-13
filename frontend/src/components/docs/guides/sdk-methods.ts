@@ -268,6 +268,17 @@ export const SDK_GROUPS: SdkGroup[] = [
         python: "exoplanets.candidate(id)",
         summary: "One Gaia DR4 exoplanet candidate, with its host and every solution.",
       },
+      {
+        operation: "allExoplanets",
+        route: "GET /exoplanets/all",
+        ts: "exoplanets.all()",
+        python: "exoplanets.all()",
+        summary: "Every planet of the archive's composite table at once, for charts.",
+        returns: {
+          ts: "the Response, an Arrow stream: read it with apache-arrow's tableFromIPC",
+          python: "the bytes of an Arrow stream: read them with pyarrow.ipc.open_stream",
+        },
+      },
     ],
   },
   {

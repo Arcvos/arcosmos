@@ -642,6 +642,13 @@ class ExoplanetsResource:
             path={"id": id},
         ))
 
+    def all(self) -> bytes:
+        """Every exoplanet, as Apache Arrow.
+
+        `GET /exoplanets/all`
+        """
+        return cast(bytes, self._client._call("allExoplanets"))
+
 
 class CatalogsResource:
     """The catalogs behind every value, their releases and rows: `/catalogs`."""
@@ -1382,6 +1389,13 @@ class AsyncExoplanetsResource:
             "getExoplanetCandidate",
             path={"id": id},
         ))
+
+    async def all(self) -> bytes:
+        """Every exoplanet, as Apache Arrow.
+
+        `GET /exoplanets/all`
+        """
+        return cast(bytes, await self._client._call("allExoplanets"))
 
 
 class AsyncCatalogsResource:

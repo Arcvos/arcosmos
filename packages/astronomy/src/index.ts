@@ -9,6 +9,10 @@ export {
   type AngleInput, type Equinox, FRAME_COMPONENTS, FRAME_PROPER_MOTIONS, type FrameName, type MotionInput, SkyCoord,
   type SkyCoordInput, type SkyCoordStyle, type StarAt, frameRotation, moveStar, skyCoord,
 } from './coordinates.ts'
+export {
+  HABITABLE_ZONE_LIMITS, type HabitableZone, type HabitableZoneFlux, type HabitableZoneLimit, type HabitableZoneOptions,
+  type HabitableZonePlace, KOPPARAPU_2014, type RunawayGreenhouseMass, habitableZone, habitableZoneFlux, habitableZonePlace,
+} from './habitable-zone.ts'
 export { QuantityParseError, TimeParseError, UncertaintyError, UnitConversionError, UnitParseError } from './errors.ts'
 export {
   COMPOUND_KINDS, type ConvertibleKind, type KindOf, LOG_KINDS, type SymbolOf, type TargetKind, type UnitTarget, type UnitText,
