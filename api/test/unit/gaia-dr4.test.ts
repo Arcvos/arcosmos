@@ -4,11 +4,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   gaiaDesignationId, gaiaDr4DesignationId, gaiaDr4Measurements, gaiaDr4ObjectId, gaiaDr4SourceOfObjectId, gaiaDr4Type,
-  gaiaObjectId, gaiaSourceOfObjectId, isGaiaObjectId,
+  gaiaObjectId, gaiaSourceOfObjectId, isGaiaObjectId, sameSourceByPosition,
 } from '../../src/v1/gaia-objects.ts'
 import { DR4_CLASS_COLUMNS, gaiaLookup } from '../../src/v1/gaia-sources.ts'
 import {
-  DR4_ONLY, PROXIMA_DR4, PROXIMA_SOURCE, RENUMBERED_DR3, RENUMBERED_DR4, UNNAMED_DR4, UNNAMED_SOURCE, fixtureBucket,
+  DR4_ONLY, PROXIMA_DR4, PROXIMA_SOURCE, RENUMBERED_DR3, RENUMBERED_DR4, SAME_NUMBER, UNNAMED_DR4, UNNAMED_SOURCE,
+  fixtureBucket,
 } from '../gaia-fixture.ts'
 
 describe('a Gaia DR4 id and designation', () => {
@@ -54,12 +55,37 @@ describe('the request\'s Gaia DR4 lookup', () => {
   })
 
   it('finds the DR4 source a DR3 one is: the same number, else through the links', async () => {
-    expect(await gaiaLookup(bucket()).dr4Of(PROXIMA_SOURCE)).toBe(PROXIMA_DR4)
-    expect(await gaiaLookup(bucket()).dr4Of(RENUMBERED_DR3)).toBe(RENUMBERED_DR4)
+    expect(await gaiaLookup(bucket()).dr4Of(PROXIMA_SOURCE)).toEqual({ source: PROXIMA_DR4, by: 'dr3_neighbourhood' })
+    expect(await gaiaLookup(bucket()).dr4Of(RENUMBERED_DR3)).toEqual({ source: RENUMBERED_DR4, by: 'dr3_neighbourhood' })
     expect(RENUMBERED_DR4).not.toBe(RENUMBERED_DR3)
     // A number DR4 holds for another star, or not at all, isn't taken for the DR3 source.
     expect(await gaiaLookup(bucket()).dr4Of(DR4_ONLY)).toBeNull()
     expect(await gaiaLookup(bucket()).dr4Of(PROXIMA_SOURCE + 1n)).toBeNull()
+  })
+
+  it('finds the DR3 source a DR4 one is: ESA\'s counterpart, and none where DR3 has no source of its number', async () => {
+    expect(await gaiaLookup(bucket()).dr3Of(UNNAMED_DR4)).toEqual({ source: UNNAMED_SOURCE, by: 'dr3_neighbourhood' })
+    expect(await gaiaLookup(bucket()).dr3Of(RENUMBERED_DR4)).toEqual({ source: RENUMBERED_DR3, by: 'dr3_neighbourhood' })
+    // DR4_ONLY has no counterpart, and the DR3 fixture no source of its number.
+    expect(await gaiaLookup(bucket()).dr3Of(DR4_ONLY)).toBeNull()
+    expect(await gaiaLookup(bucket()).sameNumberDr3(DR4_ONLY)).toBeNull()
+    expect(await gaiaLookup(bucket()).dr3Of(DR4_ONLY + 1n)).toBeNull()
+    // A source ESA links isn't looked for by its number.
+    expect(await gaiaLookup(bucket()).sameNumberDr3(PROXIMA_DR4)).toBeNull()
+  })
+
+  it('takes the DR3 source of a DR4 source\'s number for it where ESA gives none and the positions agree', async () => {
+    // Stein 2051 B: no dr3_source_id in DR4, and the DR3 source of its number 2.3 mas away once moved.
+    expect((await gaiaLookup(bucket()).dr4(SAME_NUMBER))?.dr3_source_id).toBeNull()
+    const same = { source: SAME_NUMBER, by: 'same_source_id_and_position' }
+    expect(await gaiaLookup(bucket()).dr3Of(SAME_NUMBER)).toEqual(same)
+    expect(await gaiaLookup(bucket()).dr4Of(SAME_NUMBER)).toEqual(same)
+    // With its row read first, the position comes from the row.
+    const lookup = gaiaLookup(bucket())
+    await lookup.dr4(SAME_NUMBER)
+    expect(await lookup.sameNumberDr3(SAME_NUMBER)).toBe(SAME_NUMBER)
+    // Without a DR4 build there is nothing to compare.
+    expect(await gaiaLookup(fixtureBucket()).dr4Of(SAME_NUMBER)).toBeNull()
   })
 
   it('reads a source\'s class columns alone, or from its row once read', async () => {
@@ -77,6 +103,32 @@ describe('the request\'s Gaia DR4 lookup', () => {
     expect(await dr3Only.dr4(PROXIMA_DR4)).toBeNull()
     expect(await dr3Only.dr4Of(PROXIMA_SOURCE)).toBeNull()
     expect(await dr3Only.exists(PROXIMA_SOURCE)).toBe(true)
+  })
+})
+
+describe('a Gaia DR4 source with no DR3 counterpart of its own', () => {
+  // Stein 2051 B's DR4 source, which has an orbital solution and so no dr3_source_id, and the
+  // DR3 source of the same number, as builds v1 and v2 hold them. It moves 2.4" a year.
+  const dr4 = { ra: 67.81497157876402, dec: 58.968669170324176, phot_g_mean_mag: 12.355213 }
+  const dr3 = {
+    ra: 67.81389197465391, dec: 58.969481205135885, pmra: 1334.7796929514584, pmdec: -1947.638150541708,
+    parallax: 181.2730074917688, phot_g_mean_mag: 12.336190223693848,
+  }
+
+  it('is the DR3 source of its number when that source, moved to DR4\'s epoch, lies on it', () => {
+    expect(sameSourceByPosition(dr4, dr3)).toBe(true)
+    // Unmoved, the two are 3.5" apart.
+    expect(sameSourceByPosition(dr4, { ...dr3, pmra: null, pmdec: null })).toBe(false)
+  })
+
+  it('is not, past 1" or 1 mag, or without a position', () => {
+    expect(sameSourceByPosition({ ...dr4, dec: dr4.dec + 0.9 / 3600 }, dr3)).toBe(true)
+    expect(sameSourceByPosition({ ...dr4, dec: dr4.dec + 1.1 / 3600 }, dr3)).toBe(false)
+    expect(sameSourceByPosition({ ...dr4, phot_g_mean_mag: 14.5 }, dr3)).toBe(false)
+    // A G missing on either side doesn't count against it.
+    expect(sameSourceByPosition({ ...dr4, phot_g_mean_mag: null }, dr3)).toBe(true)
+    expect(sameSourceByPosition({ ...dr4, ra: null }, dr3)).toBe(false)
+    expect(sameSourceByPosition(dr4, { ...dr3, dec: null })).toBe(false)
   })
 })
 

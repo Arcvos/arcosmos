@@ -17,6 +17,7 @@
 //
 // A release has its own marker (0003 is DR3), so the same number in DR4, which names
 // another source, gets another id.
+import { type Time, moveStar, time } from '@arcosmos/astronomy'
 import type { Row } from '../gaia/catalog.ts'
 import type { Measurement, ObjectSummary, Position, Source } from './schemas.ts'
 
@@ -142,6 +143,82 @@ export function published(value: number): number {
     if (Math.fround(short) === value) return short
   }
   return value
+}
+
+/**
+ * How a Gaia DR4 source and a DR3 source were found to be one, as resolutions and
+ * identifiers name it: by ESA's cross-match (dr3_neighbourhood, DR4's dr3_source_id), or by
+ * a shared number confirmed by position (sameSourceByPosition).
+ */
+export const DR3_NEIGHBOURHOOD = 'dr3_neighbourhood'
+export const SAME_SOURCE_ID_AND_POSITION = 'same_source_id_and_position'
+export type GaiaMatchMethod = typeof DR3_NEIGHBOURHOOD | typeof SAME_SOURCE_ID_AND_POSITION
+
+/** A source of the other release, and how it was found to be the same one. */
+export interface GaiaMatch {
+  source: bigint
+  by: GaiaMatchMethod
+}
+
+/**
+ * How far a DR4 source may lie from the DR3 source of its number, once DR3's has moved to
+ * DR4's epoch, and how far apart their G magnitudes may be, for the two to be taken for one
+ * source (sameSourceByPosition). Measured on 2026-12-13 on the exoplanet candidates' hosts:
+ * ESA's cross-match links 8,805 of them to the DR3 source of their own number, 99.9% of them
+ * within 13 mas (all within 0.56") and 0.14 mag. Another source in the same order-12 pixel,
+ * about 52" across, is arcseconds away.
+ */
+export const SAME_SOURCE_RADIUS_ARCSEC = 1
+export const SAME_SOURCE_MAX_G_DIFFERENCE = 1
+
+/** The columns sameSourceByPosition reads, from each release's row. */
+export const SAME_SOURCE_DR4_COLUMNS = ['ra', 'dec', 'phot_g_mean_mag']
+export const SAME_SOURCE_DR3_COLUMNS = ['ra', 'dec', 'pmra', 'pmdec', 'parallax', 'phot_g_mean_mag']
+
+let epochs: { dr3: Time; dr4: Time } | null = null
+
+/**
+ * Whether a Gaia DR4 source that ESA's cross-match gives no DR3 counterpart is the DR3
+ * source of the same number.
+ *
+ * ESA's dr3_neighbourhood leaves out many sources with a non-single-star solution, whose
+ * gaia_source row then has no parallax either: 643 of the exoplanet candidates' 9,581 hosts.
+ * 629 of those share their number with a DR3 source, every one within 20 mas of it once moved
+ * and within 0.12 mag. A shared number alone proves nothing, since DR4 numbered its sources
+ * afresh. So the DR3 source's position, moved from J2016.0 to J2017.5 by its proper motion
+ * (and parallax) as moveStar moves a star, must lie within SAME_SOURCE_RADIUS_ARCSEC of DR4's,
+ * and the G magnitudes, where both have one, within SAME_SOURCE_MAX_G_DIFFERENCE. Rows are
+ * the releases' columns (SAME_SOURCE_DR4_COLUMNS, SAME_SOURCE_DR3_COLUMNS).
+ */
+export function sameSourceByPosition(dr4: Row, dr3: Row): boolean {
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+  const ra4 = num(dr4.ra), dec4 = num(dr4.dec), ra3 = num(dr3.ra), dec3 = num(dr3.dec)
+  if (ra4 === null || dec4 === null || ra3 === null || dec3 === null) return false
+  const g4 = num(dr4.phot_g_mean_mag), g3 = num(dr3.phot_g_mean_mag)
+  if (g4 !== null && g3 !== null && Math.abs(g4 - g3) > SAME_SOURCE_MAX_G_DIFFERENCE) return false
+  let ra = ra3, dec = dec3
+  const pmra = num(dr3.pmra), pmdec = num(dr3.pmdec)
+  if (pmra !== null && pmdec !== null) {
+    epochs ??= {
+      dr3: time(DR3_EPOCH, { format: 'jyear' }).tdb,
+      dr4: time(DR4_EPOCH, { format: 'jyear' }).tdb,
+    }
+    const moved = moveStar({
+      raDeg: ra3, decDeg: dec3, pmRaCosdecMasYr: pmra, pmDecMasYr: pmdec,
+      parallaxMas: num(dr3.parallax), radialVelocityKmS: null,
+    }, epochs.dr3, epochs.dr4)
+    ra = moved.raDeg
+    dec = moved.decDeg
+  }
+  return separationArcsec(ra, dec, ra4, dec4) <= SAME_SOURCE_RADIUS_ARCSEC
+}
+
+/** The great-circle angle in arcseconds between two positions in degrees (haversine). */
+function separationArcsec(ra: number, dec: number, ra0: number, dec0: number): number {
+  const rad = Math.PI / 180
+  const a = Math.sin(((dec - dec0) * rad) / 2) ** 2
+    + Math.cos(dec * rad) * Math.cos(dec0 * rad) * Math.sin(((ra - ra0) * rad) / 2) ** 2
+  return ((2 * Math.asin(Math.min(1, Math.sqrt(a)))) / rad) * 3600
 }
 
 /**

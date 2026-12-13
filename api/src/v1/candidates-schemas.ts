@@ -126,8 +126,17 @@ export const ExoplanetCandidateSchema = z.object({
   gaia_source: z.object({
     designation: z.string().openapi({ example: 'Gaia DR4 2662295608063872' }),
     dr3_designation: z.string().nullable().openapi({
-      description: "The source's probable Gaia DR3 counterpart (`dr3_source_id`).",
+      description: "The source's probable Gaia DR3 counterpart, as `GET /objects/{identifier}` links the two: "
+        + "ESA's cross-match (`dr3_source_id`), else the DR3 source of the same number where, moved to DR4's "
+        + 'epoch, it lies within 1" of this source and their G magnitudes are within 1. Null when there is '
+        + 'neither.',
       example: 'Gaia DR3 2662295608063872',
+    }),
+    dr3_matched_by: openEnum(['dr3_neighbourhood', 'same_source_id_and_position']).nullable().openapi({
+      description: "How `dr3_designation` was found: `dr3_neighbourhood`, ESA's cross-match; "
+        + '`same_source_id_and_position`, the same number confirmed by position and brightness. Null when '
+        + '`dr3_designation` is.',
+      example: 'dr3_neighbourhood',
     }),
     position: orNull(PositionSchema),
     measurements: z.array(MeasurementSchema).openapi({

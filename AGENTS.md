@@ -745,6 +745,22 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
     (`gaiaDr4Outcome`). The DR4 row's `dr3_source_id` (DR4's own cross-match) leads to the
     stored object of its DR3 counterpart when there is one (`matched_by: dr3_neighbourhood`);
     otherwise the source is an object of its own.
+  - **A shared number, confirmed by position** (`same_source_id_and_position`, 2026-12-13,
+    on the user's request): ESA's cross-match leaves out many sources with a non-single-star
+    solution. Such a DR4 source (no `dr3_source_id`) is the DR3 source of its own number
+    when:
+    - the links don't give that DR3 source to a renumbered DR4 source;
+    - moved to J2017.5 by `moveStar`, it lies within 1" of DR4's position;
+    - their G magnitudes are within 1.
+
+    `sameSourceByPosition` in `gaia-objects.ts` holds the rule, `gaia().sameNumberDr3`
+    reads the tiles for it, and `dr3Of` and `dr4Of` use it both ways. Resolutions and
+    identifiers then name that method. On the exoplanet candidates' hosts, every such pair
+    lay within 20 mas (GAIA_DR4.md, Identity).
+    - **What it reads:** resolving a DR4 designation checks the rule only when a stored
+      object answers to the DR3 number. A DR4 object's own load (its DR3 identifier, the
+      nearby table's row) checks it whenever ESA gives no counterpart. That costs one DR3
+      read of about 0.3 MB, in parallel with the links'.
   - **A DR4 object is typed from Gaia's classification** (`gaiaDr4Type`, decided by the user
     on 2026-12-04):
     - `star` when DSC-Combmod's star probability is above 0.5 (`CLASS_PROBABILITY_MIN`),
@@ -766,6 +782,7 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
     - Else it is found in the links build (`catalogs/gaia/dr4-links/v1`, `pnpm ingest
       gaia-dr4-links`): the 54,649,882 DR3 sources DR4 renumbered, by DR3 id. The answer is
       checked the same way.
+    - Else by the same number confirmed by position (above).
     - 17,389 DR3 sources split ambiguously between renumbered DR4 sources stay DR3.
     - With no DR4 build in the bucket (as in the DR3-only test fixture), nothing changes.
   - **A stored object whose `gaia_dr3` identifier has a DR4 counterpart** lists its DR4
@@ -810,8 +827,10 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
 
     Not yet measured in a deployed Worker.
   - **Tests:** `test/fixtures/gaia-dr4-build.ts` holds real rows of v1 around Proxima, the
-    unnamed GCNS star and a renumbered source. `gaia-dr4-build.py` generates it.
-    `fixtureBucket({ dr4: true })` serves it beside DR3's.
+    unnamed GCNS star, a renumbered source and Stein 2051 B (`SAME_NUMBER`), with DR3 v2's
+    rows around Stein 2051 B's DR3 source. `gaia-dr4-build.py` generates it.
+    `fixtureBucket({ dr4: true })` serves it beside DR3's, adding that DR3 tile to the DR3
+    fixture's.
     - The response cache is shared, so the DR4 suite asks for URLs of its own (other
       spellings of the same identifiers).
 - **An object's canonical name** is its best identifier by `CANONICAL_NAME_ORDER`
@@ -1124,7 +1143,10 @@ limit, 100 positions at one request per 10, and stored objects only for now.
   - **Candidates are never objects,** and never join `/exoplanets` or `/planets`, whose
     meaning v1 fixes. Each gives its host as `GET /objects` resolves its source's DR4
     designation (`storedOutcomes` in `objects.ts`, one query per page): the stored object
-    its DR3 counterpart names, else the DR4 source as an object of its own.
+    its DR3 counterpart names, else the DR4 source as an object of its own. The counterpart
+    is ESA's, else the same number confirmed by position, applying `sameSourceByPosition` to
+    the DR3 values the ingest stores beside each unlinked host (`same_number_dr3_*`).
+    `gaia_source.dr3_matched_by` says which.
   - **Its values are measurements** from the candidate record tables in `measurements.ts`
     (`CANDIDATE_RECORD_TABLES`): each solution's orbit, each mass with ESA's probabilities
     that the companion is under 20 and 80 Jupiter masses, transits, and ESA's validation.
@@ -1136,11 +1158,10 @@ limit, 100 positions at one request per 10, and stored objects only for now.
   - ESA's list gives a DR3 id for 9 candidates carried over from DR3. The ingest finds their
     DR4 sources through the links build, so `candidate_source_id` and the host's DR4
     `source_id` can differ.
-  - **Open:** 643 hosts have no DR3 counterpart in our build, and 435 of those have a stored
-    object under the same number as a DR3 designation (Gaia-ASOI-01310's host is Stein
-    2051 B's number). They stay DR4 objects of their own, as `GET /objects` has them, since
-    a bare number mustn't be joined across releases. A positional check would link them,
-    for both routes.
+  - **643 hosts have no DR3 counterpart from ESA.** 629 of them are linked by their number
+    and position (Gaia-ASOI-01310's host is Stein 2051 B). 435 of those are stored objects,
+    beside the 5,386 hosts ESA's cross-match leads to one. The other 14 have no DR3 source
+    of their number.
   - **Not built yet:** transit depth as a measurement (in mmag), the combined RV solutions,
     an MCP tool, and the apps.
 

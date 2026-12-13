@@ -4942,8 +4942,28 @@
                   "string",
                   "null"
                 ],
-                "description": "The source's probable Gaia DR3 counterpart (`dr3_source_id`).",
+                "description": "The source's probable Gaia DR3 counterpart, as `GET /objects/{identifier}` links the two: ESA's cross-match (`dr3_source_id`), else the DR3 source of the same number where, moved to DR4's epoch, it lies within 1\" of this source and their G magnitudes are within 1. Null when there is neither.",
                 "example": "Gaia DR3 2662295608063872"
+              },
+              "dr3_matched_by": {
+                "description": "How `dr3_designation` was found: `dr3_neighbourhood`, ESA's cross-match; `same_source_id_and_position`, the same number confirmed by position and brightness. Null when `dr3_designation` is.",
+                "example": "dr3_neighbourhood",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "dr3_neighbourhood",
+                      "same_source_id_and_position"
+                    ]
+                  },
+                  {
+                    "type": "string",
+                    "description": "A value added after this list was written. More may be added within v1: handle one you don't know."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "position": {
                 "anyOf": [
@@ -4966,6 +4986,7 @@
             "required": [
               "designation",
               "dr3_designation",
+              "dr3_matched_by",
               "position",
               "measurements"
             ],
@@ -8221,7 +8242,7 @@
           "Objects"
         ],
         "summary": "Look up an object",
-        "description": "Resolves a name, a designation in any hosted catalog, or an Arcosmos object id to one object, and returns its position, identifiers, relations, and every measurement the hosted catalogs publish for it, each with its unit, uncertainty, reference and source. `derived` adds values the API computes from those measurements, such as a star's radius from its measured angular diameter and its parallax, each with its method and inputs.\n\nNames are matched ignoring case, spacing and common spelling variants (`alpha Cen A` finds `alf Cen A`). When a name fits several objects equally well the response is a 300 listing them; request one by its id.\n\n**Any Gaia DR3 source.** `Gaia DR3 <source id>` resolves for every one of Gaia DR3's 1.81 billion sources. Most have never been named or matched to anything, and such a source is answered as an object of its own: its designation, its position with Gaia's error ellipse, and Gaia's measurements, with no type, no other identifiers and no relations. Its `id` is computed from the source id (a version-8 UUID beginning `67616961-0003`), so it is the same on every request and works wherever an object id does. Should the source later be matched to an object, that id leads to it. `GET /catalogs/gaia-dr3/records/{source_id}` gives all 32 columns held for a source.\n\n**Gaia DR4.** `Gaia DR4 <source id>` resolves for every one of the 2.0 billion sources in DR4's main catalogue. DR4 numbered its sources afresh, so the same number can name another star in DR3: DR4's own cross-match (dr3_neighbourhood) links them. A DR4 source whose DR3 counterpart has an object resolves to that object. Otherwise it is an object of its own, with an id beginning `67616961-0004`, typed from DR4's class probabilities (`GET /types` gives the rule; `object_type_source` is then `gaia-dr4`). DR4 is the default for such stars: a DR3 designation or id with a probable DR4 counterpart resolves to the DR4 object (an id with `merged_from`), listing the DR3 designation among its identifiers. A stored object whose Gaia DR3 source has a DR4 counterpart lists its DR4 designation and DR4's measurements too, apart from DR3's. DR4's astrophysical parameters are model estimates, never measurements: their quantities end in `_estimated`, their `basis` names the pipeline (GSP-Phot, FLAME, ESP-UCD), and their uncertainty is the 16th and 84th percentiles ESA publishes, or none where ESA gives none. ESA's warnings come with the values they concern: the module each came from (`basis`), the unreliable-astrometry and unreliable-photometry flags, and the parallax zero-point (`parallax_zero_point`) to subtract before computing a distance. `GET /catalogs/gaia-dr4/records/{source_id}` gives all 98 columns held for a source.",
+        "description": "Resolves a name, a designation in any hosted catalog, or an Arcosmos object id to one object, and returns its position, identifiers, relations, and every measurement the hosted catalogs publish for it, each with its unit, uncertainty, reference and source. `derived` adds values the API computes from those measurements, such as a star's radius from its measured angular diameter and its parallax, each with its method and inputs.\n\nNames are matched ignoring case, spacing and common spelling variants (`alpha Cen A` finds `alf Cen A`). When a name fits several objects equally well the response is a 300 listing them; request one by its id.\n\n**Any Gaia DR3 source.** `Gaia DR3 <source id>` resolves for every one of Gaia DR3's 1.81 billion sources. Most have never been named or matched to anything, and such a source is answered as an object of its own: its designation, its position with Gaia's error ellipse, and Gaia's measurements, with no type, no other identifiers and no relations. Its `id` is computed from the source id (a version-8 UUID beginning `67616961-0003`), so it is the same on every request and works wherever an object id does. Should the source later be matched to an object, that id leads to it. `GET /catalogs/gaia-dr3/records/{source_id}` gives all 32 columns held for a source.\n\n**Gaia DR4.** `Gaia DR4 <source id>` resolves for every one of the 2.0 billion sources in DR4's main catalogue. DR4 numbered its sources afresh, so the same number can name another star in DR3: DR4's own cross-match (`dr3_neighbourhood`) links them. It leaves out many sources with a non-single-star solution, so a DR4 source it gives no DR3 counterpart is linked to the DR3 source of its own number when that source, moved to DR4's epoch by its proper motion and parallax, lies within 1\" of it and their G magnitudes are within 1 (`same_source_id_and_position`). A DR4 source whose DR3 counterpart has an object resolves to that object. Otherwise it is an object of its own, with an id beginning `67616961-0004`, typed from DR4's class probabilities (`GET /types` gives the rule; `object_type_source` is then `gaia-dr4`). DR4 is the default for such stars: a DR3 designation or id with a probable DR4 counterpart resolves to the DR4 object (an id with `merged_from`), listing the DR3 designation among its identifiers. A stored object whose Gaia DR3 source has a DR4 counterpart lists its DR4 designation and DR4's measurements too, apart from DR3's. DR4's astrophysical parameters are model estimates, never measurements: their quantities end in `_estimated`, their `basis` names the pipeline (GSP-Phot, FLAME, ESP-UCD), and their uncertainty is the 16th and 84th percentiles ESA publishes, or none where ESA gives none. ESA's warnings come with the values they concern: the module each came from (`basis`), the unreliable-astrometry and unreliable-photometry flags, and the parallax zero-point (`parallax_zero_point`) to subtract before computing a distance. `GET /catalogs/gaia-dr4/records/{source_id}` gives all 98 columns held for a source.",
         "parameters": [
           {
             "schema": {

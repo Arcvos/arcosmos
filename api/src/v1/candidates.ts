@@ -22,8 +22,9 @@ import {
 } from './candidates-schemas.ts'
 import { ApiError } from './envelope.ts'
 import {
-  DR4_EPOCH, GAIA_DR4, gaiaDesignationId, gaiaDr4Designation, gaiaDr4Measurements, gaiaDr4SourceOfObjectId,
-  gaiaDr4Summary, gaiaDr4Type, gaiaPosition, gaiaSourceOfObjectId, published,
+  DR3_NEIGHBOURHOOD, DR4_EPOCH, GAIA_DR4, type GaiaMatch, SAME_SOURCE_DR3_COLUMNS, SAME_SOURCE_ID_AND_POSITION,
+  gaiaDesignation, gaiaDesignationId, gaiaDr4Designation, gaiaDr4Measurements, gaiaDr4SourceOfObjectId,
+  gaiaDr4Summary, gaiaDr4Type, gaiaPosition, gaiaSourceOfObjectId, published, sameSourceByPosition,
 } from './gaia-objects.ts'
 import {
   CANDIDATE_RECORD_TABLES, GAIA_DR4_CANDIDATES, candidateRecordKey, columnsOf, measurementsFrom, num, text, type Row,
@@ -218,10 +219,28 @@ interface ListRow {
   distance_pc: number | null
 }
 
-/** A host's row: our DR4 build's columns, with its ids as text (PostgreSQL's bigints). */
+/**
+ * A host's row: our DR4 build's columns, with its ids as text (PostgreSQL's bigints), and for
+ * a host ESA gives no DR3 counterpart, the DR3 source of its own number
+ * (`same_number_dr3_<column>`, absent from a release loaded before they were added).
+ */
 type HostRow = GaiaRow & {
   source_id: string
   dr3_source_id: string | null
+  same_number_dr3_ra?: number | null
+  same_number_dr3_renumbered_to?: string | null
+}
+
+/**
+ * The Gaia DR3 source a host is, as GET /objects finds it (dr3Of): ESA's dr3_source_id, else
+ * the DR3 source of its own number, where the ingest found one, the links give it to no other
+ * DR4 source, and it is the host by position and brightness (sameSourceByPosition).
+ */
+function hostDr3(host: HostRow): GaiaMatch | null {
+  if (host.dr3_source_id !== null) return { source: BigInt(host.dr3_source_id), by: DR3_NEIGHBOURHOOD }
+  if (host.same_number_dr3_ra == null || host.same_number_dr3_renumbered_to != null) return null
+  const dr3 = Object.fromEntries(SAME_SOURCE_DR3_COLUMNS.map((c) => [c, host[`same_number_dr3_${c}`]]))
+  return sameSourceByPosition(host, dr3) ? { source: BigInt(host.source_id), by: SAME_SOURCE_ID_AND_POSITION } : null
 }
 
 interface Cursor {
@@ -326,26 +345,32 @@ interface Host {
   object: ObjectSummary
   /** The catalog whose identifier linked the source to a stored object, if one did. */
   catalog: string | null
+  /** The source's Gaia DR3 counterpart (hostDr3). */
+  dr3: GaiaMatch | null
 }
 
 /**
  * Each host's object, by DR4 source id, as gaiaDr4Outcome resolves a DR4 designation: the
- * stored object the source's DR3 counterpart names, else the DR4 source itself, typed from
- * its class columns.
+ * stored object the source's DR3 counterpart (hostDr3) names, else the DR4 source itself,
+ * typed from its class columns.
  */
 async function hostObjects(sql: Sql, hosts: Map<string, HostRow>): Promise<Map<string, Host>> {
-  const withDr3 = [...hosts.values()].filter((h) => h.dr3_source_id !== null)
-  const outcomes = await storedOutcomes(sql, withDr3.map((h) => `Gaia DR3 ${h.dr3_source_id}`))
-  const stored = new Map(withDr3.map((h, i) => [h.source_id, outcomes[i]]))
+  const linked = [...hosts.values()].flatMap((host) => {
+    const dr3 = hostDr3(host)
+    return dr3 === null ? [] : [{ host, dr3 }]
+  })
+  const outcomes = await storedOutcomes(sql, linked.map(({ dr3 }) => gaiaDesignation(dr3.source)))
+  const stored = new Map(linked.map(({ host, dr3 }, i) => [host.source_id, { dr3, outcome: outcomes[i] }]))
   const result = new Map<string, Host>()
   for (const host of hosts.values()) {
-    const outcome = stored.get(host.source_id)
+    const { dr3 = null, outcome = undefined } = stored.get(host.source_id) ?? {}
     result.set(host.source_id, outcome?.status === 'resolved'
       ? {
           object: outcome.object,
           catalog: outcome.resolution.method === 'identifier' ? outcome.resolution.source_catalog : null,
+          dr3,
         }
-      : { object: gaiaDr4Summary(BigInt(host.source_id), gaiaDr4Type(host)), catalog: null })
+      : { object: gaiaDr4Summary(BigInt(host.source_id), gaiaDr4Type(host)), catalog: null, dr3 })
   }
   return result
 }
@@ -397,6 +422,7 @@ function candidateOf(row: ListRow, loaded: Loaded): ExoplanetCandidate {
   const { releases } = loaded
   const sourceId = row.host_source_id
   const host = sourceId === null ? undefined : loaded.hosts.get(sourceId)
+  const dr3 = sourceId === null ? null : loaded.objects.get(sourceId)?.dr3 ?? null
   const of = (table: string) => (sourceId === null ? [] : (loaded.parts.get(table) ?? []).filter((r) => r.source_id === sourceId))
   const sourceFor = (table: string): Source =>
     ({ catalog: GAIA_DR4_CANDIDATES, release: releases.candidates, record: candidateRecordKey(table, sourceId!) })
@@ -416,7 +442,8 @@ function candidateOf(row: ListRow, loaded: Loaded): ExoplanetCandidate {
     host: sourceId === null ? null : loaded.objects.get(sourceId)?.object ?? null,
     gaia_source: {
       designation: gaiaDr4Designation(BigInt(sourceId ?? row.candidate_source_id)),
-      dr3_designation: host?.dr3_source_id ? `Gaia DR3 ${host.dr3_source_id}` : null,
+      dr3_designation: dr3 === null ? null : gaiaDesignation(dr3.source),
+      dr3_matched_by: dr3?.by ?? null,
       position: host ? gaiaPosition(host, { catalog: GAIA_DR4, release: releases.dr4 }, DR4_EPOCH) : null,
       measurements: host ? gaiaDr4Measurements(host, dr4Source) : [],
     },
@@ -519,9 +546,9 @@ export async function getCandidate(sql: Sql, requested: string) {
 
 /**
  * The candidates whose host is an object: those of its DR4 source, for a DR4 source's
- * computed id; else those whose source is the DR4 counterpart (or, for a renumbered DR3
- * candidate, the DR3 id) of a Gaia DR3 source the object lists, kept where the host
- * resolves back to the object.
+ * computed id; else those whose source is the DR4 counterpart of a Gaia DR3 source the
+ * object lists (ESA's, or the same number by position), or for a renumbered DR3 candidate
+ * that DR3 id, kept where the host resolves back to the object.
  */
 export async function loadObjectCandidates(sql: Sql, objectId: string) {
   const dr4 = gaiaDr4SourceOfObjectId(objectId)

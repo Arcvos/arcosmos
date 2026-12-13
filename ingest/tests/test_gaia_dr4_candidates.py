@@ -5,8 +5,10 @@ import pytest
 
 from arcosmos_ingest.gaia_tiles import Tile
 from arcosmos_ingest.releases import IngestError
-from arcosmos_ingest.sources.gaia_dr4_candidates import (HOST_KEYS, index29_range, pg_type, rings,
-                                                         rows_of, tile_of)
+from arcosmos_ingest.sources.gaia_dr4_candidates import (HOST_DR3_COLUMNS, HOST_KEYS,
+                                                         HOST_SAME_NUMBER, index29_range,
+                                                         pg_type, rings, rows_of, tile_of,
+                                                         with_same_number)
 
 
 def test_an_order_12_pixel_spans_its_order_29_indices():
@@ -50,3 +52,22 @@ def test_empty_strings_load_as_null():
 def test_hosts_own_columns_are_documented():
     assert [name for name, _, _ in HOST_KEYS] == ["candidate_source_id", "found_by"]
     assert all(doc for _, _, doc in HOST_KEYS)
+    assert [name for name, _, _ in HOST_SAME_NUMBER] == [
+        *(f"same_number_dr3_{c}" for c in HOST_DR3_COLUMNS), "same_number_dr3_renumbered_to"]
+    assert all(doc for _, _, doc in HOST_SAME_NUMBER)
+
+
+def test_only_unlinked_hosts_take_the_dr3_source_of_their_number():
+    hosts = pa.table({"source_id": pa.array([1, 2, 3, 4], pa.int64()),
+                      "dr3_source_id": pa.array([1, None, None, None], pa.int64())})
+    # DR3 rows under hosts 1, 2 and 4; host 3's number isn't a DR3 source.
+    same = pa.table({"source_id": pa.array([1, 2, 4], pa.int64()),
+                     **{c: pa.array([10.0, 20.0, 40.0], t) for c, t in HOST_DR3_COLUMNS.items()}})
+    out = with_same_number(hosts, same, {4: 99})
+    assert out.column_names == ["source_id", "dr3_source_id",
+                                *(name for name, _, _ in HOST_SAME_NUMBER)]
+    # Host 1 has ESA's counterpart, so nothing of its number is carried.
+    assert out["same_number_dr3_ra"].to_pylist() == [None, 20.0, None, 40.0]
+    assert out["same_number_dr3_phot_g_mean_mag"].type == pa.float32()
+    assert out["same_number_dr3_renumbered_to"].to_pylist() == [None, None, None, 99]
+    assert with_same_number(hosts, None, {})["same_number_dr3_dec"].null_count == 4

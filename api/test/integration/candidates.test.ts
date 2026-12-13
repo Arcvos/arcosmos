@@ -113,7 +113,53 @@ describeWithDatabase('GET /exoplanets/candidates/{id}', () => {
     expect(body.data.known_system).toBe('WASP-11')
     expect(body.data.gaia_source.designation).toBe('Gaia DR4 123376685087107968')
     expect(body.data.gaia_source.dr3_designation).toBe('Gaia DR3 123376685084303360')
+    expect(body.data.gaia_source.dr3_matched_by).toBe('dr3_neighbourhood')
     expect(body.data.host).not.toBeNull()
+  })
+
+  it('gives a host ESA links to no DR3 source the DR3 source of its number, where the positions agree', async () => {
+    // Gaia-ASOI-01310's host has an orbital solution, and no dr3_source_id: Stein 2051 B.
+    const db = database()
+    const [host] = await db<{ source_id: string; dr3_source_id: string | null }[]>`
+      select h.source_id::text, h.dr3_source_id::text from ${db(LIST)} c
+      join gaia_dr4_candidates.hosts h on h.candidate_source_id = c.source_id
+      where c.gaia_candidate_id = 'Gaia-ASOI-01310'`
+    expect(host.dr3_source_id).toBeNull()
+    const { status, body } = await api('/api/v1/exoplanets/candidates/Gaia-ASOI-01310')
+    expect(status, JSON.stringify(body?.error)).toBe(200)
+    expect(body.data.gaia_source).toMatchObject({
+      designation: `Gaia DR4 ${host.source_id}`,
+      dr3_designation: `Gaia DR3 ${host.source_id}`,
+      dr3_matched_by: 'same_source_id_and_position',
+    })
+    expect(body.data.host.canonical_name).toBe('Stein 2051 B')
+    const { body: listed } = await api(`/api/v1/objects/${body.data.host.id}/exoplanet-candidates`)
+    expect(listed.data.map((c: any) => c.id)).toContain('Gaia-ASOI-01310')
+  })
+
+  it('links the hosts whose same-number DR3 source the ingest found, and only those', async () => {
+    const db = database()
+    const [{ found, given }] = await db<{ found: number; given: number }[]>`
+      select count(*) filter (where same_number_dr3_ra is not null)::int as found,
+             count(*) filter (where same_number_dr3_renumbered_to is not null)::int as given
+      from gaia_dr4_candidates.hosts where dr3_source_id is null`
+    // On 2026-12-13, 629 of the 643 hosts without one, all within 20 mas once moved.
+    expect(found).toBeGreaterThan(600)
+    expect(given).toBe(0)
+    const sample = await db<{ id: string; found: boolean }[]>`
+      (select c.gaia_candidate_id as id, true as found from ${db(LIST)} c
+       join gaia_dr4_candidates.hosts h on h.candidate_source_id = c.source_id
+       where h.dr3_source_id is null and h.same_number_dr3_ra is not null
+       order by c.gaia_candidate_id limit 5)
+      union all
+      (select c.gaia_candidate_id, false from ${db(LIST)} c
+       join gaia_dr4_candidates.hosts h on h.candidate_source_id = c.source_id
+       where h.dr3_source_id is null and h.same_number_dr3_ra is null
+       order by c.gaia_candidate_id limit 3)`
+    for (const { id, found } of sample) {
+      const { body } = await api(`/api/v1/exoplanets/candidates/${id}`)
+      expect(body.data.gaia_source.dr3_matched_by, id).toBe(found ? 'same_source_id_and_position' : null)
+    }
   })
 
   it('is a 404 for an id no candidate has', async () => {

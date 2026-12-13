@@ -191,9 +191,9 @@ Use concurrent ranged reads with retries, as the build's own reads of ESA do.
 
 - **DR4 is its own catalog**, `gaia-dr4`, beside `gaia-dr3`. Measurements from the two are
   listed apart, each with its release, never blended.
-- **`Gaia DR4 <id>` resolves** through the core tile: its row, then `dr3_source_id`, then
-  the existing resolution of `Gaia DR3 <id>`, so a star SIMBAD knows reaches its stored
-  object.
+- **`Gaia DR4 <id>` resolves** through the core tile: its row, then `dr3_source_id` (or
+  the same number, confirmed by position: below), then the existing resolution of
+  `Gaia DR3 <id>`, so a star SIMBAD knows reaches its stored object.
 - **DR4 is the default for Gaia-only stars.** A DR4 source with no stored object gets a
   computed id with its own release marker. A DR3 computed id resolves to the DR4 object when
   `dr3_neighbourhood` calls the pair a probable match, as a merged object's id does, so ids
@@ -209,6 +209,36 @@ Use concurrent ranged reads with retries, as the build's own reads of ESA do.
     sources. They stay DR3 objects.
   - **A stored object** gets its DR4 counterpart the same way, through its `gaia_dr3`
     identifier.
+- **A shared number confirmed by position** (built 2026-12-13, on the user's request):
+  `dr3_neighbourhood` gives many sources with a non-single-star solution no DR3 match. Such
+  a DR4 source is taken for the DR3 source of its own number when all of these hold:
+  - DR4's row has no `dr3_source_id`;
+  - DR3 has a source of that number, and the links build gives it to no renumbered DR4
+    source;
+  - that source, moved from J2016.0 to J2017.5 by its proper motion and parallax
+    (`moveStar`), lies within 1" of DR4's position;
+  - their G magnitudes, where both have one, are within 1.
+
+  Resolutions and identifiers name it `same_source_id_and_position`
+  (`sameSourceByPosition` in `api/src/v1/gaia-objects.ts`), beside `dr3_neighbourhood`. It
+  works both ways: `Gaia DR4 <id>` reaches the DR3 source's stored object, and a DR3 id or a
+  stored object finds the DR4 source.
+  - **Measured on the exoplanet candidates' hosts** (2026-12-13), with DR3's position moved:
+    - ESA links 8,805 hosts to the DR3 source of their own number. 99.9% of them lie within
+      13 mas, all within 0.56", and their G magnitudes are within 0.14.
+    - Of the 643 hosts ESA links to none, 629 share their number with a DR3 source. Every one
+      lies within 20 mas, and their G magnitudes are within 0.12.
+
+    Another source in the same order-12 pixel is arcseconds away, so 1" leaves room both ways.
+  - **What it costs:** only a DR4 source with no `dr3_source_id` is checked. The check reads
+    the DR3 source's ids and position (about 0.3 MB) and the links, in parallel, and DR4's
+    position unless its row was read already.
+    - Resolving the source's designation checks it only once a stored object answers to the
+      DR3 designation.
+    - Loading it as an object of its own checks it always, for its DR3 identifier and its row
+      in the nearby-stars table.
+  - It doesn't break the rule against joining on a bare number: the number only says which
+    DR3 source to compare.
 - **In a sample region:** 94.5% of DR4 sources had exactly one probable DR3 match and none
   had two; 7 DR3 sources split into two DR4 sources.
 
@@ -332,17 +362,18 @@ tests) and the API's `candidates.ts`.
   `solution_type` names that has one (a main table before its supplement), with no zero-point
   correction.
 - **Hosts are what `GET /objects/{identifier}` gives for the DR4 designation:** the stored
-  object that the DR4 row's `dr3_source_id` leads to (5,386 hosts locally), else the DR4
-  source as an object of its own, with a computed id.
-- **643 hosts have no DR3 counterpart in our build,** and none of them has a `gaia_source`
+  object their DR3 counterpart leads to, else the DR4 source as an object of its own, with a
+  computed id. Locally, 5,386 hosts reach a stored object through ESA's `dr3_source_id`, and
+  435 more through the same number confirmed by position (Identity, above).
+- **643 hosts have no DR3 counterpart from ESA,** and none of them has a `gaia_source`
   parallax.
-  - 435 of them have a stored object under the same number as a DR3 designation, and are
-    probably that star. Gaia-ASOI-01310's host, DR4 470826482637310848, is Stein 2051 B by
-    that number: a white dwarf at 5.5 pc, while its solution's parallax is 181 mas.
-  - The identity rules forbid joining on a bare number, so these hosts stay DR4 objects of
-    their own, as `GET /objects` has them.
-  - A positional check against the same-number DR3 row would link them, for both routes. It
-    isn't built: that is the user's call.
+  - 629 share their number with a DR3 source, which lies on them once moved, so the rule
+    links them. `hosts` carries that DR3 source's values (`same_number_dr3_*`), and the
+    candidate routes apply the rule to them as `GET /objects` applies it to the tiles.
+    `gaia_source.dr3_matched_by` says which way a host was linked.
+  - 435 of the 629 are stored objects. Gaia-ASOI-01310's host, DR4 470826482637310848, is
+    Stein 2051 B: a white dwarf at 5.5 pc, while its solution's parallax is 181 mas.
+  - The other 14 have no DR3 source of their number, and stay DR4 objects of their own.
 - **In the API** (additions under v1):
   - `GET /exoplanets/candidates`: filtered by method, flags, confirmation and host distance,
     sorted by id or distance, with cursors;

@@ -19,6 +19,10 @@ import {
 } from '../gaia/catalog.ts'
 import { r2Store } from '../gaia/store.ts'
 import { ApiError } from './envelope.ts'
+import {
+  DR3_NEIGHBOURHOOD, type GaiaMatch, SAME_SOURCE_DR3_COLUMNS, SAME_SOURCE_DR4_COLUMNS, SAME_SOURCE_ID_AND_POSITION,
+  sameSourceByPosition,
+} from './gaia-objects.ts'
 
 /** The build of the Gaia DR3 subset the API reads (ingest/README.md, Gaia DR3 subset). */
 export const GAIA_DR3_BUILD = 'v2'
@@ -67,10 +71,26 @@ export interface GaiaLookup {
   dr4Class(sourceId: bigint): Promise<Row | null>
   /**
    * The Gaia DR4 source a DR3 source probably is: the same number when that DR4 source's
-   * dr3_source_id names it (97% of them), else the links build's, confirmed the same way.
-   * Null when there is none, or no build can be read.
+   * dr3_source_id names it (97% of them), else the links build's, confirmed the same way,
+   * else the same number when DR4 gives that source no DR3 counterpart and it is this one by
+   * position (sameNumberDr3). Null when there is none, or no build can be read.
    */
-  dr4Of(dr3SourceId: bigint): Promise<bigint | null>
+  dr4Of(dr3SourceId: bigint): Promise<GaiaMatch | null>
+  /**
+   * The Gaia DR3 source a DR4 source probably is: its dr3_source_id (ESA's cross-match),
+   * else the DR3 source of its number where sameNumberDr3 finds it. Null when there is none,
+   * Gaia DR4 has no such source, or no build can be read.
+   */
+  dr3Of(dr4SourceId: bigint): Promise<GaiaMatch | null>
+  /**
+   * The DR3 source of a DR4 source's own number, when ESA's cross-match gives the DR4 source
+   * no DR3 counterpart (dr3_source_id is null), Gaia DR3 has a source of that number, ESA's
+   * links give that DR3 source to no other DR4 source, and the two are one source by position
+   * and brightness (sameSourceByPosition). Reads the DR3 source's location with its position
+   * (about 0.3 MB), the links, and the DR4 source's position unless its row was read. Null
+   * otherwise, or when a build can't be read.
+   */
+  sameNumberDr3(dr4SourceId: bigint): Promise<bigint | null>
   /**
    * A page of a cone over Gaia DR3 (GaiaCatalog.coneScan), or null when no build can be read.
    * A cursor naming a tile the cone doesn't cover throws ConeCursorError.
@@ -81,7 +101,7 @@ export interface GaiaLookup {
 const NONE: GaiaLookup = {
   dr3: async () => null, exists: async () => false,
   dr4: async () => null, dr4Link: async () => null, dr4Class: async () => null, dr4Of: async () => null,
-  dr3Cone: async () => null,
+  dr3Of: async () => null, sameNumberDr3: async () => null, dr3Cone: async () => null,
 }
 const request = new AsyncLocalStorage<GaiaLookup>()
 
@@ -98,7 +118,8 @@ interface Kept {
   dr4Locations: Map<bigint, Promise<Located | null>>
   dr4Rows: Map<bigint, Promise<Row | null>>
   dr4Classes: Map<bigint, Promise<Row | null>>
-  dr4Of: Map<bigint, Promise<bigint | null>>
+  dr4Of: Map<bigint, Promise<GaiaMatch | null>>
+  sameNumber: Map<bigint, Promise<bigint | null>>
 }
 
 const kept = new WeakMap<object, Kept>()
@@ -108,7 +129,7 @@ function keptFor(bucket: R2Bucket): Kept {
   if (!found) {
     kept.set(bucket, found = {
       locations: new Map(), rows: new Map(),
-      dr4Locations: new Map(), dr4Rows: new Map(), dr4Classes: new Map(), dr4Of: new Map(),
+      dr4Locations: new Map(), dr4Rows: new Map(), dr4Classes: new Map(), dr4Of: new Map(), sameNumber: new Map(),
     })
   }
   return found
@@ -176,7 +197,7 @@ const sourceIdOf = (value: unknown): bigint | null =>
  */
 export function gaiaLookup(bucket: R2Bucket | undefined, admit: () => Promise<void> = async () => {}): GaiaLookup {
   if (!bucket) return NONE
-  const { locations, rows, dr4Locations, dr4Rows, dr4Classes, dr4Of } = keptFor(bucket)
+  const { locations, rows, dr4Locations, dr4Rows, dr4Classes, dr4Of, sameNumber } = keptFor(bucket)
   const readTiles = async <T>(fn: () => Promise<T>): Promise<T> => {
     await admit()
     return tiles(fn)
@@ -192,6 +213,39 @@ export function gaiaLookup(bucket: R2Bucket | undefined, admit: () => Promise<vo
     const location = await locateDr4(catalog, sourceId)
     return location ? { dr3: sourceIdOf(location.values?.dr3_source_id) } : null
   }
+  // The renumbered DR4 source ESA's links give a DR3 source, if any, read once per lookup:
+  // dr4Of and sameNumberDr3 both ask for an unlinked source's.
+  const renumberedReads = new Map<bigint, Promise<bigint | null>>()
+  const renumberedFrom = (dr3SourceId: bigint): Promise<bigint | null> => {
+    let read = renumberedReads.get(dr3SourceId)
+    if (!read) {
+      renumberedReads.set(dr3SourceId, read = (async () => {
+        const links = await build(bucket, GAIA_PREFIXES.dr4Links)
+        if (!links) return null
+        const row = await readTiles(() => links.findSorted(dr3SourceId, Number(dr3SourceId >> 35n), 'dr3_source_id', ['source_id']))
+        return sourceIdOf(row?.source_id)
+      })())
+      read.catch(() => renumberedReads.delete(dr3SourceId))
+    }
+    return read
+  }
+  const sameNumberDr3 = (sourceId: bigint): Promise<bigint | null> =>
+    remember(sameNumber, sourceId, LOCATIONS_KEPT, async () => {
+      const [dr4, dr3] = await Promise.all([build(bucket, GAIA_PREFIXES.dr4), build(bucket, GAIA_PREFIXES.dr3)])
+      if (!dr4 || !dr3) return null
+      const location = await locateDr4(dr4, sourceId)
+      if (!location || sourceIdOf(location.values?.dr3_source_id) !== null) return null
+      const [old, renumbered] = await Promise.all([
+        readTiles(() => dr3.locateWith(sourceId, SAME_SOURCE_DR3_COLUMNS)),
+        renumberedFrom(sourceId),
+      ])
+      if (!old || renumbered !== null) return null
+      const read = dr4Rows.get(sourceId)
+      const place = (read && await read)
+        ?? await readTiles(() => dr4.columnsAt(
+          { path: location.path, group: location.group, index: location.index }, SAME_SOURCE_DR4_COLUMNS))
+      return sameSourceByPosition(place, old.values) ? sourceId : null
+    })
   return {
     async dr3(sourceId) {
       const catalog = await build(bucket, GAIA_PREFIXES.dr3)
@@ -247,19 +301,30 @@ export function gaiaLookup(bucket: R2Bucket | undefined, admit: () => Promise<vo
       })
     },
     dr4Of(dr3SourceId) {
-      return remember(dr4Of, dr3SourceId, LOCATIONS_KEPT, async () => {
+      return remember(dr4Of, dr3SourceId, LOCATIONS_KEPT, async (): Promise<GaiaMatch | null> => {
         // The same number, when DR4 says that source is this one.
         const same = await link(dr3SourceId)
-        if (same?.dr3 === dr3SourceId) return dr3SourceId
+        if (same?.dr3 === dr3SourceId) return { source: dr3SourceId, by: DR3_NEIGHBOURHOOD }
         // Else the renumbered source the links name, confirmed by its own dr3_source_id.
-        const links = await build(bucket, GAIA_PREFIXES.dr4Links)
-        if (!links) return null
-        const row = await readTiles(() => links.findSorted(dr3SourceId, Number(dr3SourceId >> 35n), 'dr3_source_id', ['source_id']))
-        const renumbered = sourceIdOf(row?.source_id)
-        if (renumbered === null) return null
-        return (await link(renumbered))?.dr3 === dr3SourceId ? renumbered : null
+        const renumbered = await renumberedFrom(dr3SourceId)
+        if (renumbered !== null) {
+          return (await link(renumbered))?.dr3 === dr3SourceId ? { source: renumbered, by: DR3_NEIGHBOURHOOD } : null
+        }
+        // Else the same number with no counterpart of its own, when it is this source by position.
+        if (same && same.dr3 === null && await sameNumberDr3(dr3SourceId) === dr3SourceId) {
+          return { source: dr3SourceId, by: SAME_SOURCE_ID_AND_POSITION }
+        }
+        return null
       })
     },
+    async dr3Of(dr4SourceId) {
+      const own = await link(dr4SourceId)
+      if (!own) return null
+      if (own.dr3 !== null) return { source: own.dr3, by: DR3_NEIGHBOURHOOD }
+      const same = await sameNumberDr3(dr4SourceId)
+      return same === null ? null : { source: same, by: SAME_SOURCE_ID_AND_POSITION }
+    },
+    sameNumberDr3,
     async dr3Cone(query) {
       const catalog = await build(bucket, GAIA_PREFIXES.dr3)
       if (!catalog) return null

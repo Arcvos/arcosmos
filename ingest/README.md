@@ -366,9 +366,17 @@ candidates) says what each table holds and how the API uses it. The code is
 - **Renumbered DR3 ids:** a source not found under its number is looked up in the links
   build (`HOST_LINKS_BUILD`) as a DR3 id. The 9 candidates ESA lists by a DR3 id are found
   this way, and `hosts.found_by` says how each source was found.
+- **The DR3 source of an unlinked host's number:** for each host with no `dr3_source_id`,
+  `hosts` carries the DR3 source of its own number from our DR3 build `v2`
+  (`HOST_DR3_BUILD`), found the same way: its position, proper motion, parallax and G as
+  `same_number_dr3_*`, and `same_number_dr3_renumbered_to` when the links give that DR3
+  source to another DR4 source. The API decides from these whether the two are one source
+  (GAIA_DR4.md, Identity). On 2026-12-13, 629 of the 643 such hosts had one, and none was
+  renumbered.
 - **Checks before publishing:** every candidate has one host, and every other table's rows
   are about a host.
-- **A run** took about 7 minutes on the desktop on 2026-12-13. It needs the R2 credentials,
+- **A run** took about 9 minutes on the desktop on 2026-12-13, 2 of them reading the links
+  for the same-number DR3 sources. It needs the R2 credentials,
   for the builds. `--refresh` downloads ESA's files again.
 
 ## Gaia slices and octrees, for the Gaia app

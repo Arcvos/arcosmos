@@ -38,6 +38,15 @@ which DR4 renumbered. A source not found under its number is looked up as a DR3 
 DR3-to-DR4 links (catalogs/gaia/dr4-links/<build>), and its probable DR4 match is the
 host. `hosts.candidate_source_id` is the number the list gives, `found_by` says which way
 it was found, and the solution tables are filtered by the hosts' DR4 ids as well.
+
+DR4's dr3_neighbourhood gives no DR3 counterpart for many sources with a non-single-star
+solution (643 of the hosts on 2026-12-13). Most of them are the DR3 source of their own
+number, but a shared number proves nothing across releases. So for each host with no
+dr3_source_id, hosts carries that DR3 source's position, motion and G from our DR3 build
+(catalogs/gaia/dr3/<build>), found as a host is found, and the DR4 source the links give
+it when DR4 renumbered it (`same_number_dr3_*`). The API takes the two for one source only
+where that DR3 source, moved to DR4's epoch, lies within 1" of the host and the G magnitudes
+are within 1 (sameSourceByPosition in api/src/v1/gaia-objects.ts), as GET /objects does.
 """
 
 from __future__ import annotations
@@ -69,6 +78,7 @@ from ..gaia_dr4 import (CDN, COMPANION_COLUMNS, COMPANION_ROOT, CORE_COLUMNS, CO
                         HEALPIX_INDEX_ORDER, INDEX_COLUMN, LINKS_ROOT, SOURCE_ID_ORDER, Esa,
                         EsaFile)
 from ..gaia_release import LICENSE, MISSION_PAPER
+from ..gaia_tiles import OUTPUT_ROOT as DR3_ROOT
 from ..gaia_tiles import Tile, _read_columns
 from ..pgload import RESERVED_COLUMNS
 from ..pipeline import LoadedTable, Snapshot, content_sha256, downloaded_snapshot
@@ -135,6 +145,30 @@ HOST_CORE = ["source_id", "dr3_source_id", "ra", "dec", "ra_error", "dec_error",
              "phot_bp_mean_mag", "phot_rp_mean_mag", "ruwe", "unreliable_astrometry"]
 HOST_COMPANION = ["classprob_dsc_combmod_star", "classprob_dsc_combmod_quasar",
                   "classprob_dsc_combmod_galaxy", "in_qso_candidates", "in_galaxy_candidates"]
+# The DR3 source of an unlinked host's own number: our DR3 build, and the columns taken from
+# it, each as `same_number_dr3_<column>`, then the DR4 source the links give it, if any.
+HOST_DR3_BUILD = "v2"
+HOST_DR3_COLUMNS = {"ra": pa.float64(), "dec": pa.float64(), "pmra": pa.float64(),
+                    "pmdec": pa.float64(), "parallax": pa.float64(),
+                    "phot_g_mean_mag": pa.float32()}
+SAME_NUMBER = "same_number_dr3_"
+_SAME_NUMBER_NOTE = (
+    "For a host with no dr3_source_id, of the Gaia DR3 source with the host's own source_id "
+    "(our DR3 build); null for other hosts, and where DR3 has no source of that number. The "
+    "API takes that source for the host's counterpart only where, moved to J2017.5, it lies "
+    "within 1\" of the host and their G magnitudes are within 1 (same_source_id_and_position)")
+HOST_SAME_NUMBER = [
+    (f"{SAME_NUMBER}ra", "deg", f"Right ascension (ICRS) at epoch J2016.0. {_SAME_NUMBER_NOTE}"),
+    (f"{SAME_NUMBER}dec", "deg", f"Declination (ICRS) at epoch J2016.0. {_SAME_NUMBER_NOTE}"),
+    (f"{SAME_NUMBER}pmra", "mas/yr",
+     f"Proper motion in right ascension, times cos(dec). {_SAME_NUMBER_NOTE}"),
+    (f"{SAME_NUMBER}pmdec", "mas/yr", f"Proper motion in declination. {_SAME_NUMBER_NOTE}"),
+    (f"{SAME_NUMBER}parallax", "mas", f"Parallax. {_SAME_NUMBER_NOTE}"),
+    (f"{SAME_NUMBER}phot_g_mean_mag", "mag", f"G-band mean magnitude. {_SAME_NUMBER_NOTE}"),
+    (f"{SAME_NUMBER}renumbered_to", None,
+     "The DR4 source_id our DR3-to-DR4 links give that same-number DR3 source, where DR4 "
+     "renumbered it: it is then another DR4 source, not this host"),
+]
 # How far around its id's pixel a source is looked for: its pixel, then rings of order-12
 # pixels (each about 52" across). The API's search reaches about two pixels.
 HOST_RINGS = 3
@@ -373,12 +407,40 @@ def rings(pixels: Iterable[int], count: int) -> list[set[int]]:
     return out
 
 
+@dataclass(frozen=True)
+class _Tiles:
+    """A Gaia build's tiles to search: where they are, each file's size, the partitions,
+    the columns read (source_id first), and an aligned companion's (root, sizes, columns)."""
+    root: str
+    sizes: dict[str, int]
+    partitions: set[Tile]
+    columns: list[str]
+    companion: tuple[str, dict[str, int], list[str]] | None = None
+
+
+def with_same_number(hosts: pa.Table, same: pa.Table | None,
+                     renumbered: dict[int, int]) -> pa.Table:
+    """The hosts with HOST_SAME_NUMBER's columns appended, from the DR3 rows found under
+    unlinked hosts' numbers (`same`) and the DR4 source the links give each of those."""
+    rows = {r["source_id"]: r for r in (same.to_pylist() if same is not None else [])}
+    ids = hosts["source_id"].to_pylist()
+    found = [rows.get(s) if d is None else None
+             for s, d in zip(ids, hosts["dr3_source_id"].to_pylist(), strict=True)]
+    for column, kind in HOST_DR3_COLUMNS.items():
+        hosts = hosts.append_column(f"{SAME_NUMBER}{column}",
+                                    pa.array([r[column] if r else None for r in found], kind))
+    return hosts.append_column(f"{SAME_NUMBER}renumbered_to", pa.array(
+        [renumbered.get(s) if r else None for s, r in zip(ids, found, strict=True)],
+        pa.int64()))
+
+
 def read_hosts(cfg: Config, source_ids: np.ndarray) -> tuple[pa.Table, dict[str, Any]]:
     """Each candidate source's row of our DR4 build, core and companion columns, and how
     they were found. A source is looked for in the order-12 pixel its id encodes, then in
     the rings around it (a source's position can lie outside that pixel). One not found is
     looked up as a DR3 id in the links build, and its probable DR4 match is looked for
-    the same way."""
+    the same way. A host with no DR3 counterpart gets the DR3 source of its own number,
+    found the same way in our DR3 build (with_same_number)."""
     store = R2RawStore(cfg.r2, cfg.data_dir)
     fetch_pool = ThreadPoolExecutor(32, thread_name_prefix="hosts-fetch")
 
@@ -409,12 +471,18 @@ def read_hosts(cfg: Config, source_ids: np.ndarray) -> tuple[pa.Table, dict[str,
         return {Tile(int(r["Norder"]), int(r["Npix"])) for r in csv.DictReader(
             io.StringIO(get(f"{root}/partition_info.csv").decode()))}
 
-    roots = {"core": f"{CORE_ROOT}/{HOST_BUILD}", "companion": f"{COMPANION_ROOT}/{HOST_BUILD}"}
-    sizes = {kind: {t["path"]: t["bytes"] for t in complete(root)["tiles"]}
-             for kind, root in roots.items()}
-    partitions = partitions_of(roots["core"])
+    def tiles_of(root: str, columns: list[str],
+                 companion: tuple[str, list[str]] | None = None) -> _Tiles:
+        def sizes(root: str) -> dict[str, int]:
+            return {t["path"]: t["bytes"] for t in complete(root)["tiles"]}
+        return _Tiles(root, sizes(root), partitions_of(root), columns,
+                      None if companion is None else
+                      (companion[0], sizes(companion[0]), companion[1]))
 
-    def search(tile: Tile, pixels: set[int], wanted: set[int]) -> pa.Table | None:
+    dr4 = tiles_of(f"{CORE_ROOT}/{HOST_BUILD}", HOST_CORE,
+                   (f"{COMPANION_ROOT}/{HOST_BUILD}", ["source_id", *HOST_COMPANION]))
+
+    def search(tiles: _Tiles, tile: Tile, pixels: set[int], wanted: set[int]) -> pa.Table | None:
         ranges = sorted(index29_range(p) for p in pixels)
 
         def groups(metadata: pq.FileMetaData) -> list[int]:
@@ -433,23 +501,27 @@ def read_hosts(cfg: Config, source_ids: np.ndarray) -> tuple[pa.Table, dict[str,
             return chosen
 
         path = tile.relative_path
-        core, _, _ = _read_columns(lambda s, e: get(f"{roots['core']}/{path}", s, e),
-                                   fetch_pool, sizes["core"][path], HOST_CORE, path, remember)
+        core, _, _ = _read_columns(lambda s, e: get(f"{tiles.root}/{path}", s, e),
+                                   fetch_pool, tiles.sizes[path], tiles.columns, path, remember)
         if not chosen:
             return None
-        companion, _, _ = _read_columns(
-            lambda s, e: get(f"{roots['companion']}/{path}", s, e), fetch_pool,
-            sizes["companion"][path], ["source_id", *HOST_COMPANION], path, lambda _: chosen)
-        if not pc.all(pc.equal(core["source_id"], companion["source_id"])).as_py():
-            raise IngestError(f"{path}: the core and companion tiles aren't aligned")
-        both = core
-        for name in HOST_COMPANION:
-            both = both.append_column(name, companion[name])
+        rows = core
+        if tiles.companion is not None:
+            root, sizes, columns = tiles.companion
+            companion, _, _ = _read_columns(
+                lambda s, e: get(f"{root}/{path}", s, e), fetch_pool, sizes[path], columns,
+                path, lambda _: chosen)
+            if not pc.all(pc.equal(core["source_id"], companion["source_id"])).as_py():
+                raise IngestError(f"{path}: the core and companion tiles aren't aligned")
+            for name in columns:
+                if name != "source_id":
+                    rows = rows.append_column(name, companion[name])
         value_set = pa.array(sorted(wanted), type=pa.int64())
-        return both.filter(pc.is_in(both["source_id"], value_set=value_set))
+        return rows.filter(pc.is_in(rows["source_id"], value_set=value_set))
 
-    def find(ids: set[int], label: str) -> tuple[pa.Table | None, set[int], list[dict]]:
-        """The rows of these DR4 ids, the ids not found, and each ring's pass."""
+    def find(tiles: _Tiles, ids: set[int],
+             label: str) -> tuple[pa.Table | None, set[int], list[dict]]:
+        """The rows of these ids in a build, the ids not found, and each ring's pass."""
         remaining = set(ids)
         by_ring: list[dict[int, set[int]]] = [{} for _ in range(HOST_RINGS + 1)]
         for source in remaining:
@@ -465,14 +537,14 @@ def read_hosts(cfg: Config, source_ids: np.ndarray) -> tuple[pa.Table, dict[str,
                 by_tile: dict[Tile, tuple[set[int], set[int]]] = {}
                 for source in remaining:
                     for pixel in by_ring[depth][source]:
-                        tile = tile_of(partitions, pixel)
+                        tile = tile_of(tiles.partitions, pixel)
                         if tile is None:
                             continue
                         pixels, sources = by_tile.setdefault(tile, (set(), set()))
                         pixels.add(pixel)
                         sources.add(source)
                 started = time.monotonic()
-                parts = [p for p in tile_pool.map(lambda item: search(item[0], *item[1]),
+                parts = [p for p in tile_pool.map(lambda item: search(tiles, item[0], *item[1]),
                                                   by_tile.items()) if p is not None]
                 hits = pa.concat_tables(parts) if parts else None
                 got = set(hits["source_id"].to_pylist()) & remaining if hits else set()
@@ -507,11 +579,10 @@ def read_hosts(cfg: Config, source_ids: np.ndarray) -> tuple[pa.Table, dict[str,
         return out
 
     numbers = {int(s) for s in source_ids}
-    direct, missing, passes = find(numbers, "source_id")
+    direct, missing, passes = find(dr4, numbers, "source_id")
     links = renumbered(missing)
     log.info("hosts: %d of %d not found are DR3 ids DR4 renumbered", len(links), len(missing))
-    moved, lost, more = find(set(links.values()), "dr3_neighbourhood")
-    fetch_pool.shutdown()
+    moved, lost, more = find(dr4, set(links.values()), "dr3_neighbourhood")
     passes += more
     missing = (missing - set(links)) | {dr3 for dr3, dr4 in links.items() if dr4 in lost}
 
@@ -531,6 +602,17 @@ def read_hosts(cfg: Config, source_ids: np.ndarray) -> tuple[pa.Table, dict[str,
     keys = hosts["candidate_source_id"].to_numpy()
     if len(np.unique(keys)) != len(keys):
         raise IngestError("a candidate source was found twice")
+
+    # The DR3 source of each unlinked host's own number, and whom the links give it to.
+    unlinked = set(pc.filter(hosts["source_id"], pc.is_null(hosts["dr3_source_id"])).to_pylist())
+    dr3 = tiles_of(f"{DR3_ROOT}/{HOST_DR3_BUILD}", ["source_id", *HOST_DR3_COLUMNS])
+    same, _, dr3_passes = find(dr3, unlinked, "same_number_dr3")
+    fetch_pool.shutdown()
+    same_ids = set(same["source_id"].to_pylist()) if same is not None else set()
+    given = renumbered(same_ids)
+    hosts = with_same_number(hosts, same, given)
+    log.info("hosts: %d have no DR3 counterpart; DR3 has a source of the same number for %d, "
+             "%d of which DR4 renumbered", len(unlinked), len(same_ids), len(given))
     if missing:
         log.warning("%d candidate sources weren't found in the DR4 build: %s", len(missing),
                     sorted(missing)[:10])
@@ -538,7 +620,10 @@ def read_hosts(cfg: Config, source_ids: np.ndarray) -> tuple[pa.Table, dict[str,
                    "sources": len(numbers), "found": hosts.num_rows,
                    "outside_their_pixel": sum(p["found"] for p in passes if p["ring"] > 0),
                    "renumbered": {str(dr3): dr4 for dr3, dr4 in sorted(links.items())},
-                   "missing": sorted(missing), "passes": passes}
+                   "missing": sorted(missing), "passes": passes,
+                   "same_number_dr3": {"build": HOST_DR3_BUILD, "unlinked": len(unlinked),
+                                       "found": len(same_ids), "renumbered": len(given),
+                                       "passes": dr3_passes}}
 
 
 # --- Loading -------------------------------------------------------------------------------
@@ -576,7 +661,8 @@ def esa_columns(table: pa.Table, name: str) -> list[Column]:
 
 
 def host_columns(table: pa.Table) -> list[Column]:
-    docs = {n: (u, d) for n, u, d in HOST_KEYS + CORE_COLUMNS + COMPANION_COLUMNS}
+    docs = {n: (u, d) for n, u, d in HOST_KEYS + CORE_COLUMNS + COMPANION_COLUMNS
+            + HOST_SAME_NUMBER}
     return [Column(name=f.name, ordinal=i, upstream_datatype=str(f.type),
                    pg_type=pg_type(f.type, f"{HOSTS}.{f.name}"), unit=docs[f.name][0],
                    ucd=None, description=docs[f.name][1], documented=True)

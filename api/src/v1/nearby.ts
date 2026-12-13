@@ -523,10 +523,10 @@ async function starFor(sql: Sql, object: ObjectSummary): Promise<StarOf> {
 async function starOf(sql: Sql, objectId: string): Promise<StarRow | null> {
   // A Gaia source with no stored object has no link, but may still be a row: most of the
   // table's rows are GCNS's, keyed by Gaia DR3 source id. A DR4 source is found by its DR3
-  // counterpart's.
+  // counterpart's (ESA's, else the same number's by position).
   const dr4Source = gaiaDr4SourceOfObjectId(objectId)
   const gaiaSource = dr4Source !== null
-    ? (await gaia().dr4Link(dr4Source))?.dr3 ?? null
+    ? (await gaia().dr3Of(dr4Source))?.source ?? null
     : gaiaSourceOfObjectId(objectId)
   if (dr4Source !== null && gaiaSource === null) return null
   if (gaiaSource !== null) {

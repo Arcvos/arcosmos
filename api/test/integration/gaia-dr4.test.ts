@@ -8,7 +8,8 @@ import { gaiaDr4ObjectId, gaiaObjectId } from '../../src/v1/gaia-objects.ts'
 import { ObjectResponseSchema } from '../../src/v1/schemas.ts'
 import { TEST_KEY } from '../fixture-keys.ts'
 import {
-  DR4_ONLY, PROXIMA_DR4, PROXIMA_SOURCE, RENUMBERED_DR3, RENUMBERED_DR4, UNNAMED_DR4, UNNAMED_SOURCE, fixtureBucket,
+  DR4_ONLY, PROXIMA_DR4, PROXIMA_SOURCE, RENUMBERED_DR3, RENUMBERED_DR4, SAME_NUMBER, UNNAMED_DR4, UNNAMED_SOURCE,
+  fixtureBucket,
 } from '../gaia-fixture.ts'
 import { apiWithBindings, closeDatabase, database, describeWithDatabase, expectSchema, withKey } from '../helpers.ts'
 
@@ -161,5 +162,32 @@ describeWithDatabase('a stored object with a Gaia DR4 counterpart', () => {
     const fromDr4 = body.data.measurements.filter((m: any) => m.source.catalog === 'gaia-dr4')
     expect(fromDr4.map((m: any) => m.quantity)).toContain('parallax')
     expect(body.metadata.catalogs.map((c: any) => c.id)).toContain('gaia-dr4')
+  })
+})
+
+describeWithDatabase('a stored object whose DR4 source ESA gives no DR3 counterpart', () => {
+  // Stein 2051 B: DR4's source has an orbital solution and no dr3_source_id; the DR3 source of
+  // the same number, which SIMBAD links to the star, lies on it once moved.
+  it('is what its DR4 designation resolves to, by the number and the position', async () => {
+    expect(await stored(`Gaia DR3 ${SAME_NUMBER}`)).toBe(true)
+    const { status, body } = await withTiles(`/api/v1/objects/${enc(`gaia dr4 ${SAME_NUMBER}`)}`)
+    expect(status, JSON.stringify(body?.error)).toBe(200)
+    expect(body.data.canonical_name).toBe('Stein 2051 B')
+    expect(body.metadata.resolution).toMatchObject({ namespace: 'gaia_dr4', matched_by: 'same_source_id_and_position' })
+    const byId = await withTiles(`/api/v1/objects/${gaiaDr4ObjectId(SAME_NUMBER)}`)
+    expect(byId.status).toBe(200)
+    expect(byId.body.data.id).toBe(body.data.id)
+  })
+
+  it('lists DR4\'s designation and record, naming how they were matched', async () => {
+    const { status, body } = await withTiles(`/api/v1/objects/${enc('stein  2051 B')}`)
+    expect(status, JSON.stringify(body?.error)).toBe(200)
+    expect(body.data.identifiers).toContainEqual(expect.objectContaining({
+      identifier: `Gaia DR4 ${SAME_NUMBER}`, namespace: 'gaia_dr4',
+      sources: [expect.objectContaining({ catalog: 'gaia-dr4', method: 'same_source_id_and_position' })],
+    }))
+    expect(body.data.sources).toContainEqual(expect.objectContaining({
+      catalog: 'gaia-dr4', record: String(SAME_NUMBER), match: { method: 'same_source_id_and_position', confidence: 1 },
+    }))
   })
 })
