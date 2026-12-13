@@ -11,7 +11,8 @@
 //
 // Labs still being built are listed in upcoming/upcoming.ts there, as a card each (UPCOMING).
 import type { HrActivity } from "#/components/apps/hr/lab";
-import { stepAt } from "#/components/labs/engine";
+import type { HzActivity } from "#/components/apps/hz/lab";
+import { stepAt, type Activity } from "#/components/labs/engine";
 import type { LabImage } from "#/components/labs/LabCard";
 import type { PageLink } from "#/components/labs/LabStep";
 import type { ReportSource } from "#/components/labs/report";
@@ -22,12 +23,22 @@ export interface LabPoint {
   text: string;
 }
 
+/** Any lab's activity, whatever its instrument: what the pages, links and reports need of it. */
+export type LabActivity = Activity<never, object>;
+
+/**
+ * The instrument a lab's activities run on, with its activities: the H–R diagram
+ * (components/apps/hr/lab.ts), or the habitable zone's chart and system view
+ * (components/apps/hz/lab.ts). Each has a lab interface, and a branch in the activity's route.
+ */
+export type LabInstrument =
+  | { instrument: "hr"; activities: HrActivity[] }
+  | { instrument: "habitable-zone"; activities: HzActivity[] };
+
 /** A lab, as its lab.ts gives it. */
-export interface Lab {
+export type Lab = LabInstrument & {
   /** Its folder's name: its pages' path segment, and with an activity's id its saved answers' name. */
   id: string;
-  /** The instrument its activities run on. Only the H–R diagram has a lab interface so far. */
-  instrument: "hr";
   title: string;
   /** As its pages' titles and its reports name it: "H–R diagram lab". */
   short: string;
@@ -43,10 +54,9 @@ export interface Lab {
   sections: { title: string; points: LabPoint[] }[];
   /** The instrument on its own, free for anyone: its page, and the words of the link to it. */
   alone: { to: string; label: string };
-  activities: HrActivity[];
   /** What a report says of the lab: a sentence after the activity's summary, and its footer. */
-  report: { about: (activity: HrActivity) => string; data: string };
-}
+  report: { about: (activity: LabActivity) => string; data: string };
+};
 
 const found = import.meta.glob<{ LAB: Lab }>("../../private/labs/*/lab.ts", { eager: true });
 
@@ -81,8 +91,9 @@ export function labOf(id: string | undefined) {
   return LABS.find((lab) => lab.id === id) ?? null;
 }
 
-export function activityOf(lab: Lab, id: string | undefined) {
-  return lab.activities.find((activity) => activity.id === id) ?? null;
+export function activityOf(lab: Lab, id: string | undefined): LabActivity | null {
+  const activities: LabActivity[] = lab.activities;
+  return activities.find((activity) => activity.id === id) ?? null;
 }
 
 /** The lab's own page. */
@@ -94,7 +105,7 @@ export function labPage(lab: Lab): PageLink {
  * The page of an activity's step: the instrument as the step opens it, and nothing left from
  * the step before. One past the last step is the report, over the last step's instrument.
  */
-export function stepLink(lab: Lab, activity: HrActivity, index: number): PageLink {
+export function stepLink(lab: Lab, activity: LabActivity, index: number): PageLink {
   const at = stepAt(activity, index);
   return {
     to: "/labs/$lab/$activity",
@@ -104,7 +115,7 @@ export function stepLink(lab: Lab, activity: HrActivity, index: number): PageLin
 }
 
 /** The same page as an address, for a report: what it opens shows what the student saw. */
-export function stepUrl(origin: string, lab: Lab, activity: HrActivity, index: number) {
+export function stepUrl(origin: string, lab: Lab, activity: LabActivity, index: number) {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(stepLink(lab, activity, index).search ?? {})) {
     if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
@@ -116,7 +127,7 @@ export function stepUrl(origin: string, lab: Lab, activity: HrActivity, index: n
 }
 
 /** What a report of one of the lab's activities says of the lab. Made in the browser. */
-export function reportSource(lab: Lab, activity: HrActivity): ReportSource {
+export function reportSource(lab: Lab, activity: LabActivity): ReportSource {
   return {
     lab: lab.short,
     about: lab.report.about(activity),

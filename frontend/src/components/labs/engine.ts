@@ -140,8 +140,11 @@ export function parseNumber(input: string) {
 /** A number as feedback prints it: three significant digits, whole above a hundred. */
 export function rounded(value: number) {
   if (!Number.isFinite(value)) return "—";
-  const digits = Math.abs(value) >= 100 ? Math.round(value) : Number(value.toPrecision(3));
-  return digits.toLocaleString("en-US");
+  // Below a hundred, the digits as written: toLocaleString alone keeps three decimal places,
+  // so 0.000550 would print as 0.001.
+  return Math.abs(value) >= 100
+    ? Math.round(value).toLocaleString("en-US")
+    : value.toLocaleString("en-US", { maximumSignificantDigits: 3 });
 }
 
 /**

@@ -5,53 +5,157 @@ import {
   useRouterState,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
+import { SearchXIcon } from "lucide-react";
 import { AppUnreachable } from "#/components/apps/AppLayout";
 import { HrView } from "#/components/apps/hr/HrView";
-import { parseSearch, type HrSearch } from "#/components/apps/hr/search";
-import { AppPage, PageBody } from "#/components/apps/viewport/Viewport";
+import { parseSearch as parseDiagramSearch } from "#/components/apps/hr/search";
+import { HzView } from "#/components/apps/hz/HzView";
+import { parseLabSearch as parseZoneSearch } from "#/components/apps/hz/lab";
+import { withZoneView } from "#/components/apps/system/search";
+import { SystemView } from "#/components/apps/system/SystemView";
+import { AppPage, PageBody, PanelPage } from "#/components/apps/viewport/Viewport";
+import { stepAt } from "#/components/labs/engine";
+import { PageAnchor } from "#/components/labs/LabStep";
+import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { identifierOf } from "#/lib/identifiers";
-import { activityOf, labOf, labPage, reportSource, stepLink, stepUrl } from "#/lib/labs";
+import {
+  activityOf,
+  labOf,
+  labPage,
+  reportSource,
+  stepLink,
+  stepUrl,
+  type Lab,
+  type LabActivity,
+} from "#/lib/labs";
 import { appImage } from "#/lib/share-images";
 import { SITE_ORIGIN, pageHead, siteUrl } from "#/lib/site";
 import { CLASSROOM_CRUMB, breadcrumbs, learningResource } from "#/lib/structured-data";
+import { viewChart } from "#/server/habitable-zone";
 import { viewDiagram } from "#/server/hr";
+import { viewSystem } from "#/server/system";
 
-/** The diagram's own state, and which step of the activity is shown. */
-interface LabSearch extends HrSearch {
+type SearchValue = string | number | boolean;
+
+/**
+ * The instrument's state, as its own parser reads it once the lab is known, and which step
+ * of the activity is shown. The route can't see its params when it reads its search, so it
+ * keeps every key either instrument uses, as plain values, and each instrument parses its own
+ * (the H–R diagram's `sel` and the chart's are different boxes).
+ */
+interface LabSearch {
   /** The step, from 1; left out for the first. One past the last is the report. */
   step?: number;
+  [key: string]: SearchValue | undefined;
 }
+
+/** The keys of each instrument's state: the H–R diagram's, the habitable zone's. */
+const SEARCH_KEYS = [
+  // Both: what is searched, and the selected box.
+  "q",
+  "sel",
+  // The H–R diagram.
+  "d",
+  "poe",
+  "eye",
+  "regions",
+  "radii",
+  "bright",
+  // The habitable zone chart.
+  "sizes",
+  "calcr",
+  "calc",
+  "method",
+  "ly",
+  "masses",
+  // The habitable zone's system view.
+  "view",
+  "compare",
+  "zone",
+  "sun",
+  "star",
+];
 
 function stepOf(raw: unknown) {
   const step = typeof raw === "number" ? raw : typeof raw === "string" ? Number(raw) : NaN;
   return Number.isInteger(step) && step > 1 && step <= 99 ? step : undefined;
 }
 
+/** A search value as a string: the router parses search values as JSON, so ?q=31 is a number. */
+function text(raw: unknown) {
+  return typeof raw === "string" ? raw.trim() : typeof raw === "number" ? String(raw) : "";
+}
+
+/** The system the habitable zone's system view opens on when a step names none. */
+const SYSTEM_DEFAULT = "Sun";
+
 // An activity of a lab, run on the lab's instrument, which this page hands it to. The
 // address is the lab, the activity, its step, and the instrument as the step set it or the
-// student has since changed it. Every lab so far runs on the H–R diagram
-// (components/apps/hr/); a lab on another instrument would choose its search, loader and
-// view here by `lab.instrument`. An unknown lab goes to /labs, an unknown activity to its lab.
+// student has since changed it. The lab's `instrument` chooses the loader and the view: the
+// H–R diagram (components/apps/hr/), or the habitable zone's chart (components/apps/hz/) and,
+// for a step whose state says `view: "system"`, the system viewer on one system. An unknown
+// lab goes to /labs, an unknown activity to its lab.
 export const Route = createFileRoute("/labs/$lab/$activity")({
   validateSearch: (search: Record<string, unknown>): LabSearch => {
+    const kept: LabSearch = {};
+    for (const key of SEARCH_KEYS) {
+      const value = search[key];
+      if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+        kept[key] = value;
+      }
+    }
     const step = stepOf(search.step);
-    return { ...parseSearch(search), ...(step !== undefined && { step }) };
+    if (step !== undefined) kept.step = step;
+    return kept;
   },
-  beforeLoad: ({ params }) => {
+  beforeLoad: ({ params, search }) => {
     const lab = labOf(params.lab);
     if (!lab) throw redirect({ to: "/labs" });
-    if (!activityOf(lab, params.activity)) {
-      throw redirect({ to: "/labs/$lab", params: { lab: lab.id } });
+    const activity = activityOf(lab, params.activity);
+    if (!activity) throw redirect({ to: "/labs/$lab", params: { lab: lab.id } });
+    // An address with nothing of the instrument's state, typed or trimmed, opens the step as
+    // its own link sets it: on the habitable zone's system view, say, not the chart.
+    const index = (search.step ?? 1) - 1;
+    const bare = SEARCH_KEYS.every((key) => search[key] === undefined);
+    if (bare && Object.keys(stepAt(activity, index).state).length > 0) {
+      throw redirect({
+        to: "/labs/$lab/$activity",
+        params: { lab: lab.id, activity: activity.id },
+        search: stepLink(lab, activity, index).search as LabSearch,
+        replace: true,
+      });
     }
   },
-  // As on the diagram's own page, only a searched star is loaded on the server.
-  loaderDeps: ({ search }) => ({ q: search.q }),
-  loader: ({ deps }) => viewDiagram({ data: { q: deps.q && identifierOf(deps.q) } }),
+  // As on the instruments' own pages, only what is searched is loaded on the server, and for
+  // the habitable zone which of its views shows.
+  loaderDeps: ({ search }) => ({ q: text(search.q), view: search.view === "system" }),
+  loader: async ({ params, deps }) => {
+    const lab = labOf(params.lab);
+    if (lab?.instrument === "habitable-zone") {
+      if (deps.view) {
+        return {
+          kind: "system" as const,
+          view: await viewSystem({ data: deps.q || SYSTEM_DEFAULT }),
+        };
+      }
+      return {
+        kind: "chart" as const,
+        result: await viewChart({ data: { q: deps.q && identifierOf(deps.q) } }),
+      };
+    }
+    return {
+      kind: "diagram" as const,
+      result: await viewDiagram({ data: { q: deps.q && identifierOf(deps.q) } }),
+    };
+  },
+  // A step's pick, a compared planet or a filter changes only the search, which the views
+  // read; what was loaded stays.
+  shouldReload: false,
   head: ({ params }) => {
     const lab = labOf(params.lab);
     const activity = lab && activityOf(lab, params.activity);
     if (!lab || !activity) return { meta: [{ title: "Activity | Arcosmos" }] };
-    // Every step of an activity, and every change a student makes to the diagram, is the
+    // Every step of an activity, and every change a student makes to the instrument, is the
     // activity as its first step opens it.
     const canonical = stepUrl(SITE_ORIGIN, lab, activity, 0);
     return pageHead({
@@ -80,38 +184,137 @@ export const Route = createFileRoute("/labs/$lab/$activity")({
 
 function ActivityPage() {
   const params = Route.useParams();
-  const { step, ...diagram } = Route.useSearch();
-  const result = Route.useLoaderData();
+  const { step, ...search } = Route.useSearch();
+  const data = Route.useLoaderData();
   const navigate = useNavigate();
   const pending = useRouterState({ select: (s) => s.status === "pending" });
   const lab = labOf(params.lab);
   const activity = lab && activityOf(lab, params.activity);
   if (!lab || !activity) return null;
-  return (
-    <HrView
-      search={diagram}
-      onSearch={(patch) =>
-        void navigate({
-          to: "/labs/$lab/$activity",
-          params: { lab: lab.id, activity: activity.id },
-          search: (now) => ({ ...now, ...patch }),
-          replace: true,
-          resetScroll: false,
-        })
+
+  const index = (step ?? 1) - 1;
+  const change = (next: (now: LabSearch) => LabSearch) =>
+    void navigate({
+      to: "/labs/$lab/$activity",
+      params: { lab: lab.id, activity: activity.id },
+      search: next,
+      replace: true,
+      resetScroll: false,
+    });
+  const shared = {
+    id: lab.id,
+    index,
+    link: (at: number) => stepLink(lab, activity, at),
+    exit: labPage(lab),
+    source: reportSource(lab, activity),
+  };
+
+  if (lab.instrument === "hr" && data.kind === "diagram") {
+    const own = lab.activities.find((a) => a.id === activity.id);
+    if (!own) return null;
+    return (
+      <HrView
+        search={parseDiagramSearch(search)}
+        onSearch={(patch) => change((now) => ({ ...now, ...patch }))}
+        result={data.result}
+        pending={pending}
+        // The diagram's examples lead to its own page, out of the activity.
+        examples={[]}
+        lab={{ ...shared, activity: own }}
+      />
+    );
+  }
+
+  if (lab.instrument === "habitable-zone") {
+    const own = lab.activities.find((a) => a.id === activity.id);
+    if (!own) return null;
+    const state = parseZoneSearch(search);
+    if (data.kind === "chart") {
+      return (
+        <HzView
+          search={state}
+          onSearch={(patch) => change((now) => ({ ...now, ...patch }))}
+          result={data.result}
+          pending={pending}
+          examples={[]}
+          lab={{ ...shared, activity: own }}
+        />
+      );
+    }
+    if (data.kind === "system") {
+      const query = state.q ?? SYSTEM_DEFAULT;
+      const { origin, system, solutions } = data.view;
+      if ("error" in system) {
+        return (
+          <LabSystemProblem
+            query={query}
+            message={system.error.message}
+            lab={lab}
+            activity={activity}
+            index={index}
+            pending={pending}
+          />
+        );
       }
-      result={result}
-      pending={pending}
-      // The diagram's examples lead to its own page, out of the activity.
-      examples={[]}
-      lab={{
-        id: lab.id,
-        activity,
-        index: (step ?? 1) - 1,
-        link: (index) => stepLink(lab, activity, index),
-        exit: labPage(lab),
-        source: reportSource(lab, activity),
-      }}
-    />
+      return (
+        <SystemView
+          q={state.q}
+          query={query}
+          origin={origin}
+          body={system}
+          solutions={solutions}
+          compare={state.compare}
+          onCompare={(name) => change((now) => ({ ...now, compare: name }))}
+          pending={pending}
+          // The viewer's examples lead to its own page, out of the activity.
+          examples={[]}
+          zoneView={state}
+          onZoneView={(view) => change((now) => withZoneView(now, view))}
+          // A new system: nothing of the last one stays compared.
+          onSearch={(q) => change((now) => ({ ...now, q, compare: undefined }))}
+          lab={{ ...shared, activity: own }}
+        />
+      );
+    }
+  }
+  return null;
+}
+
+/**
+ * A system the student searched for that can't be drawn, with the way back to the step.
+ * The system viewer's own page would offer its examples and suggestions, which lead out of
+ * the activity.
+ */
+function LabSystemProblem({
+  query,
+  message,
+  lab,
+  activity,
+  index,
+  pending,
+}: {
+  query: string;
+  message: string;
+  lab: Lab;
+  activity: LabActivity;
+  index: number;
+  pending: boolean;
+}) {
+  return (
+    <PanelPage pending={pending} panel={null}>
+      <Alert className="mx-auto max-w-2xl">
+        <SearchXIcon />
+        <AlertTitle>No system to draw for “{query}”</AlertTitle>
+        <AlertDescription>
+          <p>{message}</p>
+          <p>
+            <PageAnchor link={stepLink(lab, activity, index)} className="underline">
+              Back to step {index + 1} of “{activity.title}”
+            </PageAnchor>
+          </p>
+        </AlertDescription>
+      </Alert>
+    </PanelPage>
   );
 }
 

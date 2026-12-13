@@ -18,6 +18,8 @@ export interface SolarPlanet extends SolarMark {
   /** The Sun's nominal luminosity, L☉. */
   luminosity: number;
   place: HabitableZonePlace;
+  /** Mean radius, Earth radii, as the compilation gives it; null where none is. */
+  radius: number | null;
 }
 
 /** The Sun's planets as the chart marks them; none where the Sun's system or values are missing. */
@@ -41,6 +43,7 @@ export function solarPlanets(sun: FoundSystem | { error: unknown }): SolarPlanet
         temperature: star.temperature,
         luminosity: star.luminosity,
         place: habitableZonePlace(starlight, star.temperature),
+        radius: d.radius,
       },
     ];
   });

@@ -1,8 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { cn } from "cn";
-import { CircleAlertIcon, LoaderCircleIcon } from "lucide-react";
+import {
+  ArrowRightIcon,
+  CircleAlertIcon,
+  LoaderCircleIcon,
+  SquareDashedMousePointerIcon,
+} from "lucide-react";
 import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
 import { CatalogCard, PanelHeading } from "#/components/apps/parts";
+import { stepAt } from "#/components/labs/engine";
+import { LabStep, type LabTool } from "#/components/labs/LabStep";
+import { useAnswers } from "#/components/labs/useAnswers";
+import { Button } from "#/components/ui/button";
+import { LAB_IDS } from "#/lib/lab-ids";
 import { SURFACE } from "#/components/apps/viewport/overlay";
 import { AppPage, PageBody, Stage, Viewport } from "#/components/apps/viewport/Viewport";
 import {
@@ -25,6 +36,7 @@ import {
 } from "./chart";
 import { Controls } from "./Controls";
 import { HzChart, type Pick } from "./HzChart";
+import { BRUSH_TOOL, chartPick, type HzLab, type Situation } from "./lab";
 import { usePlanets } from "./planets";
 import { filtersOf, METHODS, selectionOf, selectionParam, type HzSearch } from "./search";
 import { solarPlanets } from "./solar";
@@ -69,8 +81,8 @@ function searchedOf(result: ChartResult) {
 /**
  * The habitable zone chart, in a Viewport: every planet in the NASA Exoplanet Archive with a
  * published starlight and star temperature, over the zone (Kopparapu et al. 2014). Its
- * inspector holds the filters and what's picked or selected; below, how to read it and the
- * catalog.
+ * inspector holds the filters (or a lab's step) and what's picked or selected; below, how to
+ * read it and the catalog.
  */
 export function HzView({
   search,
@@ -78,6 +90,7 @@ export function HzView({
   result,
   pending,
   examples,
+  lab,
 }: {
   search: HzSearch;
   /** Puts changed values in the URL; `undefined` removes one. */
@@ -85,6 +98,8 @@ export function HzView({
   result: ChartResult;
   pending: boolean;
   examples: ExampleLink[];
+  /** An activity to run on the chart, on a lab's page. */
+  lab?: HzLab;
 }) {
   const { planets, error } = usePlanets();
   const plotted = useMemo(() => (planets ? placePlanets(planets) : null), [planets]);
@@ -111,6 +126,20 @@ export function HzView({
     if (!waiting.current) setDraft({});
   }, [searchKey]);
   useEffect(() => () => window.clearTimeout(waiting.current?.timer), []);
+
+  // An activity's step, or its report one past the last. A step's link carries the whole
+  // chart, so a control changed a moment before must not follow into the next step.
+  const activity = lab?.activity ?? null;
+  const { index: stepIndex, step } = activity
+    ? stepAt(activity, lab?.index ?? 0)
+    : { index: 0, step: null };
+  const stepKey = activity ? `${activity.id}:${stepIndex}` : "";
+  useEffect(() => {
+    window.clearTimeout(waiting.current?.timer);
+    waiting.current = null;
+    setDraft({});
+  }, [stepKey]);
+  const answers = useAnswers(lab ? `${lab.id}/${lab.activity.id}` : null);
   const state: HzSearch = { ...search, ...draft };
 
   const { sizes, calcr, calc, method, ly, sel } = state;
@@ -151,7 +180,18 @@ export function HzView({
     if (searched?.target && plotted) {
       const index = indexOfId(plotted, searched.target);
       setPick(index >= 0 ? { kind: "planet", index } : null);
+    } else if (lab) {
+      // A step's pick is its own: the last step's mustn't answer this one's question.
+      setPick(null);
     }
+  }
+  // A new step starts with nothing picked or half selected, but for the planet it searches.
+  const [lastStep, setLastStep] = useState(stepKey);
+  if (stepKey !== lastStep) {
+    setLastStep(stepKey);
+    const index = searched?.target && plotted ? indexOfId(plotted, searched.target) : -1;
+    setPick(index >= 0 ? { kind: "planet", index } : null);
+    setBrushing(false);
   }
 
   const pickedRow = pick?.kind === "planet" && plotted ? plotted.rows[pick.index] : null;
@@ -160,6 +200,24 @@ export function HzView({
     pickedRow === null || !plotted ? null : plotted.planets.hostId[pickedRow],
   );
   const pickedSolar = pick?.kind === "solar" ? solar.find((s) => s.id === pick.id) : undefined;
+
+  // What an activity's answers are checked against: the counts, the box and the pick.
+  const situation = useMemo<Situation | null>(() => {
+    if (!plotted || !census) return null;
+    const picked = pick && chartPick(pick, plotted, solar);
+    return { view: "chart", census, picks: picked ? [picked] : [], system: null };
+  }, [plotted, census, pick, solar]);
+
+  /** The chart's tools a task can offer beside its question. */
+  const tools: Record<string, LabTool> = {
+    [BRUSH_TOOL]: {
+      label: "Draw a box",
+      activeLabel: "Drag across the chart…",
+      icon: SquareDashedMousePointerIcon,
+      active: brushing,
+      onToggle: setBrushing,
+    },
+  };
 
   const calls: ApiCall[] = [
     {
@@ -200,48 +258,71 @@ export function HzView({
       text: `${count(census.clamped)} of the planets shown orbit stars outside the ${count(MODEL_COOLEST)} to ${count(MODEL_HOTTEST)} K the model covers. Where they sit against the zone uses the nearest end's edges, an extrapolation.`,
     });
   }
-  if (searched?.error) notices.push({ tone: "error", text: `“${searched.q}”: ${searched.error}` });
-  else if (searched && plotted && members.plotted.length === 0) {
-    notices.push({
+  const searchNotices: Notice[] = [];
+  if (searched?.error) {
+    searchNotices.push({ tone: "error", text: `“${searched.q}”: ${searched.error}` });
+  } else if (searched && plotted && members.plotted.length === 0) {
+    searchNotices.push({
       tone: "info",
       text: `None of ${searched.name}'s planets has a published starlight and star temperature, so none is on the chart.`,
     });
   }
+  notices.push(...searchNotices);
+  // A step's own text is what to read: the standing notes would crowd it out.
+  const shownNotices = activity
+    ? notices.filter((n) => n.tone === "error" || searchNotices.includes(n))
+    : notices;
 
   const methodLabel = METHODS.find(([m]) => m === state.method)?.[1];
   const header: PanelHeader = {
-    eyebrow: "Habitable zone chart",
-    title: `Planets${methodLabel ? ` found by ${methodLabel.toLowerCase()}` : ""}${state.ly ? ` within ${count(state.ly)} ly` : ""}`,
-    heading: "Habitable zone chart: exoplanets by starlight and star temperature",
-    detail: census ? `${count(census.total)} planets` : undefined,
-    facts: census
-      ? [
-          {
-            label: "Planets plotted",
-            value: count(census.total),
-            source:
-              "Planets in the NASA Exoplanet Archive's composite table with a published starlight and star temperature, after the filters. Counted by this page.",
-          },
-          {
-            label: "Conservative zone",
-            value: count(census.conservative),
-            source:
-              "Shown planets whose starlight lies between the runaway and maximum greenhouse edges for their star's temperature (Kopparapu et al. 2014, for an Earth-mass planet). Counted by this page.",
-          },
-          {
-            label: "Optimistic zone",
-            value: count(census.optimistic),
-            source:
-              "Shown planets whose starlight lies between the recent Venus and early Mars edges, the conservative zone included. Counted by this page.",
-          },
-          {
-            label: "Rocky, conservative",
-            value: count(census.bySize.rocky.conservative),
-            source:
-              "Shown planets in the conservative zone with a measured radius of at most 1.6 Earth radii: the likeliest to be rocky. Counted by this page.",
-          },
-        ]
-      : undefined,
+    eyebrow: activity
+      ? step
+        ? `${activity.title} · step ${stepIndex + 1} of ${activity.steps.length}`
+        : activity.title
+      : "Habitable zone chart",
+    title: activity
+      ? (step?.title ?? "Your report")
+      : `Planets${methodLabel ? ` found by ${methodLabel.toLowerCase()}` : ""}${state.ly ? ` within ${count(state.ly)} ly` : ""}`,
+    heading: activity
+      ? undefined
+      : "Habitable zone chart: exoplanets by starlight and star temperature",
+    detail: activity
+      ? step
+        ? `step ${stepIndex + 1} of ${activity.steps.length}`
+        : "report"
+      : census
+        ? `${count(census.total)} planets`
+        : undefined,
+    // In an activity, only a step that reads the counts shows them.
+    facts:
+      census && (!activity || step?.facts)
+        ? [
+            {
+              label: "Planets plotted",
+              value: count(census.total),
+              source:
+                "Planets in the NASA Exoplanet Archive's composite table with a published starlight and star temperature, after the filters. Counted by this page.",
+            },
+            {
+              label: "Conservative zone",
+              value: count(census.conservative),
+              source:
+                "Shown planets whose starlight lies between the runaway and maximum greenhouse edges for their star's temperature (Kopparapu et al. 2014, for an Earth-mass planet). Counted by this page.",
+            },
+            {
+              label: "Optimistic zone",
+              value: count(census.optimistic),
+              source:
+                "Shown planets whose starlight lies between the recent Venus and early Mars edges, the conservative zone included. Counted by this page.",
+            },
+            {
+              label: "Rocky, conservative",
+              value: count(census.bySize.rocky.conservative),
+              source:
+                "Shown planets in the conservative zone with a measured radius of at most 1.6 Earth radii: the likeliest to be rocky. Counted by this page.",
+            },
+          ]
+        : undefined,
     origin: result.origin,
     calls,
   };
@@ -263,16 +344,34 @@ export function HzView({
               sel: search.sel,
               masses: search.masses,
             }}
+            // On a lab's page a search finds the planet in place: the page isn't this app's.
+            onSearch={lab ? (q) => onSearch({ q }) : undefined}
             pending={pending}
             placeholder="Planet or star name"
             searchLabel="Planet or star to find on the chart"
             submitLabel="Find it"
             header={header}
-            notices={notices}
+            notices={shownNotices}
             exampleLinks={examples}
             help={chartHelp}
           >
-            <Controls search={state} onChange={change} />
+            {lab && activity ? (
+              <>
+                <LabStep
+                  activity={activity}
+                  index={stepIndex}
+                  situation={situation}
+                  answers={answers}
+                  tools={tools}
+                  link={lab.link}
+                  exit={lab.exit}
+                  source={lab.source}
+                />
+                {step?.controls && <Controls search={state} onChange={change} />}
+              </>
+            ) : (
+              <Controls search={state} onChange={change} />
+            )}
           </ViewportPanel>
         }
         bottom={() =>
@@ -363,6 +462,26 @@ export function HzView({
             </Reading>
           </div>
         </section>
+
+        {/* The habitable zone lab, whose id is "habitable-zone", where this copy of the site has it. */}
+        {!lab && LAB_IDS.includes("habitable-zone") && (
+          <Card className="flex-row flex-wrap items-center justify-between gap-4 px-5 py-5">
+            <div className="flex max-w-2xl flex-col gap-1">
+              <h3 className="text-sm font-medium">Teaching with the chart?</h3>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                The habitable zone lab has activities students work through on this chart and on
+                real systems' orbits, a step at a time, with checked answers, a report to hand in
+                and an instructor's key.
+              </p>
+            </div>
+            <Button asChild variant="outline" size="sm">
+              <Link to="/labs/$lab" params={{ lab: "habitable-zone" }}>
+                The lab
+                <ArrowRightIcon data-icon="inline-end" />
+              </Link>
+            </Button>
+          </Card>
+        )}
 
         {planets && planets.catalogs.length > 0 && (
           <section className="flex flex-col gap-3">

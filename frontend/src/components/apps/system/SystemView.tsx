@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { roundToSignificant, type HabitableZone } from "@arcosmos/astronomy";
 import type { CatalogInfo, Measurement } from "api/rpc";
 import { ArrowDownIcon, ArrowRightIcon } from "lucide-react";
 import { cn } from "cn";
@@ -32,6 +33,10 @@ import {
   type Notice,
   type PanelHeader,
 } from "#/components/apps/viewport/ViewportPanel";
+import { stepAt } from "#/components/labs/engine";
+import { LabStep } from "#/components/labs/LabStep";
+import { useAnswers } from "#/components/labs/useAnswers";
+import type { HzLab, PickedPlanet, Situation } from "#/components/apps/hz/lab";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
 import { PlanetZone, ZoneControls, ZoneNotes, type PlacedPlanet } from "./HabitableZone";
@@ -133,6 +138,8 @@ export function SystemView({
   examples,
   zoneView = {},
   onZoneView,
+  onSearch,
+  lab,
 }: {
   /** The query in the URL; none for the default system. */
   q: string | undefined;
@@ -150,6 +157,13 @@ export function SystemView({
   zoneView?: ZoneView;
   /** Sets the zone's view; without it, the zone's controls aren't shown. */
   onZoneView?: (view: ZoneView) => void;
+  /** Shows a search's system in place, on a page that isn't this app's (a lab's). */
+  onSearch?: (q: string) => void;
+  /**
+   * An activity of the habitable zone lab to run on the system: the panel shows its step in
+   * place of the zone's controls, and a task's clicks mark planets.
+   */
+  lab?: HzLab;
 }) {
   const { system, stars } = body.data;
   const { target, found_by: foundBy, catalogs } = body.metadata;
@@ -246,6 +260,69 @@ export function SystemView({
   // The Sun's planets count too: beside TRAPPIST-1, Mercury alone is 33 times b's distance.
   const scale = scaleChoice ?? scaleFor(drawn, [...radii, ...overlay.map((o) => o.a)]);
 
+  // An activity's step, or its report one past the last. In a step that asks for planets
+  // (a task), each click marks a planet or unmarks it; a new step starts with none marked.
+  const activity = lab?.activity ?? null;
+  const { index: stepIndex, step } = activity
+    ? stepAt(activity, lab?.index ?? 0)
+    : { index: 0, step: null };
+  const stepKey = activity ? `${activity.id}:${stepIndex}` : "";
+  const answers = useAnswers(lab ? `${lab.id}/${lab.activity.id}` : null);
+  const marking = step?.question.kind === "task";
+  const [marked, setMarked] = useState<string[]>([]);
+  const [markedStep, setMarkedStep] = useState(stepKey);
+  if (markedStep !== stepKey || (marked.length > 0 && !marking)) {
+    setMarkedStep(stepKey);
+    setMarked([]);
+  }
+
+  // What an activity's answers are checked against: the zone, where each planet lies, and
+  // the planets marked, in the order marked.
+  const situation = useMemo<Situation | null>(() => {
+    if (!activity) return null;
+    const zone = zoneState.zone;
+    if (!host || !zoneStar || !zone)
+      return { view: "system", census: null, picks: [], system: null };
+    const places = drawn
+      .map((p) => ({ planet: p, place: planetPlace(zoneStar, p.a, p.e) }))
+      .sort((x, y) => x.planet.a - y.planet.a);
+    const picks = marked.flatMap((id): PickedPlanet[] => {
+      const found = places.find((x) => x.planet.id === id);
+      return found
+        ? [
+            {
+              name: found.planet.name,
+              starlight: found.place.starlight,
+              temperature: zoneStar.temperature,
+              place: found.place.place,
+              clamped: zone.clamped,
+              radius: found.planet.radius,
+              radiusCalculated: found.planet.radiusCalculated,
+              solar: isSun,
+            },
+          ]
+        : [];
+    });
+    return {
+      view: "system",
+      census: null,
+      picks,
+      system: {
+        host: host.object.canonical_name,
+        luminosity: zoneStar.luminosity,
+        temperature: zoneStar.temperature,
+        clamped: zone.clamped,
+        edges: zone.distance,
+        planets: places.map(({ planet, place }) => ({
+          name: planet.name,
+          a: planet.a,
+          starlight: place.starlight,
+          place: place.place,
+        })),
+      },
+    };
+  }, [activity, host, zoneStar, zoneState.zone, drawn, marked, isSun]);
+
   function selectBody(id: string) {
     const b = bodies.find((x) => x.object.id === id);
     if (!b) return;
@@ -301,15 +378,37 @@ export function SystemView({
         ]
       : []),
   ].slice(0, 4);
-  const header: PanelHeader = {
-    eyebrow: planets.length > 0 ? "Planets of" : "System of",
-    title: name.canonical_name,
-    badge: <TypeBadge type={name.object_type} />,
-    note: <FoundBy foundBy={foundBy} target={target} system={system?.object ?? null} />,
-    facts,
-    origin,
-    calls,
-  };
+  // In an activity, a step that reads the zone shows what it's drawn from, and where it lies.
+  const zoneFacts: KeyFact[] =
+    zoneStar && zoneState.zone
+      ? zoneFactsOf(zoneStar, zoneState.zone, sourceOf, host?.object.canonical_name ?? "")
+      : [];
+  const header: PanelHeader = activity
+    ? {
+        eyebrow: step
+          ? `${activity.title} · step ${stepIndex + 1} of ${activity.steps.length}`
+          : activity.title,
+        title: step?.title ?? "Your report",
+        detail: step ? `step ${stepIndex + 1} of ${activity.steps.length}` : "report",
+        note: (
+          <>
+            The system of {name.canonical_name}.{" "}
+            <FoundBy foundBy={foundBy} target={target} system={system?.object ?? null} />
+          </>
+        ),
+        facts: step?.facts ? zoneFacts : undefined,
+        origin,
+        calls,
+      }
+    : {
+        eyebrow: planets.length > 0 ? "Planets of" : "System of",
+        title: name.canonical_name,
+        badge: <TypeBadge type={name.object_type} />,
+        note: <FoundBy foundBy={foundBy} target={target} system={system?.object ?? null} />,
+        facts,
+        origin,
+        calls,
+      };
   const notices: Notice[] = [
     ...(undrawn.length > 0
       ? [
@@ -344,6 +443,7 @@ export function SystemView({
     <ViewportPanel
       to="/apps/system"
       q={q}
+      onSearch={onSearch}
       pending={pending}
       placeholder="Star, planet or Gaia/HIP ID"
       searchLabel="Star or planet whose system to show"
@@ -354,6 +454,27 @@ export function SystemView({
       inline={inline}
       help={orbitHelp}
     >
+      {lab && activity && (
+        <LabStep
+          activity={activity}
+          index={stepIndex}
+          situation={situation}
+          answers={answers}
+          link={lab.link}
+          exit={lab.exit}
+          source={lab.source}
+        />
+      )}
+      {marking && host && drawn.length > 0 && (
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {marked.length === 0
+            ? "Click a planet on the diagram to mark it, and again to unmark it."
+            : `Marked: ${marked
+                .map((id) => drawn.find((p) => p.id === id)?.name)
+                .filter(Boolean)
+                .join(", ")}.`}
+        </p>
+      )}
       {host && drawn.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           {hosts.length > 1 && (
@@ -386,7 +507,7 @@ export function SystemView({
           />
         </div>
       )}
-      {host && drawn.length > 0 && onZoneView && (
+      {host && drawn.length > 0 && onZoneView && (!activity || step?.controls) && (
         <ZoneControls
           view={zoneView}
           onView={onZoneView}
@@ -513,10 +634,16 @@ export function SystemView({
             selectedId={selected?.object.id ?? null}
             hoveredId={hoveredId}
             onHover={setHoveredId}
-            onSelect={selectBody}
+            onSelect={(id) => {
+              if (marking) {
+                setMarked((m) => (m.includes(id) ? m.filter((x) => x !== id) : [...m, id]));
+              }
+              selectBody(id);
+            }}
             zone={zoneShown ? zoneState.zone : null}
             radii={radii}
             overlay={overlay}
+            marked={marking ? marked : null}
           />
         </Stage>
       </Viewport>
@@ -551,6 +678,55 @@ function FoundBy({
     );
   }
   return null;
+}
+
+/**
+ * The zone as a lab's step reads it: the luminosity and temperature it's drawn from, and its
+ * two zones' edges. The edges are the model's, printed to three significant digits.
+ */
+function zoneFactsOf(
+  star: ZoneStar,
+  zone: HabitableZone,
+  sourceOf: (m: Measurement) => string,
+  hostName: string,
+): KeyFact[] {
+  const d = zone.distance;
+  const range = (inner: number, outer: number) =>
+    `≈ ${roundToSignificant(inner)} to ${roundToSignificant(outer)} AU`;
+  const model = `Kopparapu et al. 2014, for an Earth-mass planet${
+    zone.clamped
+      ? `, with the edges of a ${zone.temperature} K star, the nearest the model covers`
+      : ""
+  }. Computed by this page.`;
+  const whatIf = `A ${star.kind === "whatIf" ? star.from.type : ""} star's, from Pecaut & Mamajek 2013: a model put in ${inProse(hostName)}'s place`;
+  return [
+    {
+      label: "Luminosity",
+      value: `≈ ${roundToSignificant(star.luminosity)} L☉`,
+      source:
+        star.kind === "host"
+          ? `${formatMeasurement(star.from.luminosity)} (${sourceOf(star.from.luminosity)}), in solar luminosities`
+          : whatIf,
+    },
+    {
+      label: "Temperature",
+      value:
+        star.kind === "host"
+          ? formatMeasurement(star.from.temperature)
+          : `${Math.round(star.temperature)} K`,
+      source: star.kind === "host" ? sourceOf(star.from.temperature) : whatIf,
+    },
+    {
+      label: "Conservative zone",
+      value: range(d.runawayGreenhouse, d.maximumGreenhouse),
+      source: `From the runaway greenhouse edge to the maximum greenhouse edge: ${model}`,
+    },
+    {
+      label: "Optimistic zone",
+      value: range(d.recentVenus, d.earlyMars),
+      source: `From the recent Venus edge to the early Mars edge: ${model}`,
+    },
+  ];
 }
 
 /** A measurement of the host, preferring the archive's, which its planets' values go with. */

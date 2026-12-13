@@ -3,6 +3,7 @@ import {
   check,
   infoOf,
   parseNumber,
+  rounded,
   settled,
   stepAt,
   type Activity,
@@ -68,6 +69,17 @@ describe("reading an answer", () => {
     expect(parseNumber("")).toBeNaN();
     expect(parseNumber("about 90")).toBeNaN();
     expect(parseNumber("0x10")).toBeNaN();
+  });
+});
+
+describe("printing a number", () => {
+  it("keeps three significant digits, and whole numbers above a hundred", () => {
+    expect(rounded(1.106)).toBe("1.11");
+    expect(rounded(0.0497)).toBe("0.0497");
+    // Not cut to three decimal places, as toLocaleString alone would.
+    expect(rounded(0.00055)).toBe("0.00055");
+    expect(rounded(1234.6)).toBe("1,235");
+    expect(rounded(Number.NaN)).toBe("—");
   });
 });
 

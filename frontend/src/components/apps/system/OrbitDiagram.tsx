@@ -79,6 +79,7 @@ export function OrbitDiagram({
   zone = null,
   radii = [],
   overlay = [],
+  marked = null,
 }: {
   hostName: string;
   planets: DiagramPlanet[];
@@ -88,6 +89,11 @@ export function OrbitDiagram({
   hoveredId: string | null;
   onHover: (id: string | null) => void;
   onSelect: (id: string) => void;
+  /**
+   * Planets marked by a click, as a lab's task has them picked, each ringed; a click then
+   * marks or unmarks. Null where nothing is being marked.
+   */
+  marked?: readonly string[] | null;
   /** The habitable zone to draw, or null for none. */
   zone?: HabitableZone | null;
   /** Distances in au the drawing must reach besides the planets'. */
@@ -225,14 +231,19 @@ export function OrbitDiagram({
           const size = geometry.dot(p);
           const selected = p.id === selectedId;
           const active = selected || p.id === hoveredId;
+          const isMarked = marked?.includes(p.id) ?? false;
           return (
             <g
               key={p.id}
               transform={`translate(${x} ${y})`}
               role="button"
               tabIndex={0}
-              aria-label={`${p.name}: show its published parameter sets`}
-              aria-pressed={selected}
+              aria-label={
+                marked
+                  ? `${p.name}: ${isMarked ? "unmark it" : "mark it"}`
+                  : `${p.name}: show its published parameter sets`
+              }
+              aria-pressed={marked ? isMarked : selected}
               className="cursor-pointer outline-none [&:focus-visible>.focus]:stroke-ring"
               onPointerEnter={() => onHover(p.id)}
               onPointerLeave={() => onHover(null)}
@@ -256,6 +267,9 @@ export function OrbitDiagram({
                   selected ? "stroke-nebula-soft" : "stroke-transparent",
                 )}
               />
+              {isMarked && (
+                <circle r={size + 8} strokeWidth={2} className="fill-none stroke-warm" />
+              )}
               {p.radius === null ? (
                 <circle r={3} className="fill-muted-foreground stroke-card" strokeWidth={2} />
               ) : p.radiusCalculated ? (

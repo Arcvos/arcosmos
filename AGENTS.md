@@ -2317,6 +2317,14 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     - **The page names the zone:** its title and description name the planets in the
       conservative zone (`zoneSummaryOf`). Its notes below the frame say what's drawn, from
       what, and what the model leaves out, in the server's HTML.
+  - **It runs a lab's activity when a page hands it one** (`SystemView`'s `lab`, an
+    `HzLab`: the habitable zone lab's system steps; see Classroom).
+    - The step comes first in the inspector. The zone's controls show only for a step that
+      sets `controls`, and the zone's facts (the host's luminosity and temperature, both
+      zones' edges: `zoneFactsOf`) only for one that sets `facts`.
+    - **A task step marks planets:** each click on the diagram marks or unmarks one
+      (`marked` on `OrbitDiagram`, ringed), and the situation lists them in the order
+      marked, beside every drawn planet's place.
 - **Habitable zone chart** (`/apps/habitable-zone?q=…&sizes=…&calcr=true&calc=hide&method=…&ly=…&sel=…&masses=true`,
   `components/apps/hz/`, `server/habitable-zone.ts`; built 2026-12-13, phase 3 of the
   habitable zone plan). Every archive planet with a published starlight and star
@@ -2357,8 +2365,12 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     Names give way where another name is (`drawMarks` in `draw.ts`).
   - Its page is one canonical, `/apps/habitable-zone`, titled for a search's object
     ("TRAPPIST-1 and the habitable zone"); its share image is `habitable-zone.jpg`.
-  - **Not built yet:** Gaia DR4's exoplanet candidates on the chart, a planet's swing on an
-    eccentric orbit, and the lab's activities.
+  - **It runs a lab's activity as the H–R diagram does** (`HzView`'s `lab`, an `HzLab`):
+    the step in place of the filters, which show only for a step that sets `controls`; the
+    counts only for one that sets `facts`; and only the search's own notices. The box tool
+    is a `LabTool` a select task offers. Its own page points to the lab (`LAB_IDS`).
+  - **Not built yet:** Gaia DR4's exoplanet candidates on the chart, and a planet's swing on
+    an eccentric orbit.
 - **Batch resolver** (`/apps/resolve`). Its state lives in the page, not the URL, since a list
   doesn't fit in one:
   - It sends a pasted list of up to 500 lines as batches of 100, one `POST /objects/resolve`
@@ -3171,16 +3183,18 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
 
 **Classroom** (`/labs`, linked in the header only under `vp dev`, for building labs, and left
 out of the footer; the H–R diagram and the sitemap still link it) is the section for teaching: labs built on the apps' instruments. The
-apps under `/apps` stay free and public; the labs are what is to be sold. So far there is one
-lab, on the H–R diagram, and nothing is charged for or gated but the instructor's keys.
+apps under `/apps` stay free and public; the labs are what is to be sold. So far there are two
+labs, on the H–R diagram and on the habitable zone, and nothing is charged for or gated but
+the instructor's keys.
 
 - **Three layers, kept apart:**
   - **The engine** (`components/labs/`) knows no instrument. `engine.ts` has the types
     (`Activity<S, D>`, `Step`, `Question`), `check`, and `stepAt`; `LabStep.tsx` shows a step
     in an instrument's panel; `report.ts` makes the printed report and key; `useAnswers.ts`
     keeps a student's answers; `LabPages.tsx` has the section's page pieces.
-  - **An instrument's lab interface** (`components/apps/hr/lab.ts`) says what its situation
-    `S` and state `D` are, and adds its own tasks.
+  - **An instrument's lab interface** (`components/apps/hr/lab.ts`,
+    `components/apps/hz/lab.ts`) says what its situation `S` and state `D` are, and adds
+    its own tasks.
   - **Lab content** (`frontend/private/labs/<id>/`, in the private repo; see Repo layout).
     Each lab's folder holds:
     - `lab.ts`, exporting `LAB`: the lab, its activities, and its page's and reports' words;
@@ -3192,7 +3206,9 @@ lab, on the H–R diagram, and nothing is charged for or gated but the instructo
   imports lab content:
   - **The registry** (`src/lib/labs.ts`) finds each lab by glob (`private/labs/*/lab.ts`), so a
     clone without the private repo builds with no labs. Its `Lab` type is what a `lab.ts`
-    gives.
+    gives: a union by `instrument` (`hr` or `habitable-zone`), each with its own
+    activities' type (`LabInstrument`). The pages and links take any lab's activity
+    (`LabActivity`).
   - It also makes a lab's links (`labPage`, `stepLink`, `stepUrl`) and a report's
     `reportSource`.
   - A lab's id is its folder's name, which `lib/labs.test.ts` holds.
@@ -3209,18 +3225,26 @@ lab, on the H–R diagram, and nothing is charged for or gated but the instructo
   - Under them, **Coming soon**: labs still being built, from the private repo's
     `upcoming/upcoming.ts` (`UPCOMING` in `lib/labs.ts`, found by glob like the labs). Each
     is a `LabCard` with no link: not clickable, its picture dimmed until hovered, and no
-    "Open the lab". So far the scale of the universe, the habitable zone, our place in the
-    Milky Way, and what planets are made of (2026-12-13). A lab that opens moves from that
+    "Open the lab". So far the scale of the universe, our place in the Milky Way, and what
+    planets are made of (2026-12-13). A lab that opens moves from that
     list to a folder of its own.
   - `/labs/<lab>` (`$lab/index.tsx`) is a lab's own page, its title with no breadcrumb above
     it: its activities, each with "Start as a student" and its key, and what its `lab.ts`
     says students and instructors get. An unknown lab goes to `/labs`.
   - `/labs/<lab>/<activity>?step=…` (`$lab/$activity.tsx`) runs an activity on its lab's
     instrument.
-    - Every lab so far is on the H–R diagram, so its search is the diagram's own (`HrSearch`)
-      plus `step`: from 1, left out for the first, and one past the last step is the report.
-    - A lab on another instrument would choose its search, loader and view there, by
-      `lab.instrument`.
+    - **Its search** is `step` (from 1, left out for the first; one past the last step is
+      the report) and every key either instrument keeps, as plain values (`SEARCH_KEYS`):
+      the route can't see its params when it reads its search. Each instrument parses its
+      own (`parseSearch` in `hr/search.ts`, `parseLabSearch` in `hz/lab.ts`), since their
+      `sel` boxes differ.
+    - **`lab.instrument` chooses the loader and the view:** the H–R diagram, or the
+      habitable zone's chart (`HzView`) and, for a step whose state says `view: "system"`,
+      the system viewer (`SystemView`) on the system `q` names, the Sun's by default. A
+      system that can't be drawn says why, with the way back to the step
+      (`LabSystemProblem`), not the viewer's suggestions, which lead out of the activity.
+    - **An address with none of the instrument's state** (typed or trimmed) moves to the
+      step's own link, so a step never opens on a view it didn't set.
     - An unknown activity goes to its lab's page.
 - **A step** sets its instrument, says what to look at, and asks one question. Its link
   (`stepLink`) carries the step's whole state and nothing of the last one's, so a step opens
@@ -3246,8 +3270,8 @@ lab, on the H–R diagram, and nothing is charged for or gated but the instructo
     a glob inside the function its server function calls, so the browser's build drops them
     with the handler.
   - Check after changing that: `vp build`, then search `dist/client` for a key's text. Checked
-    on 2026-12-05: none there, the server's build has them, and the questions are in the
-    browser's `lab-*.js`, as before.
+    on 2026-12-05, and on 2026-12-13 with the habitable zone lab's: none there, the server's
+    build has them, and the questions are in the browser's `lab-*.js`, as before.
   - `labKey` (`server/labs.ts`) checks the session by calling `GET /account` with it (app
     label `labs`), and returns the keys. Signed out, the lab's page sends the visitor to
     `/sign-in?redirect=/labs/<lab>`.
@@ -3260,8 +3284,11 @@ lab, on the H–R diagram, and nothing is charged for or gated but the instructo
 - **A new lab** is a folder under `frontend/private/labs/`, with its `lab.ts`, activities,
   `keys.ts` and card picture (a shot added to `build-lab-cards.mjs`). No route or list changes.
   - It needs an instrument with a lab interface.
-  - A lab on an instrument other than the H–R diagram also needs that instrument's branch in
-    the activity's route.
+  - A lab on a new instrument also needs its branch in the activity's route, and its search
+    keys in `SEARCH_KEYS`.
+- **Numbers in feedback and explanations** are printed by the engine's `rounded`: three
+  significant digits, whole above a hundred. Until 2026-12-13 it cut what was below 1 to
+  three decimal places, so TRAPPIST-1's 0.000553 L☉ printed as 0.001.
 - **The scale of the universe** is the next lab, designed in the Claude Doc
   [Scale of the universe lab: design](https://claude.ai/artifact/WppMPQagUbaNiNuvrbSJg6). Its
   zoom from Earth to Betelgeuse runs as a prototype at `/dev/scale` (`routes/dev/scale.tsx`,
@@ -3286,6 +3313,22 @@ lab, on the H–R diagram, and nothing is charged for or gated but the instructo
   the zone in the system viewer, was built the same day (System viewer, above), and phase 3,
   the chart (`/apps/habitable-zone`, above). Both are public, and their styling waits on the
   labs' redesign.
+  - **Phase 4, the lab itself, was built the same day,** and replaced the lab's Coming soon
+    card:
+    - its lab interface (`components/apps/hz/lab.ts`, with `testSituation.ts` for the
+      tests of it and of the activities);
+    - lab mode in the chart and the system viewer (above);
+    - three activities in the private repo (`labs/habitable-zone/`): "Where is the
+      habitable zone?" on the Sun's and TRAPPIST-1's systems; "Why the zone slants" on the
+      chart; "Looking for another Earth" on the chart and Proxima Centauri's system.
+  - **Its tasks:** every planet of a system in a zone, marked (`pickAllInZone`); a box
+    around a group (`selectZone`, with the H–R lab's 70% and 60%); a pick in a zone
+    (`pickInZone`); and a pick by stated rules (`pickByRules`, `RULES`).
+  - It runs on the current engine, its step in the inspector, as the H–R lab does. Moving it
+    into the labs' frame waits on the redesign. Not built: a test planet placed by hand.
+  - Checked in headless Chrome on 2026-12-13 against the dev site: every task on its real
+    view (Earth and Mars; TRAPPIST-1 e, f and g; a box holding all 18 rocky planets in the
+    optimistic zone and nothing else; TOI-700 d and Kepler-186 f by the rules).
 - **Not built yet:** instructor accounts, classes with join codes, saved responses, a
   gradebook, LMS integration, and billing. The sign-in page's wording still speaks only of
   API keys.

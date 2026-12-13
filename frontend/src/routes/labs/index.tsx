@@ -94,7 +94,7 @@ function Classroom() {
           </Point>
           <Point title="Built on free instruments">
             The instruments themselves stay free for anyone, under{" "}
-            <Link to="/apps/hr" className="text-nebula-soft underline-offset-3 hover:underline">
+            <Link to="/apps" className="text-nebula-soft underline-offset-3 hover:underline">
               Apps
             </Link>
             . A lab adds the activities, the checking and the report.
