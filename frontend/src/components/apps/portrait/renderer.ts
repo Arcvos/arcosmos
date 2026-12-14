@@ -7,12 +7,20 @@ import type { Insets } from "#/components/apps/viewport/insets";
 import { fitCanvas, startRenderLoop } from "#/lib/canvas";
 import type { Portrait, StarSpec } from "./portrait";
 import { displayColor, type SizeClass } from "./spectral";
+import { perfMode, perfReadings } from "./perf";
+import {
+  BASE_PIXELS,
+  GPU_SHARE,
+  ResolutionGovernor,
+  gpuTimer,
+  pixelRange,
+  waitTimer,
+  type PixelRange,
+} from "./resolution";
 import { NOISE_SIZE, PULSAR_FRAGMENT, STAR_FRAGMENT, VERTEX, chainFragment } from "./shaders";
 
 /** Stars move slowly, so 30 frames per second looks smooth. */
 const MAX_FPS = 30;
-/** The most canvas pixels a portrait renders, about a 1280 by 900 frame. */
-const MAX_PIXELS = 1_150_000;
 
 /** The part of the canvas to center the picture in, in canvas pixels from its top left. */
 interface Area {
@@ -23,17 +31,24 @@ interface Area {
 }
 
 interface Scene {
-  /** Canvas size, canvas pixels per CSS pixel, and the area to center in. */
-  resize: (width: number, height: number, pixelRatio: number, area: Area) => void;
+  /**
+   * Canvas size, canvas pixels per CSS pixel, the area to center in, and canvas pixels per
+   * pixel of the canvas the shaders' looks are set on (uScale in shaders.ts).
+   */
+  resize: (width: number, height: number, pixelRatio: number, area: Area, scale: number) => void;
   draw: (time: number) => void;
 }
 
-/** Puts the picture's center and unit length (uFrame in shaders.ts) on `area`. */
+/**
+ * Puts the picture's center and unit length (uFrame in shaders.ts) on `area`, and sets the
+ * pixels its looks are set in (uScale).
+ */
 function frameUniform(
   gl: WebGL2RenderingContext,
   uniform: (name: string) => WebGLUniformLocation | null,
   height: number,
   area: Area,
+  scale: number,
 ) {
   gl.uniform3f(
     uniform("uFrame"),
@@ -41,6 +56,7 @@ function frameUniform(
     height - area.y - area.height / 2,
     area.height,
   );
+  gl.uniform1f(uniform("uScale"), scale);
 }
 
 function compile(gl: WebGL2RenderingContext, type: number, source: string) {
@@ -154,12 +170,32 @@ const GRANULATION: Record<SizeClass, number> = {
   wolf_rayet: 6,
 };
 /**
- * Granules per unit of the sphere for each canvas height of radius: about 110 makes a
- * granule some 8 pixels across in a 900-pixel frame, whatever the star's size, so a larger
- * star shows more of them. Set from the star's radius before it is fitted to the frame,
- * so resizing never changes the pattern.
+ * How strongly convection marks a star's surface, by its size: a red supergiant's few giant
+ * cells dominate it, while a dwarf's granules are small and many and darken it less.
  */
-const GRAIN_PER_RADIUS = 110;
+const CONVECTION: Record<SizeClass, number> = {
+  white_dwarf: 0.5,
+  brown_dwarf: 0,
+  subdwarf: 0.6,
+  dwarf: 0.6,
+  subgiant: 0.7,
+  giant: 0.85,
+  bright_giant: 0.9,
+  supergiant: 1,
+  hypergiant: 1,
+  wolf_rayet: 0.35,
+};
+
+/**
+ * Convection's mark on a star (uConvect), 0 to 1. Above about 7,000 K a star's outer layers
+ * carry their energy out mostly as radiation, with at most a thin, weak convection zone near
+ * the surface, so its surface fades to a fainter mottling by 9,000 K.
+ */
+function convectionOf(star: StarSpec) {
+  const t = Math.min(Math.max((star.temperature - 6500) / 2500, 0), 1);
+  return CONVECTION[star.size] * (1 - 0.65 * t * t * (3 - 2 * t));
+}
+
 /** Spin, radians per second: brown dwarfs turn fast, supergiants barely. */
 const SPIN: Record<SizeClass, number> = {
   white_dwarf: 0.3,
@@ -199,9 +235,9 @@ const WORLD_SPIN: Record<World, number> = { rocky: 0.02, neptune: 0.035, giant: 
 
 /**
  * What each body looks like, one or two of them: everything but where it is and how large
- * it's drawn. `grain` is each star's granules per unit of its sphere, `spin` each body's
- * turn in radians per second, `spike` how far a point-like star's diffraction spikes reach,
- * in frame heights. A planet sets none of a star's light: no granules, glow, wind or flares.
+ * it's drawn. `spin` is each body's turn in radians per second, `spike` how far a
+ * point-like star's diffraction spikes reach, in frame heights. A planet sets none of a
+ * star's light: no convection, glow, wind or flares.
  * `slots` is how many bodies the shader holds: two, but for the scale instrument's chain.
  */
 function bodyUniforms(
@@ -209,12 +245,7 @@ function bodyUniforms(
   uniform: Uniform,
   bodies: BodyLook[],
   seed: number,
-  {
-    grain,
-    spin,
-    flares,
-    spike,
-  }: { grain: number[]; spin: number[]; flares: boolean; spike: number },
+  { spin, flares, spike }: { spin: number[]; flares: boolean; spike: number },
   slots = 2,
 ) {
   const each = Array.from({ length: slots }, (_, i) => i);
@@ -267,10 +298,7 @@ function bodyUniforms(
     uniform("uGran"),
     per((s) => GRANULATION[s.size]),
   );
-  gl.uniform1fv(
-    uniform("uGrain"),
-    per((_, i) => grain[i]),
-  );
+  gl.uniform1fv(uniform("uConvect"), per(convectionOf));
   gl.uniform1fv(uniform("uSpin"), new Float32Array(each.map((i) => (bodies[i] ? spin[i] : 0))));
   gl.uniform1fv(uniform("uGlow"), per(glowOf));
   gl.uniform1fv(
@@ -393,7 +421,6 @@ function starScene(gl: WebGL2RenderingContext, stars: StarSpec[], seed: number):
 
   const bodies: BodyLook[] = stars.map((star) => ({ kind: "star", star }));
   bodyUniforms(gl, uniform, bodies, seed, {
-    grain: radii.map((r) => GRAIN_PER_RADIUS * r),
     spin: stars.map((s) => SPIN[s.size]),
     flares: true,
     spike: 0.16,
@@ -402,11 +429,11 @@ function starScene(gl: WebGL2RenderingContext, stars: StarSpec[], seed: number):
   let width = 0;
   let height = 0;
   return {
-    resize(w, h, _ratio, area) {
+    resize(w, h, _ratio, area, scale) {
       width = w;
       height = h;
       gl.uniform2f(uniform("uRes"), w, h);
-      frameUniform(gl, uniform, h, area);
+      frameUniform(gl, uniform, h, area, scale);
       fitTo(area.width / area.height);
     },
     draw(time) {
@@ -474,7 +501,6 @@ function comparisonScene(
   const turn = (b: BodyLook) =>
     b.kind === "star" ? SPIN[b.star.size] : WORLD_SPIN[b.planet.world];
   bodyUniforms(gl, uniform, bodies, seed, {
-    grain: close.map((r) => GRAIN_PER_RADIUS * Math.min(r, RADIUS.hypergiant)),
     spin: bodies.map((b, i) => turn(b) * Math.min(1, 0.5 / close[i])),
     flares: false,
     spike: 0.05,
@@ -497,11 +523,11 @@ function comparisonScene(
     gl.uniform1i(uniform("uFront"), layout.smaller);
   };
   return {
-    resize(w, h, _ratio, area) {
+    resize(w, h, _ratio, area, scale) {
       width = w;
       height = h;
       gl.uniform2f(uniform("uRes"), w, h);
-      frameUniform(gl, uniform, h, area);
+      frameUniform(gl, uniform, h, area, scale);
       aspect = area.width / area.height;
       place();
     },
@@ -556,7 +582,6 @@ function chainScene(
     bodies,
     seed,
     {
-      grain: bodies.map(() => GRAIN_PER_RADIUS * RADIUS.hypergiant),
       spin: bodies.map((b) => (b.kind === "star" ? SPIN[b.star.size] : WORLD_SPIN[b.planet.world])),
       flares: false,
       spike: 0.05,
@@ -572,11 +597,11 @@ function chainScene(
   let width = 0;
   let height = 0;
   return {
-    resize(w, h, _ratio, area) {
+    resize(w, h, _ratio, area, scale) {
       width = w;
       height = h;
       gl.uniform2f(uniform("uRes"), w, h);
-      frameUniform(gl, uniform, h, area);
+      frameUniform(gl, uniform, h, area, scale);
     },
     draw(time) {
       if (!width) return;
@@ -614,11 +639,11 @@ function pulsarScene(gl: WebGL2RenderingContext, pulsar: boolean, seed: number):
   let width = 0;
   let height = 0;
   return {
-    resize(w, h, _ratio, area) {
+    resize(w, h, _ratio, area, scale) {
       width = w;
       height = h;
       gl.uniform2f(uniform("uRes"), w, h);
-      frameUniform(gl, uniform, h, area);
+      frameUniform(gl, uniform, h, area, scale);
     },
     draw(time) {
       if (!width) return;
@@ -715,9 +740,10 @@ export async function startPortrait(
   }
 
   // The black hole is soft glow and renders at 70% of the screen's resolution, as on the
-  // landing page; star surfaces keep more detail.
-  const [maxRatio, fraction] = portrait.kind === "black_hole" ? [3, 0.7] : [1.25, 1];
-  return runScene(canvas, scene, initialInsets, maxRatio, fraction);
+  // landing page; star surfaces render as sharp as the GPU allows.
+  const resolution: Resolution =
+    portrait.kind === "black_hole" ? { maxRatio: 3, fraction: 0.7 } : "measured";
+  return runScene(canvas, gl, scene, initialInsets, resolution);
 }
 
 /** A running size comparison: a portrait whose zoom can also be set. */
@@ -751,7 +777,7 @@ export function startComparison(
     return null;
   }
   scene.setZoom(initialZoom);
-  const { redraw, ...run } = runScene(canvas, scene, initialInsets, 1.25, 1);
+  const { redraw, ...run } = runScene(canvas, gl, scene, initialInsets, "measured");
   mapLoaded = redraw;
   return {
     ...run,
@@ -796,7 +822,7 @@ export function startChain(
     console.error("Scale chain drawing disabled:", error);
     return null;
   }
-  const run = runScene(canvas, scene, initialInsets, 1.25, 1, 60);
+  const run = runScene(canvas, gl, scene, initialInsets, "measured", 60);
   mapLoaded = run.redraw;
   return {
     ...run,
@@ -808,27 +834,78 @@ export function startChain(
 }
 
 /**
+ * How a scene sets its resolution: `measured` renders as many pixels as the screen has, up to
+ * what the GPU shades in its share of time (resolution.ts); otherwise `maxRatio` canvas
+ * pixels per CSS pixel times `fraction`, at most BASE_PIXELS.
+ */
+type Resolution = "measured" | { maxRatio: number; fraction: number };
+
+/**
  * Draws `scene` into `canvas` until stopped: sized to the canvas, centered in the space the
- * insets leave, paused while off screen. `maxRatio` and `fraction` set its resolution
- * (fitCanvas), `maxFps` how often it draws.
+ * insets leave, paused while off screen, at `resolution`, `maxFps` frames a second at most.
  */
 function runScene(
   canvas: HTMLCanvasElement,
+  gl: WebGL2RenderingContext,
   scene: Scene,
   initialInsets: Insets,
-  maxRatio: number,
-  fraction: number,
+  resolution: Resolution,
   maxFps = MAX_FPS,
 ): PortraitRun & { redraw: () => void } {
   let insets = initialInsets;
+  const measured = resolution === "measured";
+  const perf = measured ? perfMode() : "off";
+  // Where the browser can't time the GPU (Safari, Firefox), frames are timed by waiting.
+  const timer = measured ? (perf !== "wait" && gpuTimer(gl)) || waitTimer(gl) : null;
+  const governor = new ResolutionGovernor((GPU_SHARE * 1000) / maxFps, 0);
+  let range: PixelRange = { base: 1, start: 1, native: 1, top: 1, screen: 1 };
+  let begun = false;
+  // The browser gave the canvas fewer pixels than asked: past its limit for a drawing buffer.
+  let refused = false;
+  let published = -Infinity;
+  const publish = (now: number) => {
+    if (perf === "off" || !timer) return;
+    published = now;
+    perfReadings.set({
+      now,
+      timing: timer.kind,
+      frameMs: governor.frameMs(),
+      budgetMs: governor.budgetMs,
+      fps: maxFps,
+      canvas: { width: canvas.width, height: canvas.height },
+      range,
+      last: governor.last,
+      refused,
+    });
+  };
   const measure = () => {
-    // Filling a large viewport, a full-resolution frame is millions of pixels for a shader
-    // that runs on each: past MAX_PIXELS, render fewer and let the browser scale them up.
     const box = canvas.getBoundingClientRect();
-    const scale = Math.min(window.devicePixelRatio || 1, maxRatio) * fraction;
-    const pixels = box.width * box.height * scale ** 2;
-    const cap = pixels > MAX_PIXELS ? Math.sqrt(MAX_PIXELS / pixels) : 1;
-    const pixelRatio = fitCanvas(canvas, maxRatio, fraction * cap);
+    const css = Math.max(1, box.width * box.height);
+    const dpr = window.devicePixelRatio || 1;
+    let pixelRatio: number;
+    // Canvas pixels per pixel of the canvas the shaders' looks are set on.
+    let scale = 1;
+    if (measured) {
+      range = pixelRange(css, dpr);
+      if (refused) range.top = range.native;
+      if (!begun) governor.pixels = range.start;
+      begun = true;
+      // fitCanvas takes the ratio as a share of the screen's, so it may pass it (2×).
+      pixelRatio = fitCanvas(canvas, dpr, Math.sqrt(governor.fit(range) / css) / dpr);
+      if (gl.drawingBufferWidth < canvas.width || gl.drawingBufferHeight < canvas.height) {
+        refused = true;
+        range.top = range.native;
+        pixelRatio = fitCanvas(canvas, dpr, Math.sqrt(governor.fit(range) / css) / dpr);
+      }
+      scale = pixelRatio / Math.sqrt(range.base / css);
+    } else {
+      // Filling a large viewport, a full-resolution frame is millions of pixels for a shader
+      // that runs on each: past BASE_PIXELS, render fewer and let the browser scale them up.
+      const { maxRatio, fraction } = resolution;
+      const pixels = css * (Math.min(dpr, maxRatio) * fraction) ** 2;
+      const cap = pixels > BASE_PIXELS ? Math.sqrt(BASE_PIXELS / pixels) : 1;
+      pixelRatio = fitCanvas(canvas, maxRatio, fraction * cap);
+    }
     const k = canvas.width / Math.max(1, box.width);
     const area = {
       x: insets.left * k,
@@ -836,10 +913,24 @@ function runScene(
       width: Math.max(1, canvas.width - (insets.left + insets.right) * k),
       height: Math.max(1, canvas.height - (insets.top + insets.bottom) * k),
     };
-    scene.resize(canvas.width, canvas.height, pixelRatio, area);
+    scene.resize(canvas.width, canvas.height, pixelRatio, area, scale);
+    publish(performance.now());
   };
   measure();
-  const loop = startRenderLoop(canvas, (time) => scene.draw(time), {
+  const draw = (time: number) => {
+    if (timer) {
+      // Frames timed earlier: a step resizes the canvas before this one is drawn.
+      const now = performance.now();
+      for (const { ms, pixels } of timer.read()) {
+        if (governor.sample(ms, pixels, now, range) !== null) measure();
+      }
+      if (now - published > 500) publish(now);
+      timer.begin();
+    }
+    scene.draw(time);
+    timer?.end(canvas.width * canvas.height);
+  };
+  const loop = startRenderLoop(canvas, draw, {
     maxFps,
     // Reduced motion draws one still frame; this one has the stars settled and no flare.
     startTime: 2,
@@ -854,6 +945,8 @@ function runScene(
     stop: () => {
       loop.stop();
       resize.disconnect();
+      timer?.dispose();
+      if (perf !== "off") perfReadings.set(null);
     },
     setInsets: (next) => {
       insets = next;

@@ -281,6 +281,19 @@ describe("laneColor", () => {
       expect(laneG).toBeLessThan(g);
     }
   });
+
+  it("is never paler than a cool star of any size, below the models' reddest color too", () => {
+    // Two thirds of a red supergiant's temperature lies past where the models' colors turn
+    // back toward blue: taken as it was, Betelgeuse's lanes were paler than its surface.
+    for (const size of ["dwarf", "giant", "supergiant", "hypergiant"] as const) {
+      for (let kelvin = 2400; kelvin <= 6000; kelvin += 100) {
+        const [, g, b] = starColor(kelvin, size);
+        const [, laneG, laneB] = laneColor(kelvin, size);
+        expect(laneG, `${size} at ${kelvin} K`).toBeLessThan(g);
+        expect(laneB, `${size} at ${kelvin} K`).toBeLessThanOrEqual(b);
+      }
+    }
+  });
 });
 
 describe("stars colored by their molecular bands", () => {

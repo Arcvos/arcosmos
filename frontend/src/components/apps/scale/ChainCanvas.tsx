@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "cn";
+import { PerfReadout } from "#/components/apps/portrait/PerfReadout";
 import type { BodyLook, ChainRun } from "#/components/apps/portrait/renderer";
 import { useViewport } from "#/components/apps/viewport/Viewport";
 import { focusVisual, wheelPixels } from "#/components/apps/viewport/wheel";
@@ -330,6 +331,7 @@ export function ChainCanvas({
           </div>
         </div>
       ))}
+      <PerfReadout insets={insets} />
     </div>
   );
 }

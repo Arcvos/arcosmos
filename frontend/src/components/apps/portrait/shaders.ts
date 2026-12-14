@@ -2,14 +2,18 @@
  * Shaders for object portraits (WebGL2). Positions are in canvas heights, with the origin
  * at the canvas center and y up. Colors are linear until the final tone map.
  *
- * STAR draws one star or a pair: a rotating sphere whose surface churns with convection
- * cells and fine filaments, shaded from deep to white-hot in the star's own color, with a
- * hot rim, flames licking up from the limb and a corona; cloud bands instead for a brown
- * dwarf; starspots and flares with a rising loop for an active star. In the size comparison
+ * STAR draws one star or a pair: a rotating sphere whose surface burns with turbulent
+ * convection (photosphere): where its largest cells well up the gas burns in ragged regions
+ * of sparks and veins, and where they sink it is quiet and deeper in color. Burning gas
+ * fills each color channel in turn and burns through yellow toward white, as an exposure
+ * would (plasma). Then a darker limb, flames licking up from it and a corona; cloud bands
+ * instead for a brown dwarf; starspots and flares with a rising loop for an active star.
+ * In the size comparison
  * either may be a planet instead (uWorld): a lit sphere of rock, haze or bands, which the
  * page calls illustrative. chainFragment draws the same bodies, any number of them, in a row
  * (the scale instrument). PULSAR draws a neutron star with its dipole field lines and, for
- * a pulsar, two beams that flash as they sweep past.
+ * a pulsar, two beams that flash as they sweep past. Behind each is the sky (space): black,
+ * with stars as points of light, the one thing here measured in pixels rather than the frame.
  *
  * Noise comes from a small texture of random values (renderer.ts), one fetch per octave,
  * so the detail costs far less than hashing every lattice point would.
@@ -21,6 +25,204 @@ void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
 
 /** Texels along each side of the noise texture: the noise repeats every this many units. */
 export const NOISE_SIZE = 32;
+/**
+ * The noise's variance (noise4): random bytes, eased and blended between eight texels.
+ * Measured over two million points, 0.0342; a single texel's would be 1/12.
+ */
+const NOISE_VARIANCE = 0.0342;
+
+/*
+ * The sky behind every portrait, comparison and chain (space, in COMMON): black, with its stars
+ * drawn as the Gaia viewer draws its field (gaia/starlayer/psf.ts), each a point of light spread
+ * by a Moffat profile. A faint star is a crisp point a pixel across; a bright one saturates to a
+ * white core inside a glow in its color. Unlike Gaia's they're no record's: the sky is
+ * decoration, kept dimmer than anything in front of it.
+ */
+
+/**
+ * The profile's width at half its peak, and its shape (wings fall as r^-2β). The sky is laid
+ * out in the pixels of the canvas a portrait rendered before its resolution followed the GPU
+ * (uScale; resolution.ts, BASE_PIXELS), which the browser stretched over 1.3 to 2.4 of a large
+ * screen's: so a sharper render draws the same stars, the same size, only more finely. Half
+ * Gaia's 1.6: at 1.6 they looked out of focus, stretched. Each star also sits on a pixel's
+ * center (skyLayer), so a faint one is one pixel with a dim edge, not a smear across four.
+ * Measured at 2560 × 1380 on 2026-12-13, a star of middling brightness went from 4.2 screen
+ * pixels wide at half its height to 2.7.
+ */
+const SKY_FWHM = 0.8;
+const SKY_BETA = 2.5;
+const SKY_ALPHA = SKY_FWHM / (2 * Math.sqrt(2 ** (1 / SKY_BETA) - 1));
+/** The light at a star's center when its light, summed over every pixel, is 1. */
+const SKY_NORM = (SKY_BETA - 1) / (Math.PI * SKY_ALPHA ** 2);
+
+/**
+ * The stars' glow colors, sRGB, coolest to hottest: Gaia's palette (gaia/starlayer/palette.ts),
+ * with more of it warm, as most stars in a field are K and M giants and dwarfs. A star takes a
+ * color between two neighbors, the share of each even.
+ */
+const SKY_TINTS: [number, number, number][] = [
+  [255, 110, 50],
+  [255, 145, 55],
+  [255, 175, 70],
+  [255, 210, 100],
+  [255, 238, 190],
+  [196, 216, 255],
+  [120, 165, 255],
+];
+
+/**
+ * The sky's layers, each a star in a share `often` of square cells `cell` canvas pixels wide,
+ * its light, summed over its pixels, between `lo` and `hi`, most of them near `lo`: many faint
+ * stars, fewer brighter, a few that saturate. About 2,000, 300 and 30 in a 1440 × 760 canvas.
+ * `clump` is how far the sky's richness (skyDensity) moves that share, up or down, so the
+ * faint stars gather in places as a real field's do; the bright ones, the nearest, don't.
+ * Each star's light reaches its floor well inside 0.65 of its cell, which skyLayer relies on
+ * (skyReach).
+ */
+export const SKY_LAYERS = [
+  { cell: 15, often: 0.4, clump: 0.85, lo: 0.015, hi: 0.08 },
+  { cell: 36, often: 0.35, clump: 0.6, lo: 0.08, hi: 1.2 },
+  { cell: 110, often: 0.35, clump: 0, lo: 1.2, hi: 45 },
+];
+
+/** How bright the sky's brightest light is, linear, against a star's surface of about 1. */
+const SKY_GAIN = 0.8;
+
+/**
+ * A star bright enough to saturate gets four short spikes, as Gaia's luminous stars do
+ * (gaia/starlayer/flare.ts): reaching this many times the radius it saturates within, at
+ * this strength against its middle. They fade in as that radius grows from SKY_SPIKE_FROM
+ * pixels to a pixel more, so a star that only just saturates has none. Only the few brightest
+ * have them, at most 9 pixels long.
+ */
+const SKY_SPIKE_LENGTH = 5;
+const SKY_SPIKE = 0.4;
+const SKY_SPIKE_FROM = 0.5;
+
+/** The faintest light that counts, linear: far below a step of 8 bits, even through gamma. */
+const SKY_FLOOR = 1 / 4096;
+
+/** How far from its center, canvas pixels, a sky star of `light` falls to `level`. */
+function skyRadius(light: number, level: number) {
+  const peak = light * SKY_NORM;
+  return peak <= level ? 0 : SKY_ALPHA * Math.sqrt((peak / level) ** (1 / SKY_BETA) - 1);
+}
+
+/** How long a sky star's spikes are, canvas pixels: 0 where it has none. */
+export function skySpikeLength(light: number) {
+  const saturated = skyRadius(light, 1);
+  return saturated > SKY_SPIKE_FROM ? saturated * SKY_SPIKE_LENGTH : 0;
+}
+
+/**
+ * How far from its center, canvas pixels, a sky star of `light` shows: where its glow falls to
+ * SKY_FLOOR, or its spikes end. A star is found only within 0.65 of its layer's cell, less
+ * half a pixel (skyLayer), so this must stay inside that.
+ */
+export function skyReach(light: number) {
+  return Math.max(skyRadius(light, SKY_FLOOR), skySpikeLength(light));
+}
+
+const glsl = (n: number) => n.toPrecision(8);
+const linear = (c: number) => (c / 255) ** 2.2;
+
+const SKY = `
+const float SKY_A2 = ${glsl(SKY_ALPHA ** 2)};
+const float SKY_NORM = ${glsl(SKY_NORM)};
+const vec3 SKY_TINT[${SKY_TINTS.length}] = vec3[${SKY_TINTS.length}](${SKY_TINTS.map(
+  (c) => `vec3(${c.map((v) => glsl(linear(v))).join(", ")})`,
+).join(", ")});
+
+// A star's light at squared distance d2, canvas pixels squared, as a share of its center's.
+float skyPsf(float d2) {
+  float t = 1.0 / (1.0 + d2 / SKY_A2);
+  return t * t * sqrt(t);
+}
+
+// One of a bright star's spikes at a point \`along\` it and \`across\` it, pixels: brightest at
+// the star, narrowing from \`base\` wide to a point at \`len\` (gaia/starlayer/shaders.ts, spike).
+float skySpike(float along, float across, float len, float base) {
+  float t = min(along / len, 1.0);
+  float w = base * (1.0 - t) + 0.45;
+  return pow(1.0 - t, 2.4) * exp(-(across * across) / (w * w));
+}
+
+// How rich the sky is at canvas pixel px, 0 to 1: a soft field of two octaves of the noise
+// texture, its features some 500 pixels across. Read at an explicit level, as noiseLod is.
+float skyDensity(vec2 px, float seed) {
+  vec3 q = vec3(px / 480.0, seed * 11.0);
+  float n = 0.0;
+  for (int k = 0; k < 2; k++) {
+    vec3 i = floor(q), f = fract(q);
+    vec4 v = textureLod(uNoise, (i + f * f * (3.0 - 2.0 * f) + 0.5) / ${NOISE_SIZE.toFixed(1)}, 0.0);
+    n += k == 0 ? 0.65 * v.x : 0.35 * v.y;
+    q = q * 2.3 + 5.0;
+  }
+  return smoothstep(0.25, 0.75, n);
+}
+
+// One layer's light at canvas pixel px (SKY_LAYERS), its cells shifted by \`shift\` cells. A
+// star sits at least 0.15 of a cell in from its cell's edges, less the half pixel it moves to a
+// pixel's center, so the four cells nearest a pixel hold every star within 0.65 of a cell less
+// that half pixel.
+vec3 skyLayer(vec2 px, float seed, float shift, float cell, float often, float clump, float lo,
+              float hi) {
+  vec2 g = px / cell + shift;
+  vec2 base = floor(g - 0.5);
+  vec3 sum = vec3(0.0);
+  for (int k = 0; k < 4; k++) {
+    vec2 id = base + vec2(float(k & 1), float(k >> 1));
+    // A star in a share of cells that the sky's richness at the cell's middle moves between
+    // these, read in canvas pixels so every layer gathers alike; read only when it decides.
+    float h = hash12(id);
+    if (h > often * (1.0 + clump)) continue;
+    if (h > often * (1.0 - clump)) {
+      float rich = skyDensity((id + 0.5 - shift) * cell, seed);
+      if (h > often * (1.0 + clump * (2.0 * rich - 1.0))) continue;
+    }
+    // Its place, moved to the nearest pixel's center: the sky never moves, so nothing shimmers,
+    // and a narrow profile lands whole in one pixel instead of splitting across its neighbors.
+    vec2 at = id + 0.5 + (vec2(hash12(id + 3.1), hash12(id + 7.7)) - 0.5) * 0.7;
+    vec2 d = px - (floor((at - shift) * cell) + 0.5);
+    float d2 = dot(d, d);
+    float light = lo * pow(hi / lo, pow(hash12(id + 5.3), 2.0));
+    float t = hash12(id + 9.9) * ${(SKY_TINTS.length - 1).toFixed(1)};
+    int i = int(t);
+    vec3 glow = mix(SKY_TINT[i], SKY_TINT[i + 1], fract(t));
+    // A little paler at its middle, as Gaia's are, the glow around it in its color; a bright
+    // star's middle whitens as it saturates (space).
+    vec3 tint = mix(mix(glow, vec3(1.0), 0.15), glow, smoothstep(1.0, 4.0, sqrt(d2)));
+    float peak = light * SKY_NORM;
+    sum += tint * peak * skyPsf(d2);
+    // Where its middle saturates (peak past 1) over r pixels, short spikes along the screen's
+    // axes (skySpikeLength).
+    float r = peak > 1.0 ? sqrt(SKY_A2 * (pow(peak, ${glsl(1 / SKY_BETA)}) - 1.0)) : 0.0;
+    if (r > ${glsl(SKY_SPIKE_FROM)}) {
+      float len = r * ${SKY_SPIKE_LENGTH.toFixed(1)};
+      float width = 0.55 + 0.16 * r;
+      vec2 q = abs(d);
+      sum += glow * (skySpike(q.x, q.y, len, width) + skySpike(q.y, q.x, len, width))
+        * ${glsl(SKY_SPIKE)} * smoothstep(${glsl(SKY_SPIKE_FROM)}, ${glsl(SKY_SPIKE_FROM + 1)}, r);
+    }
+  }
+  return sum;
+}
+
+// The sky behind the object, at this pixel: black, with stars as points of light. Placed in
+// canvas pixels, not in the frame, so it stays put while the picture moves over to make room
+// for a panel; in the pixels of the canvas the look was set on (uScale), so a sharper render
+// draws the same stars. No twinkle: there's no air in space.
+vec3 space(float seed) {
+  vec2 px = gl_FragCoord.xy / uScale;
+  vec3 sum = ${SKY_LAYERS.map(
+    (l, i) =>
+      `skyLayer(px, seed, seed * ${(91 + 37 * i).toFixed(1)}, ${l.cell.toFixed(1)}, ${glsl(l.often)}, ${glsl(l.clump)}, ${glsl(l.lo)}, ${glsl(l.hi)})`,
+  ).join("\n    + ")};
+  // Each channel saturates on its own, as Gaia's field does: a bright star's core whitens,
+  // and where its light thins, its glow keeps its color.
+  return (1.0 - exp(-sum)) * ${glsl(SKY_GAIN)};
+}
+`;
 
 const COMMON = `#version 300 es
 precision highp float;
@@ -29,6 +231,11 @@ uniform vec2 uRes;
 // The area to center the picture in, in canvas pixels (y up): its center, and its height,
 // the unit of every length here. The canvas less the panels over it, or all of it.
 uniform vec3 uFrame;
+// Canvas pixels per pixel of the canvas a portrait rendered before its resolution followed the
+// GPU (resolution.ts): 1 there, more on a screen it now draws sharper. A look chosen by size
+// on screen (a star's surface, a point's spikes, the sky's stars) is set in those pixels, so
+// rendering sharper changes how fine it's drawn, not what's drawn.
+uniform float uScale;
 uniform float uTime;
 // Random values, four independent channels, repeating (renderer.ts).
 uniform sampler3D uNoise;
@@ -42,10 +249,12 @@ float hash12(vec2 p) {
 }
 
 // Value noise in [0, 1], four independent channels in one fetch. Easing the position
-// between texels hides the texture's linear filtering, which would show as creases.
+// between texels hides the texture's linear filtering, which would show as creases. Read at
+// the texture's only level, so it takes no derivatives, and ANGLE (Chrome and Edge on
+// Windows) keeps the branches that read it instead of running them at every pixel.
 vec4 noise4(vec3 p) {
   vec3 i = floor(p), f = fract(p);
-  return texture(uNoise, (i + f * f * (3.0 - 2.0 * f) + 0.5) / ${NOISE_SIZE.toFixed(1)});
+  return textureLod(uNoise, (i + f * f * (3.0 - 2.0 * f) + 0.5) / ${NOISE_SIZE.toFixed(1)}, 0.0);
 }
 float noise(vec3 p) { return noise4(p).x; }
 
@@ -62,24 +271,7 @@ float fbm(vec3 p) {
   return sum;
 }
 
-// Deep space behind the object: a faint purple haze and two layers of twinkling stars.
-vec3 space(vec2 p, float seed) {
-  float haze = fbm(vec3(p * 1.4, seed * 7.0));
-  vec3 col = vec3(0.0035, 0.0035, 0.009) + vec3(0.022, 0.012, 0.05) * smoothstep(0.4, 0.85, haze);
-  for (int layer = 0; layer < 2; layer++) {
-    float scale = layer == 0 ? 24.0 : 46.0;
-    vec2 g = p * scale + seed * 91.0;
-    vec2 id = floor(g);
-    float h = hash12(id + float(layer) * 37.0);
-    if (h < 0.9) continue;
-    vec2 offset = vec2(hash12(id + 3.1), hash12(id + 7.7)) - 0.5;
-    float d = length(fract(g) - 0.5 - offset * 0.7);
-    float twinkle = 0.65 + 0.35 * sin(uTime * (0.6 + h * 2.5) + h * 50.0);
-    vec3 tint = mix(vec3(1.0, 0.85, 0.72), vec3(0.75, 0.85, 1.0), hash12(id + 9.0));
-    col += smoothstep(0.11, 0.0, d) * twinkle * (layer == 0 ? 0.8 : 0.4) * tint;
-  }
-  return col;
-}
+${SKY}
 
 vec3 finish(vec3 col) {
   // Tone mapped on the brightest channel, which keeps each color's hue and saturation;
@@ -110,7 +302,7 @@ uniform float uRadius[${slots}];
 uniform vec3 uColor[${slots}];
 uniform vec3 uLanes[${slots}];   // the color of the dark lanes between convection cells
 uniform float uGran[${slots}];   // convection cells per unit of sphere; 0 for cloud bands
-uniform float uGrain[${slots}];  // granules per unit of sphere, so each is a few pixels across
+uniform float uConvect[${slots}]; // how strongly convection marks the surface, 0 to 1
 uniform float uSpin[${slots}];   // radians per second
 uniform float uGlow[${slots}];
 uniform float uWind[${slots}];   // turbulence in the corona: a Wolf-Rayet star's wind
@@ -131,35 +323,88 @@ uniform float uMapped[${slots}];
 uniform float uMapWidth[${slots}];
 uniform float uMapGain[${slots}];
 
-// The photosphere's heat at a point of the turning sphere, about 1 on average: large
-// convection cells, brighter where hot gas wells up, under granulation in tangled threads,
-// all carried by a slow flow so the surface churns. \`px\` is screen pixels per unit of the
-// sphere here; an octave fades to its average before its features shrink to a pixel or
-// two, so the surface never shimmers.
-float photosphere(vec3 sp, float gran, float grain, float seed, float px) {
+// The photosphere's heat at a point of the turning sphere: the quiet gas below 1, where its
+// color deepens, the burning gas above. Convection is turbulent, as fire is:
+// - a flow as wide as the star's largest cells (gran across the sphere) bends everything,
+//   drifting and curling;
+// - where those cells well up (rise) the gas burns, in regions ragged at every scale; where
+//   it sinks it is quiet, only mottled;
+// - eddies, each octave half the last one's size and turning over faster, break the burning
+//   gas into sparks, and their ridges, where an octave crosses its average, into veins;
+// - the smallest eddies, weighted more, make it crackle: bright grains and dark pits down to
+//   the finest the screen shows, so a sharper render shows finer fire, not a blur of it.
+// Burning gas brightens exponentially with the eddies, as a flame does, so its hottest
+// sparks burn through to white. A supergiant's few cells gather its burning gas into
+// regions with wide quiet stretches between them, at a strong contrast; a dwarf's many
+// smaller ones spread it, more of it in veins, at a weaker one, as its convection has.
+// \`px\` is screen pixels per unit of the sphere here.
+float photosphere(vec3 sp, float gran, float seed, float px) {
   float t = uTime;
-  // A few huge cells on a supergiant, many on a dwarf.
-  vec3 g = sp * gran + seed * 17.0;
-  g += (noise4(g * 0.5 + vec3(0.0, 0.0, t * 0.03)).xyz - 0.5) * 0.8;
-  float large = 0.6 * noise(g) + 0.4 * noise(TURN * g * 2.1 + 5.0);
-  large = smoothstep(0.2, 0.8, large);
+  float dwarf = smoothstep(3.0, 8.0, gran);
+  vec3 o = sp * gran + seed * 17.0;
+  vec3 flow = (noise4(o * 0.55 + vec3(0.0, 0.0, t * 0.035)).xyz - 0.5) * 0.7;
+  flow += (noise4((o + flow) * 1.3 + vec3(t * 0.06, 3.0, 0.0)).xyz - 0.5) * 0.3;
+  vec3 p = o + flow;
+  float rise = 0.65 * noise(p) + 0.35 * noise(TURN * p * 2.1 + vec3(5.0, t * 0.04, 0.0));
 
-  // Granulation: several octaves summed, then pulled apart around their middle into hot
-  // threads and cool pores.
-  vec3 f = sp * grain + seed * 31.0;
-  f += (noise4(f * 0.22 + vec3(t * 0.04, 0.0, 0.0)).xyz - 0.5) * 2.4;
-  float sum = 0.0, amp = 0.5, total = 0.0, size = px / grain;
-  for (int i = 0; i < 4; i++) {
-    sum += amp * mix(0.5, noise(f + vec3(0.0, 0.0, t * 0.1)), smoothstep(1.5, 4.0, size));
-    total += amp;
-    f = TURN * f * 2.1 + 7.0;
-    size /= 2.1;
-    amp *= 0.6;
+  // The eddies, as departures from the average, each faded out before it shrinks to a pixel
+  // or two, so the surface never shimmers. They follow only part of the flow: all of it
+  // stretched them into streaks. A sharper render (uScale) shows smaller ones.
+  float eddies = 0.0, fine = 0.0, veins = 0.0, sparks = 0.0, amp = 0.5, spark = 0.0;
+  // The variance the sharper render adds to \`fine\`, and the sparks', in noise variances.
+  float added = 0.0, sparkle = 0.0;
+  vec3 q = TURN * (o + 0.35 * flow) * 2.0;
+  float size = px / (gran * 2.0);
+  float speed = 0.04;
+  for (int i = 0; i < 9; i++) {
+    float shown = smoothstep(1.2, 3.0, size);
+    if (shown <= 0.0) break;
+    float n = noise(q + vec3(speed * t, -0.5 * speed * t, 0.0));
+    float e = amp * (n - 0.5) * shown;
+    eddies += e;
+    if (i > 0) {
+      fine += e;
+      float base = smoothstep(1.2, 3.0, size / uScale);
+      added += amp * amp * (shown * shown - base * base);
+      float ridge = 1.0 - abs(2.0 * n - 1.0);
+      ridge *= ridge * ridge;
+      veins += amp * ridge * ridge * shown;
+    }
+    // The sparks: the smallest eddies again, fading more slowly with size than the eddies do,
+    // so the burning gas crackles down to the finest grain drawn: bright grains, dark pits.
+    if (i == 2) spark = amp;
+    sparks += spark * (n - 0.5) * shown;
+    sparkle += spark * spark * shown * shown;
+    spark *= 0.88;
+    q = TURN * q * 2.03 + 17.1;
+    amp *= 0.74;
+    size *= 0.5;
+    speed = min(speed * 1.4, 0.3);
   }
-  // Granules only a few pixels wide would turn to blocks at a hard edge, so theirs is soft.
-  float edge = mix(0.4, 0.2, smoothstep(4.0, 10.0, px / grain));
-  float threads = smoothstep(0.5 - edge, 0.5 + edge, sum / total);
-  return (0.45 + 0.9 * large) * (0.35 + 1.3 * threads);
+
+  // How much of the gas here burns, the eddies deciding where, so a region's edge breaks
+  // into scattered sparks; and its core, where the gas wells up most and burns brightest.
+  float burns = smoothstep(0.47, 0.64, rise + 0.6 * eddies);
+  float core = smoothstep(0.58, 0.78, rise);
+  float quiet = mix(0.5, 0.6, dwarf) * exp(0.8 * eddies + 1.5 * fine);
+  // Burning gas brightens as exp(k x) of eddies x, whose mean grows by exp(k^2 var / 2) with
+  // their variance: so the sparks', and the finer eddies' a sharper render shows, are taken
+  // back out, and they add grain without brightening the disk or paling its color.
+  float k = mix(9.0, 6.0, dwarf), ks = mix(8.0, 5.0, dwarf);
+  float spread = ${glsl(NOISE_VARIANCE / 2)} * (k * k * added + ks * ks * sparkle);
+  float burning = mix(1.4, 0.9, dwarf) * exp(k * fine + ks * sparks - spread)
+    * (0.8 + mix(1.8, 0.8, dwarf) * core);
+  return mix(quiet, burning, burns) + mix(1.5, 3.0, dwarf) * veins * (0.25 + burns);
+}
+
+// The surface's light at a heat, as a camera exposed for the photosphere records it. Gas at
+// heat 1 is \`rich\`, the star's color; cooler gas deepens toward the lanes' color. Hotter
+// gas is so bright that each channel fills in turn, red first, so it burns through yellow
+// toward white. Saturation only falls as the heat rises, so no paler band rims the burning
+// regions. Every channel stays under 1.
+vec3 plasma(vec3 rich, vec3 lanes, float heat) {
+  vec3 c = mix(lanes, rich, smoothstep(0.25, 1.0, heat));
+  return 1.0 - exp(-c * heat * 1.4);
 }
 
 // The surface's color at a heat: toward the lanes' deeper color below 1, as cooler gas
@@ -174,12 +419,14 @@ vec3 ramp(vec3 col, vec3 lanes, float heat) {
 
 struct Star { vec3 surface; float cover; vec3 light; };
 
-Star shade(vec2 p, vec2 c, float R, vec3 col, vec3 lanes, float gran, float grain, float spin,
-           float glow, float wind, float flares, float spots, float seed) {
+Star shade(vec2 p, vec2 c, float R, vec3 col, vec3 lanes, float gran, float convect,
+           float spin, float glow, float wind, float flares, float spots, float seed) {
   Star s;
   s.surface = vec3(0.0);
   float px = 1.0 / uFrame.z;
   float Rpx = R * uFrame.z;
+  // Its radius in the pixels its look is set in (uScale).
+  float Rlook = Rpx / uScale;
   // A star far larger than the frame, as when the size comparison zooms in on a smaller
   // star beside it, keeps its rim, glow and flames the size they'd be at a radius of half
   // the frame, so they don't flood the view. No portrait is that large: they're unchanged.
@@ -188,9 +435,9 @@ Star shade(vec2 p, vec2 c, float R, vec3 col, vec3 lanes, float gran, float grai
   float d = length(q);
   s.cover = 1.0 - smoothstep(1.0 - 1.5 * px / R, 1.0, d);
   // Surface detail fades out on a star too small on screen to show it.
-  float detail = smoothstep(18.0, 60.0, Rpx);
+  float detail = smoothstep(18.0, 60.0, Rlook);
   // A star too small to show a disk is drawn as the brightest point in its glow.
-  float point = 1.0 - smoothstep(10.0, 40.0, Rpx);
+  float point = 1.0 - smoothstep(10.0, 40.0, Rlook);
 
   if (s.cover > 0.0) {
     // The sphere, its spin axis tipped toward the viewer, turning.
@@ -201,30 +448,37 @@ Star shade(vec2 p, vec2 c, float R, vec3 col, vec3 lanes, float gran, float grai
     float a = uTime * spin + seed * 6.2831;
     vec3 sp = vec3(n.x * cos(a) + n.z * sin(a), n.y, -n.x * sin(a) + n.z * cos(a));
 
-    float heat;
+    float rim = exp(-(1.0 - d) / max(0.04 * lim, 2.5 * px / R));
+    float spotted = 1.0;
+    if (spots > 0.0) {
+      float f = fbm(sp * 2.6 + vec3(seed * 11.0, 3.0, 0.0));
+      spotted = 1.0 - spots * (0.3 * smoothstep(0.56, 0.6, f) + 0.4 * smoothstep(0.62, 0.66, f));
+    }
     if (gran > 0.0) {
-      heat = photosphere(sp, gran, grain, seed, Rpx * max(z, 0.3));
+      float marked = detail * convect;
+      float heat = mix(1.0, photosphere(sp, gran, seed, Rpx * max(z, 0.3)), marked);
+      // Gas at heat 1 is a deeper shade of the star's color the more convection marks it, as
+      // the burning gas, paler, balances it: so the disk's mean color stays the star's.
+      vec3 rich = pow(col, vec3(1.0 + 0.45 * marked));
+      // The limb: toward it the surface is seen through higher, cooler gas, so it darkens
+      // and deepens in color. At the very edge the corona's glow overlaps the disk.
+      heat *= spotted * (0.4 + 0.6 * z);
+      s.surface = plasma(rich, lanes, heat) * 1.45 + col * rim * 0.45;
     } else {
       // Cloud bands, bent by turbulence, as on a brown dwarf.
       float turb = fbm(sp * 3.0 + vec3(seed * 5.0, 0.0, uTime * 0.03));
       float band = sin((sp.y + 0.14 * turb) * 15.0 + seed * 4.0);
-      heat = 0.85 + 0.2 * band + 0.45 * (turb - 0.5);
+      float heat = mix(1.0, 0.85 + 0.2 * band + 0.45 * (turb - 0.5), detail) * spotted;
+      heat *= 1.0 - 0.3 * (1.0 - z);
+      heat += (0.3 * pow(1.0 - z, 2.0) + 1.1 * rim) * 0.3;
+      s.surface = ramp(col, lanes, heat) * 1.35;
     }
-    heat = mix(1.0, heat, detail);
-    if (spots > 0.0) {
-      float f = fbm(sp * 2.6 + vec3(seed * 11.0, 3.0, 0.0));
-      heat *= 1.0 - spots * (0.3 * smoothstep(0.56, 0.6, f) + 0.4 * smoothstep(0.62, 0.66, f));
-    }
-    // The limb: the surface is seen through cooler gas toward it, then a hot rim at the
-    // very edge, where the glow of the corona overlaps the disk.
-    float rim = exp(-(1.0 - d) / max(0.04 * lim, 2.5 * px / R));
-    heat *= 1.0 - 0.3 * (1.0 - z);
-    heat += (0.3 * pow(1.0 - z, 2.0) + 1.1 * rim) * (gran > 0.0 ? 1.0 : 0.3);
-    s.surface = ramp(col, lanes, heat) * 1.35 * (1.0 + 2.5 * point);
+    s.surface *= 1.0 + 2.5 * point;
   }
 
   // Corona: a tight halo and a wider one broken into streamers, in canvas heights so a
-  // tiny white dwarf still glows.
+  // tiny white dwarf still glows. Even a supergiant's falls to black well inside the frame,
+  // so the sky around it stays dark, not fogged by its light.
   float e = max(length(p - c) - R, 0.0);
   float Rg = R * lim;
   float angle = atan(q.y, q.x);
@@ -233,9 +487,13 @@ Star shade(vec2 p, vec2 c, float R, vec3 col, vec3 lanes, float gran, float grai
   float flow = e * (2.0 + wind) - uTime * 0.12 * wind;
   float streamers = 0.55 + (0.7 + 0.6 * wind) * fbm(around + vec3(flow, 0.0, 0.0));
   float g = 0.9 * exp(-e / (0.006 + 0.035 * Rg))
-    + 0.3 * streamers * exp(-e / (0.025 + 0.1 * Rg + 0.12 * wind))
-    + 0.02 * exp(-e / 0.3);
-  vec3 hot = mix(col, vec3(1.0), 0.35);
+    + 0.3 * streamers * exp(-e / (0.02 + 0.06 * Rg + 0.1 * wind))
+    + 0.012 * exp(-e / 0.14);
+  // Farther out it fades faster still: through the tone map's gamma, even half a percent of
+  // light reads as gray.
+  float fade = e / (0.12 + 0.25 * Rg);
+  g *= exp(-fade * fade);
+  vec3 hot = mix(col, vec3(1.0), 0.12);
   vec3 light = mix(col, hot, exp(-e / (0.02 * Rg + px))) * g * glow;
 
   // Flames: thin tongues of gas licking up from the limb and streaming outward, taller
@@ -257,8 +515,8 @@ Star shade(vec2 p, vec2 c, float R, vec3 col, vec3 lanes, float gran, float grai
   // Spikes from the telescope's optics, on a star too small to show a disk.
   if (point > 0.0) {
     vec2 r = p - c;
-    float spikes = exp(-abs(r.x) / (1.6 * px)) * exp(-abs(r.y) / uSpike)
-      + exp(-abs(r.y) / (1.6 * px)) * exp(-abs(r.x) / uSpike);
+    float spikes = exp(-abs(r.x) / (1.6 * px * uScale)) * exp(-abs(r.y) / uSpike)
+      + exp(-abs(r.y) / (1.6 * px * uScale)) * exp(-abs(r.x) / uSpike);
     light += col * spikes * 0.6 * point * glow;
   }
 
@@ -337,8 +595,8 @@ Star world(int i, vec2 p) {
   q.y /= squash;
   float d = length(q);
   s.cover = 1.0 - smoothstep(1.0 - 1.5 * px / R, 1.0, d);
-  float detail = smoothstep(8.0, 40.0, Rpx);
-  float point = 1.0 - smoothstep(1.5, 5.0, Rpx);
+  float detail = smoothstep(8.0, 40.0, Rpx / uScale);
+  float point = 1.0 - smoothstep(1.5, 5.0, Rpx / uScale);
   vec3 L = normalize(uLight[i]);
   vec3 mid = mix(col, band, 0.5);
   bool atmosphere = max(max(air.r, air.g), air.b) > 0.0;
@@ -392,15 +650,15 @@ Star world(int i, vec2 p) {
     float side = smoothstep(-0.3, 0.6, dot(dir, normalize(L.xy)));
     s.light += air * exp(-e / (0.025 * R * lim + 1.5 * px)) * 0.3 * side;
   }
-  s.light += mid * exp(-length(p - c) / (1.2 * px)) * point * 0.9;
+  s.light += mid * exp(-length(p - c) / (1.2 * px * uScale)) * point * 0.9;
   s.light *= 1.0 - s.cover;
   return s;
 }
 
 Star starAt(int i, vec2 p) {
   if (uWorld[i] > 0.5) return world(i, p);
-  return shade(p, uCenter[i], uRadius[i], uColor[i], uLanes[i], uGran[i], uGrain[i], uSpin[i],
-               uGlow[i], uWind[i], uFlares[i], uSpots[i], uSeed[i]);
+  return shade(p, uCenter[i], uRadius[i], uColor[i], uLanes[i], uGran[i], uConvect[i],
+               uSpin[i], uGlow[i], uWind[i], uFlares[i], uSpots[i], uSeed[i]);
 }
 `;
 }
@@ -411,13 +669,16 @@ uniform int uFront;
 
 void main() {
   vec2 p = (gl_FragCoord.xy - uFrame.xy) / uFrame.z;
-  vec3 col = space(p, uSeed[0]);
+  vec3 col;
+  // The sky only where a body leaves some of it showing.
   if (uCount == 1) {
     Star s = starAt(0, p);
+    col = s.cover < 1.0 ? space(uSeed[0]) : vec3(0.0);
     col = mix(col, s.surface, s.cover) + s.light;
   } else {
     Star front = starAt(uFront, p);
     Star back = starAt(1 - uFront, p);
+    col = max(front.cover, back.cover) < 1.0 ? space(uSeed[0]) : vec3(0.0);
     col = mix(col, back.surface, back.cover) + back.light * (1.0 - front.cover);
     col = mix(col, front.surface, front.cover) + front.light;
   }
@@ -438,7 +699,7 @@ uniform int uOrder[${slots}];
 
 void main() {
   vec2 p = (gl_FragCoord.xy - uFrame.xy) / uFrame.z;
-  vec3 col = space(p, uSeed[0]);
+  vec3 col = space(uSeed[0]);
   Star s[${slots}];
   for (int i = 0; i < ${slots}; i++) {
     s[i] = Star(vec3(0.0), 0.0, vec3(0.0));
@@ -468,7 +729,7 @@ uniform float uSeed;
 void main() {
   vec2 p = (gl_FragCoord.xy - uFrame.xy) / uFrame.z;
   float px = 1.0 / uFrame.z;
-  vec3 col = space(p, uSeed);
+  vec3 col = space(uSeed);
   vec3 hot = vec3(0.72, 0.84, 1.0);
   const float R = 0.028;
   float d = length(p);
@@ -507,8 +768,8 @@ void main() {
   float halo = 0.9 * exp(-e / 0.02) + 0.25 * exp(-e / 0.11);
   col += hot * halo * (1.0 + flash * 4.0);
   col += hot * flash * 0.9 * exp(-d / 0.22);
-  float spikes = exp(-abs(p.x) / (1.6 * px)) * exp(-abs(p.y) / 0.2)
-    + exp(-abs(p.y) / (1.6 * px)) * exp(-abs(p.x) / 0.2);
+  float spikes = exp(-abs(p.x) / (1.6 * px * uScale)) * exp(-abs(p.y) / 0.2)
+    + exp(-abs(p.y) / (1.6 * px * uScale)) * exp(-abs(p.x) / 0.2);
   col += hot * spikes * 0.35 * (1.0 + flash * 3.0);
   col = mix(col, hot * 2.0, 1.0 - smoothstep(R - 1.5 * px, R, d));
   outColor = vec4(finish(col), 1.0);

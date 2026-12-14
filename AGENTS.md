@@ -2328,12 +2328,118 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     (`SIZE_BY_TYPE`): the main type, then a secondary one, then a main candidate type.
     Stephenson 2-18 has no spectral type and is `s?r`, so it's drawn and titled as "a
     supergiant candidate". A candidate type otherwise counts only for a black hole (`BH?`).
-  - The shaders center the picture on `uFrame`, the free area, and the renderer caps the pixels
-    it draws (`MAX_PIXELS`).
+  - The shaders center the picture on `uFrame`, the free area.
+  - **A portrait renders as sharp as the GPU allows** (`resolution.ts`, 2026-12-14, after the
+    user found it blurry on 1440p and 4K screens). Before, every portrait rendered at most
+    1.15 million pixels (`BASE_PIXELS`), which those screens stretched 1.7 to 2.7 times.
+    - **It measures:** `ResolutionGovernor` sets the pixels so a frame takes about a quarter
+      of the GPU's time at its frame rate (`GPU_SHARE`: 8.3 ms at 30 fps, 4.2 ms for the
+      scale chain's 60), leaving three quarters of each frame free. It steps at most once a
+      second, and a step down closes what it left for 30 s.
+      - **The share is the user's call** (2026-12-14): slow devices are to be the exception,
+        and a soft portrait reads as low quality to instructors and students. It was an
+        eighth, which left an M1's or an Iris Xe's GPU (about 2.3 to 2.8 ms a million pixels,
+        estimated from their throughput, not measured) under half a Retina or 1440p laptop
+        screen; a quarter gives them about 80%.
+      - **Timed on the GPU** where the browser can (`gpuTimer`,
+        `EXT_disjoint_timer_query_webgl2`: Chrome and Edge).
+      - **Timed by waiting** where it can't (`waitTimer`: Safari, Firefox). Four times a second
+        it reads one pixel back to wait for the GPU, times an empty wait, then the frame's wait,
+        less the empty one. Against Chrome's GPU timer on 2026-12-14: 1.0 ms for 1.13, 1.4
+        for 1.49 (the empty trip is about 0.6 ms). In the running loop its readings are
+        noisier and higher, since it also counts the browser's own drawing. Before it, those
+        browsers stayed at twice the old canvas, about 57% of a MacBook's screen.
+    - **Its range** (`pixelRange`): never fewer pixels than before (`base`); it starts at
+      twice that (`start`), which the shader, half as costly since, shades in the same time;
+      the screen's own (`native`), up to 2 canvas pixels per CSS pixel and a 4K screen's 8.3
+      million.
+    - **Then exactly twice the screen's pixels each way** (`top`, decided by the user on
+      2026-12-14), where the screen's own aren't capped and that stays within 16 million
+      (`MAX_SUPERSAMPLED`): a 1440p frame, not a 4K one. Nothing between the screen's own and
+      2×: Chrome scales a canvas down by exactly 2 as a clean average, but at 3 it aliases and
+      at an uneven factor it blurs. It steps there only from the screen's own pixels, once
+      measured, and only where a 2× frame would take 85% of the budget (`AIM`); from 2× it
+      steps straight back to the screen's own. A canvas the browser refuses (a drawing buffer
+      smaller than asked; Chrome's limit is about 33.5 million) turns 2× off.
+      - **Why 2× and no more** (measured at 1440p on 2026-12-14, against a 3× render averaged
+        3 × 3, the shader's time frozen): the error fell from 5.7 at the screen's own to 1.9
+        at 2× and 3× alike; 3× also aliased (its fine contrast 14 against the reference's
+        10) and took 7.4 ms against 3.4.
+    - **Memory:** the canvas has no depth, alpha or multisampling, so it takes 8 to 12 bytes a
+      pixel in its two or three buffers: 27 to 40 MB at 1440p, 66 to 100 MB at 4K, 107 to
+      160 MB at 1440p's 2×.
+    - **`?perf` shows what it costs** over the portrait, the size comparison and the scale
+      chain (`perf.ts`, `PerfReadout.tsx`): the GPU time a frame takes against its budget and
+      how it was timed, the canvas against the screen, why there's no 2×, the last step, and
+      the canvas's memory. `?perf=wait` times frames by waiting on Chrome, to see what Safari
+      and Firefox get. For reading a school laptop's numbers off its screen.
+    - **Only sharper, not different:** what's chosen by size on screen is set in the old
+      canvas's pixels (`uScale`): the sky's stars (same places, same sizes), a star's
+      surface detail and its point-like look, spikes. The surface's finer octaves do follow
+      the real pixels: that's the added detail.
+    - Measured on an RTX 3070 (2026-12-14), with the user's own browser sharing the GPU: at
+      1440p, VY CMa and the Sun climb to 2× (5120 × 2606) within about 3 s, taking 4 to 7.5
+      ms a frame, and the size comparison 4.8; the scale chain stays at the screen's own
+      (1.6 to 2.3 ms of its 4.2); a 4K frame whole takes 1.9 ms. The black hole keeps its
+      fixed 70%.
+    - **A portrait scrolled out of view isn't drawn** (`startRenderLoop` in `lib/canvas.ts`),
+      nor in a hidden tab.
   - Their noise is read from a small 3D texture (`noiseTexture` in `renderer.ts`), one fetch
     per octave rather than hashing each lattice point. Each octave fades out by its size on
-    screen, so fine detail never shimmers, and granules are sized to the star's drawn radius
-    (`GRAIN_PER_RADIUS`) so resizing never changes the pattern.
+    screen, so fine detail never shimmers. The pattern is fixed to the sphere, so resizing
+    never changes it.
+  - **Every texture is read at an explicit level** (`textureLod`, in `noise4` too). Chrome
+    and Edge on Windows (ANGLE) run any branch holding a `texture()` read at every pixel, so
+    the surface was computed off the disk as well. Reading the noise at its one level halved
+    a star's cost on 2026-12-14, to 0.45 ms a frame at 1280 × 900 on an RTX 3070, from 0.9.
+    `shaders.test.ts` refuses `texture(` in the portrait shaders.
+  - **A star's surface burns** (`photosphere` and `plasma` in `shaders.ts`, 2026-12-14,
+    after the look of Elite Dangerous's stars, which the user named; built on general
+    qualities, not their shader). It draws turbulent convection:
+    - a flow as wide as the star's largest cells (`gran`) bends everything, slowly;
+    - where those cells well up, gas burns in regions that break into sparks at their
+      edges, brightest at their cores; where they sink, it is quiet, deeper and only mottled;
+    - eddies, octaves each half the last's size and turning over 1.4 times faster (up to a
+      limit), give the burning gas its fine structure, and their ridges veins. They follow
+      only a third of the flow: all of it stretched them into streaks;
+    - **the burning gas crackles** (`sparks`, 2026-12-14, on the user's request for finer
+      fire on large screens): the smallest eddies again, weighted more (0.88 an octave, not
+      0.74), give bright grains and dark pits down to the finest drawn, as the reference's
+      burning regions have. Up to 9 octaves, each faded out by its size on screen, so a
+      sharper render shows finer fire.
+
+    **Detail never brightens it:** burning gas is `exp(k·eddies)`, whose mean grows with the
+    eddies' variance, so the sparks' variance, and what a sharper render adds, are taken back
+    out (`spread`, by the noise's measured variance, `NOISE_VARIANCE`). Without it every disk
+    paled a little at full 1440p (VY CMa's green 0.44 against 0.43, Rigel's red 0.41
+    against 0.40).
+
+    No cells and no hard threshold: the user found granules showing only mid-disk (they
+    faded toward the limb) odd, and flat bright patches read as splotches, not fire. A
+    supergiant's burning gas gathers in regions with wide quiet stretches between, at a
+    strong contrast; a dwarf's is spread finer, more of it in veins, at a weaker contrast
+    (`dwarf`, `smoothstep(3, 8, gran)`), since its convection is weaker, and so the Sun
+    doesn't clip to flat white.
+    - **Its color stays the star's:** heat 1 is `rich`, the star's color deepened by how
+      strongly convection marks it (`pow(col, 1 + 0.45 · marked)`); cooler gas sinks toward
+      the lanes' color (`laneColor`); hotter gas burns through yellow toward white, per
+      channel, as an exposure would (`1 − e^(−c·heat)`). Saturation only falls as heat
+      rises: where it rose again past heat 1, every burning region had a pale rim.
+    - **Checked against the model colors** on 2026-12-14: each disk's mean hue (linear,
+      inside 0.9 of its radius) was within about 0.03 of its color in green, and a little
+      lower in blue, as limb darkening makes every disk (Betelgeuse 0.38 against 0.41, VY CMa
+      0.42 against 0.45, Arcturus 0.56 against 0.57, Rigel the same). With the sparks, at
+      full 1440p: Betelgeuse 0.41, VY CMa 0.43, Arcturus 0.59, the Sun 0.83 against 0.87;
+      Rigel at 1600 × 1000 within 0.01 of before, and the same at the old cap and full.
+    - **How strongly convection marks it** (`uConvect`, `convectionOf` in `renderer.ts`) is
+      by size, from a supergiant's 1 to a dwarf's 0.6, and fades by about two thirds from
+      6,500 to 9,000 K, where a star's outer layers carry their energy as radiation. Brown
+      dwarfs keep their cloud bands.
+    - **The lanes of the coolest stars** are their own color squared: below the reddest point
+      of a kind's model colors, two thirds of the temperature turned paler, not redder.
+    - The surface costs what the granules before it did (about 0.9 ms a frame with
+      `texture()` reads); with the explicit levels, half that. The sparks and the further
+      octaves cost nothing measurable at 1280 × 900.
   - Other objects get `PanelPage`.
 - **System viewer** (`/apps/system`, and each system's page, `/systems/trappist-1?compare=…`:
   see Search engines). It calls `/system`, then `/solutions` for each planet and host star
@@ -3042,8 +3148,8 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     with both stars at their layout positions.
     - A star larger than half the frame keeps the rim, glow and flames it would have at that
       size (`lim` in `shaders.ts`), so no portrait changes.
-    - Surface detail is sized for the largest the star is drawn, up to a hypergiant
-      portrait's.
+    - Surface detail stops at the same depth however large the star is drawn, so a star
+      far larger than the frame shows its surface magnified, not finer.
     - A star under 6 px is ringed. A label whose star's center is off screen points to it
       from the top of the view.
   - Radii the API derives are rounded to their uncertainty, published ones printed as

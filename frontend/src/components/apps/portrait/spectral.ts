@@ -525,11 +525,22 @@ export function deeperShade(color: [number, number, number]): [number, number, n
  * as linear sRGB with the brightest channel 1. A cool star's are its own kind's color at two
  * thirds of its temperature, so redder. Above about 9,000 K a star's color barely changes,
  * and two thirds of the temperature would be paler, not deeper, so a hot star's lanes are a
- * deeper shade of its own color instead.
+ * deeper shade of its own color instead (deeperShade). The coolest stars' lanes are too: below
+ * the reddest point of its kind's model colors (about 3,600 K) the colors turn back toward
+ * blue, so two thirds of a red supergiant's temperature would be paler than the star. Past
+ * that point the lanes become its own color squared.
  */
 export function laneColor(kelvin: number, size: SizeClass | null): [number, number, number] {
-  const cooler = starColor(kelvin * (2 / 3), size);
-  const deeper = deeperShade(starColor(kelvin, size));
+  const own = starColor(kelvin, size);
+  const deeper = deeperShade(own);
+  const reddest = BV_BRANCHES[modelKind(size)].temperatures.at(-1) ?? 0;
+  const cool = kelvin * (2 / 3);
+  const past = Math.min(Math.max((reddest - cool) / (0.25 * reddest), 0), 1);
+  const cooler = mix(
+    starColor(Math.max(cool, reddest), size),
+    own.map((c) => c * c) as [number, number, number],
+    past * past * (3 - 2 * past),
+  );
   const t = Math.min(Math.max((kelvin - 6000) / 3000, 0), 1);
   return mix(cooler, deeper, t * t * (3 - 2 * t));
 }

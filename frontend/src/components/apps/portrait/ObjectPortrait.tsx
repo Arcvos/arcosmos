@@ -5,6 +5,7 @@ import type { Insets } from "#/components/apps/viewport/insets";
 import { Eyebrow } from "#/components/apps/viewport/overlay";
 import { useViewport } from "#/components/apps/viewport/Viewport";
 import type { Portrait } from "./portrait";
+import { PerfReadout } from "./PerfReadout";
 import type { PortraitRun } from "./renderer";
 import { displayColor } from "./spectral";
 
@@ -98,6 +99,7 @@ export function PortraitCanvas({ portrait, objectId }: { portrait: Portrait; obj
           live ? "opacity-100" : "opacity-0",
         )}
       />
+      <PerfReadout insets={insets} />
     </div>
   );
 }

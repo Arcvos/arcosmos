@@ -23,7 +23,7 @@ import {
 
 /** One star to draw. */
 export interface StarSpec {
-  /** Kelvin, for its color only. */
+  /** Kelvin, for its color and how much convection shows on its surface. */
   temperature: number;
   size: SizeClass;
   flares: boolean;

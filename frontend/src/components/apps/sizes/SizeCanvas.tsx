@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "cn";
+import { PerfReadout } from "#/components/apps/portrait/PerfReadout";
 import type { BodyLook, ComparisonRun } from "#/components/apps/portrait/renderer";
 import { displayColor } from "#/components/apps/portrait/spectral";
 import { useViewport } from "#/components/apps/viewport/Viewport";
@@ -220,6 +221,7 @@ export function SizeCanvas({
             frameHeight={size.height - insets.bottom}
           />
         ))}
+      <PerfReadout insets={insets} />
     </div>
   );
 }
