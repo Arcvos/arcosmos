@@ -544,10 +544,12 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
     paper with its bibcode. It covers the famous red supergiants and hypergiants: VY CMa's
     diameter is in a paper JMDC lacks, μ Cep has no usable parallax, and Stephenson 2-18 has
     only a luminosity and a temperature.
-    - So far 15 stars: VY CMa, NML Cyg, S Per, UY Sct, KY Cyg, Westerlund 1-26, Stephenson
+    - So far 16 stars: VY CMa, NML Cyg, S Per, UY Sct, KY Cyg, Westerlund 1-26, Stephenson
       2-18, WOH G64, Alnilam, μ Cep, RW Cep, ρ Cas and the Pistol Star (2026-12-01), then
       Betelgeuse and Antares (2026-12-12), whose catalog radii rested on Hipparcos 2007's
-      parallax and, for Antares, an 800 nm diameter.
+      parallax and, for Antares, an 800 nm diameter, then Arcturus (2026-12-14), whose
+      temperature no catalog gave: the Gaia FGK benchmark stars' 4,286 ± 35 K (Heiter et al.
+      2015, Table 10). Its spectral type read as 4,487 K, too hot for a metal-poor giant.
       Research agents read each value in the paper itself (ar5iv, arXiv), quoting it; values
       they couldn't confirm, or converted themselves, were left out.
     - μ Cep deliberately has no distance: Cep OB2 membership is disputed and the other
@@ -2241,14 +2243,73 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     to three significant digits after "≈" (`roundToSignificant`). The size comparison and the
     constellations' star card rank radii the same way (`starRadius`, `radiusEvidence` in
     `sizes/radius.ts`).
-  - The portrait is drawn from the spectral type, SIMBAD types and any published temperature,
-    and its caption, in the inspector, names them. With none of those, Gaia DR4's
-    model temperature colors it (ESA's preferred value, `modelTemperature` in `format.ts`),
-    as for a star known only to Gaia; the caption says "model temperature".
-  - **Stars with strong molecular bands aren't colored as blackbodies** (`molecularClass` in
+  - The portrait is drawn from the spectral type, SIMBAD types and any published temperature
+    or measured B−V (below), and its caption, in the inspector, names them. With none of
+    those, Gaia DR4's model temperature colors it (ESA's preferred value, `modelTemperature`
+    in `format.ts`), as for a star known only to Gaia; the caption says "model temperature".
+  - **A spectral type's temperature depends on its luminosity class** (`typicalTemperature`
+    in `spectral.ts`, 2026-12-14), the class the star is drawn at, so one from its SIMBAD
+    types too. It's used only where no temperature is published.
+    - **Giants and bright giants:** van Belle et al. 2021 (ApJ 922, 163), the giants'
+      interferometric scale, G1 to M8 III.
+    - **Supergiants and hypergiants:** Levesque et al. 2005 (ApJ 628, 973), Table 5, K1 to
+      M5 I; before K1, the giants' values.
+    - **Everything else** takes main-sequence values, as do evolved stars before their scale
+      begins (a B supergiant).
+    - **Why:** on the main sequence's scale, Arcturus (K1.5 III, no published temperature)
+      was drawn at 5,028 K, nearly as white as the Sun; it is now 4,487 K, orange. Its
+      `Fe-0.5` also read as emission, as did `pec` and `He-wk`, which drew flares on K and M
+      dwarfs.
+  - **A star is colored as a model spectrum of its temperature and size, not a blackbody**
+    (`starColor` in `spectral.ts`, 2026-12-14). The colors are `model-colors.ts`: PHOENIX-ACES
+    spectra (Husser et al. 2013, solar metallicity) through the CIE 1931 functions, every
+    100 to 400 K from 2,300 to 12,000 K, for dwarfs, giants and supergiants.
+    - **Why the size matters:** a cool star's metal lines and molecular bands deepen as its
+      gravity falls, so at one temperature a supergiant is a deeper orange than a giant, and
+      a giant than a dwarf. At 3,690 K a supergiant's model has B−V 1.70, as Betelgeuse
+      dereddened has 1.71; a blackbody's is 1.28. Hot stars come out bluer than a blackbody,
+      as their visible continuum is.
+    - **The gravities** (`GRAVITY` in the script): dwarfs 4.5; giants through the Gaia FGK
+      benchmark giants (Heiter et al. 2015, Table 10), 0.5 at M to 2.85 at G; supergiants
+      Levesque et al. 2005's log g 0 for M and 0.5 to 1 for K, then a chosen climb to 2 by
+      6,600 K. The grid's lowest-gravity models break from the trend at 5,000 to 6,200 K, and
+      the curves keep above them.
+    - **Checked** at real stars' own temperatures and gravities, through Bessell's B, V and I
+      against CALSPEC's Vega: the Sun's model B−V and V−I are 0.64 and 0.72 (measured 0.653,
+      0.702), Arcturus's 1.27 and 1.30 (1.239, 1.22; it is metal-poor), Aldebaran's 1.47 and
+      1.58 (1.538, 1.67).
+    - Sizes the table has no kind for take the dwarfs': a dwarf's color barely moves with its
+      gravity. Past the table it joins the blackbody: shifted as the hottest model is above
+      12,000 K, mixed into it from 2,300 K down to 1,667 K, where the brown dwarfs' ramp
+      begins. Lanes are the same kind's color at two thirds of the temperature (`laneColor`).
+    - `uv run frontend/scripts/build-star-colors.py <download dir>` rebuilds the table (about
+      230 spectra, 6 MB each, kept in that directory), then `npx vp fmt` it in `frontend/`.
+    - A star known only to Gaia has no luminosity class, so it's colored as a dwarf at its
+      model temperature. The neighborhood's and the Gaia app's stars still take
+      `blackbodyColor` from BP − RP.
+  - **A nearby star's measured B−V sets its color's temperature where none is published**
+    (`colorTemperature` in `spectral.ts`, `nearbyBv` in `portrait.ts`, 2026-12-14): the
+    temperature at which its kind's model has its Hipparcos B−V, so the portrait shows the
+    color it was measured with. It comes before the spectral type, after a published
+    temperature.
+    - **Only where dust can't have reddened it:** within 70 pc by Hipparcos's own parallax at
+      5 sigma or better (`UNREDDENED_PC`; Aumer & Binney 2009, Sect. 4.1, after Vergely et
+      al. 1998 and Lallement et al. 2003; Holmberg et al. 2007 measure E(B−V) about 0.0065
+      from 40 to 70 pc). And a B−V known to 0.05 (`MAX_BV_ERROR`, about 80 K for a K giant).
+      A system's colors belong to neither star.
+    - **Only on the curve's hot side:** below about 3,700 K the models' B−V flattens and turns
+      back, so a B−V redder than that, or a star whose type puts it cooler, keeps its type's
+      temperature. Real M dwarfs are redder in B−V than the models reach (1.33): within 70 pc
+      the median is 1.415 at M0 and 1.57 at M4, so nearly all keep their type's.
+      Carbon, S and late M stars keep their own colors; white dwarfs, brown dwarfs and
+      Wolf-Rayet stars aren't placed.
+    - About 11,600 Hipparcos stars are within 70 pc with such a B−V (2026-12-14). Arcturus's
+      1.239 reads as about 4,300 K, against its type's 4,487 K and its measured 4,286 K.
+  - **Stars with strong molecular bands aren't colored by temperature** (`molecularClass` in
     `spectral.ts`): carbon stars, S stars and M7 or later. Their C₂, CN, ZrO and TiO absorb
     blue and green, so a blackbody at their temperature looks orange like Betelgeuse's,
-    while R Lep is deep red.
+    while R Lep is deep red. (PHOENIX models no carbon-rich atmospheres, and late M stars
+    are long-period variables, whose own colors are measured.)
     - They take the color of their own Hipparcos B−V and V−I (`photometricColor`): the B, V
       and I fluxes, a spectrum interpolated through them, then the CIE 1931 color matching
       functions. A blackbody's own colors give its color back, each linear channel within

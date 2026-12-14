@@ -1035,6 +1035,25 @@ aliases = []
   bibcode = "2017Natur.548..310O"
   note = "The fit's median reduced chi-squared is 11, from inhomogeneities over the disk."
 
+# --- Arcturus (alf Boo) ------------------------------------------------------------------
+# No hosted catalog gives Arcturus a temperature, so the apps read one off its type, K1.5 III:
+# 4,487 K on the giants' scale, 200 K too hot, since its weak metal lines ([Fe/H] -0.52,
+# the type's Fe-0.5) make its type look earlier. This is the Gaia FGK benchmark stars'
+# fundamental temperature. Its angular diameter is JMDC's, which the radius is computed from.
+
+[[star]]
+name = "* alf Boo"
+aliases = []
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 4286
+  error = 35
+  unit = "K"
+  basis = "From the H-band limb-darkened angular diameter (21.050 ± 0.210 mas, Lacour et al. 2008) and the bolometric flux (Griffin & Lynas-Gray 1999)"
+  bibcode = "2015A&A...582A..49H"
+  note = "Table 10, the Gaia FGK benchmark stars' fundamental values. Its log g there, 1.64 ± 0.09, is marked uncertain, not for calibration."
+
 # --- Names of nearby stars ---------------------------------------------------------------
 # These stars have no values here, only the names they are best known by, where SIMBAD
 # spells them otherwise (LAL 21185 for Lalande 21185, Gmb 34 for Groombridge 34, L 726-8

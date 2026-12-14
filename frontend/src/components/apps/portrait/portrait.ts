@@ -1,19 +1,21 @@
 // What an object's portrait shows, read from its published data: its spectral type, its
-// SIMBAD types and, for a single star, a published temperature. A carbon star, an S star or
-// one of M7 and later is colored instead by its measured colors, or its class's: molecular
-// bands make it redder than any blackbody (spectral.ts). The portrait is an illustration;
+// SIMBAD types and, for a single star, a published temperature or, within 70 pc, its
+// measured B-V. A star is colored as a model spectrum of its temperature and size (starColor
+// in spectral.ts). A carbon star, an S star or one of M7 and later is colored instead by its
+// measured colors, or its class's. The portrait is an illustration;
 // `basis` lists what it was drawn from, so the page can say so.
-import { NOMINAL_SOLAR_TEMPERATURE } from "@arcosmos/astronomy";
-import { modelTemperature } from "#/components/apps/format";
+import { NOMINAL_SOLAR_TEMPERATURE, parallaxDistancePc } from "@arcosmos/astronomy";
+import { modelTemperature, oneSigma } from "#/components/apps/format";
 import type { Classification, ObjectData } from "#/components/apps/lookup/types";
 import {
-  blackbodyColor,
   CLASS_COLORS,
+  colorTemperature,
   deeperShade,
   laneColor,
   molecularClass,
   parseSpectralType,
   photometricColor,
+  starColor,
   typicalTemperature,
   type SizeClass,
   type SpectralComponent,
@@ -75,6 +77,22 @@ const TEMPERATURE_BY_TYPE: [string, number][] = [
 ];
 
 const STELLAR = new Set(["star", "brown_dwarf", "multiple_star"]);
+
+/**
+ * Within this distance (pc) dust reddens a star's colors by nothing to speak of: Aumer &
+ * Binney 2009 (MNRAS 397, 1286), Sect. 4.1, after Vergely et al. 1998 and Lallement et al.
+ * 2003; Holmberg et al. 2007 measure E(B-V) about 0.0065 from 40 to 70 pc.
+ */
+const UNREDDENED_PC = 70;
+
+/**
+ * The largest error a measured B-V may have to set a star's color: about 80 K for a K
+ * giant, where the models' B-V changes 0.06 per 100 K.
+ */
+const MAX_BV_ERROR = 0.05;
+
+/** Sizes whose spectra aren't the models' (spectral.ts): no B-V places them on them. */
+const UNMODELED = new Set<SizeClass>(["white_dwarf", "brown_dwarf", "wolf_rayet"]);
 
 /**
  * The Sun is CNS5's row 0, and no catalog the API reads publishes its spectral type or
@@ -265,6 +283,25 @@ export function portraitOf(
   const vi = hipparcos("color_cousins_v_i");
   const measuredColors =
     components.length <= 1 && bv && vi ? { bv: Number(bv.value), vi: Number(vi.value) } : null;
+  // A nearby single star's measured B-V, which sets the temperature its color is drawn at
+  // where none is published: near enough to be unreddened by Hipparcos's own parallax (at
+  // 5 sigma or better), and known well enough.
+  const parallax = hipparcos("parallax");
+  const parallaxError = parallax ? oneSigma(parallax) : null;
+  const bvError = bv ? oneSigma(bv) : null;
+  const nearbyBv =
+    !published &&
+    components.length <= 1 &&
+    bv &&
+    bvError !== null &&
+    bvError <= MAX_BV_ERROR &&
+    parallax &&
+    parallaxError !== null &&
+    Number(parallax.value) >= 5 * parallaxError &&
+    parallaxDistancePc(Number(parallax.value)) <= UNREDDENED_PC
+      ? Number(bv.value)
+      : null;
+  let colorPlaced = false;
   // Last, Gaia DR4's model temperature, for a star nothing else gives one: a star known only
   // to Gaia, or one SIMBAD has no spectral type or telling type for.
   const model =
@@ -274,19 +311,26 @@ export function portraitOf(
   let colorBasis: Basis | null = null;
 
   const stars = (components.length > 0 ? components : [null]).map((c, i) => {
-    const temperature =
-      i === 0 && published
-        ? published.value
-        : c
-          ? typicalTemperature(c)
-          : (temperatureType?.[1] ?? (i === 0 && model ? model.value : null));
     const size =
       c?.size ??
       (i === 0 ? sizeType?.[1] : undefined) ??
       (objectType === "brown_dwarf" ? "brown_dwarf" : null);
-    const coolDwarf = (size ?? "dwarf") === "dwarf" && (c?.letter === "M" || c?.letter === "K");
+    // A spectral type's temperature depends on the size too: a K giant is cooler than a K dwarf.
+    const typical = c ? typicalTemperature(c, size) : (temperatureType?.[1] ?? null);
     // Molecular bands set the color of a carbon, S or late M star, not its temperature.
     const molecular = molecularClass(c);
+    // Its measured B-V places it on its kind's models, before its type: Arcturus's
+    // K1.5 III reads as 4,487 K, its B-V 1.239 as about 4,300 K, near its measured 4,286 K.
+    const fromColor =
+      i === 0 && nearbyBv !== null && !molecular && !(size && UNMODELED.has(size))
+        ? colorTemperature(nearbyBv, size, typical)
+        : null;
+    if (fromColor !== null) colorPlaced = true;
+    const temperature =
+      i === 0 && published
+        ? published.value
+        : (fromColor ?? typical ?? (i === 0 && model ? model.value : null));
+    const coolDwarf = (size ?? "dwarf") === "dwarf" && (c?.letter === "M" || c?.letter === "K");
     const colors = molecular
       ? ((i === 0 ? measuredColors : null) ?? CLASS_COLORS[molecular])
       : null;
@@ -309,12 +353,12 @@ export function portraitOf(
       spots: i === 0 && !!spotted,
       outflow: c?.letter === "LBV" || size === "wolf_rayet",
       // With nothing to set its temperature, the star is drawn white.
-      color: molecularColor ?? (temperature === null ? [1, 1, 1] : blackbodyColor(temperature)),
+      color: molecularColor ?? (temperature === null ? [1, 1, 1] : starColor(temperature, size)),
       lanes: molecularColor
         ? deeperShade(molecularColor)
         : temperature === null
           ? [1, 1, 1]
-          : laneColor(temperature),
+          : laneColor(temperature, size),
     };
     // A size only a candidate type gave is named as a candidate: "a supergiant candidate".
     const candidate = i === 0 && !c?.size && candidateSize !== undefined;
@@ -332,7 +376,8 @@ export function portraitOf(
       catalog: published.source,
     });
   }
-  if (model) {
+  if (colorPlaced) basis.push({ label: "color", value: `B−V ${nearbyBv}`, catalog: "Hipparcos" });
+  if (model && !colorPlaced) {
     basis.push({
       label: "model temperature",
       value: `${model.value} K`,

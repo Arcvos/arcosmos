@@ -1,6 +1,7 @@
 // Reading MK spectral types, and the color a star of a given temperature shows. Everything
 // here feeds an illustration: a temperature estimated from a spectral type sets a color on
 // screen and is never printed as a measurement.
+import { MODEL_COLORS } from "./model-colors";
 
 /** How big a star is drawn, from its luminosity class or SIMBAD type. Not to scale. */
 export type SizeClass =
@@ -143,12 +144,15 @@ function parseComponent(raw: string): SpectralComponent | null {
   if (brownDwarf && subclass === null && !/^[LTY](?:$|[:?/+(]|pec)/.test(text)) return null;
   const rest = text
     .slice(am ? text.indexOf(am[0]) + am[0].length : main[0].length)
-    // Ranges and alternatives (G8/K0V, M1-M2Ia), Am notation and metal indices.
+    // Metal indices (Fe-0.5) first: the ranges' pattern would take the -0.5 and leave the Fe.
+    .replace(new RegExp(`Fe[-+]?${NUMBER}`, "g"), "")
+    // Ranges and alternatives (G8/K0V, M1-M2Ia), and Am notation.
     .replace(new RegExp(`[-/][${LETTERS}]?${NUMBER}`, "g"), "")
-    .replace(new RegExp(`[khm][OBAFGKM]${NUMBER}`, "g"), "")
-    .replace(new RegExp(`Fe[-+]?${NUMBER}`, "g"), "");
+    .replace(new RegExp(`[khm][OBAFGKM]${NUMBER}`, "g"), "");
   const size = brownDwarf ? "brown_dwarf" : (luminosity(rest) ?? prefix);
-  const flags = rest.replace(/var/g, "").replace(/[^a-z]/g, "");
+  // Lower-case letters are flags (e for emission), but the e of pec, He (He-wk) or a bare Fe
+  // isn't one: K1.5IIIFe-0.5 and A0Vpec have no emission lines.
+  const flags = rest.replace(/var|pec|He|Fe/g, "").replace(/[^a-z]/g, "");
   return { letter, subclass, size, emission: flags.includes("e"), temperatureIndex: null };
 }
 
@@ -198,26 +202,95 @@ const ANCHORS: [number, number][] = [
 ];
 
 /**
- * A typical temperature for a spectral component, for its color on screen. Classes O to Y
- * use main-sequence values (giants of the same class run a little cooler), white dwarfs
- * their temperature index, and Wolf-Rayet and carbon stars a representative value.
+ * Giants' temperatures (K) by type, from van Belle et al. 2021 (ApJ 922, 163), measured for
+ * 191 giants with the Palomar Testbed Interferometer. Table 8 fits a straight line to each
+ * range of types; these are the points where the lines join, at the values Table 7 gives
+ * those types, so its other rows fall between them (K1.5 III, 4487 K). Two lines meet at K1
+ * 52 K apart, and Table 7 gives K1 III the first one's 4639 K. The paper counts types with
+ * M0 straight after K5 (K0 = 60, M0 = 66), so its line from K4 to M5.5 bends here at K5 and
+ * M0. The last fit is flat from M6 to M8 III.
  */
-export function typicalTemperature(c: SpectralComponent): number {
+const GIANT_ANCHORS: [number, number][] = [
+  [41, 5166], // G1 III
+  [51, 4639], // K1 III
+  [51.25, 4537], // K1.25 III
+  [54, 3988], // K4 III
+  [55, 3902], // K5 III
+  [60, 3816], // M0 III
+  [65.5, 3343], // M5.5 III
+  [66, 3134], // M6 III
+  [68, 3134], // M8 III
+];
+
+/**
+ * Red supergiants' temperatures (K) by type, from Levesque et al. 2005 (ApJ 628, 973),
+ * Table 5: the mean of each type's MARCS model fits, for 74 Galactic K and M supergiants. A
+ * row that spans types (K2-3) holds across them; K5-M0 is put at K5. The paper gives the M
+ * types to about 50 K and the early and mid K types to about 100 K. Before K1 the giants'
+ * values stand in, G1 III to K0 III from van Belle et al.'s Table 7: no scale here measures
+ * G supergiants, and the main sequence's would be hotter still.
+ */
+const SUPERGIANT_ANCHORS: [number, number][] = [
+  [41, 5166], // G1 III
+  [50, 4692], // K0 III
+  [51, 4100], // K1-1.5 I
+  [51.5, 4100],
+  [52, 4015], // K2-3 I
+  [53, 4015],
+  [55, 3840], // K5-M0 I
+  [60, 3790], // M0 I
+  [61, 3745], // M1 I
+  [61.5, 3710], // M1.5 I
+  [62, 3660], // M2 I
+  [62.5, 3615], // M2.5 I
+  [63, 3605], // M3 I
+  [63.5, 3550], // M3.5 I
+  [64, 3535], // M4-4.5 I
+  [64.5, 3535],
+  [65, 3450], // M5 I
+];
+
+/** The temperature at `position` along `anchors`, linear between them and held at their ends. */
+function along(anchors: [number, number][], position: number): number {
+  if (position <= anchors[0][0]) return anchors[0][1];
+  for (let i = 1; i < anchors.length; i++) {
+    const [x1, t1] = anchors[i];
+    if (position <= x1) {
+      const [x0, t0] = anchors[i - 1];
+      return t0 + ((position - x0) / (x1 - x0)) * (t1 - t0);
+    }
+  }
+  return anchors[anchors.length - 1][1];
+}
+
+/**
+ * A typical temperature for a spectral component, for its color on screen, by its class
+ * and the size it's drawn at (`size`, its own luminosity class unless the portrait read one
+ * from its SIMBAD types). A giant runs cooler than a dwarf of its type: K1.5 III is about
+ * 4,500 K, K1.5 V about 5,000 K.
+ *
+ * - Dwarfs, subgiants and stars with no luminosity class take main-sequence values.
+ * - Giants and bright giants take van Belle et al. 2021's, G1 to M8 III.
+ * - Supergiants and hypergiants take Levesque et al. 2005's, K1 to M5 I.
+ * - Before an evolved star's scale begins they take main-sequence values too (a B
+ *   supergiant, a G0 giant), and past its cool end the end's value.
+ * - White dwarfs use their temperature index, and Wolf-Rayet and carbon stars a
+ *   representative value.
+ */
+export function typicalTemperature(c: SpectralComponent, size: SizeClass | null = c.size): number {
   if (c.letter === "D") return c.temperatureIndex ? 50400 / c.temperatureIndex : 12000;
   if (c.letter === "W") return 70000;
   // LBVs swing between about 30,000 K at rest and 8,000 K in outburst.
   if (c.letter === "LBV") return 15000;
   if (c.letter === "C" || c.letter === "S") return 3000;
   const position = LETTERS.indexOf(c.letter) * 10 + (c.subclass ?? 5);
-  if (position <= ANCHORS[0][0]) return ANCHORS[0][1];
-  for (let i = 1; i < ANCHORS.length; i++) {
-    const [x1, t1] = ANCHORS[i];
-    if (position <= x1) {
-      const [x0, t0] = ANCHORS[i - 1];
-      return t0 + ((position - x0) / (x1 - x0)) * (t1 - t0);
-    }
-  }
-  return ANCHORS[ANCHORS.length - 1][1];
+  const evolved =
+    size === "giant" || size === "bright_giant"
+      ? GIANT_ANCHORS
+      : size === "supergiant" || size === "hypergiant"
+        ? SUPERGIANT_ANCHORS
+        : null;
+  return evolved && position >= evolved[0][0] ? along(evolved, position) : along(ANCHORS, position);
 }
 
 /**
@@ -243,6 +316,97 @@ export function blackbodyColor(kelvin: number): [number, number, number] {
         ? -0.9549476 * x ** 3 - 1.37418593 * x ** 2 + 2.09137015 * x - 0.16748867
         : 3.081758 * x ** 3 - 5.8733867 * x ** 2 + 3.75112997 * x - 0.37001483;
   return xyzColor(x / y, 1, (1 - x - y) / y);
+}
+
+// --- Stars' own spectra ----------------------------------------------------------------
+//
+// A star isn't a blackbody: metal lines and molecular bands dim a cool star's blue and green,
+// so a K or M star looks a deeper orange than a blackbody at its temperature, and deeper the
+// lower its surface gravity, since the bands strengthen in a thinner atmosphere. So a star is
+// colored from model spectra (model-colors.ts, built by frontend/scripts/build-star-colors.py
+// from PHOENIX-ACES), for a dwarf, a giant or a supergiant. At 3,690 K, Betelgeuse's
+// temperature, a supergiant's model has B-V 1.70, as Betelgeuse dereddened has 1.71; a
+// blackbody's is 1.28.
+
+/** Which of the model spectra's kinds a size is drawn from, by its surface gravity. */
+function modelKind(size: SizeClass | null): "dwarf" | "giant" | "supergiant" {
+  if (size === "giant" || size === "bright_giant") return "giant";
+  if (size === "supergiant" || size === "hypergiant") return "supergiant";
+  return "dwarf";
+}
+
+/**
+ * The color of a star at `kelvin` of the given size, as linear sRGB with the brightest
+ * channel 1: its model spectrum's, linear between the table's temperatures.
+ * - Hotter than the table (12,000 K), the blackbody's color, shifted as the table's hottest
+ *   model is shifted from the blackbody at its temperature, so the two meet.
+ * - Cooler (2,300 K), a mix of the table's coolest model and the blackbody, all blackbody by
+ *   1,667 K, where blackbodyColor turns to brown dwarfs' colors.
+ * A size the table has no kind for (a subgiant, a white dwarf) takes the dwarfs': a dwarf's
+ * color hardly changes with its gravity.
+ */
+export function starColor(kelvin: number, size: SizeClass | null): [number, number, number] {
+  const { temperatures } = MODEL_COLORS;
+  const rows = MODEL_COLORS[modelKind(size)];
+  const coolest = temperatures[0];
+  const hottest = temperatures[temperatures.length - 1];
+  if (kelvin >= hottest) {
+    const top = rows[rows.length - 1];
+    const blackbody = blackbodyColor(hottest);
+    return normalized(blackbodyColor(kelvin).map((c, i) => (c * top[i]) / blackbody[i]));
+  }
+  if (kelvin < coolest) {
+    const t = Math.min(Math.max((kelvin - 1667) / (coolest - 1667), 0), 1);
+    return mix(blackbodyColor(kelvin), [...rows[0]], t);
+  }
+  const i = temperatures.findIndex((t) => t > kelvin) - 1;
+  const t = (kelvin - temperatures[i]) / (temperatures[i + 1] - temperatures[i]);
+  return normalized(mix([...rows[i]], [...rows[i + 1]], t));
+}
+
+/**
+ * Each kind's B-V on the hot side of its curve, hottest first, as B-V rises while the models
+ * cool, down to where it stops rising: below about 3,700 K molecular bands flatten B-V and
+ * turn it back, so a B-V there belongs to more than one temperature.
+ */
+const BV_BRANCHES = Object.fromEntries(
+  (["dwarf", "giant", "supergiant"] as const).map((kind) => {
+    const bv = MODEL_COLORS.bv[kind];
+    let i = bv.length - 1;
+    while (i > 0 && bv[i - 1] > bv[i]) i--;
+    return [
+      kind,
+      { temperatures: MODEL_COLORS.temperatures.slice(i).reverse(), bv: bv.slice(i).reverse() },
+    ];
+  }),
+) as Record<ReturnType<typeof modelKind>, { temperatures: number[]; bv: number[] }>;
+
+/**
+ * The temperature at which a star of the given size's model spectrum has the B-V `bv`,
+ * linear between the table's temperatures, so a star drawn at it shows its measured B-V.
+ * Null where the models can't say: a B-V bluer than the hottest model's, or redder than the
+ * hot side of the curve reaches. A star whose type puts it cooler than that side's coolest
+ * (`typical`) belongs on the other side, and gets null too.
+ */
+export function colorTemperature(
+  bv: number,
+  size: SizeClass | null,
+  typical: number | null = null,
+): number | null {
+  const branch = BV_BRANCHES[modelKind(size)];
+  const last = branch.bv.length - 1;
+  if (typical !== null && typical < branch.temperatures[last]) return null;
+  if (bv < branch.bv[0] || bv > branch.bv[last]) return null;
+  const j = branch.bv.findIndex((v) => v >= bv);
+  if (j === 0) return branch.temperatures[0];
+  const t = (bv - branch.bv[j - 1]) / (branch.bv[j] - branch.bv[j - 1]);
+  return branch.temperatures[j - 1] + t * (branch.temperatures[j] - branch.temperatures[j - 1]);
+}
+
+/** A color scaled so its brightest channel is 1. */
+function normalized(color: number[]): [number, number, number] {
+  const top = Math.max(...color);
+  return [color[0] / top, color[1] / top, color[2] / top];
 }
 
 /** CIE XYZ as linear sRGB, negative channels clipped and the brightest scaled to 1. */
@@ -358,21 +522,21 @@ export function deeperShade(color: [number, number, number]): [number, number, n
 
 /**
  * The color of the dark lanes between a star's convection cells, where cooler gas sinks,
- * as linear sRGB with the brightest channel 1. A cool star's are a blackbody's at two
- * thirds of its temperature, so redder. Above about 9,000 K a blackbody's color barely
- * changes, and two thirds of the temperature would be paler, not deeper, so a hot star's
- * lanes are a deeper shade of its own color instead.
+ * as linear sRGB with the brightest channel 1. A cool star's are its own kind's color at two
+ * thirds of its temperature, so redder. Above about 9,000 K a star's color barely changes,
+ * and two thirds of the temperature would be paler, not deeper, so a hot star's lanes are a
+ * deeper shade of its own color instead.
  */
-export function laneColor(kelvin: number): [number, number, number] {
-  const cooler = blackbodyColor(kelvin * (2 / 3));
-  const deeper = blackbodyColor(kelvin).map((c) => c ** 3) as [number, number, number];
+export function laneColor(kelvin: number, size: SizeClass | null): [number, number, number] {
+  const cooler = starColor(kelvin * (2 / 3), size);
+  const deeper = deeperShade(starColor(kelvin, size));
   const t = Math.min(Math.max((kelvin - 6000) / 3000, 0), 1);
   return mix(cooler, deeper, t * t * (3 - 2 * t));
 }
 
 /**
- * A color as the portrait draws it: the blackbody color deepened a little, since a pale
- * orange on a screen doesn't read as the red dwarf it is. The hue order is unchanged.
+ * A color as the portrait draws it: the star's color deepened a little, since a pale orange
+ * on a screen doesn't read as the red dwarf it is. The hue order is unchanged.
  */
 export function displayColor(color: [number, number, number]): [number, number, number] {
   return [color[0] ** 1.35, color[1] ** 1.35, color[2] ** 1.35];

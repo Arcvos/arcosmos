@@ -2,7 +2,7 @@ import type { Measurement } from "api/rpc";
 import { describe, expect, it } from "vite-plus/test";
 import type { Classification, ObjectData } from "#/components/apps/lookup/types";
 import { portraitOf } from "./portrait";
-import { blackbodyColor, CLASS_COLORS, photometricColor } from "./spectral";
+import { CLASS_COLORS, photometricColor, starColor } from "./spectral";
 
 /** A SIMBAD type as /classifications returns it, with only the fields the portrait reads. */
 function type(
@@ -35,6 +35,21 @@ function measurement(quantity: string, value: string | number, catalog = "simbad
 }
 
 const spectralType = (value: string) => measurement("spectral_type", value);
+
+/** A Hipparcos value with its unit and error, as the API gives one. */
+function hipparcos(quantity: string, value: number, unit: string, error: number) {
+  return {
+    ...measurement(quantity, value, "hipparcos"),
+    unit,
+    uncertainty: { kind: "symmetric", value: error },
+  } as Measurement;
+}
+
+/** Arcturus's B-V and parallax from Hipparcos (van Leeuwen 2007). */
+const ARCTURUS_HIPPARCOS = [
+  hipparcos("color_johnson_b_v", 1.239, "mag", 0.006),
+  hipparcos("parallax", 88.83, "mas", 0.53),
+];
 
 /** An object as GET /objects/{identifier} returns it, with only the fields the portrait reads. */
 function object(
@@ -90,15 +105,105 @@ describe("portraitOf", () => {
     );
   });
 
-  it("keeps a blackbody's color for an ordinary star with measured colors (Betelgeuse)", () => {
+  it("keeps a model spectrum's color for an ordinary star with measured colors (Betelgeuse)", () => {
     const colors = [
       measurement("color_johnson_b_v", 1.5, "hipparcos"),
       measurement("color_cousins_v_i", 2.32, "hipparcos"),
     ];
     const portrait = portraitOf(object("star", [spectralType("M1-M2Ia-Iab"), ...colors]), [], name);
     if (portrait?.kind !== "stars") throw new Error("expected stars");
-    expect(portrait.stars[0].color).toEqual(blackbodyColor(portrait.stars[0].temperature));
+    expect(portrait.stars[0].color).toEqual(starColor(portrait.stars[0].temperature, "supergiant"));
     expect(portrait.basis.some((b) => b.label.includes("colors"))).toBe(false);
+  });
+
+  it("colors a giant as a giant of its type, by its luminosity class or SIMBAD type", () => {
+    // Arcturus: K1.5III, no published temperature, no emission lines for its Fe-0.5.
+    const arcturus = portraitOf(object("star", [spectralType("K1.5IIIFe-0.5")]), [], name);
+    if (arcturus?.kind !== "stars") throw new Error("expected stars");
+    expect(Math.round(arcturus.stars[0].temperature)).toBe(4487);
+    expect(arcturus.stars[0].flares).toBe(false);
+    expect(arcturus.stars[0].color).toEqual(starColor(arcturus.stars[0].temperature, "giant"));
+
+    // A type with no luminosity class takes the size its SIMBAD type gives.
+    const giant = [type("RG*", ["*", "Ev*", "RG*"], { main: true })];
+    const typed = portraitOf(object("star", [spectralType("K1.5")]), giant, name);
+    if (typed?.kind !== "stars") throw new Error("expected stars");
+    expect(typed.stars[0]).toMatchObject({
+      size: "giant",
+      temperature: arcturus.stars[0].temperature,
+    });
+  });
+
+  it("draws a single star within 70 pc at the temperature its measured B-V gives (Arcturus)", () => {
+    const portrait = portraitOf(
+      object("star", [spectralType("K1.5IIIFe-0.5"), ...ARCTURUS_HIPPARCOS]),
+      [],
+      name,
+    );
+    if (portrait?.kind !== "stars") throw new Error("expected stars");
+    // Its type reads as 4,487 K; its B-V on the giants' models as about 4,300 K, near its
+    // measured 4,286 K (Heiter et al. 2015).
+    expect(portrait.stars[0].temperature).toBeGreaterThan(4250);
+    expect(portrait.stars[0].temperature).toBeLessThan(4350);
+    expect(portrait.stars[0].color).toEqual(starColor(portrait.stars[0].temperature, "giant"));
+    expect(portrait.basis).toContainEqual({
+      label: "color",
+      value: "B−V 1.239",
+      catalog: "Hipparcos",
+    });
+
+    // A published temperature still leads.
+    const published = portraitOf(
+      object("star", [
+        spectralType("K1.5IIIFe-0.5"),
+        ...ARCTURUS_HIPPARCOS,
+        measurement("effective_temperature", 4286, "literature"),
+      ]),
+      [],
+      name,
+    );
+    if (published?.kind !== "stars") throw new Error("expected stars");
+    expect(published.stars[0].temperature).toBe(4286);
+    expect(published.basis.some((b) => b.label === "color")).toBe(false);
+  });
+
+  it("keeps a type's temperature where a B-V can't be trusted", () => {
+    const typeOnly = (measurements: Measurement[]) => {
+      const portrait = portraitOf(
+        object("star", [spectralType("K1.5III"), ...measurements]),
+        [],
+        name,
+      );
+      if (portrait?.kind !== "stars") throw new Error("expected stars");
+      return Math.round(portrait.stars[0].temperature);
+    };
+    // Beyond 70 pc, where dust may redden it.
+    expect(
+      typeOnly([
+        hipparcos("color_johnson_b_v", 1.239, "mag", 0.006),
+        hipparcos("parallax", 12, "mas", 0.5),
+      ]),
+    ).toBe(4487);
+    // Too uncertain a B-V, or a parallax under 5 sigma.
+    expect(
+      typeOnly([
+        hipparcos("color_johnson_b_v", 1.239, "mag", 0.08),
+        hipparcos("parallax", 88.83, "mas", 0.53),
+      ]),
+    ).toBe(4487);
+    expect(
+      typeOnly([
+        hipparcos("color_johnson_b_v", 1.239, "mag", 0.006),
+        hipparcos("parallax", 20, "mas", 5),
+      ]),
+    ).toBe(4487);
+    // Redder than the giants' models get on their hot side.
+    expect(
+      typeOnly([
+        hipparcos("color_johnson_b_v", 1.9, "mag", 0.006),
+        hipparcos("parallax", 88.83, "mas", 0.53),
+      ]),
+    ).toBe(4487);
   });
 
   it("names an S star as one, and gives a pair's colors to neither star", () => {
@@ -207,7 +312,8 @@ describe("portraitOf", () => {
     const portrait = portraitOf(object("star", [gspPhot, ucd]), [], name);
     expect(portrait?.kind).toBe("stars");
     if (portrait?.kind !== "stars") return;
-    expect(portrait.stars[0].color).toEqual(blackbodyColor(2837.0964));
+    // Nothing gives it a size, so it's drawn as a dwarf.
+    expect(portrait.stars[0].color).toEqual(starColor(2837.0964, "dwarf"));
     expect(portrait.basis).toEqual([
       { label: "model temperature", value: "2837.0964 K", catalog: "gaia-dr4" },
     ]);

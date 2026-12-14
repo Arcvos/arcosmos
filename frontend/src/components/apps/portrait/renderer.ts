@@ -236,7 +236,7 @@ function bodyUniforms(
     );
   gl.uniform1i(uniform("uCount"), bodies.length);
   gl.uniform1f(uniform("uSpike"), spike);
-  // A planet's colors are its own, linear already: displayColor is for blackbody colors.
+  // A planet's colors are its own, linear already: displayColor is for star colors.
   gl.uniform3fv(
     uniform("uColor"),
     colors((b) => (b.kind === "star" ? b.star.color : b.planet.color)),
