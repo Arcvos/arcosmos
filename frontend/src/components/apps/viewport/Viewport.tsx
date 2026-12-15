@@ -65,7 +65,7 @@ interface ViewportState {
   fullscreenCorner: boolean;
 }
 
-const ViewportContext = createContext<ViewportState>({
+const OUTSIDE: ViewportState = {
   inside: false,
   fullscreen: false,
   insets: NO_INSETS,
@@ -82,11 +82,32 @@ const ViewportContext = createContext<ViewportState>({
   bare: false,
   setBare: () => {},
   fullscreenCorner: false,
-});
+};
+
+const ViewportContext = createContext<ViewportState>(OUTSIDE);
 
 /** The viewport a visual is drawn in: whether it fills the screen, and its free area. */
 export function useViewport() {
   return useContext(ViewportContext);
+}
+
+/**
+ * A frame of another kind that a visual draws in, such as a lab's, which fills the window
+ * (components/labs/shell/): what it gives the visuals through useViewport. The rest is as
+ * outside a Viewport: no inspector, no controls row.
+ */
+export function ViewportScope({
+  value,
+  children,
+}: {
+  value: Pick<ViewportState, "fullscreen" | "insets" | "toggleFullscreen" | "exitFullscreen">;
+  children: React.ReactNode;
+}) {
+  return (
+    <ViewportContext.Provider value={{ ...OUTSIDE, ...value, inside: true }}>
+      {children}
+    </ViewportContext.Provider>
+  );
 }
 
 /**

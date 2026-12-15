@@ -3490,10 +3490,67 @@ the instructor's keys.
 - **Numbers in feedback and explanations** are printed by the engine's `rounded`: three
   significant digits, whole above a hundred. Until 2026-12-13 it cut what was below 1 to
   three decimal places, so TRAPPIST-1's 0.000553 L☉ printed as 0.001.
+- **The labs' frame** (built 2026-12-13 on the user's choice of layout D on the Claude Design
+  canvas [Scale of the universe: panel layouts](https://claude.ai/artifact/F3mpVcaLpu5kxtXTpznndK);
+  its rows B and C are the alternatives to go back to). A lab takes the whole window, with no
+  site header or footer, and floats its interface over the instrument's drawing.
+  - **A layout route,** `routes/_lab.tsx` (pathless, id `/_lab`): every page under
+    `routes/_lab/` renders in it.
+    - Its `staticData.siteChrome: false` makes the root (`__root.tsx`) leave out the site's
+      header and footer (`StaticDataRouteOption` in `router.tsx` types it).
+    - A 404 keeps them, whoever threw it: the router marks the boundary `notFound`, or the
+      root, which shows most 404s, `_notFound`.
+    - A page names its lab and its way out in its `beforeLoad`'s context, `labShell`
+      (`LabShellInfo` in `components/labs/shell/route.ts`). Route context must be
+      serializable, so the exit link carries no search.
+  - **The pieces** (`components/labs/shell/`), each placed by the page using it:
+    - `LabFrame`, the frame. It gives an instrument the viewport's context (`ViewportScope`
+      in `Viewport.tsx`), so ChainCanvas and HrCanvas run in it unchanged, and full screen
+      (F). On a phone the steps pill reserves the top and the card the bottom
+      (`useLabPiece`); on a wider screen they float, and `chrome` lists their boxes for notes
+      to keep clear of.
+    - `LabExit` and `LabFullscreen`, which the layout draws: ‹ Labs and the lab's name at the
+      top left (a round ✕ on a phone), full screen at the top right.
+    - `LabSteps`, the steps pill: back, "Step N of M", the step's title (the page's h1), a
+      segment per step, and Next (`finish` on the last, "Done" for the prototype). Its
+      `place` is `center` (the scale lab) or `right` (planned for the H–R lab, beside its
+      card).
+    - `LabCard`, the step's card: `place` bottom left, bottom right or top right; a sheet
+      across the bottom on a phone.
+    - `NoteCard` and `NoteChip` (`LabNote.tsx`), notes on the drawing: cards with values on a
+      wider screen, chips on a phone. The step's subject gets the larger (`lead`).
+    - `LabDrawer`, a body's details: from the right (a sheet on a phone), not modal. Escape
+      or × closes it, and focus goes back to what opened it.
+    - Their look is `surface.ts` (`LAB_SURFACE`).
+  - **A phone's layout below 48rem** (`md`, `useWide` in `LabFrame.tsx`), not `sm`: in a
+    window snapped to half a laptop's screen, the cards covered most of the drawing.
+  - **Not moved yet:** the H–R lab still runs in the diagram's inspector
+    (`/labs/<lab>/<activity>`).
 - **The scale of the universe** is the next lab, designed in the Claude Doc
   [Scale of the universe lab: design](https://claude.ai/artifact/WppMPQagUbaNiNuvrbSJg6). Its
-  zoom from Earth to Betelgeuse runs as a prototype at `/dev/scale` (`routes/dev/scale.tsx`,
-  2026-12-13), a 404 outside development (`import.meta.env.DEV` in `beforeLoad`).
+  zoom from Earth to Betelgeuse runs as a prototype at `/dev/scale`
+  (`routes/_lab/dev/scale.tsx`, 2026-12-13), in the labs' frame, a 404 outside development
+  (`import.meta.env.DEV` in `beforeLoad`).
+  - **The two largest bodies on the frame have a note beside each** (`notePlaces` in
+    `chain.ts`, `MAX_NOTES`, drawn by ChainCanvas with a leader line): its radius and how far
+    across it is, so a scene notes its own pair (decided by the user on 2026-12-13: more was
+    clutter). The scene's subject has the lead note, with its summary's first sentence and
+    "How this was measured", which opens the drawer (its summary and `RadiusBlock`).
+    - **No notes while the view moves** (the user's call, the same day: placed every frame,
+      they jumped about). A flight, a zoom, a drag or a resize fades them out where they are,
+      over 300 ms (`FADE_OUT_MS`). They're placed again once the view has held still for
+      350 ms (`SETTLE_MS`), then fade in over 400 ms, so a note never moves while it shows.
+    - **A step change fades the notes out as they are** (the user's call, the same day):
+      they keep the scene they were written for (`noteScene` in ChainCanvas) until they're
+      gone, then take the new scene's words (`notes(scene)` from the page). Swapped at once,
+      the lead's text and size changed in the moment before it faded.
+    - Each note tries places in order: under its body, beside it, above it (a speck's above
+      its ring first), each also slid along its side past what's in the way while it still
+      spans its body.
+    - It never hides a body it could cover whole, where there's another place, and prefers
+      open sky to another body's disk. It keeps clear of the frame's cards (`chrome`).
+  - **The card shows the scene's sentence** (`sentenceOf`) until the lab has activities;
+    their questions belong in the private repo.
   - One canvas draws every body on one row at true relative size (`components/apps/scale/`),
     with the size comparison's shader generalized to any number of bodies (`chainFragment`,
     `startChain`, drawn back to front by radius). `sizes/outcome.ts` holds what a body is

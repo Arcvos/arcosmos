@@ -19,4 +19,11 @@ declare module '@tanstack/react-router' {
   interface Register {
     router: ReturnType<typeof getRouter>
   }
+  interface StaticDataRouteOption {
+    /**
+     * False for a page that takes the whole window, as a lab does (routes/_lab.tsx): the
+     * root leaves out the site header and footer.
+     */
+    siteChrome?: boolean
+  }
 }

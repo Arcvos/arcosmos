@@ -3,13 +3,15 @@ import { cn } from "cn";
 import { PerfReadout } from "#/components/apps/portrait/PerfReadout";
 import type { BodyLook, ChainRun } from "#/components/apps/portrait/renderer";
 import { useViewport } from "#/components/apps/viewport/Viewport";
+import type { Box } from "#/components/apps/viewport/insets";
 import { focusVisual, wheelPixels } from "#/components/apps/viewport/wheel";
 import {
   anchorOf,
   cameraAt,
   clampCamera,
   flightOf,
-  labelPlaces,
+  NOTE_GAP,
+  notePlaces,
   panBy,
   rowOf,
   sceneCamera,
@@ -19,10 +21,12 @@ import {
   type Camera,
   type ChainView,
   type Flight,
+  type NotePlace,
+  type NoteSize,
   type Scene,
 } from "./chain";
 
-/** One body of the chain, as the drawing labels it. */
+/** One body of the chain, as the drawing names it. */
 export interface ChainBody {
   name: string;
   /** Its radius as the page prints it. */
@@ -44,6 +48,15 @@ type Mode =
 /** How much one key press scales the view. */
 const KEY_STEP = 1.25;
 
+/**
+ * How long the view holds still before the notes come back, so a zoom's wheel clicks don't
+ * bring them in between.
+ */
+const SETTLE_MS = 350;
+/** How long the notes take to fade out as the view starts to move, and in once it settles. */
+const FADE_OUT_MS = 300;
+const FADE_IN_MS = 400;
+
 function prefersReducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
@@ -53,8 +66,9 @@ function prefersReducedMotion() {
  * filling the Viewport, the camera on scene `scene`. Moving to the next or previous scene
  * flies the camera there (chain.ts); any other move, a reload or reduced motion cuts to it.
  * Scrolling, a pinch, a drag and the + − keys move the camera freely within a scene, 0 flies
- * it back, and ← → ask for the previous or next scene (`onStep`). Each body is named, and one
- * too small to see is ringed.
+ * it back, and ← → ask for the previous or next scene (`onStep`). Each body has a note, the
+ * page's for the scene (`notes`), placed beside it once the view holds still, clear of what
+ * `avoid` lists (the lab's cards); one too small to see is ringed.
  */
 export function ChainCanvas({
   bodies,
@@ -62,20 +76,31 @@ export function ChainCanvas({
   scene,
   seed,
   onStep,
+  notes,
+  avoid = NOTHING,
 }: {
   bodies: ChainBody[];
   scenes: Scene[];
   scene: number;
   seed: number;
   onStep: (by: 1 | -1) => void;
+  /** Each body's note in a scene, in the bodies' order. */
+  notes: (scene: number) => React.ReactNode[];
+  /** What the notes keep clear of, in the frame's CSS pixels. */
+  avoid?: readonly Box[];
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const run = useRef<ChainRun | null>(null);
-  const labels = useRef<(HTMLDivElement | null)[]>([]);
+  const noteEls = useRef<(HTMLDivElement | null)[]>([]);
+  const leaders = useRef<(HTMLSpanElement | null)[]>([]);
+  const noteSizes = useRef<(NoteSize | undefined)[]>([]);
   const rings = useRef<(HTMLDivElement | null)[]>([]);
   const [live, setLive] = useState(false);
   const [size, setSize] = useState({ width: 0, height: 0 });
+  // The scene whose notes are written, which follows `scene` once the last scene's are gone.
+  const [noteScene, setNoteScene] = useState(scene);
+  const swapping = useRef<number | undefined>(undefined);
   const { insets } = useViewport();
 
   const radii = useMemo(() => bodies.map((b) => b.value), [bodies]);
@@ -92,7 +117,7 @@ export function ChainCanvas({
   const aspect = area.width / area.height;
 
   // Read on every frame and by the listeners, which are set up once.
-  const now = { area, aspect, insets, radii, row, scenes, onStep };
+  const now = { area, aspect, insets, radii, row, scenes, onStep, avoid, scene, noteScene };
   const latest = useRef(now);
   latest.current = now;
   const mode = useRef<Mode>({ kind: "scene", index: scene });
@@ -132,25 +157,92 @@ export function ChainCanvas({
     run.current?.redraw();
   };
 
-  /** Moves each label and ring to where the frame just drawn put its body. */
-  const placeLabels = (view: ChainView) => {
-    const places = labelPlaces(view, latest.current.area);
+  // The notes stay off the drawing while it moves: placed afresh every frame of a flight or a
+  // zoom, they jumped about beside their bodies. Once the view holds still they're placed
+  // once and fade in.
+  const lastView = useRef<ChainView | null>(null);
+  const viewKey = useRef("");
+  const settling = useRef<number | undefined>(undefined);
+  const notesUp = useRef(false);
+  /** When the notes last fading out are gone (performance.now()). */
+  const notesGone = useRef(0);
+
+  /** Fades every note and ring out where it is, as it is. */
+  const hideNotes = () => {
+    if (notesUp.current) notesGone.current = performance.now() + FADE_OUT_MS;
+    notesUp.current = false;
+    for (const note of noteEls.current) {
+      if (!note) continue;
+      note.style.transitionDuration = `${FADE_OUT_MS}ms`;
+      note.style.opacity = "0";
+      note.style.pointerEvents = "none";
+      note.inert = true;
+    }
+    for (const ring of rings.current) {
+      if (!ring) continue;
+      ring.style.transitionDuration = `${FADE_OUT_MS}ms`;
+      ring.style.opacity = "0";
+    }
+  };
+
+  /** Each frame drawn: the notes go while the view moves, and come back once it settles. */
+  const onFrame = (view: ChainView) => {
+    lastView.current = view;
+    const { area: a } = latest.current;
+    const key = [a.x, a.y, a.width, a.height, ...view.radii, ...view.centers.flat()].join();
+    const moving = key !== viewKey.current || mode.current.kind === "flight";
+    viewKey.current = key;
+    if (moving) {
+      if (notesUp.current) hideNotes();
+      window.clearTimeout(settling.current);
+      settling.current = window.setTimeout(settle, SETTLE_MS);
+    } else if (notesUp.current) {
+      // Still: what they keep clear of, or their own size, may have changed.
+      placeNotes(view);
+    }
+  };
+
+  /** The view has held still: the notes are measured, placed and fade in. */
+  const settle = () => {
+    const { scene: now, noteScene: written } = latest.current;
+    // A new scene's notes take over only once the last scene's are gone: wait for them.
+    if (written !== now) {
+      settling.current = window.setTimeout(settle, 50);
+      return;
+    }
+    noteEls.current.forEach((el, i) => {
+      noteSizes.current[i] = el ? { width: el.offsetWidth, height: el.offsetHeight } : undefined;
+    });
+    if (lastView.current) placeNotes(lastView.current);
+  };
+  useEffect(
+    () => () => {
+      window.clearTimeout(settling.current);
+      window.clearTimeout(swapping.current);
+    },
+    [],
+  );
+
+  /** Moves each note and ring to where the frame just drawn put its body, and shows it. */
+  const placeNotes = (view: ChainView) => {
+    const { area: a, avoid: clear } = latest.current;
+    const places = notePlaces(view, a, noteSizes.current, clear);
+    notesUp.current = true;
     places.forEach((place, i) => {
-      const label = labels.current[i];
+      const note = noteEls.current[i];
       const ring = rings.current[i];
-      if (label) {
-        label.style.opacity = place.shown ? "1" : "0";
-        label.style.left = `${place.x}px`;
-        label.style.top = `${place.y}px`;
-        label.style.transform =
-          place.edge === "left"
-            ? "none"
-            : place.edge === "right"
-              ? "translateX(-100%)"
-              : "translateX(-50%)";
-        label.dataset.edge = place.edge ?? "";
+      if (note) {
+        note.style.transitionDuration = `${FADE_IN_MS}ms`;
+        note.style.opacity = place.shown ? "1" : "0";
+        note.style.pointerEvents = place.shown ? "auto" : "none";
+        note.inert = !place.shown;
+        note.style.left = `${place.x}px`;
+        note.style.top = `${place.y}px`;
+        note.dataset.side = place.side;
+        placeLeader(leaders.current[i], place, noteSizes.current[i]);
       }
       if (ring) {
+        ring.style.transitionDuration = `${FADE_IN_MS}ms`;
         ring.style.opacity = place.ring ? "1" : "0";
         if (place.ring) {
           ring.style.left = `${place.ring.x}px`;
@@ -160,6 +252,24 @@ export function ChainCanvas({
       }
     });
   };
+
+  // Each note's size as drawn, which places it; a note that changes size (a new step's) is
+  // placed again.
+  useEffect(() => {
+    const resize = new ResizeObserver(() => {
+      noteEls.current.forEach((el, i) => {
+        noteSizes.current[i] = el ? { width: el.offsetWidth, height: el.offsetHeight } : undefined;
+      });
+      run.current?.redraw();
+    });
+    noteEls.current.forEach((el) => el && resize.observe(el));
+    return () => resize.disconnect();
+  }, [bodies.length]);
+
+  // The lab's cards moved or changed size: the notes keep clear of them where they are now.
+  useEffect(() => {
+    run.current?.redraw();
+  }, [avoid]);
 
   useEffect(() => {
     const box = boxRef.current;
@@ -181,7 +291,7 @@ export function ChainCanvas({
         const { aspect: a, radii: r, row: x } = latest.current;
         return viewOf(cameraNow(performance.now()), r, x, a);
       };
-      const started = startChain(canvas, looks, seed, latest.current.insets, view, placeLabels);
+      const started = startChain(canvas, looks, seed, latest.current.insets, view, onFrame);
       if (started) {
         run.current = started;
         setLive(true);
@@ -202,12 +312,19 @@ export function ChainCanvas({
   }, [insets]);
 
   // A new scene: the next or previous is flown to, following the body the two share; any
-  // other is cut to.
+  // other is cut to. The notes fade out at once as they are, still the last scene's, and
+  // take the new scene's (another lead) only once they're gone, so none changes as it goes.
   const shownScene = useRef(scene);
   useEffect(() => {
     const previous = shownScene.current;
     shownScene.current = scene;
     if (previous === scene) return;
+    hideNotes();
+    window.clearTimeout(swapping.current);
+    swapping.current = window.setTimeout(
+      () => setNoteScene(scene),
+      Math.max(0, notesGone.current - performance.now()),
+    );
     const { radii: r, row: x, scenes: s } = latest.current;
     if (Math.abs(scene - previous) === 1) {
       flyTo(scene, x[anchorOf(s[previous], s[scene], r)]);
@@ -285,6 +402,7 @@ export function ChainCanvas({
   }
 
   const names = bodies.map((b) => `${b.name} (radius ${b.radius})`).join(", ");
+  const written = notes(noteScene);
   return (
     <div ref={boxRef} className="absolute inset-0 overflow-hidden">
       <canvas
@@ -303,7 +421,7 @@ export function ChainCanvas({
         )}
       />
       {bodies.map((body, i) => (
-        <div key={`ring-${body.name}`}>
+        <div key={`note-${body.name}`}>
           <div
             ref={(el) => {
               rings.current[i] = el;
@@ -313,25 +431,53 @@ export function ChainCanvas({
           />
           <div
             ref={(el) => {
-              labels.current[i] = el;
+              noteEls.current[i] = el;
             }}
-            aria-hidden
-            className="group/label pointer-events-none absolute opacity-0 transition-opacity duration-200"
+            // Hidden until the first frame places it.
+            inert
+            className="pointer-events-none absolute top-0 left-0 w-max opacity-0 transition-opacity duration-200"
           >
-            <div className="flex flex-col items-center rounded-md bg-background/55 px-2 py-1 text-center leading-tight backdrop-blur-sm">
-              <span className="text-sm font-medium whitespace-nowrap text-foreground/95">
-                <span className="hidden group-data-[edge=left]/label:inline">← </span>
-                {body.name}
-                <span className="hidden group-data-[edge=right]/label:inline"> →</span>
-              </span>
-              <span className="font-mono text-[11px] whitespace-nowrap text-muted-foreground">
-                {body.radius}
-              </span>
-            </div>
+            <span
+              ref={(el) => {
+                leaders.current[i] = el;
+              }}
+              aria-hidden
+              className="pointer-events-none absolute hidden bg-foreground/60"
+            />
+            {written[i]}
           </div>
         </div>
       ))}
       <PerfReadout insets={insets} />
     </div>
   );
+}
+
+const NOTHING: readonly Box[] = [];
+
+/**
+ * A note's leader: a line across the gap between it and its body, from where the note
+ * says it meets the note. Hidden for a note with none (at an edge, inside a disk).
+ */
+function placeLeader(line: HTMLSpanElement | null, place: NotePlace, size: NoteSize | undefined) {
+  if (!line) return;
+  if (place.leader === null || !size) {
+    line.style.display = "none";
+    return;
+  }
+  const along = `${place.leader}px`;
+  const gap = `${NOTE_GAP}px`;
+  const s = line.style;
+  s.display = "block";
+  if (place.side === "below" || place.side === "above") {
+    s.left = along;
+    s.top = place.side === "below" ? `-${gap}` : `${size.height}px`;
+    s.width = "1px";
+    s.height = gap;
+  } else {
+    s.top = along;
+    s.left = place.side === "right" ? `-${gap}` : `${size.width}px`;
+    s.width = gap;
+    s.height = "1px";
+  }
 }

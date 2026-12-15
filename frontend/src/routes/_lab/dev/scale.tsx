@@ -1,6 +1,8 @@
 import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 import { PROTOTYPE_BODIES, PROTOTYPE_SCENES } from "#/components/apps/scale/prototype";
 import { ScaleView } from "#/components/apps/scale/ScaleView";
+import type { PageLink } from "#/components/labs/LabStep";
+import type { LabShellInfo } from "#/components/labs/shell/route";
 import { pageHead } from "#/lib/site";
 import { viewChain } from "#/server/scale";
 
@@ -16,15 +18,28 @@ function sceneOf(raw: unknown) {
     : undefined;
 }
 
-// The scale instrument's prototype, from Earth to Betelgeuse: only under `vp dev`. Vite
-// replaces `import.meta.env.DEV` with false in `vp build`, so a deployed site answers 404.
-export const Route = createFileRoute("/dev/scale")({
+/** The page of a scene, from 0: the first is the bare path. */
+function sceneLink(index: number): PageLink {
+  return { to: "/dev/scale", search: index > 0 ? { scene: index + 1 } : {} };
+}
+
+const SHELL: LabShellInfo = {
+  title: "Scale of the universe",
+  tag: "Prototype",
+  exit: { link: { to: "/labs" }, label: "Labs" },
+};
+
+// The scale instrument's prototype, from Earth to Betelgeuse, in the labs' frame
+// (routes/_lab.tsx): only under `vp dev`. Vite replaces `import.meta.env.DEV` with false in
+// `vp build`, so a deployed site answers 404.
+export const Route = createFileRoute("/_lab/dev/scale")({
   validateSearch: (search: Record<string, unknown>): ScaleSearch => {
     const scene = sceneOf(search.scene);
     return scene !== undefined ? { scene } : {};
   },
   beforeLoad: () => {
     if (!import.meta.env.DEV) throw notFound();
+    return { labShell: SHELL };
   },
   loader: () => viewChain({ data: PROTOTYPE_BODIES }),
   // A new scene changes only the camera: the bodies stay loaded.
@@ -47,12 +62,9 @@ function ScalePrototype() {
       chain={chain}
       scenes={PROTOTYPE_SCENES}
       scene={scene - 1}
-      onScene={(index) =>
-        void navigate({
-          search: index > 0 ? { scene: index + 1 } : {},
-          resetScroll: false,
-        })
-      }
+      link={sceneLink}
+      finish={{ link: SHELL.exit.link, label: "Done" }}
+      onScene={(index) => void navigate({ search: index > 0 ? { scene: index + 1 } : {} })}
     />
   );
 }

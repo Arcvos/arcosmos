@@ -1,4 +1,4 @@
-import { HeadContent, Link, Scripts, createRootRoute } from '@tanstack/react-router'
+import { HeadContent, Link, Scripts, createRootRoute, useMatches } from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
 import { AppCards } from '#/components/apps/AppCards'
@@ -71,6 +71,14 @@ function NotFound() {
 }
 
 function RootDocument({ children }: { children: React.ReactNode }) {
+  // A page that takes the whole window (a lab, routes/_lab.tsx) has no site header or
+  // footer. A page that wasn't found has them, wherever its address was: the router marks
+  // the route showing the 404 as `notFound`, or the root, which shows most, as `_notFound`.
+  const siteChrome = useMatches({
+    select: (matches) =>
+      !matches.some((m) => m.staticData.siteChrome === false) ||
+      matches.some((m) => m.status === 'notFound' || m._notFound === true),
+  })
   return (
     <html lang="en" className="dark">
       <head>
@@ -78,9 +86,9 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       </head>
       <body>
         <TooltipProvider delayDuration={150}>
-          <SiteHeader />
+          {siteChrome && <SiteHeader />}
           {children}
-          <SiteFooter />
+          {siteChrome && <SiteFooter />}
         </TooltipProvider>
         <TanStackDevtools
           config={{

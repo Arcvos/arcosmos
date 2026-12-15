@@ -1,18 +1,17 @@
-import { useMemo } from "react";
-import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
-import { cn } from "cn";
-import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
+import { useCallback, useMemo, useState } from "react";
 import { inProse } from "#/components/apps/head-text";
+import { RadiusBlock } from "#/components/apps/lookup/RadiusBlock";
+import { summaryOfObject } from "#/components/apps/lookup/summary";
 import { seedOf } from "#/components/apps/portrait/ObjectPortrait";
-import { outcomeOf, radiusLine, radiusSource, type Outcome } from "#/components/apps/sizes/outcome";
+import { diameterText, type ArticleSide } from "#/components/apps/sizes/article";
+import { outcomeOf, radiusLine, type Outcome } from "#/components/apps/sizes/outcome";
 import { ratioAbout } from "#/components/apps/sizes/radius";
-import { AppPage, PageBody, PanelPage, Viewport } from "#/components/apps/viewport/Viewport";
-import {
-  ViewportPanel,
-  type HelpItem,
-  type PanelHeader,
-} from "#/components/apps/viewport/ViewportPanel";
-import { Button } from "#/components/ui/button";
+import type { PageLink } from "#/components/labs/LabStep";
+import { LabCard } from "#/components/labs/shell/LabCard";
+import { LabDrawer } from "#/components/labs/shell/LabDrawer";
+import { useLabShell } from "#/components/labs/shell/LabFrame";
+import { NoteCard, NoteChip, NoteTitle, NoteValues } from "#/components/labs/shell/LabNote";
+import { LabSteps } from "#/components/labs/shell/LabSteps";
 import type { viewChain } from "#/server/scale";
 import { bodiesOf } from "./chain";
 import { ChainCanvas, type ChainBody } from "./ChainCanvas";
@@ -23,120 +22,207 @@ export type Chain = Awaited<ReturnType<typeof viewChain>>;
 
 type Drawn = Extract<Outcome, { kind: "body" }>;
 
+/** A body of the chain with what its note and details say of it. */
+interface Body {
+  drawn: Drawn;
+  side: ArticleSide;
+  name: string;
+  radius: string;
+  across: string;
+  /** Its summary's sentences: what it is, how far, how large. */
+  summary: string[];
+}
+
 /**
- * The scale instrument: the chain's bodies in a row at their true relative size, one scene
- * at a time (`scene`, from 0), the camera flying from each to the next. The inspector says
- * what the scene shows, its bodies' radii with their sources, and steps through the scenes
- * (`onScene`). If any body can't be drawn, the panel says which and why.
+ * The scale instrument in a lab's frame (routes/_lab.tsx): the chain's bodies in a row at
+ * their true relative size, one step (a scene) at a time, the camera flying from each to the
+ * next. Each body has a note beside it, its radius and how far across it is; the scene's
+ * subject, the body it adds, has the larger note, with what it is. A note opens its body's
+ * details: its summary, and where its radius comes from. The step's card says what the scene
+ * shows. If any body can't be drawn, the card says which and why.
  */
 export function ScaleView({
   chain,
   scenes,
   scene,
+  link,
+  finish,
   onScene,
 }: {
   chain: Chain;
   scenes: ScaleScene[];
+  /** The scene shown, from 0. */
   scene: number;
+  /** The page of the scene at an index. */
+  link: (index: number) => PageLink;
+  /** Where the last scene leads, and what its button says. */
+  finish?: { link: PageLink; label: string };
+  /** Goes to the scene at an index, from the drawing's keys. */
   onScene: (index: number) => void;
 }) {
+  const { chrome } = useLabShell();
   const outcomes = useMemo(() => chain.sides.map(outcomeOf), [chain]);
-  const drawn = outcomes.filter((o): o is Drawn => o.kind === "body");
-  const bodies = useMemo(
-    (): ChainBody[] =>
-      outcomes.flatMap((o) =>
-        o.kind === "body"
-          ? [
-              {
-                name: o.object.canonical_name,
-                radius: radiusLine(o.radius),
-                value: o.radius.value,
-                look: o.look,
-              },
-            ]
-          : [],
-      ),
-    [outcomes],
-  );
-  const seed = useMemo(() => seedOf(bodies.map((b) => b.name).join("|")), [bodies]);
-  const calls = callsOf(chain);
-  const title = <PrototypeTitle />;
+  const { bodies, drawing } = useMemo(() => {
+    const bodies = outcomes.flatMap((o, i): Body[] => {
+      if (o.kind !== "body") return [];
+      const result = chain.sides[i].classifications;
+      const classifications = result && "data" in result ? result.data : [];
+      const side: ArticleSide = {
+        object: o.object,
+        catalogs: o.catalogs,
+        radius: o.radius,
+        classifications,
+        body: o.look.kind,
+      };
+      return [
+        {
+          drawn: o,
+          side,
+          name: o.object.canonical_name,
+          radius: radiusLine(o.radius),
+          across: diameterText(side),
+          summary: summaryOfObject(o.object, o.catalogs, classifications),
+        },
+      ];
+    });
+    const drawing = bodies.map((b): ChainBody => ({
+      name: b.name,
+      radius: b.radius,
+      value: b.drawn.radius.value,
+      look: b.drawn.look,
+    }));
+    return { bodies, drawing };
+  }, [chain, outcomes]);
+  const seed = useMemo(() => seedOf(drawing.map((b) => b.name).join("|")), [drawing]);
 
-  if (drawn.length < outcomes.length) {
-    const notices = outcomes.flatMap((o) =>
-      o.kind === "problem"
-        ? [{ tone: "error" as const, text: `${o.title}. ${o.text ?? ""}`.trim() }]
-        : [],
-    );
+  // The body whose details are open, kept while the drawer slides away.
+  const [details, setDetails] = useState<{ index: number; open: boolean } | null>(null);
+  const close = useCallback(() => setDetails((d) => d && { ...d, open: false }), []);
+
+  if (bodies.length < outcomes.length) {
     return (
-      <PanelPage
-        pending={false}
-        panel={
-          <ViewportPanel inline search={title} pending={false} header={null} notices={notices} />
-        }
-      >
+      <LabCard label="Why the chain can't be drawn" eyebrow="Can't draw the chain">
+        {outcomes.flatMap((o) =>
+          o.kind === "problem"
+            ? [
+                <p key={o.query} className="text-sm leading-relaxed text-foreground/85">
+                  <span className="font-semibold text-foreground">{o.title}.</span> {o.text}
+                </p>,
+              ]
+            : [],
+        )}
         <p className="text-sm text-muted-foreground">
           Every body of the chain must have a radius to be drawn.
         </p>
-      </PanelPage>
+      </LabCard>
     );
   }
 
   const index = Math.min(Math.max(scene, 0), scenes.length - 1);
-  const shown = scenes[index];
-  const inScene = bodiesOf(shown.scene).map((i) => drawn[i]);
-  const header: PanelHeader = {
-    eyebrow: `Scene ${index + 1} of ${scenes.length}`,
-    heading: "Scale of the universe:",
-    title: shown.title,
-    facts: inScene.map((o) => ({
-      label: o.object.canonical_name,
-      value: radiusLine(o.radius),
-      source: radiusSource(o.radius, o.catalogs),
-    })),
-    origin: chain.origin,
-    calls,
+  const inScene = bodiesOf(scenes[index].scene);
+  const shown = details ? bodies[details.index] : null;
+  /** Each body's note in a scene, the scene's subject (the body it adds, last) the lead. */
+  const notesIn = (s: number) => {
+    const own = bodiesOf(scenes[s].scene);
+    const lead = own[own.length - 1];
+    return bodies.map((body, i) => (
+      <BodyNote
+        key={body.name}
+        body={body}
+        lead={i === lead}
+        onOpen={() => setDetails({ index: i, open: true })}
+      />
+    ));
   };
 
   return (
-    <AppPage>
-      <Viewport
-        panel={
-          <ViewportPanel search={title} pending={false} header={header} help={scaleHelp}>
-            <SceneStepper
-              scenes={scenes}
-              index={index}
-              sentence={sentenceOf(inScene)}
-              onScene={onScene}
-            />
-          </ViewportPanel>
-        }
-      >
-        <ChainCanvas
-          bodies={bodies}
-          scenes={scenes.map((s) => s.scene)}
-          scene={index}
-          seed={seed}
-          onStep={(by) => {
-            const next = index + by;
-            if (next >= 0 && next < scenes.length) onScene(next);
-          }}
-        />
-      </Viewport>
-      <PageBody>
-        <section className="flex max-w-3xl flex-col gap-2 text-sm text-muted-foreground">
-          <h2 className="font-display text-base font-semibold text-foreground">
-            A prototype, shown only in development
-          </h2>
-          <p>
-            The size half of the scale-of-the-universe lab: each body at its true size, in a row,
-            the camera pulling back from one scene to the next on a log scale. Radii are the size
-            comparison&apos;s, as the API gives them; the planets wear NASA&apos;s maps, and the
-            stars are drawn as the object lookup draws them.
-          </p>
-        </section>
-      </PageBody>
-    </AppPage>
+    <>
+      <ChainCanvas
+        bodies={drawing}
+        scenes={scenes.map((s) => s.scene)}
+        scene={index}
+        seed={seed}
+        onStep={(by) => {
+          const next = index + by;
+          if (next >= 0 && next < scenes.length) onScene(next);
+        }}
+        notes={notesIn}
+        avoid={chrome}
+      />
+      <LabSteps
+        steps={scenes.map((s, i) => ({ title: s.title, done: i < index }))}
+        index={index}
+        link={link}
+        place="center"
+        finish={finish}
+      />
+      <LabCard label="What this step shows" eyebrow="In this step">
+        <p className="text-base leading-snug font-semibold">
+          {sentenceOf(inScene.map((i) => bodies[i].drawn))}
+        </p>
+      </LabCard>
+      <LabDrawer open={details?.open ?? false} title={shown?.name ?? ""} onClose={close}>
+        {shown && (
+          <>
+            {shown.summary.map((sentence) => (
+              <p key={sentence} className="text-sm leading-relaxed text-foreground/85">
+                {sentence}
+              </p>
+            ))}
+            <RadiusBlock object={shown.side.object} catalogs={shown.side.catalogs} />
+          </>
+        )}
+      </LabDrawer>
+    </>
+  );
+}
+
+/**
+ * A body's note: on a wider screen a card with its radius and diameter (the subject's with
+ * the first sentence of its summary, and a way to how its radius was measured); on a phone
+ * a chip with its radius. Each opens the body's details.
+ */
+function BodyNote({ body, lead, onOpen }: { body: Body; lead: boolean; onOpen: () => void }) {
+  const openLabel = `${body.name}: show its details`;
+  const values: [string, string][] = [
+    ["Radius", body.radius],
+    ["Across", body.across],
+  ];
+  return (
+    <>
+      {lead ? (
+        <NoteCard lead className="hidden md:flex">
+          <div className="flex flex-col gap-1.5">
+            <NoteTitle lead>{body.name}</NoteTitle>
+            {body.summary[0] && (
+              <p className="text-[13px] leading-normal text-foreground/80">{body.summary[0]}</p>
+            )}
+          </div>
+          <div className="h-px bg-foreground/10" />
+          <NoteValues rows={values} />
+          <button
+            type="button"
+            onClick={onOpen}
+            className="self-start text-xs text-nebula-soft underline-offset-3 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            How this was measured
+          </button>
+        </NoteCard>
+      ) : (
+        <NoteCard onOpen={onOpen} openLabel={openLabel} className="hidden md:flex">
+          <NoteTitle>{body.name}</NoteTitle>
+          <NoteValues rows={values} />
+        </NoteCard>
+      )}
+      <NoteChip
+        lead={lead}
+        title={body.name}
+        value={body.radius}
+        onOpen={onOpen}
+        openLabel={openLabel}
+        className="md:hidden"
+      />
+    </>
   );
 }
 
@@ -148,99 +234,4 @@ function sentenceOf(bodies: Drawn[]) {
   }
   const [larger, smaller] = [...bodies].sort((a, b) => b.radius.value - a.radius.value);
   return `${inProse(larger.object.canonical_name, true)} is about ${ratioAbout(larger.radius, smaller.radius)} times as wide as ${inProse(smaller.object.canonical_name)}.`;
-}
-
-/** The calls the page made: each body's object, then its classifications. */
-function callsOf(chain: Chain): ApiCall[] {
-  return chain.sides.flatMap((side): ApiCall[] => {
-    const object: ApiCall = {
-      label: side.query,
-      path: `/objects/${pathSegment(side.query)}`,
-      body: side.object,
-    };
-    if (!("data" in side.object) || !side.classifications) return [object];
-    return [
-      object,
-      {
-        label: `${side.query}'s classifications`,
-        path: `/objects/${side.object.data.id}/classifications`,
-        body: side.classifications,
-      },
-    ];
-  });
-}
-
-function scaleHelp(): HelpItem[] {
-  return [
-    { keys: "→ ←", does: "Next and previous scene, with the drawing focused" },
-    { keys: "Scroll", does: "Zoom about the pointer" },
-    { keys: "Drag", does: "Move along the row" },
-    { keys: "Pinch", does: "Zoom, on a touch screen" },
-    { keys: "+ −", does: "Zoom in and out" },
-    { keys: "0", does: "Back to the scene" },
-  ];
-}
-
-/** The panel's top row: what this is, in place of a search box. */
-function PrototypeTitle() {
-  return (
-    <div className="flex h-9 items-center gap-2 px-1">
-      <span className="text-sm font-medium text-foreground">Scale of the universe</span>
-      <span className="rounded-full border border-nebula/40 bg-nebula/15 px-2 py-0.5 text-[11px] font-medium text-nebula-soft">
-        Prototype
-      </span>
-    </div>
-  );
-}
-
-/** The scene's sentence, and steps back and forward through the scenes. */
-function SceneStepper({
-  scenes,
-  index,
-  sentence,
-  onScene,
-}: {
-  scenes: ScaleScene[];
-  index: number;
-  sentence: string;
-  onScene: (index: number) => void;
-}) {
-  const last = index === scenes.length - 1;
-  return (
-    <div className="flex flex-col gap-3">
-      <p className="text-sm leading-relaxed text-foreground/90">{sentence}</p>
-      <div className="flex items-center gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={index === 0}
-          onClick={() => onScene(index - 1)}
-        >
-          <ArrowLeftIcon data-icon="inline-start" />
-          Back
-        </Button>
-        <ol className="flex flex-1 items-center justify-center gap-1.5">
-          {scenes.map((s, i) => (
-            <li key={s.title}>
-              <button
-                type="button"
-                aria-label={`Scene ${i + 1}: ${s.title}`}
-                aria-current={i === index ? "step" : undefined}
-                title={s.title}
-                onClick={() => onScene(i)}
-                className={cn(
-                  "block size-2 rounded-full transition-colors",
-                  i === index ? "bg-nebula" : "bg-foreground/25 hover:bg-foreground/50",
-                )}
-              />
-            </li>
-          ))}
-        </ol>
-        <Button size="sm" disabled={last} onClick={() => onScene(index + 1)}>
-          Next
-          <ArrowRightIcon data-icon="inline-end" />
-        </Button>
-      </div>
-    </div>
-  );
 }

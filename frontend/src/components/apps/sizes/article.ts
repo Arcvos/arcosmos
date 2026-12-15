@@ -151,11 +151,22 @@ function answerOf(larger: ArticleSide, smaller: ArticleSide): string[] {
 /** A body's diameter in a sentence: "about 1.01 billion km (628 million miles)". */
 function diameterProse(side: ArticleSide) {
   const km = diameterKm(side);
+  const words = (value: number) => diameterWords(side, value);
+  return `${side.radius.kind === "sun" ? "" : "about "}${words(km)} km (${words(km / KM_PER_MILE)} miles)`;
+}
+
+/** A body's diameter in km, as a lab's note on it prints it: "about 35.3 million km". */
+export function diameterText(side: ArticleSide) {
+  const sun = side.radius.kind === "sun";
+  return `${sun ? "" : "about "}${diameterWords(side, diameterKm(side))} km`;
+}
+
+/** A length from a body's diameter, rounded as its radius allows: "1.01 billion". */
+function diameterWords(side: ArticleSide, value: number) {
   const sun = side.radius.kind === "sun";
   const error = sun ? null : relativeErrorOf(side);
   const digits = sun ? SUN_DIGITS : error === null ? 3 : PROSE_DIGITS;
-  const words = (value: number) => amount(value, error, digits).text;
-  return `${sun ? "" : "about "}${words(km)} km (${words(km / KM_PER_MILE)} miles)`;
+  return amount(value, error, digits).text;
 }
 
 /**

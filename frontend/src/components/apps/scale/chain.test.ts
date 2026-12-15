@@ -2,7 +2,10 @@ import { describe, expect, it } from "vite-plus/test";
 import { FIT_HEIGHT, layoutAt } from "#/components/apps/sizes/layout";
 import {
   ROW_GAP,
+  MAX_NOTES,
   MIN_RING,
+  NOTE_GAP,
+  NOTE_MARGIN,
   RING,
   SOLO,
   TINY,
@@ -11,14 +14,16 @@ import {
   cameraAt,
   clampCamera,
   flightOf,
-  labelPlaces,
+  notePlaces,
   panBy,
   rowOf,
   sceneCamera,
   viewOf,
   zoomAbout,
+  type NotePlace,
   type Scene,
 } from "./chain";
+import type { Box } from "#/components/apps/viewport/insets";
 import { PROTOTYPE_BODIES, PROTOTYPE_SCENES } from "./prototype";
 
 /** Earth, Jupiter, the Sun and Betelgeuse, in solar radii. */
@@ -196,58 +201,165 @@ describe("the free camera", () => {
   });
 });
 
-describe("labelPlaces", () => {
-  const area = { x: 380, y: 64, width: 1060, height: 760 };
+describe("notePlaces", () => {
+  const area = { x: 0, y: 0, width: 1440, height: 828 };
   const aspect = area.width / area.height;
+  /** Each note drawn this size, about a note card's on a desktop. */
+  const NOTE = { width: 220, height: 90 };
+  const sizes = (n: number) => Array.from({ length: n }, () => NOTE);
+  const at = (scene: Scene, a = area, avoid: Box[] = []) => {
+    const ratio = a.width / a.height;
+    const view = viewOf(sceneCamera(scene, RADII, ROW, ratio), RADII, ROW, ratio);
+    return { view, places: notePlaces(view, a, sizes(RADII.length), avoid) };
+  };
+  const boxOf = (p: NotePlace): Box => ({
+    left: p.x,
+    top: p.y,
+    right: p.x + NOTE.width,
+    bottom: p.y + NOTE.height,
+  });
+  const overlap = (a: Box, b: Box) =>
+    a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
-  it("rings a body too small to see and names it above", () => {
-    const view = viewOf(sceneCamera(SCENES[3], RADII, ROW, aspect), RADII, ROW, aspect);
-    const places = labelPlaces(view, area);
+  it("rings a body too small to see and notes it clear of its ring", () => {
+    const { view, places } = at(SCENES[3]);
     const sun = places[2];
     expect(view.radii[2] * area.height).toBeLessThan(TINY);
     expect(sun.shown).toBe(true);
     expect(sun.ring).not.toBeNull();
-    expect(sun.y).toBeLessThan(sun.ring!.y);
+    const { x, y, r } = sun.ring!;
+    const box = boxOf(sun);
+    const nearest = Math.hypot(
+      x - Math.max(box.left, Math.min(box.right, x)),
+      y - Math.max(box.top, Math.min(box.bottom, y)),
+    );
+    expect(nearest).toBeGreaterThanOrEqual(r + NOTE_GAP - 0.5);
     expect(places[3].shown).toBe(true);
     expect(places[3].ring).toBeNull();
   });
 
-  it("leaves bodies beside a named point of light to it", () => {
-    const view = viewOf(sceneCamera(SCENES[3], RADII, ROW, aspect), RADII, ROW, aspect);
-    const places = labelPlaces(view, area);
+  it("leaves bodies beside a noted point of light to it", () => {
+    const { places } = at(SCENES[3]);
     expect(places[0].shown).toBe(false);
     expect(places[1].shown).toBe(false);
   });
 
-  it("names a body whose center is off the frame at the top, pointing to it", () => {
+  it("notes a body beside it where its disk leaves no room below", () => {
+    const { view, places } = at(SCENES[3]);
+    const x = area.width / 2 + view.centers[3][0] * area.height;
+    const r = view.radii[3] * area.height;
+    const big = places[3];
+    expect(["right", "left"]).toContain(big.side);
+    if (big.side === "right") expect(big.x).toBeGreaterThanOrEqual(x + r + NOTE_GAP - 0.5);
+    else expect(big.x + NOTE.width).toBeLessThanOrEqual(x - r - NOTE_GAP + 0.5);
+  });
+
+  it("notes a body whose center is off the frame at that edge, pointing to it", () => {
     // The Sun a frame's width in radius, its left edge a quarter of the way into the right half.
     const scale = aspect / RADII[2];
     const camera = { scale, x: ROW[2] - RADII[2] - aspect / 4 / scale };
     const view = viewOf(camera, RADII, ROW, aspect);
     const right = area.x + area.width;
     expect(area.x + area.width / 2 + view.centers[2][0] * area.height).toBeGreaterThan(right);
-    expect(labelPlaces(view, area)[2]).toMatchObject({
+    expect(notePlaces(view, area, sizes(RADII.length))[2]).toMatchObject({
       shown: true,
-      edge: "right",
-      x: right - 12,
-      y: area.y + 12,
+      side: "edge-right",
+      x: right - NOTE_MARGIN - NOTE.width,
+      leader: null,
     });
   });
 
   it("hides a body that doesn't reach the frame", () => {
-    const view = viewOf(sceneCamera(SCENES[0], RADII, ROW, aspect), RADII, ROW, aspect);
-    const places = labelPlaces(view, area);
+    const { places } = at(SCENES[0]);
     expect(places[0].shown).toBe(true);
     expect(places[2].shown).toBe(false);
     expect(places[3].shown).toBe(false);
   });
 
-  /** Frames from a short laptop's to a tall monitor's, the inspector open on the left. */
+  it("keeps a note clear of what it's told to avoid", () => {
+    const free = at(SCENES[0]).places[0];
+    expect(free.side).toBe("below");
+    // A card where Earth's note would go.
+    const card: Box = { left: 0, top: free.y - 4, right: area.width, bottom: area.height };
+    const moved = at(SCENES[0], area, [card]).places[0];
+    expect(moved.side).not.toBe("below");
+    expect(overlap(boxOf(moved), card)).toBe(false);
+  });
+
+  it("slides a note along its side past a card in the way, still spanning its body", () => {
+    const free = at(SCENES[0]).places[0];
+    // A card over the left quarter of where Earth's note would go, as the step's card can be.
+    const card: Box = {
+      left: 0,
+      top: free.y - 4,
+      right: free.x + NOTE.width / 4,
+      bottom: area.height,
+    };
+    const { view, places } = at(SCENES[0], area, [card]);
+    const moved = places[0];
+    const x = area.width / 2 + view.centers[0][0] * area.height;
+    expect(moved.side).toBe("below");
+    expect(moved.x).toBeGreaterThan(free.x);
+    expect(overlap(boxOf(moved), card)).toBe(false);
+    expect(moved.x + moved.leader!).toBeCloseTo(x, 6);
+    expect(moved.leader!).toBeGreaterThan(0);
+    expect(moved.leader!).toBeLessThan(NOTE.width);
+  });
+
+  it("points a note's leader at its body", () => {
+    const { view, places } = at(SCENES[3]);
+    const sun = places[2];
+    const x = area.width / 2 + view.centers[2][0] * area.height;
+    const y = area.height / 2 - view.centers[2][1] * area.height;
+    // Across the top or bottom of a note above or below its body; down the side of one beside.
+    if (sun.side === "above" || sun.side === "below") expect(sun.x + sun.leader!).toBeCloseTo(x, 6);
+    else expect(sun.y + sun.leader!).toBeCloseTo(y, 6);
+  });
+
+  /** Frames from a phone's to a tall monitor's: the lab's whole window. */
   const AREAS = [
-    { x: 380, y: 64, width: 900, height: 600 },
-    { x: 380, y: 64, width: 1060, height: 760 },
-    { x: 380, y: 64, width: 1700, height: 1000 },
+    { x: 0, y: 64, width: 390, height: 420 },
+    { x: 0, y: 0, width: 1366, height: 620 },
+    { x: 0, y: 0, width: 1440, height: 828 },
+    { x: 0, y: 0, width: 2560, height: 1300 },
   ];
+
+  it("never covers a body it could hide where there's another place", () => {
+    // Arcturus beside the Sun on a small laptop, the step's card at the bottom left: the
+    // lead note fits only to Arcturus's left, where the Sun is, or inside Arcturus's disk.
+    const a = { x: 0, y: 0, width: 1024, height: 700 };
+    const aspect = a.width / a.height;
+    const row = rowOf(PROTOTYPE_RADII);
+    const view = viewOf(
+      sceneCamera(PROTOTYPE_SCENES[3].scene, PROTOTYPE_RADII, row, aspect),
+      PROTOTYPE_RADII,
+      row,
+      aspect,
+    );
+    const lead = { width: 256, height: 190 };
+    const card: Box = { left: 24, top: 592, right: 424, bottom: 676 };
+    const noteSizes = PROTOTYPE_RADII.map((_, i) => (i === 3 ? lead : NOTE));
+    const arcturus = notePlaces(view, a, noteSizes, [card])[3];
+    const sun = {
+      x: a.width / 2 + view.centers[2][0] * a.height,
+      y: a.height / 2 - view.centers[2][1] * a.height,
+    };
+    // Small enough for the note to hide whole.
+    expect(view.radii[2] * a.height).toBeLessThan(lead.height / 2);
+    expect(arcturus.shown).toBe(true);
+    const box = {
+      left: arcturus.x,
+      top: arcturus.y,
+      right: arcturus.x + lead.width,
+      bottom: arcturus.y + lead.height,
+    };
+    expect(overlap(box, card)).toBe(false);
+    const nearest = Math.hypot(
+      sun.x - Math.max(box.left, Math.min(box.right, sun.x)),
+      sun.y - Math.max(box.top, Math.min(box.bottom, sun.y)),
+    );
+    expect(nearest).toBeGreaterThanOrEqual(RING);
+  });
 
   it("never draws a ring across another body's disk or ring", () => {
     const row = rowOf(PROTOTYPE_RADII);
@@ -260,9 +372,9 @@ describe("labelPlaces", () => {
           row,
           aspect,
         );
-        const places = labelPlaces(view, a);
+        const places = notePlaces(view, a, sizes(PROTOTYPE_RADII.length));
         const marks = places.flatMap((place, i) => {
-          if (!place.shown || place.edge) return [];
+          if (!place.shown || place.side.startsWith("edge")) return [];
           const x = a.x + a.width / 2 + view.centers[i][0] * a.height;
           const r = place.ring ? place.ring.r : view.radii[i] * a.height;
           return [{ i, x, r, ring: place.ring !== null }];
@@ -281,24 +393,89 @@ describe("labelPlaces", () => {
     }
   });
 
-  it("names only the Sun and Arcturus beside each other, and keeps Earth's ring beside Jupiter", () => {
+  it("keeps notes apart, and in the frame, on a laptop or larger", () => {
+    const row = rowOf(PROTOTYPE_RADII);
+    for (const a of AREAS.slice(1)) {
+      const aspect = a.width / a.height;
+      PROTOTYPE_SCENES.forEach(({ scene }, s) => {
+        const view = viewOf(
+          sceneCamera(scene, PROTOTYPE_RADII, row, aspect),
+          PROTOTYPE_RADII,
+          row,
+          aspect,
+        );
+        const shown = notePlaces(view, a, sizes(PROTOTYPE_RADII.length)).filter((p) => p.shown);
+        for (const p of shown) {
+          expect(p.x, `scene ${s + 1}, ${a.width} px`).toBeGreaterThanOrEqual(a.x);
+          expect(p.x + NOTE.width).toBeLessThanOrEqual(a.x + a.width);
+          expect(p.y).toBeGreaterThanOrEqual(a.y);
+          expect(p.y + NOTE.height).toBeLessThanOrEqual(a.y + a.height);
+        }
+        shown.forEach((p, i) =>
+          shown
+            .slice(i + 1)
+            .forEach((q) =>
+              expect(overlap(boxOf(p), boxOf(q)), `scene ${s + 1}, ${a.width} px`).toBe(false),
+            ),
+        );
+      });
+    }
+  });
+
+  it("keeps a small body's note off a larger body's disk where the sky has room", () => {
+    // The Sun beside Arcturus: under or above the Sun, a note would reach Arcturus's disk.
+    const { view, places } = at(SCENES[3]);
+    const disk = {
+      x: area.width / 2 + view.centers[3][0] * area.height,
+      y: area.height / 2 - view.centers[3][1] * area.height,
+      r: view.radii[3] * area.height,
+    };
+    const box = boxOf(places[2]);
+    const nearest = {
+      x: Math.max(box.left, Math.min(box.right, disk.x)),
+      y: Math.max(box.top, Math.min(box.bottom, disk.y)),
+    };
+    expect(places[2].shown).toBe(true);
+    expect(Math.hypot(disk.x - nearest.x, disk.y - nearest.y)).toBeGreaterThanOrEqual(disk.r);
+  });
+
+  it("notes only a scene's own bodies, at most two, the largest on the frame", () => {
     const row = rowOf(PROTOTYPE_RADII);
     for (const a of AREAS) {
       const aspect = a.width / a.height;
-      const at = (s: number) =>
-        labelPlaces(
-          viewOf(
-            sceneCamera(PROTOTYPE_SCENES[s].scene, PROTOTYPE_RADII, row, aspect),
-            PROTOTYPE_RADII,
-            row,
-            aspect,
-          ),
+      PROTOTYPE_SCENES.forEach(({ scene, title }) => {
+        const places = notePlaces(
+          viewOf(sceneCamera(scene, PROTOTYPE_RADII, row, aspect), PROTOTYPE_RADII, row, aspect),
           a,
+          sizes(PROTOTYPE_RADII.length),
         );
-      expect(at(3).map((place) => place.shown)).toEqual([false, false, true, true, false]);
-      const sunBesideJupiter = at(2);
-      expect(sunBesideJupiter[0].shown, `${a.height} px`).toBe(true);
-      expect(sunBesideJupiter[0].ring).not.toBeNull();
+        const noted = places.flatMap((place, i) => (place.shown ? [i] : []));
+        const own = scene.kind === "solo" ? [scene.body] : [...scene.bodies];
+        expect(noted, `${title}, ${a.width} px`).toEqual(own);
+        expect(noted.length).toBeLessThanOrEqual(MAX_NOTES);
+      });
     }
+  });
+
+  it("notes the two largest of more bodies on the frame, and no more", () => {
+    // The Sun beside Jupiter, with Earth beside Jupiter too: it had a ring and a note of its own.
+    const row = rowOf(PROTOTYPE_RADII);
+    const camera = sceneCamera(PROTOTYPE_SCENES[2].scene, PROTOTYPE_RADII, row, aspect);
+    const view = viewOf(camera, PROTOTYPE_RADII, row, aspect);
+    const places = notePlaces(view, area, sizes(PROTOTYPE_RADII.length));
+    const onFrame = PROTOTYPE_RADII.flatMap((_, i) => {
+      const x = area.width / 2 + view.centers[i][0] * area.height;
+      const r = view.radii[i] * area.height;
+      return x + r > 0 && x - r < area.width ? [i] : [];
+    });
+    expect(onFrame.length).toBeGreaterThan(MAX_NOTES);
+    const noted = places.flatMap((place, i) => (place.shown ? [i] : []));
+    expect(noted).toHaveLength(MAX_NOTES);
+    expect(noted).toEqual(
+      [...onFrame]
+        .sort((p, q) => PROTOTYPE_RADII[q] - PROTOTYPE_RADII[p])
+        .slice(0, MAX_NOTES)
+        .sort((p, q) => p - q),
+    );
   });
 });

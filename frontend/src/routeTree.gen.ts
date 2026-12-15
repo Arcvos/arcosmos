@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as LabRouteImport } from './routes/_lab'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as ApiKeysRouteImport } from './routes/api-keys'
@@ -38,7 +39,6 @@ import { Route as CompareIndexRouteImport } from './routes/compare/index'
 import { Route as ComparePairRouteImport } from './routes/compare/$pair'
 import { Route as ConstellationsIndexRouteImport } from './routes/constellations/index'
 import { Route as ConstellationsKeyRouteImport } from './routes/constellations/$key'
-import { Route as DevScaleRouteImport } from './routes/dev/scale'
 import { Route as DocsIndexRouteImport } from './routes/docs/index'
 import { Route as LabsIndexRouteImport } from './routes/labs/index'
 import { Route as OauthConsentRouteImport } from './routes/oauth/consent'
@@ -54,6 +54,7 @@ import { Route as SourcesVizierRouteImport } from './routes/sources/vizier'
 import { Route as StarsSlugRouteImport } from './routes/stars/$slug'
 import { Route as SystemsSlugRouteImport } from './routes/systems/$slug'
 import { Route as DotwellKnownOauthAuthorizationServerAuthRouteImport } from './routes/[.]well-known/oauth-authorization-server/auth'
+import { Route as LabDevScaleRouteImport } from './routes/_lab/dev/scale'
 import { Route as AppsGaiaStarsDotarrowRouteImport } from './routes/apps/gaia/stars[.]arrow'
 import { Route as AppsHabitableZonePlanetsDotarrowRouteImport } from './routes/apps/habitable-zone/planets[.]arrow'
 import { Route as AppsHrStarsDotarrowRouteImport } from './routes/apps/hr/stars[.]arrow'
@@ -78,6 +79,10 @@ import { Route as LabsLabActivityRouteImport } from './routes/labs/$lab/$activit
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LabRoute = LabRouteImport.update({
+  id: '/_lab',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AboutRoute = AboutRouteImport.update({
@@ -220,11 +225,6 @@ const ConstellationsKeyRoute = ConstellationsKeyRouteImport.update({
   path: '/constellations/$key',
   getParentRoute: () => rootRouteImport,
 } as any)
-const DevScaleRoute = DevScaleRouteImport.update({
-  id: '/dev/scale',
-  path: '/dev/scale',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const DocsIndexRoute = DocsIndexRouteImport.update({
   id: '/docs/',
   path: '/docs/',
@@ -302,6 +302,11 @@ const DotwellKnownOauthAuthorizationServerAuthRoute =
     path: '/.well-known/oauth-authorization-server/auth',
     getParentRoute: () => rootRouteImport,
   } as any)
+const LabDevScaleRoute = LabDevScaleRouteImport.update({
+  id: '/dev/scale',
+  path: '/dev/scale',
+  getParentRoute: () => LabRoute,
+} as any)
 const AppsGaiaStarsDotarrowRoute = AppsGaiaStarsDotarrowRouteImport.update({
   id: '/stars.arrow',
   path: '/stars.arrow',
@@ -433,7 +438,6 @@ export interface FileRoutesByFullPath {
   '/auth/$': typeof AuthSplatRoute
   '/compare/$pair': typeof ComparePairRoute
   '/constellations/$key': typeof ConstellationsKeyRoute
-  '/dev/scale': typeof DevScaleRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/oauth/sign-in': typeof OauthSignInRoute
   '/objects/$slug': typeof ObjectsSlugRoute
@@ -452,6 +456,7 @@ export interface FileRoutesByFullPath {
   '/labs/': typeof LabsIndexRoute
   '/sources/': typeof SourcesIndexRoute
   '/.well-known/oauth-authorization-server/auth': typeof DotwellKnownOauthAuthorizationServerAuthRoute
+  '/dev/scale': typeof LabDevScaleRoute
   '/apps/gaia/stars.arrow': typeof AppsGaiaStarsDotarrowRoute
   '/apps/habitable-zone/planets.arrow': typeof AppsHabitableZonePlanetsDotarrowRoute
   '/apps/hr/stars.arrow': typeof AppsHrStarsDotarrowRoute
@@ -500,7 +505,6 @@ export interface FileRoutesByTo {
   '/auth/$': typeof AuthSplatRoute
   '/compare/$pair': typeof ComparePairRoute
   '/constellations/$key': typeof ConstellationsKeyRoute
-  '/dev/scale': typeof DevScaleRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/oauth/sign-in': typeof OauthSignInRoute
   '/objects/$slug': typeof ObjectsSlugRoute
@@ -519,6 +523,7 @@ export interface FileRoutesByTo {
   '/labs': typeof LabsIndexRoute
   '/sources': typeof SourcesIndexRoute
   '/.well-known/oauth-authorization-server/auth': typeof DotwellKnownOauthAuthorizationServerAuthRoute
+  '/dev/scale': typeof LabDevScaleRoute
   '/apps/gaia/stars.arrow': typeof AppsGaiaStarsDotarrowRoute
   '/apps/habitable-zone/planets.arrow': typeof AppsHabitableZonePlanetsDotarrowRoute
   '/apps/hr/stars.arrow': typeof AppsHrStarsDotarrowRoute
@@ -543,6 +548,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_lab': typeof LabRouteWithChildren
   '/about': typeof AboutRoute
   '/account': typeof AccountRoute
   '/api-keys': typeof ApiKeysRoute
@@ -568,7 +574,6 @@ export interface FileRoutesById {
   '/auth/$': typeof AuthSplatRoute
   '/compare/$pair': typeof ComparePairRoute
   '/constellations/$key': typeof ConstellationsKeyRoute
-  '/dev/scale': typeof DevScaleRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/oauth/sign-in': typeof OauthSignInRoute
   '/objects/$slug': typeof ObjectsSlugRoute
@@ -587,6 +592,7 @@ export interface FileRoutesById {
   '/labs/': typeof LabsIndexRoute
   '/sources/': typeof SourcesIndexRoute
   '/.well-known/oauth-authorization-server/auth': typeof DotwellKnownOauthAuthorizationServerAuthRoute
+  '/_lab/dev/scale': typeof LabDevScaleRoute
   '/apps/gaia/stars.arrow': typeof AppsGaiaStarsDotarrowRoute
   '/apps/habitable-zone/planets.arrow': typeof AppsHabitableZonePlanetsDotarrowRoute
   '/apps/hr/stars.arrow': typeof AppsHrStarsDotarrowRoute
@@ -637,7 +643,6 @@ export interface FileRouteTypes {
     | '/auth/$'
     | '/compare/$pair'
     | '/constellations/$key'
-    | '/dev/scale'
     | '/oauth/consent'
     | '/oauth/sign-in'
     | '/objects/$slug'
@@ -656,6 +661,7 @@ export interface FileRouteTypes {
     | '/labs/'
     | '/sources/'
     | '/.well-known/oauth-authorization-server/auth'
+    | '/dev/scale'
     | '/apps/gaia/stars.arrow'
     | '/apps/habitable-zone/planets.arrow'
     | '/apps/hr/stars.arrow'
@@ -704,7 +710,6 @@ export interface FileRouteTypes {
     | '/auth/$'
     | '/compare/$pair'
     | '/constellations/$key'
-    | '/dev/scale'
     | '/oauth/consent'
     | '/oauth/sign-in'
     | '/objects/$slug'
@@ -723,6 +728,7 @@ export interface FileRouteTypes {
     | '/labs'
     | '/sources'
     | '/.well-known/oauth-authorization-server/auth'
+    | '/dev/scale'
     | '/apps/gaia/stars.arrow'
     | '/apps/habitable-zone/planets.arrow'
     | '/apps/hr/stars.arrow'
@@ -746,6 +752,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/_lab'
     | '/about'
     | '/account'
     | '/api-keys'
@@ -771,7 +778,6 @@ export interface FileRouteTypes {
     | '/auth/$'
     | '/compare/$pair'
     | '/constellations/$key'
-    | '/dev/scale'
     | '/oauth/consent'
     | '/oauth/sign-in'
     | '/objects/$slug'
@@ -790,6 +796,7 @@ export interface FileRouteTypes {
     | '/labs/'
     | '/sources/'
     | '/.well-known/oauth-authorization-server/auth'
+    | '/_lab/dev/scale'
     | '/apps/gaia/stars.arrow'
     | '/apps/habitable-zone/planets.arrow'
     | '/apps/hr/stars.arrow'
@@ -814,6 +821,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  LabRoute: typeof LabRouteWithChildren
   AboutRoute: typeof AboutRoute
   AccountRoute: typeof AccountRoute
   ApiKeysRoute: typeof ApiKeysRoute
@@ -839,7 +847,6 @@ export interface RootRouteChildren {
   AuthSplatRoute: typeof AuthSplatRoute
   ComparePairRoute: typeof ComparePairRoute
   ConstellationsKeyRoute: typeof ConstellationsKeyRoute
-  DevScaleRoute: typeof DevScaleRoute
   OauthConsentRoute: typeof OauthConsentRoute
   OauthSignInRoute: typeof OauthSignInRoute
   ObjectsSlugRoute: typeof ObjectsSlugRoute
@@ -883,6 +890,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_lab': {
+      id: '/_lab'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof LabRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/about': {
@@ -1081,13 +1095,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConstellationsKeyRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/dev/scale': {
-      id: '/dev/scale'
-      path: '/dev/scale'
-      fullPath: '/dev/scale'
-      preLoaderRoute: typeof DevScaleRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/docs/': {
       id: '/docs/'
       path: '/docs'
@@ -1192,6 +1199,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/.well-known/oauth-authorization-server/auth'
       preLoaderRoute: typeof DotwellKnownOauthAuthorizationServerAuthRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_lab/dev/scale': {
+      id: '/_lab/dev/scale'
+      path: '/dev/scale'
+      fullPath: '/dev/scale'
+      preLoaderRoute: typeof LabDevScaleRouteImport
+      parentRoute: typeof LabRoute
     }
     '/apps/gaia/stars.arrow': {
       id: '/apps/gaia/stars.arrow'
@@ -1336,6 +1350,16 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface LabRouteChildren {
+  LabDevScaleRoute: typeof LabDevScaleRoute
+}
+
+const LabRouteChildren: LabRouteChildren = {
+  LabDevScaleRoute: LabDevScaleRoute,
+}
+
+const LabRouteWithChildren = LabRoute._addFileChildren(LabRouteChildren)
+
 interface AppsGaiaRouteChildren {
   AppsGaiaStarsDotarrowRoute: typeof AppsGaiaStarsDotarrowRoute
 }
@@ -1383,6 +1407,7 @@ const AppsNeighborhoodRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  LabRoute: LabRouteWithChildren,
   AboutRoute: AboutRoute,
   AccountRoute: AccountRoute,
   ApiKeysRoute: ApiKeysRoute,
@@ -1408,7 +1433,6 @@ const rootRouteChildren: RootRouteChildren = {
   AuthSplatRoute: AuthSplatRoute,
   ComparePairRoute: ComparePairRoute,
   ConstellationsKeyRoute: ConstellationsKeyRoute,
-  DevScaleRoute: DevScaleRoute,
   OauthConsentRoute: OauthConsentRoute,
   OauthSignInRoute: OauthSignInRoute,
   ObjectsSlugRoute: ObjectsSlugRoute,

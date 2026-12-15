@@ -9,6 +9,7 @@
 // scene's to the other's, so the eye can follow it as the next body comes in.
 
 import { FIT_HEIGHT, GAP, zoomRange } from "#/components/apps/sizes/layout";
+import type { Box } from "#/components/apps/viewport/insets";
 
 /** What a scene frames: one body alone, or two side by side. Bodies are numbered along the row. */
 export type Scene = { kind: "solo"; body: number } | { kind: "pair"; bodies: [number, number] };
@@ -185,37 +186,81 @@ export interface Area {
   height: number;
 }
 
-/** Where a body's name goes on a frame, in CSS pixels. */
-export interface LabelPlace {
-  shown: boolean;
-  /** The label's middle, and its top. */
-  x: number;
-  y: number;
-  /** A body too small to see is ringed, at its center, with radius `r`, and named above it. */
-  ring: { x: number; y: number; r: number } | null;
-  /** A body whose center is off the frame but whose disk is on it: named at the top, pointing. */
-  edge: "left" | "right" | null;
+/** A note's size as drawn, in CSS pixels. */
+export interface NoteSize {
+  width: number;
+  height: number;
 }
 
-/** Below this radius on screen, in CSS pixels, a body is ringed and named above it. */
+/** Which side of its body a note sits on, its leader running from there back to the body. */
+export type NoteSide = "below" | "above" | "right" | "left" | "inside" | "edge-left" | "edge-right";
+
+/** Where a body's note goes on a frame, in CSS pixels. */
+export interface NotePlace {
+  shown: boolean;
+  /** The note's top left corner. */
+  x: number;
+  y: number;
+  side: NoteSide;
+  /**
+   * Where the leader meets the note: along its top or bottom edge (below, above) or its left
+   * or right edge (right, left), in CSS pixels from the note's corner. Null for no leader.
+   */
+  leader: number | null;
+  /** A body too small to see is ringed, at its center, with radius `r`. */
+  ring: { x: number; y: number; r: number } | null;
+}
+
+/** Below this radius on screen, in CSS pixels, a body is ringed and its note set above it. */
 export const TINY = 6;
 /** A ring's radius in CSS pixels where there's room, and the smallest drawn where there isn't. */
 export const RING = 12;
 export const MIN_RING = 7;
 /** The clear space kept between a ring and another body's disk or ring. */
 const RING_CLEAR = 2;
-/** A label's height, so it isn't put past the frame's bottom. */
-const LABEL_HEIGHT = 40;
+/** The most bodies noted at once: the two largest on the frame, a scene's pair. */
+export const MAX_NOTES = 2;
+/** The space between a body's disk (or ring) and its note: its leader's length. */
+export const NOTE_GAP = 14;
+/** The space kept between a note and the free area's edges, and between it and anything it avoids. */
+export const NOTE_MARGIN = 8;
+
+const overlaps = (a: Box, b: Box) =>
+  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+/** How far inside a note's ends its body must stay when the note slides along its side. */
+const SPAN_INSET = 16;
+
+/** Whether a box reaches into a disk. */
+const touches = (a: Box, disk: { x: number; y: number; r: number }) =>
+  Math.hypot(
+    disk.x - Math.max(a.left, Math.min(a.right, disk.x)),
+    disk.y - Math.max(a.top, Math.min(a.bottom, disk.y)),
+  ) < disk.r;
 
 /**
- * Where each body's name goes: under it, or above a body too small to see. A body is named
- * only while it's on the frame and stands apart: one inside a larger named body's disk is
- * left to it, and so is a speck with no room for its ring beside a named body, as Earth and
- * Jupiter are beside the Sun once Arcturus or Betelgeuse dwarfs it. A ring shrinks to the room
- * it has, so it never crosses a named body. A large body whose center is off the frame is
- * named at the top, pointing to it.
+ * Where each body's note goes. At most two bodies are noted (`MAX_NOTES`), the largest
+ * on the frame that stand apart: one inside a larger noted body's disk is left to it, and so
+ * is a speck with no room for its ring beside a noted body, as Earth and Jupiter are beside
+ * the Sun once Arcturus or Betelgeuse dwarfs it. More notes only cluttered the drawing. A
+ * ring shrinks to the room it has, so it never crosses a noted body.
+ *
+ * Each note takes the first place that keeps clear of the lab's interface (`avoid`) and of
+ * the notes placed before it, larger bodies first: under its body, then beside it on the
+ * right or the left, then above it; a speck's above its ring, then under it. Each place is
+ * also tried slid along its side past what's in the way, as long as the note still spans
+ * its body. A place that hides no small body (one the note could cover whole) comes first,
+ * and of those, one over open sky rather than another body's disk. Where none is clear it
+ * takes the first that fits in the free area, or failing that sits inside its body's disk,
+ * at the area's bottom. A large body whose center is off the frame is noted at that edge,
+ * pointing to it.
  */
-export function labelPlaces(view: ChainView, area: Area): LabelPlace[] {
+export function notePlaces(
+  view: ChainView,
+  area: Area,
+  sizes: readonly (NoteSize | undefined)[],
+  avoid: readonly Box[] = [],
+): NotePlace[] {
   const middle = { x: area.x + area.width / 2, y: area.y + area.height / 2 };
   const onScreen = view.centers.map(([x, y], i) => ({
     x: middle.x + x * area.height,
@@ -225,13 +270,21 @@ export function labelPlaces(view: ChainView, area: Area): LabelPlace[] {
   const right = area.x + area.width;
   const bottom = area.y + area.height;
   const named: number[] = [];
-  /** How far from its center each named body's mark reaches: its disk, or its ring. */
+  /** How far from its center each noted body's mark reaches: its disk, or its ring. */
   const reach: number[] = [];
-  const places: LabelPlace[] = [];
+  const taken: Box[] = [...avoid];
+  const places: NotePlace[] = [];
   const bySize = onScreen.map((_, i) => i).sort((a, b) => onScreen[b].r - onScreen[a].r);
   for (const i of bySize) {
     const p = onScreen[i];
-    const hidden: LabelPlace = { shown: false, x: p.x, y: p.y, ring: null, edge: null };
+    const hidden: NotePlace = {
+      shown: false,
+      x: p.x,
+      y: p.y,
+      side: "below",
+      leader: null,
+      ring: null,
+    };
     const inView = p.x >= area.x && p.x <= right;
     const reaches = p.x - p.r < right && p.x + p.r > area.x;
     const tiny = p.r < TINY;
@@ -243,43 +296,112 @@ export function labelPlaces(view: ChainView, area: Area): LabelPlace[] {
       if (apart < q.r + 4) inside = true;
       room = Math.min(room, apart - reach[j] - RING_CLEAR);
     }
-    if (!view.shown[i] || inside || !reaches || (tiny && room < MIN_RING)) {
+    const full = named.length >= MAX_NOTES;
+    if (full || !view.shown[i] || inside || !reaches || (tiny && room < MIN_RING)) {
       places[i] = hidden;
       continue;
     }
     named.push(i);
     reach[i] = tiny ? room : p.r;
+    const { width: w, height: h } = sizes[i] ?? { width: 0, height: 0 };
+    const clampX = (x: number) =>
+      Math.max(area.x + NOTE_MARGIN, Math.min(right - NOTE_MARGIN - w, x));
+    const clampY = (y: number) =>
+      Math.max(area.y + NOTE_MARGIN, Math.min(bottom - NOTE_MARGIN - h, y));
+    const fits = (c: { x: number; y: number }) =>
+      c.x >= area.x + NOTE_MARGIN - 0.5 &&
+      c.x + w <= right - NOTE_MARGIN + 0.5 &&
+      c.y >= area.y + NOTE_MARGIN - 0.5 &&
+      c.y + h <= bottom - NOTE_MARGIN + 0.5;
+    const ring = tiny ? { x: p.x, y: p.y, r: room } : null;
+
+    let candidates: Omit<NotePlace, "shown" | "ring">[];
     if (!inView) {
       const left = p.x < area.x;
-      places[i] = {
-        shown: true,
-        x: left ? area.x + 12 : right - 12,
-        y: area.y + 12,
-        ring: null,
-        edge: left ? "left" : "right",
+      const x = left ? area.x + NOTE_MARGIN : right - NOTE_MARGIN - w;
+      candidates = [
+        { x, y: clampY(p.y - h / 2), side: left ? "edge-left" : "edge-right", leader: null },
+      ];
+    } else {
+      const mark = tiny ? room : p.r;
+      const across = (x: number) => Math.max(0, Math.min(w, p.x - x));
+      const down = (y: number) => Math.max(0, Math.min(h, p.y - y));
+      const atX = clampX(p.x - w / 2);
+      const below = {
+        x: atX,
+        y: p.y + mark + NOTE_GAP,
+        side: "below" as const,
+        leader: across(atX),
       };
-      continue;
-    }
-    if (tiny) {
-      places[i] = {
-        shown: true,
-        x: p.x,
-        y: p.y - room - 6 - LABEL_HEIGHT,
-        ring: { x: p.x, y: p.y, r: room },
-        edge: null,
+      const above = {
+        x: atX,
+        y: p.y - mark - NOTE_GAP - h,
+        side: "above" as const,
+        leader: across(atX),
       };
-      continue;
+      const atY = clampY(p.y - h / 2);
+      const beside = [
+        { x: p.x + mark + NOTE_GAP, y: atY, side: "right" as const, leader: down(atY) },
+        { x: p.x - mark - NOTE_GAP - w, y: atY, side: "left" as const, leader: down(atY) },
+      ];
+      const sides: Omit<NotePlace, "shown" | "ring">[] = tiny
+        ? [above, below, ...beside]
+        : [below, ...beside, above];
+      sides.push({ x: atX, y: bottom - NOTE_MARGIN - h, side: "inside", leader: null });
+      // Each place, then the same place slid along its side just past what's in the way (the
+      // step's card, an earlier note), nearest first, while the note still spans its body.
+      candidates = sides.flatMap((c) => {
+        const alongX = c.side !== "left" && c.side !== "right";
+        const size = alongX ? w : h;
+        const at = alongX ? p.x : p.y;
+        const from = alongX ? c.x : c.y;
+        const stops = taken
+          .flatMap((t) =>
+            alongX
+              ? [t.right + NOTE_MARGIN, t.left - NOTE_MARGIN - size]
+              : [t.bottom + NOTE_MARGIN, t.top - NOTE_MARGIN - size],
+          )
+          .filter((v) => v !== from && at >= v + SPAN_INSET && at <= v + size - SPAN_INSET)
+          .sort((a, b) => Math.abs(a - from) - Math.abs(b - from));
+        return [
+          c,
+          ...stops.map((v) =>
+            alongX
+              ? { ...c, x: v, leader: c.leader === null ? null : across(v) }
+              : { ...c, y: v, leader: down(v) },
+          ),
+        ];
+      });
     }
-    const below = p.y + p.r + 10;
-    const y =
-      below + LABEL_HEIGHT <= bottom ? below : Math.max(area.y + 4, p.y - p.r - 10 - LABEL_HEIGHT);
-    places[i] = {
-      shown: true,
-      x: p.x,
-      y: Math.min(y, bottom - LABEL_HEIGHT),
-      ring: null,
-      edge: null,
-    };
+    const boxOf = (c: { x: number; y: number }): Box => ({
+      left: c.x - NOTE_MARGIN,
+      top: c.y - NOTE_MARGIN,
+      right: c.x + w + NOTE_MARGIN,
+      bottom: c.y + h + NOTE_MARGIN,
+    });
+    const clear = (c: { x: number; y: number }) => !taken.some((t) => overlaps(boxOf(c), t));
+    const others = onScreen.filter((_, j) => j !== i);
+    // Never over a body the note could hide whole, a point of light with room for its ring,
+    // where there's another place. Nor, for a speck, at the area's bottom, away from it.
+    const hideable = others
+      .filter((q) => q.r < Math.min(w, h) / 2)
+      .map((q) => ({ ...q, r: Math.max(q.r, RING) }));
+    const uncovering = (c: { x: number; y: number; side: NoteSide }) =>
+      !(tiny && c.side === "inside") && !hideable.some((q) => touches(boxOf(c), q));
+    // Over open sky where there's room, not over another body's disk: a red giant's surface
+    // under a small star's note reads as part of the note. Not at the area's bottom for it,
+    // though, away from its body: that's only for a body filling the frame.
+    const disks = others.filter((q) => q.r >= TINY);
+    const onSky = (c: { x: number; y: number; side: NoteSide }) =>
+      c.side !== "inside" && !disks.some((q) => touches(boxOf(c), q));
+    const chosen =
+      candidates.find((c) => fits(c) && clear(c) && uncovering(c) && onSky(c)) ??
+      candidates.find((c) => fits(c) && clear(c) && uncovering(c)) ??
+      candidates.find((c) => fits(c) && clear(c)) ??
+      candidates.find(fits) ??
+      candidates[candidates.length - 1];
+    taken.push(boxOf(chosen));
+    places[i] = { shown: true, ...chosen, ring };
   }
   return places;
 }
