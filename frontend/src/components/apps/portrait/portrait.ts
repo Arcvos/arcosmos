@@ -1,16 +1,18 @@
 // What an object's portrait shows, read from its published data: its spectral type, its
 // SIMBAD types and, for a single star, a published temperature or, within 70 pc, its
 // measured B-V. A star is colored as a model spectrum of its temperature and size (starColor
-// in spectral.ts). A carbon star, an S star or one of M7 and later is colored instead by its
-// measured colors, or its class's. The portrait is an illustration;
+// in spectral.ts). A carbon star is colored instead by its Gaia BP - RP, an S star or one of
+// M7 and later by its measured B-V and V-I, or either by its class's colors. The portrait is an illustration;
 // `basis` lists what it was drawn from, so the page can say so.
 import { NOMINAL_SOLAR_TEMPERATURE, parallaxDistancePc } from "@arcosmos/astronomy";
 import { modelTemperature, oneSigma } from "#/components/apps/format";
 import type { Classification, ObjectData } from "#/components/apps/lookup/types";
 import {
   CLASS_COLORS,
+  carbonColor,
   colorTemperature,
   deeperShade,
+  isCarbon,
   laneColor,
   molecularClass,
   parseSpectralType,
@@ -283,6 +285,24 @@ export function portraitOf(
   const vi = hipparcos("color_cousins_v_i");
   const measuredColors =
     components.length <= 1 && bv && vi ? { bv: Number(bv.value), vi: Number(vi.value) } : null;
+  // A single carbon star's Gaia BP and RP, from one release, DR4's before DR3's.
+  const gaiaColors =
+    components.length <= 1
+      ? ((["gaia-dr4", "gaia-dr3"] as const)
+          .map((catalog) => {
+            const band = (quantity: string) =>
+              measurements.find(
+                (m) =>
+                  m.quantity === quantity &&
+                  m.source.catalog === catalog &&
+                  typeof m.value === "number",
+              );
+            const bp = band("magnitude_gaia_bp");
+            const rp = band("magnitude_gaia_rp");
+            return bp && rp ? { bp: Number(bp.value), rp: Number(rp.value), catalog } : null;
+          })
+          .find((colors) => colors !== null) ?? null)
+      : null;
   // A nearby single star's measured B-V, which sets the temperature its color is drawn at
   // where none is published: near enough to be unreddened by Hipparcos's own parallax (at
   // 5 sigma or better), and known well enough.
@@ -331,20 +351,36 @@ export function portraitOf(
         ? published.value
         : (fromColor ?? typical ?? (i === 0 && model ? model.value : null));
     const coolDwarf = (size ?? "dwarf") === "dwarf" && (c?.letter === "M" || c?.letter === "K");
-    const colors = molecular
-      ? ((i === 0 ? measuredColors : null) ?? CLASS_COLORS[molecular])
-      : null;
-    if (molecular && colors && !colorBasis) {
-      colorBasis =
-        colors === measuredColors
-          ? { label: "colors", value: `B−V ${colors.bv}, V−I ${colors.vi}`, catalog: "Hipparcos" }
+    // A carbon star by its Gaia BP - RP, an S or late M star by its Hipparcos colors, else by
+    // its class's colors.
+    const gaia = molecular && isCarbon(molecular) && i === 0 ? gaiaColors : null;
+    const hipparcosColors = molecular && !isCarbon(molecular) && i === 0 ? measuredColors : null;
+    const molecularColor = !molecular
+      ? null
+      : gaia
+        ? carbonColor(gaia.bp - gaia.rp)
+        : hipparcosColors
+          ? photometricColor(hipparcosColors.bv, hipparcosColors.vi)
+          : CLASS_COLORS[molecular].color;
+    if (molecular && !colorBasis) {
+      colorBasis = gaia
+        ? {
+            label: "colors",
+            value: `BP ${gaia.bp}, RP ${gaia.rp}`,
+            catalog: catalogName(gaia.catalog),
+          }
+        : hipparcosColors
+          ? {
+              label: "colors",
+              value: `B−V ${hipparcosColors.bv}, V−I ${hipparcosColors.vi}`,
+              catalog: "Hipparcos",
+            }
           : {
               label: "the colors of",
               value: CLASS_COLORS[molecular].label,
-              catalog: "Hipparcos medians",
+              catalog: CLASS_COLORS[molecular].source,
             };
     }
-    const molecularColor = colors ? photometricColor(colors.bv, colors.vi) : null;
     const spec: StarSpec = {
       temperature: temperature ?? 5800,
       // A star with no luminosity class is drawn as a dwarf, as most stars are.

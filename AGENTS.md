@@ -2287,6 +2287,25 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     - A star known only to Gaia has no luminosity class, so it's colored as a dwarf at its
       model temperature. The neighborhood's and the Gaia app's stars still take
       `blackbodyColor` from BP − RP.
+    - **Below about 3,600 K giants and supergiants are colored from real M giants**
+      (`M_GIANTS`, `mGiantDeepening`, 2026-12-14, on the user's report that Stephenson
+      2-18, at 3,200 K, looked like Arcturus). The models turn back toward yellow there (a
+      giant's at 3,300 K is as pale as one at 4,300 K); real giants don't.
+      - **What real giants do:** Gaia DR3 XP spectra of Hipparcos giants within 250 pc,
+        through the same CIE functions, keep one color from M0 to M5 (the types' medians
+        agree within 0.04 in green), then deepen at M6. TiO takes red light as well as green.
+      - **How it's drawn:** below its kind's reddest model, a star keeps that model's color,
+        deepened by how much real M giants deepen from that temperature to its own, at each
+        type's temperature on the giants' scale, and never paler on the way. Supergiants take
+        the giants' deepening: too few cool supergiants are measured for their own.
+      - **The two join:** at the same B−V, a K or early M giant's spectrum and its model
+        differ by at most 0.03 in green.
+      - So Stephenson 2-18 is now drawn deeper than Betelgeuse (green 0.44 against 0.52),
+        UY Sct barely deeper, and VY CMa, WOH G64 and the Garnet Star as Betelgeuse. Hotter
+        stars and dwarfs are unchanged.
+      - `uv run frontend/scripts/measure-xp-colors.py <download dir>` measures the table from
+        the local database's SIMBAD and Hipparcos and ESA's archive (about 500 spectra of
+        37 KB), with the carbon stars' below.
   - **A nearby star's measured B−V sets its color's temperature where none is published**
     (`colorTemperature` in `spectral.ts`, `nearbyBv` in `portrait.ts`, 2026-12-14): the
     temperature at which its kind's model has its Hipparcos B−V, so the portrait shows the
@@ -2310,15 +2329,30 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     blue and green, so a blackbody at their temperature looks orange like Betelgeuse's,
     while R Lep is deep red. (PHOENIX models no carbon-rich atmospheres, and late M stars
     are long-period variables, whose own colors are measured.)
-    - They take the color of their own Hipparcos B−V and V−I (`photometricColor`): the B, V
-      and I fluxes, a spectrum interpolated through them, then the CIE 1931 color matching
-      functions. A blackbody's own colors give its color back, each linear channel within
-      0.07 from 2,500 to 10,000 K. A system's colors belong to no single star, so a star
-      drawn with a companion takes its class's colors.
-    - Without them, the class's median colors (`CLASS_COLORS`, Hipparcos stars within
-      1 kpc, measured 2026-12-01). Carbon stars split into cool (C-N, N, C4 to C9) and warm
-      (C-R, C-J, C-H, C0 to C3), since the warm ones are hardly redder than a K giant.
-    - The caption names the colors used, or the class whose colors they are.
+    - **A carbon star is colored by its Gaia BP − RP** (`carbonColor`, 2026-12-14, on the
+      user's report that R Lep looked red-tinted orange): as the Gaia DR3 XP spectra of the
+      263 Hipparcos carbon stars look at that BP − RP, through the CIE functions, in bins of
+      0.25 mag (`CARBON_BY_BP_RP`). DR4's BP and RP, else DR3's, both from one release.
+      - **Why not Hipparcos:** its B−V for many carbon stars is a placeholder (error 0.51,
+        equal to the V−I: R Lep, V Hya, RS Cyg, T Lyr), and from three bands
+        `photometricColor` misses how steeply a carbon star's light rises past 600 nm. It
+        drew R Lep with a green of 0.43; its spectrum gives 0.10, its BP − RP (3.31) 0.20.
+      - **How well BP − RP predicts it:** two thirds of the stars lie within about 0.03 in
+        green of their bin; R Lep is among the redder ones for its BP − RP.
+      - Without BP and RP, the class's median spectrum: cool (C-N, N, C4 to C9) or warm
+        (C-R, C-J, C-H, C0 to C3), which is about as red as an M giant.
+    - **S and late M stars take their own Hipparcos B−V and V−I** (`photometricColor`): the
+      B, V and I fluxes, a spectrum interpolated through them, then the CIE 1931 color
+      matching functions. A blackbody's own colors give its color back, each linear channel
+      within 0.07 from 2,500 to 10,000 K. Without them, the class's median colors
+      (`CLASS_COLORS`, Hipparcos stars within 1 kpc, measured 2026-12-01).
+      - **Not changed yet:** their XP spectra say three bands draw them too red (late M
+        stars' median green 0.37 against 0.32, S stars' 0.53 against 0.46), as for M giants,
+        where the I band, past TiO's bands, overstates the red.
+    - A system's colors belong to no single star, so a star drawn with a companion takes its
+      class's colors.
+    - The caption names the colors used (BP and RP, or B−V and V−I), or the class whose colors
+      they are.
   - The Sun is in no catalog the API reads a spectral type or temperature from, so it is drawn
     from reference values (`SUN` in `portrait.ts`: NASA's G2V, the IAU's 5772 K), which its
     caption cites. A catalog's own value, should one appear, takes precedence.

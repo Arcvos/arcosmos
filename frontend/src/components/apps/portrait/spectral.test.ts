@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   blackbodyColor,
+  carbonColor,
   CLASS_COLORS,
   colorTemperature,
   deeperShade,
@@ -192,12 +193,25 @@ describe("blackbodyColor", () => {
   });
 });
 
+/** The temperature of a kind's reddest model: where its B-V curve turns back. */
+function turnOf(kind: "giant" | "supergiant") {
+  const bv = MODEL_COLORS.bv[kind];
+  let i = bv.length - 1;
+  while (i > 0 && bv[i - 1] > bv[i]) i--;
+  return MODEL_COLORS.temperatures[i];
+}
+
 describe("starColor", () => {
   it("gives the model spectra's colors at the table's temperatures", () => {
     MODEL_COLORS.temperatures.forEach((kelvin, i) => {
       expect(starColor(kelvin, "dwarf")).toEqual(MODEL_COLORS.dwarf[i]);
-      expect(starColor(kelvin, "bright_giant")).toEqual(MODEL_COLORS.giant[i]);
-      expect(starColor(kelvin, "hypergiant")).toEqual(MODEL_COLORS.supergiant[i]);
+      // Giants and supergiants down to their reddest model.
+      if (kelvin >= turnOf("giant")) {
+        expect(starColor(kelvin, "bright_giant")).toEqual(MODEL_COLORS.giant[i]);
+      }
+      if (kelvin >= turnOf("supergiant")) {
+        expect(starColor(kelvin, "hypergiant")).toEqual(MODEL_COLORS.supergiant[i]);
+      }
     });
     // A size the table has no kind for takes the dwarfs'.
     expect(starColor(5000, "subgiant")).toEqual(starColor(5000, "dwarf"));
@@ -236,6 +250,39 @@ describe("starColor", () => {
     // Hot stars barely differ by gravity.
     starColor(10000, "supergiant").forEach((c, i) =>
       expect(Math.abs(c - starColor(10000, "dwarf")[i])).toBeLessThan(0.05),
+    );
+  });
+
+  it("keeps reddening a giant or supergiant as it cools past its reddest model", () => {
+    for (const kind of ["giant", "supergiant"] as const) {
+      const turn = turnOf(kind);
+      // The models turn back toward yellow there: a giant's at 3,300 K is far paler.
+      expect(MODEL_COLORS[kind][MODEL_COLORS.temperatures.indexOf(3300)][1]).toBeGreaterThan(
+        starColor(turn, kind)[1] + 0.1,
+      );
+      // Real giants don't: from the turn down, green and blue never rise.
+      let last = starColor(turn, kind);
+      for (let kelvin = turn - 10; kelvin >= 2300; kelvin -= 10) {
+        const color = starColor(kelvin, kind);
+        expect(color[0]).toBe(1);
+        expect(color[1], `${kind} ${kelvin} K`).toBeLessThanOrEqual(last[1] + 1e-12);
+        expect(color[2], `${kind} ${kelvin} K`).toBeLessThanOrEqual(last[2] + 1e-12);
+        last = color;
+      }
+      // An M6 giant (3,134 K) is as much deeper than the turn as real M6 giants are than the
+      // M giants there.
+      expect(starColor(3134, kind)[1] / starColor(turn, kind)[1]).toBeCloseTo(0.79, 1);
+    }
+    // Stephenson 2-18 (3,200 K) is drawn redder than Betelgeuse (3,690 K), and far redder than
+    // Arcturus (4,286 K), which it matched before.
+    const stephenson = starColor(3200, "supergiant");
+    const betelgeuse = starColor(3690, "supergiant");
+    expect(stephenson[1]).toBeLessThan(betelgeuse[1] - 0.05);
+    expect(stephenson[2]).toBeLessThan(betelgeuse[2]);
+    expect(stephenson[1]).toBeLessThan(starColor(4286, "giant")[1] - 0.2);
+    // Dwarfs keep their models: an M dwarf's color hardly changes with temperature.
+    expect(starColor(3200, "dwarf")).toEqual(
+      MODEL_COLORS.dwarf[MODEL_COLORS.temperatures.indexOf(3200)],
     );
   });
 });
@@ -331,22 +378,32 @@ describe("stars colored by their molecular bands", () => {
   });
 
   it("draws a carbon star far redder than a blackbody of its temperature", () => {
-    const rLep = photometricColor(2.7, 2.7); // Hipparcos
+    const rLep = carbonColor(3.31); // Gaia DR4's BP - RP
     const blackbody = blackbodyColor(typicalTemperature(parseSpectralType("C7,6e")[0]));
     expect(rLep[0]).toBe(1);
-    expect(rLep[1]).toBeLessThan(blackbody[1]);
-    expect(rLep[2]).toBeLessThan(blackbody[2] / 2);
+    expect(rLep[1]).toBeCloseTo(0.2, 2);
+    expect(rLep[2]).toBe(0);
     expect(deeperShade(rLep)[1]).toBeLessThan(rLep[1]);
-    // A cool carbon star or a late M star without measured colors is still far redder; a
-    // warm carbon star, as orange as a K giant, is not.
+    // Far redder than Hipparcos's placeholder colors for it drew it.
+    expect(rLep[1]).toBeLessThan(photometricColor(2.7, 2.7)[1] / 2);
+    // A cool carbon star or a late M star without measured colors is still far redder than
+    // the blackbody; a warm carbon star, about as red as an M giant, is not.
     for (const c of [CLASS_COLORS.carbon, CLASS_COLORS.late_M]) {
-      expect(photometricColor(c.bv, c.vi)[1]).toBeLessThan(blackbody[1]);
+      expect(c.color[1]).toBeLessThan(blackbody[1]);
     }
-    expect(photometricColor(CLASS_COLORS.carbon.bv, CLASS_COLORS.carbon.vi)[2]).toBeLessThan(
-      blackbody[2] / 2,
-    );
-    expect(
-      photometricColor(CLASS_COLORS.warm_carbon.bv, CLASS_COLORS.warm_carbon.vi)[1],
-    ).toBeGreaterThan(blackbody[1]);
+    expect(CLASS_COLORS.carbon.color[2]).toBeLessThan(blackbody[2] / 2);
+    expect(CLASS_COLORS.warm_carbon.color[1]).toBeGreaterThan(blackbody[1]);
+  });
+
+  it("reddens a carbon star as its BP - RP grows, held past the measured range", () => {
+    let last = carbonColor(0.5);
+    for (let bpRp = 0.55; bpRp <= 4.5; bpRp += 0.05) {
+      const color = carbonColor(bpRp);
+      expect(color[1]).toBeLessThanOrEqual(last[1]);
+      expect(color[2]).toBeLessThanOrEqual(last[2]);
+      last = color;
+    }
+    expect(carbonColor(0.5)).toEqual(carbonColor(1.125));
+    expect(carbonColor(4.5)).toEqual(carbonColor(3.875));
   });
 });

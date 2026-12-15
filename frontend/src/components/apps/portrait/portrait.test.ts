@@ -2,7 +2,7 @@ import type { Measurement } from "api/rpc";
 import { describe, expect, it } from "vite-plus/test";
 import type { Classification, ObjectData } from "#/components/apps/lookup/types";
 import { portraitOf } from "./portrait";
-import { CLASS_COLORS, photometricColor, starColor } from "./spectral";
+import { CLASS_COLORS, carbonColor, photometricColor, starColor } from "./spectral";
 
 /** A SIMBAD type as /classifications returns it, with only the fields the portrait reads. */
 function type(
@@ -72,37 +72,74 @@ function object(
 const name = (id: string) => id;
 
 describe("portraitOf", () => {
-  it("colors a carbon star by its measured colors, or its class's without them (R Lep)", () => {
+  it("colors a carbon star by its Gaia BP - RP, or its class's without it (R Lep)", () => {
     const carbon = [type("C*", ["*", "Ev*", "C*"], { main: true })];
-    const colors = [
+    // Hipparcos's placeholder colors, which a carbon star's color no longer reads.
+    const hipparcos = [
       measurement("color_johnson_b_v", 2.7, "hipparcos"),
       measurement("color_cousins_v_i", 2.7, "hipparcos"),
     ];
-    const measured = portraitOf(object("star", [spectralType("C7,6e"), ...colors]), carbon, name);
-    if (measured?.kind !== "stars") throw new Error("expected stars");
-    expect(measured.title).toBe("A carbon star");
-    expect(measured.stars[0].color).toEqual(photometricColor(2.7, 2.7));
-    expect(measured.basis).toContainEqual({
+    const dr4 = [
+      measurement("magnitude_gaia_bp", 7.7299256, "gaia-dr4"),
+      measurement("magnitude_gaia_rp", 4.4174204, "gaia-dr4"),
+    ];
+    const dr3 = [
+      measurement("magnitude_gaia_bp", 7.6, "gaia-dr3"),
+      measurement("magnitude_gaia_rp", 4.5, "gaia-dr3"),
+    ];
+    const rLep = portraitOf(
+      object("star", [spectralType("C7,6e"), ...hipparcos, ...dr3, ...dr4]),
+      carbon,
+      name,
+    );
+    if (rLep?.kind !== "stars") throw new Error("expected stars");
+    expect(rLep.title).toBe("A carbon star");
+    expect(rLep.stars[0].color).toEqual(carbonColor(7.7299256 - 4.4174204));
+    expect(rLep.basis).toContainEqual({
       label: "colors",
-      value: "B−V 2.7, V−I 2.7",
-      catalog: "Hipparcos",
+      value: "BP 7.7299256, RP 4.4174204",
+      catalog: "gaia-dr4",
     });
+    // DR3's where DR4 has none; never one band from each.
+    const older = portraitOf(object("star", [spectralType("C7,6e"), ...dr3, dr4[0]]), carbon, name);
+    if (older?.kind !== "stars") throw new Error("expected stars");
+    expect(older.stars[0].color).toEqual(carbonColor(7.6 - 4.5));
 
-    const bare = portraitOf(object("star", [spectralType("C-N5")]), carbon, name);
+    const bare = portraitOf(object("star", [spectralType("C-N5"), ...hipparcos]), carbon, name);
     if (bare?.kind !== "stars") throw new Error("expected stars");
-    const { bv, vi } = CLASS_COLORS.carbon;
-    expect(bare.stars[0].color).toEqual(photometricColor(bv, vi));
+    expect(bare.stars[0].color).toEqual(CLASS_COLORS.carbon.color);
     expect(bare.basis).toContainEqual({
       label: "the colors of",
       value: "cool carbon stars",
-      catalog: "Hipparcos medians",
+      catalog: "Gaia DR3 spectra",
     });
 
     const warm = portraitOf(object("star", [spectralType("C-R2")]), carbon, name);
     if (warm?.kind !== "stars") throw new Error("expected stars");
-    expect(warm.stars[0].color).toEqual(
-      photometricColor(CLASS_COLORS.warm_carbon.bv, CLASS_COLORS.warm_carbon.vi),
-    );
+    expect(warm.stars[0].color).toEqual(CLASS_COLORS.warm_carbon.color);
+  });
+
+  it("colors an S or late M star by its Hipparcos colors, or its class's without them", () => {
+    const colors = [
+      measurement("color_johnson_b_v", 1.6, "hipparcos"),
+      measurement("color_cousins_v_i", 4.1, "hipparcos"),
+    ];
+    const measured = portraitOf(object("star", [spectralType("M8III:e"), ...colors]), [], name);
+    if (measured?.kind !== "stars") throw new Error("expected stars");
+    expect(measured.stars[0].color).toEqual(photometricColor(1.6, 4.1));
+    expect(measured.basis).toContainEqual({
+      label: "colors",
+      value: "B−V 1.6, V−I 4.1",
+      catalog: "Hipparcos",
+    });
+    const bare = portraitOf(object("star", [spectralType("S4,7e")]), [], name);
+    if (bare?.kind !== "stars") throw new Error("expected stars");
+    expect(bare.stars[0].color).toEqual(CLASS_COLORS.S.color);
+    expect(bare.basis).toContainEqual({
+      label: "the colors of",
+      value: "S stars",
+      catalog: "Hipparcos medians",
+    });
   });
 
   it("keeps a model spectrum's color for an ordinary star with measured colors (Betelgeuse)", () => {
@@ -213,10 +250,17 @@ describe("portraitOf", () => {
       measurement("color_johnson_b_v", 3, "hipparcos"),
       measurement("color_cousins_v_i", 3, "hipparcos"),
     ];
-    const pair = portraitOf(object("multiple_star", [spectralType("C5+B9V"), ...colors]), [], name);
+    const gaia = [
+      measurement("magnitude_gaia_bp", 7, "gaia-dr4"),
+      measurement("magnitude_gaia_rp", 4, "gaia-dr4"),
+    ];
+    const pair = portraitOf(
+      object("multiple_star", [spectralType("C5+B9V"), ...colors, ...gaia]),
+      [],
+      name,
+    );
     if (pair?.kind !== "stars") throw new Error("expected stars");
-    const { bv, vi } = CLASS_COLORS.carbon;
-    expect(pair.stars[0].color).toEqual(photometricColor(bv, vi));
+    expect(pair.stars[0].color).toEqual(CLASS_COLORS.carbon.color);
   });
 
   it("draws an LBV blue, from its spectral type (the Pistol Star)", () => {

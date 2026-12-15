@@ -336,18 +336,78 @@ function modelKind(size: SizeClass | null): "dwarf" | "giant" | "supergiant" {
 }
 
 /**
+ * Real M giants' colors, green and blue against red, from their Gaia DR3 XP spectra through
+ * the CIE 1931 functions (as model-colors.ts takes the models'): the median of each type's
+ * Hipparcos giants within 250 pc (parallax over 4 mas at 5 sigma), by SIMBAD's spectral
+ * type, measured on 2026-12-14 by frontend/scripts/measure-xp-colors.py. Each sits at its
+ * type's temperature on the giants' scale. At the same B-V, a K or early M giant's spectrum
+ * and its model differ by at most 0.03 in green, so the two join.
+ *
+ * Their color barely changes from M0 to M5 (the medians agree within 0.04), then deepens at
+ * M6: TiO's bands, which strengthen as a giant cools, take its red light as well as its
+ * green. The models instead turn back toward yellow below about 3,600 K (a giant's model at
+ * 3,300 K is as pale as one at 4,300 K), so the coolest giants and supergiants are colored
+ * from these (starColor).
+ */
+const M_GIANTS: { subclass: number; green: number; blue: number; stars: number }[] = [
+  { subclass: 0, green: 0.577, blue: 0.256, stars: 52 },
+  { subclass: 1, green: 0.577, blue: 0.244, stars: 43 },
+  { subclass: 2, green: 0.583, blue: 0.242, stars: 52 },
+  { subclass: 3, green: 0.592, blue: 0.242, stars: 33 },
+  { subclass: 4, green: 0.609, blue: 0.249, stars: 32 },
+  { subclass: 5, green: 0.58, blue: 0.243, stars: 13 },
+  { subclass: 6, green: 0.466, blue: 0.184, stars: 9 },
+];
+
+/** The M giants' colors as [temperature, green, blue], coolest first. */
+const M_GIANT_COLORS = M_GIANTS.map(
+  ({ subclass, green, blue }) => [along(GIANT_ANCHORS, 60 + subclass), green, blue] as const,
+).reverse();
+
+/**
+ * The least value `anchors` reach between `from` and `to`, linear between them and held
+ * past either end: so a color read from it never pales on the way, where its measured
+ * medians wobble within their scatter.
+ */
+function leastBetween(anchors: [number, number][], from: number, to: number): number {
+  const [lo, hi] = from < to ? [from, to] : [to, from];
+  const inside = anchors.filter(([x]) => x > lo && x < hi).map(([, v]) => v);
+  return Math.min(along(anchors, from), along(anchors, to), ...inside);
+}
+
+/**
+ * How much deeper real M giants are at `kelvin` than at the warmer `from`, channel by
+ * channel (red 1): the palest color they reach between the two over their color at `from`,
+ * so a cooler giant is never drawn paler than a warmer one. From M0 to M5 the medians
+ * differ only within their scatter.
+ */
+function mGiantDeepening(kelvin: number, from: number): [number, number, number] {
+  const [green, blue] = [1, 2].map((k) => {
+    const anchors = M_GIANT_COLORS.map((row) => [row[0], row[k]] as [number, number]);
+    return leastBetween(anchors, kelvin, from) / along(anchors, from);
+  });
+  return [1, green, blue];
+}
+
+/**
  * The color of a star at `kelvin` of the given size, as linear sRGB with the brightest
  * channel 1: its model spectrum's, linear between the table's temperatures.
  * - Hotter than the table (12,000 K), the blackbody's color, shifted as the table's hottest
  *   model is shifted from the blackbody at its temperature, so the two meet.
- * - Cooler (2,300 K), a mix of the table's coolest model and the blackbody, all blackbody by
- *   1,667 K, where blackbodyColor turns to brown dwarfs' colors.
+ * - A giant or supergiant cooler than its kind's reddest model (about 3,600 K, the turn of
+ *   its B-V curve) keeps that model's color, deepened as real M giants deepen from that
+ *   temperature to this one (M_GIANTS, mGiantDeepening), channel by channel: so it goes on
+ *   reddening as it cools, where the models turn back toward yellow. Supergiants take the
+ *   giants' deepening: no catalog measures enough cool supergiants for their own.
+ * - Cooler than the table (2,300 K), a mix of its coolest color and the blackbody, all
+ *   blackbody by 1,667 K, where blackbodyColor turns to brown dwarfs' colors.
  * A size the table has no kind for (a subgiant, a white dwarf) takes the dwarfs': a dwarf's
  * color hardly changes with its gravity.
  */
 export function starColor(kelvin: number, size: SizeClass | null): [number, number, number] {
   const { temperatures } = MODEL_COLORS;
-  const rows = MODEL_COLORS[modelKind(size)];
+  const kind = modelKind(size);
+  const rows = MODEL_COLORS[kind];
   const coolest = temperatures[0];
   const hottest = temperatures[temperatures.length - 1];
   if (kelvin >= hottest) {
@@ -355,13 +415,22 @@ export function starColor(kelvin: number, size: SizeClass | null): [number, numb
     const blackbody = blackbodyColor(hottest);
     return normalized(blackbodyColor(kelvin).map((c, i) => (c * top[i]) / blackbody[i]));
   }
+  const turn = kind === "dwarf" ? null : (BV_BRANCHES[kind].temperatures.at(-1) ?? null);
+  const model = (k: number) => {
+    const i = temperatures.findIndex((t) => t > k) - 1;
+    const t = (k - temperatures[i]) / (temperatures[i + 1] - temperatures[i]);
+    return normalized(mix([...rows[i]], [...rows[i + 1]], t));
+  };
+  const at = (k: number): [number, number, number] => {
+    if (turn === null || k >= turn) return model(k);
+    const deeper = mGiantDeepening(k, turn);
+    return normalized(model(turn).map((c, i) => c * deeper[i]));
+  };
   if (kelvin < coolest) {
     const t = Math.min(Math.max((kelvin - 1667) / (coolest - 1667), 0), 1);
-    return mix(blackbodyColor(kelvin), [...rows[0]], t);
+    return mix(blackbodyColor(kelvin), at(coolest), t);
   }
-  const i = temperatures.findIndex((t) => t > kelvin) - 1;
-  const t = (kelvin - temperatures[i]) / (temperatures[i + 1] - temperatures[i]);
-  return normalized(mix([...rows[i]], [...rows[i + 1]], t));
+  return at(kelvin);
 }
 
 /**
@@ -426,8 +495,11 @@ function xyzColor(X: number, Y: number, Z: number): [number, number, number] {
 // their atmospheres: C2 and CN in a carbon star, ZrO and TiO in an S star, TiO and VO in a
 // late M star absorb much of their blue and green light. They look far redder than any
 // blackbody: on screen a blackbody stays orange down to 2,000 K, while R Lep, "Hind's
-// Crimson Star", has B-V 2.7 against Betelgeuse's 1.5. Such a star is colored from its
-// own measured colors (photometricColor), or without them from its class's.
+// Crimson Star", has a B-V of about 4 against Betelgeuse's 1.5.
+// - A carbon star is colored by its Gaia BP - RP (carbonColor), as real carbon stars'
+//   spectra of that BP - RP look, or without one by its class's spectra.
+// - An S or late M star is colored from its own measured B-V and V-I (photometricColor), or
+//   without them from its class's.
 
 /** Johnson B and V and Cousins I: effective wavelength (nm), and the flux f_lambda of a star of
  * magnitude zero (1e-11 erg s^-1 cm^-2 A^-1). Bessell, Castelli & Plez 1998, A&A 333, 231. */
@@ -498,22 +570,85 @@ export function molecularClass(c: SpectralComponent | null): MolecularClass | nu
 }
 
 /**
- * A class's color, for a star of it with no measured colors: the median B-V and V-I of the
- * Hipparcos stars of the class within 1 kpc (parallax over 1 mas, so little dust), by
- * SIMBAD's spectral type, measured on 2026-12-01: 91 cool carbon stars (C-N, N, C4 to C9),
- * 89 warm ones (36 C-R and 53 C-J, C-H or bare C, whose medians agree), 33 S stars and 94
- * of M7 and later.
- * - Carbon stars are split because their median together (2.10, 2.09) is barely redder
- *   than a 3,000 K blackbody: the warm ones are about as red as a K giant.
- * - A late M star's B-V is bluer than an early M star's (1.29 against 1.63) because TiO dims
- *   V more than B; its V-I, 4.26, carries the red.
+ * Carbon stars' colors by their Gaia BP - RP, as [BP - RP, green, blue] with red 1: the
+ * median of each 0.25 mag bin (of at least 5 stars) of the 263 Hipparcos carbon stars with a
+ * Gaia DR3 XP spectrum, through the CIE 1931 functions (as model-colors.ts takes the
+ * models'), measured on 2026-12-14 by frontend/scripts/measure-xp-colors.py. BP - RP is each
+ * spectrum's own through Gaia DR3's passbands, within 0.01 of the archive's (the median of
+ * 68 stars). Two thirds of a bin's stars lie within about 0.03 of its green; its reddest
+ * bin holds 5.
+ *
+ * Hipparcos's colors can't give a carbon star its color. Its B-V for many of them is a
+ * placeholder (error 0.51, equal to the V-I), and from three bands photometricColor can't
+ * see that a carbon star's light rises steeply past 600 nm: it drew R Lep's (2.7, 2.7) with a
+ * green of 0.43, where R Lep's spectrum gives 0.10.
  */
-export const CLASS_COLORS: Record<MolecularClass, { bv: number; vi: number; label: string }> = {
-  carbon: { bv: 2.5, vi: 2.57, label: "cool carbon stars" },
-  warm_carbon: { bv: 1.32, vi: 1.29, label: "warm carbon stars" },
-  S: { bv: 1.74, vi: 2.63, label: "S stars" },
-  late_M: { bv: 1.29, vi: 4.26, label: "M7 and later stars" },
+const CARBON_BY_BP_RP: [number, number, number][] = [
+  [1.125, 0.768, 0.516],
+  [1.375, 0.713, 0.397],
+  [1.625, 0.598, 0.227],
+  [1.875, 0.565, 0.251],
+  [2.125, 0.492, 0.145],
+  [2.375, 0.397, 0.06],
+  [2.625, 0.346, 0.022],
+  [2.875, 0.296, 0],
+  [3.125, 0.249, 0],
+  [3.375, 0.188, 0],
+  [3.875, 0.113, 0],
+];
+
+/**
+ * A carbon star's color from its Gaia BP - RP, as linear sRGB with red 1: as real carbon
+ * stars' spectra of that BP - RP look (CARBON_BY_BP_RP), linear between them, held past
+ * either end, and never paler than a bluer BP - RP's. R Lep's 3.31 gives a green of 0.20, a
+ * deep red-orange; its own spectrum, redder than most of its BP - RP, gives 0.10.
+ */
+export function carbonColor(bpRp: number): [number, number, number] {
+  const [green, blue] = [1, 2].map((k) =>
+    leastBetween(
+      CARBON_BY_BP_RP.map((row) => [row[0], row[k]] as [number, number]),
+      CARBON_BY_BP_RP[0][0],
+      bpRp,
+    ),
+  );
+  return [1, green, blue];
+}
+
+/**
+ * A class's color, for a star of it with no measured colors (linear sRGB, red 1), and what
+ * it was measured from.
+ * - Carbon stars: the median color of the class's Hipparcos stars' Gaia DR3 XP spectra
+ *   (CARBON_BY_BP_RP), 139 cool (C-N, N, C4 to C9) and 124 warm (C-R, C-J, C-H, C0 to C3),
+ *   measured on 2026-12-14. They're split because the warm ones are about as red as an M
+ *   giant, the cool ones far redder.
+ * - S and late M stars: photometricColor of the median B-V and V-I of the Hipparcos stars of
+ *   the class within 1 kpc (parallax over 1 mas, so little dust), by SIMBAD's spectral type,
+ *   measured on 2026-12-01: 33 S stars and 94 of M7 and later. A late M star's B-V is bluer
+ *   than an early M star's (1.29 against 1.63) because TiO dims V more than B; its V-I, 4.26,
+ *   carries the red.
+ */
+export const CLASS_COLORS: Record<
+  MolecularClass,
+  { color: [number, number, number]; label: string; source: string }
+> = {
+  carbon: { color: [1, 0.299, 0], label: "cool carbon stars", source: "Gaia DR3 spectra" },
+  warm_carbon: {
+    color: [1, 0.59, 0.269],
+    label: "warm carbon stars",
+    source: "Gaia DR3 spectra",
+  },
+  S: { color: photometricColor(1.74, 2.63), label: "S stars", source: "Hipparcos medians" },
+  late_M: {
+    color: photometricColor(1.29, 4.26),
+    label: "M7 and later stars",
+    source: "Hipparcos medians",
+  },
 };
+
+/** Whether a molecular class is a carbon star's, colored by its Gaia BP - RP. */
+export function isCarbon(c: MolecularClass | null): boolean {
+  return c === "carbon" || c === "warm_carbon";
+}
 
 /** A darker shade of a color, for the lanes between convection cells. */
 export function deeperShade(color: [number, number, number]): [number, number, number] {
