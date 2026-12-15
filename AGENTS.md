@@ -2519,10 +2519,14 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       conservative zone (`zoneSummaryOf`). Its notes below the frame say what's drawn, from
       what, and what the model leaves out, in the server's HTML.
   - **It runs a lab's activity when a page hands it one** (`SystemView`'s `lab`, an
-    `HzLab`: the habitable zone lab's system steps; see Classroom).
-    - The step comes first in the inspector. The zone's controls show only for a step that
-      sets `controls`, and the zone's facts (the host's luminosity and temperature, both
-      zones' edges: `zoneFactsOf`) only for one that sets `facts`.
+    `HzLab`: the habitable zone lab's system steps; see Classroom), in the labs' frame
+    (`LabActivity`), not a Viewport.
+    - The diagram fills the frame. The step's card holds the step, then whose system it is,
+      the notices, the viewer's controls, a search (`LabFind`) and the planet picked.
+      Nothing is below the frame.
+    - The zone's controls show only for a step that sets `controls`, and the zone's facts
+      (the host's luminosity and temperature, both zones' edges: `zoneFactsOf`) only for one
+      that sets `facts`.
     - **A task step marks planets:** each click on the diagram marks or unmarks one
       (`marked` on `OrbitDiagram`, ringed), and the situation lists them in the order
       marked, beside every drawn planet's place.
@@ -2566,10 +2570,11 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     Names give way where another name is (`drawMarks` in `draw.ts`).
   - Its page is one canonical, `/apps/habitable-zone`, titled for a search's object
     ("TRAPPIST-1 and the habitable zone"); its share image is `habitable-zone.jpg`.
-  - **It runs a lab's activity as the H–R diagram does** (`HzView`'s `lab`, an `HzLab`):
-    the step in place of the filters, which show only for a step that sets `controls`; the
-    counts only for one that sets `facts`; and only the search's own notices. The box tool
-    is a `LabTool` a select task offers. Its own page points to the lab (`LAB_IDS`).
+  - **It runs a lab's activity in the labs' frame** (`HzView`'s `lab`, an `HzLab`;
+    `LabActivity`). The step's card holds the step, then only the search's own notices,
+    the counts only for a step that sets `facts`, the filters only for one that sets
+    `controls`, a search, the chart's buttons and what's picked. The box tool is a
+    `LabTool` a select task offers. Its own page points to the lab (`LAB_IDS`).
   - **Not built yet:** Gaia DR4's exoplanet candidates on the chart, and a planet's swing on
     an eccentric orbit.
 - **Batch resolver** (`/apps/resolve`). Its state lives in the page, not the URL, since a list
@@ -3391,8 +3396,9 @@ the instructor's keys.
 - **Three layers, kept apart:**
   - **The engine** (`components/labs/`) knows no instrument. `engine.ts` has the types
     (`Activity<S, D>`, `Step`, `Question`), `check`, and `stepAt`; `LabStep.tsx` shows a step
-    in an instrument's panel; `report.ts` makes the printed report and key; `useAnswers.ts`
-    keeps a student's answers; `LabPages.tsx` has the section's page pieces.
+    in an instrument's panel (`LabStepBody`, the step alone, in a card); `LabActivity.tsx`
+    runs a step in the labs' frame (below); `report.ts` makes the printed report and key;
+    `useAnswers.ts` keeps a student's answers; `LabPages.tsx` has the section's page pieces.
   - **An instrument's lab interface** (`components/apps/hr/lab.ts`,
     `components/apps/hz/lab.ts`) says what its situation `S` and state `D` are, and adds
     its own tasks.
@@ -3416,7 +3422,7 @@ the instructor's keys.
   - `lib/lab-ids.ts` lists the labs without loading them, for the plain diagram's pointer.
   - Content may import the engine, an instrument's lab interface and the registry's types.
     `lab.ts` goes to the browser, so it must never import `keys.ts`.
-- **Pages** (`routes/labs/`):
+- **Pages** (`routes/labs/`, and `routes/_lab/labs/` for an activity):
   - `/labs` lists the labs and says how one works, or that this copy has none. Each lab is a
     `LabCard` (`components/labs/LabCard.tsx`, 2026-12-13): its title above a picture of its
     instrument, the whole a link. Hovered or focused, a drawer slides up over the picture's
@@ -3432,8 +3438,12 @@ the instructor's keys.
   - `/labs/<lab>` (`$lab/index.tsx`) is a lab's own page, its title with no breadcrumb above
     it: its activities, each with "Start as a student" and its key, and what its `lab.ts`
     says students and instructors get. An unknown lab goes to `/labs`.
-  - `/labs/<lab>/<activity>?step=…` (`$lab/$activity.tsx`) runs an activity on its lab's
-    instrument.
+  - `/labs/<lab>/<activity>?step=…` (`routes/_lab/labs/$lab/$activity.tsx`) runs an
+    activity on its lab's instrument.
+    - **In the labs' frame for the habitable zone** (`IN_FRAME`, moved 2026-12-13): its
+      `beforeLoad` gives the frame its `labShell`, the activity's title and the way back to
+      its lab's page. The H–R lab gives none, so it keeps the site's page and runs in the
+      diagram's inspector, as before.
     - **Its search** is `step` (from 1, left out for the first; one past the last step is
       the report) and every key either instrument keeps, as plain values (`SEARCH_KEYS`):
       the route can't see its params when it reads its search. Each instrument parses its
@@ -3497,7 +3507,11 @@ the instructor's keys.
   - **A layout route,** `routes/_lab.tsx` (pathless, id `/_lab`): every page under
     `routes/_lab/` renders in it.
     - Its `staticData.siteChrome: false` makes the root (`__root.tsx`) leave out the site's
-      header and footer (`StaticDataRouteOption` in `router.tsx` types it).
+      header and footer (`StaticDataRouteOption` in `router.tsx` types it), for a page that
+      gives a `labShell` (below).
+    - A page here that gives none renders as an ordinary page, outside the frame
+      (`LabLayout`), header and footer included: the H–R lab's activities, which share
+      their route with the habitable zone's.
     - A 404 keeps them, whoever threw it: the router marks the boundary `notFound`, or the
       root, which shows most 404s, `_notFound`.
     - A page names its lab and its way out in its `beforeLoad`'s context, `labShell`
@@ -3506,15 +3520,17 @@ the instructor's keys.
   - **The pieces** (`components/labs/shell/`), each placed by the page using it:
     - `LabFrame`, the frame. It gives an instrument the viewport's context (`ViewportScope`
       in `Viewport.tsx`), so ChainCanvas and HrCanvas run in it unchanged, and full screen
-      (F). On a phone the steps pill reserves the top and the card the bottom
-      (`useLabPiece`); on a wider screen they float, and `chrome` lists their boxes for notes
-      to keep clear of.
+      (F). A `ViewportScope` may also give `controls`, a row for a visual's buttons
+      (`ViewportControls`), as `LabActivity`'s card does. On a phone the steps pill reserves
+      the top and the card the bottom (`useLabPiece`); on a wider screen they float, and
+      `chrome` lists their boxes for notes to keep clear of.
     - `LabExit` and `LabFullscreen`, which the layout draws: ‹ Labs and the lab's name at the
       top left (a round ✕ on a phone), full screen at the top right.
     - `LabSteps`, the steps pill: back, "Step N of M", the step's title (the page's h1), a
-      segment per step, and Next (`finish` on the last, "Done" for the prototype). Its
-      `place` is `center` (the scale lab) or `right` (planned for the H–R lab, beside its
-      card).
+      segment per step, and Next (`finish` on the last, "Done" for the prototype). `after`
+      names a page past the last step, an activity's report, which has no Next. Its `place`
+      is `center` (the scale lab) or `right` (the habitable zone lab, beside its card; and
+      planned for the H–R lab).
     - `LabCard`, the step's card: `place` bottom left, bottom right or top right; a sheet
       across the bottom on a phone.
     - `NoteCard` and `NoteChip` (`LabNote.tsx`), notes on the drawing: cards with values on a
@@ -3522,10 +3538,20 @@ the instructor's keys.
     - `LabDrawer`, a body's details: from the right (a sheet on a phone), not modal. Escape
       or × closes it, and focus goes back to what opened it.
     - Their look is `surface.ts` (`LAB_SURFACE`).
+  - **An engine activity in the frame** is `LabActivity` (`components/labs/LabActivity.tsx`,
+    the habitable zone's views use it):
+    - the steps at the right (`ActivitySteps`, each answered step full, Finish to the
+      report);
+    - the card at the top right: `LabStepBody`, then what the instrument adds, a row for
+      its `ViewportControls`, and what's picked. `LabFind` is a search box for it;
+    - from a wider screen up, the drawing gets the frame's area left of the card and below
+      the top row, measured, as a nested `ViewportScope`'s insets, so no planet hides
+      behind the card;
+    - nothing below the frame, no API calls sheet and no ? popover.
   - **A phone's layout below 48rem** (`md`, `useWide` in `LabFrame.tsx`), not `sm`: in a
     window snapped to half a laptop's screen, the cards covered most of the drawing.
   - **Not moved yet:** the H–R lab still runs in the diagram's inspector
-    (`/labs/<lab>/<activity>`).
+    (`/labs/<lab>/<activity>`; `IN_FRAME` leaves it out).
 - **The scale of the universe** is the next lab, designed in the Claude Doc
   [Scale of the universe lab: design](https://claude.ai/artifact/WppMPQagUbaNiNuvrbSJg6). Its
   zoom from Earth to Betelgeuse runs as a prototype at `/dev/scale`
@@ -3582,11 +3608,15 @@ the instructor's keys.
   - **Its tasks:** every planet of a system in a zone, marked (`pickAllInZone`); a box
     around a group (`selectZone`, with the H–R lab's 70% and 60%); a pick in a zone
     (`pickInZone`); and a pick by stated rules (`pickByRules`, `RULES`).
-  - It runs on the current engine, its step in the inspector, as the H–R lab does. Moving it
-    into the labs' frame waits on the redesign. Not built: a test planet placed by hand.
+  - **It runs in the labs' frame** (moved 2026-12-13 on the user's request, with no change
+    to what it does): the steps pill at the top right, the step's card under it, the chart
+    or the orbits beside. Not built: a test planet placed by hand.
   - Checked in headless Chrome on 2026-12-13 against the dev site: every task on its real
     view (Earth and Mars; TRAPPIST-1 e, f and g; a box holding all 18 rocky planets in the
-    optimistic zone and nothing else; TOI-700 d and Kepler-186 f by the rules).
+    optimistic zone and nothing else; TOI-700 d and Kepler-186 f by the rules). Checked
+    again in the frame the same day, on a desktop and a phone's screen: marking Earth and
+    Mars, the box tool, Kepler-186 f found by the card's search and checked, the report,
+    and a system that can't be drawn.
 - **Not built yet:** instructor accounts, classes with join codes, saved responses, a
   gradebook, LMS integration, and billing. The sign-in page's wording still speaks only of
   API keys.

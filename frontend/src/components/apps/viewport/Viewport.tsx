@@ -94,13 +94,15 @@ export function useViewport() {
 /**
  * A frame of another kind that a visual draws in, such as a lab's, which fills the window
  * (components/labs/shell/): what it gives the visuals through useViewport. The rest is as
- * outside a Viewport: no inspector, no controls row.
+ * outside a Viewport: no inspector, and a row for the visual's buttons (ViewportControls)
+ * only where the frame gives one, as a lab's card does.
  */
 export function ViewportScope({
   value,
   children,
 }: {
-  value: Pick<ViewportState, "fullscreen" | "insets" | "toggleFullscreen" | "exitFullscreen">;
+  value: Pick<ViewportState, "fullscreen" | "insets" | "toggleFullscreen" | "exitFullscreen"> &
+    Partial<Pick<ViewportState, "controls">>;
   children: React.ReactNode;
 }) {
   return (

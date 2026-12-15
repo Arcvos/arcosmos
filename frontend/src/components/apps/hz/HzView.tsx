@@ -10,13 +10,16 @@ import {
 import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
 import { CatalogCard, PanelHeading } from "#/components/apps/parts";
 import { stepAt } from "#/components/labs/engine";
-import { LabStep, type LabTool } from "#/components/labs/LabStep";
+import { LabActivity } from "#/components/labs/LabActivity";
+import { LabFind } from "#/components/labs/LabFind";
+import type { LabTool } from "#/components/labs/LabStep";
 import { useAnswers } from "#/components/labs/useAnswers";
 import { Button } from "#/components/ui/button";
 import { LAB_IDS } from "#/lib/lab-ids";
-import { SURFACE } from "#/components/apps/viewport/overlay";
+import { Facts, SURFACE } from "#/components/apps/viewport/overlay";
 import { AppPage, PageBody, Stage, Viewport } from "#/components/apps/viewport/Viewport";
 import {
+  Notices,
   ViewportPanel,
   type ExampleLink,
   type HelpItem,
@@ -81,8 +84,9 @@ function searchedOf(result: ChartResult) {
 /**
  * The habitable zone chart, in a Viewport: every planet in the NASA Exoplanet Archive with a
  * published starlight and star temperature, over the zone (Kopparapu et al. 2014). Its
- * inspector holds the filters (or a lab's step) and what's picked or selected; below, how to
- * read it and the catalog.
+ * inspector holds the filters and what's picked or selected; below, how to read it and the
+ * catalog. Given a lab's activity, it runs in the labs' frame instead (LabActivity): the
+ * step's card holds the step, its controls and what's picked, and nothing is below.
  */
 export function HzView({
   search,
@@ -274,25 +278,13 @@ export function HzView({
     : notices;
 
   const methodLabel = METHODS.find(([m]) => m === state.method)?.[1];
+  // The app's inspector: in a lab, the frame's pills and card say what the step is, and only
+  // its facts are taken from here.
   const header: PanelHeader = {
-    eyebrow: activity
-      ? step
-        ? `${activity.title} · step ${stepIndex + 1} of ${activity.steps.length}`
-        : activity.title
-      : "Habitable zone chart",
-    title: activity
-      ? (step?.title ?? "Your report")
-      : `Planets${methodLabel ? ` found by ${methodLabel.toLowerCase()}` : ""}${state.ly ? ` within ${count(state.ly)} ly` : ""}`,
-    heading: activity
-      ? undefined
-      : "Habitable zone chart: exoplanets by starlight and star temperature",
-    detail: activity
-      ? step
-        ? `step ${stepIndex + 1} of ${activity.steps.length}`
-        : "report"
-      : census
-        ? `${count(census.total)} planets`
-        : undefined,
+    eyebrow: "Habitable zone chart",
+    title: `Planets${methodLabel ? ` found by ${methodLabel.toLowerCase()}` : ""}${state.ly ? ` within ${count(state.ly)} ly` : ""}`,
+    heading: "Habitable zone chart: exoplanets by starlight and star temperature",
+    detail: census ? `${count(census.total)} planets` : undefined,
     // In an activity, only a step that reads the counts shows them.
     facts:
       census && (!activity || step?.facts)
@@ -327,6 +319,92 @@ export function HzView({
     calls,
   };
 
+  // What's picked or selected: the inspector's last section, or the end of a lab's card.
+  const picked = (pick || (selection && census) || (searched && members.plotted.length > 0)) && (
+    <div className="flex flex-col gap-4">
+      {selection && plotted && mask && census && (
+        <SelectionCard
+          plotted={plotted}
+          mask={mask}
+          selection={selection}
+          census={census}
+          onClose={() => change({ sel: undefined })}
+        />
+      )}
+      {searched && plotted && ringsShown && members.plotted.length > 0 && (
+        <SystemCard
+          name={searched.name}
+          plotted={plotted}
+          members={members.plotted}
+          missing={members.missing}
+          onPick={(index) => setPick({ kind: "planet", index })}
+          onClose={() => setRingsShown(false)}
+        />
+      )}
+      {pick?.kind === "planet" && plotted && (
+        <PlanetCard
+          plotted={plotted}
+          index={pick.index}
+          papers={papers}
+          onClose={() => setPick(null)}
+        />
+      )}
+      {pickedSolar && <SolarCard planet={pickedSolar} onClose={() => setPick(null)} />}
+    </div>
+  );
+
+  const chart = (
+    <>
+      <HzChart
+        plotted={plotted}
+        mask={mask}
+        shown={census?.total ?? 0}
+        selection={selection}
+        pick={pick}
+        solar={solar}
+        ringed={ringed}
+        masses={Boolean(state.masses)}
+        calculatedRadii={filters.calculatedRadii}
+        brushing={brushing}
+        onPick={setPick}
+        onSelect={(box) => change({ sel: box ? selectionParam(box) : undefined })}
+        onBrushing={setBrushing}
+      />
+      {!plotted && <PlanetsLoading error={error} />}
+    </>
+  );
+
+  // In a lab, the frame's (components/labs/LabActivity.tsx): the step's card holds what the
+  // inspector would, and its search finds a planet in place.
+  if (lab && activity) {
+    return (
+      <LabActivity
+        activity={activity}
+        index={stepIndex}
+        situation={situation}
+        answers={answers}
+        tools={tools}
+        link={lab.link}
+        source={lab.source}
+        drawing={chart}
+        picked={picked}
+      >
+        <Notices notices={shownNotices} />
+        {header.facts && <Facts facts={header.facts} columns={2} />}
+        {step?.controls && <Controls search={state} onChange={change} />}
+        <LabFind
+          q={search.q}
+          app="habitable-zone"
+          onSearch={(q) => onSearch({ q })}
+          pending={pending}
+          placeholder="Planet or star name"
+          label="Planet or star to find on the chart"
+          submitLabel="Find it"
+        />
+      </LabActivity>
+    );
+  }
+
   return (
     <AppPage>
       <Viewport
@@ -344,8 +422,6 @@ export function HzView({
               sel: search.sel,
               masses: search.masses,
             }}
-            // On a lab's page a search finds the planet in place: the page isn't this app's.
-            onSearch={lab ? (q) => onSearch({ q }) : undefined}
             pending={pending}
             placeholder="Planet or star name"
             searchLabel="Planet or star to find on the chart"
@@ -355,76 +431,12 @@ export function HzView({
             exampleLinks={examples}
             help={chartHelp}
           >
-            {lab && activity ? (
-              <>
-                <LabStep
-                  activity={activity}
-                  index={stepIndex}
-                  situation={situation}
-                  answers={answers}
-                  tools={tools}
-                  link={lab.link}
-                  exit={lab.exit}
-                  source={lab.source}
-                />
-                {step?.controls && <Controls search={state} onChange={change} />}
-              </>
-            ) : (
-              <Controls search={state} onChange={change} />
-            )}
+            <Controls search={state} onChange={change} />
           </ViewportPanel>
         }
-        bottom={() =>
-          (pick || (selection && census) || (searched && members.plotted.length > 0)) && (
-            <div className="flex flex-col gap-4">
-              {selection && plotted && mask && census && (
-                <SelectionCard
-                  plotted={plotted}
-                  mask={mask}
-                  selection={selection}
-                  census={census}
-                  onClose={() => change({ sel: undefined })}
-                />
-              )}
-              {searched && plotted && ringsShown && members.plotted.length > 0 && (
-                <SystemCard
-                  name={searched.name}
-                  plotted={plotted}
-                  members={members.plotted}
-                  missing={members.missing}
-                  onPick={(index) => setPick({ kind: "planet", index })}
-                  onClose={() => setRingsShown(false)}
-                />
-              )}
-              {pick?.kind === "planet" && plotted && (
-                <PlanetCard
-                  plotted={plotted}
-                  index={pick.index}
-                  papers={papers}
-                  onClose={() => setPick(null)}
-                />
-              )}
-              {pickedSolar && <SolarCard planet={pickedSolar} onClose={() => setPick(null)} />}
-            </div>
-          )
-        }
+        bottom={() => picked}
       >
-        <HzChart
-          plotted={plotted}
-          mask={mask}
-          shown={census?.total ?? 0}
-          selection={selection}
-          pick={pick}
-          solar={solar}
-          ringed={ringed}
-          masses={Boolean(state.masses)}
-          calculatedRadii={filters.calculatedRadii}
-          brushing={brushing}
-          onPick={setPick}
-          onSelect={(box) => change({ sel: box ? selectionParam(box) : undefined })}
-          onBrushing={setBrushing}
-        />
-        {!plotted && <PlanetsLoading error={error} />}
+        {chart}
       </Viewport>
 
       <PageBody>
@@ -464,7 +476,7 @@ export function HzView({
         </section>
 
         {/* The habitable zone lab, whose id is "habitable-zone", where this copy of the site has it. */}
-        {!lab && LAB_IDS.includes("habitable-zone") && (
+        {LAB_IDS.includes("habitable-zone") && (
           <Card className="flex-row flex-wrap items-center justify-between gap-4 px-5 py-5">
             <div className="flex max-w-2xl flex-col gap-1">
               <h3 className="text-sm font-medium">Teaching with the chart?</h3>

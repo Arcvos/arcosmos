@@ -1,6 +1,7 @@
 import {
   createFileRoute,
   redirect,
+  useMatches,
   useNavigate,
   useRouterState,
   type ErrorComponentProps,
@@ -13,9 +14,13 @@ import { HzView } from "#/components/apps/hz/HzView";
 import { parseLabSearch as parseZoneSearch } from "#/components/apps/hz/lab";
 import { withZoneView } from "#/components/apps/system/search";
 import { SystemView } from "#/components/apps/system/SystemView";
-import { AppPage, PageBody, PanelPage } from "#/components/apps/viewport/Viewport";
+import { AppPage, PageBody } from "#/components/apps/viewport/Viewport";
 import { stepAt } from "#/components/labs/engine";
+import { ActivitySteps } from "#/components/labs/LabActivity";
 import { PageAnchor } from "#/components/labs/LabStep";
+import { LabCard } from "#/components/labs/shell/LabCard";
+import { labShellOf, type LabShellInfo } from "#/components/labs/shell/route";
+import { useAnswers } from "#/components/labs/useAnswers";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { identifierOf } from "#/lib/identifiers";
 import {
@@ -89,13 +94,29 @@ function text(raw: unknown) {
 /** The system the habitable zone's system view opens on when a step names none. */
 const SYSTEM_DEFAULT = "Sun";
 
+/**
+ * The instruments whose activities run in the labs' frame (routes/_lab.tsx), with no site
+ * header or footer. The H–R lab's still run in its diagram's inspector, on the site's page:
+ * its route gives no `labShell`, so the layout and the root leave it as it was.
+ */
+const IN_FRAME: ReadonlySet<Lab["instrument"]> = new Set(["habitable-zone"]);
+
+/** What the frame shows of an activity: its name, and the way back to its lab's page. */
+function shellOf(lab: Lab, activity: LabActivity): LabShellInfo {
+  return { title: activity.title, exit: { link: labPage(lab), label: lab.title } };
+}
+
 // An activity of a lab, run on the lab's instrument, which this page hands it to. The
 // address is the lab, the activity, its step, and the instrument as the step set it or the
 // student has since changed it. The lab's `instrument` chooses the loader and the view: the
 // H–R diagram (components/apps/hr/), or the habitable zone's chart (components/apps/hz/) and,
 // for a step whose state says `view: "system"`, the system viewer on one system. An unknown
 // lab goes to /labs, an unknown activity to its lab.
-export const Route = createFileRoute("/labs/$lab/$activity")({
+//
+// The page is in the labs' layout (routes/_lab.tsx). The habitable zone's activities run in
+// its frame, the whole window, with the steps and the step's card over the instrument
+// (components/labs/LabActivity.tsx); the H–R lab's aren't moved yet (IN_FRAME).
+export const Route = createFileRoute("/_lab/labs/$lab/$activity")({
   validateSearch: (search: Record<string, unknown>): LabSearch => {
     const kept: LabSearch = {};
     for (const key of SEARCH_KEYS) {
@@ -125,6 +146,7 @@ export const Route = createFileRoute("/labs/$lab/$activity")({
         replace: true,
       });
     }
+    return IN_FRAME.has(lab.instrument) ? { labShell: shellOf(lab, activity) } : {};
   },
   // As on the instruments' own pages, only what is searched is loaded on the server, and for
   // the habitable zone which of its views shows.
@@ -252,7 +274,6 @@ function ActivityPage() {
             lab={lab}
             activity={activity}
             index={index}
-            pending={pending}
           />
         );
       }
@@ -281,9 +302,9 @@ function ActivityPage() {
 }
 
 /**
- * A system the student searched for that can't be drawn, with the way back to the step.
- * The system viewer's own page would offer its examples and suggestions, which lead out of
- * the activity.
+ * A system the student searched for that can't be drawn, with the way back to the step, in
+ * the labs' frame. The system viewer's own page would offer its examples and suggestions,
+ * which lead out of the activity.
  */
 function LabSystemProblem({
   query,
@@ -291,36 +312,52 @@ function LabSystemProblem({
   lab,
   activity,
   index,
-  pending,
 }: {
   query: string;
   message: string;
   lab: Lab;
   activity: LabActivity;
   index: number;
-  pending: boolean;
 }) {
+  const answers = useAnswers(`${lab.id}/${activity.id}`);
+  const link = (at: number) => stepLink(lab, activity, at);
   return (
-    <PanelPage pending={pending} panel={null}>
-      <Alert className="mx-auto max-w-2xl">
-        <SearchXIcon />
-        <AlertTitle>No system to draw for “{query}”</AlertTitle>
-        <AlertDescription>
-          <p>{message}</p>
-          <p>
-            <PageAnchor link={stepLink(lab, activity, index)} className="underline">
-              Back to step {index + 1} of “{activity.title}”
-            </PageAnchor>
-          </p>
-        </AlertDescription>
-      </Alert>
-    </PanelPage>
+    <>
+      <ActivitySteps activity={activity} index={index} answers={answers} link={link} />
+      <LabCard
+        label={`No system to draw for “${query}”`}
+        eyebrow={activity.title}
+        place="top-right"
+      >
+        <Alert>
+          <SearchXIcon />
+          <AlertTitle>No system to draw for “{query}”</AlertTitle>
+          <AlertDescription>
+            <p>{message}</p>
+            <p>
+              <PageAnchor link={link(index)} className="underline">
+                Back to step {index + 1} of “{activity.title}”
+              </PageAnchor>
+            </p>
+          </AlertDescription>
+        </Alert>
+      </LabCard>
+    </>
   );
 }
 
 function ActivityError({ error }: ErrorComponentProps) {
   console.error(error);
   const lab = labOf(Route.useParams().lab);
+  // In the labs' frame, a card says so; else the site's page.
+  const inFrame = useMatches({ select: (matches) => labShellOf(matches) !== null });
+  if (inFrame) {
+    return (
+      <LabCard label="The lab didn't load" place="top-right">
+        <AppUnreachable app={lab?.short ?? "Lab"} />
+      </LabCard>
+    );
+  }
   return (
     <AppPage>
       <PageBody>

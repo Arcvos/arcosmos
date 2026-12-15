@@ -74,7 +74,7 @@ import { Route as DocsGuidesPythonRouteImport } from './routes/docs/guides/pytho
 import { Route as DocsGuidesResolveNamesRouteImport } from './routes/docs/guides/resolve-names'
 import { Route as DocsGuidesTypescriptRouteImport } from './routes/docs/guides/typescript'
 import { Route as LabsLabIndexRouteImport } from './routes/labs/$lab/index'
-import { Route as LabsLabActivityRouteImport } from './routes/labs/$lab/$activity'
+import { Route as LabLabsLabActivityRouteImport } from './routes/_lab/labs/$lab/$activity'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -405,10 +405,10 @@ const LabsLabIndexRoute = LabsLabIndexRouteImport.update({
   path: '/labs/$lab/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const LabsLabActivityRoute = LabsLabActivityRouteImport.update({
+const LabLabsLabActivityRoute = LabLabsLabActivityRouteImport.update({
   id: '/labs/$lab/$activity',
   path: '/labs/$lab/$activity',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => LabRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -473,10 +473,10 @@ export interface FileRoutesByFullPath {
   '/docs/guides/python': typeof DocsGuidesPythonRoute
   '/docs/guides/resolve-names': typeof DocsGuidesResolveNamesRoute
   '/docs/guides/typescript': typeof DocsGuidesTypescriptRoute
-  '/labs/$lab/$activity': typeof LabsLabActivityRoute
   '/docs/api/': typeof DocsApiIndexRoute
   '/docs/guides/': typeof DocsGuidesIndexRoute
   '/labs/$lab/': typeof LabsLabIndexRoute
+  '/labs/$lab/$activity': typeof LabLabsLabActivityRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -540,10 +540,10 @@ export interface FileRoutesByTo {
   '/docs/guides/python': typeof DocsGuidesPythonRoute
   '/docs/guides/resolve-names': typeof DocsGuidesResolveNamesRoute
   '/docs/guides/typescript': typeof DocsGuidesTypescriptRoute
-  '/labs/$lab/$activity': typeof LabsLabActivityRoute
   '/docs/api': typeof DocsApiIndexRoute
   '/docs/guides': typeof DocsGuidesIndexRoute
   '/labs/$lab': typeof LabsLabIndexRoute
+  '/labs/$lab/$activity': typeof LabLabsLabActivityRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -609,10 +609,10 @@ export interface FileRoutesById {
   '/docs/guides/python': typeof DocsGuidesPythonRoute
   '/docs/guides/resolve-names': typeof DocsGuidesResolveNamesRoute
   '/docs/guides/typescript': typeof DocsGuidesTypescriptRoute
-  '/labs/$lab/$activity': typeof LabsLabActivityRoute
   '/docs/api/': typeof DocsApiIndexRoute
   '/docs/guides/': typeof DocsGuidesIndexRoute
   '/labs/$lab/': typeof LabsLabIndexRoute
+  '/_lab/labs/$lab/$activity': typeof LabLabsLabActivityRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -678,10 +678,10 @@ export interface FileRouteTypes {
     | '/docs/guides/python'
     | '/docs/guides/resolve-names'
     | '/docs/guides/typescript'
-    | '/labs/$lab/$activity'
     | '/docs/api/'
     | '/docs/guides/'
     | '/labs/$lab/'
+    | '/labs/$lab/$activity'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -745,10 +745,10 @@ export interface FileRouteTypes {
     | '/docs/guides/python'
     | '/docs/guides/resolve-names'
     | '/docs/guides/typescript'
-    | '/labs/$lab/$activity'
     | '/docs/api'
     | '/docs/guides'
     | '/labs/$lab'
+    | '/labs/$lab/$activity'
   id:
     | '__root__'
     | '/'
@@ -813,10 +813,10 @@ export interface FileRouteTypes {
     | '/docs/guides/python'
     | '/docs/guides/resolve-names'
     | '/docs/guides/typescript'
-    | '/labs/$lab/$activity'
     | '/docs/api/'
     | '/docs/guides/'
     | '/labs/$lab/'
+    | '/_lab/labs/$lab/$activity'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -877,7 +877,6 @@ export interface RootRouteChildren {
   DocsGuidesPythonRoute: typeof DocsGuidesPythonRoute
   DocsGuidesResolveNamesRoute: typeof DocsGuidesResolveNamesRoute
   DocsGuidesTypescriptRoute: typeof DocsGuidesTypescriptRoute
-  LabsLabActivityRoute: typeof LabsLabActivityRoute
   DocsApiIndexRoute: typeof DocsApiIndexRoute
   DocsGuidesIndexRoute: typeof DocsGuidesIndexRoute
   LabsLabIndexRoute: typeof LabsLabIndexRoute
@@ -1340,22 +1339,24 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LabsLabIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/labs/$lab/$activity': {
-      id: '/labs/$lab/$activity'
+    '/_lab/labs/$lab/$activity': {
+      id: '/_lab/labs/$lab/$activity'
       path: '/labs/$lab/$activity'
       fullPath: '/labs/$lab/$activity'
-      preLoaderRoute: typeof LabsLabActivityRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof LabLabsLabActivityRouteImport
+      parentRoute: typeof LabRoute
     }
   }
 }
 
 interface LabRouteChildren {
   LabDevScaleRoute: typeof LabDevScaleRoute
+  LabLabsLabActivityRoute: typeof LabLabsLabActivityRoute
 }
 
 const LabRouteChildren: LabRouteChildren = {
   LabDevScaleRoute: LabDevScaleRoute,
+  LabLabsLabActivityRoute: LabLabsLabActivityRoute,
 }
 
 const LabRouteWithChildren = LabRoute._addFileChildren(LabRouteChildren)
@@ -1464,7 +1465,6 @@ const rootRouteChildren: RootRouteChildren = {
   DocsGuidesPythonRoute: DocsGuidesPythonRoute,
   DocsGuidesResolveNamesRoute: DocsGuidesResolveNamesRoute,
   DocsGuidesTypescriptRoute: DocsGuidesTypescriptRoute,
-  LabsLabActivityRoute: LabsLabActivityRoute,
   DocsApiIndexRoute: DocsApiIndexRoute,
   DocsGuidesIndexRoute: DocsGuidesIndexRoute,
   LabsLabIndexRoute: LabsLabIndexRoute,

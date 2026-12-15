@@ -28,13 +28,15 @@ import {
 } from "#/components/apps/viewport/overlay";
 import { AppPage, PageBody, PanelPage, Stage, Viewport } from "#/components/apps/viewport/Viewport";
 import {
+  Notices,
   ViewportPanel,
   type HelpItem,
   type Notice,
   type PanelHeader,
 } from "#/components/apps/viewport/ViewportPanel";
 import { stepAt } from "#/components/labs/engine";
-import { LabStep } from "#/components/labs/LabStep";
+import { LabActivity } from "#/components/labs/LabActivity";
+import { LabFind } from "#/components/labs/LabFind";
 import { useAnswers } from "#/components/labs/useAnswers";
 import type { HzLab, PickedPlanet, Situation } from "#/components/apps/hz/lab";
 import { Button } from "#/components/ui/button";
@@ -124,7 +126,9 @@ function hostsOf(body: SystemBody): Host[] {
 /**
  * A resolved system. With planets to draw, the orbit diagram fills a Viewport, the panel
  * over it; without, the panel heads the page. Below come the host's facts and planets, the
- * system's stars, and every published parameter set.
+ * system's stars, and every published parameter set. Given a lab's activity, it runs in the
+ * labs' frame instead (LabActivity): the diagram fills it, and the step's card holds the step,
+ * the viewer's controls and the planet picked.
  */
 export function SystemView({
   q,
@@ -160,8 +164,8 @@ export function SystemView({
   /** Shows a search's system in place, on a page that isn't this app's (a lab's). */
   onSearch?: (q: string) => void;
   /**
-   * An activity of the habitable zone lab to run on the system: the panel shows its step in
-   * place of the zone's controls, and a task's clicks mark planets.
+   * An activity of the habitable zone lab to run on the system, in the labs' frame. The
+   * zone's controls show only for a step that sets them, and a task's clicks mark planets.
    */
   lab?: HzLab;
 }) {
@@ -383,32 +387,17 @@ export function SystemView({
     zoneStar && zoneState.zone
       ? zoneFactsOf(zoneStar, zoneState.zone, sourceOf, host?.object.canonical_name ?? "")
       : [];
-  const header: PanelHeader = activity
-    ? {
-        eyebrow: step
-          ? `${activity.title} · step ${stepIndex + 1} of ${activity.steps.length}`
-          : activity.title,
-        title: step?.title ?? "Your report",
-        detail: step ? `step ${stepIndex + 1} of ${activity.steps.length}` : "report",
-        note: (
-          <>
-            The system of {name.canonical_name}.{" "}
-            <FoundBy foundBy={foundBy} target={target} system={system?.object ?? null} />
-          </>
-        ),
-        facts: step?.facts ? zoneFacts : undefined,
-        origin,
-        calls,
-      }
-    : {
-        eyebrow: planets.length > 0 ? "Planets of" : "System of",
-        title: name.canonical_name,
-        badge: <TypeBadge type={name.object_type} />,
-        note: <FoundBy foundBy={foundBy} target={target} system={system?.object ?? null} />,
-        facts,
-        origin,
-        calls,
-      };
+  // The app's inspector. A lab's card says whose system it is in words, and shows the zone's
+  // facts only for a step that reads them.
+  const header: PanelHeader = {
+    eyebrow: planets.length > 0 ? "Planets of" : "System of",
+    title: name.canonical_name,
+    badge: <TypeBadge type={name.object_type} />,
+    note: <FoundBy foundBy={foundBy} target={target} system={system?.object ?? null} />,
+    facts,
+    origin,
+    calls,
+  };
   const notices: Notice[] = [
     ...(undrawn.length > 0
       ? [
@@ -439,32 +428,10 @@ export function SystemView({
       : []),
   ];
 
-  const panel = (inline: boolean) => (
-    <ViewportPanel
-      to="/apps/system"
-      q={q}
-      onSearch={onSearch}
-      pending={pending}
-      placeholder="Star, planet or Gaia/HIP ID"
-      searchLabel="Star or planet whose system to show"
-      submitLabel="View system"
-      header={header}
-      notices={notices}
-      examples={examples}
-      inline={inline}
-      help={orbitHelp}
-    >
-      {lab && activity && (
-        <LabStep
-          activity={activity}
-          index={stepIndex}
-          situation={situation}
-          answers={answers}
-          link={lab.link}
-          exit={lab.exit}
-          source={lab.source}
-        />
-      )}
+  // The marking hint, whose orbits to draw, the scale and play, and the zone's controls (in an
+  // activity, only for a step that sets `controls`).
+  const controls = (
+    <>
       {marking && host && drawn.length > 0 && (
         <p className="text-xs leading-relaxed text-muted-foreground">
           {marked.length === 0
@@ -523,6 +490,25 @@ export function SystemView({
           catalogs={catalogs}
         />
       )}
+    </>
+  );
+
+  const panel = (inline: boolean) => (
+    <ViewportPanel
+      to="/apps/system"
+      q={q}
+      onSearch={onSearch}
+      pending={pending}
+      placeholder="Star, planet or Gaia/HIP ID"
+      searchLabel="Star or planet whose system to show"
+      submitLabel="View system"
+      header={header}
+      notices={notices}
+      examples={examples}
+      inline={inline}
+      help={orbitHelp}
+    >
+      {controls}
     </ViewportPanel>
   );
 
@@ -586,14 +572,6 @@ export function SystemView({
     </>
   );
 
-  if (!host || drawn.length === 0) {
-    return (
-      <PanelPage pending={pending} panel={panel(true)}>
-        {details}
-      </PanelPage>
-    );
-  }
-
   const picked =
     selected?.kind === "planet" ? planets.find((p) => p.id === selected.object.id) : null;
   const pickedPlace = picked && placed.find((p) => p.id === picked.id);
@@ -607,6 +585,98 @@ export function SystemView({
           ),
         }
       : null;
+
+  const diagram = host && drawn.length > 0 && (
+    <Stage className="p-2 sm:p-6">
+      <OrbitDiagram
+        key={host.object.id}
+        hostName={host.object.canonical_name}
+        planets={drawn}
+        scale={scale}
+        playing={playing}
+        selectedId={selected?.object.id ?? null}
+        hoveredId={hoveredId}
+        onHover={setHoveredId}
+        onSelect={(id) => {
+          if (marking) {
+            setMarked((m) => (m.includes(id) ? m.filter((x) => x !== id) : [...m, id]));
+          }
+          selectBody(id);
+        }}
+        zone={zoneShown ? zoneState.zone : null}
+        radii={radii}
+        overlay={overlay}
+        marked={marking ? marked : null}
+      />
+    </Stage>
+  );
+
+  // In a lab, the frame's (components/labs/LabActivity.tsx): the step's card holds the
+  // viewer's controls, the step's facts and the planet picked, and its search shows another
+  // system in place. Nothing is below the frame.
+  if (lab && activity) {
+    return (
+      <LabActivity
+        activity={activity}
+        index={stepIndex}
+        situation={situation}
+        answers={answers}
+        link={lab.link}
+        source={lab.source}
+        drawing={diagram}
+        picked={
+          diagram &&
+          picked && (
+            <PlanetSummary
+              planet={picked}
+              catalogs={catalogs}
+              // No page below the frame for its parameter sets to be read on.
+              fullscreen
+              sets={setCounts.get(picked.id) ?? 0}
+              zone={zoneShown ? pickedZone : null}
+            />
+          )
+        }
+      >
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          The system of {name.canonical_name}.{" "}
+          <FoundBy foundBy={foundBy} target={target} system={system?.object ?? null} />
+        </p>
+        {hosts.length === 0 && (
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            No planets are known around {name.canonical_name}
+            {stars.length > 1 ? "'s stars" : ""}, so there are no orbits to draw.
+          </p>
+        )}
+        <Notices notices={notices} />
+        {zoneWhy && !step?.controls && (
+          <p className="text-xs leading-relaxed text-muted-foreground">{zoneWhy}</p>
+        )}
+        {step?.facts && <Facts facts={zoneFacts} columns={2} />}
+        {controls}
+        {onSearch && (
+          <LabFind
+            q={q}
+            app="system"
+            onSearch={onSearch}
+            pending={pending}
+            placeholder="Star, planet or Gaia/HIP ID"
+            label="Star or planet whose system to show"
+            submitLabel="View system"
+          />
+        )}
+      </LabActivity>
+    );
+  }
+
+  if (!host || drawn.length === 0) {
+    return (
+      <PanelPage pending={pending} panel={panel(true)}>
+        {details}
+      </PanelPage>
+    );
+  }
+
   return (
     <AppPage>
       <Viewport
@@ -624,28 +694,7 @@ export function SystemView({
           ) : null
         }
       >
-        <Stage className="p-2 sm:p-6">
-          <OrbitDiagram
-            key={host.object.id}
-            hostName={host.object.canonical_name}
-            planets={drawn}
-            scale={scale}
-            playing={playing}
-            selectedId={selected?.object.id ?? null}
-            hoveredId={hoveredId}
-            onHover={setHoveredId}
-            onSelect={(id) => {
-              if (marking) {
-                setMarked((m) => (m.includes(id) ? m.filter((x) => x !== id) : [...m, id]));
-              }
-              selectBody(id);
-            }}
-            zone={zoneShown ? zoneState.zone : null}
-            radii={radii}
-            overlay={overlay}
-            marked={marking ? marked : null}
-          />
-        </Stage>
+        {diagram}
       </Viewport>
       <PageBody>{details}</PageBody>
     </AppPage>

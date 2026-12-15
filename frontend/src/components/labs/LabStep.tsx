@@ -87,19 +87,15 @@ export function LabStep<S, D>({
   const step = steps[index] as Step<S, D> | undefined;
   return (
     <div className="flex flex-col gap-3">
-      {step ? (
-        <StepBody
-          // A step's own inputs start empty.
-          key={step.id}
-          step={step}
-          situation={situation}
-          outcome={answers.outcomes[step.id]}
-          onRecord={(outcome) => answers.record(step.id, outcome)}
-          tools={tools}
-        />
-      ) : (
-        <Report activity={activity} answers={answers} link={link} source={source} />
-      )}
+      <LabStepBody
+        activity={activity}
+        index={index}
+        situation={situation}
+        answers={answers}
+        tools={tools}
+        link={link}
+        source={source}
+      />
 
       <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2.5">
         <div className="flex items-center gap-1.5">
@@ -165,6 +161,44 @@ export function LabStep<S, D>({
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * The step at `index` with its question, or, one past the last step, the report: what
+ * LabStep shows above its way on, and what a lab's card (components/labs/shell/) holds
+ * under the frame's steps.
+ */
+export function LabStepBody<S, D>({
+  activity,
+  index,
+  situation,
+  answers,
+  tools,
+  link,
+  source,
+}: {
+  activity: Activity<S, D>;
+  index: number;
+  situation: S | null;
+  answers: Answers;
+  tools?: Record<string, LabTool>;
+  link: (index: number) => PageLink;
+  source: ReportSource;
+}) {
+  const step = activity.steps[index] as Step<S, D> | undefined;
+  return step ? (
+    <StepBody
+      // A step's own inputs start empty.
+      key={step.id}
+      step={step}
+      situation={situation}
+      outcome={answers.outcomes[step.id]}
+      onRecord={(outcome) => answers.record(step.id, outcome)}
+      tools={tools}
+    />
+  ) : (
+    <Report activity={activity} answers={answers} link={link} source={source} />
   );
 }
 

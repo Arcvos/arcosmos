@@ -5,6 +5,7 @@ import { AppCards } from '#/components/apps/AppCards'
 import { ContentPage, PageHeading, PageSection } from '#/components/layout/ContentPage'
 import { SiteFooter } from '#/components/layout/SiteFooter'
 import { SiteHeader } from '#/components/layout/SiteHeader'
+import { labShellOf } from '#/components/labs/shell/route'
 import { TooltipProvider } from '#/components/ui/tooltip'
 import { HOME_DESCRIPTION, HOME_TITLE } from '#/lib/site'
 
@@ -72,11 +73,13 @@ function NotFound() {
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   // A page that takes the whole window (a lab, routes/_lab.tsx) has no site header or
-  // footer. A page that wasn't found has them, wherever its address was: the router marks
-  // the route showing the 404 as `notFound`, or the root, which shows most, as `_notFound`.
+  // footer: one in the labs' layout that gives its frame a `labShell` (the H–R lab's
+  // activities don't yet). A page that wasn't found has them, wherever its address was: the
+  // router marks the route showing the 404 as `notFound`, or the root, which shows most, as
+  // `_notFound`.
   const siteChrome = useMatches({
     select: (matches) =>
-      !matches.some((m) => m.staticData.siteChrome === false) ||
+      !(matches.some((m) => m.staticData.siteChrome === false) && labShellOf(matches) !== null) ||
       matches.some((m) => m.status === 'notFound' || m._notFound === true),
   })
   return (

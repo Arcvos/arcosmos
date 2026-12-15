@@ -37,27 +37,35 @@ export function LabSteps({
   link,
   place = "center",
   finish,
+  after,
   noun = "Step",
 }: {
   steps: StepMark[];
-  /** The step shown, from 0. */
+  /** The step shown, from 0; one past the last for the page `after` names. */
   index: number;
   /** The page of the step at an index. */
   link: (index: number) => PageLink;
   place?: StepsPlace;
   /** Where Next goes from the last step, and what it says there ("Finish"). None: no Next. */
   finish?: { link: PageLink; label: string };
+  /**
+   * The page after the last step, such as an activity's report, where `finish` leads: what
+   * the pill says there in place of a step's number and title. It has no Next.
+   */
+  after?: { eyebrow: string; title: string };
   /** What a step is called. */
   noun?: string;
 }) {
   const wide = useWide();
   const piece = useLabPiece(wide ? null : "top");
-  const step = steps[index];
+  const step = index < steps.length ? steps[index] : null;
   const last = index === steps.length - 1;
-  const next = last ? (finish ?? null) : { link: link(index + 1), label: "Next" };
+  const next = !step ? null : last ? (finish ?? null) : { link: link(index + 1), label: "Next" };
   const nextLabel = last
     ? finish?.label
-    : `Next: ${noun.toLowerCase()} ${index + 2}, ${steps[index + 1].title}`;
+    : step
+      ? `Next: ${noun.toLowerCase()} ${index + 2}, ${steps[index + 1].title}`
+      : undefined;
   return (
     <nav
       ref={piece}
@@ -92,10 +100,10 @@ export function LabSteps({
       <div className="flex min-w-0 flex-1 flex-col gap-1 md:gap-1.5">
         <div className="flex min-w-0 flex-col md:flex-row md:items-baseline md:gap-2.5">
           <span className="shrink-0 font-mono text-[10px] tracking-[0.12em] text-nebula-soft uppercase md:text-[11px]">
-            {noun} {index + 1} of {steps.length}
+            {step ? `${noun} ${index + 1} of ${steps.length}` : after?.eyebrow}
           </span>
           <h1 className="truncate text-[13px] leading-tight font-semibold md:text-sm">
-            {step.title}
+            {step ? step.title : after?.title}
           </h1>
         </div>
         <ol

@@ -464,7 +464,8 @@ function Heading({ header }: { header: PanelHeader }) {
   );
 }
 
-function Notices({ notices }: { notices: Notice[] }) {
+/** Notes on what the result leaves out, or why, as the inspector lists them. */
+export function Notices({ notices }: { notices: Notice[] }) {
   return notices.map((n, i) => (
     <p
       key={i}
