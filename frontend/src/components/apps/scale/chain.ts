@@ -7,12 +7,36 @@
 // draws them (sizes/layout.ts). Between two scenes the camera flies with the body they share
 // as its anchor: its size on screen changes on a log scale, and its place glides from one
 // scene's to the other's, so the eye can follow it as the next body comes in.
+//
+// A third kind of scene puts one body in the Sun's place: centered, alone, with the planets'
+// orbits drawn around it as rings. Flying into it, the row's other bodies fade out as the
+// body slides to the middle, then the orbits draw in one after another, innermost first.
 
 import { FIT_HEIGHT, GAP, zoomRange } from "#/components/apps/sizes/layout";
 import type { Box } from "#/components/apps/viewport/insets";
 
-/** What a scene frames: one body alone, or two side by side. Bodies are numbered along the row. */
-export type Scene = { kind: "solo"; body: number } | { kind: "pair"; bodies: [number, number] };
+/**
+ * What a scene frames: one body alone, two side by side, or one in the Sun's place with the
+ * planets' orbits around it, the frame reaching out to the orbit named `reach`. Bodies are
+ * numbered along the row.
+ */
+export type Scene =
+  | { kind: "solo"; body: number }
+  | { kind: "pair"; bodies: [number, number] }
+  | { kind: "orbits"; body: number; reach: string };
+
+/** A planet's orbit, drawn around a body in the Sun's place: its mean distance from the Sun, in solar radii. */
+export interface Orbit {
+  name: string;
+  radius: number;
+}
+
+/**
+ * How far from the free area's middle, in frame heights, a scene of orbits draws the orbit it
+ * reaches to, on a frame at least as wide as tall. Out to Jupiter's, Betelgeuse is then drawn
+ * about as large as a body alone (SOLO), and Saturn's orbit shows as arcs at a wide frame's sides.
+ */
+export const ORBIT_FIT = 0.42;
 
 /** Where the camera looks: frame heights per solar radius, and the row's x at the free area's middle. */
 export interface Camera {
@@ -46,15 +70,24 @@ export function rowOf(radii: readonly number[]): number[] {
   return row;
 }
 
-/** The camera that frames `scene`, on a free area `aspect` times as wide as tall. */
+/**
+ * The camera that frames `scene`, on a free area `aspect` times as wide as tall. A scene of
+ * orbits reaches out to its orbit among `orbits`; without it, it frames its body as alone.
+ */
 export function sceneCamera(
   scene: Scene,
   radii: readonly number[],
   row: readonly number[],
   aspect: number,
+  orbits: readonly Orbit[] = [],
 ): Camera {
   if (scene.kind === "solo") {
     return { scale: (SOLO * Math.min(1, aspect)) / radii[scene.body], x: row[scene.body] };
+  }
+  if (scene.kind === "orbits") {
+    const reach =
+      orbits.find((o) => o.name === scene.reach)?.radius ?? (radii[scene.body] * ORBIT_FIT) / SOLO;
+    return { scale: (ORBIT_FIT * Math.min(1, aspect)) / reach, x: row[scene.body] };
   }
   const [i, j] = scene.bodies;
   const { fit } = zoomRange([radii[i], radii[j]], aspect);
@@ -65,8 +98,42 @@ export function sceneCamera(
 
 /** The bodies a scene frames. */
 export function bodiesOf(scene: Scene): number[] {
-  return scene.kind === "solo" ? [scene.body] : [...scene.bodies];
+  return scene.kind === "pair" ? [...scene.bodies] : [scene.body];
 }
+
+/**
+ * A body held in the Sun's place, and how far the view has turned to it: 0 is the row as it
+ * is, 1 the body alone with the planets' orbits drawn around it.
+ */
+export interface Place {
+  body: number;
+  shown: number;
+}
+
+/** The place a scene holds: its body, fully turned to, for a scene of orbits; else none. */
+export function placeOf(scene: Scene): Place | null {
+  return scene.kind === "orbits" ? { body: scene.body, shown: 1 } : null;
+}
+
+/**
+ * The place `t` of the way through a flight (0 to 1, in time) from `from` to `to`, eased as
+ * the camera is, so the turn starts and ends at rest with it.
+ */
+export function placeAt(from: Place | null, to: Place | null, t: number): Place | null {
+  const body = to?.body ?? from?.body;
+  if (body === undefined) return null;
+  const start = from?.body === body ? from.shown : 0;
+  const end = to?.body === body ? to.shown : 0;
+  const shown = start + (end - start) * ease(t);
+  return shown > 0 ? { body, shown } : null;
+}
+
+/** How far into the turn the row's other bodies are gone: they fade out as the body slides. */
+const ROW_FADE = 0.5;
+/** Where in the turn the innermost orbit starts to draw in, how far behind it the outermost starts, and how long each takes. */
+const RING_START = 0.3;
+const RING_STAGGER = 0.3;
+const RING_DRAW = 0.4;
 
 /**
  * The body a flight into `to` follows: one both scenes frame, else the smaller of those
@@ -98,8 +165,15 @@ export function durationOf(from: Camera, to: Camera) {
   return Math.min(LONGEST, Math.max(SHORTEST, 1.2 + SECONDS_PER_DECADE * decades));
 }
 
-export function flightOf(from: Camera, to: Camera, anchor: number): Flight {
-  return { from, to, anchor, duration: durationOf(from, to) };
+/**
+ * The shortest flight that turns to or from a body in the Sun's place: long enough for the
+ * row to fade, the body to slide to the middle and the orbits to draw in one by one.
+ */
+export const TURN_SECONDS = 2.8;
+
+/** A flight between two cameras, lasting at least `least` seconds. */
+export function flightOf(from: Camera, to: Camera, anchor: number, least = 0): Flight {
+  return { from, to, anchor, duration: Math.max(least, durationOf(from, to)) };
 }
 
 /** Starts and ends at rest, with no jolt: smootherstep. */
@@ -160,22 +234,141 @@ export interface ChainView {
   radii: number[];
   /** Whether a body or its glow can reach the frame; one that can't isn't drawn. */
   shown: boolean[];
+  /** How much of each body is drawn, 0 to 1: the row's others fade as one takes the Sun's place. */
+  alpha: number[];
+  /** The body in the Sun's place, the camera's scale (frame heights per solar radius) and how far the view has turned to it. */
+  place: { body: number; scale: number; shown: number } | null;
 }
 
 /** How far past the frame's edge, in frame heights, a body's glow can still show. */
 const GLOW_REACH = 1;
 
-/** The bodies as `camera` sees them, on a free area `aspect` times as wide as tall. */
+/**
+ * The bodies as `camera` sees them, on a free area `aspect` times as wide as tall, with
+ * `place`'s body turned to as far as it says.
+ */
 export function viewOf(
   camera: Camera,
   radii: readonly number[],
   row: readonly number[],
   aspect: number,
+  place: Place | null = null,
 ): ChainView {
   const centers = row.map((x): [number, number] => [(x - camera.x) * camera.scale, 0]);
   const drawn = radii.map((r) => r * camera.scale);
-  const shown = centers.map(([x], i) => Math.abs(x) - drawn[i] < aspect / 2 + GLOW_REACH);
-  return { centers, radii: drawn, shown };
+  const alpha = radii.map((_, i) =>
+    place && i !== place.body ? 1 - ease(place.shown / ROW_FADE) : 1,
+  );
+  const shown = centers.map(
+    ([x], i) => alpha[i] > 0 && Math.abs(x) - drawn[i] < aspect / 2 + GLOW_REACH,
+  );
+  return {
+    centers,
+    radii: drawn,
+    shown,
+    alpha,
+    place: place && { body: place.body, scale: camera.scale, shown: place.shown },
+  };
+}
+
+/** One orbit as a frame draws it, in CSS pixels. */
+export interface RingMark {
+  /** Its center (the held body's) and radius. */
+  x: number;
+  y: number;
+  r: number;
+  /** How much of it is drawn, 0 to 1: the orbits draw in one after another as the view turns. */
+  drawn: number;
+  /** Inside the held body's disk: an orbit its surface would reach past. */
+  inside: boolean;
+}
+
+/**
+ * The orbits around the body in the Sun's place, smallest first as `orbits` gives them, on
+ * a frame's free area; none while no body holds it. Each draws in over part of the turn,
+ * the innermost first.
+ */
+export function orbitRings(view: ChainView, area: Area, orbits: readonly Orbit[]): RingMark[] {
+  const place = view.place;
+  if (!place) return [];
+  const [cx, cy] = view.centers[place.body];
+  const x = area.x + area.width / 2 + cx * area.height;
+  const y = area.y + area.height / 2 - cy * area.height;
+  const disk = view.radii[place.body] * area.height;
+  const last = Math.max(1, orbits.length - 1);
+  return orbits.map((orbit, i) => {
+    const r = orbit.radius * place.scale * area.height;
+    const start = RING_START + (RING_STAGGER * i) / last;
+    return { x, y, r, drawn: ease((place.shown - start) / RING_DRAW), inside: r < disk };
+  });
+}
+
+/** Where an orbit's name goes: centered on its ring, `opacity` as it fades in. */
+export interface RingLabel {
+  shown: boolean;
+  /** Its top left corner, in CSS pixels. */
+  x: number;
+  y: number;
+  opacity: number;
+}
+
+/**
+ * The angles tried for an orbit's name, in degrees counterclockwise from the right: up and to
+ * the left first, away from the step's card and the notes, which go below and beside a body.
+ * One that can't go at the first (off the frame, or over another name) tries the rest.
+ */
+const LABEL_ANGLES = [120, 145, 165, 100, 190, 75];
+/** How much of its ring is drawn before an orbit's name starts to show. */
+const LABEL_FROM = 0.85;
+/** The space kept around a name: from the frame's edges, other names and what it avoids. */
+const LABEL_MARGIN = 4;
+
+/**
+ * Where each orbit's name goes, on its ring at the first angle that keeps it in the free area
+ * and clear of `avoid` (the lab's cards) and the names placed before it, outermost first: the
+ * orbits beyond the star's surface matter most. A name with no such place isn't shown, as
+ * the innermost are when the rings crowd on a phone.
+ */
+export function orbitLabels(
+  rings: readonly RingMark[],
+  area: Area,
+  sizes: readonly (NoteSize | undefined)[],
+  avoid: readonly Box[] = [],
+): RingLabel[] {
+  const taken: Box[] = [...avoid];
+  const labels: RingLabel[] = rings.map((ring) => ({
+    shown: false,
+    x: ring.x,
+    y: ring.y,
+    opacity: 0,
+  }));
+  const inArea = (b: Box) =>
+    b.left >= area.x &&
+    b.top >= area.y &&
+    b.right <= area.x + area.width &&
+    b.bottom <= area.y + area.height;
+  for (let i = rings.length - 1; i >= 0; i--) {
+    const ring = rings[i];
+    const size = sizes[i];
+    const opacity = ease((ring.drawn - LABEL_FROM) / (1 - LABEL_FROM));
+    if (!size || opacity <= 0) continue;
+    for (const degrees of LABEL_ANGLES) {
+      const angle = (degrees * Math.PI) / 180;
+      const x = ring.x + ring.r * Math.cos(angle) - size.width / 2;
+      const y = ring.y - ring.r * Math.sin(angle) - size.height / 2;
+      const box: Box = {
+        left: x - LABEL_MARGIN,
+        top: y - LABEL_MARGIN,
+        right: x + size.width + LABEL_MARGIN,
+        bottom: y + size.height + LABEL_MARGIN,
+      };
+      if (!inArea(box) || taken.some((t) => overlaps(box, t))) continue;
+      taken.push(box);
+      labels[i] = { shown: true, x, y, opacity };
+      break;
+    }
+  }
+  return labels;
 }
 
 /** The part of the frame the bodies are centered in, in CSS pixels from its top left. */

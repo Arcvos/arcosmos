@@ -12,9 +12,14 @@ import {
   flightOf,
   NOTE_GAP,
   notePlaces,
+  orbitLabels,
+  orbitRings,
   panBy,
+  placeAt,
+  placeOf,
   rowOf,
   sceneCamera,
+  TURN_SECONDS,
   viewOf,
   zoomAbout,
   type Area,
@@ -23,6 +28,9 @@ import {
   type Flight,
   type NotePlace,
   type NoteSize,
+  type Orbit,
+  type Place,
+  type RingMark,
   type Scene,
 } from "./chain";
 
@@ -37,13 +45,20 @@ export interface ChainBody {
 }
 
 /**
- * Where the camera is: at rest on a scene (so it follows the frame's shape), flying into one,
- * or where the reader moved it.
+ * Where the camera is: at rest on a scene (so it follows the frame's shape), flying into one
+ * (turning from `place`, the body in the Sun's place as the flight began, if any), or where
+ * the reader moved it, turned as far as it was then.
  */
 type Mode =
   | { kind: "scene"; index: number }
-  | { kind: "flight"; index: number; flight: Flight; start: number }
-  | { kind: "free"; camera: Camera };
+  | { kind: "flight"; index: number; flight: Flight; start: number; place: Place | null }
+  | { kind: "free"; camera: Camera; place: Place | null };
+
+/** Where an orbit starts to draw in: at the top of its ring, sweeping clockwise. */
+const RING_FROM = Math.PI / 2;
+
+const samePlace = (a: Place | null, b: Place | null) =>
+  a?.body === b?.body && (a?.shown ?? 0) === (b?.shown ?? 0);
 
 /** How much one key press scales the view. */
 const KEY_STEP = 1.25;
@@ -69,6 +84,10 @@ function prefersReducedMotion() {
  * it back, and ← → ask for the previous or next scene (`onStep`). Each body has a note, the
  * page's for the scene (`notes`), placed beside it once the view holds still, clear of what
  * `avoid` lists (the lab's cards); one too small to see is ringed.
+ *
+ * A scene of orbits puts its body in the Sun's place: flying there, the row's other bodies
+ * fade, and `orbits` draw in around it as rings, each named on its ring. A ring inside the
+ * body's surface, an orbit it would reach past, is dashed.
  */
 export function ChainCanvas({
   bodies,
@@ -77,6 +96,7 @@ export function ChainCanvas({
   seed,
   onStep,
   notes,
+  orbits = NO_ORBITS,
   avoid = NOTHING,
 }: {
   bodies: ChainBody[];
@@ -86,6 +106,8 @@ export function ChainCanvas({
   onStep: (by: 1 | -1) => void;
   /** Each body's note in a scene, in the bodies' order. */
   notes: (scene: number) => React.ReactNode[];
+  /** The planets' orbits a scene of orbits draws, smallest first. */
+  orbits?: readonly Orbit[];
   /** What the notes keep clear of, in the frame's CSS pixels. */
   avoid?: readonly Box[];
 }) {
@@ -96,6 +118,16 @@ export function ChainCanvas({
   const leaders = useRef<(HTMLSpanElement | null)[]>([]);
   const noteSizes = useRef<(NoteSize | undefined)[]>([]);
   const rings = useRef<(HTMLDivElement | null)[]>([]);
+  // Each orbit's ring, drawn twice (a dark band under a light line, so it reads over a star),
+  // and its name.
+  const orbitUnder = useRef<(SVGPathElement | null)[]>([]);
+  const orbitOver = useRef<(SVGPathElement | null)[]>([]);
+  const orbitNames = useRef<(HTMLDivElement | null)[]>([]);
+  const orbitNameSizes = useRef<(NoteSize | undefined)[]>([]);
+  /** Where the orbits' names shown on the last frame are: the notes keep clear of them. */
+  const orbitNameBoxes = useRef<Box[]>([]);
+  /** Whether the orbits need drawing again on a still frame: the cards moved, a name was measured. */
+  const orbitsStale = useRef(false);
   const [live, setLive] = useState(false);
   const [size, setSize] = useState({ width: 0, height: 0 });
   // The scene whose notes are written, which follows `scene` once the last scene's are gone.
@@ -117,43 +149,68 @@ export function ChainCanvas({
   const aspect = area.width / area.height;
 
   // Read on every frame and by the listeners, which are set up once.
-  const now = { area, aspect, insets, radii, row, scenes, onStep, avoid, scene, noteScene };
+  const now = {
+    area,
+    aspect,
+    insets,
+    radii,
+    row,
+    scenes,
+    orbits,
+    onStep,
+    avoid,
+    scene,
+    noteScene,
+  };
   const latest = useRef(now);
   latest.current = now;
   const mode = useRef<Mode>({ kind: "scene", index: scene });
 
-  /** The camera at time `t` (performance.now()), ending a flight that's over. */
-  const cameraNow = (t: number): Camera => {
-    const { aspect: a, radii: r, row: x, scenes: s } = latest.current;
+  /**
+   * The camera at time `t` (performance.now()), and how far the view has turned to a body in
+   * the Sun's place, ending a flight that's over.
+   */
+  const stateAt = (t: number): { camera: Camera; place: Place | null } => {
+    const { aspect: a, radii: r, row: x, scenes: s, orbits: o } = latest.current;
     const m = mode.current;
-    if (m.kind === "free") return m.camera;
-    const target = sceneCamera(s[m.index], r, x, a);
-    if (m.kind === "scene") return target;
+    if (m.kind === "free") return { camera: m.camera, place: m.place };
+    const target = sceneCamera(s[m.index], r, x, a, o);
+    const place = placeOf(s[m.index]);
+    if (m.kind === "scene") return { camera: target, place };
     const progress = (t - m.start) / (m.flight.duration * 1000);
     if (progress >= 1) {
       mode.current = { kind: "scene", index: m.index };
-      return target;
+      return { camera: target, place };
     }
-    return cameraAt({ ...m.flight, to: target }, progress);
+    return {
+      camera: cameraAt({ ...m.flight, to: target }, progress),
+      place: placeAt(m.place, place, progress),
+    };
   };
+  const cameraNow = (t: number) => stateAt(t).camera;
 
   /** Where the camera moved freely: kept where the scenes go, then drawn. */
   const moveTo = (camera: Camera) => {
-    const { aspect: a, radii: r, row: x, scenes: s } = latest.current;
-    const framed = s.map((sc) => sceneCamera(sc, r, x, a));
-    mode.current = { kind: "free", camera: clampCamera(camera, framed, r, x) };
+    const { aspect: a, radii: r, row: x, scenes: s, orbits: o } = latest.current;
+    const framed = s.map((sc) => sceneCamera(sc, r, x, a, o));
+    const { place } = stateAt(performance.now());
+    mode.current = { kind: "free", camera: clampCamera(camera, framed, r, x), place };
     run.current?.redraw();
   };
 
-  /** Flies from wherever the camera is to scene `index`, following `anchor` along the row. */
+  /**
+   * Flies from wherever the camera is to scene `index`, following `anchor` along the row. A
+   * flight that turns to or from the Sun's place takes long enough for the orbits to draw.
+   */
   const flyTo = (index: number, anchor: number) => {
     const t = performance.now();
-    const { aspect: a, radii: r, row: x, scenes: s } = latest.current;
-    const from = cameraNow(t);
-    const to = sceneCamera(s[index], r, x, a);
+    const { aspect: a, radii: r, row: x, scenes: s, orbits: o } = latest.current;
+    const { camera: from, place } = stateAt(t);
+    const to = sceneCamera(s[index], r, x, a, o);
+    const least = samePlace(place, placeOf(s[index])) ? 0 : TURN_SECONDS;
     mode.current = prefersReducedMotion()
       ? { kind: "scene", index }
-      : { kind: "flight", index, flight: flightOf(from, to, anchor), start: t };
+      : { kind: "flight", index, flight: flightOf(from, to, anchor, least), start: t, place };
     run.current?.redraw();
   };
 
@@ -185,12 +242,27 @@ export function ChainCanvas({
     }
   };
 
-  /** Each frame drawn: the notes go while the view moves, and come back once it settles. */
+  /**
+   * Each frame drawn: the orbits follow it, and the notes go while the view moves and come
+   * back once it settles.
+   */
   const onFrame = (view: ChainView) => {
     lastView.current = view;
     const { area: a } = latest.current;
-    const key = [a.x, a.y, a.width, a.height, ...view.radii, ...view.centers.flat()].join();
+    const key = [
+      a.x,
+      a.y,
+      a.width,
+      a.height,
+      ...view.radii,
+      ...view.centers.flat(),
+      view.place?.shown ?? 0,
+    ].join();
     const moving = key !== viewKey.current || mode.current.kind === "flight";
+    if (moving || orbitsStale.current) {
+      orbitsStale.current = false;
+      drawOrbits(view);
+    }
     viewKey.current = key;
     if (moving) {
       if (notesUp.current) hideNotes();
@@ -223,9 +295,50 @@ export function ChainCanvas({
     [],
   );
 
+  /**
+   * Draws the orbits around the body in the Sun's place as the frame just drawn has it: each
+   * ring as far as it has drawn in, and its name where there's room. None without one.
+   */
+  const drawOrbits = (view: ChainView) => {
+    const { area: a, avoid: clear, orbits: o } = latest.current;
+    const marks = orbitRings(view, a, o);
+    const labels = orbitLabels(marks, a, orbitNameSizes.current, clear);
+    const boxes: Box[] = [];
+    o.forEach((_, i) => {
+      const mark = marks[i];
+      const path = mark ? arcPath(mark) : "";
+      orbitUnder.current[i]?.setAttribute("d", path);
+      const over = orbitOver.current[i];
+      if (over) {
+        over.setAttribute("d", path);
+        // Inside the body's surface: dashed, an orbit it would reach past.
+        over.dataset.inside = String(mark?.inside ?? false);
+        over.setAttribute("stroke-dasharray", mark?.inside ? "5 4" : "none");
+      }
+      const name = orbitNames.current[i];
+      const label = labels[i];
+      if (!name) return;
+      name.style.opacity = label?.shown ? String(label.opacity) : "0";
+      if (!label?.shown) return;
+      name.style.left = `${label.x}px`;
+      name.style.top = `${label.y}px`;
+      const size = orbitNameSizes.current[i];
+      if (size) {
+        boxes.push({
+          left: label.x,
+          top: label.y,
+          right: label.x + size.width,
+          bottom: label.y + size.height,
+        });
+      }
+    });
+    orbitNameBoxes.current = boxes;
+  };
+
   /** Moves each note and ring to where the frame just drawn put its body, and shows it. */
   const placeNotes = (view: ChainView) => {
-    const { area: a, avoid: clear } = latest.current;
+    const { area: a, avoid: cards } = latest.current;
+    const clear = [...cards, ...orbitNameBoxes.current];
     const places = notePlaces(view, a, noteSizes.current, clear);
     notesUp.current = true;
     places.forEach((place, i) => {
@@ -266,8 +379,25 @@ export function ChainCanvas({
     return () => resize.disconnect();
   }, [bodies.length]);
 
-  // The lab's cards moved or changed size: the notes keep clear of them where they are now.
+  // Each orbit's name as drawn, which places it.
   useEffect(() => {
+    const resize = new ResizeObserver(() => {
+      orbitNames.current.forEach((el, i) => {
+        orbitNameSizes.current[i] = el
+          ? { width: el.offsetWidth, height: el.offsetHeight }
+          : undefined;
+      });
+      orbitsStale.current = true;
+      run.current?.redraw();
+    });
+    orbitNames.current.forEach((el) => el && resize.observe(el));
+    return () => resize.disconnect();
+  }, [orbits]);
+
+  // The lab's cards moved or changed size: the notes and the orbits' names keep clear of them
+  // where they are now.
+  useEffect(() => {
+    orbitsStale.current = true;
     run.current?.redraw();
   }, [avoid]);
 
@@ -289,7 +419,8 @@ export function ChainCanvas({
       if (cancelled) return;
       const view = () => {
         const { aspect: a, radii: r, row: x } = latest.current;
-        return viewOf(cameraNow(performance.now()), r, x, a);
+        const { camera, place } = stateAt(performance.now());
+        return viewOf(camera, r, x, a, place);
       };
       const started = startChain(canvas, looks, seed, latest.current.insets, view, onFrame);
       if (started) {
@@ -402,13 +533,18 @@ export function ChainCanvas({
   }
 
   const names = bodies.map((b) => `${b.name} (radius ${b.radius})`).join(", ");
+  const shown = scenes[scene];
+  const label =
+    shown?.kind === "orbits" && bodies[shown.body]
+      ? `${bodies[shown.body].name} (radius ${bodies[shown.body].radius}) in the Sun's place, the orbits of ${orbits.map((o) => o.name).join(", ")} drawn around it at the same scale`
+      : `${names}, drawn in a row at their true relative size`;
   const written = notes(noteScene);
   return (
     <div ref={boxRef} className="absolute inset-0 overflow-hidden">
       <canvas
         ref={canvasRef}
         role="img"
-        aria-label={`${names}, drawn in a row at their true relative size`}
+        aria-label={label}
         tabIndex={0}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -420,6 +556,40 @@ export function ChainCanvas({
           live ? "opacity-100" : "opacity-0",
         )}
       />
+      {orbits.length > 0 && (
+        <svg aria-hidden className="pointer-events-none absolute inset-0 size-full fill-none">
+          {orbits.map((orbit, i) => (
+            <g key={orbit.name}>
+              <path
+                ref={(el) => {
+                  orbitUnder.current[i] = el;
+                }}
+                className="stroke-black/45"
+                strokeWidth={3}
+              />
+              <path
+                ref={(el) => {
+                  orbitOver.current[i] = el;
+                }}
+                className="stroke-foreground/70 data-[inside=true]:stroke-foreground/90"
+                strokeWidth={1.25}
+              />
+            </g>
+          ))}
+        </svg>
+      )}
+      {orbits.map((orbit, i) => (
+        <div
+          key={`orbit-${orbit.name}`}
+          ref={(el) => {
+            orbitNames.current[i] = el;
+          }}
+          aria-hidden
+          className="pointer-events-none absolute top-0 left-0 rounded-full bg-[rgb(9_8_22/0.72)] px-1.5 py-px text-[11px] leading-4 font-medium whitespace-nowrap text-foreground/90 opacity-0"
+        >
+          {orbit.name}
+        </div>
+      ))}
       {bodies.map((body, i) => (
         <div key={`note-${body.name}`}>
           <div
@@ -454,6 +624,23 @@ export function ChainCanvas({
 }
 
 const NOTHING: readonly Box[] = [];
+const NO_ORBITS: readonly Orbit[] = [];
+
+/**
+ * An orbit's ring as an SVG path, as far as it has drawn in: from the top, clockwise, a
+ * whole circle once drawn. Empty before it starts.
+ */
+function arcPath({ x, y, r, drawn }: RingMark) {
+  if (drawn <= 0 || r <= 0) return "";
+  if (drawn >= 1) {
+    return `M ${x + r} ${y} A ${r} ${r} 0 1 1 ${x - r} ${y} A ${r} ${r} 0 1 1 ${x + r} ${y}`;
+  }
+  // Angles counterclockwise from the right, y up; on screen y runs down, so a decreasing
+  // angle with SVG's sweep flag 1 goes clockwise.
+  const at = (angle: number) => `${x + r * Math.cos(angle)} ${y - r * Math.sin(angle)}`;
+  const end = RING_FROM - drawn * 2 * Math.PI;
+  return `M ${at(RING_FROM)} A ${r} ${r} 0 ${drawn > 0.5 ? 1 : 0} 1 ${at(end)}`;
+}
 
 /**
  * A note's leader: a line across the gap between it and its body, from where the note

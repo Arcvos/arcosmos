@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { PLANET_ORBITS, SOLAR_RADII_PER_AU } from "#/components/apps/sizes/article";
 import { FIT_HEIGHT, layoutAt } from "#/components/apps/sizes/layout";
 import {
   ROW_GAP,
@@ -6,21 +7,28 @@ import {
   MIN_RING,
   NOTE_GAP,
   NOTE_MARGIN,
+  ORBIT_FIT,
   RING,
   SOLO,
   TINY,
+  TURN_SECONDS,
   anchorOf,
   bodiesOf,
   cameraAt,
   clampCamera,
   flightOf,
   notePlaces,
+  orbitLabels,
+  orbitRings,
   panBy,
+  placeAt,
+  placeOf,
   rowOf,
   sceneCamera,
   viewOf,
   zoomAbout,
   type NotePlace,
+  type Orbit,
   type Scene,
 } from "./chain";
 import type { Box } from "#/components/apps/viewport/insets";
@@ -39,6 +47,23 @@ const ASPECTS = [0.6, 1, 1.8, 2.4];
 
 /** The prototype's chain, with the radii the API gave on 2026-12-13 (Arcturus 25.36 R☉). */
 const PROTOTYPE_RADII = [0.009168, 0.10276, 1, 25.36, 788];
+/**
+ * The Sun's planets' orbits, in solar radii: JPL's semi-major axes, which the API's Solar
+ * System compilation gives too.
+ */
+const PROTOTYPE_ORBITS: Orbit[] = PLANET_ORBITS.map((o) => ({
+  name: o.name,
+  radius: o.au * SOLAR_RADII_PER_AU,
+}));
+/** A prototype scene as the page draws it at rest: with the Sun's orbits, turned to its place. */
+const prototypeView = (scene: Scene, row: number[], aspect: number) =>
+  viewOf(
+    sceneCamera(scene, PROTOTYPE_RADII, row, aspect, PROTOTYPE_ORBITS),
+    PROTOTYPE_RADII,
+    row,
+    aspect,
+    placeOf(scene),
+  );
 /** Each chain the scene geometry is held on: the one above, and the prototype's. */
 const CHAINS = [
   { name: "Earth to Betelgeuse", radii: RADII, scenes: SCENES },
@@ -94,7 +119,7 @@ describe("sceneCamera", () => {
       const row = rowOf(radii);
       for (const aspect of ASPECTS) {
         scenes.forEach((scene, s) => {
-          const last = Math.max(...(scene.kind === "solo" ? [scene.body] : scene.bodies));
+          const last = Math.max(...bodiesOf(scene));
           const next = last + 1;
           if (next >= radii.length) return;
           const view = viewOf(sceneCamera(scene, radii, row, aspect), radii, row, aspect);
@@ -366,12 +391,7 @@ describe("notePlaces", () => {
     for (const a of AREAS) {
       const aspect = a.width / a.height;
       PROTOTYPE_SCENES.forEach(({ scene }, s) => {
-        const view = viewOf(
-          sceneCamera(scene, PROTOTYPE_RADII, row, aspect),
-          PROTOTYPE_RADII,
-          row,
-          aspect,
-        );
+        const view = prototypeView(scene, row, aspect);
         const places = notePlaces(view, a, sizes(PROTOTYPE_RADII.length));
         const marks = places.flatMap((place, i) => {
           if (!place.shown || place.side.startsWith("edge")) return [];
@@ -398,12 +418,7 @@ describe("notePlaces", () => {
     for (const a of AREAS.slice(1)) {
       const aspect = a.width / a.height;
       PROTOTYPE_SCENES.forEach(({ scene }, s) => {
-        const view = viewOf(
-          sceneCamera(scene, PROTOTYPE_RADII, row, aspect),
-          PROTOTYPE_RADII,
-          row,
-          aspect,
-        );
+        const view = prototypeView(scene, row, aspect);
         const shown = notePlaces(view, a, sizes(PROTOTYPE_RADII.length)).filter((p) => p.shown);
         for (const p of shown) {
           expect(p.x, `scene ${s + 1}, ${a.width} px`).toBeGreaterThanOrEqual(a.x);
@@ -445,12 +460,12 @@ describe("notePlaces", () => {
       const aspect = a.width / a.height;
       PROTOTYPE_SCENES.forEach(({ scene, title }) => {
         const places = notePlaces(
-          viewOf(sceneCamera(scene, PROTOTYPE_RADII, row, aspect), PROTOTYPE_RADII, row, aspect),
+          prototypeView(scene, row, aspect),
           a,
           sizes(PROTOTYPE_RADII.length),
         );
         const noted = places.flatMap((place, i) => (place.shown ? [i] : []));
-        const own = scene.kind === "solo" ? [scene.body] : [...scene.bodies];
+        const own = bodiesOf(scene);
         expect(noted, `${title}, ${a.width} px`).toEqual(own);
         expect(noted.length).toBeLessThanOrEqual(MAX_NOTES);
       });
@@ -477,5 +492,200 @@ describe("notePlaces", () => {
         .slice(0, MAX_NOTES)
         .sort((p, q) => p - q),
     );
+  });
+});
+
+describe("a body in the Sun's place", () => {
+  const row = rowOf(PROTOTYPE_RADII);
+  const BETELGEUSE = 4;
+  const scene: Scene = { kind: "orbits", body: BETELGEUSE, reach: "Jupiter" };
+  const jupiter = PROTOTYPE_ORBITS.find((o) => o.name === "Jupiter")!;
+  const cameraFor = (aspect: number) =>
+    sceneCamera(scene, PROTOTYPE_RADII, row, aspect, PROTOTYPE_ORBITS);
+
+  it("ends the prototype, flown to from Betelgeuse beside Arcturus", () => {
+    const [before, last] = PROTOTYPE_SCENES.slice(-2).map((s) => s.scene);
+    expect(last).toEqual(scene);
+    expect(anchorOf(before, last, PROTOTYPE_RADII)).toBe(BETELGEUSE);
+  });
+
+  it("centers its body, the orbit it reaches to at ORBIT_FIT", () => {
+    for (const aspect of ASPECTS) {
+      const camera = cameraFor(aspect);
+      const view = viewOf(camera, PROTOTYPE_RADII, row, aspect, placeOf(scene));
+      expect(view.centers[BETELGEUSE][0]).toBeCloseTo(0, 12);
+      expect(jupiter.radius * camera.scale).toBeCloseTo(ORBIT_FIT * Math.min(1, aspect), 12);
+    }
+  });
+
+  it("frames its body as alone without the orbit it names", () => {
+    for (const aspect of ASPECTS) {
+      const camera = sceneCamera(scene, PROTOTYPE_RADII, row, aspect);
+      expect(PROTOTYPE_RADII[BETELGEUSE] * camera.scale).toBeCloseTo(
+        SOLO * Math.min(1, aspect),
+        12,
+      );
+    }
+  });
+
+  it("shows its body alone once turned to, the row fading as it turns", () => {
+    const camera = cameraFor(1.8);
+    const at = (shown: number) =>
+      viewOf(camera, PROTOTYPE_RADII, row, 1.8, { body: BETELGEUSE, shown });
+    // Arcturus would sit inside Jupiter's orbit, among the planets: it's gone, as are the rest.
+    expect(at(1).shown).toEqual([false, false, false, false, true]);
+    expect(at(1).alpha).toEqual([0, 0, 0, 0, 1]);
+    const fading = [0, 0.1, 0.25, 0.4].map((s) => at(s).alpha[3]);
+    fading.slice(1).forEach((a, k) => expect(a).toBeLessThan(fading[k]));
+    expect(at(0.5).alpha[3]).toBe(0);
+    expect(at(0.5).place).toEqual({ body: BETELGEUSE, scale: camera.scale, shown: 0.5 });
+    const row0 = viewOf(camera, PROTOTYPE_RADII, row, 1.8);
+    expect(row0.alpha).toEqual([1, 1, 1, 1, 1]);
+    expect(row0.place).toBeNull();
+  });
+
+  it("turns there and back with the flight, eased", () => {
+    const place = placeOf(scene);
+    expect(placeAt(null, place, 0)).toBeNull();
+    expect(placeAt(null, place, 1)).toEqual(place);
+    expect(placeAt(place, null, 1)).toBeNull();
+    expect(placeAt(null, null, 0.5)).toBeNull();
+    expect(placeAt(place, place, 0.5)).toEqual(place);
+    const there = [0.1, 0.3, 0.5, 0.7, 0.9].map((t) => placeAt(null, place, t)!.shown);
+    there.slice(1).forEach((s, k) => expect(s).toBeGreaterThan(there[k]));
+    for (const t of [0.2, 0.5, 0.8]) {
+      expect(placeAt(place, null, t)!.shown).toBeCloseTo(placeAt(null, place, 1 - t)!.shown, 12);
+    }
+  });
+
+  it("takes at least TURN_SECONDS to fly there", () => {
+    const from = sceneCamera(PROTOTYPE_SCENES[4].scene, PROTOTYPE_RADII, row, 1.8);
+    const to = cameraFor(1.8);
+    expect(flightOf(from, to, row[BETELGEUSE]).duration).toBeLessThan(TURN_SECONDS);
+    expect(flightOf(from, to, row[BETELGEUSE], TURN_SECONDS).duration).toBe(TURN_SECONDS);
+  });
+
+  const area = { x: 0, y: 0, width: 1440, height: 828 };
+  const rings = (shown: number, a = area) => {
+    const aspect = a.width / a.height;
+    const view = viewOf(cameraFor(aspect), PROTOTYPE_RADII, row, aspect, {
+      body: BETELGEUSE,
+      shown,
+    });
+    return orbitRings(view, a, PROTOTYPE_ORBITS);
+  };
+
+  it("draws Betelgeuse's surface past Mars's orbit and short of Jupiter's", () => {
+    const marks = rings(1);
+    expect(marks.map((m) => m.inside)).toEqual([
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+    ]);
+    for (const m of marks) {
+      expect(m.x).toBeCloseTo(area.width / 2, 9);
+      expect(m.y).toBeCloseTo(area.height / 2, 9);
+    }
+    expect(marks[4].r).toBeCloseTo(ORBIT_FIT * area.height, 9);
+    // Saturn's orbit shows as arcs at a wide frame's sides, past its top and bottom.
+    expect(marks[5].r).toBeLessThan(area.width / 2);
+    expect(marks[5].r).toBeGreaterThan(area.height / 2);
+  });
+
+  it("draws the orbits in one after another, innermost first, all by the turn's end", () => {
+    expect(rings(0.3).every((m) => m.drawn === 0)).toBe(true);
+    for (const shown of [0.4, 0.55, 0.7, 0.85]) {
+      const drawn = rings(shown).map((m) => m.drawn);
+      expect(drawn[0]).toBeGreaterThan(0);
+      drawn.slice(1).forEach((d, k) => expect(d).toBeLessThanOrEqual(drawn[k]));
+    }
+    expect(rings(1).every((m) => m.drawn === 1)).toBe(true);
+    const unturned = viewOf(cameraFor(1.8), PROTOTYPE_RADII, row, 1.8);
+    expect(orbitRings(unturned, area, PROTOTYPE_ORBITS)).toEqual([]);
+  });
+
+  /** A name as drawn: "Mercury" in an 11 px pill. */
+  const LABEL = { width: 58, height: 18 };
+  const labelBox = (l: { x: number; y: number }): Box => ({
+    left: l.x,
+    top: l.y,
+    right: l.x + LABEL.width,
+    bottom: l.y + LABEL.height,
+  });
+  const overlap = (a: Box, b: Box) =>
+    a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+  it("names each orbit on its ring, apart, in the frame and clear of the cards", () => {
+    const AREAS = [
+      { x: 0, y: 64, width: 390, height: 420 },
+      { x: 0, y: 0, width: 1366, height: 620 },
+      { x: 0, y: 0, width: 1440, height: 828 },
+      { x: 0, y: 0, width: 2560, height: 1300 },
+    ];
+    for (const a of AREAS) {
+      const marks = rings(1, a);
+      // The step's card at the bottom left, the steps at the top middle.
+      const cards: Box[] = [
+        {
+          left: a.x + 16,
+          top: a.y + a.height - 150,
+          right: a.x + 400,
+          bottom: a.y + a.height - 16,
+        },
+        {
+          left: a.x + a.width / 2 - 220,
+          top: a.y + 12,
+          right: a.x + a.width / 2 + 220,
+          bottom: a.y + 64,
+        },
+      ];
+      const labels = orbitLabels(
+        marks,
+        a,
+        marks.map(() => LABEL),
+        cards,
+      );
+      const shown = labels.flatMap((l, i) => (l.shown ? [{ ...l, i }] : []));
+      for (const l of shown) {
+        const box = labelBox(l);
+        const where = `${PROTOTYPE_ORBITS[l.i].name}, ${a.width} px`;
+        expect(box.left, where).toBeGreaterThanOrEqual(a.x);
+        expect(box.top, where).toBeGreaterThanOrEqual(a.y);
+        expect(box.right, where).toBeLessThanOrEqual(a.x + a.width);
+        expect(box.bottom, where).toBeLessThanOrEqual(a.y + a.height);
+        for (const card of cards) expect(overlap(box, card), where).toBe(false);
+        const m = marks[l.i];
+        const center = { x: l.x + LABEL.width / 2, y: l.y + LABEL.height / 2 };
+        expect(Math.hypot(center.x - m.x, center.y - m.y), where).toBeCloseTo(m.r, 6);
+        expect(l.opacity).toBe(1);
+      }
+      shown.forEach((l, k) =>
+        shown
+          .slice(k + 1)
+          .forEach((o) => expect(overlap(labelBox(l), labelBox(o)), `${a.width} px`).toBe(false)),
+      );
+      // The two the scene is about: the last orbit inside the surface, the first outside.
+      if (a.width >= 1366) {
+        const named = shown.map((l) => PROTOTYPE_ORBITS[l.i].name);
+        expect(named, `${a.width} px`).toEqual(expect.arrayContaining(["Mars", "Jupiter"]));
+      }
+    }
+  });
+
+  it("shows no orbit's name before its ring has drawn in", () => {
+    const marks = rings(0.5);
+    const labels = orbitLabels(
+      marks,
+      area,
+      marks.map(() => LABEL),
+    );
+    labels.forEach((l, i) => {
+      if (marks[i].drawn < 0.85) expect(l.shown).toBe(false);
+    });
   });
 });

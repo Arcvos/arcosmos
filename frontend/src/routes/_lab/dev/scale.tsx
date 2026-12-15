@@ -1,5 +1,5 @@
 import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
-import { PROTOTYPE_BODIES, PROTOTYPE_SCENES } from "#/components/apps/scale/prototype";
+import { PROTOTYPE_CHAIN, PROTOTYPE_SCENES } from "#/components/apps/scale/prototype";
 import { ScaleView } from "#/components/apps/scale/ScaleView";
 import type { PageLink } from "#/components/labs/LabStep";
 import type { LabShellInfo } from "#/components/labs/shell/route";
@@ -29,7 +29,7 @@ const SHELL: LabShellInfo = {
   exit: { link: { to: "/labs" }, label: "Labs" },
 };
 
-// The scale instrument's prototype, from Earth to Betelgeuse, in the labs' frame
+// The scale instrument's prototype, from Earth to Betelgeuse in the Sun's place, in the labs' frame
 // (routes/_lab.tsx): only under `vp dev`. Vite replaces `import.meta.env.DEV` with false in
 // `vp build`, so a deployed site answers 404.
 export const Route = createFileRoute("/_lab/dev/scale")({
@@ -41,7 +41,7 @@ export const Route = createFileRoute("/_lab/dev/scale")({
     if (!import.meta.env.DEV) throw notFound();
     return { labShell: SHELL };
   },
-  loader: () => viewChain({ data: PROTOTYPE_BODIES }),
+  loader: () => viewChain({ data: PROTOTYPE_CHAIN }),
   // A new scene changes only the camera: the bodies stay loaded.
   shouldReload: false,
   head: () =>

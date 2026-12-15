@@ -3570,9 +3570,9 @@ the instructor's keys.
     (`/labs/<lab>/<activity>`; `IN_FRAME` leaves it out).
 - **The scale of the universe** is the next lab, designed in the Claude Doc
   [Scale of the universe lab: design](https://claude.ai/artifact/WppMPQagUbaNiNuvrbSJg6). Its
-  zoom from Earth to Betelgeuse runs as a prototype at `/dev/scale`
-  (`routes/_lab/dev/scale.tsx`, 2026-12-13), in the labs' frame, a 404 outside development
-  (`import.meta.env.DEV` in `beforeLoad`).
+  zoom from Earth to Betelgeuse, then Betelgeuse in the Sun's place, runs as a prototype at
+  `/dev/scale` (`routes/_lab/dev/scale.tsx`, 2026-12-13), in the labs' frame, a 404 outside
+  development (`import.meta.env.DEV` in `beforeLoad`).
   - **The two largest bodies on the frame have a note beside each** (`notePlaces` in
     `chain.ts`, `MAX_NOTES`, drawn by ChainCanvas with a leader line): its radius and how far
     across it is, so a scene notes its own pair (decided by the user on 2026-12-13: more was
@@ -3602,6 +3602,29 @@ the instructor's keys.
     scale and its place on screen glides (`cameraAt` in `chain.ts`).
   - The row's gaps are twice the comparison's (`ROW_GAP`), so the next body stays out of the
     frame until its scene; `chain.test.ts` holds this at several aspects.
+  - **Betelgeuse in the Sun's place** (scene 6, 2026-12-15): a third kind of scene,
+    `orbits`, centers one body alone and draws the planets' orbits around it as rings,
+    framed out to the orbit it names (Jupiter's at `ORBIT_FIT`, 0.42 frame heights).
+    - **The orbits are the API's:** the loader asks `GET /objects/Sun/system` with the
+      chain (`viewChain`'s `orbits`, app label `scale`), and each planet's semi-major axis
+      is read as the system viewer reads it (`diagramPlanet`).
+    - **The flight in** (at least `TURN_SECONDS`, 2.8 s) turns the view as it flies: the
+      row's other bodies fade over its first half (`uAlpha` in `chainFragment`), and the
+      orbits sweep in from the top, innermost first (`placeAt`, `orbitRings`). Flying back
+      reverses it. The turn rides beside the camera (`Place`, not a `Camera` field), and a
+      free move keeps it as far as it had got.
+    - **A ring inside the body's surface is dashed**, an orbit it would reach past: Mercury
+      to Mars for Betelgeuse, whose surface reaches 3.66 ± 0.25 au, short of Jupiter's
+      5.20. Each is a dark band under a light line (an SVG over the canvas), so it reads
+      over the star.
+    - **Each orbit is named on its ring** (`orbitLabels`), up and to the left first, or at
+      the next angle that keeps it in the frame and clear of the cards and other names,
+      outermost first, so where the rings crowd (a phone) the innermost go unnamed. The
+      notes keep clear of the names.
+    - Its card says which orbits the surface would reach past, then how far it reaches and
+      toward which orbit, by `sunsPlace` (`sizes/article.ts`), which the size comparison's
+      "What if it took the Sun's place?" paragraph uses too. The body's note adds its
+      radius in au.
   - Its code is still in the client's main chunk, and its server function (`viewChain`)
     answers in production, as the size comparison's does.
 - **The habitable zone** is the lab after that, planned in the Claude Doc

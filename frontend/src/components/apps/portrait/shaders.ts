@@ -696,6 +696,8 @@ export function chainFragment(slots: number) {
   return `${COMMON}
 ${starBodies(slots)}
 uniform int uOrder[${slots}];
+// How much of each body is drawn, 0 to 1: the row's others fade as one takes the Sun's place.
+uniform float uAlpha[${slots}];
 
 void main() {
   vec2 p = (gl_FragCoord.xy - uFrame.xy) / uFrame.z;
@@ -712,9 +714,10 @@ void main() {
     float open = 1.0;
     for (int j = k + 1; j < ${slots}; j++) {
       if (j >= uCount) break;
-      open *= 1.0 - s[uOrder[j]].cover;
+      int f = uOrder[j];
+      open *= 1.0 - s[f].cover * uAlpha[f];
     }
-    col = mix(col, s[i].surface, s[i].cover) + s[i].light * open;
+    col = mix(col, s[i].surface, s[i].cover * uAlpha[i]) + s[i].light * open * uAlpha[i];
   }
   outColor = vec4(finish(col), 1.0);
 }

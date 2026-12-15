@@ -1,11 +1,18 @@
 import { useCallback, useMemo, useState } from "react";
-import { inProse } from "#/components/apps/head-text";
+import { inProse, listInProse } from "#/components/apps/head-text";
 import { RadiusBlock } from "#/components/apps/lookup/RadiusBlock";
 import { summaryOfObject } from "#/components/apps/lookup/summary";
 import { seedOf } from "#/components/apps/portrait/ObjectPortrait";
-import { diameterText, type ArticleSide } from "#/components/apps/sizes/article";
+import {
+  diameterText,
+  SOLAR_RADII_PER_AU,
+  sunsPlace,
+  type ArticleSide,
+  type PlanetOrbit,
+} from "#/components/apps/sizes/article";
 import { outcomeOf, radiusLine, type Outcome } from "#/components/apps/sizes/outcome";
 import { ratioAbout } from "#/components/apps/sizes/radius";
+import { diagramPlanet } from "#/components/apps/system/orbits";
 import type { PageLink } from "#/components/labs/LabStep";
 import { LabCard } from "#/components/labs/shell/LabCard";
 import { LabDrawer } from "#/components/labs/shell/LabDrawer";
@@ -13,12 +20,30 @@ import { useLabShell } from "#/components/labs/shell/LabFrame";
 import { NoteCard, NoteChip, NoteTitle, NoteValues } from "#/components/labs/shell/LabNote";
 import { LabSteps } from "#/components/labs/shell/LabSteps";
 import type { viewChain } from "#/server/scale";
-import { bodiesOf } from "./chain";
+import { bodiesOf, type Orbit, type Scene } from "./chain";
 import { ChainCanvas, type ChainBody } from "./ChainCanvas";
 import type { ScaleScene } from "./prototype";
 
-/** The chain as the page's loader gives it: each body as the API answered it. */
+/**
+ * The chain as the page's loader gives it: each body as the API answered it, and the system
+ * whose planets' orbits it draws, if it asked for one.
+ */
 export type Chain = Awaited<ReturnType<typeof viewChain>>;
+
+/**
+ * The planets' orbits the chain draws, smallest first: each planet's semi-major axis as the
+ * API gives it for the system asked for (the Solar System compilation's, from JPL), in au.
+ */
+function orbitsOf(answer: Chain["orbits"]): PlanetOrbit[] {
+  if (!answer || "error" in answer) return [];
+  return answer.data.stars
+    .flatMap((star) => star.planets)
+    .flatMap((planet) => {
+      const drawn = diagramPlanet(planet);
+      return drawn ? [{ name: drawn.name, au: drawn.a }] : [];
+    })
+    .sort((a, b) => a.au - b.au);
+}
 
 type Drawn = Extract<Outcome, { kind: "body" }>;
 
@@ -40,6 +65,10 @@ interface Body {
  * subject, the body it adds, has the larger note, with what it is. A note opens its body's
  * details: its summary, and where its radius comes from. The step's card says what the scene
  * shows. If any body can't be drawn, the card says which and why.
+ *
+ * A scene of orbits puts a body in the Sun's place, the planets' orbits around it as the API
+ * gives them (`chain.orbits`). Its card says which orbits the body's surface would reach
+ * past, and its note gives its radius in au.
  */
 export function ScaleView({
   chain,
@@ -94,6 +123,11 @@ export function ScaleView({
     return { bodies, drawing };
   }, [chain, outcomes]);
   const seed = useMemo(() => seedOf(drawing.map((b) => b.name).join("|")), [drawing]);
+  const planetOrbits = useMemo(() => orbitsOf(chain.orbits), [chain]);
+  const orbits = useMemo(
+    () => planetOrbits.map((o): Orbit => ({ name: o.name, radius: o.au * SOLAR_RADII_PER_AU })),
+    [planetOrbits],
+  );
 
   // The body whose details are open, kept while the drawer slides away.
   const [details, setDetails] = useState<{ index: number; open: boolean } | null>(null);
@@ -119,21 +153,32 @@ export function ScaleView({
   }
 
   const index = Math.min(Math.max(scene, 0), scenes.length - 1);
-  const inScene = bodiesOf(scenes[index].scene);
+  const current = scenes[index].scene;
   const shown = details ? bodies[details.index] : null;
-  /** Each body's note in a scene, the scene's subject (the body it adds, last) the lead. */
+  /**
+   * Each body's note in a scene, the scene's subject (the body it adds, last) the lead. A
+   * body in the Sun's place also gives its radius in au, the orbits' unit.
+   */
   const notesIn = (s: number) => {
-    const own = bodiesOf(scenes[s].scene);
+    const sc = scenes[s].scene;
+    const own = bodiesOf(sc);
     const lead = own[own.length - 1];
     return bodies.map((body, i) => (
       <BodyNote
         key={body.name}
         body={body}
         lead={i === lead}
+        inAu={sc.kind === "orbits" && sc.body === i ? auText(body.drawn) : undefined}
         onOpen={() => setDetails({ index: i, open: true })}
       />
     ));
   };
+  const orbitsMissing =
+    current.kind === "orbits" && orbits.length === 0
+      ? chain.orbits && "error" in chain.orbits
+        ? chain.orbits.error.message
+        : "The API gave no planets' orbits."
+      : null;
 
   return (
     <>
@@ -147,6 +192,7 @@ export function ScaleView({
           if (next >= 0 && next < scenes.length) onScene(next);
         }}
         notes={notesIn}
+        orbits={orbits}
         avoid={chrome}
       />
       <LabSteps
@@ -157,9 +203,23 @@ export function ScaleView({
         finish={finish}
       />
       <LabCard label="What this step shows" eyebrow="In this step">
-        <p className="text-base leading-snug font-semibold">
-          {sentenceOf(inScene.map((i) => bodies[i].drawn))}
-        </p>
+        {sentencesOf(current, bodies, planetOrbits).map((sentence, i) => (
+          <p
+            key={sentence}
+            className={
+              i === 0
+                ? "text-base leading-snug font-semibold"
+                : "text-sm leading-relaxed text-foreground/85"
+            }
+          >
+            {sentence}
+          </p>
+        ))}
+        {orbitsMissing && (
+          <p className="text-sm text-muted-foreground">
+            The planets' orbits couldn't be drawn: {orbitsMissing}
+          </p>
+        )}
       </LabCard>
       <LabDrawer open={details?.open ?? false} title={shown?.name ?? ""} onClose={close}>
         {shown && (
@@ -182,10 +242,22 @@ export function ScaleView({
  * the first sentence of its summary, and a way to how its radius was measured); on a phone
  * a chip with its radius. Each opens the body's details.
  */
-function BodyNote({ body, lead, onOpen }: { body: Body; lead: boolean; onOpen: () => void }) {
+function BodyNote({
+  body,
+  lead,
+  inAu,
+  onOpen,
+}: {
+  body: Body;
+  lead: boolean;
+  /** Its radius in au, for a body in the Sun's place. */
+  inAu?: string;
+  onOpen: () => void;
+}) {
   const openLabel = `${body.name}: show its details`;
   const values: [string, string][] = [
     ["Radius", body.radius],
+    ...(inAu ? [["In au", inAu] as [string, string]] : []),
     ["Across", body.across],
   ];
   return (
@@ -224,6 +296,44 @@ function BodyNote({ body, lead, onOpen }: { body: Body; lead: boolean; onOpen: (
       />
     </>
   );
+}
+
+/**
+ * What the scene shows: a body's radius, how many times wider the larger of two is, or for a
+ * body in the Sun's place which orbits its surface would reach past, then how far it reaches.
+ */
+function sentencesOf(scene: Scene, bodies: Body[], orbits: PlanetOrbit[]): string[] {
+  if (scene.kind === "orbits") return placeSentences(bodies[scene.body].drawn, orbits);
+  return [sentenceOf(bodiesOf(scene).map((i) => bodies[i].drawn))];
+}
+
+/** A body's radius in au, rounded to its uncertainty, as its radius is printed: "3.66 au ± 0.25". */
+function auText(body: Drawn) {
+  const { where, error } = sunsPlace(body.radius);
+  return error ? `${where} au ± ${error}` : `${where} au`;
+}
+
+/**
+ * Where a body's surface would reach in the Sun's place, against the planets' orbits, worked
+ * out as the size comparison's article does (sunsPlace): which orbits it would reach past,
+ * then how far from its center, and how far toward the next orbit.
+ */
+function placeSentences(body: Drawn, orbits: PlanetOrbit[]): string[] {
+  const name = inProse(body.object.canonical_name, true);
+  if (orbits.length === 0) return [`${name} in the Sun's place.`];
+  const { au, where, passed, maybe, next } = sunsPlace(body.radius, orbits);
+  const orbitOf = (p: PlanetOrbit) => `${p.name}'s orbit (${p.au.toPrecision(3)} au)`;
+  const reach =
+    passed.length > 0
+      ? `In the Sun's place, ${name} would reach past the ${passed.length === 1 ? "orbit" : "orbits"} of ${listInProse(passed.map((p) => p.name))}.`
+      : `In the Sun's place, ${name} would reach past no planet's orbit.`;
+  const toward =
+    maybe.length > 0
+      ? `perhaps as far as ${listInProse(maybe.map(orbitOf))}`
+      : next
+        ? `about ${Math.round((au / next.au) * 100)}% of the way to ${orbitOf(next)}`
+        : "beyond every planet's orbit";
+  return [reach, `Its surface would be about ${where} au from its center, ${toward}.`];
 }
 
 /** What the scene shows, in a sentence: a body's radius, or how many times wider the larger is. */

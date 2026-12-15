@@ -78,14 +78,14 @@ export interface ComparisonArticle {
 const KM_PER_MILE = 1.609344;
 
 /** Solar radii in an au, both the IAU's. */
-const SOLAR_RADII_PER_AU = ASTRONOMICAL_UNIT / NOMINAL_SOLAR_RADIUS;
+export const SOLAR_RADII_PER_AU = ASTRONOMICAL_UNIT / NOMINAL_SOLAR_RADIUS;
 
 /**
  * The planets' orbits: each one's mean distance from the Sun (its semi-major axis), in au,
  * at J2000. From JPL's Keplerian elements for approximate positions of the major planets
  * (Standish, Table 1).
  */
-export const PLANET_ORBITS: { name: string; au: number }[] = [
+export const PLANET_ORBITS: PlanetOrbit[] = [
   { name: "Mercury", au: 0.38709927 },
   { name: "Venus", au: 0.72333566 },
   { name: "Earth", au: 1.00000261 },
@@ -277,26 +277,69 @@ function radiusCell(side: ArticleSide) {
 
 // --- In the Sun's place -----------------------------------------------------------------
 
-function inPlaceOf(larger: ArticleSide): ComparisonArticle["inPlace"] {
-  const r = larger.radius;
-  if (larger.body !== "star" || r.kind === "sun") return null;
-  const au = r.value / SOLAR_RADII_PER_AU;
-  if (au < IN_PLACE_MIN_AU) return null;
-  const name = larger.object.canonical_name;
-  const sigma = r.relativeError ? au * r.relativeError : null;
+/** A planet's orbit: its mean distance from the Sun, in au. */
+export interface PlanetOrbit {
+  name: string;
+  au: number;
+}
+
+/** Where a star's surface would reach in the Sun's place, against the planets' orbits. */
+export interface SunsPlace {
+  /** Its radius in au, and that radius's one sigma, null without one. */
+  au: number;
+  sigma: number | null;
+  /** The reach as printed: rounded to its uncertainty, else to three significant digits. */
+  where: string;
+  /** Its uncertainty as printed beside it, null without one. */
+  error: string | null;
+  /** The reach's range within its uncertainty, as printed; null without one. */
+  range: [string, string] | null;
+  /** The orbits inside even its smallest reach, those within its range, and the next beyond. */
+  passed: PlanetOrbit[];
+  maybe: PlanetOrbit[];
+  next: PlanetOrbit | undefined;
+}
+
+/**
+ * Where a star of `radius` would reach in the Sun's place: its radius in au against
+ * `orbits`, smallest first. The size comparison's article and the scale of the universe
+ * both say it from this, so the two never disagree.
+ */
+export function sunsPlace(
+  radius: Radius,
+  orbits: readonly PlanetOrbit[] = PLANET_ORBITS,
+): SunsPlace {
+  const au = radius.value / SOLAR_RADII_PER_AU;
+  const sigma = radius.relativeError ? au * radius.relativeError : null;
   const rounded = sigma ? roundToUncertainty(au, sigma) : null;
   const low = sigma ? au - sigma : au;
   const high = sigma ? au + sigma : au;
-  const range = rounded
-    ? ` (${roundToUncertainty(low, sigma as number)?.value} to ${roundToUncertainty(high, sigma as number)?.value} au, within its uncertainty)`
-    : "";
-  const where = rounded ? rounded.value : roundToSignificant(au, 3);
+  return {
+    au,
+    sigma,
+    where: rounded ? rounded.value : roundToSignificant(au, 3),
+    error: rounded ? rounded.error : null,
+    range:
+      rounded && sigma
+        ? [
+            roundToUncertainty(low, sigma)?.value ?? String(low),
+            roundToUncertainty(high, sigma)?.value ?? String(high),
+          ]
+        : null,
+    passed: orbits.filter((p) => p.au < low),
+    maybe: orbits.filter((p) => p.au >= low && p.au <= high),
+    next: orbits.find((p) => p.au > high),
+  };
+}
 
-  const passed = PLANET_ORBITS.filter((p) => p.au < low);
-  const maybe = PLANET_ORBITS.filter((p) => p.au >= low && p.au <= high);
-  const next = PLANET_ORBITS.find((p) => p.au > high);
-  const orbit = (p: { name: string; au: number }) =>
-    `the orbit of ${p.name} (${p.au.toPrecision(3)} au)`;
+function inPlaceOf(larger: ArticleSide): ComparisonArticle["inPlace"] {
+  const r = larger.radius;
+  if (larger.body !== "star" || r.kind === "sun") return null;
+  const { au, where, range: span, passed, maybe, next } = sunsPlace(r);
+  if (au < IN_PLACE_MIN_AU) return null;
+  const name = larger.object.canonical_name;
+  const range = span ? ` (${span[0]} to ${span[1]} au, within its uncertainty)` : "";
+  const orbit = (p: PlanetOrbit) => `the orbit of ${p.name} (${p.au.toPrecision(3)} au)`;
 
   const reach: string[] = [];
   if (passed.length > 0)
