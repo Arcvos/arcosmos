@@ -698,10 +698,12 @@ ${starBodies(slots)}
 uniform int uOrder[${slots}];
 // How much of each body is drawn, 0 to 1: the row's others fade as one takes the Sun's place.
 uniform float uAlpha[${slots}];
+// How much of the sky behind is drawn, 0 to 1: across the gulf to a star, nothing else shows.
+uniform float uSky;
 
 void main() {
   vec2 p = (gl_FragCoord.xy - uFrame.xy) / uFrame.z;
-  vec3 col = space(uSeed[0]);
+  vec3 col = space(uSeed[0]) * uSky;
   Star s[${slots}];
   for (int i = 0; i < ${slots}; i++) {
     s[i] = Star(vec3(0.0), 0.0, vec3(0.0));

@@ -201,6 +201,17 @@ interface Distance {
  * better; else a published distance. Null when none of those is known.
  */
 export function distanceOf(object: ObjectData, catalogs: CatalogInfo[]): Distance | null {
+  const m = distanceMeasurementOf(object);
+  if (!m) return null;
+  const text = `${lightYearsText(m).replace(/^≈ /, "about ")} light-years`;
+  return { text, source: distanceSource(m, catalogs) };
+}
+
+/**
+ * The measurement an object's distance comes from, as distanceOf chooses it: a parallax (in
+ * mas) or a distance. Null when none qualifies.
+ */
+export function distanceMeasurementOf(object: ObjectData): Measurement | null {
   const radius = object.derived.find((d) => d.quantity === "radius");
   const fromRadius = radius?.inputs.find((m) => isParallax(m) || isDistance(m));
   const parallaxes = object.measurements
@@ -211,14 +222,15 @@ export function distanceOf(object: ObjectData, catalogs: CatalogInfo[]): Distanc
         overError(b) - overError(a),
     );
   const distances = object.measurements.filter(isDistance);
-  const m = fromRadius ?? parallaxes[0] ?? distances[0];
-  if (!m) return null;
+  return fromRadius ?? parallaxes[0] ?? distances[0] ?? null;
+}
 
-  const text = `${lightYearsText(m).replace(/^≈ /, "about ")} light-years`;
+/** Where a distance comes from, in words: "SIMBAD's parallax of 768.0665 ± 0.0499 mas". */
+export function distanceSource(m: Measurement, catalogs: CatalogInfo[]) {
   const what = isParallax(m)
     ? `parallax of ${formatPublished(m)} mas`
     : `distance of ${formatPublished(m)} ${m.unit}`;
-  return { text, source: `${catalogName(m, catalogs)}'s ${what}` };
+  return `${catalogName(m, catalogs)}'s ${what}`;
 }
 
 function isParallax(m: Measurement) {

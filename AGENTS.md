@@ -3570,9 +3570,11 @@ the instructor's keys.
     (`/labs/<lab>/<activity>`; `IN_FRAME` leaves it out).
 - **The scale of the universe** is the next lab, designed in the Claude Doc
   [Scale of the universe lab: design](https://claude.ai/artifact/WppMPQagUbaNiNuvrbSJg6). Its
-  zoom from Earth to Betelgeuse, then Betelgeuse in the Sun's place, runs as a prototype at
-  `/dev/scale` (`routes/_lab/dev/scale.tsx`, 2026-12-13), in the labs' frame, a 404 outside
-  development (`import.meta.env.DEV` in `beforeLoad`).
+  zoom from Earth to Betelgeuse, Betelgeuse in the Sun's place, the Earth–Sun distance and
+  the gulf to Proxima Centauri run as a prototype at `/dev/scale`
+  (`routes/_lab/dev/scale.tsx`, 2026-12-13), in the labs' frame, a 404 outside development
+  (`import.meta.env.DEV` in `beforeLoad`). Its scenes are `PROTOTYPE_SCENES` in
+  `scale/prototype.ts`.
   - **The two largest bodies on the frame have a note beside each** (`notePlaces` in
     `chain.ts`, `MAX_NOTES`, drawn by ChainCanvas with a leader line): its radius and how far
     across it is, so a scene notes its own pair (decided by the user on 2026-12-13: more was
@@ -3592,7 +3594,14 @@ the instructor's keys.
     - It never hides a body it could cover whole, where there's another place, and prefers
       open sky to another body's disk. It keeps clear of the frame's cards (`chrome`).
   - **The card shows the scene's sentence** (`sentenceOf`) until the lab has activities;
-    their questions belong in the private repo.
+    their questions belong in the private repo. Only the row's scenes (1 to 5) have it.
+    Scenes 6 to 8 say what they show on the drawing, by what it's about (decided by the
+    user on 2026-12-15: in the bottom left corner it was easy to miss): in a body's note,
+    or as words on the drawing (`words` on ChainCanvas, `wordsIn` in `ScaleView.tsx`),
+    white text that comes in a line at a time as the gulf's facts do.
+  - **The camera is fixed for now** (the user's call, 2026-12-15, while the scenes are
+    worked out; to be turned back on later). ChainCanvas's `free` is off: no scroll, pinch,
+    drag or + − 0 moves the view, and only the steps (← →, the pill) do.
   - One canvas draws every body on one row at true relative size (`components/apps/scale/`),
     with the size comparison's shader generalized to any number of bodies (`chainFragment`,
     `startChain`, drawn back to front by radius). `sizes/outcome.ts` holds what a body is
@@ -3621,10 +3630,62 @@ the instructor's keys.
       the next angle that keeps it in the frame and clear of the cards and other names,
       outermost first, so where the rings crowd (a phone) the innermost go unnamed. The
       notes keep clear of the names.
-    - Its card says which orbits the surface would reach past, then how far it reaches and
-      toward which orbit, by `sunsPlace` (`sizes/article.ts`), which the size comparison's
-      "What if it took the Sun's place?" paragraph uses too. The body's note adds its
-      radius in au.
+    - **The body's lead note says** which orbits the surface would reach past, then how far
+      it reaches and toward which orbit (`placeSentences`, its `says`), by `sunsPlace`
+      (`sizes/article.ts`), which the size comparison's "What if it took the Sun's place?"
+      paragraph uses too. The note adds its radius in au. On a phone, where notes are
+      chips, the same are words below the orbits (`placeFacts`).
+  - **The Earth–Sun distance** (scene 7, 2026-12-15): the same kind of scene with the Sun in
+    its own place (`body` is `sun`) and an orbit marked (`mark: "Earth"`). The flight from
+    scene 6 cross-fades the two in the Sun's place (`placeAt`: one leaving fades over the
+    flight's first half, one arriving from 35% to 85% of it), and a body slides only while it
+    shows. Earth's ring is drawn in the accent color, with a ruler out to it labelled
+    "1.00 au" (`rulerOf`).
+    - **Words under the ruler say what it is** (`markFacts`): "149.6 million km", Earth's
+      average distance from the Sun, one astronomical unit (au). `wordsPlace` (`chain.ts`)
+      puts them under the ruler's middle, inside the ring, where they fit (a window about
+      680 px tall or more); else beside the ring at the ruler's height; else below the ring
+      (a phone).
+    - **Earth's orbit alone, filling the frame** (the user's call, the same day: the scene is
+      to show plainly that its radius is 1 au). It's framed out to Earth's orbit at
+      `ORBIT_FIT` (`reach: "Earth"`), and the other orbits fade out over the flight in
+      (`Place.others`, each ring's `kept`), their names with them. A scene that marks an orbit
+      notes no body (`notesIn` in `ScaleView.tsx`): the Sun's note only covered the orbit. The
+      ruler's label is set larger than the orbits' names, here and across the gulf.
+    - **A ring fades as it shrinks** (`RING_GONE` 2 px to `RING_FULL` 10 px), and a name as
+      its ring does (`LABEL_GONE` 6 px to `LABEL_FULL` 12 px), so the rings shrink into the
+      Sun's point on the way to the gulf instead of piling up.
+  - **The nearest star** (scene 8, 2026-12-15, on the user's request: the Earth–Sun
+    distance, then in kilometers, then that even light takes over 4 years; no spacecraft or
+    human travel times). A fourth kind of scene, `gulf`, frames the Sun and a star alone at
+    their true distance apart, spanning 0.6 of the free area's width (`GULF_SPAN`).
+    - **The star is off the row** (`Far`, `rowOf`'s `far`): placed its distance from the Sun,
+      in solar radii, so nothing else is in between.
+    - **Its distance is the one its object page uses** (`distanceMeasurementOf` in
+      `lookup/summary.ts`): Proxima's is SIMBAD's parallax, 768.0665 ± 0.0499 mas. `gulfOf`
+      (`scale/gulf.ts`) converts it with `@arcosmos/astronomy` to au (268,551 ± 17), km and
+      light-years (4.24646 ± 0.00028), each rounded to its uncertainty. A star without one is
+      a problem card.
+    - **The flight there** takes at least 7 s (`GULF_SECONDS`). The rings shrink into the
+      Sun, the sky behind fades to black (`uSky` in `chainFragment`), and Earth's ruler grows
+      on a log scale to the star, its label counting the au as it goes (`auCount`).
+    - **A title over the ruler says what it measures** (the user's call, 2026-12-15: without
+      it the reader had to look up at the steps pill): "Distance to the nearest star", the
+      scene's `ruler` in `prototype.ts`, over the au label once the view is at rest, a second
+      before the facts (`TITLE_LEAD_MS`). A note in its way lifts it (`liftedClear`): on a
+      phone, the Sun's chip over its point. Where that would take it off the frame, it stays
+      and the notes keep clear of it.
+    - **At rest, the facts play once** under the ruler (above it where a card is in the way):
+      "268,551 times the distance from Earth to the Sun", then "40,174,600,000,000 km, about
+      40 trillion kilometers", 1.6 s apart (`FACT_STEP_MS`). Then a pulse of light runs the
+      ruler in as many seconds as it takes years, counting them, and "4.25 years: even light
+      takes that long to cross it", with how long sunlight takes to reach Earth
+      (`lightTimeText`, from Earth's orbit). That headline is to three digits; the star's
+      lead note gives the light-years with their uncertainty and source (its summary).
+      Coming back to the scene, or with reduced motion, they show at once.
+  - **Next, the finale (planned by the user on 2026-12-15, not built):** after the gulf, a
+    limited version of the Gaia viewer's renderer, not the viewer itself. When it first cuts
+    in, only the Sun and Proxima Centauri show; the finale is everything else fading in.
   - Its code is still in the client's main chunk, and its server function (`viewChain`)
     answers in production, as the size comparison's does.
 - **The habitable zone** is the lab after that, planned in the Claude Doc

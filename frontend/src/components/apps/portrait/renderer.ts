@@ -612,6 +612,7 @@ function chainScene(
         new Float32Array(v.radii.map((r, i) => (v.shown[i] ? r : 0))),
       );
       gl.uniform1fv(uniform("uAlpha"), new Float32Array(v.alpha));
+      gl.uniform1f(uniform("uSky"), v.sky);
       const order = v.radii.map((_, i) => i).sort((a, b) => v.radii[b] - v.radii[a]);
       gl.uniform1iv(uniform("uOrder"), new Int32Array(order));
       gl.viewport(0, 0, width, height);
