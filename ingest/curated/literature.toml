@@ -1054,6 +1054,89 @@ aliases = []
   bibcode = "2015A&A...582A..49H"
   note = "Table 10, the Gaia FGK benchmark stars' fundamental values. Its log g there, 1.64 ± 0.09, is marked uncertain, not for calibration."
 
+# --- R Lep (Hind's Crimson Star) ---------------------------------------------------------
+# A carbon Mira of about 430 days. Gaia DR4's model gives it 3,771 K, from oxygen-rich
+# model atmospheres, which don't fit a carbon star; its measured temperatures are 2,050 to
+# 2,300 K. Bergeat et al. 2001's carbon-star scale, calibrated on other stars' diameters,
+# gives 2290 and 2245 K at two phases (no errors).
+# Its diameter is van Belle et al. 1997's, from the K band: the only near-infrared diameter
+# a refereed paper gives with an error. A carbon star's K band holds CO, C2H2 and HCN
+# bands, so it may take in layers above the photosphere: Rau et al. 2017's dynamic model,
+# fitted to mid-infrared interferometry, has a Rosseland diameter of 7.64 mas (a model's,
+# with no error). Hofmann et al. 2005 (a conference proceeding) fit an oxygen-rich Mira
+# model computed for o Ceti to VINCI K-band visibilities, for 15.20 ± 0.2 mas at phase
+# 0.20; it isn't listed.
+# Its distance is Gaia DR3's parallax with the zero-point and error corrections bright AGB
+# stars need: the paper finds Gaia DR3's errors underestimated by 5.44 for the brightest
+# sources, and R Lep's RUWE is 2.55.
+
+[[star]]
+name = "V* R Lep"
+aliases = ["Hind's Crimson Star"]
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 12.00
+  error = 1.92
+  unit = "mas"
+  basis = "Rosseland-mean diameter from the K-band uniform disk (IOTA, 2.2 µm), θR = 1.045 θUD from Scholz & Takeda's oxygen-rich Mira models"
+  bibcode = "1997AJ....114.2150V"
+  note = "Table 3, phase 0.99. The authors use the oxygen-rich models as an approximation for carbon stars. The error includes 15% for possible asymmetry, added in quadrature."
+
+  [[star.values]]
+  quantity = "angular_diameter_uniform_disk"
+  value = 11.50
+  error = 0.64
+  unit = "mas"
+  basis = "IOTA, K band (2.2 µm), one baseline of 32.40 m"
+  bibcode = "1997AJ....114.2150V"
+  note = "Table 1, 1995 Oct 07, phase 0.99 (Tables 2 and 3 date it Oct 06). JMDC lists it under 1999AJ....117..521V, which has no R Lep. Ragland et al. 2006 find an H-band uniform disk of 11.505 mas (IOTA, phase 0.8, no error)."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 2058
+  error = 181
+  unit = "K"
+  basis = "From the Rosseland diameter and the bolometric flux, (86.00 ± 12.73) × 10^-8 erg/cm²/s, a Planck curve fitted to V, K, L and IRAS fluxes"
+  bibcode = "1997AJ....114.2150V"
+  note = "Table 3, phase 0.99. The paper gives no luminosity."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 391
+  error = 86
+  unit = "R_sun"
+  basis = "Rosseland angular diameter at the adopted distance"
+  bibcode = "1997AJ....114.2150V"
+  note = "Table 3. Assumes d = 303 ± 46 pc: the authors' own estimate, 459 ± 92 pc, combined with the Hipparcos distance, 251 ± 53 pc."
+
+  [[star.values]]
+  quantity = "distance"
+  value = 471
+  error_plus = 88
+  error_minus = 64
+  unit = "pc"
+  basis = "Gaia DR3 parallax, corrected for bright AGB stars' zero-point offset (-0.077 mas) and with its error inflated (by 5.44 for G < 8), under a prior for AGB stars"
+  bibcode = "2022A&A...667A..74A"
+  note = "Table C.1. The corrections were calibrated on oxygen-rich maser stars. Gaia DR3 gives 2.1914 ± 0.0602 mas; Hipparcos 2007, 2.42 ± 1.02 mas. Whitelock et al. 2006's period-luminosity distance is 0.47 kpc."
+
+  [[star.values]]
+  quantity = "luminosity"
+  value = 8514
+  error = 3406
+  unit = "L_sun"
+  basis = "From fitting its spectral energy distribution"
+  bibcode = "2017A&A...600A..92R"
+  note = "Table 1. Assumes d = 470 +301/-122 pc, which the paper takes from van Leeuwen 2007. The error is the 40% the authors assume for every star, from the distance's uncertainty."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 2250
+  unit = "K"
+  basis = "From van Belle et al. 1997's K-band diameter (12.0 ± 1.92 mas) and the authors' bolometric flux"
+  bibcode = "2017A&A...600A..92R"
+  note = "Table 4, T_θK. No error printed. Their V-K surface-brightness diameter (7.30 mas) gives 2890 ± 350 K, and their best dynamic model has a Rosseland temperature of 2860 K."
+
 # --- Names of nearby stars ---------------------------------------------------------------
 # These stars have no values here, only the names they are best known by, where SIMBAD
 # spells them otherwise (LAL 21185 for Lalande 21185, Gmb 34 for Groombridge 34, L 726-8

@@ -544,14 +544,30 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
     paper with its bibcode. It covers the famous red supergiants and hypergiants: VY CMa's
     diameter is in a paper JMDC lacks, μ Cep has no usable parallax, and Stephenson 2-18 has
     only a luminosity and a temperature.
-    - So far 16 stars: VY CMa, NML Cyg, S Per, UY Sct, KY Cyg, Westerlund 1-26, Stephenson
+    - So far 17 stars: VY CMa, NML Cyg, S Per, UY Sct, KY Cyg, Westerlund 1-26, Stephenson
       2-18, WOH G64, Alnilam, μ Cep, RW Cep, ρ Cas and the Pistol Star (2026-12-01), then
       Betelgeuse and Antares (2026-12-12), whose catalog radii rested on Hipparcos 2007's
       parallax and, for Antares, an 800 nm diameter, then Arcturus (2026-12-14), whose
       temperature no catalog gave: the Gaia FGK benchmark stars' 4,286 ± 35 K (Heiter et al.
       2015, Table 10). Its spectral type read as 4,487 K, too hot for a metal-poor giant.
+      Then R Lep (2026-12-15, below).
       Research agents read each value in the paper itself (ar5iv, arXiv), quoting it; values
       they couldn't confirm, or converted themselves, were left out.
+    - **R Lep** (Hind's Crimson Star, 2026-12-15, the user's call: a carbon Mira unusual
+      enough to warrant it):
+      - **Diameter and temperature:** van Belle et al. 1997's K-band Rosseland diameter,
+        12.00 ± 1.92 mas, and the temperature from it and the bolometric flux,
+        2,058 ± 181 K. Gaia DR4's model gave 3,771 K, from oxygen-rich atmospheres.
+      - **Distance:** Andriantsaralaza et al. 2022's 471 +88/−64 pc, Gaia DR3's parallax
+        corrected for bright AGB stars (RUWE 2.55).
+      - **Radius:** the API derives about 610 ± 150 R☉ from them. Before, it had only Gaia
+        DR4's model radii, 194 and 218 R☉ (FLAME, GSP-Phot), since JMDC gave it no
+        limb-darkened diameter.
+      - It resolves as "Hind's Crimson Star", an alias.
+      - JMDC lists its K-band uniform disk under the wrong paper.
+      - A carbon star's K band may take in molecular layers above the photosphere: Rau et
+        al. 2017's dynamic model puts the photosphere at 7.64 mas (a model's, with no
+        error), which the entry's comment records.
     - μ Cep deliberately has no distance: Cep OB2 membership is disputed and the other
       distances come from comparing it with Betelgeuse, so it shows its first published
       radius (Montargès et al. 2019, 972 ± 228 R☉) instead of one derived from a guess.
