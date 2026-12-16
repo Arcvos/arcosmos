@@ -41,7 +41,7 @@ import {
 } from "./chain";
 import type { Box } from "#/components/apps/viewport/insets";
 import { inAu } from "./gulf";
-import { PROTOTYPE_BODIES, PROTOTYPE_SCENES } from "./prototype";
+import { PROTOTYPE_BODIES, PROTOTYPE_CHAIN_SCENES } from "./prototype";
 
 /** Earth, Jupiter, the Sun and Betelgeuse, in solar radii. */
 const RADII = [0.009168, 0.10276, 1, 788];
@@ -86,7 +86,7 @@ const CHAINS: { name: string; radii: number[]; far: Far[]; scenes: Scene[] }[] =
     name: "the prototype",
     radii: PROTOTYPE_RADII,
     far: PROTOTYPE_FAR,
-    scenes: PROTOTYPE_SCENES.map((s) => s.scene),
+    scenes: PROTOTYPE_CHAIN_SCENES.map((s) => s.scene),
   },
 ];
 
@@ -151,9 +151,9 @@ describe("sceneCamera", () => {
   it("covers every body of the prototype, each pair beside the next", () => {
     expect(PROTOTYPE_FAR.map((f) => f.body)).toEqual([PROTOTYPE_BODIES.length - 1]);
     expect(PROTOTYPE_RADII).toHaveLength(PROTOTYPE_BODIES.length);
-    const framed = new Set(PROTOTYPE_SCENES.flatMap((s) => bodiesOf(s.scene)));
+    const framed = new Set(PROTOTYPE_CHAIN_SCENES.flatMap((s) => bodiesOf(s.scene)));
     expect([...framed].sort((a, b) => a - b)).toEqual(PROTOTYPE_BODIES.map((_, i) => i));
-    for (const { scene } of PROTOTYPE_SCENES) {
+    for (const { scene } of PROTOTYPE_CHAIN_SCENES) {
       if (scene.kind === "pair") expect(scene.bodies[1]).toBe(scene.bodies[0] + 1);
     }
   });
@@ -375,7 +375,7 @@ describe("notePlaces", () => {
     const aspect = a.width / a.height;
     const row = PROTOTYPE_ROW;
     const view = viewOf(
-      sceneCamera(PROTOTYPE_SCENES[3].scene, PROTOTYPE_RADII, row, aspect),
+      sceneCamera(PROTOTYPE_CHAIN_SCENES[3].scene, PROTOTYPE_RADII, row, aspect),
       PROTOTYPE_RADII,
       row,
       aspect,
@@ -409,7 +409,7 @@ describe("notePlaces", () => {
     const row = PROTOTYPE_ROW;
     for (const a of AREAS) {
       const aspect = a.width / a.height;
-      PROTOTYPE_SCENES.forEach(({ scene }, s) => {
+      PROTOTYPE_CHAIN_SCENES.forEach(({ scene }, s) => {
         const view = prototypeView(scene, row, aspect);
         const places = notePlaces(view, a, sizes(PROTOTYPE_RADII.length));
         const marks = places.flatMap((place, i) => {
@@ -436,7 +436,7 @@ describe("notePlaces", () => {
     const row = PROTOTYPE_ROW;
     for (const a of AREAS.slice(1)) {
       const aspect = a.width / a.height;
-      PROTOTYPE_SCENES.forEach(({ scene }, s) => {
+      PROTOTYPE_CHAIN_SCENES.forEach(({ scene }, s) => {
         const view = prototypeView(scene, row, aspect);
         const shown = notePlaces(view, a, sizes(PROTOTYPE_RADII.length)).filter((p) => p.shown);
         for (const p of shown) {
@@ -477,7 +477,7 @@ describe("notePlaces", () => {
     const row = PROTOTYPE_ROW;
     for (const a of AREAS) {
       const aspect = a.width / a.height;
-      PROTOTYPE_SCENES.forEach(({ scene, title }) => {
+      PROTOTYPE_CHAIN_SCENES.forEach(({ scene, title }) => {
         const places = notePlaces(
           prototypeView(scene, row, aspect),
           a,
@@ -494,7 +494,7 @@ describe("notePlaces", () => {
   it("notes the two largest of more bodies on the frame, and no more", () => {
     // The Sun beside Jupiter, with Earth beside Jupiter too: it had a ring and a note of its own.
     const row = PROTOTYPE_ROW;
-    const camera = sceneCamera(PROTOTYPE_SCENES[2].scene, PROTOTYPE_RADII, row, aspect);
+    const camera = sceneCamera(PROTOTYPE_CHAIN_SCENES[2].scene, PROTOTYPE_RADII, row, aspect);
     const view = viewOf(camera, PROTOTYPE_RADII, row, aspect);
     const places = notePlaces(view, area, sizes(PROTOTYPE_RADII.length));
     const onFrame = PROTOTYPE_RADII.flatMap((_, i) => {
@@ -525,7 +525,7 @@ describe("a body in the Sun's place", () => {
     sceneCamera(scene, PROTOTYPE_RADII, row, aspect, PROTOTYPE_ORBITS);
 
   it("follows Betelgeuse beside Arcturus, flown to about the Sun's place", () => {
-    const [before, after] = PROTOTYPE_SCENES.slice(4, 6).map((s) => s.scene);
+    const [before, after] = PROTOTYPE_CHAIN_SCENES.slice(4, 6).map((s) => s.scene);
     expect(after).toEqual(scene);
     expect(anchorOf(before, after, PROTOTYPE_RADII)).toBe(SUN);
   });
@@ -583,7 +583,7 @@ describe("a body in the Sun's place", () => {
   });
 
   it("takes at least TURN_SECONDS to fly there", () => {
-    const before = PROTOTYPE_SCENES[4].scene;
+    const before = PROTOTYPE_CHAIN_SCENES[4].scene;
     const from = sceneCamera(before, PROTOTYPE_RADII, row, 1.8);
     const to = cameraFor(1.8);
     expect(leastSeconds(placeOf(before, row), turned)).toBe(TURN_SECONDS);
@@ -724,7 +724,7 @@ describe("the Sun's place, then the gulf to a star", () => {
   const SUN = 2;
   const BETELGEUSE = 4;
   const PROXIMA = 5;
-  const [betelgeuse, earthSun, gulf] = PROTOTYPE_SCENES.slice(-3).map((s) => s.scene);
+  const [betelgeuse, earthSun, gulf] = PROTOTYPE_CHAIN_SCENES.slice(-3).map((s) => s.scene);
   const placeFor = (s: Scene) => placeOf(s, row, PROTOTYPE_ORBITS)!;
   const earth = PROTOTYPE_ORBITS.find((o) => o.name === "Earth")!;
   const cameraOf = (s: Scene, aspect: number) =>

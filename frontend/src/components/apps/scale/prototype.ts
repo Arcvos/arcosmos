@@ -1,9 +1,10 @@
 // The scale instrument's first prototype (dev only, /dev/scale): the size half of the
 // scale-of-the-universe lab, from Earth to Betelgeuse, then Betelgeuse in the Sun's place,
-// then out across the gulf to the nearest star. Scenes only: the lab's questions and wording
-// belong to the lab, in the private repo.
+// then out across the gulf to the nearest star, and from there out to the whole Galaxy. Scenes
+// only: the lab's questions and wording belong to the lab, in the private repo.
 import type { ChainQuery } from "#/server/scale";
 import type { Scene } from "./chain";
+import type { FinaleStage } from "./finale";
 
 /**
  * The chain's bodies by the names the API resolves: the row's smallest first, then the star
@@ -21,15 +22,33 @@ export const PROTOTYPE_BODIES = [
 /** What the prototype's page asks for: its bodies, and the Sun's planets for their orbits. */
 export const PROTOTYPE_CHAIN: ChainQuery = { bodies: PROTOTYPE_BODIES, orbits: "Sun" };
 
+/**
+ * The finale (finale.ts), drawn by the Gaia viewer's renderer: the Sun and `star` (a body of
+ * the chain, the one across the gulf) among the stars (`near`); then every star around them,
+ * out to the whole Galaxy, measured (`galaxy`); or the Gaia viewer itself, to explore
+ * (`explore`). It follows the chain's scenes.
+ */
+export interface FinaleScene {
+  kind: "finale";
+  stage: FinaleStage;
+  star: number;
+}
+
 /** One stop of the prototype: what the camera frames, and its title in the panel. */
 export interface ScaleScene {
-  scene: Scene;
+  scene: Scene | FinaleScene;
   title: string;
   /** What the gulf's ruler measures, written over it on the drawing. */
   ruler?: string;
 }
 
-export const PROTOTYPE_SCENES: ScaleScene[] = [
+/** A stop of the chain's own, which its canvas draws (ChainCanvas). */
+export interface ChainStop extends ScaleScene {
+  scene: Scene;
+}
+
+/** The chain's scenes, from Earth out across the gulf. */
+export const PROTOTYPE_CHAIN_SCENES: ChainStop[] = [
   { scene: { kind: "solo", body: 0 }, title: "Earth" },
   { scene: { kind: "pair", bodies: [0, 1] }, title: "Jupiter beside Earth" },
   { scene: { kind: "pair", bodies: [1, 2] }, title: "The Sun beside Jupiter" },
@@ -51,3 +70,17 @@ export const PROTOTYPE_SCENES: ScaleScene[] = [
     ruler: "Distance to the nearest star",
   },
 ];
+
+export const PROTOTYPE_SCENES: ScaleScene[] = [
+  ...PROTOTYPE_CHAIN_SCENES,
+  // The Sun and Proxima as the Gaia viewer draws them; then every star around, out to the
+  // whole Galaxy, measured; then the Gaia viewer to explore.
+  { scene: { kind: "finale", stage: "near", star: 5 }, title: "Among the stars" },
+  { scene: { kind: "finale", stage: "galaxy", star: 5 }, title: "Our galaxy" },
+  { scene: { kind: "finale", stage: "explore", star: 5 }, title: "Explore the galaxy" },
+];
+
+/** Whether a scene is the finale's, which the chain's canvas doesn't draw. */
+export function isFinale(scene: Scene | FinaleScene): scene is FinaleScene {
+  return scene.kind === "finale";
+}

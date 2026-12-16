@@ -1,5 +1,5 @@
 import { ASTRONOMICAL_UNIT, roundToSignificant } from "@arcosmos/astronomy";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { inProse, listInProse } from "#/components/apps/head-text";
 import { RadiusBlock } from "#/components/apps/lookup/RadiusBlock";
 import { summaryOfObject } from "#/components/apps/lookup/summary";
@@ -20,17 +20,28 @@ import { LabDrawer } from "#/components/labs/shell/LabDrawer";
 import { useLabShell, useWide } from "#/components/labs/shell/LabFrame";
 import { NoteCard, NoteChip, NoteTitle, NoteValues } from "#/components/labs/shell/LabNote";
 import { LabSteps } from "#/components/labs/shell/LabSteps";
-import type { viewChain } from "#/server/scale";
+import type { viewChain, viewNeighbors } from "#/server/scale";
 import { bodiesOf, type Far, type Orbit } from "./chain";
 import { ChainCanvas, type ChainBody, type Fact, type GulfFacts } from "./ChainCanvas";
+import { finaleStars, finaleWords, type FinaleStars } from "./finale";
+import { GaiaFinale, type FinalePick } from "./GaiaFinale";
 import { gulfOf, largeInWords, lightTimeText, type Gulf } from "./gulf";
-import type { ScaleScene } from "./prototype";
+import { isFinale, type ScaleScene } from "./prototype";
 
 /**
  * The chain as the page's loader gives it: each body as the API answered it, and the system
  * whose planets' orbits it draws, if it asked for one.
  */
 export type Chain = Awaited<ReturnType<typeof viewChain>>;
+
+/** The stars around the Sun the finale draws as its own, as the loader gives them. */
+export type Neighbors = Awaited<ReturnType<typeof viewNeighbors>>;
+
+/** How long the finale takes to fade away, back to the chain's scenes, ms (GaiaFinale). */
+const FINALE_LEAVE_MS = 700;
+
+/** What the finale's sequence says, a line at a time. */
+const FINALE_WORDS = finaleWords();
 
 /**
  * The planets' orbits the chain draws, smallest first: each planet's semi-major axis as the
@@ -79,9 +90,14 @@ interface Body {
  * The gulf scene draws the Sun and a star at their true distance apart, the star placed by
  * the distance its page uses (gulf.ts). The ruler gives that distance, and the drawing counts
  * it out in Earth–Sun distances, then kilometers, then the years light takes.
+ *
+ * The finale's scenes follow (GaiaFinale, finale.ts): the same two stars drawn by the Gaia
+ * viewer's renderer among the stars around them (`neighbors`), out to the whole Galaxy, then
+ * the Gaia viewer itself to explore. The chain's canvas stays on the gulf under them.
  */
 export function ScaleView({
   chain,
+  neighbors,
   scenes,
   scene,
   link,
@@ -89,6 +105,8 @@ export function ScaleView({
   onScene,
 }: {
   chain: Chain;
+  /** The stars around the Sun, for the finale's scenes. */
+  neighbors?: Neighbors;
   scenes: ScaleScene[];
   /** The scene shown, from 0. */
   scene: number;
@@ -158,6 +176,30 @@ export function ScaleView({
   );
   const gulfFacts = useGulfFacts(scenes, gulfs, planetOrbits);
 
+  // The chain's own scenes, which its canvas draws; the finale's come after them.
+  const chainScenes = useMemo(
+    () => scenes.flatMap((s) => (isFinale(s.scene) ? [] : [s.scene])),
+    [scenes],
+  );
+  const index = Math.min(Math.max(scene, 0), scenes.length - 1);
+  const shownScene = scenes[index].scene;
+  const finaleScene = isFinale(shownScene) ? shownScene : null;
+  const finale = useFinale(scenes, bodies, gulfs, neighbors);
+  // The finale stays a moment after going back to the chain's scenes, while it fades away,
+  // in the stage it was in.
+  const [finaleStage, setFinaleStage] = useState(finaleScene?.stage ?? null);
+  useEffect(() => {
+    if (finaleScene) {
+      setFinaleStage(finaleScene.stage);
+      return;
+    }
+    setPicked(null);
+    const gone = window.setTimeout(() => setFinaleStage(null), FINALE_LEAVE_MS);
+    return () => window.clearTimeout(gone);
+  }, [finaleScene]);
+  const [exploreControls, setExploreControls] = useState<HTMLElement | null>(null);
+  const [picked, setPicked] = useState<FinalePick | null>(null);
+
   // The body whose details are open, kept while the drawer slides away.
   const [details, setDetails] = useState<{ index: number; open: boolean } | null>(null);
   const close = useCallback(() => setDetails((d) => d && { ...d, open: false }), []);
@@ -197,8 +239,13 @@ export function ScaleView({
     );
   }
 
-  const index = Math.min(Math.max(scene, 0), scenes.length - 1);
-  const current = scenes[index].scene;
+  // Under the finale's scenes, the chain's canvas stays on its last: the gulf.
+  const chainIndex = Math.min(index, chainScenes.length - 1);
+  const step = (by: number) => {
+    const next = index + by;
+    if (next >= 0 && next < scenes.length) onScene(next);
+  };
+  const current = chainScenes[chainIndex];
   const shown = details ? bodies[details.index] : null;
   /**
    * Each body's note in a scene, the scene's subject (the body it adds, last) the lead. A
@@ -207,7 +254,7 @@ export function ScaleView({
    * orbit is its subject, and a note only covered it.
    */
   const notesIn = (s: number) => {
-    const sc = scenes[s].scene;
+    const sc = chainScenes[s];
     if (sc.kind === "orbits" && sc.mark) return bodies.map(() => null);
     const own = bodiesOf(sc);
     const lead = own[own.length - 1];
@@ -229,14 +276,14 @@ export function ScaleView({
    * past and how far (on a wider screen its note says so).
    */
   const wordsIn = (s: number): Fact[] | null => {
-    const sc = scenes[s].scene;
+    const sc = chainScenes[s];
     if (sc.kind !== "orbits" || planetOrbits.length === 0) return null;
     if (sc.mark) return markFacts(bodies[sc.sun].drawn, planetOrbits, sc.mark);
     return wide ? null : placeFacts(bodies[sc.body].drawn, planetOrbits);
   };
-  const onDrawing = current.kind === "orbits" || current.kind === "gulf";
+  const onDrawing = finaleScene !== null || current.kind === "orbits" || current.kind === "gulf";
   const orbitsMissing =
-    (current.kind === "orbits" || current.kind === "gulf") && orbits.length === 0
+    !finaleScene && (current.kind === "orbits" || current.kind === "gulf") && orbits.length === 0
       ? chain.orbits && "error" in chain.orbits
         ? chain.orbits.error.message
         : "The API gave no planets' orbits."
@@ -246,13 +293,10 @@ export function ScaleView({
     <>
       <ChainCanvas
         bodies={drawing}
-        scenes={scenes.map((s) => s.scene)}
-        scene={index}
+        scenes={chainScenes}
+        scene={chainIndex}
         seed={seed}
-        onStep={(by) => {
-          const next = index + by;
-          if (next >= 0 && next < scenes.length) onScene(next);
-        }}
+        onStep={step}
         notes={notesIn}
         words={wordsIn}
         orbits={orbits}
@@ -260,6 +304,18 @@ export function ScaleView({
         gulf={gulfFacts}
         avoid={chrome}
       />
+      {finaleStage && finale && "stars" in finale && (
+        <GaiaFinale
+          stage={finaleStage}
+          leaving={!finaleScene}
+          stars={finale.stars}
+          distance={finale.distance}
+          words={FINALE_WORDS}
+          controls={exploreControls}
+          onStep={step}
+          onPick={setPicked}
+        />
+      )}
       <LabSteps
         steps={scenes.map((s, i) => ({ title: s.title, done: i < index }))}
         index={index}
@@ -272,6 +328,35 @@ export function ScaleView({
           <p className="text-base leading-snug font-semibold">
             {sentenceOf(bodiesOf(current).map((i) => bodies[i].drawn))}
           </p>
+        </LabCard>
+      )}
+      {finaleScene?.stage === "explore" && finale && "stars" in finale && (
+        <LabCard label="Explore the galaxy" eyebrow="Explore">
+          <p className="text-sm leading-relaxed text-foreground/85">
+            The Gaia viewer is yours now. Drag to look around, scroll or pinch to zoom, and pick a
+            star to see what it is. The Milky Way button takes you out to the whole Galaxy and back.
+          </p>
+          <div
+            ref={setExploreControls}
+            role="group"
+            aria-label="The map's view"
+            className="flex flex-wrap items-center gap-1 empty:hidden"
+          />
+          {picked && (
+            <p className="text-sm leading-snug">
+              <span className="font-semibold text-foreground">{picked.name}</span>
+              {picked.lightYears !== null && (
+                <span className="text-muted-foreground">
+                  , {lightYearsText(picked.lightYears)} from the Sun
+                </span>
+              )}
+            </p>
+          )}
+        </LabCard>
+      )}
+      {finaleScene && finale && "problem" in finale && (
+        <LabCard label="Why the stars can't be drawn" eyebrow="Can't draw the stars">
+          <p className="text-sm leading-relaxed text-foreground/85">{finale.problem}</p>
         </LabCard>
       )}
       {orbitsMissing && (
@@ -362,6 +447,45 @@ function BodyNote({
       />
     </>
   );
+}
+
+/**
+ * The finale's stars (finale.ts, finaleStars), from the stars around the Sun the page loaded,
+ * the star across the gulf among them, and the distance between the two as the gulf's light
+ * headline gives it; or why they can't be drawn. Null without a finale.
+ */
+function useFinale(
+  scenes: ScaleScene[],
+  bodies: Body[],
+  gulfs: Map<number, { gulf: Gulf | null }>,
+  neighbors: Neighbors | undefined,
+) {
+  return useMemo((): { stars: FinaleStars; distance: string } | { problem: string } | null => {
+    const spec = scenes.map((s) => s.scene).find(isFinale);
+    if (!spec) return null;
+    const body = bodies[spec.star];
+    const gulf = gulfs.get(spec.star)?.gulf;
+    if (!body || !gulf)
+      return { problem: "The star across the gulf has no distance to draw it at." };
+    if (!neighbors) return { problem: "The stars around the Sun weren't loaded." };
+    const { first, bright } = neighbors;
+    if ("error" in first) {
+      return { problem: `The stars around the Sun couldn't be loaded: ${first.error.message}` };
+    }
+    const stars = finaleStars(first, "error" in bright ? null : bright, body.drawn.object.id);
+    if (!stars) {
+      const { value, unit } = first.metadata.query.radius;
+      return {
+        problem: `${inProse(body.name, true)} isn't among the stars the API gives within ${value} ${unit} of the Sun.`,
+      };
+    }
+    return { stars, distance: `${roundToSignificant(gulf.years, 3)} light-years` };
+  }, [scenes, bodies, gulfs, neighbors]);
+}
+
+/** A star's distance from the Sun on the explore scene's card: "about 8.6 light-years". */
+function lightYearsText(ly: number) {
+  return `about ${Number(roundToSignificant(ly, 3)).toLocaleString("en-US")} light-years`;
 }
 
 /**

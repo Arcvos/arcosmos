@@ -3570,11 +3570,11 @@ the instructor's keys.
     (`/labs/<lab>/<activity>`; `IN_FRAME` leaves it out).
 - **The scale of the universe** is the next lab, designed in the Claude Doc
   [Scale of the universe lab: design](https://claude.ai/artifact/WppMPQagUbaNiNuvrbSJg6). Its
-  zoom from Earth to Betelgeuse, Betelgeuse in the Sun's place, the Earth–Sun distance and
-  the gulf to Proxima Centauri run as a prototype at `/dev/scale`
+  zoom from Earth to Betelgeuse, Betelgeuse in the Sun's place, the Earth–Sun distance, the
+  gulf to Proxima Centauri and the finale in the Galaxy run as a prototype at `/dev/scale`
   (`routes/_lab/dev/scale.tsx`, 2026-12-13), in the labs' frame, a 404 outside development
   (`import.meta.env.DEV` in `beforeLoad`). Its scenes are `PROTOTYPE_SCENES` in
-  `scale/prototype.ts`.
+  `scale/prototype.ts`: the row's (`PROTOTYPE_CHAIN_SCENES`, 1 to 8), then the finale's.
   - **The two largest bodies on the frame have a note beside each** (`notePlaces` in
     `chain.ts`, `MAX_NOTES`, drawn by ChainCanvas with a leader line): its radius and how far
     across it is, so a scene notes its own pair (decided by the user on 2026-12-13: more was
@@ -3683,11 +3683,70 @@ the instructor's keys.
       (`lightTimeText`, from Earth's orbit). That headline is to three digits; the star's
       lead note gives the light-years with their uncertainty and source (its summary).
       Coming back to the scene, or with reduced motion, they show at once.
-  - **Next, the finale (planned by the user on 2026-12-15, not built):** after the gulf, a
-    limited version of the Gaia viewer's renderer, not the viewer itself. When it first cuts
-    in, only the Sun and Proxima Centauri show; the finale is everything else fading in.
-  - Its code is still in the client's main chunk, and its server function (`viewChain`)
-    answers in production, as the size comparison's does.
+  - **The finale** (scenes 9 to 11, 2026-12-15, `scale/finale.ts`, `GaiaFinale.tsx`): the
+    Gaia viewer's own pieces in a set sequence over two scenes, then the viewer itself.
+    Nothing under `components/apps/gaia/` changed for it (the user's call: the viewer's
+    engine stays as it is). It was two scenes at first; the user split the sequence in two
+    the same day, and asked for the lines over the Galaxy.
+    - **The sequence** (scenes 9 and 10, `SequenceDrawing`) draws with the viewer's camera,
+      Milky Way, field loader and star layer, used as they are, but no input moves its
+      camera. It is one timeline (`SEQUENCE`, `stageAt`): scene 9 holds at `hold`, and
+      scene 10 carries on from there. Opened directly, scene 10 plays the whole of it.
+    - **Scene 9, "Among the stars":** the Sun and Proxima in 3D, still.
+      - **It opens where the gulf left off:** looking square across the line from the Sun to
+        Proxima Centauri, the two spanning `GULF_SPAN` of the free area about its middle
+        (`openingCamera`), only the two and the line between them, with its light-years.
+        Then the sky comes in behind them, and the view holds (`HELD`).
+      - **Level at first:** the viewer's camera keeps the galactic pole up, so the line tilts
+        by Proxima's latitude (1.9°). The drawing opens turned level with the gulf's line,
+        and turns to the sky's own as the sky comes in.
+      - **Proxima lifted at first:** at the field's exposure it is a faint red speck. It's
+        drawn on a node of its own with its light lifted to a G ≈ 5 star's (`FOCUS_LIGHT`; a
+        draw's alpha scales its light), settling to its own as its neighbors come in.
+    - **Scene 10, "Our galaxy",** in stages:
+      1. "And this is only the closest one.";
+      2. the stars within 10 pc (`NEAR_PC`), Alpha Centauri among them, as the line goes;
+      3. a 16 s pull-back on the viewer's own path to its Milky Way view (`pullBack`,
+         `galaxyEnd`), under "Our galaxy holds hundreds of billions of stars.", the Sun
+         marked once it's a point;
+      4. **before it turns,** a line drawn from the Sun to the center, labelled "27,000
+         light-years" (the model's R0), under "The Sun is about 27,000 light-years from its
+         center.";
+      5. then a line across the disk through its center, ticked at its ends, "About 100,000
+         light-years across": 30 kpc, where the model's disk fades out (`DISK_RADIUS`, 13 to
+         17 kpc in `galaxy/shaders.ts`, half at 15).
+
+      It then turns slowly, as the viewer does (`SEQUENCE.turn`).
+      - **The line across stays level as it turns** (`acrossEnds`, from the camera's yaw):
+        the model's disk is round, so it's a diameter whatever the turn, and a line fixed to
+        the disk would shorten to nothing turned toward the viewer. The line to the center
+        turns with the Sun.
+      - **Labels keep clear:** each sits off its line's middle on the side away from the
+        other line, and the Sun's name on its far side from the center (`label` in
+        `GaiaFinale.tsx`), moving round it as the Galaxy turns.
+    - **Going back to scene 9** flies in to the two, the lines and words fading at once, the
+      neighbors as it nears, the line between the two returning at the end. Going on again
+      replays scene 10 from the hold.
+    - **How the neighbors come in last:** the field's nodes hold stars at every distance, so
+      each node is split as it's uploaded (`splitNear`), its stars within 10 pc going to a
+      node of their own, drawn at the neighbors' alpha.
+    - **The map's own stars are the viewer's** (`finaleStars`): the nearby-stars catalogs'
+      within 20 ly and Hipparcos's brightest. `viewNeighbors` (`server/scale.ts`) asks for
+      them with the chain.
+    - **Scene 11, "Explore the galaxy",** is the Gaia viewer's map (`StarMap`), unchanged, in
+      the frame.
+      - The sequence's camera flies home to where the viewer opens (5 s). The viewer mounts
+        under it, and the sequence's drawing fades away.
+      - The card says what to do and holds the viewer's buttons. A picked star is named
+        there, with its distance.
+      - Going back flies out to the Galaxy again, its words and lines coming in as it
+        arrives.
+    - Its sky carries the viewer's credit (ESA/Gaia/DPAC, CC BY-SA 3.0 IGO). With reduced
+      motion each scene opens at rest, the lines drawn.
+    - Checked in headless Chrome on 2026-12-15 against the dev site and its octree, at
+      1440 × 900, 1366 × 680, 2560 × 1300 and a phone's 390 × 844.
+  - Its code is still in the client's main chunk, and its server functions (`viewChain`,
+    `viewNeighbors`) answer in production, as the size comparison's does.
 - **The habitable zone** is the lab after that, planned in the Claude Doc
   [Arcosmos habitable zone lab: the plan](https://claude.ai/artifact/DHuWodswiMGhRBjEJo9mPU):
   a chart of every archive planet's starlight against its star's temperature, with the zone

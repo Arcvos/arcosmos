@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { api, apiOrigin, identifierParam } from "./api";
+import { BRIGHT_QUERY, PAGE_SIZE } from "./gaia";
 import { fetchObject } from "./object-keys";
 import { fetchSystem } from "./system-answer";
 
@@ -54,3 +55,25 @@ export const viewChain = createServerFn({ method: "GET" })
     ]);
     return { origin: apiOrigin(), sides, orbits };
   });
+
+/** The radius around the Sun whose stars the finale draws as its own, as the Gaia app does. */
+const NEIGHBORS_RADIUS = "20 ly";
+
+/**
+ * The stars the scale instrument's finale draws from the API, asked for as the Gaia app asks
+ * for its own (viewGaia, server/gaia.ts): the nearby-stars catalogs' within 20 ly of the Sun
+ * (GET /objects/Sun/nearby, in one page), and the sky's brightest stars (GET /stars/bright),
+ * many of which Gaia couldn't measure. The Gaia field draws every other star. Each body
+ * relayed as the API returns it.
+ */
+export const viewNeighbors = createServerFn({ method: "GET" }).handler(async () => {
+  const client = api("scale");
+  const query = { radius: NEIGHBORS_RADIUS, limit: String(PAGE_SIZE) };
+  const nearby = async () =>
+    (
+      await client.objects[":identifier"].nearby.$get({ param: identifierParam("Sun"), query })
+    ).json();
+  const brightest = async () => (await client.stars.bright.$get({ query: BRIGHT_QUERY })).json();
+  const [first, bright] = await Promise.all([nearby(), brightest()]);
+  return { first, bright };
+});

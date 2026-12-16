@@ -4,7 +4,7 @@ import { ScaleView } from "#/components/apps/scale/ScaleView";
 import type { PageLink } from "#/components/labs/LabStep";
 import type { LabShellInfo } from "#/components/labs/shell/route";
 import { pageHead } from "#/lib/site";
-import { viewChain } from "#/server/scale";
+import { viewChain, viewNeighbors } from "#/server/scale";
 
 interface ScaleSearch {
   /** The scene, from 1; left out for the first. */
@@ -29,7 +29,7 @@ const SHELL: LabShellInfo = {
   exit: { link: { to: "/labs" }, label: "Labs" },
 };
 
-// The scale instrument's prototype, from Earth to Betelgeuse in the Sun's place, in the labs' frame
+// The scale instrument's prototype, from Earth out to the whole Galaxy, in the labs' frame
 // (routes/_lab.tsx): only under `vp dev`. Vite replaces `import.meta.env.DEV` with false in
 // `vp build`, so a deployed site answers 404.
 export const Route = createFileRoute("/_lab/dev/scale")({
@@ -41,7 +41,14 @@ export const Route = createFileRoute("/_lab/dev/scale")({
     if (!import.meta.env.DEV) throw notFound();
     return { labShell: SHELL };
   },
-  loader: () => viewChain({ data: PROTOTYPE_CHAIN }),
+  // The chain's bodies, and the stars around the Sun its finale draws as its own.
+  loader: async () => {
+    const [chain, neighbors] = await Promise.all([
+      viewChain({ data: PROTOTYPE_CHAIN }),
+      viewNeighbors(),
+    ]);
+    return { chain, neighbors };
+  },
   // A new scene changes only the camera: the bodies stay loaded.
   shouldReload: false,
   head: () =>
@@ -54,12 +61,13 @@ export const Route = createFileRoute("/_lab/dev/scale")({
 });
 
 function ScalePrototype() {
-  const chain = Route.useLoaderData();
+  const { chain, neighbors } = Route.useLoaderData();
   const { scene = 1 } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   return (
     <ScaleView
       chain={chain}
+      neighbors={neighbors}
       scenes={PROTOTYPE_SCENES}
       scene={scene - 1}
       link={sceneLink}
