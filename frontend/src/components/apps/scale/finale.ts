@@ -1,6 +1,7 @@
 // The scale prototype's finale (its last three scenes): the Sun and Proxima Centauri as the
-// Gaia viewer draws stars; then everything else, out to the whole Galaxy, measured; and the
-// Gaia viewer to explore. It's drawn by the Gaia viewer's own pieces (components/apps/gaia: its camera,
+// Gaia viewer draws stars, the camera turning around them to show they're in space, with rings
+// around the Sun a light-year apart; then everything else, out to the whole Galaxy, measured;
+// and the Gaia viewer to explore. It's drawn by the Gaia viewer's own pieces (components/apps/gaia: its camera,
 // field loader, star layer and Milky Way), used as they are: nothing there is changed. What
 // differs is here: the camera follows a set sequence instead of input, and the stars come in
 // in stages.
@@ -25,6 +26,7 @@ import type { FieldHidden } from "#/components/apps/gaia/field/loader";
 import { FLAG_HIDDEN, FLAG_NO_G, RECORD_BYTES } from "#/components/apps/gaia/field/octree";
 import { modelToMap, R0 } from "#/components/apps/gaia/galaxy/model";
 import { ownLandmarks } from "#/components/apps/gaia/landmarks";
+import { projector } from "#/components/apps/gaia/map";
 import {
   centerKey,
   LY_PER_PC,
@@ -65,8 +67,49 @@ export function finaleWords(): string[] {
   ];
 }
 
+/** What the first scene says as its camera starts to turn (SEQUENCE.space). */
+export const SPACE_WORDS = "Here is the same distance in 3D space.";
+
 /** How far the camera looks down on the galactic plane at first, radians: it runs behind the two. */
 const OPENING_PITCH = 0.12;
+
+/**
+ * The rings the first scene draws around the Sun once its camera turns, in light-years: level
+ * with the galactic plane, a light-year apart, so the star across the gulf lies just beyond
+ * the last.
+ */
+export const RINGS_LY = [1, 2, 3, 4];
+
+/**
+ * How far the first scene's camera turns around the Sun from where it opens, radians: the way
+ * that sends the star across the gulf away from the viewer, so the line between them runs back
+ * into the picture.
+ */
+const SPACE_TURN = -0.75;
+/**
+ * How the turned camera looks at the rings, by the free area's shape: how far it looks down on
+ * the plane, radians, and how much of the area's width and height the outermost ring may span.
+ * In a wide area it looks down enough for the rings to open into ellipses. In a tall one (a
+ * phone) it looks down more and the rings take more of the width, which is what limits them,
+ * so their labels have room.
+ */
+export function spaceLook(area: Area) {
+  return area.width >= area.height
+    ? { pitch: 0.45, width: 0.6, height: 0.6 }
+    : { pitch: 0.75, width: 0.86, height: 0.6 };
+}
+/**
+ * The share of the free area's height kept clear at its foot for the words (GaiaFinale), so
+ * the rings sit above them.
+ */
+const WORDS_BAND = 0.2;
+/**
+ * Once there, the camera sways on round the Sun the way it swung, and back, so the stars behind
+ * keep sliding past while the rings and labels stay readable: up to twice SWAY further, radians,
+ * over SWAY_PERIOD seconds.
+ */
+const SWAY = 0.2;
+const SWAY_PERIOD = 50;
 
 /** Records the field's shaders skip (starlayer/shaders.ts). */
 const SKIP = FLAG_HIDDEN | FLAG_NO_G;
@@ -117,9 +160,7 @@ export function splitNear(bytes: ArrayBuffer, nearPc = NEAR_PC): Split {
  * galactic plane, so the Milky Way runs behind them, above the middle.
  */
 export function openingCamera(star: Vec3, view: View, area: Area): Camera {
-  // Right, level with the plane, points along the line: the camera's yaw is the star's
-  // galactic longitude less a quarter turn (camera.ts, frameOf).
-  const yaw = Math.atan2(star[1], star[0]) - Math.PI / 2;
+  const yaw = lineYaw(star);
   const middle: Vec3 = [star[0] / 2, star[1] / 2, star[2] / 2];
   const probe: Camera = { focus: middle, yaw, pitch: OPENING_PITCH, distance: 1 };
   const { right, up, focal } = frameOf(probe, view);
@@ -140,9 +181,258 @@ export function openingCamera(star: Vec3, view: View, area: Area): Camera {
   };
 }
 
-/** The camera the pull-back ends on: the whole Milky Way, as the Gaia viewer's button shows it. */
-export function galaxyEnd(opening: Camera): Camera {
-  return galaxyCamera(opening, SUN_AT);
+/**
+ * The yaw that looks square across the line from the Sun to `star`: right, level with the
+ * plane, points along it, so the camera's yaw is the star's galactic longitude less a quarter
+ * turn (camera.ts, frameOf).
+ */
+function lineYaw(star: Vec3) {
+  return Math.atan2(star[1], star[0]) - Math.PI / 2;
+}
+
+/** The points of a ring around the Sun, `ly` light-years out, level with the galactic plane. */
+export function ringPoints(ly: number, count = 120): Vec3[] {
+  const r = ly / LY_PER_PC;
+  return Array.from({ length: count }, (_, i) => {
+    const a = (2 * Math.PI * i) / count;
+    return [SUN_AT[0] + r * Math.cos(a), SUN_AT[1] + r * Math.sin(a), SUN_AT[2]];
+  });
+}
+
+/**
+ * Where a ring's label goes, `ly` light-years out: on the side of the Sun away from `star`,
+ * clear of the line between them.
+ */
+export function ringLabelAt(ly: number, star: Vec3): Vec3 {
+  const away = Math.hypot(star[0], star[1]) || 1;
+  const r = ly / LY_PER_PC;
+  return [SUN_AT[0] - (r * star[0]) / away, SUN_AT[1] - (r * star[1]) / away, SUN_AT[2]];
+}
+
+/**
+ * How far the space camera is from the Sun, and how far its focus moves across the view to put
+ * the Sun in the middle of the free area, in pc (dx right, dy down): or as near it as keeps
+ * the outermost ring above the words. The ring is round about the pole and the camera orbits
+ * the Sun, so none of it depends on the yaw: one fit serves the whole turn. The last fit is
+ * kept.
+ */
+let fitKept: { key: string; fit: { distance: number; dx: number; dy: number } } | null = null;
+function spaceFit(view: View, area: Area) {
+  const key = [view.width, view.height, area.x, area.y, area.width, area.height].join(" ");
+  if (fitKept?.key === key) return fitKept.fit;
+  const ring = ringPoints(RINGS_LY.at(-1)!);
+  const look = spaceLook(area);
+  const height = area.height * (1 - WORDS_BAND);
+  const words = area.y + height;
+  const middle = { x: area.x + area.width / 2, y: area.y + area.height / 2 };
+  // The ring's box on the screen, from a camera `distance` from the Sun with the Sun drawn at
+  // `y` (and the area's middle across). The Sun lies in the plane through the focus square to
+  // the view, so moving the focus across the view moves it on the screen exactly in step.
+  const placed = (distance: number, y: number) => {
+    const probe = { focus: SUN_AT, yaw: 0, pitch: look.pitch, distance };
+    const { right, up, focal } = frameOf(probe, view);
+    const dx = ((middle.x - view.width / 2) * distance) / focal;
+    const dy = ((y - view.height / 2) * distance) / focal;
+    const focus: Vec3 = [
+      SUN_AT[0] - dx * right[0] + dy * up[0],
+      SUN_AT[1] - dx * right[1] + dy * up[1],
+      SUN_AT[2] - dx * right[2] + dy * up[2],
+    ];
+    const project = projector({ ...probe, focus }, view);
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let y0 = Infinity;
+    let y1 = -Infinity;
+    for (const p of ring) {
+      const q = project(p);
+      if (!q) return null;
+      x0 = Math.min(x0, q.x);
+      x1 = Math.max(x1, q.x);
+      y0 = Math.min(y0, q.y);
+      y1 = Math.max(y1, q.y);
+    }
+    return { box: { x0, x1, y0, y1 }, dx, dy };
+  };
+  // The nearest distance at which it fits: a farther camera only draws it smaller.
+  const radius = RINGS_LY.at(-1)! / LY_PER_PC;
+  let near = radius;
+  let far = radius * 1_000;
+  for (let i = 0; i < 40; i++) {
+    const mid = Math.sqrt(near * far);
+    const at = placed(mid, middle.y);
+    const fits =
+      at !== null &&
+      at.box.x1 - at.box.x0 <= look.width * area.width &&
+      at.box.y1 - at.box.y0 <= look.height * height;
+    if (fits) far = mid;
+    else near = mid;
+  }
+  // The Sun in the middle, raised as far as keeps the ring's near side above the words. The
+  // ring's nearer half is drawn larger, so it reaches farther below the Sun than above.
+  let y = middle.y;
+  let at = placed(far, y)!;
+  for (let i = 0; i < 4 && at.box.y1 > words; i++) {
+    y -= at.box.y1 - words;
+    at = placed(far, y)!;
+  }
+  const fit = { distance: far, dx: at.dx, dy: at.dy };
+  fitKept = { key, fit };
+  return fit;
+}
+
+/**
+ * The camera the first scene turns to: around the Sun from where it opened by SPACE_TURN, and
+ * `drift` further, looking down on the plane as spaceLook says, far enough back that the
+ * outermost ring spans its share of the free area, the Sun in the area's middle (spaceFit). The Sun
+ * stays put on the screen whatever the turn: the camera orbits it.
+ */
+export function spaceCamera(star: Vec3, view: View, area: Area, drift = 0): Camera {
+  const yaw = lineYaw(star) + SPACE_TURN + drift;
+  const { distance, dx, dy } = spaceFit(view, area);
+  const { pitch } = spaceLook(area);
+  const { right, up } = frameOf({ focus: SUN_AT, yaw, pitch, distance }, view);
+  return {
+    focus: [
+      SUN_AT[0] - dx * right[0] + dy * up[0],
+      SUN_AT[1] - dx * right[1] + dy * up[1],
+      SUN_AT[2] - dx * right[2] + dy * up[2],
+    ],
+    yaw,
+    pitch,
+    distance,
+  };
+}
+
+/**
+ * How far the space camera has swayed `s` seconds after it starts, radians: on the way it
+ * swung, from standing still, up to twice SWAY, and back.
+ */
+export function spaceDrift(s: number) {
+  if (s <= 0) return 0;
+  return Math.sign(SPACE_TURN) * SWAY * (1 - Math.cos((2 * Math.PI * s) / SWAY_PERIOD));
+}
+
+/** How fast the space camera is swaying `s` seconds after it starts, rad/s. */
+export function spaceDriftRate(s: number) {
+  if (s <= 0) return 0;
+  const w = (2 * Math.PI) / SWAY_PERIOD;
+  return Math.sign(SPACE_TURN) * SWAY * w * Math.sin(w * s);
+}
+
+/** Seconds over which the sway dies away once the camera pulls back (driftCoast). */
+const COAST = 1.5;
+
+/**
+ * How much further the sway turns the camera `s` seconds into the pull-back, radians, from
+ * `rate` (rad/s, spaceDriftRate as it began): it slows to a stop instead of stopping at once,
+ * as the pull-back starts from standing still.
+ */
+export function driftCoast(s: number, rate: number) {
+  if (s <= 0) return 0;
+  return rate * COAST * (1 - Math.exp(-s / COAST));
+}
+
+/**
+ * The camera `k` (0 to 1, already eased) of the way from `from` to `to`: its focus, yaw and
+ * pitch along straight lines, its distance on a log scale, so the camera swings round smoothly.
+ */
+export function turnTo(from: Camera, to: Camera, k: number): Camera {
+  const mix = (a: number, b: number) => a + (b - a) * k;
+  return {
+    focus: [
+      mix(from.focus[0], to.focus[0]),
+      mix(from.focus[1], to.focus[1]),
+      mix(from.focus[2], to.focus[2]),
+    ],
+    yaw: mix(from.yaw, to.yaw),
+    pitch: mix(from.pitch, to.pitch),
+    distance: from.distance * (to.distance / from.distance) ** k,
+  };
+}
+
+/**
+ * The camera the pull-back ends on: the whole Milky Way, as the Gaia viewer's button shows it
+ * (galaxyCamera), but with the disk, not its center, in the middle of the free area. Looking
+ * down on it at a slant, its near side is drawn larger, so centered on its center the disk ran
+ * off the bottom of the screen and left a wide gap above. Its focus is lowered under the center
+ * (galaxyFit), so the slow turn about it keeps the center still on the screen; and it's drawn
+ * smaller where the disk wouldn't fit the area's height.
+ */
+export function galaxyEnd(opening: Camera, view: View, area: Area): Camera {
+  const camera = galaxyCamera(opening, SUN_AT);
+  const { distance, lift } = galaxyFit(view, area);
+  return {
+    ...camera,
+    focus: [camera.focus[0], camera.focus[1], camera.focus[2] + lift],
+    distance,
+  };
+}
+
+/** How much of the free area's height the disk may span at most, to its edge (DISK_RADIUS). */
+const GALAXY_FIT = 0.92;
+
+/**
+ * How far the camera that shows the whole Galaxy is from its focus, and how far that focus is
+ * lifted from the center (pc, up the galactic pole; down when negative), so the disk's box is
+ * in the middle of the free area. The disk is round, so none of it depends on the yaw. The last
+ * fit is kept.
+ */
+let galaxyKept: { key: string; fit: { distance: number; lift: number } } | null = null;
+function galaxyFit(view: View, area: Area) {
+  const key = [view.width, view.height, area.x, area.y, area.width, area.height].join(" ");
+  if (galaxyKept?.key === key) return galaxyKept.fit;
+  const own = galaxyCamera({ focus: SUN_AT, yaw: 0, pitch: 0, distance: 1 }, SUN_AT);
+  const radius = DISK_RADIUS * 1000;
+  const disk: Vec3[] = Array.from({ length: 96 }, (_, i) => {
+    const a = (2 * Math.PI * i) / 96;
+    return [CENTER_AT[0] + radius * Math.cos(a), CENTER_AT[1] + radius * Math.sin(a), CENTER_AT[2]];
+  });
+  const middle = area.y + area.height / 2;
+  const boxAt = (distance: number, lift: number) => {
+    const focus: Vec3 = [CENTER_AT[0], CENTER_AT[1], CENTER_AT[2] + lift];
+    const project = projector({ ...own, focus, distance }, view);
+    let y0 = Infinity;
+    let y1 = -Infinity;
+    for (const p of disk) {
+      const q = project(p);
+      if (!q) return null;
+      y0 = Math.min(y0, q.y);
+      y1 = Math.max(y1, q.y);
+    }
+    return { y0, y1 };
+  };
+  // Lifting the focus lifts the eye with it, which moves the disk down the screen by about
+  // the lift's share of the view square to it; a few steps take up what that misses.
+  const centered = (distance: number) => {
+    const { focal } = frameOf({ ...own, distance }, view);
+    const step = distance / (focal * Math.cos(own.pitch));
+    let lift = 0;
+    let box = boxAt(distance, lift);
+    for (let i = 0; i < 6 && box; i++) {
+      lift += (middle - (box.y0 + box.y1) / 2) * step;
+      box = boxAt(distance, lift);
+    }
+    return box ? { box, lift } : null;
+  };
+  const fits = (distance: number) => {
+    const at = centered(distance);
+    return at !== null && at.box.y1 - at.box.y0 <= GALAXY_FIT * area.height;
+  };
+  // The viewer's own distance where the disk fits; else the nearest at which it does.
+  let distance = own.distance;
+  if (!fits(distance)) {
+    let near = own.distance;
+    let far = own.distance * 8;
+    for (let i = 0; i < 30; i++) {
+      const mid = Math.sqrt(near * far);
+      if (fits(mid)) far = mid;
+      else near = mid;
+    }
+    distance = far;
+  }
+  const fit = { distance, lift: centered(distance)?.lift ?? 0 };
+  galaxyKept = { key, fit };
+  return fit;
 }
 
 /** The Gaia viewer's opening camera (camera.ts), where the explore scene hands over to it. */
@@ -155,27 +445,34 @@ export function homeCamera(radiusPc: number): Camera {
  * finale's first two scenes.
  *
  * The first (`near`) comes in over the gulf scene's view with only the two stars and the line
- * between them, then the sky behind, and holds there (`hold`).
+ * between them, then the sky behind. Its words come in (`space`), and the camera swings round
+ * the Sun (`swing`), rising over the plane, as the rings around the Sun come in (`rings`). It
+ * holds there (`hold`), the camera swaying slowly (spaceDrift).
  *
- * The second (`galaxy`) carries on from there: the first words, and the neighbors as the line
- * goes; then the camera pulls back to the whole Galaxy under the second words. There, before
- * it turns, a line is drawn from the Sun to the center, under the third words, then one across
- * the disk (`toCenter`, `across`). The camera starts its slow turn at `turn`.
+ * The second (`galaxy`) carries on from there: its first words in the first scene's place, and
+ * the neighbors as the line and the rings go; then the camera pulls back to the whole Galaxy
+ * under the second words. There, before it turns, a line is drawn from the Sun to the center,
+ * under the third words, then one across the disk (`toCenter`, `across`). The camera starts
+ * its slow turn at `turn`.
  */
 export const SEQUENCE = {
   enter: [0, 1],
   backdrop: [1.2, 3.2],
-  hold: 3.4,
-  line: [4.4, 5.4],
-  near: [4.4, 7.4],
-  pull: [6, 22],
-  toCenter: [22.5, 24.3],
-  across: [25.1, 27.3],
-  turn: 29.3,
-  words: [3.8, 6, 22.5],
+  space: 2.4,
+  swing: [2.8, 7.8],
+  rings: [4, 6.4],
+  hold: 7.9,
+  line: [8.9, 9.9],
+  near: [8.9, 11.9],
+  pull: [10.5, 26.5],
+  toCenter: [27, 28.8],
+  across: [29.6, 31.8],
+  turn: 33.8,
+  words: [8.3, 10.5, 27],
 } as const;
-/** How long a line of words takes to come in, s. */
+/** How long a line of words takes to come in, s, and the first scene's to go as the second begins. */
 const WORDS_IN = 0.7;
+const SPACE_OUT = 0.5;
 
 /** 0 before `from`, 1 after `to`, smooth between. */
 export function ramp(t: number, from: number, to: number) {
@@ -190,6 +487,10 @@ export interface Stage {
   near: number;
   /** The line between the two, its length and their names. */
   line: number;
+  /** The rings around the Sun, and their labels. */
+  rings: number;
+  /** The first scene's words (SPACE_WORDS). */
+  space: number;
   /** How far the camera has pulled back, 0 to 1 (its flight's time). */
   pull: number;
   /** How much of the line from the Sun to the Galaxy's center is drawn, and of the line across its disk. */
@@ -208,6 +509,12 @@ export function stageAt(t: number): Stage {
     backdrop: ramp(t, SEQUENCE.backdrop[0], SEQUENCE.backdrop[1]),
     near: ramp(t, SEQUENCE.near[0], SEQUENCE.near[1]),
     line: 1 - ramp(t, SEQUENCE.line[0], SEQUENCE.line[1]),
+    rings:
+      ramp(t, SEQUENCE.rings[0], SEQUENCE.rings[1]) *
+      (1 - ramp(t, SEQUENCE.line[0], SEQUENCE.line[1])),
+    space:
+      ramp(t, SEQUENCE.space, SEQUENCE.space + WORDS_IN) *
+      (1 - ramp(t, SEQUENCE.hold, SEQUENCE.hold + SPACE_OUT)),
     pull: Math.min(1, Math.max(0, (t - pullFrom) / (pullTo - pullFrom))),
     toCenter: ramp(t, SEQUENCE.toCenter[0], SEQUENCE.toCenter[1]),
     across: ramp(t, SEQUENCE.across[0], SEQUENCE.across[1]),
@@ -216,7 +523,15 @@ export function stageAt(t: number): Stage {
   };
 }
 
-/** Where the first scene holds: the two stars and the line between them, the sky behind. */
+/** How far the first scene's camera has swung round, 0 to 1, `t` seconds into the sequence. */
+export function swingAt(t: number) {
+  return ramp(t, SEQUENCE.swing[0], SEQUENCE.swing[1]);
+}
+
+/**
+ * Where the first scene holds: the two stars and the line between them, the sky behind, the
+ * rings around the Sun and its words.
+ */
 export const HELD: Stage = stageAt(SEQUENCE.hold);
 
 /** The end of the sequence: everything in, the camera on the whole Galaxy, both lines drawn. */
@@ -279,8 +594,8 @@ export function turnAfter(s: number, eased = true) {
 }
 
 /** The flight from the opening to the whole Galaxy: the Gaia viewer's own path (camera.ts). */
-export function pullBack(opening: Camera) {
-  return flight(opening, galaxyEnd(opening));
+export function pullBack(opening: Camera, view: View, area: Area) {
+  return flight(opening, galaxyEnd(opening, view, area));
 }
 
 /**

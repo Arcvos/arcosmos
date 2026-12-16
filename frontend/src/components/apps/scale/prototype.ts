@@ -1,7 +1,8 @@
 // The scale instrument's first prototype (dev only, /dev/scale): the size half of the
 // scale-of-the-universe lab, from Earth to Betelgeuse, then Betelgeuse in the Sun's place,
-// then out across the gulf to the nearest star, and from there out to the whole Galaxy. Scenes
-// only: the lab's questions and wording belong to the lab, in the private repo.
+// then the planets out to Neptune, then out across the gulf to the nearest star, and from there
+// out to the whole Galaxy. Scenes only: the lab's questions and wording belong to the lab, in
+// the private repo.
 import type { ChainQuery } from "#/server/scale";
 import type { Scene } from "./chain";
 import type { FinaleStage } from "./finale";
@@ -59,10 +60,10 @@ export const PROTOTYPE_CHAIN_SCENES: ChainStop[] = [
     scene: { kind: "orbits", body: 4, sun: 2, reach: "Jupiter" },
     title: "Betelgeuse in the Sun's place",
   },
-  // The Sun back in its place, and Earth's orbit alone, filling the frame, measured: one au.
+  // The Sun back in its place, and every planet's orbit, out to Neptune's, measured in km.
   {
-    scene: { kind: "orbits", body: 2, sun: 2, reach: "Earth", mark: "Earth" },
-    title: "The Earth–Sun distance",
+    scene: { kind: "orbits", body: 2, sun: 2, reach: "Neptune", mark: "Neptune" },
+    title: "The Solar System's planets",
   },
   {
     scene: { kind: "gulf", sun: 2, star: 5 },

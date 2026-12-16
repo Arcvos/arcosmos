@@ -39,7 +39,7 @@ import {
   type Ruler,
   type Scene,
 } from "./chain";
-import { auCount, inAu } from "./gulf";
+import { auInKm, inAu, kmCount } from "./gulf";
 
 /** One body of the chain, as the drawing names it. */
 export interface ChainBody {
@@ -61,14 +61,14 @@ export interface Fact {
 export interface GulfFacts {
   /** What the ruler measures, written over its label ("Distance to the nearest star"). */
   title?: string;
-  /** The ruler's label there: the distance in au, rounded to its uncertainty ("268,551 ± 17"). */
+  /** The ruler's label there: the distance in kilometers, rounded to its uncertainty ("40,174,600,000,000"). */
   distance: string;
   /** Shown one after another. */
   facts: Fact[];
-  /** How many years light takes to cross: a pulse of light runs along the ruler, a second a year. */
+  /** How many years light takes to cross: a pulse of light runs along the ruler, 0.7 s a year. */
   years: number;
-  /** Shown once the pulse arrives. */
-  light: Fact;
+  /** Shown one after another once the pulse arrives. */
+  light: Fact[];
 }
 
 /**
@@ -94,6 +94,8 @@ const TITLE_LEAD_MS = 1000;
 /** How long each fact waits after the one before, and the light's after it arrives. */
 const FACT_STEP_MS = 1600;
 const LIGHT_AFTER_MS = 400;
+/** How long the pulse of light takes to run the ruler for each year light takes to cross it. */
+const PULSE_MS_PER_YEAR = 700;
 /** How long each of a scene's words waits after the one before. */
 const WORDS_STEP_MS = 500;
 
@@ -132,16 +134,16 @@ function noteSizeOf(el: HTMLDivElement | null): NoteSize | undefined {
  * A scene of orbits puts its body in the Sun's place: flying there, the row's other bodies
  * fade, the body slides there, and `orbits` draw in around it as rings, each named on its
  * ring. A ring inside the body's surface, an orbit it would reach past, is dashed; one too
- * small on screen fades away. An orbit marked has a ruler out to it, labeled in au. The page's
- * `words` for the scene show beside the orbit it reaches to, or under its ruler, once the
- * view holds still (wordsPlace).
+ * small on screen fades away. An orbit marked has a ruler out to it, labeled in kilometers. The
+ * page's `words` for the scene show beside the orbit it reaches to once the view holds still
+ * (wordsPlace).
  *
  * The gulf scene puts the Sun and a star (a body in `far`) at their true distance apart:
  * flying there, the ruler counts out from the marked orbit to the star as the view pulls
  * back and the sky fades to black. Once the view holds still there, the page's `gulf` title
  * shows over the ruler, saying what it measures, then its facts one after another, then a
- * pulse of light runs from the Sun to the star, a second for each year light takes, and the
- * last fact shows.
+ * pulse of light runs from the Sun to the star, 0.7 s for each year light takes, and the
+ * facts about light show.
  */
 export function ChainCanvas({
   bodies,
@@ -495,8 +497,8 @@ export function ChainCanvas({
    * The gulf's facts, once the view holds still on the gulf scene: its title over the ruler's
    * label, saying what it measures, then the facts, placed under the ruler's middle (above the
    * title where a card is in the way) and shown one after another, then the pulse of light
-   * runs the ruler and the last shows. Played once since the scene was arrived at; after
-   * that, or with reduced motion, all at once.
+   * runs the ruler and the facts about light show, one after another. Played once since the
+   * scene was arrived at; after that, or with reduced motion, all at once.
    */
   const showFacts = (view: ChainView) => {
     const { area: a, avoid: cards, gulf: facts, scenes: s, scene: index } = latest.current;
@@ -567,7 +569,8 @@ export function ChainCanvas({
     }
     box.style.opacity = "1";
 
-    const all = [...facts.facts.map((_, i) => i), facts.facts.length];
+    const all = [...facts.facts, ...facts.light].map((_, i) => i);
+    const lightAt = facts.facts.length;
     const place = (f: number) => {
       const x = ruler.x0 + f * (ruler.x1 - ruler.x0);
       const pulse = pulseEl.current;
@@ -591,9 +594,9 @@ export function ChainCanvas({
         counter.style.opacity = "1";
       }
     };
-    // The light's fact gives the years, so the counter gives way to it.
+    // The light's first fact gives the years, so the counter gives way to it.
     const arrived = () => {
-      showFact(facts.facts.length);
+      showFact(lightAt);
       if (counterEl.current) counterEl.current.style.opacity = "0";
     };
     if (atOnce) {
@@ -615,14 +618,24 @@ export function ChainCanvas({
         () => {
           const start = performance.now();
           const run = (now: number) => {
-            const f = Math.min(1, (now - start) / (facts.years * 1000));
+            const f = Math.min(1, (now - start) / (facts.years * PULSE_MS_PER_YEAR));
             place(f);
             if (f < 1) {
               pulseFrame.current = requestAnimationFrame(run);
               return;
             }
             pulseFrame.current = undefined;
-            factTimers.current.push(window.setTimeout(arrived, LIGHT_AFTER_MS));
+            factTimers.current.push(
+              window.setTimeout(arrived, LIGHT_AFTER_MS),
+              ...facts.light
+                .slice(1)
+                .map((_, k) =>
+                  window.setTimeout(
+                    () => showFact(lightAt + 1 + k),
+                    LIGHT_AFTER_MS + (k + 1) * FACT_STEP_MS,
+                  ),
+                ),
+            );
           };
           pulseFrame.current = requestAnimationFrame(run);
         },
@@ -681,7 +694,7 @@ export function ChainCanvas({
 
   /**
    * Draws the ruler out from the Sun's place as the frame just drawn has it, labeled with its
-   * length in au: counting while it grows, the page's distance across the gulf at rest.
+   * length in kilometers: counting while it grows, the page's distance across the gulf at rest.
    * Returns its label's box, which names and notes keep clear of; null without a ruler.
    */
   const drawRuler = (view: ChainView): Box | null => {
@@ -703,7 +716,7 @@ export function ChainCanvas({
     const mid = (x0 + x1) / 2;
     if (label) {
       const across = (view.place?.gulf ?? 0) >= 1 && facts;
-      const text = `${across ? facts.distance : auCount(inAu(ruler.length))} au`;
+      const text = `${across ? facts.distance : kmCount(auInKm(inAu(ruler.length)))} km`;
       if (label.textContent !== text) label.textContent = text;
       label.style.left = `${mid}px`;
       label.style.top = `${y - RULER_LABEL_GAP}px`;
@@ -1016,7 +1029,7 @@ export function ChainCanvas({
       <div
         ref={rulerLabel}
         aria-hidden
-        className="pointer-events-none absolute top-0 left-0 -translate-x-1/2 -translate-y-full rounded-full bg-[rgb(9_8_22/0.72)] px-2.5 py-0.5 text-base font-semibold whitespace-nowrap text-nebula-soft tabular-nums opacity-0"
+        className="pointer-events-none absolute top-0 left-0 -translate-x-1/2 -translate-y-full rounded-full bg-[rgb(9_8_22/0.72)] px-2.5 py-0.5 text-sm font-semibold whitespace-nowrap text-nebula-soft tabular-nums opacity-0 md:text-base"
       />
       {gulf && (
         <>
@@ -1052,7 +1065,7 @@ export function ChainCanvas({
             ref={factsEl}
             className="pointer-events-none absolute top-0 left-0 flex w-max max-w-[min(24rem,calc(100%-2rem))] flex-col items-center gap-3 text-center opacity-0 transition-opacity duration-300"
           >
-            {[...gulf.facts, gulf.light].map((fact, i) => (
+            {[...gulf.facts, ...gulf.light].map((fact, i) => (
               <div
                 key={fact.figure}
                 ref={(el) => {
@@ -1149,7 +1162,7 @@ function labelOf(
   const named = (i: number) => `${bodies[i].name} (radius ${bodies[i].radius})`;
   const orbitNames = orbits.map((o) => o.name).join(", ");
   if (scene?.kind === "gulf" && bodies[scene.sun] && bodies[scene.star]) {
-    const apart = gulf ? `, ${gulf.distance} au apart` : "";
+    const apart = gulf ? `, ${gulf.distance} km apart` : "";
     return `${bodies[scene.sun].name} and ${bodies[scene.star].name}${apart}, drawn at the same scale with nothing else`;
   }
   if (scene?.kind === "orbits" && bodies[scene.body]) {

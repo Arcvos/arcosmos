@@ -724,9 +724,10 @@ describe("the Sun's place, then the gulf to a star", () => {
   const SUN = 2;
   const BETELGEUSE = 4;
   const PROXIMA = 5;
-  const [betelgeuse, earthSun, gulf] = PROTOTYPE_CHAIN_SCENES.slice(-3).map((s) => s.scene);
+  const [betelgeuse, planets, gulf] = PROTOTYPE_CHAIN_SCENES.slice(-3).map((s) => s.scene);
   const placeFor = (s: Scene) => placeOf(s, row, PROTOTYPE_ORBITS)!;
-  const earth = PROTOTYPE_ORBITS.find((o) => o.name === "Earth")!;
+  const neptune = PROTOTYPE_ORBITS.find((o) => o.name === "Neptune")!;
+  const neptuneAt = PROTOTYPE_ORBITS.indexOf(neptune);
   const cameraOf = (s: Scene, aspect: number) =>
     sceneCamera(s, PROTOTYPE_RADII, row, aspect, PROTOTYPE_ORBITS);
   const areaOf = (aspect: number) => ({ x: 0, y: 0, width: 800 * aspect, height: 800 });
@@ -737,10 +738,10 @@ describe("the Sun's place, then the gulf to a star", () => {
     expect(bodiesOf(gulf)).toEqual([SUN, PROXIMA]);
   });
 
-  it("cross-fades Betelgeuse to the Sun in its place, and the orbits to Earth's alone", () => {
+  it("cross-fades Betelgeuse to the Sun in its place, every orbit kept, Neptune's marked", () => {
     const from = placeFor(betelgeuse);
-    const to = placeFor(earthSun);
-    expect(anchorOf(betelgeuse, earthSun, PROTOTYPE_RADII)).toBe(SUN);
+    const to = placeFor(planets);
+    expect(anchorOf(betelgeuse, planets, PROTOTYPE_RADII)).toBe(SUN);
     expect(leastSeconds(from, to)).toBe(TURN_SECONDS);
     const steps = Array.from({ length: 21 }, (_, k) => placeAt(from, to, k / 20)!);
     for (const p of steps) {
@@ -759,18 +760,18 @@ describe("the Sun's place, then the gulf to a star", () => {
     // The orbits are measured against whichever shows more.
     expect(steps[0].holder).toBe(BETELGEUSE);
     expect(steps[20].holder).toBe(SUN);
-    expect(steps[20].reach).toBe(earth.radius);
-    // The other orbits fade out over the flight's first half, as Betelgeuse does; Earth's stays.
-    const others = steps.map((p) => p.others);
-    others.slice(1).forEach((o, k) => expect(o).toBeLessThanOrEqual(others[k]));
-    expect([others[0], others[10], others[20]]).toEqual([1, 0, 0]);
-    expect(steps.slice(1).every((p) => p.mark === "Earth")).toBe(true);
+    expect(steps[20].reach).toBe(neptune.radius);
+    // Every orbit stays, Neptune's marked as the Sun comes in.
+    expect(steps.every((p) => p.others === 1)).toBe(true);
+    const marked = steps.map((p) => p.marked);
+    marked.slice(1).forEach((m, k) => expect(m).toBeGreaterThanOrEqual(marked[k]));
+    expect([marked[0], marked[20]]).toEqual([0, 1]);
+    expect(steps.slice(1).every((p) => p.mark === "Neptune")).toBe(true);
   });
 
-  it("draws Earth's orbit alone once it's marked, its name too", () => {
+  it("draws every orbit beside Neptune's marked one, and names it", () => {
     const aspect = 16 / 10;
     const area = areaOf(aspect);
-    const earthAt = PROTOTYPE_ORBITS.indexOf(earth);
     const ringsAt = (s: Scene) =>
       orbitRings(
         viewOf(cameraOf(s, aspect), PROTOTYPE_RADII, row, aspect, placeFor(s)),
@@ -778,26 +779,24 @@ describe("the Sun's place, then the gulf to a star", () => {
         PROTOTYPE_ORBITS,
       );
     expect(ringsAt(betelgeuse).every((m) => m.kept === 1)).toBe(true);
-    const marks = ringsAt(earthSun);
+    const marks = ringsAt(planets);
     marks.forEach((m, i) => {
-      expect(m.kept).toBe(i === earthAt ? 1 : 0);
-      if (i !== earthAt) expect(m.opacity).toBe(0);
+      expect(m.kept).toBe(1);
+      expect(m.marked).toBe(i === neptuneAt ? 1 : 0);
+      expect(m.drawn).toBe(1);
     });
-    expect(marks[earthAt].opacity).toBe(1);
+    // Earth's orbit and those beyond it show; Mercury's, a few pixels across, fades.
+    for (const m of marks.slice(2)) expect(m.opacity).toBe(1);
+    expect(marks[0].opacity).toBeLessThan(1);
     const sizes = marks.map(() => ({ width: 40, height: 16 }));
     const labels = orbitLabels(marks, area, sizes);
-    expect(labels.map((l) => l.shown)).toEqual(marks.map((_, i) => i === earthAt));
+    expect(labels[neptuneAt].shown).toBe(true);
+    expect(labels[neptuneAt].opacity).toBe(1);
   });
 
   it("notes only bodies with a note to show", () => {
     const aspect = 16 / 10;
-    const view = viewOf(
-      cameraOf(earthSun, aspect),
-      PROTOTYPE_RADII,
-      row,
-      aspect,
-      placeFor(earthSun),
-    );
+    const view = viewOf(cameraOf(planets, aspect), PROTOTYPE_RADII, row, aspect, placeFor(planets));
     const sized = PROTOTYPE_RADII.map(() => ({ width: 120, height: 60 }));
     expect(notePlaces(view, areaOf(aspect), sized)[SUN].shown).toBe(true);
     const none = notePlaces(
@@ -809,27 +808,27 @@ describe("the Sun's place, then the gulf to a star", () => {
     expect(none.ring).toBeNull();
   });
 
-  it("marks Earth's orbit, with the ruler out to it: 1 au", () => {
+  it("marks Neptune's orbit, with the ruler out to it", () => {
     for (const aspect of ASPECTS) {
       const area = areaOf(aspect);
       const view = viewOf(
-        cameraOf(earthSun, aspect),
+        cameraOf(planets, aspect),
         PROTOTYPE_RADII,
         row,
         aspect,
-        placeFor(earthSun),
+        placeFor(planets),
       );
       expect(view.centers[SUN][0]).toBeCloseTo(0, 12);
       expect(view.shown).toEqual([false, false, true, false, false, false]);
       const marks = orbitRings(view, area, PROTOTYPE_ORBITS);
       const ruler = rulerOf(view, area)!;
-      const ring = marks[PROTOTYPE_ORBITS.indexOf(earth)];
+      const ring = marks[neptuneAt];
       expect(ring.marked).toBe(1);
       expect(marks.filter((m) => m.marked > 0)).toHaveLength(1);
       expect(ruler.x0).toBeCloseTo(area.width / 2, 9);
       expect(ruler.x1 - ruler.x0).toBeCloseTo(ring.r, 9);
-      expect(inAu(ruler.length)).toBeCloseTo(1.00000261, 8);
-      // Earth's orbit is the frame's, the Sun a point at its middle.
+      expect(inAu(ruler.length)).toBeCloseTo(30.06992276, 8);
+      // Neptune's orbit is the frame's, the Sun a point at its middle.
       expect(ring.r).toBeCloseTo(ORBIT_FIT * Math.min(1, aspect) * area.height, 9);
     }
   });
@@ -837,60 +836,50 @@ describe("the Sun's place, then the gulf to a star", () => {
   // As the words measure in the browser: 14rem wide, a figure and two lines.
   const words = { width: 224, height: 66 };
 
-  it("puts its words under the ruler, inside Earth's orbit, on a laptop or larger", () => {
-    const size = words;
+  const planetsRing = (width: number, height: number) => {
+    const aspect = width / height;
+    const area = { x: 0, y: 0, width, height };
+    const view = viewOf(cameraOf(planets, aspect), PROTOTYPE_RADII, row, aspect, placeFor(planets));
+    return {
+      area,
+      ring: orbitRings(view, area, PROTOTYPE_ORBITS)[neptuneAt],
+      ruler: rulerOf(view, area)!,
+    };
+  };
+
+  it("puts its words beside Neptune's orbit, at the ruler's height, on a laptop or larger", () => {
     for (const [width, height] of [
+      [1280, 600],
       [1366, 680],
       [1440, 900],
       [2560, 1300],
     ]) {
-      const aspect = width / height;
-      const area = { x: 0, y: 0, width, height };
-      const view = viewOf(
-        cameraOf(earthSun, aspect),
-        PROTOTYPE_RADII,
-        row,
-        aspect,
-        placeFor(earthSun),
-      );
-      const ring = orbitRings(view, area, PROTOTYPE_ORBITS)[PROTOTYPE_ORBITS.indexOf(earth)];
-      const ruler = rulerOf(view, area)!;
-      const box = wordsPlace(ring, true, area, size);
-      expect(box.top).toBeCloseTo(ruler.y + WORDS_GAP, 9);
-      expect(box.right - box.left).toBeCloseTo(size.width, 9);
-      // Inside the ring, clear of it and of the Sun's spikes, and under the ruler.
-      for (const [x, y] of [
-        [box.left, box.top],
-        [box.right, box.top],
-        [box.left, box.bottom],
-        [box.right, box.bottom],
-      ]) {
-        expect(Math.hypot(x - ring.x, y - ring.y)).toBeLessThanOrEqual(ring.r - NOTE_GAP + 1e-9);
-      }
-      expect(box.left).toBeGreaterThanOrEqual(ring.x + NOTE_MARGIN);
-      expect(box.right).toBeLessThanOrEqual(ruler.x1);
-      // At the ruler's middle where there's room.
-      if (height >= 900)
-        expect((box.left + box.right) / 2).toBeCloseTo((ruler.x0 + ruler.x1) / 2, 9);
+      const { area, ring, ruler } = planetsRing(width, height);
+      const box = wordsPlace(ring, true, area, words);
+      // Outside the ring, so not across the orbits inside it, past the ruler's end.
+      expect(box.left).toBeGreaterThanOrEqual(ring.x + ring.r + WORDS_GAP);
+      expect(box.left).toBeGreaterThan(ruler.x1);
+      expect(box.right).toBeLessThanOrEqual(width - NOTE_MARGIN);
+      expect((box.top + box.bottom) / 2).toBeCloseTo(ruler.y, 9);
     }
   });
 
-  it("puts its words beside the ring, at the ruler's height, in a window too short for them inside", () => {
-    const [width, height] = [1280, 600];
-    const aspect = width / height;
-    const area = { x: 0, y: 0, width, height };
-    const view = viewOf(
-      cameraOf(earthSun, aspect),
-      PROTOTYPE_RADII,
-      row,
-      aspect,
-      placeFor(earthSun),
-    );
-    const ring = orbitRings(view, area, PROTOTYPE_ORBITS)[PROTOTYPE_ORBITS.indexOf(earth)];
+  it("puts its words inside the ring, under the ruler, where there's no room outside it", () => {
+    const { area, ring, ruler } = planetsRing(1024, 768);
     const box = wordsPlace(ring, true, area, words);
-    expect(box.left).toBeGreaterThanOrEqual(ring.x + ring.r + WORDS_GAP);
-    expect(box.right).toBeLessThanOrEqual(width - NOTE_MARGIN);
-    expect((box.top + box.bottom) / 2).toBeCloseTo(rulerOf(view, area)!.y, 9);
+    expect(box.top).toBeCloseTo(ruler.y + WORDS_GAP, 9);
+    expect(box.right - box.left).toBeCloseTo(words.width, 9);
+    // Inside the ring, clear of it and of the Sun's spikes, and under the ruler.
+    for (const [x, y] of [
+      [box.left, box.top],
+      [box.right, box.top],
+      [box.left, box.bottom],
+      [box.right, box.bottom],
+    ]) {
+      expect(Math.hypot(x - ring.x, y - ring.y)).toBeLessThanOrEqual(ring.r - NOTE_GAP + 1e-9);
+    }
+    expect(box.left).toBeGreaterThanOrEqual(ring.x + NOTE_MARGIN);
+    expect(box.right).toBeLessThanOrEqual(ruler.x1);
   });
 
   it("lifts the gulf's title over a note in its way, unless that takes it off the frame", () => {
@@ -958,13 +947,13 @@ describe("the Sun's place, then the gulf to a star", () => {
   it("counts the ruler out to the star as the view pulls back, the sky fading", () => {
     const aspect = 1.8;
     const area = areaOf(aspect);
-    const from = placeFor(earthSun);
+    const from = placeFor(planets);
     const to = placeFor(gulf);
-    expect(anchorOf(earthSun, gulf, PROTOTYPE_RADII)).toBe(SUN);
+    expect(anchorOf(planets, gulf, PROTOTYPE_RADII)).toBe(SUN);
     expect(leastSeconds(from, to)).toBe(GULF_SECONDS);
     expect(leastSeconds(to, from)).toBe(GULF_SECONDS);
     const flight = flightOf(
-      cameraOf(earthSun, aspect),
+      cameraOf(planets, aspect),
       cameraOf(gulf, aspect),
       row[SUN],
       GULF_SECONDS,
@@ -987,7 +976,7 @@ describe("the Sun's place, then the gulf to a star", () => {
       // The row stays gone.
       for (const i of [0, 1, 3, 4]) expect(frames[k].view.alpha[i]).toBe(0);
     }
-    expect(lengths[0]).toBe(earth.radius);
+    expect(lengths[0]).toBe(neptune.radius);
     expect(lengths[80]).toBe(row[PROXIMA] - row[SUN]);
     // At the end the ruler reaches the star.
     const last = frames[80];

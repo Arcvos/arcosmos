@@ -1,7 +1,7 @@
 // The gulf between the Sun and another star, in the figures the scale instrument gives it:
-// the star's distance in au (Earth–Sun distances), in kilometers, and as the years light takes
-// to cross it. Each is computed from the distance the object's page uses (distanceOf, in
-// lookup/summary.ts), and rounded to its uncertainty.
+// the star's distance in kilometers, and as the years light takes to cross it. Each is
+// computed from the distance the object's page uses (distanceOf, in lookup/summary.ts), and
+// rounded to its uncertainty.
 
 import {
   ASTRONOMICAL_UNIT,
@@ -22,10 +22,6 @@ import { SOLAR_RADII_PER_AU } from "#/components/apps/sizes/article";
 export interface Gulf {
   /** In solar radii, which places the star off the row. */
   radii: number;
-  /** In au, rounded to its uncertainty: "268,551 ± 17". */
-  au: string;
-  /** In au without its uncertainty, as a count: "268,551". */
-  auValue: string;
   /** In kilometers, rounded to its uncertainty, and in words: "40,174,600,000,000", "about 40 trillion". */
   km: string;
   kmWords: string;
@@ -81,17 +77,18 @@ export function lightTimeText(au: number) {
 }
 
 /**
- * A count in au, as the ruler shows it while it grows: "1.00", "12.4", "268,551". Two
- * decimals under 10, one under 100, then whole numbers.
+ * A count in kilometers, as the ruler shows it while it grows: four significant digits, the
+ * rest zeros, "4,498,000,000" to "40,170,000,000,000", so the number lengthens as it counts.
  */
-export function auCount(au: number) {
-  if (au < 10) return au.toFixed(2);
-  if (au < 100) return au.toFixed(1);
-  return groupThousands(String(Math.round(au)));
+export function kmCount(km: number) {
+  return groupThousands(roundToSignificant(km, 4));
 }
 
 /** A length in solar radii, in au. */
 export const inAu = (radii: number) => radii / SOLAR_RADII_PER_AU;
+
+/** A length in au, in kilometers. */
+export const auInKm = (au: number) => (au * ASTRONOMICAL_UNIT) / 1000;
 
 /**
  * A star's distance from the Sun in the gulf scene's figures, from the distance its page
@@ -108,8 +105,6 @@ export function gulfOf(object: ObjectData, catalogs: CatalogInfo[]): Gulf | null
   const inLy = rounded(ly);
   return {
     radii: au.value * SOLAR_RADII_PER_AU,
-    au: rounded(au).text,
-    auValue: rounded(au).value,
     km: rounded(km).value,
     kmWords: largeInWords(km.value),
     years: ly.value,

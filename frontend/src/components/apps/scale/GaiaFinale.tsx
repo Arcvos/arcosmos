@@ -30,6 +30,7 @@ import type { Area } from "./chain";
 import {
   acrossEnds,
   CENTER_AT,
+  driftCoast,
   END,
   galaxyEnd,
   HELD,
@@ -40,12 +41,21 @@ import {
   OUT_S,
   pullBack,
   ramp,
+  ringLabelAt,
+  ringPoints,
+  RINGS_LY,
   SEQUENCE,
+  SPACE_WORDS,
+  spaceCamera,
+  spaceDrift,
+  spaceDriftRate,
   splitNear,
   stageAt,
   SUN_AT,
   sunMarkAt,
+  swingAt,
   turnAfter,
+  turnTo,
   type FinaleStage,
   type FinaleStars,
   type Stage,
@@ -98,15 +108,36 @@ const stopOf = (stage: FinaleStage): Stop => (stage === "explore" ? "home" : sta
 
 /**
  * Where the camera is going: the sequence (holding where the first scene ends, `hold`), a
- * flight from what showed as it began (`was`), or at rest.
+ * flight from what showed as it began (`was`), or at rest. In the sequence, the first scene's
+ * camera swings round from `swing` (ms, performance time; -Infinity when it's already round)
+ * and drifts on from `drift`, whatever the sequence's own time: holding, it keeps turning.
  */
 type Plan =
-  | { kind: "sequence"; start: number; hold: boolean }
+  | { kind: "sequence"; start: number; hold: boolean; swing: number; drift: number }
   | { kind: "fly"; from: Camera; was: Stage; to: Stop; start: number; seconds: number }
   | { kind: "rest"; at: Stop; camera: Camera; since: number };
 
 /** At home everything is in, and nothing said or measured: the Gaia viewer takes over there. */
 const HOME_STAGE: Stage = { ...END, words: END.words.map(() => 0), measured: 0 };
+
+/** Points drawn on each ring around the Sun. */
+const RING_POINTS = 120;
+/** How long a ring's label takes to give way, or come back, ms; and the room it needs to come back, CSS px. */
+const RING_LABEL_EASE_MS = 300;
+const RING_LABEL_PAD = 6;
+
+/** A label's box on the drawing, CSS px. */
+interface Box {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/** Whether two boxes overlap, or come within `pad` px of each other. */
+function overlaps(a: Box, b: Box, pad = 0) {
+  return a.x0 < b.x1 + pad && b.x0 < a.x1 + pad && a.y0 < b.y1 + pad && b.y0 < a.y1 + pad;
+}
 
 /** What shows at rest at each stop. */
 function stageOf(stop: Stop): Stage {
@@ -116,8 +147,8 @@ function stageOf(stop: Stop): Stage {
 /**
  * What shows `s` seconds into a flight to `to`, `p` of the way there, from what showed as it
  * began. What goes goes at once. Flying out to the whole Galaxy, its words and lines come in
- * as it arrives; flying in to the two, their neighbors fade as it nears them, and the line
- * between them comes back at the end.
+ * as it arrives; flying in to the two, their neighbors fade as it nears them, the rings come
+ * in, and the line between them and the first scene's words come back at the end.
  */
 function flying(was: Stage, to: Stop, s: number, p: number): Stage {
   const end = stageOf(to);
@@ -129,6 +160,8 @@ function flying(was: Stage, to: Stop, s: number, p: number): Stage {
     backdrop: toward(was.backdrop, 1, now),
     near: toward(was.near, end.near, to === "near" ? ramp(p, 0.5, 0.9) : ramp(p, 0, 0.3)),
     line: toward(was.line, end.line, to === "near" ? ramp(p, 0.85, 1) : now),
+    rings: toward(was.rings, end.rings, to === "near" ? ramp(p, 0.6, 1) : now),
+    space: toward(was.space, end.space, to === "near" ? ramp(p, 0.85, 1) : now),
     pull: end.pull,
     toCenter: Math.max(was.toCenter, end.toCenter),
     across: Math.max(was.across, end.across),
@@ -375,6 +408,10 @@ function SequenceDrawing({
   const starName = useRef<HTMLDivElement>(null);
   const sunMark = useRef<HTMLDivElement>(null);
   const wordEls = useRef<(HTMLParagraphElement | null)[]>([]);
+  const spaceEl = useRef<HTMLParagraphElement>(null);
+  // The rings around the Sun, on a canvas of their own under the stars, and their labels.
+  const ringsRef = useRef<HTMLCanvasElement>(null);
+  const ringLabels = useRef<(HTMLDivElement | null)[]>([]);
   // The lines over the whole Galaxy: from the Sun to the center, and across the disk.
   const toCenterEl = useRef<SVGGElement>(null);
   const toCenterUnder = useRef<SVGPathElement>(null);
@@ -402,9 +439,17 @@ function SequenceDrawing({
     const box = boxRef.current!;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let view: View = { width: 1, height: 1 };
+    const rings = ringsRef.current;
+    const ringsContext = rings?.getContext("2d") ?? null;
+    let ringsScale = 1;
     const measure = () => {
       const rect = box.getBoundingClientRect();
       view = { width: Math.max(1, rect.width), height: Math.max(1, rect.height) };
+      if (rings) {
+        ringsScale = Math.min(window.devicePixelRatio || 1, 2);
+        rings.width = Math.round(view.width * ringsScale);
+        rings.height = Math.round(view.height * ringsScale);
+      }
     };
     measure();
     const resize = new ResizeObserver(measure);
@@ -475,9 +520,19 @@ function SequenceDrawing({
 
     const opening = () =>
       openingCamera(stars.star.position, view, areaOf(view, latest.current.insets));
+    const whole = (from: Camera) => galaxyEnd(from, view, areaOf(view, latest.current.insets));
+    const space = (drift: number) =>
+      spaceCamera(stars.star.position, view, areaOf(view, latest.current.insets), drift);
     const home = homeCamera(stars.radiusPc);
     const cameraAt = (stop: Stop) =>
-      stop === "home" ? home : stop === "galaxy" ? galaxyEnd(opening()) : opening();
+      stop === "home" ? home : stop === "galaxy" ? whole(opening()) : space(0);
+    /** The first scene's camera at `at` (ms): swinging round from the opening, then drifting on. */
+    const nearAt = (p: { swing: number; drift: number }, at: number) => {
+      const k = swingAt(SEQUENCE.swing[0] + (at - p.swing) / 1000);
+      if (k <= 0) return opening();
+      const turned = space(spaceDrift((at - p.drift) / 1000));
+      return k >= 1 ? turned : turnTo(opening(), turned, k);
+    };
     const flyTo = (to: Stop, from: Camera, was: Stage, now: number): Plan => ({
       kind: "fly",
       from,
@@ -493,6 +548,7 @@ function SequenceDrawing({
       since: now,
     });
     const start = performance.now();
+    const swing = start + SEQUENCE.swing[0] * 1000;
     let planned = latest.current.stage;
     let plan: Plan =
       planned === "explore"
@@ -501,7 +557,7 @@ function SequenceDrawing({
           ? flyTo(stopOf(planned), home, HOME_STAGE, start)
           : reduced
             ? rest(stopOf(planned), start)
-            : { kind: "sequence", start, hold: planned === "near" };
+            : { kind: "sequence", start, hold: planned === "near", swing, drift: swing };
     let camera: Camera = plan.kind === "rest" ? plan.camera : revisit ? home : opening();
     let showing: Stage = plan.kind === "rest" ? stageOf(plan.at) : stageAt(0);
 
@@ -512,11 +568,20 @@ function SequenceDrawing({
       if (wanted !== planned) {
         planned = wanted;
         const t = plan.kind === "sequence" ? (now - plan.start) / 1000 : 0;
-        const fromHold = plan.kind === "sequence" || (plan.kind === "rest" && plan.at === "near");
-        if (wanted === "galaxy" && fromHold && !reduced) {
-          // The second scene carries on from where the first holds (or hasn't got to yet).
-          const begun = plan.kind === "sequence" && t < SEQUENCE.hold ? plan.start : null;
-          plan = { kind: "sequence", start: begun ?? now - SEQUENCE.hold * 1000, hold: false };
+        if (wanted === "galaxy" && plan.kind === "sequence" && !reduced) {
+          // The second scene carries on from where the first holds (or hasn't got to yet), its
+          // camera turning on as it was.
+          const begun = t < SEQUENCE.hold ? plan.start : null;
+          plan = { ...plan, start: begun ?? now - SEQUENCE.hold * 1000, hold: false };
+        } else if (wanted === "galaxy" && plan.kind === "rest" && plan.at === "near" && !reduced) {
+          // Or from the first scene's camera at rest, already round and drifting.
+          plan = {
+            kind: "sequence",
+            start: now - SEQUENCE.hold * 1000,
+            hold: false,
+            swing: -Infinity,
+            drift: plan.since,
+          };
         } else if (wanted === "near" && plan.kind === "sequence" && t <= SEQUENCE.hold) {
           plan = { ...plan, hold: true };
         } else plan = flyTo(stopOf(wanted), camera, showing, now);
@@ -527,10 +592,19 @@ function SequenceDrawing({
       if (plan.kind === "sequence") {
         const t = (now - plan.start) / 1000;
         shows = stageAt(plan.hold ? Math.min(t, SEQUENCE.hold) : t);
-        const from = opening();
-        if (shows.pull <= 0) camera = from;
-        else if (shows.pull < 1) camera = pullBack(from).at(shows.pull);
-        else camera = galaxyEnd(from);
+        if (shows.pull <= 0) camera = nearAt(plan, now);
+        else {
+          // The pull-back starts wherever the first scene's camera had turned to, its sway
+          // dying away as it goes.
+          const pulling = plan.start + SEQUENCE.pull[0] * 1000;
+          const from = nearAt(plan, pulling);
+          const pulled =
+            shows.pull < 1
+              ? pullBack(from, view, areaOf(view, latest.current.insets)).at(shows.pull)
+              : whole(from);
+          const rate = spaceDriftRate((pulling - plan.drift) / 1000);
+          camera = { ...pulled, yaw: pulled.yaw + driftCoast(t - SEQUENCE.pull[0], rate) };
+        }
         // The camera turns once both lines are drawn.
         if (t >= SEQUENCE.turn && !plan.hold)
           plan = { kind: "rest", at: "galaxy", camera, since: now };
@@ -546,10 +620,11 @@ function SequenceDrawing({
         }
       } else {
         const s = reduced ? 0 : (now - plan.since) / 1000;
-        // Near the two the camera holds still; elsewhere it turns slowly, as the viewer does.
+        // Near the two the camera sways round the Sun; elsewhere it turns slowly, as the
+        // viewer does.
         camera =
           plan.at === "near"
-            ? opening()
+            ? space(spaceDrift(s))
             : { ...plan.camera, yaw: plan.camera.yaw + turnAfter(s, plan.at === "galaxy") };
         shows = stageOf(plan.at);
       }
@@ -613,6 +688,7 @@ function SequenceDrawing({
       }
       const line = lineRef.current;
       const labels = [distanceEl.current, sunName.current, starName.current];
+      const taken: Box[] = [];
       if (sun && star && shows.line > 0.001) {
         const dx = star.x - sun.x;
         const dy = star.y - sun.y;
@@ -628,18 +704,29 @@ function SequenceDrawing({
         starRing.current?.setAttribute("cx", String(star.x));
         starRing.current?.setAttribute("cy", String(star.y));
         if (line) line.style.opacity = String(shows.line);
-        const at = (el: HTMLElement | null, x: number, y: number) => {
-          if (!el) return;
-          el.style.transform = `translate(${x}px, ${y}px)`;
-          el.style.opacity = String(shows.line);
-        };
-        at(distanceEl.current, (sun.x + star.x) / 2, (sun.y + star.y) / 2 - 10);
-        at(sunName.current, sun.x, sun.y + 20);
-        at(starName.current, star.x, star.y + 18);
+        // The length on the side of the line toward the upper left, above it while it's level,
+        // and the names on the other, below the stars while it's level: however the camera
+        // turns, the three keep clear of the line and of each other.
+        let nx = -uy;
+        let ny = ux;
+        if (nx + ny > 0) {
+          nx = -nx;
+          ny = -ny;
+        }
+        const middle = { x: (sun.x + star.x) / 2, y: (sun.y + star.y) / 2 };
+        for (const box of [
+          label(distanceEl.current, middle, { x: nx, y: ny }, shows.line, 10),
+          label(sunName.current, sun, { x: -nx, y: -ny }, shows.line, 20),
+          label(starName.current, star, { x: -nx, y: -ny }, shows.line, 18),
+        ])
+          if (box) taken.push(box);
       } else {
         if (line) line.style.opacity = "0";
         for (const el of labels) if (el) el.style.opacity = "0";
       }
+      // The two stars themselves, for the rings' labels to keep clear of.
+      for (const p of [sun, star])
+        if (p) taken.push({ x0: p.x - 8, y0: p.y - 8, x1: p.x + 8, y1: p.y + 8 });
       const marked = sun ? sunMarkAt(cam.distance) : 0;
       if (sun && marked > 0.001) {
         sunRing.current?.setAttribute("cx", String(sun.x));
@@ -657,12 +744,90 @@ function SequenceDrawing({
         if (sunMark.current) sunMark.current.style.opacity = "0";
       }
       drawMeasures(project, cam.yaw, sun, shows);
-      wordEls.current.forEach((el, i) => {
+      drawRings(project, sun, size, shows.rings, taken);
+      const words = (el: HTMLElement | null, a: number) => {
         if (!el) return;
-        const a = shows.words[i] ?? 0;
         el.style.opacity = String(a);
         el.style.transform = `translateY(${(1 - a) * 6}px)`;
-      });
+      };
+      wordEls.current.forEach((el, i) => words(el, shows.words[i] ?? 0));
+      words(spaceEl.current, shows.space);
+    };
+
+    // The rings' points, a light-year apart around the Sun, and where each one's label goes.
+    const ringSets = RINGS_LY.map((ly) => ({
+      points: ringPoints(ly, RING_POINTS),
+      label: ringLabelAt(ly, stars.star.position),
+    }));
+    let ringsDrawn = false;
+    // How much each ring's label shows, easing toward whether it has room, and when last eased.
+    const ringRoom = RINGS_LY.map(() => 1);
+    let ringEased = 0;
+    // The labels in the order they claim room: the outermost and innermost first.
+    const ringOrder = RINGS_LY.map((_, i) => i).sort(
+      (a, b) => Number(b === RINGS_LY.length - 1) - Number(a === RINGS_LY.length - 1) || a - b,
+    );
+    /**
+     * The rings around the Sun, level with the galactic plane, nearer parts brighter and
+     * thicker than farther ones, so they read as lying in depth; each labelled on the side of
+     * the Sun away from the star across the gulf, where there's room (not over the stars, their
+     * names, the length between them or another ring's label: on a phone the middle ones may
+     * give way).
+     */
+    const drawRings = (
+      project: ReturnType<typeof projector>,
+      sun: { depth: number } | null,
+      size: View,
+      shown: number,
+      taken: Box[],
+    ) => {
+      const visible = shown > 0.001 && sun !== null;
+      if (ringsContext && (visible || ringsDrawn)) {
+        ringsContext.setTransform(ringsScale, 0, 0, ringsScale, 0, 0);
+        ringsContext.clearRect(0, 0, size.width, size.height);
+        ringsDrawn = false;
+      }
+      const now = performance.now();
+      const step = ringEased ? Math.min(1, (now - ringEased) / RING_LABEL_EASE_MS) : 1;
+      ringEased = now;
+      for (const i of ringOrder) {
+        const el = ringLabels.current[i];
+        if (!el) continue;
+        const q = visible ? project(ringSets[i].label) : null;
+        if (!q) {
+          el.style.opacity = "0";
+          continue;
+        }
+        const { w, h } = sizeOf(el);
+        const box = { x0: q.x - w / 2, y0: q.y - h / 2, x1: q.x + w / 2, y1: q.y + h / 2 };
+        // A label that has given way needs a little more room to come back, so it doesn't flicker.
+        const pad = ringRoom[i] > 0.5 ? 0 : RING_LABEL_PAD;
+        const room = !taken.some((t) => overlaps(box, t, pad));
+        ringRoom[i] += ((room ? 1 : 0) - ringRoom[i]) * step;
+        if (room) taken.push(box);
+        el.style.transform = `translate(${q.x}px, ${q.y}px)`;
+        el.style.opacity = String(shown * ringRoom[i]);
+      }
+      if (!ringsContext || !visible) return;
+      ringsDrawn = true;
+      ringsContext.lineCap = "round";
+      for (const { points } of ringSets) {
+        const drawn = points.map((p) => project(p));
+        for (let i = 0; i < drawn.length; i++) {
+          const a = drawn[i];
+          const b = drawn[(i + 1) % drawn.length];
+          if (!a || !b) continue;
+          // How much nearer than the Sun this stretch is: above 1 in front of it.
+          const near = sun.depth / Math.max(1e-6, (a.depth + b.depth) / 2);
+          const alpha = Math.min(0.7, Math.max(0.12, 0.4 * near ** 1.5)) * shown;
+          ringsContext.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
+          ringsContext.lineWidth = Math.min(2.2, Math.max(0.6, 1.2 * near));
+          ringsContext.beginPath();
+          ringsContext.moveTo(a.x, a.y);
+          ringsContext.lineTo(b.x, b.y);
+          ringsContext.stroke();
+        }
+      }
     };
 
     // Each label's size, read once it's laid out: their words don't change.
@@ -679,6 +844,7 @@ function SequenceDrawing({
     /**
      * Centers a label off a point along `n` (a unit vector on screen), its nearest edge `gap`
      * px from it: beside a line, off its normal, or beside a star, away from what's near it.
+     * Gives the box it takes, or null when it doesn't show.
      */
     const label = (
       el: HTMLDivElement | null,
@@ -686,16 +852,19 @@ function SequenceDrawing({
       n: { x: number; y: number },
       alpha: number,
       gap = LABEL_GAP,
-    ) => {
-      if (!el) return;
+    ): Box | null => {
+      if (!el) return null;
       if (alpha <= 0.001) {
         el.style.opacity = "0";
-        return;
+        return null;
       }
       const { w, h } = sizeOf(el);
       const reach = (Math.abs(n.x) * w) / 2 + (Math.abs(n.y) * h) / 2 + gap;
-      el.style.transform = `translate(${at.x + n.x * reach}px, ${at.y + n.y * reach}px)`;
+      const x = at.x + n.x * reach;
+      const y = at.y + n.y * reach;
+      el.style.transform = `translate(${x}px, ${y}px)`;
       el.style.opacity = String(alpha);
+      return { x0: x - w / 2, y0: y - h / 2, x1: x + w / 2, y1: y + h / 2 };
     };
 
     /**
@@ -827,6 +996,11 @@ function SequenceDrawing({
           style={{ opacity: 0 }}
         />
         <canvas
+          ref={ringsRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 block size-full"
+        />
+        <canvas
           ref={fieldRef}
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 block size-full"
@@ -875,7 +1049,7 @@ function SequenceDrawing({
           className="pointer-events-none absolute top-0 left-0 opacity-0"
           aria-hidden
         >
-          <div className="-translate-x-1/2 -translate-y-full rounded-full bg-[rgb(9_8_22/0.72)] px-2.5 py-0.5 text-base font-semibold whitespace-nowrap text-nebula-soft tabular-nums">
+          <div className="-translate-x-1/2 -translate-y-1/2 rounded-full bg-[rgb(9_8_22/0.72)] px-2.5 py-0.5 text-base font-semibold whitespace-nowrap text-nebula-soft tabular-nums">
             {distance}
           </div>
         </div>
@@ -889,7 +1063,7 @@ function SequenceDrawing({
             className="pointer-events-none absolute top-0 left-0 opacity-0"
             aria-hidden
           >
-            <div className="-translate-x-1/2 rounded-full bg-[rgb(9_8_22/0.72)] px-1.5 py-px text-xs leading-4 font-medium whitespace-nowrap text-foreground/90">
+            <div className="-translate-x-1/2 -translate-y-1/2 rounded-full bg-[rgb(9_8_22/0.72)] px-1.5 py-px text-xs leading-4 font-medium whitespace-nowrap text-foreground/90">
               {name}
             </div>
           </div>
@@ -909,6 +1083,20 @@ function SequenceDrawing({
             </div>
           </div>
         ))}
+        {RINGS_LY.map((ly, i) => (
+          <div
+            key={ly}
+            ref={(el) => {
+              ringLabels.current[i] = el;
+            }}
+            className="pointer-events-none absolute top-0 left-0 opacity-0"
+            aria-hidden
+          >
+            <div className="-translate-x-1/2 -translate-y-1/2 rounded-full bg-[rgb(9_8_22/0.72)] px-1.5 py-px text-xs leading-4 whitespace-nowrap text-foreground/75 tabular-nums">
+              {ly === 1 ? "1 light-year" : `${ly} light-years`}
+            </div>
+          </div>
+        ))}
         <div
           ref={sunMark}
           className="pointer-events-none absolute top-0 left-0 opacity-0"
@@ -919,22 +1107,39 @@ function SequenceDrawing({
           </div>
         </div>
         <div
-          className="pointer-events-none absolute flex w-max max-w-[min(30rem,calc(100%-2rem))] -translate-x-1/2 flex-col items-center gap-2 text-center [text-shadow:0_1px_4px_rgb(0_0_0/0.9)]"
+          className="pointer-events-none absolute flex w-max max-w-[min(30rem,calc(100%-2rem))] -translate-x-1/2 flex-col items-center gap-2 text-center text-balance [text-shadow:0_1px_4px_rgb(0_0_0/0.9)]"
           style={{
             left: `calc((100% + ${insets.left - insets.right}px) / 2)`,
             bottom: `calc(${insets.bottom}px + 9%)`,
           }}
         >
-          {words.map((line, i) => (
+          {/* The first scene's words, then the second's first line in their place. */}
+          <div className="grid justify-items-center">
+            <p
+              ref={spaceEl}
+              className="text-2xl leading-tight font-semibold text-foreground opacity-0 [grid-area:1/1]"
+            >
+              {SPACE_WORDS}
+            </p>
+            {words.slice(0, 1).map((line) => (
+              <p
+                key={line}
+                ref={(el) => {
+                  wordEls.current[0] = el;
+                }}
+                className="text-2xl leading-tight font-semibold text-foreground opacity-0 [grid-area:1/1]"
+              >
+                {line}
+              </p>
+            ))}
+          </div>
+          {words.slice(1).map((line, i) => (
             <p
               key={line}
               ref={(el) => {
-                wordEls.current[i] = el;
+                wordEls.current[i + 1] = el;
               }}
-              className={cn(
-                "leading-tight text-foreground opacity-0",
-                i === 0 ? "text-2xl font-semibold" : "text-xl font-medium",
-              )}
+              className="text-xl leading-tight font-medium text-foreground opacity-0"
             >
               {line}
             </p>
@@ -950,7 +1155,7 @@ function SequenceDrawing({
         role="img"
         aria-label={
           stage === "near"
-            ? `The Sun and ${stars.star.label}, ${distance} apart, among the Milky Way's stars.`
+            ? `The Sun and ${stars.star.label}, ${distance} apart, among the Milky Way's stars, seen from above the plane of the Galaxy, with rings 1 to 4 light-years around the Sun. ${SPACE_WORDS}`
             : `The Sun and ${stars.star.label} among the stars around them, then the whole Galaxy: a line from the Sun to its center, ${measures.toCenter}, and one across its disk, ${measures.across.toLowerCase()}. ${words.join(" ")}`
         }
         tabIndex={0}

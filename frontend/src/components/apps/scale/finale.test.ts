@@ -8,6 +8,7 @@ import {
   acrossEnds,
   CENTER_AT,
   DISK_RADIUS,
+  driftCoast,
   END,
   finaleStars,
   finaleWords,
@@ -16,12 +17,21 @@ import {
   measureWords,
   openingCamera,
   pullBack,
+  ringLabelAt,
+  ringPoints,
+  RINGS_LY,
   SEQUENCE,
+  spaceCamera,
+  spaceDrift,
+  spaceDriftRate,
+  spaceLook,
   splitNear,
   stageAt,
   sunMarkAt,
+  swingAt,
   TURN,
   turnAfter,
+  turnTo,
 } from "./finale";
 
 /** A node of the Gaia field's records (field/octree.ts): a position and flags each. */
@@ -133,25 +143,142 @@ describe("openingCamera", () => {
   });
 });
 
+describe("the first scene's turn", () => {
+  // The free area as a desktop's frame leaves it, the card on the right; and a phone's.
+  const frames = [
+    { view: { width: 1600, height: 900 }, area: { x: 0, y: 120, width: 1200, height: 780 } },
+    { view: { width: 390, height: 844 }, area: { x: 0, y: 64, width: 390, height: 520 } },
+  ];
+  const proxima = heliocentric({ ra: 217.39232147200883, dec: -62.67607511676666 }, 1.30197);
+
+  it("looks down more, and gives the rings more of the width, in a tall area", () => {
+    const [wide, tall] = frames.map(({ area }) => spaceLook(area));
+    expect(tall.pitch).toBeGreaterThan(wide.pitch);
+    expect(tall.width).toBeGreaterThan(wide.width);
+  });
+
+  it("fits the outermost ring in the free area, above the words", () => {
+    for (const { view, area } of frames) {
+      const project = projector(spaceCamera(proxima, view, area), view);
+      const ring = ringPoints(RINGS_LY.at(-1)!).map((p) => project(p)!);
+      const xs = ring.map((p) => p.x);
+      const ys = ring.map((p) => p.y);
+      const width = Math.max(...xs) - Math.min(...xs);
+      const share = spaceLook(area).width;
+      expect(width).toBeLessThanOrEqual(share * area.width + 0.5);
+      expect(width).toBeGreaterThan((share - 0.1) * area.width);
+      expect(Math.min(...xs)).toBeGreaterThan(area.x);
+      expect(Math.max(...xs)).toBeLessThan(area.x + area.width);
+      expect(Math.min(...ys)).toBeGreaterThan(area.y);
+      expect(Math.max(...ys)).toBeLessThan(area.y + 0.8 * area.height);
+      // An ellipse: the camera looks down on the plane.
+      expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(width * 0.85);
+    }
+  });
+
+  it("puts the Sun in the middle of the free area, where the ring clears the words", () => {
+    const [desktop, phone] = frames;
+    const sunOf = ({ view, area }: (typeof frames)[number]) =>
+      projector(spaceCamera(proxima, view, area), view)([0, 0, 0])!;
+    const sun = sunOf(desktop);
+    expect(sun.x).toBeCloseTo(desktop.area.x + desktop.area.width / 2, 6);
+    expect(sun.y).toBeCloseTo(desktop.area.y + desktop.area.height / 2, 6);
+    // In a tall area the ring may lift it a little, never far.
+    const lifted = sunOf(phone);
+    expect(lifted.x).toBeCloseTo(phone.area.x + phone.area.width / 2, 6);
+    expect(Math.abs(lifted.y - (phone.area.y + phone.area.height / 2))).toBeLessThan(
+      phone.area.height * 0.15,
+    );
+  });
+
+  it("orbits the Sun, which stays put on the screen as the camera drifts", () => {
+    const { view, area } = frames[0];
+    const at = (drift: number) =>
+      projector(spaceCamera(proxima, view, area, drift), view)([0, 0, 0])!;
+    const still = at(0);
+    for (const drift of [-0.5, -0.1, 0.3]) {
+      expect(at(drift).x).toBeCloseTo(still.x, 6);
+      expect(at(drift).y).toBeCloseTo(still.y, 6);
+    }
+  });
+
+  it("turns so the star runs back into the picture, beyond the outermost ring", () => {
+    const { view, area } = frames[0];
+    const camera = spaceCamera(proxima, view, area);
+    const project = projector(camera, view);
+    const sun = project([0, 0, 0])!;
+    const star = project(proxima)!;
+    expect(star.depth).toBeGreaterThan(sun.depth);
+    // Proxima is 4.25 light-years out: just beyond the 4 light-year ring.
+    expect(Math.hypot(proxima[0], proxima[1]) * 3.2615637771674333).toBeGreaterThan(
+      RINGS_LY.at(-1)!,
+    );
+    // The line between them leaves the Sun upward on the screen.
+    expect(star.y).toBeLessThan(sun.y);
+  });
+
+  it("puts each ring's label on the side of the Sun away from the star", () => {
+    for (const ly of RINGS_LY) {
+      const at = ringLabelAt(ly, proxima);
+      expect(Math.hypot(at[0], at[1]) * 3.2615637771674333).toBeCloseTo(ly, 9);
+      expect(at[0] * proxima[0] + at[1] * proxima[1]).toBeLessThan(0);
+      expect(at[2]).toBe(0);
+    }
+  });
+
+  it("swings from the opening camera to the turned one", () => {
+    const { view, area } = frames[0];
+    const from = openingCamera(proxima, view, area);
+    const to = spaceCamera(proxima, view, area);
+    const start = turnTo(from, to, 0);
+    const end = turnTo(from, to, 1);
+    expect(start.distance).toBeCloseTo(from.distance, 9);
+    expect(end.distance).toBeCloseTo(to.distance, 9);
+    expect(end.yaw).toBeCloseTo(to.yaw, 9);
+    expect(end.pitch).toBeCloseTo(to.pitch, 9);
+    end.focus.forEach((v, i) => expect(v).toBeCloseTo(to.focus[i], 9));
+  });
+
+  it("sways on the way it swung, from standing still, and back", () => {
+    const { view, area } = frames[0];
+    const swung = Math.sign(
+      spaceCamera(proxima, view, area).yaw - openingCamera(proxima, view, area).yaw,
+    );
+    expect(spaceDrift(0)).toBe(0);
+    expect(Math.sign(spaceDrift(5))).toBe(swung);
+    const rate = (f: (s: number) => number, s: number) => (f(s + 0.001) - f(s)) / 0.001;
+    expect(Math.abs(rate(spaceDrift, 0))).toBeLessThan(0.001);
+    // Bounded, and back where it began a sway later.
+    let most = 0;
+    for (let t = 0; t < 200; t += 0.5) most = Math.max(most, Math.abs(spaceDrift(t)));
+    expect(most).toBeLessThan(0.5);
+    expect(most).toBeGreaterThan(0.2);
+    const back = [...Array(100).keys()].find((t) => t > 0 && Math.abs(spaceDrift(t)) < 1e-9);
+    expect(back).toBeDefined();
+    for (const t of [3, 17, 31, 44]) expect(spaceDriftRate(t)).toBeCloseTo(rate(spaceDrift, t), 3);
+  });
+
+  it("slows the sway to a stop as the camera pulls back", () => {
+    const rate = (f: (s: number) => number, s: number) => (f(s + 0.001) - f(s)) / 0.001;
+    const coast = (s: number) => driftCoast(s, -0.02);
+    expect(coast(0)).toBe(0);
+    expect(rate(coast, 0)).toBeCloseTo(-0.02, 4);
+    expect(Math.abs(rate(coast, 20))).toBeLessThan(1e-5);
+  });
+});
+
 describe("the pull-back", () => {
   it("ends on the whole Galaxy, turned as it began", () => {
-    const opening = openingCamera(
-      [-0.47, -0.36, 0],
-      { width: 1600, height: 900 },
-      {
-        x: 0,
-        y: 0,
-        width: 1600,
-        height: 900,
-      },
-    );
-    const end = pullBack(opening).at(1);
-    const galaxy = galaxyEnd(opening);
+    const view = { width: 1600, height: 900 };
+    const area = { x: 0, y: 0, width: 1600, height: 900 };
+    const opening = openingCamera([-0.47, -0.36, 0], view, area);
+    const end = pullBack(opening, view, area).at(1);
+    const galaxy = galaxyEnd(opening, view, area);
     expect(end.distance).toBeCloseTo(galaxy.distance, 3);
     expect(end.pitch).toBeCloseTo(galaxy.pitch, 6);
     expect(end.yaw).toBeCloseTo(opening.yaw, 6);
     end.focus.forEach((v, i) => expect(v).toBeCloseTo(galaxy.focus[i], 3));
-    const start = pullBack(opening).at(0);
+    const start = pullBack(opening, view, area).at(0);
     expect(start.distance).toBeCloseTo(opening.distance, 9);
   });
 });
@@ -162,17 +289,23 @@ describe("stageAt", () => {
     expect(first.backdrop).toBe(0);
     expect(first.near).toBe(0);
     expect(first.line).toBe(1);
+    expect(first.rings).toBe(0);
+    expect(first.space).toBe(0);
     expect(first.pull).toBe(0);
     expect(first.words.every((w) => w === 0)).toBe(true);
   });
 
-  it("holds the first scene on the two, the line between them and the sky behind", () => {
+  it("holds the first scene on the two, the line between them, the sky, the rings and its words", () => {
     expect(SEQUENCE.backdrop[1]).toBeLessThanOrEqual(SEQUENCE.hold);
+    expect(SEQUENCE.rings[1]).toBeLessThanOrEqual(SEQUENCE.hold);
+    expect(SEQUENCE.swing[1]).toBeLessThanOrEqual(SEQUENCE.hold);
     expect(HELD).toEqual({
       enter: 1,
       backdrop: 1,
       near: 0,
       line: 1,
+      rings: 1,
+      space: 1,
       pull: 0,
       toCenter: 0,
       across: 0,
@@ -201,6 +334,36 @@ describe("stageAt", () => {
     expect(stageAt(SEQUENCE.pull[0]).line).toBe(0);
   });
 
+  it("says its words as the camera starts to swing, and the rings come in as it rises", () => {
+    expect(SEQUENCE.backdrop[0]).toBeLessThan(SEQUENCE.space);
+    expect(SEQUENCE.space).toBeLessThan(SEQUENCE.swing[0]);
+    expect(SEQUENCE.swing[0]).toBeLessThan(SEQUENCE.rings[0]);
+    expect(swingAt(SEQUENCE.swing[0])).toBe(0);
+    expect(swingAt(SEQUENCE.hold)).toBe(1);
+  });
+
+  it("hands the first scene's words and rings over to the second's", () => {
+    // Its words go as the second's first line comes in, in their place.
+    expect(SEQUENCE.words[0]).toBeLessThan(SEQUENCE.hold + 0.5);
+    expect(stageAt(SEQUENCE.words[0] + 1).space).toBe(0);
+    // The rings go with the line between the two, as the neighbors come in.
+    expect(stageAt(SEQUENCE.line[1]).rings).toBe(0);
+    expect(stageAt(SEQUENCE.line[0]).rings).toBe(1);
+    // Up to the hold, neither steps back; past it, neither comes back.
+    let last = stageAt(0);
+    for (let t = 0.1; t < 35; t += 0.1) {
+      const now = stageAt(t);
+      if (t <= SEQUENCE.hold) {
+        expect(now.rings).toBeGreaterThanOrEqual(last.rings);
+        expect(now.space).toBeGreaterThanOrEqual(last.space);
+      } else if (t > SEQUENCE.hold + 0.1) {
+        expect(now.rings).toBeLessThanOrEqual(last.rings);
+        expect(now.space).toBeLessThanOrEqual(last.space);
+      }
+      last = now;
+    }
+  });
+
   it("never steps back as time goes on", () => {
     let last = stageAt(0);
     for (let t = 0.1; t < 35; t += 0.1) {
@@ -222,12 +385,60 @@ describe("stageAt", () => {
       backdrop: 1,
       near: 1,
       line: 0,
+      rings: 0,
+      space: 0,
       pull: 1,
       toCenter: 1,
       across: 1,
       measured: 1,
       words: [1, 1, 1],
     });
+  });
+});
+
+describe("the whole Galaxy's view", () => {
+  const frames = [
+    { width: 2560, height: 1440 },
+    { width: 1440, height: 900 },
+    { width: 1366, height: 680 },
+    { width: 390, height: 844 },
+  ];
+  const opening = openingCamera([-0.47, -0.36, 0], frames[0], { x: 0, y: 0, ...frames[0] });
+  const diskBox = (view: { width: number; height: number }, yaw = 0) => {
+    const area = { x: 0, y: 0, ...view };
+    const camera = galaxyEnd({ ...opening, yaw: opening.yaw + yaw }, view, area);
+    const project = projector(camera, view);
+    const ys = Array.from({ length: 96 }, (_, i) => {
+      const a = (2 * Math.PI * i) / 96;
+      const r = DISK_RADIUS * 1000;
+      return project([
+        CENTER_AT[0] + r * Math.cos(a),
+        CENTER_AT[1] + r * Math.sin(a),
+        CENTER_AT[2],
+      ])!.y;
+    });
+    return { y0: Math.min(...ys), y1: Math.max(...ys), center: project(CENTER_AT)! };
+  };
+
+  it("puts the disk, not its center, in the middle of the frame, and fits it", () => {
+    for (const view of frames) {
+      const { y0, y1, center } = diskBox(view);
+      expect((y0 + y1) / 2).toBeCloseTo(view.height / 2, 0);
+      expect(y1 - y0).toBeLessThanOrEqual(0.92 * view.height + 1);
+      expect(center.x).toBeCloseTo(view.width / 2, 6);
+      // The near side is drawn larger, so the center sits above the middle.
+      expect(center.y).toBeLessThan(view.height / 2);
+    }
+  });
+
+  it("keeps the center still on the screen as the camera turns", () => {
+    const view = frames[1];
+    const still = diskBox(view).center;
+    for (const yaw of [0.4, 1.7, -2.5]) {
+      const turned = diskBox(view, yaw).center;
+      expect(turned.x).toBeCloseTo(still.x, 6);
+      expect(turned.y).toBeCloseTo(still.y, 6);
+    }
   });
 });
 
@@ -251,7 +462,7 @@ describe("the lines over the whole Galaxy", () => {
       6,
     );
     expect(left[2]).toBeCloseTo(CENTER_AT[2], 9);
-    const project = projector(galaxyEnd(opening), view);
+    const project = projector(galaxyEnd(opening, view, { x: 0, y: 0, ...view }), view);
     const a = project(left)!;
     const b = project(right)!;
     const center = project(CENTER_AT)!;

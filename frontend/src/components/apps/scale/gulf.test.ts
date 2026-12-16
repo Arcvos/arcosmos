@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { CatalogInfo, Measurement } from "api/rpc";
 import type { ObjectData } from "#/components/apps/lookup/types";
 import { SOLAR_RADII_PER_AU } from "#/components/apps/sizes/article";
-import { auCount, gulfOf, inAu, largeInWords, lightTimeText } from "./gulf";
+import { auInKm, gulfOf, inAu, kmCount, largeInWords, lightTimeText } from "./gulf";
 
 const CATALOGS = [{ id: "simbad", name: "SIMBAD" }] as CatalogInfo[];
 
@@ -29,9 +29,7 @@ const PROXIMA = {
 describe("the gulf to a star", () => {
   const gulf = gulfOf(PROXIMA, CATALOGS)!;
 
-  it("is the star's distance from its parallax, in au and kilometers, rounded to its uncertainty", () => {
-    expect(gulf.au).toBe("268,551 ± 17");
-    expect(gulf.auValue).toBe("268,551");
+  it("is the star's distance from its parallax, in kilometers, rounded to its uncertainty", () => {
     expect(gulf.km).toBe("40,174,600,000,000");
     expect(gulf.kmWords).toBe("about 40 trillion");
     expect(inAu(gulf.radii)).toBeCloseTo(268_550.71, 2);
@@ -64,9 +62,11 @@ describe("figures in words", () => {
     expect(lightTimeText(0.01)).toBe("5 seconds");
   });
 
-  it("counts au as the ruler grows", () => {
-    expect(auCount(1.00000261)).toBe("1.00");
-    expect(auCount(12.44)).toBe("12.4");
-    expect(auCount(268_550.6)).toBe("268,551");
+  it("counts kilometers as the ruler grows, four digits then zeros", () => {
+    // Neptune's orbit, at JPL's semi-major axis, then Proxima Centauri.
+    expect(kmCount(auInKm(30.06992276))).toBe("4,498,000,000");
+    expect(kmCount(auInKm(268_550.6))).toBe("40,170,000,000,000");
+    expect(kmCount(123_456)).toBe("123,500");
+    expect(auInKm(1)).toBeCloseTo(149_597_870.7, 6);
   });
 });

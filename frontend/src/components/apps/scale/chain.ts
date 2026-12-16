@@ -11,8 +11,8 @@
 // A third kind of scene puts one body in the Sun's place: alone where the Sun is on the row,
 // with the planets' orbits drawn around it as rings. Flying into it, the row's other bodies
 // fade out as the body slides there, then the orbits draw in one after another, innermost
-// first. The Sun itself can be put there too, with one orbit marked and a ruler out to it,
-// drawn alone: the other orbits fade out as it's marked.
+// first. The Sun itself can be put there too, with one orbit marked among the others and a
+// ruler out to it.
 //
 // The fourth crosses the gulf to another star: the Sun and the star alone, at their true
 // distance apart, with the ruler grown from the marked orbit to the star. Everything else
@@ -25,7 +25,7 @@ import type { Box } from "#/components/apps/viewport/insets";
 /**
  * What a scene frames: one body alone; two side by side; one in the place of the Sun (the
  * body `sun`) with the planets' orbits around it, the frame reaching out to the orbit named
- * `reach`, or only the orbit `mark`, marked and measured; or the Sun and a star across the
+ * `reach`, and the orbit `mark`, if any, marked and measured; or the Sun and a star across the
  * gulf between them. Bodies are numbered as the chain lists them.
  */
 export type Scene =
@@ -161,7 +161,7 @@ export interface Place {
   /** The orbit marked, and how strongly. */
   mark: string | null;
   marked: number;
-  /** How strongly the other orbits are drawn: a scene that marks one draws it alone. */
+  /** How strongly the orbits beside the marked one are drawn: all of them in the Sun's place, none across the gulf. */
   others: number;
   /** The ruler out from the Sun's place: how much of it is drawn, and its length in solar radii. */
   ruler: number;
@@ -192,7 +192,7 @@ export function placeOf(
       rings: 1,
       mark: marked?.name ?? null,
       marked: marked ? 1 : 0,
-      others: marked ? 0 : 1,
+      others: 1,
       ruler: marked ? 1 : 0,
       reach: marked?.radius ?? null,
       gulf: 0,
@@ -502,7 +502,7 @@ export interface RingMark {
   inside: boolean;
   /**
    * How strongly it's drawn, 0 to 1: an orbit too small on screen to see fades away, and so
-   * does one beside a marked orbit drawn alone (`kept`).
+   * does one beside the marked orbit as the view crosses the gulf (`kept`).
    */
   opacity: number;
   /** How much it's kept beside the marked orbit, 0 to 1: its name fades with it. */
@@ -583,12 +583,12 @@ export const WORDS_GAP = 24;
 
 /**
  * Where a scene of orbits puts its words on the drawing, a box `size` big, by the ring of the
- * orbit it reaches to (`ring`), in CSS pixels. Measuring that orbit (`measured`), they go under
- * the ruler's middle, inside the ring: slid toward the Sun as far as they must to stay inside
- * it, never onto the Sun's own spikes. Otherwise, or where they don't fit there, they go in
- * the room to the ring's right, then its left, then below it, then above it: the first place
- * inside the free area and clear of `avoid` (the lab's cards). With none, to the ring's
- * right, kept to the area.
+ * orbit it reaches to (`ring`), in CSS pixels: in the room to the ring's right, at the ruler's
+ * height, then its left, then below it, then above it, the first place inside the free area
+ * and clear of `avoid` (the lab's cards). Outside the ring, so they never sit across the
+ * orbits inside it. Measuring that orbit (`measured`), where none of those is clear, under the
+ * ruler's middle, inside the ring: slid toward the Sun as far as they must to stay inside it,
+ * never onto the Sun's own spikes. With none, to the ring's right, kept to the area.
  */
 export function wordsPlace(
   ring: { x: number; y: number; r: number },
@@ -612,7 +612,14 @@ export function wordsPlace(
     b.top >= area.y + NOTE_MARGIN &&
     b.bottom <= bottom - NOTE_MARGIN &&
     !avoid.some((a) => overlaps(b, a));
-  const tries: Box[] = [];
+  const toRight = Math.max(ring.x + ring.r + WORDS_GAP + w / 2, (ring.x + ring.r + right) / 2);
+  const toLeft = Math.min(ring.x - ring.r - WORDS_GAP - w / 2, (area.x + ring.x - ring.r) / 2);
+  const tries: Box[] = [
+    at(toRight, ring.y - h / 2),
+    at(toLeft, ring.y - h / 2),
+    at(ring.x, ring.y + ring.r + WORDS_GAP),
+    at(ring.x, ring.y - ring.r - WORDS_GAP - h),
+  ];
   if (measured) {
     // The corner farthest from the Sun, at the bottom on its far side, keeps inside the ring.
     const inner = ring.r - NOTE_GAP;
@@ -622,14 +629,6 @@ export function wordsPlace(
       if (x - w / 2 >= ring.x + NOTE_MARGIN) tries.push(at(x, ring.y + WORDS_GAP));
     }
   }
-  const toRight = Math.max(ring.x + ring.r + WORDS_GAP + w / 2, (ring.x + ring.r + right) / 2);
-  const toLeft = Math.min(ring.x - ring.r - WORDS_GAP - w / 2, (area.x + ring.x - ring.r) / 2);
-  tries.push(
-    at(toRight, ring.y - h / 2),
-    at(toLeft, ring.y - h / 2),
-    at(ring.x, ring.y + ring.r + WORDS_GAP),
-    at(ring.x, ring.y - ring.r - WORDS_GAP - h),
-  );
   const found = tries.find(clear);
   if (found) return found;
   const x = Math.max(area.x + NOTE_MARGIN + w / 2, Math.min(right - NOTE_MARGIN - w / 2, toRight));

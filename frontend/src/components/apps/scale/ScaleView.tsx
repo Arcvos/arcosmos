@@ -1,10 +1,12 @@
-import { ASTRONOMICAL_UNIT, roundToSignificant } from "@arcosmos/astronomy";
+import { roundToSignificant } from "@arcosmos/astronomy";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { groupThousands } from "#/components/apps/format";
 import { inProse, listInProse } from "#/components/apps/head-text";
 import { RadiusBlock } from "#/components/apps/lookup/RadiusBlock";
 import { summaryOfObject } from "#/components/apps/lookup/summary";
 import { seedOf } from "#/components/apps/portrait/ObjectPortrait";
 import {
+  amount,
   diameterText,
   SOLAR_RADII_PER_AU,
   sunsPlace,
@@ -25,7 +27,7 @@ import { bodiesOf, type Far, type Orbit } from "./chain";
 import { ChainCanvas, type ChainBody, type Fact, type GulfFacts } from "./ChainCanvas";
 import { finaleStars, finaleWords, type FinaleStars } from "./finale";
 import { GaiaFinale, type FinalePick } from "./GaiaFinale";
-import { gulfOf, largeInWords, lightTimeText, type Gulf } from "./gulf";
+import { auInKm, gulfOf, inAu, largeInWords, lightTimeText, type Gulf } from "./gulf";
 import { isFinale, type ScaleScene } from "./prototype";
 
 /**
@@ -83,13 +85,14 @@ interface Body {
  * with: the card in the corner was easy to miss (the user's call, 2026-12-15). A scene of
  * orbits puts a body in the Sun's place, the planets' orbits around it as the API gives them
  * (`chain.orbits`): its note says which orbits the body's surface would reach past, and gives
- * its radius in au. On a phone, where the note is a chip, words by the orbits say it. With the
- * Sun itself there, it marks an orbit, and words under its ruler say how far that is in
- * kilometers.
+ * its radius in kilometers. On a phone, where the note is a chip, words by the orbits say it.
+ * With the Sun itself there, it marks an orbit, and words beside its ruler say how far that is
+ * in kilometers, and how many times Earth's.
  *
  * The gulf scene draws the Sun and a star at their true distance apart, the star placed by
- * the distance its page uses (gulf.ts). The ruler gives that distance, and the drawing counts
- * it out in Earth–Sun distances, then kilometers, then the years light takes.
+ * the distance its page uses (gulf.ts). The ruler counts it out in kilometers from the orbit
+ * marked before, then the drawing says how many times that orbit's distance it is, then the
+ * years light takes, and that from there on distances are in light-years.
  *
  * The finale's scenes follow (GaiaFinale, finale.ts): the same two stars drawn by the Gaia
  * viewer's renderer among the stars around them (`neighbors`), out to the whole Galaxy, then
@@ -249,8 +252,8 @@ export function ScaleView({
   const shown = details ? bodies[details.index] : null;
   /**
    * Each body's note in a scene, the scene's subject (the body it adds, last) the lead. A
-   * body in the Sun's place also gives its radius in au, the orbits' unit, and says which
-   * orbits its surface would reach past. A scene that measures an orbit notes no body: the
+   * body in the Sun's place also gives its radius in kilometers, as the orbits' distances are
+   * given, and says which orbits its surface would reach past. A scene that measures an orbit notes no body: the
    * orbit is its subject, and a note only covered it.
    */
   const notesIn = (s: number) => {
@@ -264,7 +267,7 @@ export function ScaleView({
         key={body.name}
         body={body}
         lead={i === lead}
-        inAu={i === inPlace ? auText(body.drawn) : undefined}
+        inKm={i === inPlace ? kmText(body.drawn) : undefined}
         says={i === inPlace ? placeSentences(body.drawn, planetOrbits) : undefined}
         onOpen={() => setDetails({ index: i, open: true })}
       />
@@ -272,8 +275,8 @@ export function ScaleView({
   };
   /**
    * What a scene of orbits says on the drawing: how far the orbit it measures is, in
-   * kilometers; for a body in the Sun's place, on a phone only, which orbits it would reach
-   * past and how far (on a wider screen its note says so).
+   * kilometers and against Earth's; for a body in the Sun's place, on a phone only, which
+   * orbits it would reach past and how far (on a wider screen its note says so).
    */
   const wordsIn = (s: number): Fact[] | null => {
     const sc = chainScenes[s];
@@ -390,14 +393,14 @@ export function ScaleView({
 function BodyNote({
   body,
   lead,
-  inAu,
+  inKm,
   says,
   onOpen,
 }: {
   body: Body;
   lead: boolean;
-  /** Its radius in au, for a body in the Sun's place. */
-  inAu?: string;
+  /** Its radius in kilometers, for a body in the Sun's place. */
+  inKm?: string;
   /** What the scene says of it, in place of its summary. */
   says?: string[];
   onOpen: () => void;
@@ -405,7 +408,7 @@ function BodyNote({
   const openLabel = `${body.name}: show its details`;
   const values: [string, string][] = [
     ["Radius", body.radius],
-    ...(inAu ? [["In au", inAu] as [string, string]] : []),
+    ...(inKm ? [["In km", inKm] as [string, string]] : []),
     ["Across", body.across],
   ];
   const sentences = says ?? body.summary.slice(0, 1);
@@ -490,9 +493,10 @@ function lightYearsText(ly: number) {
 
 /**
  * What the gulf scene shows once the view settles on it: what its ruler measures (the scene's
- * `ruler`), how many Earth–Sun distances away
- * the star is, the same in kilometers, then how long light takes to cross, beside how long
- * sunlight takes to reach Earth. Null without a gulf scene, or its star's distance.
+ * `ruler`), then the distance in words and how many times the orbit the ruler grew from it is
+ * (the one the scene before marked), then how long light takes to cross, beside how long
+ * sunlight takes to reach that orbit, and that this is why distances between stars are given in
+ * light-years. Null without a gulf scene, or its star's distance.
  */
 function useGulfFacts(
   scenes: ScaleScene[],
@@ -500,51 +504,75 @@ function useGulfFacts(
   orbits: PlanetOrbit[],
 ): GulfFacts | null {
   return useMemo(() => {
-    const found = scenes.find((s) => s.scene.kind === "gulf");
+    const at = scenes.findIndex((s) => s.scene.kind === "gulf");
+    const found = scenes[at];
     const scene = found?.scene;
     const gulf = scene?.kind === "gulf" ? gulfs.get(scene.star)?.gulf : null;
     if (!gulf) return null;
-    const earth = orbits.find((o) => o.name === "Earth");
-    const sunlight = earth ? ` Sunlight reaches Earth in ${lightTimeText(earth.au)}.` : "";
+    const before = scenes
+      .slice(0, at)
+      .map((s) => s.scene)
+      .reverse()
+      .find((s) => s.kind === "orbits" && s.mark !== undefined);
+    const from = before?.kind === "orbits" ? orbits.find((o) => o.name === before.mark) : undefined;
+    const times = from
+      ? `about ${groupThousands(roundToSignificant(inAu(gulf.radii) / from.au, 2))} times ${from.name}'s distance from the Sun`
+      : "the distance from the Sun";
+    const sunlight = from ? ` Sunlight reaches ${from.name} in ${lightTimeText(from.au)}.` : "";
+    const years = roundToSignificant(gulf.years, 3);
     return {
-      title: found?.ruler,
-      distance: gulf.au,
-      facts: [
-        { figure: `${gulf.auValue} times`, words: "the distance from Earth to the Sun" },
-        { figure: `${gulf.km} km`, words: `${gulf.kmWords} kilometers` },
-      ],
+      title: found.ruler,
+      distance: gulf.km,
+      facts: [{ figure: `${gulf.kmWords.replace(/^about /, "")} km`, words: times }],
       years: gulf.years,
-      light: {
-        figure: `${roundToSignificant(gulf.years, 3)} years`,
-        words: `Even light, the fastest thing there is, takes that long to cross it.${sunlight}`,
-      },
+      light: [
+        {
+          figure: `${years} years`,
+          words: `Even light, the fastest thing there is, takes that long to cross it.${sunlight}`,
+        },
+        {
+          figure: `${years} light-years`,
+          words:
+            "Out here kilometers stop helping, so distances between stars are measured in light-years: how far light travels in a year.",
+        },
+      ],
     };
   }, [scenes, gulfs, orbits]);
 }
 
 /**
- * How far the orbit marked is from the Sun, in kilometers and astronomical units: the words
- * under the ruler, which gives the au to three digits, as the orbits are written here.
+ * How far the orbit marked is from the Sun, in kilometers, and how many times Earth's: the
+ * words beside the ruler, which gives the kilometers in full.
  */
 function markFacts(sun: Drawn, orbits: PlanetOrbit[], mark: string): Fact[] | null {
   const marked = orbits.find((o) => o.name === mark);
   if (!marked) return null;
-  const km = largeInWords((marked.au * ASTRONOMICAL_UNIT) / 1000, 4).replace(/^about /, "");
-  const au = marked.au.toPrecision(3);
-  const units = au === "1.00" ? "one astronomical unit (au)" : `${au} astronomical units (au)`;
+  const km = largeInWords(auInKm(marked.au)).replace(/^about /, "");
+  const earth = orbits.find((o) => o.name === "Earth");
+  const times =
+    earth && earth !== marked
+      ? `, about ${groupThousands(roundToSignificant(marked.au / earth.au, 2))} times Earth's`
+      : "";
   return [
     {
       figure: `${km} km`,
-      words: `${marked.name}'s average distance from ${inProse(sun.object.canonical_name)}: ${units}`,
+      words: `${marked.name}'s average distance from ${inProse(sun.object.canonical_name)}${times}`,
     },
   ];
 }
 
-/** A body's radius in au, rounded to its uncertainty, as its radius is printed: "3.66 au ± 0.25". */
-function auText(body: Drawn) {
-  const { where, error } = sunsPlace(body.radius);
-  return error ? `${where} au ± ${error}` : `${where} au`;
+/**
+ * A body's radius in kilometers, rounded to its uncertainty as the size comparison's article
+ * rounds a length: "548 ± 38 million km".
+ */
+function kmText(body: Drawn) {
+  const km = auInKm(inAu(body.radius.value));
+  const error = body.radius.relativeError || null;
+  return error ? `${amount(km, error, 4).full} km` : `about ${amount(km, null, 3).text} km`;
 }
+
+/** An orbit's distance from the Sun in words, as a body's place is given: "778 million km". */
+const orbitKm = (p: PlanetOrbit) => `${amount(auInKm(p.au), null, 3).text} km`;
 
 /**
  * Where a body's surface would reach in the Sun's place, against the planets' orbits, worked
@@ -553,7 +581,7 @@ function auText(body: Drawn) {
  */
 function reachOf(body: Drawn, orbits: PlanetOrbit[]) {
   const { au, passed, maybe, next } = sunsPlace(body.radius, orbits);
-  const orbitOf = (p: PlanetOrbit) => `${p.name}'s orbit (${p.au.toPrecision(3)} au)`;
+  const orbitOf = (p: PlanetOrbit) => `${p.name}'s orbit (${orbitKm(p)})`;
   const toward =
     maybe.length > 0
       ? `perhaps as far as ${listInProse(maybe.map(orbitOf))}`
@@ -588,7 +616,7 @@ function placeFacts(body: Drawn, orbits: PlanetOrbit[]): Fact[] {
           words: `${passed.length === 1 ? "would orbit" : "would all orbit"} ${inside}`,
         }
       : { figure: "No planet", words: `would orbit ${inside}` },
-    { figure: auText(body), words: `from its center to its surface, ${toward}` },
+    { figure: kmText(body), words: `from its center to its surface, ${toward}` },
   ];
 }
 

@@ -3570,8 +3570,8 @@ the instructor's keys.
     (`/labs/<lab>/<activity>`; `IN_FRAME` leaves it out).
 - **The scale of the universe** is the next lab, designed in the Claude Doc
   [Scale of the universe lab: design](https://claude.ai/artifact/WppMPQagUbaNiNuvrbSJg6). Its
-  zoom from Earth to Betelgeuse, Betelgeuse in the Sun's place, the Earth–Sun distance, the
-  gulf to Proxima Centauri and the finale in the Galaxy run as a prototype at `/dev/scale`
+  zoom from Earth to Betelgeuse, Betelgeuse in the Sun's place, the planets out to Neptune,
+  the gulf to Proxima Centauri and the finale in the Galaxy run as a prototype at `/dev/scale`
   (`routes/_lab/dev/scale.tsx`, 2026-12-13), in the labs' frame, a 404 outside development
   (`import.meta.env.DEV` in `beforeLoad`). Its scenes are `PROTOTYPE_SCENES` in
   `scale/prototype.ts`: the row's (`PROTOTYPE_CHAIN_SCENES`, 1 to 8), then the finale's.
@@ -3623,9 +3623,9 @@ the instructor's keys.
       reverses it. The turn rides beside the camera (`Place`, not a `Camera` field), and a
       free move keeps it as far as it had got.
     - **A ring inside the body's surface is dashed**, an orbit it would reach past: Mercury
-      to Mars for Betelgeuse, whose surface reaches 3.66 ± 0.25 au, short of Jupiter's
-      5.20. Each is a dark band under a light line (an SVG over the canvas), so it reads
-      over the star.
+      to Mars for Betelgeuse, whose surface reaches 548 ± 38 million km, short of Jupiter's
+      778 million. Each is a dark band under a light line (an SVG over the canvas), so it
+      reads over the star.
     - **Each orbit is named on its ring** (`orbitLabels`), up and to the left first, or at
       the next angle that keeps it in the frame and clear of the cards and other names,
       outermost first, so where the rings crowd (a phone) the innermost go unnamed. The
@@ -3633,56 +3633,73 @@ the instructor's keys.
     - **The body's lead note says** which orbits the surface would reach past, then how far
       it reaches and toward which orbit (`placeSentences`, its `says`), by `sunsPlace`
       (`sizes/article.ts`), which the size comparison's "What if it took the Sun's place?"
-      paragraph uses too. The note adds its radius in au. On a phone, where notes are
-      chips, the same are words below the orbits (`placeFacts`).
-  - **The Earth–Sun distance** (scene 7, 2026-12-15): the same kind of scene with the Sun in
-    its own place (`body` is `sun`) and an orbit marked (`mark: "Earth"`). The flight from
-    scene 6 cross-fades the two in the Sun's place (`placeAt`: one leaving fades over the
-    flight's first half, one arriving from 35% to 85% of it), and a body slides only while it
-    shows. Earth's ring is drawn in the accent color, with a ruler out to it labelled
-    "1.00 au" (`rulerOf`).
-    - **Words under the ruler say what it is** (`markFacts`): "149.6 million km", Earth's
-      average distance from the Sun, one astronomical unit (au). `wordsPlace` (`chain.ts`)
-      puts them under the ruler's middle, inside the ring, where they fit (a window about
-      680 px tall or more); else beside the ring at the ruler's height; else below the ring
-      (a phone).
-    - **Earth's orbit alone, filling the frame** (the user's call, the same day: the scene is
-      to show plainly that its radius is 1 au). It's framed out to Earth's orbit at
-      `ORBIT_FIT` (`reach: "Earth"`), and the other orbits fade out over the flight in
-      (`Place.others`, each ring's `kept`), their names with them. A scene that marks an orbit
-      notes no body (`notesIn` in `ScaleView.tsx`): the Sun's note only covered the orbit. The
-      ruler's label is set larger than the orbits' names, here and across the gulf.
+      paragraph uses too. The note adds its radius in km, and gives each orbit's distance in
+      km ("Jupiter's orbit (778 million km)"), rounded as the size comparison's article
+      rounds a length (`amount`): the lab uses no astronomical units (the user's call,
+      2026-12-15). On a phone, where notes are chips, the same are words below the orbits
+      (`placeFacts`).
+  - **The Solar System's planets** (scene 7, 2026-12-15): the same kind of scene with the Sun
+    in its own place (`body` is `sun`), every planet's orbit drawn, Neptune's marked
+    (`mark: "Neptune"`) and the frame reaching out to it at `ORBIT_FIT` (`reach`).
+    - **Why Neptune, not Earth** (the user's call, the same day): the scene was first Earth's
+      orbit alone, to show what an au is, the one step where the chain zoomed in. Out to
+      Neptune every step grows (about 6 times from scene 6), the Solar System's size joins
+      the chain, and kilometers, a unit everyone knows, replace the au. Its title says "The
+      Solar System's planets", not its edge: the Kuiper belt and the Oort cloud reach far
+      beyond Neptune.
+    - **The flight from scene 6** cross-fades the two bodies in the Sun's place (`placeAt`:
+      one leaving fades over the flight's first half, one arriving from 35% to 85% of it),
+      and a body slides only while it shows. The orbits stay (`Place.others` is 1 in any
+      scene of orbits) and Neptune's comes in from beyond the frame as the view pulls back.
+    - **Neptune's ring is drawn in the accent color**, with a ruler out to it labelled in
+      raw kilometers, "4,498,000,000 km" (`rulerOf`, `kmCount` in `gulf.ts`: four
+      significant digits, then zeros). The label is set larger than the orbits' names, here
+      and across the gulf, and a size smaller on a phone, where the gulf's needs the room.
+    - **Words beside the ruler say what it is** (`markFacts`): "4.5 billion km", Neptune's
+      average distance from the Sun, about 30 times Earth's. `wordsPlace` (`chain.ts`) puts
+      them outside the ring, so they never sit across the orbits inside it: to its right at
+      the ruler's height, else its left, else below it (a phone), else above it. Only where
+      none of those is clear (a 4:3 window), inside the ring under the ruler's middle.
+    - **No notes:** a scene that marks an orbit notes no body (`notesIn` in
+      `ScaleView.tsx`); the Sun's note only covered the orbits.
     - **A ring fades as it shrinks** (`RING_GONE` 2 px to `RING_FULL` 10 px), and a name as
-      its ring does (`LABEL_GONE` 6 px to `LABEL_FULL` 12 px), so the rings shrink into the
-      Sun's point on the way to the gulf instead of piling up.
-  - **The nearest star** (scene 8, 2026-12-15, on the user's request: the Earth–Sun
-    distance, then in kilometers, then that even light takes over 4 years; no spacecraft or
-    human travel times). A fourth kind of scene, `gulf`, frames the Sun and a star alone at
-    their true distance apart, spanning 0.6 of the free area's width (`GULF_SPAN`).
+      its ring does (`LABEL_GONE` 6 px to `LABEL_FULL` 12 px). Mercury's ring is faint at
+      Neptune's scale and it goes unnamed, as Earth's and Venus's do on a phone; on the way
+      to the gulf the rings shrink into the Sun's point instead of piling up.
+  - **The nearest star** (scene 8, 2026-12-15, on the user's request: the distance in raw
+    kilometers, then that even light takes over 4 years; no spacecraft or human travel
+    times). A fourth kind of scene, `gulf`, frames the Sun and a star alone at their true
+    distance apart, spanning 0.6 of the free area's width (`GULF_SPAN`).
     - **The star is off the row** (`Far`, `rowOf`'s `far`): placed its distance from the Sun,
       in solar radii, so nothing else is in between.
     - **Its distance is the one its object page uses** (`distanceMeasurementOf` in
       `lookup/summary.ts`): Proxima's is SIMBAD's parallax, 768.0665 ± 0.0499 mas. `gulfOf`
-      (`scale/gulf.ts`) converts it with `@arcosmos/astronomy` to au (268,551 ± 17), km and
-      light-years (4.24646 ± 0.00028), each rounded to its uncertainty. A star without one is
-      a problem card.
-    - **The flight there** takes at least 7 s (`GULF_SECONDS`). The rings shrink into the
-      Sun, the sky behind fades to black (`uSky` in `chainFragment`), and Earth's ruler grows
-      on a log scale to the star, its label counting the au as it goes (`auCount`).
+      (`scale/gulf.ts`) converts it with `@arcosmos/astronomy` to km (40,174,600,000,000)
+      and light-years (4.24646 ± 0.00028), each rounded to its uncertainty. A star without
+      one is a problem card.
+    - **The flight there** takes at least 7 s (`GULF_SECONDS`). The other orbits fade and
+      Neptune's shrinks into the Sun, the sky behind fades to black (`uSky` in
+      `chainFragment`), and Neptune's ruler grows on a log scale to the star, its label
+      counting the kilometers as it goes (`kmCount`), so the number lengthens: 4,498,000,000
+      to 40,170,000,000,000. At rest the label is the distance rounded to its uncertainty,
+      40,174,600,000,000 km.
     - **A title over the ruler says what it measures** (the user's call, 2026-12-15: without
       it the reader had to look up at the steps pill): "Distance to the nearest star", the
-      scene's `ruler` in `prototype.ts`, over the au label once the view is at rest, a second
-      before the facts (`TITLE_LEAD_MS`). A note in its way lifts it (`liftedClear`): on a
-      phone, the Sun's chip over its point. Where that would take it off the frame, it stays
-      and the notes keep clear of it.
+      scene's `ruler` in `prototype.ts`, over the ruler's label once the view is at rest, a
+      second before the facts (`TITLE_LEAD_MS`). A note in its way lifts it (`liftedClear`):
+      on a phone, the Sun's chip over its point. Where that would take it off the frame, it
+      stays and the notes keep clear of it.
     - **At rest, the facts play once** under the ruler (above it where a card is in the way):
-      "268,551 times the distance from Earth to the Sun", then "40,174,600,000,000 km, about
-      40 trillion kilometers", 1.6 s apart (`FACT_STEP_MS`). Then a pulse of light runs the
-      ruler in as many seconds as it takes years, counting them, and "4.25 years: even light
-      takes that long to cross it", with how long sunlight takes to reach Earth
-      (`lightTimeText`, from Earth's orbit). That headline is to three digits; the star's
-      lead note gives the light-years with their uncertainty and source (its summary).
-      Coming back to the scene, or with reduced motion, they show at once.
+      "40 trillion km, about 8,900 times Neptune's distance from the Sun" (the orbit the
+      scene before marked). Then a pulse of light runs the ruler in 0.7 s for each year light
+      takes (`PULSE_MS_PER_YEAR`, about 3 s), counting the years, and the facts about light (`light`) follow 1.6 s apart
+      (`FACT_STEP_MS`): "4.25 years: even light takes that long to cross it", with how long
+      sunlight takes to reach Neptune (`lightTimeText`, 4 hours 10 minutes); then "4.25
+      light-years": kilometers stop helping out here, so distances between stars are
+      measured in light-years. The finale's distances are all in light-years from there on.
+      That headline is to three digits; the star's lead note gives the light-years with
+      their uncertainty and source (its summary). Coming back to the scene, or with reduced
+      motion, they show at once.
   - **The finale** (scenes 9 to 11, 2026-12-15, `scale/finale.ts`, `GaiaFinale.tsx`): the
     Gaia viewer's own pieces in a set sequence over two scenes, then the viewer itself.
     Nothing under `components/apps/gaia/` changed for it (the user's call: the viewer's
@@ -3692,11 +3709,34 @@ the instructor's keys.
       Milky Way, field loader and star layer, used as they are, but no input moves its
       camera. It is one timeline (`SEQUENCE`, `stageAt`): scene 9 holds at `hold`, and
       scene 10 carries on from there. Opened directly, scene 10 plays the whole of it.
-    - **Scene 9, "Among the stars":** the Sun and Proxima in 3D, still.
+    - **Scene 9, "Among the stars":** the same distance, shown to be in 3D.
       - **It opens where the gulf left off:** looking square across the line from the Sun to
         Proxima Centauri, the two spanning `GULF_SPAN` of the free area about its middle
         (`openingCamera`), only the two and the line between them, with its light-years.
-        Then the sky comes in behind them, and the view holds (`HELD`).
+        Then the sky comes in behind them.
+      - **Then the camera swings round the Sun** (2026-12-15, on the user's report that the
+        scene looked as flat as the gulf's): under "Here is the same distance in 3D space."
+        (`SPACE_WORDS`), it turns 0.75 rad about the Sun (`SPACE_TURN`), the way that sends
+        Proxima away, and rises to look down on the plane (`spaceCamera`, `turnTo`), over 5 s
+        (`SEQUENCE.swing`). The stars behind slide past, which is what reads as depth.
+      - **Rings a light-year apart** come in around the Sun as it rises (`RINGS_LY`, 1 to 4),
+        level with the galactic plane, nearer parts brighter and thicker, drawn by the finale
+        on a canvas of its own (`drawRings`). Proxima lies just beyond the fourth. Each is
+        labelled on the side of the Sun away from Proxima (`ringLabelAt`), where there's room:
+        the outermost and innermost claim theirs first, and on a phone a middle one may give
+        way.
+      - **The fit:** the Sun sits in the middle of the free area (`spaceFit`), raised only
+        where its outermost ring would reach the band kept for the words below (a short
+        window). The user found it in the top third at 1440p on 2026-12-15, when the rings
+        were fitted above the words instead. The outermost ring spans 0.6 of the area's
+        width. In a tall area (a phone) the camera looks down more and the rings take 0.86
+        of the width (`spaceLook`), so their labels have room.
+      - **It holds there swaying** (`HELD`): on round the Sun by up to 0.4 rad and back over
+        50 s (`spaceDrift`), so the stars keep sliding without the layout moving far. The
+        pull-back to the Galaxy starts from wherever it had swayed, the sway dying away
+        (`driftCoast`).
+      - **The line's labels keep to its sides:** the light-years on the upper left side, the
+        names on the other, so they stay clear of the line and each other however it turns.
       - **Level at first:** the viewer's camera keeps the galactic pole up, so the line tilts
         by Proxima's latitude (1.9°). The drawing opens turned level with the gulf's line,
         and turns to the sky's own as the sky comes in.
@@ -3704,8 +3744,9 @@ the instructor's keys.
         drawn on a node of its own with its light lifted to a G ≈ 5 star's (`FOCUS_LIGHT`; a
         draw's alpha scales its light), settling to its own as its neighbors come in.
     - **Scene 10, "Our galaxy",** in stages:
-      1. "And this is only the closest one.";
-      2. the stars within 10 pc (`NEAR_PC`), Alpha Centauri among them, as the line goes;
+      1. "And this is only the closest one.", in the first scene's words' place;
+      2. the stars within 10 pc (`NEAR_PC`), Alpha Centauri among them, as the line and the
+         rings go;
       3. a 16 s pull-back on the viewer's own path to its Milky Way view (`pullBack`,
          `galaxyEnd`), under "Our galaxy holds hundreds of billions of stars.", the Sun
          marked once it's a point;
@@ -3717,6 +3758,14 @@ the instructor's keys.
          17 kpc in `galaxy/shaders.ts`, half at 15).
 
       It then turns slowly, as the viewer does (`SEQUENCE.turn`).
+      - **The disk is centered in the free area** (`galaxyEnd`, `galaxyFit`, 2026-12-15,
+        on the user's report that at 1440p it touched the bottom with inches free above).
+        The viewer's own Milky Way view aims at the galactic center, and a tilted disk's
+        near half looks larger, so the disk sat low. The pull-back ends with its focus
+        moved along the galactic pole under the center until the disk's outline (at
+        `DISK_RADIUS`) is centered, at the viewer's distance unless the disk would then
+        pass 0.92 of the area's height (`GALAXY_FIT`). The focus stays on the pole
+        through the center, so the slow turn keeps the disk where it is.
       - **The line across stays level as it turns** (`acrossEnds`, from the camera's yaw):
         the model's disk is round, so it's a diameter whatever the turn, and a line fixed to
         the disk would shorten to nothing turned toward the viewer. The line to the center
@@ -3724,9 +3773,9 @@ the instructor's keys.
       - **Labels keep clear:** each sits off its line's middle on the side away from the
         other line, and the Sun's name on its far side from the center (`label` in
         `GaiaFinale.tsx`), moving round it as the Galaxy turns.
-    - **Going back to scene 9** flies in to the two, the lines and words fading at once, the
-      neighbors as it nears, the line between the two returning at the end. Going on again
-      replays scene 10 from the hold.
+    - **Going back to scene 9** flies in to the two, as the swing left them, the lines and
+      words fading at once, the neighbors as it nears, the rings, then the line between the
+      two and the words returning at the end. Going on again replays scene 10 from the hold.
     - **How the neighbors come in last:** the field's nodes hold stars at every distance, so
       each node is split as it's uploaded (`splitNear`), its stars within 10 pc going to a
       node of their own, drawn at the neighbors' alpha.
