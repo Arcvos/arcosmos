@@ -29,8 +29,12 @@ export interface Schemas {
      * - `radius` by `estimated_angular_diameter_and_parallax`: the same formula and parallax, from an angular diameter estimated rather than measured (`angular_diameter_limb_darkened_estimated`, from JSDC). It is given only when no measured diameter qualifies, however precise the estimate: an estimate rests on relations calibrated on measured diameters. An estimate whose `angular_diameter_estimate_chi2` is above 5 is skipped, as JSDC itself flags those. Its error includes 2% for the method's biases. It is least reliable for stars unlike those the relations were calibrated on: supergiants, peculiar stars and unresolved binaries.
      * - `radius` by `angular_diameter_and_distance` or `estimated_angular_diameter_and_distance`: as the two above, at a `distance` the literature compilation gives (from a cluster or association the star belongs to, or parallaxes averaged): `R = theta * d * au / (2 R_sun)`, about `107.516 * theta * d` for theta in mas and d in kpc. The compilation lists a distance only where a star's radius should be computed at it, so its parallaxes (masers, say) and distances with an error come before the catalogs' parallaxes, the first usable one it lists first; an asymmetric error counts as its larger side.
      * - `radius` by `luminosity_and_temperature`: by the Stefan-Boltzmann law, `R / R_sun = sqrt(L / L_sun) * (5772 K / T)^2`, with the IAU nominal solar temperature, from a luminosity (or `log_luminosity`) and an effective temperature that one publication in the literature compilation gives together. One sigma: `sigma_R / R = sqrt((sigma_L / 2L)^2 + (2 sigma_T / T)^2)`, or null when either has no error. A `log_luminosity` converts to `L` with each end of its error, `10^(log L + sigma)` and `10^(log L - sigma)`, and the larger side is `sigma_L`. Among several publications, the first luminosity the compilation lists whose publication also gives a temperature. It is given only when no angular diameter can be placed: the luminosity rests on the distance and extinction its paper assumed, and the temperature on a model, so it is the least direct.
+     * - `distance`, the object's distance from the Sun in parsecs, from one measurement:
+     *   - by `parallax`: `1000 / parallax` for the parallax in mas, with one sigma `d * sigma_parallax / parallax`. No zero-point correction is applied, Gaia DR4's included.
+     *   - by `published_distance`: a published `distance` in pc, kpc or ly, converted to parsecs.
+     *   - The measurement is the one the `radius` was computed at, when it was computed from an angular diameter, so the two agree. Else the one a radius would be computed at: the literature compilation's first usable parallax or distance, else SIMBAD's parallax, else the most precise other parallax, Gaia DR4's included, each at least 5 times its error. Else the first `distance` published, with or without an error. None is given when none of those is known: a parallax under 5 sigma gives no distance.
      *
-     * The error of an input is its symmetric error, or the larger side of an asymmetric one; an error of zero counts as none. At most one `radius` is given, by the first method above that has its inputs.
+     * The error of an input is its symmetric error, or the larger side of an asymmetric one; an error of zero counts as none. At most one `radius` is given, by the first method above that has its inputs, and at most one `distance`.
      *
      * Where the literature compilation gives several values of an input, its curators decide which is used by the order they list them in, not by their precision: a value superseded by a better measurement never leads, a more direct method comes first (a parallax before a kinematic distance, a temperature fitted to a spectrum before one adopted), published values come before preprints, and then the more precise and the newer. The values passed over are still listed in `measurements`.
      */
@@ -136,7 +140,7 @@ export interface Schemas {
   }
   /** A value the API computes from published measurements, not one a catalog publishes. It names its method and its inputs, so it can be checked and recomputed. */
   DerivedValue: {
-    /** What the value is: so far only `radius`. */
+    /** What the value is: so far `radius` or `distance`. */
     quantity: string
     /** The value as computed, in full. */
     value: number
@@ -145,7 +149,7 @@ export interface Schemas {
     /** One sigma, propagated to first order from the published errors of the inputs. Null when an input has no error. */
     uncertainty: Schemas['SymmetricUncertainty'] | null
     /** How the value was computed. The field that holds it describes each method. */
-    method: ('angular_diameter_and_parallax' | 'angular_diameter_and_distance' | 'estimated_angular_diameter_and_parallax' | 'estimated_angular_diameter_and_distance' | 'luminosity_and_temperature') | (string & {})
+    method: ('angular_diameter_and_parallax' | 'angular_diameter_and_distance' | 'estimated_angular_diameter_and_parallax' | 'estimated_angular_diameter_and_distance' | 'luminosity_and_temperature' | 'parallax' | 'published_distance') | (string & {})
     /** The published measurements the value was computed from, exactly as `measurements` lists them, with their sources and references. */
     inputs: Schemas['Measurement'][]
   }
@@ -1472,7 +1476,7 @@ export interface Schemas {
     data: Schemas['BrightStar'][]
     metadata: Schemas['BrightStarsMetadata']
   }
-  /** A Hipparcos star. Its position, parallax, Hp and colors are as the catalog publishes them; `distance_from_sun` and `photometry.gaia_estimate` are derived. */
+  /** A Hipparcos star. Its position, parallax, Hp and colors are as the catalog publishes them; `distance_from_sun` and `photometry.gaia_estimate` are derived, the distance from the best measurement any catalog gives, as for the star's object. */
   BrightStar: {
     /** The Arcosmos object with this HIP number, once identity sync has linked one. Request it from /objects by id. */
     object: Schemas['ObjectSummary'] | null
@@ -1486,8 +1490,8 @@ export interface Schemas {
     } | null
     position: Schemas['StarPosition'] & unknown
     parallax: Schemas['Parallax'] & unknown
-    /** Null when the parallax is zero or negative. */
-    distance_from_sun: Schemas['Distance'] | null
+    /** Derived: the star's distance from the Sun in parsecs, the one `GET /objects/{identifier}` gives its `object` in `derived`, with its method and the measurement it came from (see the Object schema's `derived`). So it comes from the literature compilation's distance or parallax where that gives one, else SIMBAD's parallax, else the most precise other one, Gaia DR4's included, and Hipparcos's own `parallax` above only where nothing comes before it. A star with no `object` takes `1000 / parallax` from its Hipparcos parallax. Each parallax must be at least 5 times its error: null where none is, and no distance is published. */
+    distance_from_sun: Schemas['DerivedValue'] | null
     photometry: {
       hp_mag: Schemas['Magnitude'] & unknown
       /** The color B-V, as published. Null for the 1,143 stars the catalog has no color for (it writes zeros there). `uncertainty` is null where the catalog gives an error of zero. */
@@ -1508,7 +1512,7 @@ export interface Schemas {
     }
     /** Derived: Gaia BP - RP from V-I, `-0.01612 + 1.274 (V-I) - 0.08143 (V-I)^2`, for `-0.5 < V-I < 3.5`. Its one sigma is the fit's scatter, 0.082 mag. Null outside that range. */
     bp_rp: Schemas['DerivedMagnitude'] | null
-    /** Derived: `g_mag + 5 log10(parallax / mas) - 10`, with one sigma `sqrt(sigma_G^2 + (5 / ln(10) * sigma_parallax / parallax)^2)`. Null when the parallax is zero or negative, as about 4,000 Hipparcos parallaxes are. No extinction correction. */
+    /** Derived: `g_mag - 5 log10(d / 10 pc)` at the star's `distance_from_sun`, with one sigma `sqrt(sigma_G^2 + (5 / ln(10) * sigma_d / d)^2)`. Its `parallax_uncertainty` is the distance's share, `5 / ln(10) * sigma_d / d`, which for a distance from a parallax is `5 / ln(10) * sigma_parallax / parallax`. Null where the star has no `distance_from_sun`. No extinction correction. */
     absolute_g_mag: Schemas['AbsoluteMagnitude'] | null
   }
   BrightStarsMetadata: {

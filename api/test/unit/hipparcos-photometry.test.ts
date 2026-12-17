@@ -2,9 +2,16 @@
 import { describe, expect, it } from 'vitest'
 import { gaiaEstimate } from '../../src/v1/hipparcos-photometry.ts'
 
-// Betelgeuse (HIP 27989) and Sirius (HIP 32349), as the new reduction publishes them.
-const BETELGEUSE = { hp: 0.4997, hpError: 0.0234, bV: 1.5, bVError: 0.51, vI: 2.32, parallax: 6.55, parallaxError: 0.83 }
-const SIRIUS = { hp: -1.0876, hpError: 0.0024, bV: 0.009, bVError: 0.007, vI: -0.02, parallax: 379.21, parallaxError: 1.58 }
+// Betelgeuse (HIP 27989) and Sirius (HIP 32349), as the new reduction publishes them, at
+// distances from their parallaxes: Betelgeuse's MacLeod et al. 2025 5.8 ± 0.4 mas, the one its
+// radius is computed at, and Sirius's Hipparcos 379.21 ± 1.58 mas.
+const BETELGEUSE = {
+  hp: 0.4997, hpError: 0.0234, bV: 1.5, bVError: 0.51, vI: 2.32, distance: 1000 / 5.8, distanceError: 1000 / 5.8 * 0.4 / 5.8,
+}
+const SIRIUS = {
+  hp: -1.0876, hpError: 0.0024, bV: 0.009, bVError: 0.007, vI: -0.02,
+  distance: 1000 / 379.21, distanceError: 1000 / 379.21 * 1.58 / 379.21,
+}
 
 describe('gaiaEstimate', () => {
   it('takes G from B-V when its error is small, by the published polynomial', () => {
@@ -25,11 +32,12 @@ describe('gaiaEstimate', () => {
     expect(e.g.value).toBeCloseTo(0.4997 + 0.01546 - 0.4308 * 2.32 - 0.01872 * 2.32 ** 2, 12)
     expect(e.g.sigma).toBeCloseTo(Math.hypot(0.08191, 0.0234), 12)
     // A red supergiant: very luminous, very red.
-    expect(e.absoluteG!.value).toBeCloseTo(e.g.value + 5 * Math.log10(6.55) - 10, 12)
+    expect(e.absoluteG!.value).toBeCloseTo(e.g.value + 5 * Math.log10(5.8) - 10, 12)
     expect(e.absoluteG!.value).toBeLessThan(-6)
     expect(e.bpRp!.value).toBeGreaterThan(2.3)
-    expect(e.absoluteG!.parallaxSigma).toBeCloseTo(5 / Math.LN10 * 0.83 / 6.55, 12)
-    expect(e.absoluteG!.sigma).toBeCloseTo(Math.hypot(e.g.sigma, e.absoluteG!.parallaxSigma!), 12)
+    // At a distance from a parallax, the distance's share of the error is the parallax's.
+    expect(e.absoluteG!.distanceSigma).toBeCloseTo(5 / Math.LN10 * 0.4 / 5.8, 12)
+    expect(e.absoluteG!.sigma).toBeCloseTo(Math.hypot(e.g.sigma, e.absoluteG!.distanceSigma!), 12)
   })
 
   it('uses each relation only inside the color range it was fitted in', () => {
@@ -47,8 +55,15 @@ describe('gaiaEstimate', () => {
     expect(gaiaEstimate({ ...SIRIUS, bV: null, bVError: null, vI: null })).toBeNull()
   })
 
-  it('gives no absolute magnitude without a positive parallax', () => {
-    expect(gaiaEstimate({ ...SIRIUS, parallax: -0.4 })!.absoluteG).toBeNull()
-    expect(gaiaEstimate({ ...SIRIUS, parallax: 0 })!.absoluteG).toBeNull()
+  it('gives no absolute magnitude without a distance', () => {
+    expect(gaiaEstimate({ ...SIRIUS, distance: null, distanceError: null })!.absoluteG).toBeNull()
+    expect(gaiaEstimate({ ...SIRIUS, distance: 0 })!.absoluteG).toBeNull()
+  })
+
+  it('gives an absolute magnitude without an error at a distance without one', () => {
+    const e = gaiaEstimate({ ...SIRIUS, distanceError: null })!
+    expect(e.absoluteG!.value).toBeCloseTo(e.g.value - 5 * Math.log10(1000 / 379.21 / 10), 12)
+    expect(e.absoluteG!.distanceSigma).toBeNull()
+    expect(e.absoluteG!.sigma).toBeNull()
   })
 })

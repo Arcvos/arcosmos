@@ -586,14 +586,25 @@ export function columnsOf(spec: RecordTable): string[] {
   return [...columns]
 }
 
-/** A record's rows: its one row, or every row when the catalog keeps several per record. */
-export async function readRecord(sql: Sql, spec: RecordTable, key: string): Promise<Row[]> {
+/**
+ * Several records' rows from one table, by key, in one query: each record's one row (the
+ * first by `order`), or every row in that order when the catalog keeps several per record.
+ * A key with no row has none.
+ */
+export async function readRecordsOf(sql: Sql, spec: RecordTable, keys: string[]): Promise<Map<string, Row[]>> {
+  const byKey = new Map<string, Row[]>(keys.map((key) => [key, []]))
+  if (byKey.size === 0) return byKey
+  const columns = [...new Set([spec.key, ...columnsOf(spec)])]
   const order = spec.order ? sql`order by ${sql(spec.order)}` : sql``
-  const limit = spec.rows === 'all' ? sql`` : sql`limit 1`
   const rows = await sql<Row[]>`
-    select ${sql(columnsOf(spec))} from ${sql(spec.table)}
-    where ${sql(spec.key)} = ${key} ${order} ${limit}`
-  return spec.rank ? inRankOrder(rows, spec.rank) : rows
+    select ${sql(columns)} from ${sql(spec.table)}
+    where ${sql(spec.key)} in ${sql([...byKey.keys()])} ${order}`
+  for (const row of rows) {
+    const list = byKey.get(String(row[spec.key]))
+    if (list && (spec.rows === 'all' || list.length === 0)) list.push(row)
+  }
+  if (spec.rank) for (const [key, list] of byKey) byKey.set(key, inRankOrder(list, spec.rank))
+  return byKey
 }
 
 /** The rows in the order of their values of `rank.column`, any other value last. */
@@ -609,12 +620,18 @@ export function inRankOrder(rows: Row[], rank: NonNullable<RecordTable['rank']>)
 // the first harvest that brings them.
 const UNDEFINED_TABLE = '42P01'
 
-/** A record's rows in each of its companion tables. A companion with no table has none. */
-export function readCompanions(sql: Sql, spec: RecordTable, key: string): Promise<{ spec: RecordTable; rows: Row[] }[]> {
+/** Whether an error is PostgreSQL's for a table that doesn't exist (UNDEFINED_TABLE). */
+export const isUndefinedTable = (err: unknown) => (err as { code?: unknown } | null)?.code === UNDEFINED_TABLE
+
+/**
+ * Several records' rows in each of their table's companion tables, one query per companion.
+ * A companion with no table has none.
+ */
+export function readCompanionsOf(sql: Sql, spec: RecordTable, keys: string[]): Promise<{ spec: RecordTable; rows: Map<string, Row[]> }[]> {
   return Promise.all((spec.companions ?? []).map(async (companion) => ({
     spec: companion,
-    rows: await readRecord(sql, companion, key).catch((err: unknown) => {
-      if ((err as { code?: unknown } | null)?.code === UNDEFINED_TABLE) return []
+    rows: await readRecordsOf(sql, companion, keys).catch((err: unknown) => {
+      if (isUndefinedTable(err)) return new Map(keys.map((key) => [key, [] as Row[]]))
       throw err
     }),
   })))

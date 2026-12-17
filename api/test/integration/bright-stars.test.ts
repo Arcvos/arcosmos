@@ -42,15 +42,48 @@ describeWithDatabase('GET /stars/bright', () => {
       expect(star.photometry.v_i?.value ?? null).toBe(row['V-I'])
       expect(star.position.ra).toBeCloseTo(row.RArad * 180 / Math.PI, 10)
       expect(star.source.record).toBe(String(row.HIP))
+      // The absolute G is at the star's distance, whatever it came from.
+      const distance = star.distance_from_sun
       const expected = gaiaEstimate({
         hp: row.Hpmag, hpError: row.e_Hpmag, bV: row['B-V'], bVError: row['e_B-V'] > 0 ? row['e_B-V'] : null,
-        vI: row['V-I'], parallax: row.Plx, parallaxError: row.e_Plx,
+        vI: row['V-I'], distance: distance?.value ?? null, distanceError: distance?.uncertainty?.value ?? null,
       })
       expect(star.photometry.gaia_estimate?.g_mag.value ?? null).toBe(expected?.g.value ?? null)
       expect(star.photometry.gaia_estimate?.absolute_g_mag?.value ?? null).toBe(expected?.absoluteG?.value ?? null)
-      if (row.Plx > 0) expect(star.distance_from_sun.value).toBe(1000 / row.Plx)
-      else expect(star.distance_from_sun).toBeNull()
+      // A star with no object is placed by its Hipparcos parallax, at 5 sigma or better.
+      if (!star.object) {
+        if (row.Plx > 0 && row.Plx >= 5 * row.e_Plx) {
+          expect(distance).toMatchObject({ quantity: 'distance', value: 1000 / row.Plx, unit: 'pc', method: 'parallax' })
+          expect(distance.inputs[0].source).toEqual(star.source)
+        } else {
+          expect(distance).toBeNull()
+        }
+      }
     }
+  })
+
+  it('gives each star the distance its object\'s page gives it', async () => {
+    const { items } = await allPages(`${BRIGHT}&limit=1000`)
+    const objects = items.filter((s: any) => s.object)
+    expect(objects.length).toBeGreaterThan(150)
+    for (let i = 0; i < objects.length; i += 10) {
+      await Promise.all(objects.slice(i, i + 10).map(async (star: any) => {
+        const { status, body } = await api(`/api/v1/objects/${star.object.id}`)
+        expect(status).toBe(200)
+        const own = body.data.derived.find((d: any) => d.quantity === 'distance') ?? null
+        expect(star.distance_from_sun, star.object.canonical_name).toEqual(own)
+      }))
+    }
+  })
+
+  it('places Betelgeuse at the literature compilation\'s parallax, not Hipparcos\'s', async () => {
+    const { body } = await api(`${BRIGHT}&limit=1000`)
+    const betelgeuse = body.data.find((s: any) => s.hip === 27989)
+    const [input] = betelgeuse.distance_from_sun.inputs
+    expect(input).toMatchObject({ quantity: 'parallax', unit: 'mas', source: { catalog: 'literature' } })
+    expect(betelgeuse.distance_from_sun.value).toBe(1000 / input.value)
+    expect(betelgeuse.distance_from_sun.value).not.toBe(1000 / betelgeuse.parallax.value)
+    expect(body.metadata.catalogs.map((c: any) => c.id)).toContain('literature')
   })
 
   it('names the stars and finds those the nearby-stars table also holds', async () => {

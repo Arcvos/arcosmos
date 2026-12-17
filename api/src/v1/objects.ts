@@ -15,7 +15,7 @@ import {
 } from './gaia-objects.ts'
 import { gaia } from './gaia-sources.ts'
 import {
-  measurementsFrom, num, readCompanions, readRecord, recordLabel, recordTable, reference, text, type Row,
+  type RecordTable, measurementsFrom, num, readCompanionsOf, readRecordsOf, recordLabel, recordTable, reference, text, type Row,
 } from './measurements.ts'
 import {
   AmbiguousSchema, IdentifierSchema, InvalidRequestSchema, UnknownIdentifierSchema, ObjectResponseSchema, json, commonErrors,
@@ -523,6 +523,7 @@ async function loadGaiaObject(sql: Sql, sourceId: bigint) {
   if (!row) throw new ApiError(404, 'not_found', `No object has id ${summary.id}.`)
   const release = catalogs[0]?.release ?? null
   const source: Source = { catalog: GAIA_DR3, release, record: String(sourceId) }
+  const measurements = gaiaMeasurements(row, source)
   return {
     data: {
       ...summary,
@@ -534,8 +535,8 @@ async function loadGaiaObject(sql: Sql, sourceId: bigint) {
         sources: [{ catalog: GAIA_DR3, release, confidence: 1, method: 'catalog_record' }],
       }],
       relations: [],
-      measurements: gaiaMeasurements(row, source),
-      derived: [],
+      measurements,
+      derived: derivedValues([measurements]),
       sources: [{
         catalog: GAIA_DR3, release, record: String(sourceId),
         match: { method: 'catalog_record', confidence: 1 },
@@ -560,6 +561,7 @@ async function loadGaiaDr4Object(sql: Sql, sourceId: bigint) {
   const source: Source = { catalog: GAIA_DR4, release, record: String(sourceId) }
   const match = await gaia().dr3Of(sourceId)
   const dr3 = match === null ? null : String(match.source)
+  const measurements = gaiaDr4Measurements(row, source)
   return {
     data: {
       ...summary,
@@ -578,8 +580,8 @@ async function loadGaiaDr4Object(sql: Sql, sourceId: bigint) {
         }] : []),
       ],
       relations: [],
-      measurements: gaiaDr4Measurements(row, source),
-      derived: [],
+      measurements,
+      derived: derivedValues([measurements]),
       sources: [
         { catalog: GAIA_DR4, release, record: String(sourceId), match: { method: 'catalog_record', confidence: 1 } },
         ...(dr3 ? [{
@@ -678,7 +680,7 @@ export async function loadObject(sql: Sql, id: string) {
 
   const [read, fromDr4] = await Promise.all([readRecords(sql, records), dr4OfStored(sql, identifiers)])
   const measurements: Measurement[] = [...read.flatMap((r) => r.measurements), ...fromDr4.flatMap((d) => d.measurements)]
-  const derived = derivedValues(read.flatMap((r) => r.byRow))
+  const derived = derivedValues(read.flatMap((r) => r.byRow), fromDr4.flatMap((d) => d.measurements))
 
   const catalogs = await catalogInfo(sql, [
     ...records.map((r) => r.catalog_id),
@@ -735,20 +737,34 @@ interface RecordRef {
  * of them. `byRow` keeps them by row, so a row's values can be read together. The rows of a
  * record's companion tables (SIMBAD's magnitudes) follow, under the same source.
  */
-export function readRecords<R extends RecordRef>(sql: Sql, records: R[]) {
-  return Promise.all(records.map(async (r) => {
-    const target = recordTable(r.catalog_id, r.record_key)
+export async function readRecords<R extends RecordRef>(sql: Sql, records: R[]) {
+  // One query per table and per companion, for every record read from it, however many
+  // objects they belong to.
+  const targets = records.map((r) => recordTable(r.catalog_id, r.record_key))
+  const keys = new Map<RecordTable, Set<string>>()
+  for (const target of targets) {
+    if (!target) continue
+    let set = keys.get(target.spec)
+    if (!set) keys.set(target.spec, set = new Set())
+    set.add(target.key)
+  }
+  const read = new Map(await Promise.all([...keys].map(async ([spec, set]) => {
+    const [rows, companions] = await Promise.all([readRecordsOf(sql, spec, [...set]), readCompanionsOf(sql, spec, [...set])])
+    return [spec, { rows, companions }] as const
+  })))
+
+  return records.map((r, i) => {
+    const target = targets[i]
     const source: Source = { catalog: r.catalog_id, release: r.release, record: recordLabel(r.catalog_id, r.record_key) }
-    if (!target) return { record: r, row: null, source, byRow: [], measurements: [] }
-    const [rows, companions] = await Promise.all([
-      readRecord(sql, target.spec, target.key), readCompanions(sql, target.spec, target.key),
-    ])
+    const tables = target && read.get(target.spec)
+    if (!target || !tables) return { record: r, row: null, source, byRow: [], measurements: [] }
+    const rows = tables.rows.get(target.key) ?? []
     const byRow = [
       ...rows.map((row) => measurementsFrom(target.spec, row, source)),
-      ...companions.flatMap((c) => c.rows.map((row) => measurementsFrom(c.spec, row, source))),
+      ...tables.companions.flatMap((c) => (c.rows.get(target.key) ?? []).map((row) => measurementsFrom(c.spec, row, source))),
     ]
     return { record: r, row: rows[0] ?? null, source, byRow, measurements: byRow.flat() }
-  }))
+  })
 }
 
 /**

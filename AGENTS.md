@@ -476,7 +476,8 @@ this file win.
     each end of its error, so WOH G64's and μ Cep's derived radius errors changed on
     2026-12-04 (± 90.9 to ± 96.0, ± 321.5 to ± 244.1 R☉).
   - The Hipparcos stars' estimated absolute G (`hipparcos-photometry.ts`) is G less
-    `distanceModulus(distanceFromParallax(…))`. The apps add `distanceModulusPc` to an
+    `distanceModulus` at the star's distance from the Sun (its object's derived distance).
+    The apps add `distanceModulusPc` to an
     absolute magnitude (the H–R diagram, the Gaia app, the neighborhood's names).
   - **Every unit a measurement is written in** is in `MEASUREMENT_UNITS` (`schemas.ts`), which
     the Measurement schema's description lists. `test/unit/units.test.ts` holds every record
@@ -677,9 +678,9 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
     - Production needs `pnpm ingest:prod solar-system`, then `identity`, before the API's
       deploy: the API reads the entries' new `reference` and `url` columns.
   - `derived` holds values the API computes from those measurements, each with its `method`
-    and its `inputs` (the measurements used, as listed). So far a star's radius
-    (`derived.ts`, rules in the `derived` field's description), at most one, by the first
-    method that has its inputs:
+    and its `inputs` (the measurements used, as listed). So far a star's radius and an
+    object's distance from the Sun (`derived.ts`, rules in the `derived` field's
+    description). The radius, at most one, by the first method that has its inputs:
     1. `angular_diameter_and_parallax`, from a measured diameter and a parallax:
        - the diameter is the most precise limb-darkened one with an error;
        - it must lie within 1 to 1.2 times its row's uniform disk, which catches about 70
@@ -705,6 +706,26 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
        temperature, whatever their errors. Null uncertainty when the paper gives no errors. A log luminosity converts with each end of
        its error, and the larger side counts. Only from the compilation: the Exoplanet
        Archive's composite values mix papers, and its hosts publish radii anyway.
+  - **An object's distance from the Sun** (`distance` in `derived`, `distanceFromSun` in
+    `derived.ts`, 2026-12-17, on the user's request that the Gaia viewer place Betelgeuse
+    where its page does), at most one:
+    1. the distance the derived radius was computed at, when it came from an angular
+       diameter;
+    2. else `radiusDistance`'s choice: the literature compilation's first usable parallax or
+       distance, then SIMBAD's parallax at 5 sigma or better, then the most precise such
+       parallax (Gaia DR4's included);
+    3. else the first distance published (pc, kpc or ly), whatever its error.
+
+    Its method is `parallax` (1000 / parallax, the error to first order) or
+    `published_distance` (converted to pc, an asymmetric error as its larger side), with the
+    one measurement used as its input. None where only a parallax under 5 sigma is known.
+    - **The apps read it rather than a rule of their own,** so every app places an object
+      alike: the lookup's summary (`distanceMeasurementOf`), the size comparison's article,
+      the scale lab's gulf, and through `GET /stars/bright` the Gaia viewer, the H–R
+      diagram and `/brightest-stars`. The key facts still show the published parallax
+      (`factFor` takes only a derived radius).
+    - ESA's unreliable-astrometry flag and DR4's zero-point aren't applied, as for the
+      radius: Aludra (Hipparcos 1.64 ± 0.40 mas) is placed by Gaia DR4's 1.556 ± 0.211.
 - **Any Gaia DR3 source is an object, without a stored row** (`gaia-objects.ts`,
   `gaia-sources.ts`). About 14.5 million Gaia DR3 ids reach a stored object through SIMBAD;
   the other 1.8 billion sources are read from the Gaia tiles on R2 when asked for.
@@ -1088,7 +1109,20 @@ limit, 100 positions at one request per 10, and stored objects only for now.
     - No extinction correction, which matters at these distances.
   - The file has no null marker: zeros in B−V, its error and V−I together mean no color
     (`hipparcosColorless` in `measurements.ts`), and an error of zero beside a color means
-    none given. About 4,000 parallaxes are zero or negative, and give no distance.
+    none given. About 4,000 parallaxes are zero or negative.
+  - **`distance_from_sun` is the star's object's derived distance** (`distancesOf` in
+    `distances.ts`, 2026-12-17), so a star sits where its object page puts it: Betelgeuse at
+    MacLeod et al. 2025's 5.8 mas (172 pc), not Hipparcos's 6.55 (153 pc). A star with no
+    object gets 1000 / its Hipparcos parallax at 5 sigma or better; null otherwise. The
+    inputs' catalogs join `metadata.catalogs`. It replaced a distance from Hipparcos's
+    parallax alone, a breaking change made while nobody used the API (the changeset
+    `distance-from-sun`).
+    - A page's objects are read together: `readRecords` reads each record table once for
+      all of them (`readRecordsOf`, `readCompanionsOf` in `measurements.ts`), and Gaia DR4
+      only for objects whose stored records don't settle the distance (`distanceSettled`):
+      four columns at the source's location (`gaia().dr4Parallax`, `DR4_PARALLAX_COLUMNS`).
+    - `gaia_estimate.absolute_g_mag` is computed at that distance, and its
+      `parallax_uncertainty` is the distance's share of its error.
   - `nearby_star` names the star's row in `nearby.stars`, through its object and
     `nearby.star_objects`, so a client joining the two lists doesn't count a star twice.
   - Identity sync links Hipparcos stars to objects by HIP number (`_link_hipparcos`), so run
@@ -1898,8 +1932,8 @@ meant to bring visitors from search, so every public page is built to be found:
     in light-years, its radius beside the Sun's or Earth's, a star's temperature, a planet's
     period. Each number names the value it came from and keeps its uncertainty: published
     values as published, a distance from a parallax and a ratio of radii rounded to theirs.
-    The distance is the one the derived radius used where there is one, else a parallax at
-    5 sigma or better (SIMBAD's first), else a published distance. A star or planet with a
+    The distance is the API's derived one (Objects, above), so the Gaia viewer and the H–R
+    diagram place the star there too. A star or planet with a
     radius links to its size comparison beside the Sun or Earth, at that comparison's
     canonical address, built from the page's own key (`canonicalPairKey`), so no redirect.
   - Canonical names are SIMBAD's main ids, so some slugs are designations or SIMBAD's
@@ -1984,8 +2018,8 @@ meant to bring visitors from search, so every public page is built to be found:
   - `/nearest-stars`: the nearby-stars table's first 100 rows by distance (`GET /stars`),
     less the Sun's own. Distances are the API's, rounded to their uncertainty; parallaxes
     and magnitudes as published, CNS5's G from Hipparcos marked.
-  - `/brightest-stars`: Hipparcos's 100 brightest by Hp (`GET /stars/bright`). A distance
-    only where the parallax is at least 5 sigma.
+  - `/brightest-stars`: Hipparcos's 100 brightest by Hp (`GET /stars/bright`), each at the
+    API's distance, the one its page gives; a dash where the API gives none.
   - `/largest-stars`: a hand-picked set of well-known large stars (`LARGE_STARS` in
     `components/lists/large-stars.ts`), each fetched with `GET /objects/{q}` and ranked by
     the radius the lookup leads with (`starRadius`), with its evidence. A star whose only
@@ -2883,8 +2917,10 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     every star brighter than Hp 2 and many to Hp 3, since they saturate its detectors.
     - The page's loader asks `GET /stars/bright?hp_mag_max=3 mag` (165 stars) with the nearby
       stars (`viewGaia`), so the field hides Gaia's copies from its first node.
-    - Each is one of the map's own stars, key `hip:<n>`, at 1000 / Hipparcos's parallax where
-      that is at least 5 times its error (not Alnilam or Aludra), drawn by the API's
+    - Each is one of the map's own stars, key `hip:<n>`, at the API's `distance_from_sun`,
+      the distance its object page gives (Hipparcos's parallax only for a star with no
+      object). A star the API gives no distance isn't placed, and says why (`noDistance`).
+      Drawn by the API's
       `gaia_estimate` of its absolute G and BP − RP (white where it gives no BP − RP).
     - One whose row in the nearby-stars table the map draws (`nearby_star`) is left to that
       row, and a bright pick turns into that row's once it loads (searching Vega).
@@ -2903,7 +2939,8 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       is linked to neither. Found, one is flown to and picked; one that can't be placed says
       why, and the field is tried.
     - Picked, the panel (`brightFacts`, `BrightStarCard` in `StarDetails.tsx`) gives
-      Hipparcos's values as published and the estimates rounded.
+      Hipparcos's values as published and the estimates rounded. "From the Sun" names the
+      distance's source, and a note says when it isn't Hipparcos's parallax.
     - Checked in headless Chrome on 2026-12-04: Antares, Rigel, Betelgeuse and Mizar by
       name, Alnilam's notice, Vega as its nearby row, and a click on Rigel.
   - **The pick shows in the panel**, in place of the origin: its title, type and key facts,
@@ -3250,8 +3287,9 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     - One the nearby-stars table holds (`nearby_star`, and plotted) keeps its own point and
       only gets its name. The others are **marked** (✦) from `gaia_estimate`, with bars one
       sigma long each way: about 100, among them every supergiant.
-    - A marked star needs an estimated BP − RP and absolute G and a parallax of at least 5
-      sigma (`MIN_PARALLAX_OVER_ERROR`). The rest are counted as unplaced.
+    - A marked star needs an estimated BP − RP and absolute G and the API's
+      `distance_from_sun`, the distance its page gives. The rest are counted as unplaced.
+      The parallax filter reads its distance over its error.
     - They're chosen for being bright, not near, so the census never counts them, the
       selection box ignores them, and the panel's notice says so. The distance and parallax
       filters apply to them.

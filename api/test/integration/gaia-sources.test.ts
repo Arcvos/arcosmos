@@ -39,7 +39,7 @@ describeWithDatabase('a Gaia source with no stored object', () => {
       select release_identifier as release from catalog_releases where catalog_id = 'gaia-dr3' and status = 'active'`
     const source = { catalog: 'gaia-dr3', release, record: String(UNNAMED_SOURCE) }
     expect(body.data).toMatchObject({
-      id: UNNAMED_ID, canonical_name: UNNAMED, object_type: null, relations: [], derived: [],
+      id: UNNAMED_ID, canonical_name: UNNAMED, object_type: null, relations: [],
       position: { ra: 150.0032320977235, dec: -61.413295722948135, frame: 'ICRS', epoch: 2016 },
       identifiers: [{ identifier: UNNAMED, namespace: 'gaia_dr3' }],
       sources: [source],
@@ -47,6 +47,10 @@ describeWithDatabase('a Gaia source with no stored object', () => {
     const parallax = body.data.measurements.find((m: any) => m.quantity === 'parallax')
     expect(parallax).toMatchObject({ value: 29.891442544151666, unit: 'mas', source })
     expect(parallax.uncertainty.value).toBe(0.012024278)
+    // Its distance from the Sun, from Gaia's parallax.
+    expect(body.data.derived).toEqual([expect.objectContaining({
+      quantity: 'distance', value: 1000 / parallax.value, unit: 'pc', method: 'parallax', inputs: [parallax],
+    })])
     expect(body.metadata.resolution).toMatchObject({ method: 'identifier', namespace: 'gaia_dr3', source_catalog: 'gaia-dr3' })
     expect(body.metadata.catalogs.map((c: any) => c.id)).toEqual(['gaia-dr3'])
     expect(body.metadata.catalogs[0].citation).toMatch(/Gaia Collaboration/)

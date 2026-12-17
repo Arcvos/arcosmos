@@ -46,6 +46,12 @@ export const DR4_CLASS_COLUMNS = [
   'in_qso_candidates', 'in_galaxy_candidates',
 ]
 
+/**
+ * The core's columns a DR4 parallax is read from (gaiaDr4Measurements): the value, its error,
+ * the solution it came from and ESA's flag on the astrometry. They sit side by side in its files.
+ */
+export const DR4_PARALLAX_COLUMNS = ['parallax', 'parallax_error', 'astrometry_origin', 'unreliable_astrometry']
+
 /** A Gaia DR4 source that exists, and the DR3 source it probably is (dr3_source_id), if any. */
 export interface Dr4Link {
   dr3: bigint | null
@@ -69,6 +75,11 @@ export interface GaiaLookup {
    * such source; all null without a companion build.
    */
   dr4Class(sourceId: bigint): Promise<Row | null>
+  /**
+   * The source's DR4_PARALLAX_COLUMNS, from its row when that was read, else from the core's
+   * chunks of those columns alone (about 0.1 MB). Null when Gaia DR4 has no such source.
+   */
+  dr4Parallax(sourceId: bigint): Promise<Row | null>
   /**
    * The Gaia DR4 source a DR3 source probably is: the same number when that DR4 source's
    * dr3_source_id names it (97% of them), else the links build's, confirmed the same way,
@@ -100,7 +111,8 @@ export interface GaiaLookup {
 
 const NONE: GaiaLookup = {
   dr3: async () => null, exists: async () => false,
-  dr4: async () => null, dr4Link: async () => null, dr4Class: async () => null, dr4Of: async () => null,
+  dr4: async () => null, dr4Link: async () => null, dr4Class: async () => null, dr4Parallax: async () => null,
+  dr4Of: async () => null,
   dr3Of: async () => null, sameNumberDr3: async () => null, dr3Cone: async () => null,
 }
 const request = new AsyncLocalStorage<GaiaLookup>()
@@ -118,6 +130,7 @@ interface Kept {
   dr4Locations: Map<bigint, Promise<Located | null>>
   dr4Rows: Map<bigint, Promise<Row | null>>
   dr4Classes: Map<bigint, Promise<Row | null>>
+  dr4Parallaxes: Map<bigint, Promise<Row | null>>
   dr4Of: Map<bigint, Promise<GaiaMatch | null>>
   sameNumber: Map<bigint, Promise<bigint | null>>
 }
@@ -129,7 +142,8 @@ function keptFor(bucket: R2Bucket): Kept {
   if (!found) {
     kept.set(bucket, found = {
       locations: new Map(), rows: new Map(),
-      dr4Locations: new Map(), dr4Rows: new Map(), dr4Classes: new Map(), dr4Of: new Map(), sameNumber: new Map(),
+      dr4Locations: new Map(), dr4Rows: new Map(), dr4Classes: new Map(), dr4Parallaxes: new Map(), dr4Of: new Map(),
+      sameNumber: new Map(),
     })
   }
   return found
@@ -197,7 +211,7 @@ const sourceIdOf = (value: unknown): bigint | null =>
  */
 export function gaiaLookup(bucket: R2Bucket | undefined, admit: () => Promise<void> = async () => {}): GaiaLookup {
   if (!bucket) return NONE
-  const { locations, rows, dr4Locations, dr4Rows, dr4Classes, dr4Of, sameNumber } = keptFor(bucket)
+  const { locations, rows, dr4Locations, dr4Rows, dr4Classes, dr4Parallaxes, dr4Of, sameNumber } = keptFor(bucket)
   const readTiles = async <T>(fn: () => Promise<T>): Promise<T> => {
     await admit()
     return tiles(fn)
@@ -298,6 +312,21 @@ export function gaiaLookup(bucket: R2Bucket | undefined, admit: () => Promise<vo
         if (!companion) return Object.fromEntries(DR4_CLASS_COLUMNS.map((c) => [c, null]))
         const where: SourceLocation = { path: location.path, group: location.group, index: location.index }
         return readTiles(() => companion.columnsAt(where, DR4_CLASS_COLUMNS))
+      })
+    },
+    async dr4Parallax(sourceId) {
+      const read = dr4Rows.get(sourceId)
+      if (read) {
+        const row = await read
+        return row && Object.fromEntries(DR4_PARALLAX_COLUMNS.map((c) => [c, row[c] ?? null]))
+      }
+      const catalog = await build(bucket, GAIA_PREFIXES.dr4)
+      if (!catalog) return null
+      return remember(dr4Parallaxes, sourceId, LOCATIONS_KEPT, async () => {
+        const location = await locateDr4(catalog, sourceId)
+        if (!location) return null
+        const where: SourceLocation = { path: location.path, group: location.group, index: location.index }
+        return readTiles(() => catalog.columnsAt(where, DR4_PARALLAX_COLUMNS))
       })
     },
     dr4Of(dr3SourceId) {

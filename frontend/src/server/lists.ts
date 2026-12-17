@@ -85,7 +85,10 @@ export const nearestStars = createServerFn({ method: "GET" }).handler(async () =
   };
 });
 
-/** The brightest stars Hipparcos measured, brightest first (GET /stars/bright). */
+/**
+ * The brightest stars Hipparcos measured, brightest first (GET /stars/bright), each at the
+ * API's distance from the Sun, the one its object page gives.
+ */
 export const brightestStars = createServerFn({ method: "GET" }).handler(async () => {
   const res = await api("lists").stars.bright.$get({ query: { limit: String(LIST_LENGTH) } });
   const body = dataOf(await res.json());
@@ -99,7 +102,11 @@ export const brightestStars = createServerFn({ method: "GET" }).handler(async ()
     hp: star.photometry.hp_mag,
     bv: star.photometry.b_v,
     parallax: star.parallax,
-    distance: star.distance_from_sun,
+    distance: star.distance_from_sun && {
+      value: star.distance_from_sun.value,
+      unit: star.distance_from_sun.unit,
+      uncertainty: star.distance_from_sun.uncertainty,
+    },
   }));
   return {
     origin: apiOrigin(),

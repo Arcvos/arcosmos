@@ -6,21 +6,27 @@
 // the G, BP - RP and absolute G Gaia would have measured (hipparcos-photometry.ts), so
 // that a supergiant can be placed beside the nearby stars' Gaia photometry.
 //
+// Its distance from the Sun is its object's, as GET /objects gives it (distances.ts), so a
+// star is placed where its own page says it is: Hipparcos's parallax only where nothing
+// better leads, such as the literature compilation's or SIMBAD's.
+//
 // A page is an index range scan on Hp; names and the star's row in the nearby-stars table
 // are joined to the page only.
 import { z } from '@hono/zod-openapi'
 import type { Sql } from '../db.ts'
+import { distanceFromSun } from './derived.ts'
+import { distancesOf } from './distances.ts'
 import { GAIA_RELATIONS_BIBCODE, gaiaEstimate } from './hipparcos-photometry.ts'
-import { hipparcosColorless } from './measurements.ts'
+import { hipparcosColorless, measurementsFrom, recordTable } from './measurements.ts'
 import { invalidQuery, pageParams, symmetric } from './nearby.ts'
 import { catalogInfo } from './objects.ts'
 import { openEnum } from './open-enums.ts'
 import { MAGNITUDE, echoQuantity, parseQuantity, quantityEchoSchema, quantityParam, type Quantity } from './quantities.ts'
 import { apiRoute, createRouter, cursorParam } from './router.ts'
 import {
-  AbsoluteMagnitudeSchema, CatalogSchema, DerivedMagnitudeSchema, DistanceSchema, InvalidRequestSchema,
+  AbsoluteMagnitudeSchema, CatalogSchema, DerivedMagnitudeSchema, DerivedValueSchema, InvalidRequestSchema,
   MagnitudeSchema, ObjectSummarySchema, PageSchema, ParallaxSchema, SourceSchema, StarPositionSchema,
-  commonErrors, json, orNull,
+  commonErrors, json, orNull, type DerivedValue,
 } from './schemas.ts'
 
 const CATALOG = 'hipparcos'
@@ -47,9 +53,10 @@ const GaiaEstimateSchema = z.object({
       + '`-0.5 < V-I < 3.5`. Its one sigma is the fit\'s scatter, 0.082 mag. Null outside that range.',
   }),
   absolute_g_mag: orNull(AbsoluteMagnitudeSchema).openapi({
-    description: 'Derived: `g_mag + 5 log10(parallax / mas) - 10`, with one sigma '
-      + '`sqrt(sigma_G^2 + (5 / ln(10) * sigma_parallax / parallax)^2)`. Null when the parallax is zero or '
-      + 'negative, as about 4,000 Hipparcos parallaxes are. No extinction correction.',
+    description: 'Derived: `g_mag - 5 log10(d / 10 pc)` at the star\'s `distance_from_sun`, with one sigma '
+      + '`sqrt(sigma_G^2 + (5 / ln(10) * sigma_d / d)^2)`. Its `parallax_uncertainty` is the distance\'s share, '
+      + '`5 / ln(10) * sigma_d / d`, which for a distance from a parallax is `5 / ln(10) * sigma_parallax / '
+      + 'parallax`. Null where the star has no `distance_from_sun`. No extinction correction.',
   }),
 }).openapi('GaiaEstimate', {
   description: 'What Gaia would have measured, estimated from Hipparcos photometry: not Gaia measurements. '
@@ -77,8 +84,16 @@ const BrightStarSchema = z.object({
   position: StarPositionSchema.openapi({
     description: 'As published, at epoch J1991.25, converted from radians to degrees.',
   }),
-  parallax: ParallaxSchema.openapi({ description: 'As published. It can be zero or negative.' }),
-  distance_from_sun: orNull(DistanceSchema).openapi({ description: 'Null when the parallax is zero or negative.' }),
+  parallax: ParallaxSchema.openapi({ description: 'Hipparcos\'s, as published. It can be zero or negative.' }),
+  distance_from_sun: orNull(DerivedValueSchema).openapi({
+    description: 'Derived: the star\'s distance from the Sun in parsecs, the one `GET /objects/{identifier}` gives '
+      + 'its `object` in `derived`, with its method and the measurement it came from (see the Object '
+      + 'schema\'s `derived`). So it comes from the literature compilation\'s distance or parallax where that '
+      + 'gives one, else SIMBAD\'s parallax, else the most precise other one, Gaia DR4\'s included, and Hipparcos\'s '
+      + 'own `parallax` above only where nothing comes before it. A star with no `object` takes `1000 / parallax` '
+      + 'from its Hipparcos parallax. Each parallax must be at least 5 times its error: null where none is, and '
+      + 'no distance is published.',
+  }),
   photometry: z.object({
     hp_mag: MagnitudeSchema.openapi({ description: 'The Hipparcos magnitude Hp, with the error of its mean.' }),
     b_v: orNull(MagnitudeSchema).openapi({
@@ -94,7 +109,8 @@ const BrightStarSchema = z.object({
   source: SourceSchema,
 }).openapi('BrightStar', {
   description: 'A Hipparcos star. Its position, parallax, Hp and colors are as the catalog publishes them; '
-    + '`distance_from_sun` and `photometry.gaia_estimate` are derived.',
+    + '`distance_from_sun` and `photometry.gaia_estimate` are derived, the distance from the best measurement '
+    + 'any catalog gives, as for the star\'s object.',
 })
 
 const magnitudeEcho = quantityEchoSchema(MAGNITUDE).nullable()
@@ -121,11 +137,17 @@ const DESCRIPTION = [
   '**Why it exists.** The stars that look brightest are mostly luminous and far away: Betelgeuse, Rigel, '
     + 'Antares, Deneb. They saturate Gaia, and lie beyond the nearby-stars table (`GET /stars`, to about 100 pc), '
     + 'so neither has them. Hipparcos measured their parallaxes.',
-  '**Published and derived.** Position, parallax, Hp, B-V and V-I are as published. `distance_from_sun` is '
-    + '`1000 / parallax`. `photometry.gaia_estimate` holds the G, BP - RP and absolute G that Gaia would have '
-    + 'measured, estimated from Hp and the colors by Gaia EDR3\'s published relations (see GaiaEstimate), each '
-    + 'with its uncertainty. No extinction correction is applied, and at these distances it matters: dust dims '
-    + 'and reddens some of these stars by several tenths of a magnitude.',
+  '**Published and derived.** Position, parallax, Hp, B-V and V-I are as published. `photometry.gaia_estimate` '
+    + 'holds the G, BP - RP and absolute G that Gaia would have measured, estimated from Hp and the colors by Gaia '
+    + 'EDR3\'s published relations (see GaiaEstimate), each with its uncertainty. No extinction correction is '
+    + 'applied, and at these distances it matters: dust dims and reddens some of these stars by several tenths of '
+    + 'a magnitude.',
+  '**Distance.** `distance_from_sun` is the distance `GET /objects/{identifier}` gives the star\'s object, '
+    + 'so a star is placed where its own page puts it, with the measurement it came from. Hipparcos\'s parallax '
+    + 'is the last resort: the literature compilation\'s choice comes first (Betelgeuse\'s is a 2025 parallax '
+    + 'fitted to Hipparcos and radio positions), then SIMBAD\'s parallax, often Gaia\'s or a newer reduction\'s, '
+    + 'then the most precise other one. The absolute G is computed at the same distance. Each parallax must be '
+    + 'at least 5 times its error, so a star with none has no distance and no absolute G.',
   '**The same star in the nearby-stars table.** A bright star within about 100 pc can be in both. '
     + '`nearby_star` names its row there, so the two lists can be joined without counting a star twice.',
   '**Order.** By Hp, then by HIP number.',
@@ -224,8 +246,10 @@ export async function listBrightStars(sql: Sql, query: ListQuery) {
   const more = rows.length > query.limit
   const page = more ? rows.slice(0, query.limit) : rows
   const last = page.at(-1)
+  const distances = await distancesOf(sql, page.flatMap((r) => (r.object_id ? [r.object_id] : [])))
+  const data = page.map((row) => star(row, distanceOf(row, distances)))
   return {
-    data: page.map(star),
+    data,
     query: { hp_mag_max: max && echoQuantity(MAGNITUDE, max as Quantity<'mag'>) },
     page: {
       limit: query.limit,
@@ -237,24 +261,38 @@ export async function listBrightStars(sql: Sql, query: ListQuery) {
       // Most HIP numbers reach an object through SIMBAD's identifiers, which also name it.
       ...(page.some((r) => r.object_id !== null) ? ['simbad'] : []),
       ...(page.some((r) => r.nearby_catalog !== null) ? ['nearby-stars'] : []),
+      // Where each distance came from.
+      ...data.flatMap((s) => s.distance_from_sun?.inputs.map((m) => m.source.catalog) ?? []),
     ],
   }
 }
 
 const DEG_PER_RAD = 180 / Math.PI
 
-function star(row: Row): BrightStar {
+/**
+ * A star's distance from the Sun: its object's, as GET /objects gives it, else, with no
+ * object, the one its Hipparcos parallax gives by the same rule.
+ */
+function distanceOf(row: Row, distances: Map<string, DerivedValue | null>): DerivedValue | null {
+  if (row.object_id) return distances.get(row.object_id) ?? null
+  const target = recordTable(CATALOG, String(row.HIP))
+  if (!target) return null
+  const source = { catalog: CATALOG, release: row.release, record: String(row.HIP) }
+  return distanceFromSun(measurementsFrom(target.spec, row as unknown as Record<string, unknown>, source), null)
+}
+
+function star(row: Row, distance: DerivedValue | null): BrightStar {
   const colorless = hipparcosColorless(row as unknown as Record<string, unknown>)
   const bV = colorless ? null : row['B-V']
   const vI = colorless ? null : row['V-I']
   // An error of zero beside a color is the catalog's way of giving none.
   const bVError = row['e_B-V'] !== null && row['e_B-V'] > 0 ? row['e_B-V'] : null
   const estimate = gaiaEstimate({
-    hp: row.Hpmag, hpError: row.e_Hpmag, bV, bVError, vI, parallax: row.Plx, parallaxError: row.e_Plx,
+    hp: row.Hpmag, hpError: row.e_Hpmag, bV, bVError, vI,
+    distance: distance?.value ?? null, distanceError: distance?.uncertainty?.value ?? null,
   })
   const derived = (v: { value: number; sigma: number | null }) =>
     ({ value: v.value, unit: 'mag' as const, uncertainty: symmetric(v.sigma) })
-  const distance = row.Plx > 0 ? 1000 / row.Plx : null
   return {
     object: row.object_id && row.canonical_name
       ? { id: row.object_id, canonical_name: row.canonical_name, object_type: row.object_type }
@@ -265,11 +303,7 @@ function star(row: Row): BrightStar {
       : null,
     position: { ra: row.RArad * DEG_PER_RAD, dec: row.DErad * DEG_PER_RAD, unit: 'deg', frame: 'ICRS', epoch: EPOCH },
     parallax: { value: row.Plx, unit: 'mas', uncertainty: symmetric(row.e_Plx) },
-    distance_from_sun: distance === null ? null : {
-      value: distance,
-      unit: 'pc',
-      uncertainty: symmetric(row.e_Plx === null ? null : distance ** 2 * row.e_Plx / 1000),
-    },
+    distance_from_sun: distance,
     photometry: {
       hp_mag: { value: row.Hpmag, unit: 'mag', uncertainty: symmetric(row.e_Hpmag) },
       b_v: bV === null ? null : { value: bV, unit: 'mag', uncertainty: symmetric(bVError) },
@@ -279,7 +313,7 @@ function star(row: Row): BrightStar {
         bp_rp: estimate.bpRp && derived(estimate.bpRp),
         absolute_g_mag: estimate.absoluteG && {
           ...derived(estimate.absoluteG),
-          parallax_uncertainty: symmetric(estimate.absoluteG.parallaxSigma),
+          parallax_uncertainty: symmetric(estimate.absoluteG.distanceSigma),
         },
       },
     },

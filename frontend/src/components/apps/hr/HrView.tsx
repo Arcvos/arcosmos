@@ -601,7 +601,7 @@ export function HrView({
               are chosen for being bright, not for being near, so they aren't counted with the
               nearby stars. The stars we see at night are the luminous few, not the faint majority.
               Their places are estimates: Hipparcos magnitudes converted to Gaia's bands, with no
-              correction for dust, at distances known to 10 or 20 percent.
+              correction for dust, at the distances their own pages give, known to 10 or 20 percent.
             </Reading>
           </div>
         </section>

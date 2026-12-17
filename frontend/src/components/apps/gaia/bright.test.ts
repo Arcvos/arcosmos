@@ -11,7 +11,10 @@ import { FLAG_HIDDEN, RECORD_BYTES } from "./field/octree";
 import { heliocentric, starColor, type Vec3 } from "./stars";
 import type { BrightStar } from "./types";
 
-/** Antares's row of GET /stars/bright, as the API gave it on 2026-12-04. */
+/**
+ * Antares's row of GET /stars/bright, as the API gave it on 2026-12-04, with its distance as
+ * the API now derives it: from SIMBAD's parallax, which is Hipparcos 2007's.
+ */
 const ANTARES = {
   object: {
     id: "c606e067-be18-43ed-a346-0d2927627a59",
@@ -29,9 +32,20 @@ const ANTARES = {
   },
   parallax: { value: 5.89, unit: "mas", uncertainty: { kind: "symmetric", value: 1 } },
   distance_from_sun: {
+    quantity: "distance",
     value: 169.77928692699493,
     unit: "pc",
     uncertainty: { kind: "symmetric", value: 28.825006269438873 },
+    method: "parallax",
+    inputs: [
+      {
+        quantity: "parallax",
+        value: 5.89,
+        unit: "mas",
+        uncertainty: { kind: "symmetric", value: 1 },
+        source: { catalog: "simbad", release: "2026-11-15" },
+      },
+    ],
   },
   photometry: {
     hp_mag: { value: 0.9757, unit: "mag", uncertainty: { kind: "symmetric", value: 0.0055 } },
@@ -65,8 +79,15 @@ function antares(change: Partial<BrightStar> = {}): BrightStar {
   return { ...ANTARES, ...change };
 }
 
+/** Alnilam's Hipparcos parallax, 1.65 ± 0.45 mas: under 5 times its error. */
+const WEAK_PARALLAX: BrightStar["parallax"] = {
+  value: 1.65,
+  unit: "mas",
+  uncertainty: { kind: "symmetric", value: 0.45 },
+};
+
 describe("placing the sky's brightest stars", () => {
-  it("places one at Hipparcos's parallax, drawn by the estimate of what Gaia would measure", () => {
+  it("places one at the API's distance, drawn by the estimate of what Gaia would measure", () => {
     const star = antares();
     const l = placeBright(star);
     expect(l).toMatchObject({
@@ -82,15 +103,31 @@ describe("placing the sky's brightest stars", () => {
     expect(l.position).toEqual(heliocentric(star.position, star.distance_from_sun!.value));
   });
 
-  it("doesn't place one whose parallax is under 5 times its error, or that has no estimate", () => {
-    const alnilam = placeBright(
-      antares({
-        parallax: { value: 1.65, unit: "mas", uncertainty: { kind: "symmetric", value: 0.45 } },
-      }),
-    );
+  it("places one at a distance the API took from elsewhere, whatever Hipparcos measured", () => {
+    const distance = {
+      ...ANTARES.distance_from_sun!,
+      value: 384,
+      uncertainty: null,
+      method: "published_distance",
+    } as BrightStar["distance_from_sun"];
+    const alnilam = placeBright(antares({ parallax: WEAK_PARALLAX, distance_from_sun: distance }));
+    expect(alnilam).toMatchObject({ placed: true });
+    if (alnilam.placed) expect(alnilam.position).toEqual(heliocentric(ANTARES.position, 384));
+  });
+
+  it("doesn't place one the API gives no distance, or that has no estimate", () => {
+    const alnilam = placeBright(antares({ parallax: WEAK_PARALLAX, distance_from_sun: null }));
     expect(alnilam).toMatchObject({
       placed: false,
-      reason: "Hipparcos's parallax for it is only 3.7 times its error, too uncertain to place it",
+      reason:
+        "no catalog gives it a distance, nor a parallax at least 5 times its error (Hipparcos's is only 3.7 times)",
+    });
+    const dark = placeBright(
+      antares({ parallax: { ...WEAK_PARALLAX, value: -0.2 }, distance_from_sun: null }),
+    );
+    expect(dark).toMatchObject({
+      placed: false,
+      reason: "no catalog gives it a distance, and Hipparcos measured no positive parallax for it",
     });
     const photometry = { ...antares().photometry, gaia_estimate: null };
     expect(placeBright(antares({ photometry }))).toMatchObject({ placed: false });
@@ -155,9 +192,7 @@ describe("leaving Gaia's copies of them out", () => {
   });
 
   it("draws no sightline for a star it can't place, so Gaia's copy stays", () => {
-    const alnilam = antares({
-      parallax: { value: 1.65, unit: "mas", uncertainty: { kind: "symmetric", value: 0.45 } },
-    });
+    const alnilam = antares({ parallax: WEAK_PARALLAX, distance_from_sun: null });
     expect(brightSightlines([placeBright(alnilam)])).toEqual([]);
   });
 });

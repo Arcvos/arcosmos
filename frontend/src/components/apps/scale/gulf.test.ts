@@ -6,22 +6,23 @@ import { auInKm, gulfOf, inAu, kmCount, largeInWords, lightTimeText } from "./gu
 
 const CATALOGS = [{ id: "simbad", name: "SIMBAD" }] as CatalogInfo[];
 
-/** Proxima Centauri as the API gives it: SIMBAD's parallax, Gaia DR3's. */
+/** Proxima Centauri's parallax as SIMBAD gives it: Gaia DR3's. */
+const PARALLAX = {
+  quantity: "parallax",
+  value: 768.0665,
+  unit: "mas",
+  uncertainty: { kind: "symmetric", value: 0.0499 },
+  limit: null,
+  source: { catalog: "simbad", release: null },
+} as unknown as Measurement;
+
+/** Proxima Centauri as the API gives it: its distance derived from SIMBAD's parallax. */
 const PROXIMA = {
   id: "0b9a2c1e-6f1d-4a5b-9c3d-2e1f0a9b8c7d",
   canonical_name: "Proxima Centauri",
   object_type: "star",
-  measurements: [
-    {
-      quantity: "parallax",
-      value: 768.0665,
-      unit: "mas",
-      uncertainty: { kind: "symmetric", value: 0.0499 },
-      limit: null,
-      source: { catalog: "simbad", release: null },
-    } as unknown as Measurement,
-  ],
-  derived: [],
+  measurements: [PARALLAX],
+  derived: [{ quantity: "distance", method: "parallax", inputs: [PARALLAX] }],
   relations: [],
   sources: [],
 } as unknown as ObjectData;
@@ -44,7 +45,9 @@ describe("the gulf to a star", () => {
   });
 
   it("is none for a star with no distance", () => {
-    expect(gulfOf({ ...PROXIMA, measurements: [] } as ObjectData, CATALOGS)).toBeNull();
+    expect(
+      gulfOf({ ...PROXIMA, measurements: [], derived: [] } as ObjectData, CATALOGS),
+    ).toBeNull();
   });
 });
 

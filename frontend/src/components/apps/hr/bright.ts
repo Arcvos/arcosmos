@@ -13,9 +13,6 @@ type BrightResult = Awaited<ReturnType<typeof viewDiagram>>["bright"];
 export type BrightBody = Exclude<BrightResult, { error: unknown }>;
 export type BrightStar = BrightBody["data"][number];
 
-/** A parallax must be at least this many times its error for a star to be marked. */
-export const MIN_PARALLAX_OVER_ERROR = 5;
-
 /**
  * The Hipparcos magnitude under which a star counts as first magnitude: the 21 brightest,
  * from Sirius to Regulus, the names most readers know.
@@ -37,7 +34,15 @@ export interface Luminary {
   /** One sigma of each, magnitudes; 0 where the API gives none. */
   bpRpSigma: number;
   absoluteGSigma: number;
+  /**
+   * Its distance from the Sun, pc: for a marked star the API's (distance_from_sun), the one
+   * its object page gives, so not always Hipparcos's parallax.
+   */
   distancePc: number;
+  /**
+   * Its parallax over its error, for the filter. For a marked star, its distance over its
+   * error, which is the same for a distance from a parallax; Infinity without an error.
+   */
   parallaxOverError: number;
   rgb: Rgb;
   /**
@@ -52,7 +57,7 @@ export interface Brightest {
   stars: Luminary[];
   /** How many of them are marked from Hipparcos, the table not holding them. */
   marked: number;
-  /** How many the API listed that the diagram can't place: no usable color, or a poor parallax. */
+  /** How many the API listed that the diagram can't place: no usable color, or no distance. */
   unplaced: number;
 }
 
@@ -64,8 +69,6 @@ export function placeBrightest(body: BrightBody, plotted: Plotted): Brightest {
     const label = star.object?.canonical_name ?? `HIP ${star.hip}`;
     const named = star.object !== null && isProperName(star.object.canonical_name);
     const prominent = star.photometry.hp_mag.value < FIRST_MAGNITUDE_HP;
-    const sigma = star.parallax.uncertainty?.value ?? 0;
-    const parallaxOverError = sigma > 0 ? star.parallax.value / sigma : Infinity;
     const row = star.nearby_star
       ? rowOfKey(plotted.all, `${star.nearby_star.catalog}:${star.nearby_star.record}`)
       : -1;
@@ -92,10 +95,12 @@ export function placeBrightest(body: BrightBody, plotted: Plotted): Brightest {
     const color = estimate?.bp_rp;
     const magnitude = estimate?.absolute_g_mag;
     const distance = star.distance_from_sun;
-    if (!color || !magnitude || !distance || parallaxOverError < MIN_PARALLAX_OVER_ERROR) {
+    // The API gives a distance from a parallax only at 5 sigma or better.
+    if (!color || !magnitude || !distance) {
       unplaced++;
       continue;
     }
+    const sigma = distance.uncertainty?.value ?? 0;
     stars.push({
       star,
       hip: star.hip,
@@ -107,7 +112,7 @@ export function placeBrightest(body: BrightBody, plotted: Plotted): Brightest {
       bpRpSigma: color.uncertainty?.value ?? 0,
       absoluteGSigma: magnitude.uncertainty?.value ?? 0,
       distancePc: distance.value,
-      parallaxOverError,
+      parallaxOverError: sigma > 0 ? distance.value / sigma : Infinity,
       rgb: starColor(color.value),
       plotted: -1,
     });

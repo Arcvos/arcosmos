@@ -78,10 +78,20 @@ class Object(TypedDict):
       gives a temperature. It is given only when no angular diameter can be placed: the luminosity
       rests on the distance and extinction its paper assumed, and the temperature on a model, so it
       is the least direct.
+    - `distance`, the object's distance from the Sun in parsecs, from one measurement:
+      - by `parallax`: `1000 / parallax` for the parallax in mas, with one sigma `d * sigma_parallax
+        / parallax`. No zero-point correction is applied, Gaia DR4's included.
+      - by `published_distance`: a published `distance` in pc, kpc or ly, converted to parsecs.
+      - The measurement is the one the `radius` was computed at, when it was computed from an
+        angular diameter, so the two agree. Else the one a radius would be computed at: the
+        literature compilation's first usable parallax or distance, else SIMBAD's parallax, else the
+        most precise other parallax, Gaia DR4's included, each at least 5 times its error. Else the
+        first `distance` published, with or without an error. None is given when none of those is
+        known: a parallax under 5 sigma gives no distance.
 
     The error of an input is its symmetric error, or the larger side of an asymmetric one; an error
     of zero counts as none. At most one `radius` is given, by the first method above that has its
-    inputs.
+    inputs, and at most one `distance`.
 
     Where the literature compilation gives several values of an input, its curators decide which is
     used by the order they list them in, not by their precision: a value superseded by a better
@@ -280,7 +290,7 @@ class DerivedValue(TypedDict):
     """
 
     quantity: str
-    """What the value is: so far only `radius`."""
+    """What the value is: so far `radius` or `distance`."""
     value: float
     """The value as computed, in full."""
     unit: str
@@ -290,7 +300,7 @@ class DerivedValue(TypedDict):
     One sigma, propagated to first order from the published errors of the inputs. Null when an input
     has no error.
     """
-    method: Literal["angular_diameter_and_parallax", "angular_diameter_and_distance", "estimated_angular_diameter_and_parallax", "estimated_angular_diameter_and_distance", "luminosity_and_temperature"] | str
+    method: Literal["angular_diameter_and_parallax", "angular_diameter_and_distance", "estimated_angular_diameter_and_parallax", "estimated_angular_diameter_and_distance", "luminosity_and_temperature", "parallax", "published_distance"] | str
     """How the value was computed. The field that holds it describes each method."""
     inputs: list[Measurement]
     """
@@ -2453,7 +2463,8 @@ class BrightStarPhotometry(TypedDict):
 class BrightStar(TypedDict):
     """
     A Hipparcos star. Its position, parallax, Hp and colors are as the catalog publishes them;
-    `distance_from_sun` and `photometry.gaia_estimate` are derived.
+    `distance_from_sun` and `photometry.gaia_estimate` are derived, the distance from the best
+    measurement any catalog gives, as for the star's object.
     """
 
     object: ObjectSummary | None
@@ -2471,8 +2482,16 @@ class BrightStar(TypedDict):
     """
     position: StarPosition
     parallax: Parallax
-    distance_from_sun: Distance | None
-    """Null when the parallax is zero or negative."""
+    distance_from_sun: DerivedValue | None
+    """
+    Derived: the star's distance from the Sun in parsecs, the one `GET /objects/{identifier}` gives
+    its `object` in `derived`, with its method and the measurement it came from (see the Object
+    schema's `derived`). So it comes from the literature compilation's distance or parallax where
+    that gives one, else SIMBAD's parallax, else the most precise other one, Gaia DR4's included,
+    and Hipparcos's own `parallax` above only where nothing comes before it. A star with no `object`
+    takes `1000 / parallax` from its Hipparcos parallax. Each parallax must be at least 5 times its
+    error: null where none is, and no distance is published.
+    """
     photometry: BrightStarPhotometry
     source: Source
 
@@ -2523,9 +2542,11 @@ class GaiaEstimate(TypedDict):
     """
     absolute_g_mag: AbsoluteMagnitude | None
     """
-    Derived: `g_mag + 5 log10(parallax / mas) - 10`, with one sigma `sqrt(sigma_G^2 + (5 / ln(10) *
-    sigma_parallax / parallax)^2)`. Null when the parallax is zero or negative, as about 4,000
-    Hipparcos parallaxes are. No extinction correction.
+    Derived: `g_mag - 5 log10(d / 10 pc)` at the star's `distance_from_sun`, with one sigma
+    `sqrt(sigma_G^2 + (5 / ln(10) * sigma_d / d)^2)`. Its `parallax_uncertainty` is the distance's
+    share, `5 / ln(10) * sigma_d / d`, which for a distance from a parallax is `5 / ln(10) *
+    sigma_parallax / parallax`. Null where the star has no `distance_from_sun`. No extinction
+    correction.
     """
 
 

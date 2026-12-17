@@ -6,7 +6,7 @@
 //
 // The page's description for search results is the same sentences (ObjectPage.tsx).
 
-import type { CatalogInfo, Measurement } from "api/rpc";
+import type { CatalogInfo, DerivedValue, Measurement } from "api/rpc";
 import {
   catalogInProse,
   catalogShortName,
@@ -14,7 +14,6 @@ import {
   groupThousands,
   lightYearsText,
   objectTypeLabel,
-  oneSigma,
   roundToSignificant,
 } from "#/components/apps/format";
 import { SUN, isSun, portraitOf, type Portrait } from "#/components/apps/portrait/portrait";
@@ -29,9 +28,6 @@ import {
 import { inProse } from "#/components/apps/head-text";
 import { preferredMeasurement } from "./facts";
 import type { Classification, ObjectData } from "./types";
-
-/** A parallax this many times its error or better gives a distance, as derived radii require. */
-const PARALLAX_OVER_ERROR_MIN = 5;
 
 /** The Sun's radius as the comparison's unit. */
 const SUN_RADIUS: Radius = { kind: "sun", value: 1, relativeError: 0 };
@@ -196,8 +192,9 @@ interface Distance {
 }
 
 /**
- * The object's distance from the Sun: the one its derived radius was computed at, so the
- * two agree; else its parallax, SIMBAD's first, then the most precise, at 5 sigma or
+ * The object's distance from the Sun, as the API derives it (`derived`'s `distance`): the
+ * one its derived radius was computed at, so the two agree; else the literature
+ * compilation's, else its parallax, SIMBAD's first, then the most precise, at 5 sigma or
  * better; else a published distance. Null when none of those is known.
  */
 export function distanceOf(object: ObjectData, catalogs: CatalogInfo[]): Distance | null {
@@ -208,21 +205,29 @@ export function distanceOf(object: ObjectData, catalogs: CatalogInfo[]): Distanc
 }
 
 /**
- * The measurement an object's distance comes from, as distanceOf chooses it: a parallax (in
- * mas) or a distance. Null when none qualifies.
+ * The measurement an object's distance comes from: the one the API derived its distance from
+ * the Sun from, a parallax (in mas) or a distance. The API chooses it, so every app that
+ * places the object (its page, the size comparison, the Gaia viewer's brightest stars) agrees.
+ * Null when none qualifies.
  */
-export function distanceMeasurementOf(object: ObjectData): Measurement | null {
-  const radius = object.derived.find((d) => d.quantity === "radius");
-  const fromRadius = radius?.inputs.find((m) => isParallax(m) || isDistance(m));
-  const parallaxes = object.measurements
-    .filter((m) => isParallax(m) && overError(m) >= PARALLAX_OVER_ERROR_MIN)
-    .sort(
-      (a, b) =>
-        Number(b.source.catalog === "simbad") - Number(a.source.catalog === "simbad") ||
-        overError(b) - overError(a),
-    );
-  const distances = object.measurements.filter(isDistance);
-  return fromRadius ?? parallaxes[0] ?? distances[0] ?? null;
+export function distanceMeasurementOf(object: Pick<ObjectData, "derived">): Measurement | null {
+  return object.derived.find((d) => d.quantity === "distance")?.inputs[0] ?? null;
+}
+
+/**
+ * How the API found a distance it derived, as a sentence: "Derived by the API from SIMBAD's
+ * parallax of 6.55 ± 0.83 mas: 1000 / parallax." Null for none.
+ */
+export function derivedDistanceNote(
+  d: Pick<DerivedValue, "method" | "inputs"> | null | undefined,
+  catalogs: CatalogInfo[],
+): string | null {
+  const input = d?.inputs[0];
+  if (!d || !input) return null;
+  const from = distanceSource(input, catalogs);
+  return d.method === "parallax"
+    ? `Derived by the API from ${from}: 1000 / parallax.`
+    : `The API's, from ${from}.`;
 }
 
 /** Where a distance comes from, in words: "SIMBAD's parallax of 768.0665 ± 0.0499 mas". */
@@ -241,22 +246,6 @@ function isParallax(m: Measurement) {
     m.value > 0 &&
     !m.limit
   );
-}
-
-function isDistance(m: Measurement) {
-  return (
-    m.quantity === "distance" &&
-    typeof m.value === "number" &&
-    m.value > 0 &&
-    !m.limit &&
-    ["pc", "kpc", "ly"].includes(m.unit ?? "")
-  );
-}
-
-/** A value over its one-sigma error; 0 without one. */
-function overError(m: Measurement) {
-  const sigma = oneSigma(m);
-  return sigma ? Number(m.value) / sigma : 0;
 }
 
 /** A measurement's catalog as a sentence names it: "SIMBAD", "the NASA Exoplanet Archive". */

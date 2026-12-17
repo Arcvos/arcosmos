@@ -1,8 +1,10 @@
 // The sky's brightest stars, from Hipparcos (GET /stars/bright, to Hp 3). Gaia lacks nearly
 // every star brighter than Hp 2 and many fainter: they saturate its detectors. So the map
 // draws all of them from Hipparcos, wherever they are, as one more set of its own stars:
-// - at 1000 / Hipparcos's parallax, where that is at least 5 times its error, as the field
-//   places Gaia's stars;
+// - at the API's distance from the Sun (distance_from_sun), the one the star's object page
+//   gives: the literature compilation's where it has one (Betelgeuse's 5.8 mas, not
+//   Hipparcos's 6.55), else SIMBAD's parallax, else the most precise at 5 sigma or better.
+//   Hipparcos's own parallax is only the fallback, for a star with no object;
 // - with the API's estimate of the G and BP − RP Gaia would have measured
 //   (photometry.gaia_estimate), so they're drawn on the field's scale.
 // Gaia's own copies of those it did measure are left out of the field by sightline
@@ -15,7 +17,7 @@ import { heliocentric, starColor, starSize, type MapStar, type Vec3 } from "./st
 import type { FieldSightline } from "./field/loader";
 import type { BrightStar } from "./types";
 
-/** A star's parallax must be at least this many times its error for the map to place it. */
+/** A parallax at least this many times its error gives the API a distance. */
 export const MIN_PARALLAX_OVER_ERROR = 5;
 /** How far from a bright star Gaia's copy of it may lie, arcseconds. */
 export const SIGHTLINE_ARCSEC = 90;
@@ -47,7 +49,7 @@ export type Luminary = {
     }
   | {
       placed: false;
-      /** Why not, as a clause: "Hipparcos's parallax is only 3.7 times its error". */
+      /** Why not, as a clause: "no catalog gives it a distance, …". */
       reason: string;
     }
 );
@@ -64,18 +66,8 @@ export function placeBright(star: BrightStar): Luminary {
     label: star.object?.canonical_name ?? `HIP ${star.hip}`,
     nearbyKey: star.nearby_star ? `${star.nearby_star.catalog}:${star.nearby_star.record}` : null,
   };
-  const error = star.parallax.uncertainty?.value ?? 0;
-  const poe = error > 0 ? star.parallax.value / error : Infinity;
-  if (!(star.parallax.value > 0) || !star.distance_from_sun) {
-    return { ...common, placed: false, reason: "Hipparcos measured no positive parallax for it" };
-  }
-  if (poe < MIN_PARALLAX_OVER_ERROR) {
-    return {
-      ...common,
-      placed: false,
-      reason: `Hipparcos's parallax for it is only ${poe.toFixed(1)} times its error, too uncertain to place it`,
-    };
-  }
+  const distance = star.distance_from_sun;
+  if (!distance) return { ...common, placed: false, reason: noDistance(star) };
   const estimate = star.photometry.gaia_estimate;
   if (!estimate?.absolute_g_mag || !estimate.g_mag) {
     return {
@@ -87,13 +79,23 @@ export function placeBright(star: BrightStar): Luminary {
   return {
     ...common,
     placed: true,
-    position: heliocentric(star.position, star.distance_from_sun.value),
+    position: heliocentric(star.position, distance.value),
     absG: estimate.absolute_g_mag.value,
     // Outside the relation's colors the API gives no BP − RP: drawn white, as a star with no
     // color is.
     bpRp: estimate.bp_rp?.value ?? NaN,
     g: estimate.g_mag.value,
   };
+}
+
+/** Why the API gives a star no distance from the Sun, as a clause. */
+function noDistance(star: BrightStar) {
+  const none = "no catalog gives it a distance";
+  const { value, uncertainty } = star.parallax;
+  if (!(value > 0)) return `${none}, and Hipparcos measured no positive parallax for it`;
+  const poe = uncertainty?.value ? value / uncertainty.value : Infinity;
+  if (poe >= MIN_PARALLAX_OVER_ERROR) return none;
+  return `${none}, nor a parallax at least ${MIN_PARALLAX_OVER_ERROR} times its error (Hipparcos's is only ${poe.toFixed(1)} times)`;
 }
 
 /**

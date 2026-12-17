@@ -1,7 +1,7 @@
 import { NOMINAL_SOLAR_TEMPERATURE, unit } from '@arcosmos/astronomy'
 import { describe, expect, it } from 'vitest'
 import {
-  derivedValues, estimatedDiameter, radiusDiameter,
+  derivedValues, distanceFromSun, distanceSettled, estimatedDiameter, radiusDiameter,
   radiusDistance, radiusFromAngularDiameter, radiusFromLuminosity, radiusParallax,
 } from '../../src/v1/derived.ts'
 import type { Measurement } from '../../src/v1/schemas.ts'
@@ -226,8 +226,8 @@ describe('radius from angular diameter and parallax', () => {
   it('gives nothing without both a diameter and a parallax', () => {
     expect(radiusFromAngularDiameter([row(21.099, 19.626, 0.211)])).toBeNull()
     expect(radiusFromAngularDiameter([[SIMBAD_PLX]])).toBeNull()
-    expect(derivedValues([[SIMBAD_PLX], [m('radius', 45.1, 0.1, 'nasa-exoplanet-archive', { unit: 'R_sun' })]]))
-      .toEqual([])
+    expect(derivedValues([[SIMBAD_PLX], [m('radius', 45.1, 0.1, 'nasa-exoplanet-archive', { unit: 'R_sun' })]])
+      .map((d) => d.quantity)).toEqual(['distance'])
   })
 })
 
@@ -308,7 +308,87 @@ describe('radius from luminosity and temperature', () => {
     expect(derivedValues([[l], [t]])[0].method).toBe('luminosity_and_temperature')
     const both = derivedValues([[l], [t], [lit('angular_diameter_limb_darkened', 11.3, 0.3)],
                                 [lit('distance', 1.17, 0.08, 'kpc')]])
-    expect(both).toHaveLength(1)
-    expect(both[0].method).toBe('angular_diameter_and_distance')
+    expect(both.map((d) => d.method)).toEqual(['angular_diameter_and_distance', 'published_distance'])
+  })
+})
+
+describe('distance from the Sun', () => {
+  // Betelgeuse's parallaxes: Hipparcos's and SIMBAD's (the same 2007 value), and the
+  // compilation's two, MacLeod et al. 2025's first.
+  const HIP = m('parallax', 6.55, 0.83, 'hipparcos')
+  const SIMBAD = m('parallax', 6.55, 0.83, 'simbad')
+  const MACLEOD = lit('parallax', 5.8, 0.4)
+  const HARPER = lit('parallax', 4.51, 0.8)
+  const GAIA_DR4 = m('parallax', 7.1, 0.05, 'gaia-dr4')
+
+  it('is the distance the radius was computed at, so the two agree', () => {
+    const rows = [row(21.099, 19.626, 0.211), [SIMBAD_PLX], [m('parallax', 49.2, 0.3, 'hipparcos')]]
+    const [radius, distance] = derivedValues(rows)
+    expect(radius.inputs[1]).toBe(SIMBAD_PLX)
+    expect(distance).toEqual({
+      quantity: 'distance', value: 1000 / 48.94, unit: 'pc',
+      uncertainty: { kind: 'symmetric', value: expect.closeTo(1000 / 48.94 * 0.77 / 48.94, 12) },
+      method: 'parallax', inputs: [SIMBAD_PLX],
+    })
+    // Gaia DR4's, read apart, doesn't move it, however precise.
+    expect(derivedValues(rows, [GAIA_DR4])[1].inputs).toEqual([SIMBAD_PLX])
+  })
+
+  it('takes the literature compilation\'s first usable parallax before SIMBAD\'s or Hipparcos\'s', () => {
+    const d = distanceFromSun([HIP, SIMBAD, MACLEOD, HARPER], null)!
+    expect(d.inputs).toEqual([MACLEOD])
+    expect(d.value).toBeCloseTo(1000 / 5.8, 12)
+    expect(d.uncertainty!.value).toBeCloseTo(1000 / 5.8 * 0.4 / 5.8, 12)
+  })
+
+  it('takes SIMBAD\'s usable parallax, else the most precise, Gaia DR4\'s included', () => {
+    expect(distanceFromSun([HIP, SIMBAD], null)!.inputs).toEqual([SIMBAD])
+    expect(distanceFromSun([HIP, SIMBAD, GAIA_DR4], null)!.inputs).toEqual([SIMBAD])
+    expect(distanceFromSun([HIP, GAIA_DR4], null)!.inputs).toEqual([GAIA_DR4])
+    // SIMBAD's under 5 sigma gives way.
+    const poor = m('parallax', 1.2, 0.5, 'simbad')
+    expect(distanceFromSun([poor, HIP], null)!.inputs).toEqual([HIP])
+  })
+
+  it('places a star by a luminosity and temperature\'s radius at the distance a radius would use', () => {
+    const FOK = '2012ApJ...760...65F'
+    const l = lit('luminosity', 440_000, null, 'L_sun', { reference: ref(FOK) })
+    const t = lit('effective_temperature', 3200, null, 'K', { reference: ref(FOK) })
+    const [radius, distance] = derivedValues([[l, t], [HIP]])
+    expect(radius.method).toBe('luminosity_and_temperature')
+    expect(distance.inputs).toEqual([HIP])
+  })
+
+  it('falls back on a published distance, converted to parsecs, an asymmetric error by its larger side', () => {
+    const ly = m('distance', 6000, null, 'simbad', {
+      unit: 'ly', uncertainty: { kind: 'asymmetric', plus: 900, minus: -600 },
+    })
+    const d = distanceFromSun([m('parallax', 0.2, 0.3, 'simbad'), ly], null)!
+    expect(d.method).toBe('published_distance')
+    expect(d.unit).toBe('pc')
+    expect(d.value).toBeCloseTo(6000 * unit('ly').to(unit('pc')), 9)
+    expect(d.uncertainty!.value).toBeCloseTo(900 * unit('ly').to(unit('pc')), 9)
+    expect(d.inputs).toEqual([ly])
+    // Without an error, it has none.
+    expect(distanceFromSun([m('distance', 4.05, null, 'literature', { unit: 'kpc' })], null)!.uncertainty).toBeNull()
+  })
+
+  it('gives none from a limit, a parallax under 5 sigma, or a distance in another unit', () => {
+    expect(distanceFromSun([m('parallax', 1.2, 0.5, 'hipparcos')], null)).toBeNull()
+    expect(distanceFromSun([m('distance', 120, 10, 'simbad', { unit: 'pc', limit: 'lower' })], null)).toBeNull()
+    expect(distanceFromSun([m('distance', 0.5, 0.1, 'simbad', { unit: 'Mpc' })], null)).toBeNull()
+    expect(distanceFromSun([], null)).toBeNull()
+  })
+
+  it('is settled, so Gaia DR4 needn\'t be read, when a radius, the compilation or SIMBAD gives it', () => {
+    const settled = (rows: Measurement[][]) => distanceSettled(derivedValues(rows))
+    expect(settled([row(21.099, 19.626, 0.211), [HIP]])).toBe(true)
+    expect(settled([[HIP, MACLEOD]])).toBe(true)
+    expect(settled([[HIP, SIMBAD]])).toBe(true)
+    expect(settled([[lit('distance', 4.05, 0.2, 'kpc')]])).toBe(true)
+    // Gaia DR4's might be more precise than Hipparcos's, or give one where none is usable.
+    expect(settled([[HIP]])).toBe(false)
+    expect(settled([[m('distance', 4.05, null, 'literature', { unit: 'kpc' })]])).toBe(false)
+    expect(settled([])).toBe(false)
   })
 })

@@ -364,7 +364,10 @@ describe("drawing the stars", () => {
   });
 });
 
-/** A star as GET /stars/bright lists one, with the estimate that places it. */
+/**
+ * A star as GET /stars/bright lists one, with the estimate that places it. Its distance is the
+ * API's from its Hipparcos parallax, at 5 sigma or better, unless `more` gives one.
+ */
 function bright(
   hip: number,
   name: string | null,
@@ -388,7 +391,12 @@ function bright(
     nearby_star: more.nearby_star ?? null,
     position: { ra: 88.79, dec: 7.4, unit: "deg", frame: "ICRS", epoch: 1991.25 },
     parallax: { value: plx, unit: "mas", uncertainty: { kind: "symmetric", value: error } },
-    distance_from_sun: plx > 0 ? { value: 1000 / plx, unit: "pc", uncertainty: null } : null,
+    distance_from_sun:
+      more.distance_from_sun !== undefined
+        ? more.distance_from_sun
+        : plx > 0 && plx / error >= 5
+          ? fromParallax(plx, error)
+          : null,
     photometry: {
       hp_mag: mag(0.5, 0.02),
       b_v: mag(1.5, 0.5),
@@ -404,6 +412,27 @@ function bright(
     },
     source: { catalog: "hipparcos", release: "2026-11-30", record: String(hip) },
   };
+}
+
+/** The distance the API derives from a Hipparcos parallax. */
+function fromParallax(plx: number, error: number): BrightStar["distance_from_sun"] {
+  const symmetric = (value: number) => ({ kind: "symmetric" as const, value });
+  return {
+    quantity: "distance",
+    value: 1000 / plx,
+    unit: "pc",
+    uncertainty: symmetric(((1000 / plx) * error) / plx),
+    method: "parallax",
+    inputs: [
+      {
+        quantity: "parallax",
+        value: plx,
+        unit: "mas",
+        uncertainty: symmetric(error),
+        source: { catalog: "hipparcos", release: "2026-11-30" },
+      },
+    ],
+  } as BrightStar["distance_from_sun"];
 }
 
 const listed = (data: BrightStar[]) => ({ data, metadata: {} }) as unknown as BrightBody;
@@ -441,7 +470,18 @@ describe("the brightest stars", () => {
     expect(placeBrightest(listed([dark]), p).stars[0].plotted).toBe(-1);
   });
 
-  it("leaves out a star with no color to place it by, or a poor parallax", async () => {
+  it("marks a star at the API's distance, though Hipparcos's parallax is poor", async () => {
+    const p = await sample();
+    const literature = { ...fromParallax(2.6, 0.1)!, method: "published_distance" as const };
+    const { stars } = placeBrightest(
+      listed([bright(26311, "Alnilam", { plx: [1.65, 0.45], distance_from_sun: literature })]),
+      p,
+    );
+    expect(stars[0].distancePc).toBeCloseTo(1000 / 2.6);
+    expect(stars[0].parallaxOverError).toBeCloseTo(26);
+  });
+
+  it("leaves out a star with no color to place it by, or no distance from the API", async () => {
     const p = await sample();
     const body = listed([
       bright(1, "No color", { color: null }),

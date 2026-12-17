@@ -154,7 +154,7 @@ describeWithDatabase('GET /objects/{identifier}', () => {
     const expected = { ld: Number(row.ld), e: Number(row.e), plx: Number(row.plx), plx_err: Number(row.plx_err) }
 
     expectSchema(ObjectResponseSchema, body)
-    const [radius, ...others] = body.data.derived
+    const [radius, distance, ...others] = body.data.derived
     expect(others).toEqual([])
     expect(radius.quantity).toBe('radius')
     expect(radius.method).toBe('angular_diameter_and_parallax')
@@ -169,6 +169,9 @@ describeWithDatabase('GET /objects/{identifier}', () => {
     expect(body.data.measurements).toContainEqual(parallax)
     expect(diameter).toMatchObject({ quantity: 'angular_diameter_limb_darkened', value: expected.ld, source: { catalog: 'jmdc' } })
     expect(parallax).toMatchObject({ quantity: 'parallax', value: expected.plx, source: { catalog: 'simbad' } })
+    // The distance from the Sun is the one the radius was computed at.
+    expect(distance).toMatchObject({ quantity: 'distance', unit: 'pc', method: 'parallax', inputs: [parallax] })
+    expect(distance.value).toBeCloseTo(1000 / expected.plx, 9)
   })
 
   it('falls back on JSDC\'s estimated diameter, under its own method, without a measured one', async () => {
@@ -196,7 +199,7 @@ describeWithDatabase('GET /objects/{identifier}', () => {
     const { body } = await api(`/api/v1/objects/${row.id}`)
 
     expectSchema(ObjectResponseSchema, body)
-    const [radius, ...others] = body.data.derived
+    const [radius, distance, ...others] = body.data.derived
     expect(others).toEqual([])
     expect(radius.method).toBe('estimated_angular_diameter_and_parallax')
     const value = (expected.ld / expected.plx) * 149_597_870.7 / (2 * 695_700)
@@ -209,6 +212,7 @@ describeWithDatabase('GET /objects/{identifier}', () => {
     expect(diameter).toMatchObject({
       quantity: 'angular_diameter_limb_darkened_estimated', value: expected.ld, source: { catalog: 'jsdc' },
     })
+    expect(distance).toMatchObject({ quantity: 'distance', method: 'parallax', inputs: [parallax] })
     expect(body.data.measurements).toContainEqual(expect.objectContaining({
       quantity: 'angular_diameter_estimate_chi2', source: expect.objectContaining({ catalog: 'jsdc' }),
     }))
@@ -324,11 +328,31 @@ describeWithDatabase('GET /objects/{identifier}', () => {
     }
   })
 
-  it('derives nothing for an object without the inputs', async () => {
+  it('derives no radius for an object without the inputs', async () => {
     for (const name of ['M 31', 'TRAPPIST-1 e']) {
       const { body } = await api(`/api/v1/objects/${enc(name)}`)
-      expect(body.data.derived).toEqual([])
+      expect(body.data.derived.filter((d: any) => d.quantity === 'radius'), name).toEqual([])
     }
+  })
+
+  it('derives no distance for an object with no usable parallax or published distance', async () => {
+    const { body } = await api(`/api/v1/objects/${enc('M 31')}`)
+    const usable = body.data.measurements.filter((m: any) =>
+      (m.quantity === 'parallax' && m.uncertainty?.value > 0 && m.value >= 5 * m.uncertainty.value)
+      || m.quantity === 'distance')
+    if (usable.length === 0) expect(body.data.derived).toEqual([])
+  })
+
+  it('gives the distance from the Sun of a star with no radius, from its parallax', async () => {
+    // TRAPPIST-1 e's host: the archive's and SIMBAD's parallaxes; SIMBAD's leads.
+    const { body } = await api(`/api/v1/objects/${enc('TRAPPIST-1')}`)
+    const distance = body.data.derived.find((d: any) => d.quantity === 'distance')
+    expect(distance.method).toBe('parallax')
+    const [input] = distance.inputs
+    expect(body.data.measurements).toContainEqual(input)
+    expect(input.source.catalog).toBe('simbad')
+    expect(distance.value).toBeCloseTo(1000 / input.value, 9)
+    expect(distance.uncertainty.value).toBeCloseTo(1000 / input.value * input.uncertainty.value / input.value, 9)
   })
 })
 

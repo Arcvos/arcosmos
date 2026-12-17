@@ -3,7 +3,7 @@
 // al. 2021, A&A 649, A3, Table C.2 (coefficients and scatter) and Table C.1 (the color
 // range each holds in). Past B-V = 1.4 the B-V relation holds for M giants only, not M
 // dwarfs, which no star this bright is.
-import { distanceFromParallax, distanceModulus, q } from '@arcosmos/astronomy'
+import { distanceModulus, q } from '@arcosmos/astronomy'
 
 export const GAIA_RELATIONS_BIBCODE = '2021A&A...649A...3R'
 
@@ -39,14 +39,17 @@ export interface HipparcosPhotometry {
   /** Null where the catalog gives no error for B-V. */
   bVError: number | null
   vI: number | null
-  parallax: number
-  parallaxError: number | null
+  /** The star's distance from the Sun in parsecs, or null where it has none. */
+  distance: number | null
+  /** The distance's one sigma, or null where it has none. */
+  distanceError: number | null
 }
 
 export interface GaiaEstimate {
   g: { value: number; sigma: number; from: 'b_v' | 'v_i' }
   bpRp: { value: number; sigma: number } | null
-  absoluteG: { value: number; sigma: number | null; parallaxSigma: number | null } | null
+  /** `distanceSigma` is the distance's share of its error. */
+  absoluteG: { value: number; sigma: number | null; distanceSigma: number | null } | null
 }
 
 /**
@@ -56,7 +59,8 @@ export interface GaiaEstimate {
  * G is Hp plus G - Hp from B-V or from V-I, whichever is the more certain. From B-V, one
  * sigma is the fit's scatter and the color's error carried through the fit's slope, so it
  * needs a published error; from V-I, which has no error, it is the fit's scatter alone.
- * Hp's own error is added to either. BP - RP is from V-I, with the fit's scatter.
+ * Hp's own error is added to either. BP - RP is from V-I, with the fit's scatter. The
+ * absolute G is G less the distance modulus at the distance given.
  */
 export function gaiaEstimate(p: HipparcosPhotometry): GaiaEstimate | null {
   const candidates: GaiaEstimate['g'][] = []
@@ -79,13 +83,13 @@ export function gaiaEstimate(p: HipparcosPhotometry): GaiaEstimate | null {
     : null
 
   let absoluteG: GaiaEstimate['absoluteG'] = null
-  if (p.parallax > 0) {
-    // G less the distance modulus at 1 / parallax, as @arcosmos/astronomy computes both: the
-    // parallax's share of the error is 5 / ln 10 × sigma / parallax, to first order.
-    const parallax = q(p.parallax, 'mas', p.parallaxError === null ? {} : { sigma: p.parallaxError })
-    const modulus = distanceModulus(distanceFromParallax(parallax))
+  if (p.distance !== null && p.distance > 0) {
+    // G less the distance modulus, as @arcosmos/astronomy computes it: the distance's share of
+    // the error is 5 / ln 10 × sigma / d to first order, which for 1 / parallax is
+    // 5 / ln 10 × sigma / parallax.
+    const modulus = distanceModulus(q(p.distance, 'pc', p.distanceError === null ? {} : { sigma: p.distanceError }))
     const absolute = q(g.value, 'mag', { sigma: g.sigma }).minus(modulus)
-    absoluteG = { value: absolute.value, sigma: absolute.sigma, parallaxSigma: modulus.sigma }
+    absoluteG = { value: absolute.value, sigma: absolute.sigma, distanceSigma: modulus.sigma }
   }
   return { g, bpRp, absoluteG }
 }

@@ -1,5 +1,5 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { formatPublished, formatValue, lightYearsText, oneSigma } from "#/components/apps/format";
+import { formatPublished, formatValue, lightYearsText } from "#/components/apps/format";
 import { ObjectLink } from "#/components/apps/parts";
 import { ContentPage, PageHeading, PageSection } from "#/components/layout/ContentPage";
 import {
@@ -18,9 +18,6 @@ import { brightestStars } from "#/server/lists";
 
 const TITLE = "The Brightest Stars";
 
-/** A parallax this many times its error or better gives a distance, as the apps require. */
-const PARALLAX_OVER_ERROR_MIN = 5;
-
 type Data = Awaited<ReturnType<typeof brightestStars>>;
 type Row = Data["rows"][number];
 
@@ -31,7 +28,7 @@ export const Route = createFileRoute("/brightest-stars")({
     const names = listInProse(loaderData?.rows.slice(0, 3).map(nameOf) ?? []);
     return pageHead({
       title: `The brightest stars in the night sky: the top ${LIST_LENGTH}, by magnitude | Arcosmos`,
-      description: `The ${LIST_LENGTH} brightest stars in the sky${names ? `, from ${names} down` : ""}: each one's magnitude, color and distance as the Hipparcos satellite measured them.`,
+      description: `The ${LIST_LENGTH} brightest stars in the sky${names ? `, from ${names} down` : ""}: each one's magnitude and color as the Hipparcos satellite measured them, and its distance.`,
       canonical: siteUrl("/brightest-stars"),
       structuredData: listGraph("/brightest-stars"),
       image: SHARE_IMAGES.brightestStars,
@@ -46,15 +43,9 @@ function nameOf(row: Row) {
   return row.object?.canonical_name ?? `HIP ${row.hip}`;
 }
 
-/** Whether a star's parallax is good enough for a distance. */
-function placed(row: Row) {
-  const sigma = row.parallax && oneSigma(row.parallax);
-  return !!row.parallax && !!sigma && Number(row.parallax.value) / sigma >= PARALLAX_OVER_ERROR_MIN;
-}
-
 function BrightestStarsPage() {
   const { origin, rows, total, catalogs } = Route.useLoaderData();
-  const unplaced = rows.filter((r) => !placed(r)).length;
+  const unplaced = rows.filter((r) => !r.distance).length;
 
   return (
     <ContentPage>
@@ -84,7 +75,7 @@ function BrightestStarsPage() {
               <TableHead className="text-right">Hp (mag)</TableHead>
               <TableHead className="text-right">B − V (mag)</TableHead>
               <TableHead className="text-right">Distance (light-years)</TableHead>
-              <TableHead className="text-right">Parallax (mas)</TableHead>
+              <TableHead className="text-right">Hipparcos parallax (mas)</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -106,7 +97,7 @@ function BrightestStarsPage() {
                   )}
                 </TableCell>
                 <TableCell className="text-right">
-                  {placed(row) && row.distance ? (
+                  {row.distance ? (
                     lightYearsText(row.distance)
                   ) : (
                     <span className="text-muted-foreground">—</span>
@@ -121,8 +112,8 @@ function BrightestStarsPage() {
         </ListTable>
         {unplaced > 0 && (
           <p className="max-w-3xl text-xs leading-relaxed text-muted-foreground">
-            A dash for a distance: the parallax is less than {PARALLAX_OVER_ERROR_MIN} times its
-            error, too uncertain to give one ({unplaced} of these stars).
+            A dash for a distance, {unplaced} of these stars: no catalog gives one, nor a parallax
+            at least 5 times its error.
           </p>
         )}
       </PageSection>
@@ -135,9 +126,15 @@ function BrightestStarsPage() {
         </p>
         <p>
           Magnitudes, colors and parallaxes are printed as the catalog publishes them, from the 2007
-          new reduction of Hipparcos's data. A distance is 1 over the parallax, with the parallax's
-          uncertainty carried through to first order, and rounded to it. Gaia can't measure most of
-          these stars: they're too bright for its detectors.
+          new reduction of Hipparcos's data. Gaia can't measure most of these stars: they're too
+          bright for its detectors.
+        </p>
+        <p>
+          A distance is the one each star's own page gives, which isn't always Hipparcos's: a
+          distance from the papers our literature compilation copies where it has one (Betelgeuse's
+          comes from a 2025 parallax fitted with its companion), else SIMBAD's parallax, else the
+          most precise. A distance from a parallax is 1 over it, with its uncertainty carried
+          through to first order, and rounded to it.
         </p>
       </ListNotes>
 

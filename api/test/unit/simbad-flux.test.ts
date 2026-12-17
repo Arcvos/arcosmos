@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Sql } from '../../src/db.ts'
 import {
-  inRankOrder, measurementsFrom, readCompanions, recordTable, SIMBAD_BANDS, simbadSystem,
+  inRankOrder, measurementsFrom, readCompanionsOf, recordTable, SIMBAD_BANDS, simbadSystem,
 } from '../../src/v1/measurements.ts'
 
 const source = { catalog: 'simbad', release: '2026-12-01', record: '1575544' }
@@ -57,11 +57,13 @@ describe('companion tables', () => {
 
   it('have no rows while their table is missing, as SIMBAD\'s magnitudes before their first harvest', async () => {
     const missing = Object.assign(new Error('relation "simbad.flux" does not exist'), { code: '42P01' })
-    expect(await readCompanions(failing(missing), simbad, '1575544')).toEqual([{ spec: flux, rows: [] }])
+    expect(await readCompanionsOf(failing(missing), simbad, ['1575544', '1'])).toEqual([
+      { spec: flux, rows: new Map([['1575544', []], ['1', []]]) },
+    ])
   })
 
   it('pass any other failure on', async () => {
     const down = Object.assign(new Error('terminating connection'), { code: '57P01' })
-    await expect(readCompanions(failing(down), simbad, '1575544')).rejects.toBe(down)
+    await expect(readCompanionsOf(failing(down), simbad, ['1575544'])).rejects.toBe(down)
   })
 })

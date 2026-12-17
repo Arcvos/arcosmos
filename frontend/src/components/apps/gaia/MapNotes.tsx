@@ -101,10 +101,13 @@ export function MapNotes({
               that parallax is at least {sigma} times its error.
             </>
           )}{" "}
-          Each is drawn as a point, with no error bars: a star whose distance is uncertain by 10%
-          could lie 10% nearer or farther along its line of sight. Pick a star and the panel says
-          how it was placed, and flags a model distance, an error over 10%, a poor astrometric fit
-          (RUWE over 1.4), and what ESA marks unreliable.
+          The brightest stars are placed at the distance their own pages give: a published
+          paper&rsquo;s from the literature compilation where it has one (Betelgeuse&rsquo;s), else
+          SIMBAD&rsquo;s parallax, else the most precise, so not always Hipparcos&rsquo;s. Each is
+          drawn as a point, with no error bars: a star whose distance is uncertain by 10% could lie
+          10% nearer or farther along its line of sight. Pick a star and the panel says how it was
+          placed, and flags a model distance, an error over 10%, a poor astrometric fit (RUWE over
+          1.4), and what ESA marks unreliable.
         </Note>
 
         <Note title="The values in the panel">

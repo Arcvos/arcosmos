@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { CatalogInfo } from "api/rpc";
 import { ArrowDownIcon, ArrowRightIcon, DownloadIcon, LoaderCircleIcon, XIcon } from "lucide-react";
 import { formatDec, formatRa, roundToUncertainty } from "#/components/apps/format";
+import { derivedDistanceNote } from "#/components/apps/lookup/summary";
 import { designation, parallaxIsPoor, starName } from "#/components/apps/neighborhood/stars";
 import type { NearbyStar } from "#/components/apps/neighborhood/types";
 import { QuantityValue, type Quantity } from "#/components/apps/neighborhood/values";
@@ -372,9 +373,9 @@ export function BrightDetails({
               <>
                 Absolute G, estimated
                 <Hint label="About the estimated absolute G">
-                  The estimated G + 5 log₁₀(parallax / mas) − 10, with no extinction correction. Its
-                  uncertainty is the estimate's and the parallax's together. It places the star up
-                  and down the diagram.
+                  The estimated G less the distance modulus at its distance from the Sun, with no
+                  extinction correction. Its uncertainty is the estimate's and the distance's
+                  together. It places the star up and down the diagram.
                 </Hint>
               </>
             }
@@ -407,10 +408,20 @@ export function BrightDetails({
           >
             <DerivedValue q={estimate?.g_mag} />
           </Fact>
-          <Fact label="From the Sun">
+          <Fact
+            label={
+              <>
+                From the Sun
+                <Hint label="About the distance">
+                  {derivedDistanceNote(star.distance_from_sun, catalogs)}
+                  {star.object && " Its own page gives the same."}
+                </Hint>
+              </>
+            }
+          >
             <DerivedValue q={star.distance_from_sun} />
           </Fact>
-          <Fact label="Parallax">
+          <Fact label="Parallax (Hipparcos)">
             <QuantityValue q={star.parallax} />
           </Fact>
           <Fact label="Hp (Hipparcos)">
@@ -439,10 +450,11 @@ export function BrightDetails({
         </dl>
         <p className="text-xs text-muted-foreground">
           The nearby-stars catalogs don't hold this star: it is beyond them, or too bright for Gaia.
-          Its parallax, Hp and colors are Hipparcos's, as published. Its place on the diagram is an
-          estimate of what Gaia would have measured, and the bars through its mark are one sigma.
-          Dust dims and reddens a star this far away, sometimes by several tenths of a magnitude,
-          and nothing here corrects for it.
+          Its parallax, Hp and colors are Hipparcos's, as published; its distance is the one its own
+          page gives, which can be another catalog's. Its place on the diagram is an estimate of
+          what Gaia would have measured, and the bars through its mark are one sigma. Dust dims and
+          reddens a star this far away, sometimes by several tenths of a magnitude, and nothing here
+          corrects for it.
         </p>
       </div>
 

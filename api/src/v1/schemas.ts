@@ -176,7 +176,7 @@ export const MeasurementSchema = z.object({
 })
 
 export const DerivedValueSchema = z.object({
-  quantity: z.string().openapi({ description: 'What the value is: so far only `radius`.', example: 'radius' }),
+  quantity: z.string().openapi({ description: 'What the value is: so far `radius` or `distance`.', example: 'radius' }),
   value: z.number().openapi({ description: 'The value as computed, in full.', example: 46.35 }),
   unit: z.string().openapi({ description: 'Written as for measurements.', example: 'R_sun' }),
   uncertainty: orNull(SymmetricUncertaintySchema).openapi({
@@ -186,7 +186,7 @@ export const DerivedValueSchema = z.object({
   method: openEnum([
     'angular_diameter_and_parallax', 'angular_diameter_and_distance',
     'estimated_angular_diameter_and_parallax', 'estimated_angular_diameter_and_distance',
-    'luminosity_and_temperature',
+    'luminosity_and_temperature', 'parallax', 'published_distance',
   ]).openapi({
     description: 'How the value was computed. The field that holds it describes each method.',
   }),
@@ -299,9 +299,19 @@ export const ObjectSchema = z.object({
       + '`10^(log L + sigma)` and `10^(log L - sigma)`, and the larger side is `sigma_L`. Among several '
       + 'publications, the first luminosity the compilation lists whose publication also gives a temperature. '
       + 'It is given only when no angular diameter can be placed: the luminosity rests on the distance and '
-      + 'extinction its paper assumed, and the temperature on a model, so it is the least direct.\n\n'
+      + 'extinction its paper assumed, and the temperature on a model, so it is the least direct.\n'
+      + '- `distance`, the object\'s distance from the Sun in parsecs, from one measurement:\n'
+      + '  - by `parallax`: `1000 / parallax` for the parallax in mas, with one sigma '
+      + '`d * sigma_parallax / parallax`. No zero-point correction is applied, Gaia DR4\'s included.\n'
+      + '  - by `published_distance`: a published `distance` in pc, kpc or ly, converted to parsecs.\n'
+      + '  - The measurement is the one the `radius` was computed at, when it was computed from an angular '
+      + 'diameter, so the two agree. Else the one a radius would be computed at: the literature compilation\'s '
+      + 'first usable parallax or distance, else SIMBAD\'s parallax, else the most precise other parallax, Gaia '
+      + 'DR4\'s included, each at least 5 times its error. Else the first `distance` published, with or '
+      + 'without an error. None is given when none of those is known: a parallax under 5 sigma gives no distance.\n\n'
       + 'The error of an input is its symmetric error, or the larger side of an asymmetric one; an error of '
-      + 'zero counts as none. At most one `radius` is given, by the first method above that has its inputs.\n\n'
+      + 'zero counts as none. At most one `radius` is given, by the first method above that has its inputs, '
+      + 'and at most one `distance`.\n\n'
       + 'Where the literature compilation gives several values of an input, its curators decide which is used '
       + 'by the order they list them in, not by their precision: a value superseded by a better measurement '
       + 'never leads, a more direct method comes first (a parallax before a kinematic distance, a temperature '

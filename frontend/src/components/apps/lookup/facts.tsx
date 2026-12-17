@@ -120,7 +120,10 @@ function factFor(
   sun: boolean,
 ): Fact | null {
   const label = labelOf(quantity);
-  const derived = object.derived.find((d) => d.quantity === quantity);
+  // Only a derived radius stands in a fact's slot: the distance slot shows what a catalog
+  // published (a parallax), and the summary above gives the distance derived from it.
+  const derived =
+    quantity === "radius" ? object.derived.find((d) => d.quantity === quantity) : undefined;
   const published =
     quantity === "radius_estimated"
       ? modelRadii(object.measurements)[0]

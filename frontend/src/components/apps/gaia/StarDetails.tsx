@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 import { formatDec, formatRa, roundToUncertainty } from "#/components/apps/format";
+import { derivedDistanceNote, distanceSource } from "#/components/apps/lookup/summary";
 import { SourceLabel } from "#/components/apps/parts";
 import { Facts, OverlayCard, type Fact } from "#/components/apps/viewport/overlay";
 import { Button } from "#/components/ui/button";
@@ -19,7 +20,7 @@ import { idPath } from "#/lib/object-paths";
 import { objectLink } from "#/lib/object-routes";
 import type { Luminary } from "./bright";
 import { designation, parallaxIsPoor, starName } from "./stars";
-import type { DistanceBody, NearbyCenter, NearbyStar } from "./types";
+import type { BrightStar, DistanceBody, NearbyCenter, NearbyStar } from "./types";
 import { QuantityValue, type Quantity } from "./values";
 
 /** A distance being measured from the picked star to another, by GET /objects/{a}/distance/{b}. */
@@ -269,15 +270,34 @@ function MeasureRow({
 const ESTIMATE_SOURCE =
   "Estimated by the API from Hipparcos's Hp magnitude and colors, by Gaia EDR3's published relations between the two catalogs (Riello et al. 2021, A&A 649, A3). Not a Gaia measurement.";
 
+/**
+ * Where a bright star's distance comes from, in words. It's the one the star's own page gives:
+ * the literature compilation's where it has one, else SIMBAD's parallax, else the most precise.
+ */
+function brightDistanceSource(star: BrightStar, catalogs: CatalogInfo[]) {
+  const note = derivedDistanceNote(star.distance_from_sun, catalogs);
+  if (!note) return "No catalog gives it a distance, nor a parallax at least 5 times its error.";
+  return star.object ? `${note} Its own page gives the same.` : note;
+}
+
+/** Whether a bright star is placed by something other than Hipparcos's own parallax. */
+function placedOtherwise(star: BrightStar) {
+  const input = star.distance_from_sun?.inputs[0];
+  return (
+    input !== undefined &&
+    !(input.quantity === "parallax" && input.unit === "mas" && input.value === star.parallax.value)
+  );
+}
+
 /** A bright star's key values, for the panel. */
-export function brightFacts(luminary: Luminary): Fact[] {
+export function brightFacts(luminary: Luminary, catalogs: CatalogInfo[]): Fact[] {
   const { star } = luminary;
   const estimate = star.photometry.gaia_estimate;
   return [
     {
       label: "From the Sun",
       value: <DerivedValue q={star.distance_from_sun} />,
-      source: "Derived by the API from Hipparcos's parallax: 1000 / parallax.",
+      source: brightDistanceSource(star, catalogs),
     },
     {
       label: "Hp",
@@ -293,7 +313,7 @@ export function brightFacts(luminary: Luminary): Fact[] {
       label: "Absolute G, estimated",
       value: <DerivedValue q={estimate?.absolute_g_mag} />,
       source:
-        "Derived by the API: the estimated G + 5 log₁₀(parallax / mas) − 10, from Hipparcos's parallax, with no extinction correction. The map draws the star by it.",
+        "Derived by the API: the estimated G less the distance modulus at its distance from the Sun, with no extinction correction. The map draws the star by it.",
     },
   ];
 }
@@ -312,7 +332,8 @@ export function BrightStarCard({
   const { star } = luminary;
   const { object, photometry: ph } = star;
   const estimate = ph.gaia_estimate;
-  const share = parallaxShare(star.parallax);
+  const distance = star.distance_from_sun;
+  const share = distance?.uncertainty ? distance.uncertainty.value / distance.value : null;
   const cautions: Caution[] = [
     {
       tone: "warn",
@@ -322,7 +343,13 @@ export function BrightStarCard({
   if (share !== null && share > 0.1) {
     cautions.push({
       tone: "warn",
-      text: `Its parallax's error is ${percent(share)} of it, so its distance is uncertain by about as much.`,
+      text: `Its distance is uncertain by ${percent(share)}.`,
+    });
+  }
+  if (distance && placedOtherwise(star)) {
+    cautions.push({
+      tone: "info",
+      text: `Placed by ${distanceSource(distance.inputs[0], catalogs)}, the distance its own page gives, not by Hipparcos's parallax below.`,
     });
   }
   cautions.push({
@@ -332,7 +359,7 @@ export function BrightStarCard({
 
   const facts: Fact[] = [
     {
-      label: "Parallax",
+      label: "Hipparcos parallax",
       value: <QuantityValue q={star.parallax} />,
       source: "Hipparcos's (the 2007 new reduction), as published.",
     },

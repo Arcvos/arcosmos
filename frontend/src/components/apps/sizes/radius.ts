@@ -110,6 +110,8 @@ export function radiusMethodLabel(d: Pick<DerivedValue, "method">): string {
       return "estimated, from photometry and distance";
     case "luminosity_and_temperature":
       return "inferred, from luminosity and temperature";
+    default:
+      return d.method.replaceAll("_", " ");
   }
 }
 

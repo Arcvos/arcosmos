@@ -40,44 +40,47 @@ function object(fields: Partial<ObjectData>): ObjectData {
   } as unknown as ObjectData;
 }
 
+/** The API's derived distance from the Sun, from one measurement. */
+function placedBy(m: Measurement): ObjectData["derived"] {
+  return [{ quantity: "distance", inputs: [m] }] as unknown as ObjectData["derived"];
+}
+
+/** An object with one measurement, its distance derived from it. */
+function at(m: Measurement, fields: Partial<ObjectData> = {}): ObjectData {
+  return object({ measurements: [m], derived: placedBy(m), ...fields });
+}
+
 const SUPERGIANT: Portrait = { kind: "stars", stars: [], title: "A red supergiant", basis: [] };
 
 describe("an object's distance", () => {
   it("is its parallax turned into light-years, rounded to its uncertainty", () => {
-    const betelgeuse = object({ measurements: [measurement("parallax", 6.55, "mas", 0.83)] });
+    const betelgeuse = at(measurement("parallax", 6.55, "mas", 0.83));
     expect(distanceOf(betelgeuse, CATALOGS)).toEqual({
       text: "498 ± 63 light-years",
       source: "SIMBAD's parallax of 6.55 ± 0.83 mas",
     });
   });
 
-  it("is the one its derived radius was computed at, when there is one", () => {
+  it("is the one the API derived, whatever else is measured", () => {
     const distance = measurement("distance", 1.17, "kpc", 0.08, "literature");
     const star = object({
       measurements: [measurement("parallax", 6.55, "mas", 0.83), distance],
-      derived: [{ quantity: "radius", inputs: [distance] }] as unknown as ObjectData["derived"],
+      derived: placedBy(distance),
     });
     expect(distanceOf(star, CATALOGS)?.source).toBe(
       "the Arcosmos literature compilation's distance of 1.17 ± 0.08 kpc",
     );
   });
 
-  it("leaves out a parallax under 5 sigma, and SIMBAD's goes first among the rest", () => {
+  it("is none where the API derived none", () => {
     const weak = object({ measurements: [measurement("parallax", 0.12, "mas", 0.26)] });
     expect(distanceOf(weak, CATALOGS)).toBeNull();
-    const two = object({
-      measurements: [
-        measurement("parallax", 10, "mas", 0.01, "gaia-dr4"),
-        measurement("parallax", 10.1, "mas", 0.5),
-      ],
-    });
-    expect(distanceOf(two, CATALOGS)?.source).toMatch(/^SIMBAD's/);
   });
 });
 
 describe("an object's summary", () => {
   it("says what kind of star it is and how far away", () => {
-    const betelgeuse = object({ measurements: [measurement("parallax", 6.55, "mas", 0.83)] });
+    const betelgeuse = at(measurement("parallax", 6.55, "mas", 0.83));
     const [first] = summaryOf({
       object: betelgeuse,
       catalogs: CATALOGS,

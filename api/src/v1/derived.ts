@@ -7,7 +7,7 @@
 // symmetrized), its units (the IAU's au, nominal solar radius and temperature), its conversion
 // of a log luminosity and its first-order propagation of errors, so a client recomputing a
 // value with the package gets the same answer.
-import { NOMINAL_SOLAR_TEMPERATURE, type Quantity, fromMeasurement, q } from '@arcosmos/astronomy'
+import { NOMINAL_SOLAR_TEMPERATURE, type Quantity, distanceFromParallax, fromMeasurement, q } from '@arcosmos/astronomy'
 import type { DerivedValue, Measurement } from './schemas.ts'
 
 /** A parallax must be at least this many times its error to give a distance. */
@@ -133,10 +133,13 @@ export function radiusParallax(measurements: Measurement[]): Measurement | null 
  * (VY CMa's 1.17 kpc, listed before the two it averages).
  */
 export function radiusDistance(measurements: Measurement[]): Measurement | null {
-  const curated = measurements.find((m) => fromLiterature(m) && (
-    usableParallax(m)
-    || (m.quantity === 'distance' && (m.unit === 'pc' || m.unit === 'kpc') && !!withError(m)?.error)))
+  const curated = measurements.find((m) => fromLiterature(m) && (usableParallax(m) || curatedDistance(m)))
   return curated ?? radiusParallax(measurements)
+}
+
+/** A distance a radius may be computed at: in pc or kpc, with an error. */
+function curatedDistance(m: Measurement): boolean {
+  return m.quantity === 'distance' && (m.unit === 'pc' || m.unit === 'kpc') && !!withError(m)?.error
 }
 
 /**
@@ -251,12 +254,79 @@ export function radiusFromLuminosity(measurements: Measurement[]): DerivedValue 
   return null
 }
 
+/** The units a published distance may be in to give a distance from the Sun. */
+const DISTANCE_UNITS = ['pc', 'kpc', 'ly']
+
+/** A published distance in a unit of length, positive and not a limit, with or without an error. */
+function publishedDistance(m: Measurement): boolean {
+  return m.quantity === 'distance' && DISTANCE_UNITS.includes(m.unit ?? '') && withError(m) !== null
+}
+
+/** A measurement a distance from the Sun is computed from: a parallax or a distance. */
+const isDistanceInput = (m: Measurement) => m.quantity === 'parallax' || m.quantity === 'distance'
+
+/**
+ * The measurement an object's distance from the Sun comes from: the one its radius was
+ * computed at, so the two agree; else the one a radius would be computed at (radiusDistance:
+ * the literature compilation's first usable parallax or distance, else SIMBAD's usable
+ * parallax, else the most precise usable one); else the first distance published, with or
+ * without an error. Null when none of those is known.
+ */
+export function distanceInput(measurements: Measurement[], radius: DerivedValue | null): Measurement | null {
+  return radius?.inputs.find(isDistanceInput) ?? radiusDistance(measurements) ?? measurements.find(publishedDistance) ?? null
+}
+
+/**
+ * Whether more parallaxes (Gaia DR4's, read apart from the catalogs' records) could change the
+ * distance from the Sun the others give: not when the radius was computed at its own distance,
+ * nor when the literature compilation or SIMBAD gives it, since those come before the most
+ * precise parallax.
+ */
+export function distanceSettled(derived: DerivedValue[]): boolean {
+  if (derived.some((d) => d.quantity === 'radius' && d.inputs.some(isDistanceInput))) return true
+  const input = derived.find((d) => d.quantity === 'distance')?.inputs[0]
+  if (!input) return false
+  if (fromLiterature(input)) return usableParallax(input) || curatedDistance(input)
+  return input.source.catalog === 'simbad' && input.quantity === 'parallax'
+}
+
+/**
+ * An object's distance from the Sun, in parsecs, from the measurement distanceInput chooses:
+ * 1000 / parallax, with one sigma `d * sigma_parallax / parallax` to first order, or a published
+ * distance converted to parsecs, an asymmetric error counting as its larger side.
+ */
+export function distanceFromSun(measurements: Measurement[], radius: DerivedValue | null): DerivedValue | null {
+  const input = distanceInput(measurements, radius)
+  if (!input) return null
+  let d: Quantity
+  if (input.quantity === 'parallax') {
+    const plx = measured(input, 'mas')
+    if (!plx) return null
+    d = distanceFromParallax(quantityOf(plx, 'mas').as('angle'))
+  } else {
+    const v = withError(input)
+    if (!v || !input.unit) return null
+    d = quantityOf(v, input.unit).to('pc')
+  }
+  return {
+    quantity: 'distance',
+    value: d.value,
+    unit: 'pc',
+    uncertainty: d.sigma === null ? null : { kind: 'symmetric', value: d.sigma },
+    method: input.quantity === 'parallax' ? 'parallax' : 'published_distance',
+    inputs: [input],
+  }
+}
+
 /**
  * Every value the API derives for an object, from the measurements of each of its catalog
- * rows (one list per row, as readRecords gives them). At most one radius: from an angular
- * diameter when one can be placed, else from a luminosity and a temperature.
+ * rows (one list per row, as readRecords gives them), and `others` read apart from them
+ * (Gaia DR4's). At most one radius: from an angular diameter when one can be placed, else
+ * from a luminosity and a temperature. Then the distance from the Sun (distanceFromSun),
+ * which the catalogs' rows and the others share.
  */
-export function derivedValues(rows: Measurement[][]): DerivedValue[] {
+export function derivedValues(rows: Measurement[][], others: Measurement[] = []): DerivedValue[] {
   const radius = radiusFromAngularDiameter(rows) ?? radiusFromLuminosity(rows.flat())
-  return radius ? [radius] : []
+  const distance = distanceFromSun([...rows.flat(), ...others], radius)
+  return [radius, distance].filter((d) => d !== null)
 }

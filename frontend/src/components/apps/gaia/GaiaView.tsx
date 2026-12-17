@@ -1034,7 +1034,7 @@ export function GaiaView({
         </>
       ),
       subtitle: star.object ? `HIP ${star.hip}` : undefined,
-      facts: brightFacts(pickedBright),
+      facts: brightFacts(pickedBright, catalogs),
     };
   } else if (picked) {
     const ph = picked.photometry;
