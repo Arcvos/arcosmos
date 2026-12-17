@@ -1116,6 +1116,12 @@ def _index(conn: psycopg.Connection, spec: TableSpec, suffix: str) -> None:
         # Proper names, for canonical names in identity sync.
         conn.execute(sql.SQL("create index on {} (oidref) where namespace = 'name'").format(
             target))
+        # The designations that serve as names, for name completion (refresh_name_lookup,
+        # db/migrations/0024): about 62,000 of 73 million identifiers.
+        conn.execute(sql.SQL(
+            "create index {} on {} (oidref) "
+            "where namespace in ('bayer_flamsteed', 'wolf', 'ross', 'variable_star')").format(
+            sql.Identifier(f"{spec.name}_{suffix}_designations"), target))
     if spec.name == "basic":
         # Objects with a position but no hpx (about 18,400, all older SIMBAD records; SIMBAD
         # leaves the column empty for them). sky_index.refresh() finds them through this and

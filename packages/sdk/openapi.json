@@ -6888,14 +6888,15 @@
             "example": "Betelgeuse"
           },
           "match": {
-            "description": "How: `prefix`, the name starts with the query (spaces and punctuation aside); `word`, one of its words does (\"cent\" in Proxima Centauri); `similar`, it looks like the query (a typo), offered only when no name starts with it.",
+            "description": "How: `prefix`, the name starts with the query (spaces and punctuation aside); `word`, one of its words does (\"cent\" in Proxima Centauri); `similar`, it looks like the query (a typo), offered only when no name starts with it and the query resolves to nothing; `resolved`, the whole query names this object as `GET /objects/{identifier}` would resolve it, though no name here completes it (a designation such as `HD 206936`), and `name` is the identifier it matched.",
             "anyOf": [
               {
                 "type": "string",
                 "enum": [
                   "prefix",
                   "word",
-                  "similar"
+                  "similar",
+                  "resolved"
                 ]
               },
               {
@@ -12425,7 +12426,7 @@
           "Objects"
         ],
         "summary": "Complete a name as it is typed",
-        "description": "Names that complete what someone is typing, for a search box: `Betel` offers Betelgeuse, `Pro` Procyon and Proxima Centauri, `Garnet` the Garnet Star. Each object appears once, by its best name.\n\n**What is searched.** Names, not designations: SIMBAD's proper names and the names, aliases and display names of the other catalogs, about 23,000. A designation (`HD 206936`) is resolved whole by `GET /objects/{identifier}`. Case, spaces, punctuation and Greek letters are ignored as there.\n\n**Order.** Names starting with the query, then names with a word starting with it (`cent` in Proxima Centauri). In each, a name the query spells out in full comes first (`Saturn` offers the planet before the Saturn Nebula), then the most studied: by the publications SIMBAD lists for the object. When no name does, names that look like the query instead (`Betelgu` offers Betelgeuse), most alike first.\n\n**Picking one.** Request the object by its `query`: the name itself, or the object's id when the name resolves to another object first.\n\nA query needs two letters or digits; with fewer the list is empty.",
+        "description": "Names that complete what someone is typing, for a search box: `Betel` offers Betelgeuse, `Pro` Procyon and Proxima Centauri, `Garnet` the Garnet Star, `UY Scu` UY Scuti. Each object appears once, by its best name.\n\n**What is searched.** Names, and the designations that serve as names: SIMBAD's proper names, the names, aliases and display names of the other catalogs, and SIMBAD's Bayer, Flamsteed, variable-star, Wolf and Ross designations, written out as people write them (`alf Cen A` as Alpha Centauri A, `UY Sct` as UY Scuti), about 85,000. Case, spaces, punctuation and Greek letters are ignored, as by `GET /objects/{identifier}`, so `UY Sct` completes as UY Scuti does. Any other designation (`HD 206936`) is offered once typed whole (below).\n\n**Order.** First, the object the whole query names, when it names one as `GET /objects/{identifier}` would resolve it: `VY Canis Majoris` offers the star before its components VY CMa A and B. Then names starting with the query, then names with a word starting with it (`cent` in Proxima Centauri). In each, a name the query spells out in full comes first (`Saturn` offers the planet before the Saturn Nebula), then the most studied: by the publications SIMBAD lists for the object. When no name does, and the query names nothing, names that look like the query instead (`Betelgu` offers Betelgeuse), most alike first.\n\n**Picking one.** Request the object by its `query`: the name itself, or the object's id when the name resolves to another object first.\n\nA query needs two letters or digits; with fewer the list is empty.",
         "parameters": [
           {
             "schema": {

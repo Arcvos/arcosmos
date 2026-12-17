@@ -2581,11 +2581,13 @@ class NameCompletion(TypedDict):
 
     name: str
     """The name that matched what was typed."""
-    match: Literal["prefix", "word", "similar"] | str
+    match: Literal["prefix", "word", "similar", "resolved"] | str
     """
     How: `prefix`, the name starts with the query (spaces and punctuation aside); `word`, one of its
     words does ("cent" in Proxima Centauri); `similar`, it looks like the query (a typo), offered
-    only when no name starts with it.
+    only when no name starts with it and the query resolves to nothing; `resolved`, the whole query
+    names this object as `GET /objects/{identifier}` would resolve it, though no name here completes
+    it (a designation such as `HD 206936`), and `name` is the identifier it matched.
     """
     object: ObjectSummary
     query: str

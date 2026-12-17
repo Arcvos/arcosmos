@@ -942,7 +942,9 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
     our own names, aliases and display names (about 23,000). "Stephenson 218", "Stephenson 2
     18" and "Westerlund 126" find Stephenson 2-18 and Westerlund 1-26, with `match: loose`.
     Designations are left out: their loose keys collide (`BD+12 345`, `BD+1 2345`) and they
-    number 73 million. Identity sync rebuilds the table (`refresh_name_lookup()`).
+    number 73 million. The designations completion reads from `name_lookup` (below) are left
+    out too (`not n.designation`, 0024): by its letters "Betel" is BE Tel. Identity sync
+    rebuilds the table (`refresh_name_lookup()`).
   - **Suggestions for a name nothing matches** (0018): "Betelguese" is a 404 whose
     `details.suggestions` (`UnknownIdentifierError`, on every route that resolves an
     identifier) offer Betelgeuse. `suggest_names()` ranks the same `name_lookup` names by
@@ -951,6 +953,13 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
     for a match. Object ids get none, nor do queries under three letters and digits.
     - Tried on 24 misspellings on 2026-12-01: the intended object came first for all, from
       0.33 ("Rigle") to 0.75; unrelated names crowd in below 0.30.
+    - **Designations are suggested too** (0024), compared as written (`compact`, "Alpha
+      Centauri" without spaces), not by loose key, and only at 0.5 or more
+      (`designation_similarity_min()`). Short loose keys look like too much: by them "Spika"
+      suggested S Pic before Spica; below 0.5, "Siruis" suggested S Gruis (0.40). Wanted
+      matches score 0.5 or more ("Mu Cephii", "R Lepores"). On 2026-12-17, of 40
+      misspellings, the 10 of designations (UY Scutti, Alpha Centuri) went from wrong or none
+      to right first, and the 30 of proper names were unchanged.
     - `POST /objects/resolve` gives a not-found entry its `suggestions` too, in one query
       for the batch.
     - The apps offer them: "Did you mean" in `QueryProblem` (lookup and the other single-query
@@ -959,9 +968,9 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
       as an ambiguous line's candidate is chosen, isn't built.
     - Production needs `pg_trgm`, which PlanetScale lists as supported; the migration
       creates it.
-  - **Completion as a name is typed** (`GET /names?q=…&limit=…`, `names.ts`, 0019): for
-    search boxes. `complete_names()` reads `name_lookup`, each object once by its best name,
-    ranked:
+  - **Completion as a name is typed** (`GET /names?q=…&limit=…`, `names.ts`, 0019, 0024):
+    for search boxes. `complete_names()` reads `name_lookup`, each object once by its best
+    name, ranked:
     1. a name starting with the query as typed (spaces and punctuation aside);
     2. a name with a word starting with it as typed ("Centauri" in Proxima Centauri);
     3. and 4. the same with both normalized ("alpha Cen" against "alf Cen …");
@@ -971,12 +980,43 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
     "Proxima Cent" is `proxima cent`, which no normalized name (`proxima cen`) starts with.
     Within a rank, the most cited object first, read from `name_lookup.citations`, which
     `refresh_name_lookup()` fills. A query needs two letters or digits (one matched thousands
-    of names: 220 ms); from two it takes 8 to 25 ms.
+    of names: 220 ms); from two it takes 18 to 25 ms.
     - Each completion's `query` is what to request the object by: its name when the name
       resolves to it (`resolveOutcomes`, so the two always agree), else its id ("Fomalhaut
       b" the planet, which the name resolves past to the star Fomalhaut B).
-    - Names only, not designations: Bayer designations ("alf Cen") aren't in `name_lookup`,
-      so "alpha Cen" offers only look-alikes.
+    - **The designations that serve as names are completed, written out** (0024, on the
+      user's report on 2026-12-17 that UY Scuti and VY Canis Majoris led elsewhere):
+      SIMBAD's Bayer, Flamsteed, variable-star, Wolf and Ross designations of linked objects
+      (`SIMBAD_NAME_DESIGNATIONS`, confidence 0.9 or more), about 62,000 beside the 23,000
+      names.
+      - Each row keeps SIMBAD's identifier and gains `written`, as people write it
+        (`written_designation()`: `UY Sct` as UY Scuti, `alf Cen A` as Alpha Centauri A,
+        `tet01 Ori C` as Theta1 Orionis C), which completion matches and shows. Every written
+        form normalizes as its identifier does, so it resolves to the same object;
+        `names.test.ts` holds that.
+      - `plain_name()` folds accents, so "Tau Bootis" completes to Tau Boötis.
+      - The rebuild reads a partial index on each SIMBAD release's designations
+        (`<table>_designations`, which the SIMBAD ingest builds), and builds `name_lookup`'s
+        indexes after loading it: about 10 s locally, against 2.5 s before.
+      - Before, "UY Scuti" offered the look-alike UYSO 1, "VY Canis Majoris" its component
+        VY CMa A, "Alpha Centauri" alf Cae BC. Of 68 popular searches on 2026-12-17, 17
+        offered a wrong object first and 14 nothing; now 66 offer what they resolve to, and
+        the other two (Cygnus X-1, Tabby's Star) resolve to nothing.
+    - **The object the whole query names comes first** (`typedObject` in `names.ts`): what
+      was typed is resolved as `GET /objects` would, against stored objects only (no Gaia
+      reads), and that object leads, by its own completion when it has one. Otherwise it's
+      added with `match: resolved` ("HD 206936", which no name list holds), and look-alikes
+      go, since a name that resolves is no typo. So picking the first completion and
+      pressing Enter agree.
+      - Not for a loose match, nor for a GCVS `CL <constellation>`: `normalize_identifier`
+        drops `CL ` as SIMBAD's cluster marker, so "Tau", "Orion" and "Delta" resolve to the
+        variables CL Tau, CL Ori and CL Del, in `GET /objects` too. That is a fault of the
+        normalizer, not yet fixed.
+      - Still not completed: designations of other kinds ("NML Cyg" resolves typed whole,
+        but "NML C" finds nothing).
+    - **Production needs migration 0024** (`pnpm ingest:prod migrate`), which builds the
+      SIMBAD release's designation index (7 s locally) and rebuilds `name_lookup`, and the
+      API's deploy. Either may go first: `complete_names()` keeps its columns.
   - **Mu and nu are Greek letters unless written in capitals** (`letter_match`, 0016).
     Normalizing folds case, so `mu cep` is both μ Cephei and the variable star MU Cep, in 70
     constellations (only mu and nu: XI and PI aren't GCVS names). "Mu Cephei", "mu Cep" and

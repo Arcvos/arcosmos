@@ -1539,8 +1539,8 @@ export interface Schemas {
   NameCompletion: {
     /** The name that matched what was typed. */
     name: string
-    /** How: `prefix`, the name starts with the query (spaces and punctuation aside); `word`, one of its words does ("cent" in Proxima Centauri); `similar`, it looks like the query (a typo), offered only when no name starts with it. */
-    match: ('prefix' | 'word' | 'similar') | (string & {})
+    /** How: `prefix`, the name starts with the query (spaces and punctuation aside); `word`, one of its words does ("cent" in Proxima Centauri); `similar`, it looks like the query (a typo), offered only when no name starts with it and the query resolves to nothing; `resolved`, the whole query names this object as `GET /objects/{identifier}` would resolve it, though no name here completes it (a designation such as `HD 206936`), and `name` is the identifier it matched. */
+    match: ('prefix' | 'word' | 'similar' | 'resolved') | (string & {})
     object: Schemas['ObjectSummary']
     /** What to request the object by, from `GET /objects/{identifier}` or any other route: `name` when it resolves to this object, else the object's id, for a name another object answers to first. */
     query: string

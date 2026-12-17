@@ -62,6 +62,63 @@ describeWithDatabase('GET /names', () => {
     }
   })
 
+  // Popular searches, spelled as people type them: the first name offered is the object the
+  // search resolves to, so picking it and pressing Enter agree. "VY Canis Majoris" offered
+  // its components first, and "UY Scuti" the look-alike UYSO 1.
+  const POPULAR = [
+    'UY Scuti', 'VY Canis Majoris', 'Eta Carinae', 'Alpha Centauri', 'R Leporis', 'Mu Cephei', 'Wolf 359',
+    'NML Cygni', '61 Cygni', 'T Coronae Borealis', 'Rho Cassiopeiae', 'Epsilon Eridani', 'Tau Ceti', 'Delta Cephei',
+    'Betelgeuse', 'Garnet Star', 'Stephenson 2-18', 'Barnard\'s Star', 'Polaris', 'VV Cephei', 'Zeta Ophiuchi',
+  ]
+
+  it('offers what a popular search resolves to first', async () => {
+    if (!(await objectNamed('NAME Betelgeuse'))) return
+    for (const q of POPULAR) {
+      const object = await api(`/api/v1/objects/${enc(q)}`)
+      expect(object.status, q).toBe(200)
+      const { body } = await api(`/api/v1/names?q=${enc(q)}`)
+      expect(body.data[0]?.object.id, q).toBe(object.body.data.id)
+      expect(body.data.filter((c: any) => c.match === 'similar'), q).toEqual([])
+    }
+  })
+
+  it('completes a designation written out, from its start', async () => {
+    if (!(await objectNamed('NAME Betelgeuse'))) return
+    for (const [typed, whole] of [['UY Scu', 'UY Scuti'], ['VY Canis', 'VY Canis Majoris'], ['Eta Car', 'Eta Carinae'],
+      ['Rho Cass', 'Rho Cassiopeiae'], ['T Coronae', 'T Coronae Borealis'], ['UY Sct', 'UY Scuti']]) {
+      const object = await api(`/api/v1/objects/${enc(whole)}`)
+      const { body } = await api(`/api/v1/names?q=${enc(typed)}`)
+      expectSchema(NamesResponseSchema, body)
+      expect(body.data.map((c: any) => c.object.id), typed).toContain(object.body.data.id)
+    }
+  })
+
+  it('offers a designation no name holds once it is typed whole', async () => {
+    const object = await api(`/api/v1/objects/${enc('HD 206936')}`)
+    if (object.status !== 200) return
+    const { body } = await api(`/api/v1/names?q=${enc('HD 206936')}`)
+    expectSchema(NamesResponseSchema, body)
+    expect(body.data[0]).toMatchObject({ match: 'resolved', query: 'HD 206936' })
+    expect(body.data[0].object.id).toBe(object.body.data.id)
+    expect(body.data.filter((c: any) => c.match === 'similar')).toEqual([])
+  })
+
+  it('doesn\'t offer a loose match or a CL variable for a name being typed', async () => {
+    if (!(await objectNamed('NAME Betelgeuse'))) return
+    // "Betel" is BE Tel by its letters alone; "Orion" normalizes as the variable CL Ori.
+    for (const q of ['Betel', 'Orion', 'Tau']) {
+      const { body } = await api(`/api/v1/names?q=${enc(q)}`)
+      expect(body.data.filter((c: any) => c.match === 'resolved'), q).toEqual([])
+    }
+  })
+
+  it('writes every designation so that it normalizes as SIMBAD\'s does', async () => {
+    const [{ count }] = await database()<{ count: number }[]>`
+      select count(*)::int as count from name_lookup
+      where designation and normalize_identifier(written) <> norm`
+    expect(count).toBe(0)
+  })
+
   it('needs two letters or digits, and checks its parameters', async () => {
     expect((await api('/api/v1/names?q=B')).body.data).toEqual([])
     expect((await api('/api/v1/names?q=%20')).status).toBe(400)
