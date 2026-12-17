@@ -126,29 +126,19 @@ interface CompletionRow {
 const MIN_LETTERS = 2
 
 /**
- * A GCVS name `CL <constellation>`, which normalize_identifier reads as SIMBAD's cluster
- * marker and the constellation alone (db/migrations/0004): "Tau" resolves to the variable
- * CL Tau, "Orion" to CL Ori.
- */
-const CL_VARIABLE = /^cl\s+[a-z]+$/i
-
-/**
  * The stored object the whole query names, as GET /objects resolves a name or designation
  * (nameOutcome): null when it names none, or several equally. No Gaia tiles are read: in a
  * search box, a Gaia id names another source at every digit typed.
  *
- * Not offered: a loose match (letters and digits alike, nothing exactly: "Stephenson 218",
- * which completion finds anyway), nor a CL variable the query doesn't name as one. Neither
- * is a sign that the query was meant whole.
+ * Not offered for a loose match (letters and digits alike, nothing exactly: "Stephenson
+ * 218", which completion finds anyway): it's no sign that the query was meant whole.
  */
 async function typedObject(sql: Sql, q: string): Promise<CandidateRow | null> {
   if (q.replace(/[^\p{L}\p{N}]/gu, '').length < MIN_LETTERS) return null
   const candidates = await sql<CandidateRow[]>`select * from resolve_identifier(${q})`
   if (nameOutcome(q, candidates).status !== 'resolved') return null
   const best = candidates[0]
-  if (best.loose) return null
-  if (CL_VARIABLE.test(best.matched_identifier) && !/^\s*cl\s/i.test(q)) return null
-  return best
+  return best.loose ? null : best
 }
 
 export async function completeNames(sql: Sql, q: string, limit: number) {

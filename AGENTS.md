@@ -672,7 +672,9 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
         its name to its brighter star as an alias ("Groombridge 34", "Struve 2398").
       - Mapping catalog words in `normalize_identifier` instead ("Lalande" to `LAL`) was
         ruled out: SIMBAD's `KR 60` is a radio source, not Kruger 60, and a changed function
-        makes the next SIMBAD delta recompute all of `simbad.ident`'s keys.
+        makes the next SIMBAD delta recompute all of `simbad.ident`'s keys, unless its
+        migration recomputes the keys it changes and moves the releases' fingerprint, as
+        0025 does (under Names resolve, below).
     - Its record table reads the quantity and unit from columns (`quantity: { column }` in
       `measurements.ts`) and an error as `either` symmetric or two positive sides.
   - **The Sun's planets** come from the Solar System compilation (`solar-system`, from
@@ -1008,10 +1010,7 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
       added with `match: resolved` ("HD 206936", which no name list holds), and look-alikes
       go, since a name that resolves is no typo. So picking the first completion and
       pressing Enter agree.
-      - Not for a loose match, nor for a GCVS `CL <constellation>`: `normalize_identifier`
-        drops `CL ` as SIMBAD's cluster marker, so "Tau", "Orion" and "Delta" resolve to the
-        variables CL Tau, CL Ori and CL Del, in `GET /objects` too. That is a fault of the
-        normalizer, not yet fixed.
+      - Not for a loose match ("Stephenson 218", which completion finds anyway).
       - Still not completed: designations of other kinds ("NML Cyg" resolves typed whole,
         but "NML C" finds nothing).
     - **Production needs migration 0024** (`pnpm ingest:prod migrate`), which builds the
@@ -1023,6 +1022,23 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
     "μ Cep" resolve to the Greek-letter star; "MU Cep" and "V* MU Cep", in capitals as GCVS
     writes variable stars, to the variable. The other reading stays in `other_candidates`.
     An integration test holds both directions.
+  - **CL before a constellation alone is a variable star's name** (0025, 2026-12-17).
+    Normalizing drops the `Cl` SIMBAD writes before a cluster's catalog name (`Cl Melotte
+    22` is Melotte 22), and it dropped the CL of GCVS's 71 `V* CL <constellation>` too, so
+    "Orion" resolved to CL Ori, "Tau" to CL Tau and "Delta" to CL Del. Now CL stays when
+    all that follows it is one constellation, however written ("CL Tauri", "CL Canis
+    Majoris"). Of SIMBAD's 13,088 identifiers with the marker, only those 71 changed key.
+    "Orion" and "Delta" now name nothing (suggestions), "Tau" the Taurus Complex.
+    - **Changing `normalize_identifier` without recomputing every key:** a key changes only
+      where it was a lone constellation's abbreviation, so 0025 finds the rows by the
+      `normalized` indexes and rewrites them in SIMBAD's release tables,
+      `object_identifiers` and `name_lookup` (83 ms locally). It then gives the SIMBAD
+      releases it fixed the new function's fingerprint (`metadata.normalizer`), so the next
+      delta doesn't recompute all 73 million keys (`_build_delta` in `simbad.py`). A later
+      change can do the same where it can bound the keys it changes. Don't run such a
+      migration during a SIMBAD ingest, whose snapshot records the old fingerprint.
+    - Production needs `pnpm ingest:prod migrate` before the API's next deploy: completion
+      (`typedObject` in `names.ts`) no longer sets CL variables aside itself.
 - `POST /objects/resolve` resolves up to 100 identifiers. Each gets its own status: `resolved`,
   `ambiguous`, `not_found` or `invalid`. A resolved entry carries the object's position as
   `GET /objects/{identifier}` gives it (`positionsOf` in `objects.ts`, one query per batch).

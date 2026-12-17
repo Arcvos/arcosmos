@@ -103,10 +103,11 @@ describeWithDatabase('GET /names', () => {
     expect(body.data.filter((c: any) => c.match === 'similar')).toEqual([])
   })
 
-  it('doesn\'t offer a loose match or a CL variable for a name being typed', async () => {
+  it('doesn\'t offer a loose match, nor a name that resolves to nothing, as resolved', async () => {
     if (!(await objectNamed('NAME Betelgeuse'))) return
-    // "Betel" is BE Tel by its letters alone; "Orion" normalizes as the variable CL Ori.
-    for (const q of ['Betel', 'Orion', 'Tau']) {
+    // "Stephenson 218" resolves to Stephenson 2-18 by its letters alone; "Betel" by them would
+    // be the variable BE Tel, and "Orion" was the variable CL Ori (db/migrations/0025).
+    for (const q of ['Stephenson 218', 'Betel', 'Orion']) {
       const { body } = await api(`/api/v1/names?q=${enc(q)}`)
       expect(body.data.filter((c: any) => c.match === 'resolved'), q).toEqual([])
     }

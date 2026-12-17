@@ -289,6 +289,37 @@ describeWithDatabase('GET /objects/{identifier}', () => {
     expect(body.metadata.resolution.other_candidates.map((c: any) => c.id)).toContain(cepheid)
   })
 
+  it('reads CL before a constellation as a variable star\'s name, and before anything else as the cluster marker', async () => {
+    // GCVS's CL Ori, which normalizing once read as 'Cl', SIMBAD's cluster marker, before Ori
+    // alone (db/migrations/0025): "Orion" resolved to it.
+    const rows = await database()<{ main_id: string; id: string }[]>`
+      select b.main_id, coalesce(o.merged_into, o.id) as id
+      from simbad.basic b
+      join object_catalog_records r on r.catalog_id = 'simbad' and r.record_key = b.oid::text
+      join astronomical_objects o on o.id = r.object_id
+      where b.main_id in ('V* CL Ori', 'V* CL CMa')`
+    if (rows.length < 2) return // SIMBAD isn't loaded
+    const ori = rows.find((r) => r.main_id === 'V* CL Ori')!.id
+    const cma = rows.find((r) => r.main_id === 'V* CL CMa')!.id
+    const expected: [string, string][] = [
+      ['CL Ori', ori], ['V* CL Ori', ori], ['CL Orionis', ori], ['cl ori', ori],
+      ['CL CMa', cma], ['CL Canis Majoris', cma],
+    ]
+    for (const [query, id] of expected) {
+      const { status, body } = await api(`/api/v1/objects/${enc(query)}`)
+      expect(status, query).toBe(200)
+      expect(body.data.id, query).toBe(id)
+    }
+    for (const query of ['Orion', 'Ori', 'Canis Majoris']) {
+      const { status, body } = await api(`/api/v1/objects/${enc(query)}`)
+      if (status === 200) expect(body.data.id, query).not.toBe(query === 'Canis Majoris' ? cma : ori)
+    }
+    // The cluster marker is still dropped before a cluster's catalog name.
+    const [{ same }] = await database()<{ same: boolean }[]>`
+      select normalize_identifier('Cl Melotte 22') = normalize_identifier('Melotte 22') as same`
+    expect(same).toBe(true)
+  })
+
   it('matches a name loosely, without its spaces and dashes, only when nothing matches exactly', async () => {
     // The compilation's display names with punctuation: "Stephenson 2-18", "Westerlund 1-26".
     const names = await database()<{ identifier: string; object_id: string }[]>`

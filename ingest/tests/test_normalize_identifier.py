@@ -53,6 +53,10 @@ SAME = [
     ["** STF 2272", "STF 2272"],
     ["Cl Melotte   22", "Melotte 22"],
     ["Cl* NGC 2516 SKV 123", "NGC 2516 SKV 123"],
+    ["NAME CL SHAPLEY-CEN", "Shapley-Cen"],
+    # CL before a constellation alone is a GCVS name, however the constellation is written.
+    ["V* CL Tau", "CL Tau", "CL Tauri", "cl tau"],
+    ["V* CL CMa", "CL Canis Majoris", "CL CMa"],
     ["M  31", "M31", "M 31"],
     ["HH  367A", "HH 367A"],
 ]
@@ -71,6 +75,9 @@ DIFFERENT = [
     ("NGC 2516", "Cl* NGC 2516 SKV 123"),
     # 'Cl' before coordinates is part of the designation, not a marker.
     ("Cl 0024+1654", "0024+1654"),
+    # Nor before a constellation alone: CL Ori is a variable star, not Orion.
+    ("V* CL Ori", "Orion"),
+    ("CL Tau", "Tau"),
 ]
 
 EXACT = [
@@ -87,6 +94,8 @@ EXACT = [
     ("NAME Barnard's star", "barnards star"),
     ("V* V645 Cen", "v 645 cen"),
     ("Cl Melotte   22", "melotte 22"),
+    ("V* CL Tau", "cl tau"),
+    ("CL Canis Majoris", "cl cma"),
 ]
 
 
