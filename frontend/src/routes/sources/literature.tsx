@@ -31,7 +31,8 @@ const FACTS: Fact[] = [
   { label: "Compiled by", value: "Arcosmos, from the papers cited for each value" },
   {
     label: "Covers",
-    value: "15 famous supergiants and hypergiants so far, and the names of 18 nearby stars",
+    value:
+      "23 stars so far, most of them supergiants and hypergiants, and the names of 18 nearby stars",
   },
   { label: "In Arcosmos", value: "Hosted in full, each change a new release" },
   { label: "Credit", value: "The paper given for each value" },
@@ -190,11 +191,11 @@ function LiteraturePage() {
           </li>
         </List>
         <p>
-          Three stars whose SIMBAD names are only designations go by the names astronomers use:
-          Westerlund 1-26 (otherwise 2MASS J16470540-4550367), Stephenson 2-18 and WOH G64. μ Cephei
-          goes by the Garnet Star, the name the IAU approved for it in 2024, rather than Erakis, an
-          older name SIMBAD also lists. Other familiar names, such as St2-18 for Stephenson 2-18,
-          resolve to the star without renaming it.
+          Four stars whose SIMBAD names are only designations go by the names astronomers use:
+          Westerlund 1-26 (otherwise 2MASS J16470540-4550367), Stephenson 2-18, WOH G64 and HR 5171
+          A (otherwise HD 119796). μ Cephei goes by the Garnet Star, the name the IAU approved for
+          it in 2024, rather than Erakis, an older name SIMBAD also lists. Other familiar names,
+          such as St2-18 for Stephenson 2-18, resolve to the star without renaming it.
         </p>
         <p>
           The compilation also holds names alone, with no values, for nearby stars best known by a

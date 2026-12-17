@@ -6,7 +6,8 @@
 // Checked against the API on 2026-12-05: each resolves to one star. NML Cygni, VX
 // Sagittarii, HR 5171 A, AH Scorpii, BI Cygni, BC Cygni, PZ Cassiopeiae and V354 Cephei had
 // only a model radius then (NML Cygni's 171 R☉, about a tenth of what papers find), so they
-// wait for the literature compilation.
+// wait for the literature compilation. VX Sagittarii, HR 5171 A and AH Scorpii joined on
+// 2026-12-17, with the compilation's measured diameters.
 
 /** A star of the list: what the API is asked for, and the name it's known by where that isn't its own. */
 export interface LargeStar {
@@ -29,10 +30,13 @@ export const LARGE_STARS: LargeStar[] = [
   { q: "rho Cas", known: "ρ Cassiopeiae" },
   { q: "Pistol Star" },
   { q: "Alnilam" },
+  { q: "VX Sgr", known: "VX Sagittarii" },
+  { q: "HR 5171 A" },
+  { q: "AH Sco", known: "AH Scorpii" },
+  { q: "KW Sgr", known: "KW Sagittarii" },
   // Red supergiants and hypergiants the catalogs give a diameter for.
   { q: "V602 Car" },
   { q: "V396 Cen" },
-  { q: "KW Sgr", known: "KW Sagittarii" },
   { q: "CK Car" },
   { q: "Antares" },
   { q: "119 Tau", known: "CE Tauri" },

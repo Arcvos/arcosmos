@@ -319,6 +319,15 @@ aliases = []
 # --- KY Cyg ------------------------------------------------------------------------------
 # No interferometric diameter. Its radius rests on luminosity and temperature, and Levesque
 # et al. 2005's V and K bands disagree by a factor of two in radius.
+# The luminosities differ by how much dust they correct for. Mauron & Josselin 2011's,
+# summed over the whole spectrum (rule 2's most direct), is listed first but gives no
+# temperature. Healy et al. 2024's pair leads (2026-12-17): at the same distance its
+# luminosity is within 0.01 dex of Mauron & Josselin's, where Chun et al. 2020's (A_K 0.611
+# from J-Ks, against Healy's 0.336 from dust maps) is 0.08 dex above it and the luminosity
+# behind Levesque et al.'s K-band radius 0.3 dex above. Healy et al. warn that their dust
+# maps leave out circumstellar dust, so their luminosities may be too low for such stars;
+# for KY Cyg the summed spectrum shows no sign of that. Healy's radius therefore leads the
+# published ones.
 
 [[star]]
 name = "V* KY Cyg"
@@ -332,6 +341,41 @@ aliases = []
   basis = "MARCS model fit to optical spectrophotometry (TiO bands)"
   bibcode = "2005ApJ...628..973L"
   note = "The error is the 50 K precision the paper gives for its M supergiants."
+
+  [[star.values]]
+  quantity = "luminosity"
+  value = 138000
+  unit = "L_sun"
+  basis = "Integrated UBVIJHKL and IRAS photometry, E(B-V) = 0.93"
+  bibcode = "2011A&A...526A.156M"
+  note = "Assumes d = 1.58 kpc. No error given."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 3550
+  error = 170
+  unit = "K"
+  basis = "From its mean spectral type, M3.5, by Levesque et al. 2005's temperature scale"
+  bibcode = "2024MNRAS.529.3630H"
+  note = "From the paper's machine-readable catalog (columns 9 and 10)."
+
+  [[star.values]]
+  quantity = "log_luminosity"
+  value = 5.069283376996951
+  error_plus = 0.1226
+  error_minus = 0.1215
+  unit = "log10(L_sun)"
+  basis = "2MASS Ks, extinction from 3D dust maps (A_Ks = 0.336), Levesque et al. 2005's bolometric correction (2.88)"
+  bibcode = "2024MNRAS.529.3630H"
+  note = "From the paper's machine-readable catalog (column 112). Assumes Bailer-Jones et al. 2021's geometric distance from Gaia EDR3, 1,470 pc. The catalog gives no error on log L: these are its errors on the bolometric magnitude, +0.3038/-0.3065 mag, divided by 2.5, since its log L is (4.80 - Mbol)/2.5."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 883.4561175480388
+  unit = "R_sun"
+  basis = "From the luminosity and the temperature"
+  bibcode = "2024MNRAS.529.3630H"
+  note = "From the paper's machine-readable catalog (column 111). No error given. It is about 2% below the radius the catalog's own luminosity and temperature give with the nominal Sun (905 R_sun); the paper doesn't say why. Assumes d = 1,470 pc."
 
   [[star.values]]
   quantity = "radius"
@@ -350,14 +394,6 @@ aliases = []
   basis = "From the V-band bolometric magnitude and the temperature"
   bibcode = "2005ApJ...628..973L"
   note = "The figure often quoted for KY Cyg, but the authors flag it: its V-band extinction is probably overestimated, which makes it too luminous. Assumes (m-M)0 = 11.0."
-
-  [[star.values]]
-  quantity = "luminosity"
-  value = 138000
-  unit = "L_sun"
-  basis = "Integrated UBVIJHKL and IRAS photometry, E(B-V) = 0.93"
-  bibcode = "2011A&A...526A.156M"
-  note = "Assumes d = 1.58 kpc. No error given."
 
   [[star.values]]
   quantity = "effective_temperature"
@@ -1136,6 +1172,300 @@ aliases = ["Hind's Crimson Star"]
   basis = "From van Belle et al. 1997's K-band diameter (12.0 ± 1.92 mas) and the authors' bolometric flux"
   bibcode = "2017A&A...600A..92R"
   note = "Table 4, T_θK. No error printed. Their V-K surface-brightness diameter (7.30 mas) gives 2890 ± 350 K, and their best dynamic model has a Rosseland temperature of 2860 K."
+
+# --- R Scl -------------------------------------------------------------------------------
+# A carbon star (2026-12-17). JMDC's most precise diameter of it, Cruzalèbes et al. 2013's
+# 10.06 mas, carries an error of 0.005 mas where the paper gives 0.05 (its Table 4), so it
+# won every comparison by precision. Wittkowski et al. 2017's Rosseland diameter is the
+# mean of three epochs' fits of dynamic model atmospheres (JMDC lists the epochs apart).
+# Its distance is Maercker et al. 2018's, from the light its detached dust shell scatters,
+# which doesn't depend on Gaia. Gaia DR4 agrees (2.704 ± 0.028 mas after its zero-point,
+# 370 pc); Gaia DR3's 2.5437 ± 0.0786 mas puts it at 393 pc, and Hipparcos 2007's 3.76 ±
+# 0.75 mas at 266 pc.
+
+[[star]]
+name = "V* R Scl"
+aliases = []
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 8.9
+  error = 0.3
+  unit = "mas"
+  basis = "Rosseland-mean diameter, the weighted mean of three epochs' fits of dynamic carbon-star model atmospheres to VLTI/AMBER K-band and VLTI/PIONIER H-band visibilities"
+  bibcode = "2017A&A...601A...3W"
+  note = "The epochs give 9.25 ± 0.30 mas (AMBER, K) and 8.79 ± 0.15 and 9.17 ± 0.40 mas (PIONIER, H). The best-fitting model (their model 3) makes no wind."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 2640
+  error = 80
+  unit = "K"
+  basis = "From the Rosseland angular diameter and the bolometric flux (independent of distance)"
+  bibcode = "2017A&A...601A...3W"
+  note = "Table 5."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 355
+  error = 55
+  unit = "R_sun"
+  basis = "Rosseland angular diameter at the adopted distance"
+  bibcode = "2017A&A...601A...3W"
+  note = "Table 5. Assumes the period-luminosity distance of 370 pc, from Knapp et al. 2003's relation for semiregular variables."
+
+  [[star.values]]
+  quantity = "distance"
+  value = 361
+  error = 44
+  unit = "pc"
+  basis = "Phase lag between the star's light and the light its detached dust shell scatters (ESO NTT/EFOSC2 imaging), with the shell's angular radius"
+  bibcode = "2018A&A...611A.102M"
+  note = "A phase lag of 40.0 ± 4.0 days and a shell radius of 19.1 ± 0.7 arcsec."
+
+# --- Y CVn (La Superba) ------------------------------------------------------------------
+# A carbon star (2026-12-17). Its diameter is JMDC's, Dyck et al.'s K-band Rosseland
+# diameter; only its distance is listed here. Andriantsaralaza et al. 2022 give it a
+# period-luminosity distance because Gaia DR3's parallax, once its error is inflated for
+# bright AGB stars, is good only to 29% (their Table A.1: 397 +213/-110 pc). Gaia DR4 agrees
+# with the period-luminosity distance (4.013 ± 0.029 mas after its zero-point, 249 pc);
+# Hipparcos 2007's 3.12 ± 0.34 mas puts it at 320 pc.
+
+[[star]]
+name = "V* Y CVn"
+aliases = []
+
+  [[star.values]]
+  quantity = "distance"
+  value = 249
+  error_plus = 25
+  error_minus = 22
+  unit = "pc"
+  basis = "K-band period-luminosity relation for semiregular variables (Knapp et al. 2003)"
+  bibcode = "2022A&A...667A..74A"
+  note = "Table C.1, type PL(SRb). The authors use it where a star's corrected Gaia DR3 parallax is too uncertain."
+
+# --- KW Sgr ------------------------------------------------------------------------------
+# Its diameter isn't in JMDC, so its radius rested on JSDC's estimate (2026-12-17).
+# Arroyo-Torres et al. 2013 measured it as they did UY Sct's. Gaia DR3's parallax places it
+# (0.4355 ± 0.0726 mas, 6 sigma), a little nearer than the Sgr OB5 association's 2.4 kpc
+# the paper assumed. Gaia DR4's (0.5783 ± 0.0314 mas after its zero-point) would put it at
+# about 1.7 kpc. González-Torà et al. 2024 (2024A&A...683A..19G) refit the AMBER data with
+# MATISSE's L and M bands and find a smaller diameter; it isn't listed until it has been
+# checked against the paper.
+
+[[star]]
+name = "V* KW Sgr"
+aliases = []
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 3.91
+  error = 0.25
+  unit = "mas"
+  basis = "Rosseland-mean photospheric diameter, VLTI/AMBER, K-band near-continuum 2.15-2.25 µm, PHOENIX model fit"
+  bibcode = "2013A&A...554A..76A"
+  note = "The model's scale factor came out at 1.08 and was reset to 1.0, since a factor over 1 isn't physically possible. A uniform disk gives 3.82 ± 0.25 mas."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 3720
+  error = 183
+  unit = "K"
+  basis = "From the Rosseland angular diameter and the bolometric flux (independent of distance)"
+  bibcode = "2013A&A...554A..76A"
+
+  [[star.values]]
+  quantity = "radius"
+  value = 1009
+  error = 142
+  unit = "R_sun"
+  basis = "Rosseland angular diameter at the adopted distance"
+  bibcode = "2013A&A...554A..76A"
+  note = "Assumes d = 2400 ± 300 pc, the Sgr OB5 association's (Melnik & Dambis 2009)."
+
+# --- AH Sco ------------------------------------------------------------------------------
+# Its diameter isn't in JMDC (2026-12-17). Gaia DR3's parallax places it (0.5632 ± 0.0799
+# mas, 7 sigma), nearer than the 2.26 kpc the paper assumed, which Chen & Shen 2008 fitted
+# to its SiO masers' motions with a kinematic model, not a parallax. Gaia DR4's parallax
+# (0.891 ± 0.057 mas after its zero-point, RUWE 2.2) disagrees with DR3's by several sigma.
+# González-Torà et al. 2024 (2024A&A...683A..19G) fit GRAVITY's K band with MATISSE's L and
+# M bands and find a smaller diameter, at other epochs of this variable star; it isn't
+# listed until it has been checked against the paper.
+
+[[star]]
+name = "V* AH Sco"
+aliases = []
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 5.81
+  error = 0.15
+  unit = "mas"
+  basis = "Rosseland-mean photospheric diameter, VLTI/AMBER, K-band near-continuum 2.15-2.25 µm, PHOENIX model fit"
+  bibcode = "2013A&A...554A..76A"
+  note = "The model scaled by 0.81, the rest of the flux given to over-resolved dust. A uniform disk gives 5.64 ± 0.15 mas."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 3682
+  error = 190
+  unit = "K"
+  basis = "From the Rosseland angular diameter and the bolometric flux (independent of distance)"
+  bibcode = "2013A&A...554A..76A"
+
+  [[star.values]]
+  quantity = "radius"
+  value = 1411
+  error = 124
+  unit = "R_sun"
+  basis = "Rosseland angular diameter at the adopted distance"
+  bibcode = "2013A&A...554A..76A"
+  note = "Assumes d = 2260 ± 190 pc, from Chen & Shen 2008's kinematic model of its SiO masers."
+
+# --- VX Sgr ------------------------------------------------------------------------------
+# A red supergiant with water masers, so its distance is a maser parallax (2026-12-17):
+# Gaia's parallaxes of it are unusable (DR3 0.0496 ± 0.1871 mas). Its diameter is Chiavassa
+# et al. 2010's model-atmosphere fit. Jadlovský et al. 2026's GRAVITY series, seven years
+# long, gives only uniform disks, which change with its pulsation and with the cycle it is
+# in (larger in its active cycle, to mid-2021, than in its quiet one), and radii from them
+# at the same maser distance, listed for the record.
+
+[[star]]
+name = "V* VX Sgr"
+aliases = []
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 8.82
+  error = 0.50
+  unit = "mas"
+  basis = "Photospheric diameter: the 1.04 µm reference radius of the best-fitting Mira model atmosphere (M18), fitted to VLTI/AMBER H- and K-band visibilities at short baselines"
+  bibcode = "2010A&A...511A..51C"
+  note = "The abstract's error; Sect. 5 gives ± 0.43 mas, with calibration and model uncertainties. The models are a Mira's: none with VX Sgr's parameters existed. Monnier et al. 2004 found 8.7 ± 0.4 mas at 2.16 µm."
+
+  [[star.values]]
+  quantity = "parallax"
+  value = 0.64
+  error = 0.04
+  unit = "mas"
+  basis = "VLBA, 22 GHz H2O masers: one parallax fitted to 16 maser spots"
+  bibcode = "2018ApJ...859...14X"
+  note = "1.56 +0.11/-0.10 kpc. The error is the formal error times the square root of 16, allowing for position errors the spots share. Chen et al. 2007 gave 1.57 ± 0.27 kpc."
+
+  [[star.values]]
+  quantity = "angular_diameter_uniform_disk"
+  value = 9.29
+  error = 0.10
+  unit = "mas"
+  basis = "VLTI/GRAVITY, K-band continuum, the mean over its active cycle (to mid-2021)"
+  bibcode = "2026A&A...711A.259J"
+  note = "It pulsated by about 13% in radius during the cycle."
+
+  [[star.values]]
+  quantity = "angular_diameter_uniform_disk"
+  value = 8.69
+  error = 0.09
+  unit = "mas"
+  basis = "VLTI/GRAVITY, K-band continuum, the mean over its quiet cycle (from mid-2021)"
+  bibcode = "2026A&A...711A.259J"
+  note = "It pulsated by about 4% in radius during the cycle."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 1556
+  error = 110
+  unit = "R_sun"
+  basis = "The active cycle's mean continuum uniform disk at the adopted distance"
+  bibcode = "2026A&A...711A.259J"
+  note = "Assumes Xu et al. 2018's maser distance, 1.56 ± 0.11 kpc."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 1456
+  error = 108
+  unit = "R_sun"
+  basis = "The quiet cycle's mean continuum uniform disk at the adopted distance"
+  bibcode = "2026A&A...711A.259J"
+  note = "Assumes Xu et al. 2018's maser distance, 1.56 ± 0.11 kpc."
+
+# --- HR 5171 A ---------------------------------------------------------------------------
+# A yellow hypergiant, or a red supergiant becoming one, with a close companion in contact
+# or a common envelope (2026-12-17). Its SIMBAD names are designations, so it goes by
+# HR 5171 A. Its diameter is Wittkowski et al. 2017b's mean of three PIONIER epochs; their
+# AMBER fit (2017a) agrees, less precisely. Gaia DR3's parallax is under 5 sigma (0.2459 ±
+# 0.0514 mas), so its distance is Kasikov et al. 2026's: the co-moving stars around it.
+# Gaia DR3 puts its wide companion HR 5171 B, 9.7 arcsec away, at 2,879 +148/-134 pc
+# (Bailer-Jones et al. 2021), and the papers before assumed 3.6 kpc.
+
+[[star]]
+name = "V* V766 Cen"
+display_name = "HR 5171 A"
+aliases = []
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 4.1
+  error = 0.8
+  unit = "mas"
+  basis = "Rosseland angular diameter: PHOENIX model fits at three epochs (VLTI/PIONIER, H band), with a uniform disk for the molecular layer around the star"
+  bibcode = "2017A&A...606L...1W"
+  note = "Table 1: 3.3, 4.3 and 4.8 mas at the three epochs. The value is their mean, the error their standard deviation."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 1575
+  error = 400
+  unit = "R_sun"
+  basis = "Rosseland angular diameter at the adopted distance"
+  bibcode = "2017A&A...606L...1W"
+  note = "Assumes 3.6 ± 0.5 kpc (Chesneau et al. 2014)."
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 3.86
+  error = 1.27
+  unit = "mas"
+  basis = "Rosseland angular diameter, PHOENIX model fit, VLTI/AMBER K band"
+  bibcode = "2017A&A...597A...9W"
+  note = "Table 5's error, which includes subtracting the close companion's flux. Table 2 gives ± 0.90 without it, as JMDC lists it."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 4287
+  error = 760
+  unit = "K"
+  basis = "From the Rosseland angular diameter and the primary's bolometric flux, the close companion's subtracted"
+  bibcode = "2017A&A...597A...9W"
+  note = "Table 5."
+
+  [[star.values]]
+  quantity = "log_luminosity"
+  value = 5.83
+  error = 0.40
+  unit = "log10(L_sun)"
+  basis = "From the primary's bolometric flux, (1.68 ± 0.45) × 10^-9 W/m², the close companion's subtracted"
+  bibcode = "2017A&A...597A...9W"
+  note = "Table 5. Assumes d = 3597 ± 540 pc, the R80 association's (Humphreys 1978). The errors assume 15% each for the flux and the distance."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 1492
+  error = 540
+  unit = "R_sun"
+  basis = "Rosseland angular diameter at the adopted distance"
+  bibcode = "2017A&A...597A...9W"
+  note = "Table 5; the abstract rounds it to 1490. Assumes d = 3597 ± 540 pc."
+
+  [[star.values]]
+  quantity = "distance"
+  value = 2953
+  error_plus = 92
+  error_minus = 96
+  unit = "pc"
+  basis = "Gaia DR3 parallaxes of the stars within 10 arcmin that share its proper motion, combined"
+  bibcode = "2026A&A...708A..78K"
+  note = "The authors place it at 2,900 to 3,600 pc: H I gas at its radial velocity lies at about 3,500 pc. They say it may be farther, since more distant stars of the group were left out for their parallax errors. The H I distance has a second solution, near 6,000 pc."
 
 # --- Names of nearby stars ---------------------------------------------------------------
 # These stars have no values here, only the names they are best known by, where SIMBAD

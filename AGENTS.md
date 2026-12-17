@@ -545,13 +545,14 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
     paper with its bibcode. It covers the famous red supergiants and hypergiants: VY CMa's
     diameter is in a paper JMDC lacks, μ Cep has no usable parallax, and Stephenson 2-18 has
     only a luminosity and a temperature.
-    - So far 17 stars: VY CMa, NML Cyg, S Per, UY Sct, KY Cyg, Westerlund 1-26, Stephenson
+    - So far 23 stars: VY CMa, NML Cyg, S Per, UY Sct, KY Cyg, Westerlund 1-26, Stephenson
       2-18, WOH G64, Alnilam, μ Cep, RW Cep, ρ Cas and the Pistol Star (2026-12-01), then
       Betelgeuse and Antares (2026-12-12), whose catalog radii rested on Hipparcos 2007's
       parallax and, for Antares, an 800 nm diameter, then Arcturus (2026-12-14), whose
       temperature no catalog gave: the Gaia FGK benchmark stars' 4,286 ± 35 K (Heiter et al.
       2015, Table 10). Its spectral type read as 4,487 K, too hot for a metal-poor giant.
-      Then R Lep (2026-12-15, below).
+      Then R Lep (2026-12-15), and R Scl, Y CVn, KW Sgr, AH Sco, VX Sgr and HR 5171 A
+      (2026-12-17), both below.
       Research agents read each value in the paper itself (ar5iv, arXiv), quoting it; values
       they couldn't confirm, or converted themselves, were left out.
     - **R Lep** (Hind's Crimson Star, 2026-12-15, the user's call: a carbon Mira unusual
@@ -569,6 +570,37 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
       - A carbon star's K band may take in molecular layers above the photosphere: Rau et
         al. 2017's dynamic model puts the photosphere at 7.64 mas (a model's, with no
         error), which the entry's comment records.
+    - **From a literature scan of about 48 large stars (2026-12-17, the user's choice of
+      seven):** each had a better measured diameter or distance than the one the API used.
+      Shown radius before and after, in R☉:
+      - **R Scl, 425 to 345.** JMDC's most precise diameter, Cruzalèbes et al. 2013's, has
+        an error of 0.005 mas where the paper gives 0.05, so it won by precision. Now
+        Wittkowski et al. 2017's Rosseland 8.9 ± 0.3 mas at Maercker et al. 2018's
+        phase-lag distance, 361 ± 44 pc. JMDC miscopies other Cruzalèbes errors too (TX
+        Psc's 0.36 mas as 0.0036).
+      - **Y CVn (La Superba), 396 to 318:** JMDC's diameter at Andriantsaralaza et al.
+        2022's period-luminosity distance, 249 pc. They set Gaia DR3's parallax aside, and
+        DR4's agrees with the 249.
+      - **KW Sgr, 1012 to 965,** and **AH Sco, none to 1109:** Arroyo-Torres et al. 2013's
+        Rosseland diameters (UY Sct's paper) at DR3's parallax. KW Sgr's came from JSDC's
+        estimate before. AH Sco's DR4 parallax disagrees with DR3's by about 3 sigma.
+      - **VX Sgr, none to 1482:** Chiavassa et al. 2010's diameter at Xu et al. 2018's maser
+        parallax. Jadlovský et al. 2026's GRAVITY radii are listed after it (1556 in its
+        active cycle, 1456 in its quiet one).
+      - **HR 5171 A, none to 1302:** Wittkowski et al. 2017b's diameter at Kasikov et al.
+        2026's distance from its co-moving stars, 2953 pc (DR3's own parallax is under 5
+        sigma). It goes by the display name HR 5171 A, else HD 119796.
+      - **KY Cyg, 1420 to 883:** Healy et al. 2024's published radius, and 905 derived from
+        its luminosity and temperature, where Chun et al. 2020's pair gave 1032. The entry's
+        comment says why Healy leads: Mauron & Josselin 2011's luminosity, summed over the
+        whole spectrum, agrees with Healy's within 0.01 dex at the same distance. Healy's
+        catalog gives no error on log L, so the entry uses its bolometric magnitude's error
+        over 2.5, as its note says.
+      - **None of these use Gaia DR4's parallaxes.** Whether DR4 may replace Hipparcos or
+        DR3 for bright stars waits for the user: papers are to decide star by star.
+      - The sources page's star list (`components/sources/literature-stars.ts`) and
+        `/largest-stars` (VX Sgr, HR 5171 A and AH Sco) follow. Production needs
+        `pnpm ingest:prod literature`, then `identity`.
     - μ Cep deliberately has no distance: Cep OB2 membership is disputed and the other
       distances come from comparing it with Betelgeuse, so it shows its first published
       radius (Montargès et al. 2019, 972 ± 228 R☉) instead of one derived from a guess.

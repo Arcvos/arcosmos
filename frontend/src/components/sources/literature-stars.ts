@@ -15,4 +15,12 @@ export const LITERATURE_STARS: { name: string; q: string }[] = [
   { name: "The Pistol Star", q: "Pistol Star" },
   { name: "Betelgeuse", q: "Betelgeuse" },
   { name: "Antares", q: "Antares" },
+  { name: "Arcturus", q: "Arcturus" },
+  { name: "R Leporis", q: "R Lep" },
+  { name: "R Sculptoris", q: "R Scl" },
+  { name: "La Superba", q: "Y CVn" },
+  { name: "KW Sagittarii", q: "KW Sgr" },
+  { name: "AH Scorpii", q: "AH Sco" },
+  { name: "VX Sagittarii", q: "VX Sgr" },
+  { name: "HR 5171 A", q: "HR 5171 A" },
 ];
