@@ -5,6 +5,7 @@ import { distanceModulusPc } from "@arcosmos/astronomy";
 import { Facts, OverlayCard, type Fact } from "#/components/apps/viewport/overlay";
 import type { GaiaRelease } from "./field/octree";
 import type { FieldStar } from "./field/pick";
+import { CloseUpButton } from "./CloseUp";
 import { CardActions, Cautions, LookupLink, type Caution } from "./StarDetails";
 import { LY_PER_PC } from "./stars";
 import type { ObjectBody } from "./types";
@@ -182,6 +183,7 @@ export function FieldStarCard({ selection }: { selection: FieldSelection }) {
       />
       {object && (
         <CardActions>
+          <CloseUpButton id={object.id} />
           <LookupLink id={object.id} />
         </CardActions>
       )}

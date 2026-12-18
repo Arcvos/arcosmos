@@ -3089,6 +3089,20 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       distances and how sure they are, how the panel prints values, what may be matched
       wrongly, the sky behind, and the catalogs with their licenses and citations. The
       legend, the nearby-stars table and the catalog cards are gone.
+  - **A pick can be seen up close** (`CloseUp.tsx`, 2026-12-17, on the user's request): "See
+    it up close" on every pick card with an object opens a dialog nearly the window's size
+    with the star's portrait, as its lookup page draws it (`PortraitCanvas`, `portraitOf`).
+    - A button, never a click on the map, which picks and measures.
+    - It asks `starCloseUp` (`server/gaia.ts`) for `GET /objects/{id}` and its
+      `/classifications` when first opened, kept while the card shows that object. Those calls
+      aren't listed in the app's API calls.
+    - A `ViewportScope` gives the portrait the space its caption card leaves (a column on the
+      left, or a band across the bottom on a phone), and the caption's tooltips portal into
+      the dialog. In full screen the dialog opens inside the frame.
+    - Not in the URL: a pick isn't either, and the star's own page ("Every value") is its
+      address.
+    - Not yet: planets or the system, a flight in to the star. A Gaia-only star has no
+      luminosity class, so it's drawn as a dwarf at its model temperature, as on its page.
   - **Every star is drawn alike**, as the field draws its stars (points of light, below). The
     map's own stars and the Sun are one more node of the field's records (`OWN_NODE` in
     `starlayer/renderer.ts`, `ownRecords` in `field/pick.ts`), drawn and picked with the

@@ -19,6 +19,7 @@ import { Button } from "#/components/ui/button";
 import { idPath } from "#/lib/object-paths";
 import { objectLink } from "#/lib/object-routes";
 import type { Luminary } from "./bright";
+import { CloseUpButton } from "./CloseUp";
 import { designation, parallaxIsPoor, starName } from "./stars";
 import type { BrightStar, DistanceBody, NearbyCenter, NearbyStar } from "./types";
 import { QuantityValue, type Quantity } from "./values";
@@ -204,6 +205,7 @@ export function OwnStarCard({
             <MeasureRow star={star} measurement={measurement} onDone={() => onMeasure(false)} />
           ) : (
             <>
+              <CloseUpButton id={object.id} />
               <Button variant="secondary" size="xs" onClick={() => onMeasure(true)}>
                 <RulerIcon data-icon="inline-start" />
                 Measure to another star
@@ -392,6 +394,7 @@ export function BrightStarCard({
       <Facts columns={2} facts={facts} />
       {object && (
         <CardActions>
+          <CloseUpButton id={object.id} />
           <LookupLink id={object.id} />
           <Button asChild variant="ghost" size="xs" className="text-nebula-soft">
             <Link to="/apps/sizes" search={{ a: "Sun", b: object.id }}>
@@ -427,6 +430,7 @@ export function FoundStarCard({
         ]}
       />
       <CardActions>
+        <CloseUpButton id={center.object.id} />
         <LookupLink id={center.object.id} />
       </CardActions>
     </OverlayCard>

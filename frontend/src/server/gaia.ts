@@ -139,3 +139,21 @@ export const objectByDesignation = createServerFn({ method: "GET" })
     });
     return { body: await res.json() };
   });
+
+/**
+ * What a picked star's close-up draws its portrait from: GET /objects/{id} and its
+ * GET /objects/{id}/classifications, requested together by the object's id. Each body is
+ * relayed as the API returns it.
+ */
+export const starCloseUp = createServerFn({ method: "GET" })
+  .validator((input: { id: string }) => input)
+  .handler(async ({ data: { id } }) => {
+    const objects = api("gaia").objects[":identifier"];
+    const param = identifierParam(id);
+    // Awaited one by one inside: each response is a union of one type per status.
+    const [object, classifications] = await Promise.all([
+      (async () => (await objects.$get({ param })).json())(),
+      (async () => (await objects.classifications.$get({ param })).json())(),
+    ]);
+    return { object, classifications };
+  });
