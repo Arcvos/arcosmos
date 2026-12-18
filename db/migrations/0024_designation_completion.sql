@@ -262,7 +262,7 @@ declare
     n bigint;
 begin
     truncate name_lookup;
-    drop index if exists name_lookup_loose, name_lookup_trigrams;
+    drop index if exists name_lookup_loose, name_lookup_trigrams, name_lookup_written_trigrams;
     insert into name_lookup (loose, norm, plain, written, object_id, identifier, namespace,
                              confidence, source_catalog_id)
     select loose_key(i.identifier), normalize_identifier(i.identifier), plain_name(i.identifier),
