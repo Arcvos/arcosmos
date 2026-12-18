@@ -20,6 +20,7 @@ pnpm ingest simbad         # SIMBAD: full the first time, then what changed -> s
 pnpm ingest jmdc           # JMDC, measured star diameters (VizieR II/345) -> jmdc.diameters
 pnpm ingest jsdc           # JSDC, estimated star diameters (VizieR II/346) -> jsdc.stars
 pnpm ingest literature     # the hand-made compilation, curated/literature.toml -> literature.*
+pnpm ingest names          # the curated names, curated/names.toml       -> names.entries
 pnpm ingest hipparcos      # Hipparcos, the new reduction (VizieR I/311)   -> hipparcos.stars
 pnpm ingest solar-system   # the Sun's planets, curated/solar_system.toml -> solar_system.*
 pnpm ingest identity       # canonical objects and identifiers from the above
@@ -150,19 +151,28 @@ never writes it.
 
 The literature compilation (`curated/literature.toml`) is written by hand: values for
 well-known stars that the catalogs miss or can't place, each copied from the paper its
-bibcode names, and names people search for them by. Some stars have names alone: nearby
-stars best known by a name SIMBAD spells otherwise (Lalande 21185, SIMBAD's LAL 21185).
-The file's header gives the rules.
+bibcode names. Their names are in the curated names (below). The file's header gives the
+rules.
 Where papers disagree, the order of a star's values is the decision: the API takes the
 first usable one of each kind, by the header's Precedence rules, not the most precise.
 `pnpm ingest literature` checks every value, and that a star's preprint comes after the
 published values of its kind, then loads `literature.entries` (one row per value, in the
-file's order, with its quantity and unit) and `literature.aliases`. Its release is the date and the
-start of the file's checksum, so loading an unchanged file is skipped. Identity sync links
-each star by its `name` and adds its aliases as identifiers (namespace `popular_name`) and its
-`display_name`, if any, as its canonical name (namespace `display_name`), so
-run `pnpm ingest identity` after loading it. A star that links to nothing is logged as a
-warning: its name is probably misspelled.
+file's order, with its quantity and unit). Its release is the date and the start of the
+file's checksum, so loading an unchanged file is skipped. Identity sync links each star by
+its `name`, so run `pnpm ingest identity` after loading it. A star that links to nothing is
+logged as a warning: its name is probably misspelled.
+
+The curated names (`curated/names.toml`) are written by hand too: the names people know
+objects by, where SIMBAD lacks them or canonical naming would pass them over (Lalande 21185
+for SIMBAD's LAL 21185, Cygnus X-1, Tabby's Star, the Sombrero Galaxy). An entry names its
+object by `name`, an identifier no other object has, and gives a `display_name`, its
+canonical name, or `aliases`, which resolve to it without renaming it. The file's header
+gives the rules. `pnpm ingest names` checks it (no name given twice, nor to two objects) and
+loads `names.entries`, one row per name; its release is named as the literature
+compilation's. Identity sync links each entry and adds its names as identifiers (namespaces
+`display_name` and `popular_name`, method `curated_display_name` or `curated_alias`), so run
+`pnpm ingest identity` after loading it. It logs an entry that links to no single object, an
+alias that already resolves to its object, and an alias another object already has.
 
 The Solar System compilation (`curated/solar_system.toml`) is written the same way: the
 Sun's planets, which no hosted catalog lists, with values copied from their sources: their

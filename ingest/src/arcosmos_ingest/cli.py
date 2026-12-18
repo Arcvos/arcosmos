@@ -17,8 +17,8 @@ from .config import ConfigError, load_config
 from .db import MigrationError, connect, migrate
 from .rawstore import RawStoreError
 from .releases import IngestError
-from .sources import (cds_catalogs, gaia_dr4_candidates, literature, nasa_exoplanet_archive,
-                      nearby_stars, simbad, solar_system)
+from .sources import (cds_catalogs, gaia_dr4_candidates, literature, names,
+                      nasa_exoplanet_archive, nearby_stars, simbad, solar_system)
 from .tap import TapError
 
 # Command name -> (job, help). Run order for nearby stars: cns5, gcns, nearby-stars.
@@ -33,6 +33,7 @@ JOBS = {
              "load JSDC, the JMMC Stellar Diameters Catalogue: estimated diameters"),
     "literature": (literature.JOB,
                    "load the literature compilation (ingest/curated/literature.toml)"),
+    "names": (names.JOB, "load the curated names (ingest/curated/names.toml)"),
     "hipparcos": (cds_catalogs.HIPPARCOS,
                   "load Hipparcos, the New Reduction (van Leeuwen 2007): the bright stars"),
     "solar-system": (solar_system.JOB,

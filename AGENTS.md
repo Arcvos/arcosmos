@@ -565,7 +565,7 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
       - **Radius:** the API derives about 610 ± 150 R☉ from them. Before, it had only Gaia
         DR4's model radii, 194 and 218 R☉ (FLAME, GSP-Phot), since JMDC gave it no
         limb-darkened diameter.
-      - It resolves as "Hind's Crimson Star", an alias.
+      - It resolves as "Hind's Crimson Star", an alias in the curated names.
       - JMDC lists its K-band uniform disk under the wrong paper.
       - A carbon star's K band may take in molecular layers above the photosphere: Rau et
         al. 2017's dynamic model puts the photosphere at 7.64 mas (a model's, with no
@@ -643,38 +643,17 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
     - `pnpm ingest literature` checks every value (`sources/literature.py`: known quantity
       and unit, positive errors, a well-formed bibcode, and rule 3: a star's preprint comes
       after every published value of its kind) and loads `literature.entries`, one
-      row per value naming its own quantity and unit, and `literature.aliases`. A release
-      is the date and the file's checksum, so an unchanged file is skipped.
+      row per value naming its own quantity and unit. A release is the date and the file's
+      checksum, so an unchanged file is skipped.
     - Identity sync links each star by its `name`, a SIMBAD identifier, as JMDC's are
       (`_link_literature`). The name must be unique once normalized: `* mu. Cep`
-      normalizes like the variable MU Cep, so μ Cep goes by HD 206936. It adds the aliases
-      as identifiers in the namespace
-      `popular_name` ("St2-18", "Wd1-26"). Resolution finds them, but canonical naming ranks
-      that namespace last, so an alias doesn't rename a star. A star that links to nothing
-      is logged as a warning.
-    - A star's optional `display_name` renames it: it goes in the namespace `display_name`,
-      first in `CANONICAL_NAME_ORDER`, and resolves too.
-      - For stars whose SIMBAD names are only designations: Westerlund 1-26 (else
-        "2MASS J16470540-4550367"), Stephenson 2-18, WOH G64.
-      - For a star whose IAU-approved name canonical naming would pass over. Among SIMBAD's
-        proper names it takes the shortest, so μ Cep would be "Erakis", not the Garnet Star
-        that the IAU's Working Group on Star Names approved on 2024-09-19 (decided by the
-        user on 2026-12-06). Erakis still resolves.
-      - That tie-break can pass over other stars' IAU names too. The lasting fix, not built,
-        is to host the IAU Catalog of Star Names and rank its names first.
-      - For nearby stars best known by a name SIMBAD spells otherwise (2026-12-12): 18 stars
-        with names alone, no values, at the end of the file. Lalande 21185 (SIMBAD's
-        `LAL 21185`), Groombridge 34 A and B (`Gmb 34`), 1618 and 1830, Struve 2398 A and B,
-        Kruger 60 with its A and B, Luyten 726-8, Lacaille 9352 (else the archive's host name
-        GJ 887), Kapteyn's Star (else "Kapteyn"), van Maanen's Star (else "vMA 2") and Van
-        Biesbroeck's Star. Aliases make "Luyten 726-8 A", "Luyten 726-8 B" and "Luyten
-        789-6" resolve (to UV Cet's pair and EZ Aqr). A pair SIMBAD has no object for gives
-        its name to its brighter star as an alias ("Groombridge 34", "Struve 2398").
-      - Mapping catalog words in `normalize_identifier` instead ("Lalande" to `LAL`) was
-        ruled out: SIMBAD's `KR 60` is a radio source, not Kruger 60, and a changed function
-        makes the next SIMBAD delta recompute all of `simbad.ident`'s keys, unless its
-        migration recomputes the keys it changes and moves the releases' fingerprint, as
-        0025 does (under Names resolve, below).
+      normalizes like the variable MU Cep, so μ Cep goes by HD 206936. A star that links to
+      nothing is logged as a warning.
+    - **Its stars' names are in the curated names** (`names.toml`, under The curated names,
+      below): Westerlund 1-26, Stephenson 2-18, WOH G64, the Garnet Star and HR 5171 A as
+      display names, and "St2-18", "Wd1-26" and "Hind's Crimson Star" as aliases. Until
+      2026-12-17 the compilation held them (`display_name`, `aliases`), with 18 nearby
+      stars' names alone. A star in it now needs values.
     - Its record table reads the quantity and unit from columns (`quantity: { column }` in
       `measurements.ts`) and an error as `either` symmetric or two positive sides.
   - **The Sun's planets** come from the Solar System compilation (`solar-system`, from
@@ -921,11 +900,73 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
     `* Y Vel`, and `V* Y Vel` is a Mira. Case counts there, so the brown dwarf `eps Ind B`
     isn't the planet `eps Ind b`.
   - An archive host name that is a designation still ranks above them ("GJ 887" for
-    Lacaille 9352, "GJ 411" for Lalande 21185): the literature compilation's display names
-    fix those.
+    Lacaille 9352, "GJ 411" for Lalande 21185): the curated names' display names fix those.
   - The local sync on 2026-12-12 renamed 663 objects, all of them ones our catalogs name,
-    and linked all 18 of the compilation's names-only stars. Production needs
-    `pnpm ingest:prod literature`, then `pnpm ingest:prod identity`.
+    and linked all 18 of the then compilation's names-only stars.
+- **The curated names** (`names`, from `ingest/curated/names.toml`, 2026-12-17, on the
+  user's request for names that don't compete with SIMBAD's): the names people know objects
+  by, where SIMBAD lacks them or canonical naming would pass them over, settled by hand
+  instead of by another ranking rule. The file's header gives the rules.
+  - **An entry** names its object by `name`, an identifier the object already has (SIMBAD's
+    or another of our catalogs') that names no other object once normalized: the Crab
+    Nebula goes by NGC 1952, since a star in a cluster's catalog is also "M 1". It gives a
+    `display_name`, `aliases`, or both.
+  - **A display name is the object's canonical name** (namespace `display_name`, first in
+    `CANONICAL_NAME_ORDER`, method `curated_display_name`), and resolves. Where another
+    object has the same name, `name_match` in `resolve_identifier` prefers the object whose
+    own name the query is: "WR 104" is also TW CrB's identifier, "R136" NSV 308's ("R 136"),
+    "Sculptor Galaxy" the Sculptor dwarf's ("Scl Galaxy"), "M 25" a variable star's.
+  - **An alias resolves to it without renaming it** (namespace `popular_name`, ranked last,
+    method `curated_alias`): "Tabby's Star", "Hind's Crimson Star", "Groombridge 34".
+  - **What it holds:**
+    - the literature compilation's stars' names (above);
+    - nearby stars' (below);
+    - X-ray binaries, which SIMBAD writes "X Cyg X-1" (Cygnus X-1, Scorpius X-1, Hercules X-1,
+      Vela X-1, Centaurus X-3, Cygnus X-3);
+    - the Gaia black holes, pulsars, supernovae and their remnants;
+    - nebulae, clusters and galaxies by their common names, where canonical naming took a
+      lesser one of SIMBAD's (Star Queen for the Eagle Nebula, Evil Eye for the Black Eye
+      Galaxy, Andromeda for the Andromeda Galaxy), and open clusters by their Messier number
+      (M 25 for IC 4725);
+    - stars renamed from designations (Kepler-90 for KOI-351, R136a1, WR 104), and Albireo,
+      which SIMBAD misspells "Albereo".
+  - **Not in it:**
+    - designations written out ("UY Scuti" is completed, but the object is still shown as
+      `UY Sct`; whether pages show them written out is undecided);
+    - names SIMBAD already gives the object;
+    - objects SIMBAD lacks (the Pillars of Creation, the Double Cluster as one object,
+      Kemble's Cascade).
+
+    SIMBAD's `HIDDEN NAME` identifiers stay unresolvable: some are wrong ("TrES-3b" is on
+    the star TrES-3), and the good ones are in the file.
+  - `pnpm ingest names` checks the file (`sources/names.py`: no name twice, nor one object
+    twice) and loads `names.entries`, a row per name. Identity sync links each entry by
+    `name` as it links the literature compilation's stars (`_name_links`, `_link_names`).
+    It logs an entry that links to no single object, an alias that already resolves to its
+    object, and an alias another object has.
+  - **The local sync on 2026-12-17** renamed 77 objects (KOI-351 to Kepler-90, M 87* to
+    M 87, CNS5 2194 to WISE 0855-0714). A renamed object's page moves with its slug, and its
+    old address moves there with a 301 (`/objects/andromeda` to
+    `/objects/andromeda-galaxy`).
+  - **Nearby stars** best known by a name SIMBAD spells otherwise (2026-12-12): Lalande 21185
+    (SIMBAD's `LAL 21185`), Groombridge 34 A and B (`Gmb 34`), 1618 and 1830, Struve 2398 A
+    and B, Kruger 60 with its A and B, Luyten 726-8, Lacaille 9352 (else the archive's host
+    name GJ 887), Kapteyn's Star (else "Kapteyn"), van Maanen's Star (else "vMA 2") and Van
+    Biesbroeck's Star. Aliases make "Luyten 726-8 A", "Luyten 726-8 B" and "Luyten 789-6"
+    resolve (to UV Cet's pair and EZ Aqr). A pair SIMBAD has no object for gives its name to
+    its brighter star as an alias ("Groombridge 34", "Struve 2398").
+  - **An IAU name canonical naming would pass over:** among SIMBAD's proper names it takes
+    the shortest, so μ Cep would be "Erakis", not the Garnet Star that the IAU's Working
+    Group on Star Names approved on 2024-09-19 (decided by the user on 2026-12-06). Erakis
+    still resolves. That tie-break can pass over other stars' IAU names too. The lasting
+    fix, not built, is to host the IAU Catalog of Star Names and rank its names first.
+  - **Mapping catalog words in `normalize_identifier` instead** ("Lalande" to `LAL`) was
+    ruled out: SIMBAD's `KR 60` is a radio source, not Kruger 60, and a changed function
+    makes the next SIMBAD delta recompute all of `simbad.ident`'s keys, unless its migration
+    recomputes the keys it changes and moves the releases' fingerprint, as 0025 does (under
+    Names resolve, below).
+  - **Production needs** `pnpm ingest:prod migrate` (0024, 0025), then
+    `pnpm ingest:prod literature`, `names` and `identity`, before the API's deploy.
 - **Names resolve through `resolve_identifier`** (SQL, `db/migrations/0006`, `0016`): the query
   is normalized (`normalize_identifier`: case, spacing, punctuation, Greek letters and their
   names, constellation genitives), matched against our identifiers and SIMBAD's, and ranked by
@@ -1002,8 +1043,8 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
         indexes after loading it: about 10 s locally, against 2.5 s before.
       - Before, "UY Scuti" offered the look-alike UYSO 1, "VY Canis Majoris" its component
         VY CMa A, "Alpha Centauri" alf Cae BC. Of 68 popular searches on 2026-12-17, 17
-        offered a wrong object first and 14 nothing; now 66 offer what they resolve to, and
-        the other two (Cygnus X-1, Tabby's Star) resolve to nothing.
+        offered a wrong object first and 14 nothing; now 66 offer what they resolve to. The
+        other two, Cygnus X-1 and Tabby's Star, resolve since the curated names (above).
     - **The object the whole query names comes first** (`typedObject` in `names.ts`): what
       was typed is resolved as `GET /objects` would, against stored objects only (no Gaia
       reads), and that object leads, by its own completion when it has one. Otherwise it's
@@ -1993,7 +2034,7 @@ meant to bring visitors from search, so every public page is built to be found:
   default result is the bare path, except the size comparison's (below). The H–R diagram,
   the Gaia viewer and the batch resolver are always their bare path.
 - **Every object has a page at a path** (decided by the user on 2026-12-05): the lookup app
-  on that object, `/stars/betelgeuse`, `/planets/trappist-1-e`, `/objects/andromeda`
+  on that object, `/stars/betelgeuse`, `/planets/trappist-1-e`, `/objects/andromeda-galaxy`
   (`lib/object-paths.ts`; the routes `routes/{stars,planets,objects}/$slug.tsx` share
   `components/apps/lookup/ObjectPage.tsx`).
   - The section is the canonical type's: stars, brown dwarfs and multiple stars under
@@ -2024,9 +2065,9 @@ meant to bring visitors from search, so every public page is built to be found:
     diagram place the star there too. A star or planet with a
     radius links to its size comparison beside the Sun or Earth, at that comparison's
     canonical address, built from the page's own key (`canonicalPairKey`), so no redirect.
-  - Canonical names are SIMBAD's main ids, so some slugs are designations or SIMBAD's
-    spellings (`/stars/koi-351` for Kepler-90, `/objects/ori-nebula`). Better-known names
-    wait for an identity sync, so they were left alone.
+  - Canonical names are mostly SIMBAD's, so some slugs are designations or SIMBAD's
+    spellings. The curated names (above) rename the best known: `/stars/koi-351` became
+    `/stars/kepler-90` and `/objects/ori-nebula` `/objects/orion-nebula` on 2026-12-17.
 - **Systems, comparisons and constellations have pages at paths too** (2026-12-05), each the
   app itself, with the object pages' rules: the app's query form moves to the page with a
   301, a query that names nothing or several things stays there (`noindex`), a path that

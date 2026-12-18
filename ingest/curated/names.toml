@@ -1,0 +1,596 @@
+# Arcosmos's curated names: the names people know objects by, where SIMBAD lacks them or
+# canonical naming would pass them over. A well-known name is settled here, by hand, rather
+# than by another ranking rule.
+#
+# `pnpm ingest names` loads it, and `pnpm ingest identity` links each object by `name` and
+# adds its names. sources/names.py checks the file; identity sync logs an entry that links
+# to no single object, an alias that already resolves to its object, and a name another
+# object already has.
+#
+# Rules:
+# - `name` is an identifier of the object, SIMBAD's or another of our catalogs', that names
+#   no other object once normalized. Identity sync compares names as normalize_identifier
+#   writes them, ignoring case, spacing and punctuation and folding Greek letters and
+#   constellation names. So "M 1" won't do for the Crab Nebula: a star in a cluster's
+#   catalog is also "M 1". It goes by NGC 1952.
+# - `display_name`, optional, is the name the object is shown by wherever Arcosmos names it
+#   (its canonical name). It resolves too, so don't repeat it in `aliases`. Give one where
+#   canonical naming chooses a worse name: a designation for an object with a well-known
+#   name (CNS5 2194 for WISE 0855-0714), a lesser name (Star Queen for the Eagle Nebula; it
+#   takes the shortest of SIMBAD's proper names), or a misspelled one (Albereo). A display
+#   name also settles a name another object shares: resolution prefers the object whose own
+#   name the query is (WR 104, below).
+# - `aliases` are names people search for that don't already resolve to the object (check
+#   first: "UY Scuti" already does). They resolve to it but don't rename it. Don't give one
+#   another object has: the name would then be ambiguous. Where this object should win it,
+#   give it as the display name.
+# - Not here: designations written out ("UY Scuti" for UY Sct; whether pages show them so is
+#   still to decide), names SIMBAD already gives the object, and objects SIMBAD lacks (the
+#   Pillars of Creation, the Double Cluster as one object, Kemble's Cascade).
+# - Say why in a comment where it isn't plain.
+
+# --- Stars of the literature compilation ------------------------------------------------
+# Their values are in literature.toml, under the same `name`.
+
+# Its SIMBAD names are designations.
+[[object]]
+name = "Cl* Westerlund 1 W 26"
+display_name = "Westerlund 1-26"
+aliases = ["Wd1-26", "Wd1-W26"]
+
+# Its SIMBAD names are designations.
+[[object]]
+name = "Cl* Stephenson 2 DFK 1"
+display_name = "Stephenson 2-18"
+aliases = ["St2-18"]
+
+[[object]]
+name = "WOH G 64"
+display_name = "WOH G64"
+
+# The IAU's Working Group on Star Names approved "Garnet Star" for mu Cep on 2024-09-19.
+# SIMBAD lists two proper names, "Erakis" and "Herschel's Garnet Star", and canonical naming
+# would take the shorter, Erakis, which still resolves. "* mu. Cep" is also the variable
+# MU Cep once normalized, so it goes by HD 206936.
+[[object]]
+name = "HD 206936"
+display_name = "Garnet Star"
+
+[[object]]
+name = "V* R Lep"
+aliases = ["Hind's Crimson Star"]
+
+# Its SIMBAD names are designations, the brightest V766 Cen and HD 119796.
+[[object]]
+name = "V* V766 Cen"
+display_name = "HR 5171 A"
+
+# --- Nearby stars ------------------------------------------------------------------------
+# Names they are best known by, where SIMBAD spells them otherwise (LAL 21185 for Lalande
+# 21185, Gmb 34 for Groombridge 34, L 726-8 for Luyten 726-8) or canonical naming would pass
+# them over (the Exoplanet Archive's host name GJ 887 for Lacaille 9352). A name SIMBAD
+# writes the usual way needs no entry: identity sync already prefers Bayer, Flamsteed, Wolf,
+# Ross and variable-star names to GJ numbers (Wolf 359, Ross 154, UV Cet). Where SIMBAD has
+# no object for a pair as a whole, the pair's name is an alias of its brighter star, as
+# "GJ 15" resolves to GJ 15 A.
+
+[[object]]
+name = "LAL 21185"
+display_name = "Lalande 21185"
+
+[[object]]
+name = "Gmb 34"
+display_name = "Groombridge 34 A"
+aliases = ["Groombridge 34"]
+
+[[object]]
+name = "GJ 15 B"
+display_name = "Groombridge 34 B"
+
+[[object]]
+name = "Gmb 1618"
+display_name = "Groombridge 1618"
+
+[[object]]
+name = "Gmb 1830"
+display_name = "Groombridge 1830"
+
+[[object]]
+name = "HD 173739"
+display_name = "Struve 2398 A"
+aliases = ["Struve 2398"]
+
+[[object]]
+name = "HD 173740"
+display_name = "Struve 2398 B"
+
+[[object]]
+name = "HD 239960"
+display_name = "Kruger 60"
+
+[[object]]
+name = "GJ 860 A"
+display_name = "Kruger 60 A"
+
+[[object]]
+name = "HD 239960B"
+display_name = "Kruger 60 B"
+
+[[object]]
+name = "L 726-8"
+display_name = "Luyten 726-8"
+
+[[object]]
+name = "L 726-8 A"
+aliases = ["Luyten 726-8 A"]
+
+[[object]]
+name = "L 726-8 B"
+aliases = ["Luyten 726-8 B"]
+
+[[object]]
+name = "L 789-6"
+aliases = ["Luyten 789-6"]
+
+[[object]]
+name = "HD 217987"
+display_name = "Lacaille 9352"
+
+[[object]]
+name = "HD 33793"
+display_name = "Kapteyn's Star"
+
+[[object]]
+name = "Wolf 28"
+display_name = "van Maanen's Star"
+
+[[object]]
+name = "GJ 752 B"
+display_name = "Van Biesbroeck's Star"
+
+# --- Other stars -------------------------------------------------------------------------
+
+# KIC 8462852. SIMBAD names it after Tabetha Boyajian, as Boyajian's Star.
+[[object]]
+name = "NAME Boyajian's Star"
+aliases = ["Tabby's Star"]
+
+# One of the oldest stars known.
+[[object]]
+name = "HD 140283"
+aliases = ["Methuselah Star"]
+
+# SIMBAD's proper name is a misspelling.
+[[object]]
+name = "NAME Albereo"
+display_name = "Albireo"
+
+# The NASA Exoplanet Archive names it Kepler-90; its SIMBAD main identifier is KOI-351.
+[[object]]
+name = "Kepler-90"
+display_name = "Kepler-90"
+
+# The most massive star known, in the cluster R136. SIMBAD files it under the Radcliffe
+# catalog's RMC 136a1 (and BAT99 108).
+[[object]]
+name = "RMC 136a1"
+display_name = "R136a1"
+
+# Wolf-Rayet stars are known by their WR numbers. Another star, TW CrB, also lists "WR 104"
+# in SIMBAD; the display name settles the name for the pinwheel nebula's star.
+[[object]]
+name = "MR 80"
+display_name = "WR 104"
+
+[[object]]
+name = "WR 140"
+display_name = "WR 140"
+
+# The Wolf-Rayet binary in its dust plume, which SIMBAD names the Apep Nebula.
+[[object]]
+name = "AX J1600.9-5142"
+aliases = ["Apep"]
+
+# --- Black holes, neutron stars, X-ray binaries ------------------------------------------
+# SIMBAD writes the X-ray sources' names as "X Cyg X-1", so "Cyg X-1" matches none of
+# them. The best known are named here; the X ahead of a constellation could be read as
+# normalize_identifier reads "V*".
+
+[[object]]
+name = "HD 226868"
+display_name = "Cygnus X-1"
+
+[[object]]
+name = "V* V818 Sco"
+display_name = "Scorpius X-1"
+
+[[object]]
+name = "V* HZ Her"
+display_name = "Hercules X-1"
+
+[[object]]
+name = "V* GP Vel"
+display_name = "Vela X-1"
+
+[[object]]
+name = "V* V779 Cen"
+display_name = "Centaurus X-3"
+
+[[object]]
+name = "V* V1521 Cyg"
+display_name = "Cygnus X-3"
+
+# Also V616 Mon.
+[[object]]
+name = "1A 0620-00"
+aliases = ["A0620-00"]
+
+# Gaia's three dormant black holes, named by their discoverers (El-Badry et al. 2023a and b,
+# Gaia Collaboration, Panuzzo et al. 2024). SIMBAD knows them by their stars' designations.
+[[object]]
+name = "Gaia DR3 4373465352415301632"
+display_name = "Gaia BH1"
+
+[[object]]
+name = "Gaia DR3 5870569352746779008"
+display_name = "Gaia BH2"
+
+[[object]]
+name = "Gaia DR3 4318465066420528000"
+display_name = "Gaia BH3"
+
+# SIMBAD names the object "Crab SN", which reads as the supernova.
+[[object]]
+name = "PSR B0531+21"
+display_name = "Crab Pulsar"
+
+[[object]]
+name = "NAME Hulse-Taylor PSR"
+display_name = "Hulse-Taylor Pulsar"
+
+[[object]]
+name = "NAME Black Widow"
+display_name = "Black Widow Pulsar"
+
+[[object]]
+name = "PSR J0737-3039"
+aliases = ["Double Pulsar"]
+
+# The binary black hole candidate. SIMBAD's main identifier is PG 0851+202.
+[[object]]
+name = "PKS 0851+202"
+display_name = "OJ 287"
+
+[[object]]
+name = "S5 0014+81"
+display_name = "S5 0014+81"
+
+# --- Supernovae and their remnants -------------------------------------------------------
+
+# Canonical naming would take "LMC SN".
+[[object]]
+name = "SN 1987A"
+display_name = "SN 1987A"
+
+# Canonical naming would take the radio source's name, Cas B.
+[[object]]
+name = "SN 1572A"
+display_name = "Tycho's Supernova"
+
+[[object]]
+name = "NAME Kepler's SN"
+display_name = "Kepler's Supernova"
+
+# Canonical naming would take "Vela", the constellation's name.
+[[object]]
+name = "NAME Vela SNR"
+display_name = "Vela Supernova Remnant"
+
+# --- Nebulae -----------------------------------------------------------------------------
+
+# M 1. Canonical naming would take "Crab".
+[[object]]
+name = "NGC 1952"
+display_name = "Crab Nebula"
+
+# M 16. Canonical naming would take "Star Queen".
+[[object]]
+name = "NGC 6611"
+display_name = "Eagle Nebula"
+
+# M 42. SIMBAD writes "Ori Nebula".
+[[object]]
+name = "NGC 1976"
+display_name = "Orion Nebula"
+
+# M 8. Canonical naming would take "Lagoon". SIMBAD keeps NGC 6523, a part of it, apart.
+[[object]]
+name = "NAME Lagoon Nebula"
+display_name = "Lagoon Nebula"
+
+# M 27. Canonical naming would take "Diabolo Nebula".
+[[object]]
+name = "NGC 6853"
+display_name = "Dumbbell Nebula"
+
+# M 76. Canonical naming would take "Cork Nebula".
+[[object]]
+name = "NGC 650"
+display_name = "Little Dumbbell Nebula"
+
+# SIMBAD writes "HELICAL NEB".
+[[object]]
+name = "NGC 7293"
+display_name = "Helix Nebula"
+
+# Canonical naming would take "Snail Nebula".
+[[object]]
+name = "NGC 6543"
+display_name = "Cat's Eye Nebula"
+
+# Canonical naming would take "Keyhole", the name of a part of it.
+[[object]]
+name = "NGC 3372"
+display_name = "Carina Nebula"
+
+# Canonical naming would take "30 Dor Nebula".
+[[object]]
+name = "NAME Tarantula Nebula"
+display_name = "Tarantula Nebula"
+
+# SIMBAD keeps "Eskimo Nebula" as a hidden name, which resolution doesn't read.
+[[object]]
+name = "NGC 2392"
+display_name = "Eskimo Nebula"
+
+# SIMBAD writes "the Witch Head Nebula".
+[[object]]
+name = "NGC 1909"
+display_name = "Witch Head Nebula"
+
+# Canonical naming would take "the Egg".
+[[object]]
+name = "NAME Egg Nebula"
+display_name = "Egg Nebula"
+
+# Canonical naming would take "North America".
+[[object]]
+name = "NGC 7000"
+display_name = "North America Nebula"
+
+# Canonical naming would take "Pelican".
+[[object]]
+name = "IC 5070"
+display_name = "Pelican Nebula"
+
+# The dark cloud. Canonical naming would take LDN 57.
+[[object]]
+name = "LDN 57"
+display_name = "Barnard 68"
+
+[[object]]
+name = "IC 1848"
+aliases = ["Soul Nebula"]
+
+[[object]]
+name = "IC 2944"
+aliases = ["Running Chicken Nebula"]
+
+# Its SIMBAD name is the Eight-Burst Nebula; JWST's images made it the Southern Ring.
+[[object]]
+name = "NGC 3132"
+aliases = ["Southern Ring Nebula"]
+
+[[object]]
+name = "NAME rho Oph Complex"
+aliases = ["Rho Ophiuchi Cloud Complex"]
+
+# --- Star clusters and asterisms ---------------------------------------------------------
+
+# Canonical naming would take "Ara Cluster".
+[[object]]
+name = "Westerlund 1"
+display_name = "Westerlund 1"
+
+# The cluster. SIMBAD's "R 136" is also a star with a handful of references (NSV 308); the
+# display name settles "R136" for the cluster.
+[[object]]
+name = "RMC 136"
+display_name = "R136"
+
+# Canonical naming would take "ome Cen Cluster".
+[[object]]
+name = "NGC 5139"
+display_name = "Omega Centauri"
+
+# Canonical naming would take "47 Tuc Cluster".
+[[object]]
+name = "NGC 104"
+display_name = "47 Tucanae"
+
+# SIMBAD writes "Ori Trapezium".
+[[object]]
+name = "NAME Trapezium Cluster"
+display_name = "Trapezium Cluster"
+
+# SIMBAD writes "XMAS TREE CL".
+[[object]]
+name = "NAME Christmas Tree Cluster"
+display_name = "Christmas Tree Cluster"
+
+# M 44. Canonical naming would take "Beehive".
+[[object]]
+name = "NGC 2632"
+display_name = "Beehive Cluster"
+
+# M 13.
+[[object]]
+name = "NGC 6205"
+aliases = ["Great Globular Cluster in Hercules"]
+
+# M 7. SIMBAD writes "Ptolemy's Cluster".
+[[object]]
+name = "NGC 6475"
+aliases = ["Ptolemy Cluster"]
+
+[[object]]
+name = "NGC 3532"
+aliases = ["Wishing Well Cluster"]
+
+[[object]]
+name = "NAME Big Dipper"
+aliases = ["Plough"]
+
+# Messier objects whose SIMBAD main identifier is an NGC or IC number, by which canonical
+# naming would name them: they are known by their Messier numbers.
+[[object]]
+name = "IC 4725"
+display_name = "M 25"
+
+[[object]]
+name = "NGC 1039"
+display_name = "M 34"
+
+[[object]]
+name = "NGC 2168"
+display_name = "M 35"
+
+[[object]]
+name = "NGC 7092"
+display_name = "M 39"
+
+[[object]]
+name = "NGC 2437"
+display_name = "M 46"
+
+[[object]]
+name = "NGC 2422"
+display_name = "M 47"
+
+[[object]]
+name = "NGC 2548"
+display_name = "M 48"
+
+[[object]]
+name = "NGC 2323"
+display_name = "M 50"
+
+[[object]]
+name = "NGC 2682"
+display_name = "M 67"
+
+[[object]]
+name = "NGC 6994"
+display_name = "M 73"
+
+[[object]]
+name = "NGC 2447"
+display_name = "M 93"
+
+# --- Galaxies and beyond -----------------------------------------------------------------
+
+# M 31. Canonical naming would take "Andromeda", the constellation's name.
+[[object]]
+name = "NGC 224"
+display_name = "Andromeda Galaxy"
+
+# M 51. Canonical naming would take "Whirlpool".
+[[object]]
+name = "NGC 5194"
+display_name = "Whirlpool Galaxy"
+
+# M 101. Canonical naming would take "Pinwheel".
+[[object]]
+name = "NGC 5457"
+display_name = "Pinwheel Galaxy"
+
+# M 104. Canonical naming would take "Sombrero".
+[[object]]
+name = "NGC 4594"
+display_name = "Sombrero Galaxy"
+
+# M 64. Canonical naming would take "Evil Eye Galaxy".
+[[object]]
+name = "NGC 4826"
+display_name = "Black Eye Galaxy"
+
+# M 82. Canonical naming would take "UMa A", its radio source's name.
+[[object]]
+name = "NGC 3034"
+display_name = "Cigar Galaxy"
+
+# M 81. Canonical naming would take "M 81*", its black hole's name.
+[[object]]
+name = "NGC 3031"
+display_name = "Bode's Galaxy"
+
+# Canonical naming would take "M 87*", its black hole's name, which SIMBAD keeps hidden.
+[[object]]
+name = "NGC 4486"
+display_name = "M 87"
+
+# Canonical naming would take "FAUST V051", an ultraviolet survey's name.
+[[object]]
+name = "NGC 4406"
+display_name = "M 86"
+
+# Canonical naming would take "Silver Coin". SIMBAD also gives "Scl Galaxy" to the Sculptor
+# Dwarf Galaxy; the display name settles "Sculptor Galaxy" for NGC 253.
+[[object]]
+name = "NGC 253"
+display_name = "Sculptor Galaxy"
+
+# NGC 4038 and NGC 4039. Canonical naming would take "Antennae".
+[[object]]
+name = "NAME Antennae"
+display_name = "Antennae Galaxies"
+
+# Canonical naming would take "Mice".
+[[object]]
+name = "NGC 4676"
+display_name = "Mice Galaxies"
+
+# Canonical naming would take "Cartwheel".
+[[object]]
+name = "ESO 350-40"
+display_name = "Cartwheel Galaxy"
+
+[[object]]
+name = "NGC 4565"
+display_name = "Needle Galaxy"
+
+# The galaxy cluster. Canonical naming would take 1E 0657-56.
+[[object]]
+name = "1E 0657-56"
+display_name = "Bullet Cluster"
+
+[[object]]
+name = "NAME Laniakea Supercluster"
+aliases = ["Laniakea"]
+
+[[object]]
+name = "[OBV2016] GN-z11"
+display_name = "GN-z11"
+
+# Sobral et al. 2015's CR7. SIMBAD's main identifier is COSMOS2015 338645.
+[[object]]
+name = "[MSS2015b] CR7"
+display_name = "Cosmos Redshift 7"
+aliases = ["CR7"]
+
+# --- Planets and brown dwarfs ------------------------------------------------------------
+
+# The coldest brown dwarf known. Canonical naming would take CNS5 2194.
+[[object]]
+name = "WISEA J085510.74-071442.5"
+display_name = "WISE 0855-0714"
+
+# TWA 27 and its companion, the first directly imaged planetary-mass companion. SIMBAD
+# keeps "2M1207" and "2M1207b" as hidden names, which resolution doesn't read.
+[[object]]
+name = "TWA 27"
+display_name = "2M1207"
+
+[[object]]
+name = "TWA 27B"
+display_name = "2M1207b"

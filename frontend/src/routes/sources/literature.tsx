@@ -31,8 +31,7 @@ const FACTS: Fact[] = [
   { label: "Compiled by", value: "Arcosmos, from the papers cited for each value" },
   {
     label: "Covers",
-    value:
-      "23 stars so far, most of them supergiants and hypergiants, and the names of 18 nearby stars",
+    value: "23 stars so far, most of them supergiants and hypergiants",
   },
   { label: "In Arcosmos", value: "Hosted in full, each change a new release" },
   { label: "Credit", value: "The paper given for each value" },
@@ -198,10 +197,11 @@ function LiteraturePage() {
           such as St2-18 for Stephenson 2-18, resolve to the star without renaming it.
         </p>
         <p>
-          The compilation also holds names alone, with no values, for nearby stars best known by a
-          name SIMBAD spells otherwise: Lalande 21185 (SIMBAD's LAL 21185), Groombridge 34 and 1618,
-          Struve 2398, Kruger 60 and Luyten 726-8, among others. Lacaille 9352 goes by that name
-          rather than GJ 887, the name its planets' entries in the NASA Exoplanet Archive give it.
+          Those names aren't part of the compilation. Arcosmos keeps them in a list of their own,
+          also written by hand: the names people know objects by, where SIMBAD lacks them or spells
+          them otherwise. It names nearby stars (Lalande 21185 for SIMBAD's LAL 21185, Lacaille 9352
+          rather than GJ 887), X-ray binaries (Cygnus X-1), nebulae and galaxies (the Crab Nebula,
+          the Sombrero Galaxy), and gives names SIMBAD doesn't list, such as Tabby's Star.
         </p>
         <p>
           The{" "}

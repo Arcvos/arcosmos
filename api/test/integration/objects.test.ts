@@ -248,18 +248,20 @@ describeWithDatabase('GET /objects/{identifier}', () => {
     }
   })
 
-  it('resolves every alias in the literature compilation to its star, and names it by its display name', async () => {
-    const aliases = await database()<{ star: string; alias: string; display: boolean }[]>`
-      select star, alias, display from literature.aliases order by source_row`
-    for (const { star, alias, display } of aliases) {
-      const named = await api(`/api/v1/objects/${enc(star)}`)
-      const aliased = await api(`/api/v1/objects/${enc(alias)}`)
-      expect(aliased.status, alias).toBe(200)
-      expect(aliased.body.data.id, alias).toBe(named.body.data.id)
+  it('resolves every curated name to its object, and names the object by its display name', async () => {
+    // ingest/curated/names.toml: each entry's `object` is an identifier the object already has.
+    const names = await database()<{ object: string; name: string; display: boolean }[]>`
+      select object, name, display from names.entries order by source_row`
+    for (const { object, name, display } of names) {
+      const named = await api(`/api/v1/objects/${enc(object)}`)
+      const aliased = await api(`/api/v1/objects/${enc(name)}`)
+      expect(named.status, object).toBe(200)
+      expect(aliased.status, name).toBe(200)
+      expect(aliased.body.data.id, name).toBe(named.body.data.id)
       if (display) {
-        expect(named.body.data.canonical_name, alias).toBe(alias)
+        expect(named.body.data.canonical_name, name).toBe(name)
       } else {
-        expect(aliased.body.metadata.resolution.namespace, alias).toBe('popular_name')
+        expect(aliased.body.metadata.resolution.namespace, name).toBe('popular_name')
       }
     }
   })
@@ -321,10 +323,12 @@ describeWithDatabase('GET /objects/{identifier}', () => {
   })
 
   it('matches a name loosely, without its spaces and dashes, only when nothing matches exactly', async () => {
-    // The compilation's display names with punctuation: "Stephenson 2-18", "Westerlund 1-26".
+    // The curated display names with punctuation: "Stephenson 2-18", "Westerlund 1-26". Not
+    // where a zero follows the dash ("WISE 0855-0714"): a loose key drops each number's leading
+    // zeros, so without the dash the two numbers are one with another key.
     const names = await database()<{ identifier: string; object_id: string }[]>`
       select identifier, object_id from object_identifiers
-      where namespace = 'display_name' and identifier ~ '[0-9]-[0-9]' order by identifier`
+      where namespace = 'display_name' and identifier ~ '[0-9]-[1-9]' order by identifier`
     if (names.length === 0) return // the compilation isn't loaded
     for (const { identifier, object_id } of names) {
       const exact = await api(`/api/v1/objects/${enc(identifier)}`)

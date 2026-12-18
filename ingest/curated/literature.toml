@@ -1,9 +1,9 @@
 # The Arcosmos literature compilation: values for well-known stars that the hosted catalogs
-# miss or can't place, each copied by hand from the publication its bibcode names, and the
-# names some nearby stars are best known by (at the end, with no values).
+# miss or can't place, each copied by hand from the publication its bibcode names. The
+# names the stars are known by are in names.toml, with every other object's.
 #
 # `pnpm ingest literature` loads it, and `pnpm ingest identity` links each star to its
-# object by `name` and adds its `aliases`. sources/literature.py checks every value.
+# object by `name`. sources/literature.py checks every value.
 #
 # Rules for entries:
 # - Copy a value as the paper gives it, in its unit, with its one-sigma error (`error`, or
@@ -30,16 +30,8 @@
 # - `name` is a SIMBAD identifier of the star that names no other object once normalized
 #   (identity sync ignores case and punctuation): "* mu. Cep" is also the variable MU Cep,
 #   so mu Cep goes by HD 206936. A star that links to no single object is logged.
-# - `name` and every alias are matched as normalize_identifier writes them.
-# - `display_name`, optional, is the name the star is shown by wherever Arcosmos names it
-#   (its canonical name). Give one where canonical naming would choose a worse name: for a
-#   star whose SIMBAD names are only designations, such as a 2MASS number, or one whose
-#   IAU-approved name it would pass over (it takes the shortest of SIMBAD's proper names, so
-#   mu Cep would be "Erakis", not the Garnet Star). It resolves too, so don't repeat it in
-#   `aliases`.
-# - `aliases` are names people search for that don't already resolve to the star (check
-#   first: "UY Scuti" already does). They resolve to the star but don't rename it. Don't add
-#   one that names another object ("W26").
+# - `name` is matched as normalize_identifier writes it. A star's display name and aliases
+#   go in names.toml, under the same `name`.
 # - Quantities: angular_diameter_limb_darkened (limb-darkened or Rosseland), mas;
 #   angular_diameter_uniform_disk, mas; parallax, mas; distance, pc or kpc;
 #   effective_temperature, K; luminosity, L_sun; log_luminosity, log10(L_sun); radius, R_sun.
@@ -92,7 +84,6 @@
 
 [[star]]
 name = "V* VY CMa"
-aliases = []
 
   [[star.values]]
   quantity = "angular_diameter_limb_darkened"
@@ -209,7 +200,6 @@ aliases = []
 
 [[star]]
 name = "NML Cyg"
-aliases = []
 
   [[star.values]]
   quantity = "parallax"
@@ -243,7 +233,6 @@ aliases = []
 
 [[star]]
 name = "V* S Per"
-aliases = []
 
   [[star.values]]
   quantity = "parallax"
@@ -288,7 +277,6 @@ aliases = []
 
 [[star]]
 name = "V* UY Sct"
-aliases = []
 
   [[star.values]]
   quantity = "angular_diameter_limb_darkened"
@@ -331,7 +319,6 @@ aliases = []
 
 [[star]]
 name = "V* KY Cyg"
-aliases = []
 
   [[star.values]]
   quantity = "effective_temperature"
@@ -417,8 +404,6 @@ aliases = []
 
 [[star]]
 name = "Cl* Westerlund 1 W 26"
-display_name = "Westerlund 1-26"
-aliases = ["Wd1-26", "Wd1-W26"]
 
   [[star.values]]
   quantity = "radius"
@@ -469,8 +454,6 @@ aliases = ["Wd1-26", "Wd1-W26"]
 
 [[star]]
 name = "Cl* Stephenson 2 DFK 1"
-display_name = "Stephenson 2-18"
-aliases = ["St2-18"]
 
   [[star.values]]
   quantity = "log_luminosity"
@@ -530,8 +513,6 @@ aliases = ["St2-18"]
 
 [[star]]
 name = "WOH G 64"
-display_name = "WOH G64"
-aliases = []
 
   [[star.values]]
   quantity = "radius"
@@ -610,7 +591,6 @@ aliases = []
 
 [[star]]
 name = "* eps Ori"
-aliases = []
 
   [[star.values]]
   quantity = "angular_diameter_limb_darkened"
@@ -676,14 +656,10 @@ aliases = []
 # diameter, 16.85 mas in the H band from a thesis). Hence radii from about 760 to 1420 R_sun.
 # JMDC's 800 nm diameter (20.58 mas) measures the molecular layer around the star.
 #
-# The IAU's Working Group on Star Names approved "Garnet Star" for it on 2024-09-19. SIMBAD
-# lists two proper names, "Erakis" and "Herschel's Garnet Star", and canonical naming would
-# take the shorter, Erakis; the display name gives it the IAU's. Erakis still resolves.
+# It goes by the Garnet Star, the IAU's name for it (names.toml).
 
 [[star]]
 name = "HD 206936"
-display_name = "Garnet Star"
-aliases = []
 
   [[star.values]]
   quantity = "angular_diameter_limb_darkened"
@@ -765,7 +741,6 @@ aliases = []
 
 [[star]]
 name = "V* RW Cep"
-aliases = []
 
   [[star.values]]
   quantity = "angular_diameter_limb_darkened"
@@ -809,7 +784,6 @@ aliases = []
 
 [[star]]
 name = "* rho Cas"
-aliases = []
 
   [[star.values]]
   quantity = "angular_diameter_limb_darkened"
@@ -862,7 +836,6 @@ aliases = []
 
 [[star]]
 name = "NAME Pistol Star"
-aliases = []
 
   [[star.values]]
   quantity = "radius"
@@ -933,7 +906,6 @@ aliases = []
 
 [[star]]
 name = "* alf Ori"
-aliases = []
 
   [[star.values]]
   quantity = "angular_diameter_limb_darkened"
@@ -1025,7 +997,6 @@ aliases = []
 
 [[star]]
 name = "* alf Sco"
-aliases = []
 
   [[star.values]]
   quantity = "angular_diameter_limb_darkened"
@@ -1079,7 +1050,6 @@ aliases = []
 
 [[star]]
 name = "* alf Boo"
-aliases = []
 
   [[star.values]]
   quantity = "effective_temperature"
@@ -1108,7 +1078,6 @@ aliases = []
 
 [[star]]
 name = "V* R Lep"
-aliases = ["Hind's Crimson Star"]
 
   [[star.values]]
   quantity = "angular_diameter_limb_darkened"
@@ -1185,7 +1154,6 @@ aliases = ["Hind's Crimson Star"]
 
 [[star]]
 name = "V* R Scl"
-aliases = []
 
   [[star.values]]
   quantity = "angular_diameter_limb_darkened"
@@ -1233,7 +1201,6 @@ aliases = []
 
 [[star]]
 name = "V* Y CVn"
-aliases = []
 
   [[star.values]]
   quantity = "distance"
@@ -1256,7 +1223,6 @@ aliases = []
 
 [[star]]
 name = "V* KW Sgr"
-aliases = []
 
   [[star.values]]
   quantity = "angular_diameter_limb_darkened"
@@ -1295,7 +1261,6 @@ aliases = []
 
 [[star]]
 name = "V* AH Sco"
-aliases = []
 
   [[star.values]]
   quantity = "angular_diameter_limb_darkened"
@@ -1333,7 +1298,6 @@ aliases = []
 
 [[star]]
 name = "V* VX Sgr"
-aliases = []
 
   [[star.values]]
   quantity = "angular_diameter_limb_darkened"
@@ -1392,7 +1356,7 @@ aliases = []
 # --- HR 5171 A ---------------------------------------------------------------------------
 # A yellow hypergiant, or a red supergiant becoming one, with a close companion in contact
 # or a common envelope (2026-12-17). Its SIMBAD names are designations, so it goes by
-# HR 5171 A. Its diameter is Wittkowski et al. 2017b's mean of three PIONIER epochs; their
+# HR 5171 A (names.toml). Its diameter is Wittkowski et al. 2017b's mean of three PIONIER epochs; their
 # AMBER fit (2017a) agrees, less precisely. Gaia DR3's parallax is under 5 sigma (0.2459 ±
 # 0.0514 mas), so its distance is Kasikov et al. 2026's: the co-moving stars around it.
 # Gaia DR3 puts its wide companion HR 5171 B, 9.7 arcsec away, at 2,879 +148/-134 pc
@@ -1400,8 +1364,6 @@ aliases = []
 
 [[star]]
 name = "V* V766 Cen"
-display_name = "HR 5171 A"
-aliases = []
 
   [[star.values]]
   quantity = "angular_diameter_limb_darkened"
@@ -1466,86 +1428,3 @@ aliases = []
   basis = "Gaia DR3 parallaxes of the stars within 10 arcmin that share its proper motion, combined"
   bibcode = "2026A&A...708A..78K"
   note = "The authors place it at 2,900 to 3,600 pc: H I gas at its radial velocity lies at about 3,500 pc. They say it may be farther, since more distant stars of the group were left out for their parallax errors. The H I distance has a second solution, near 6,000 pc."
-
-# --- Names of nearby stars ---------------------------------------------------------------
-# These stars have no values here, only the names they are best known by, where SIMBAD
-# spells them otherwise (LAL 21185 for Lalande 21185, Gmb 34 for Groombridge 34, L 726-8
-# for Luyten 726-8) or canonical naming would pass them over (the Exoplanet Archive's host
-# name GJ 887 for Lacaille 9352). A name SIMBAD writes the usual way needs no entry:
-# identity sync already prefers Bayer, Flamsteed, Wolf, Ross and variable-star names to GJ
-# numbers (Wolf 359, Ross 154, UV Cet). Where SIMBAD has no object for a pair as a whole,
-# the pair's name is an alias of its brighter star, as "GJ 15" resolves to GJ 15 A.
-
-[[star]]
-name = "LAL 21185"
-display_name = "Lalande 21185"
-
-[[star]]
-name = "Gmb 34"
-display_name = "Groombridge 34 A"
-aliases = ["Groombridge 34"]
-
-[[star]]
-name = "GJ 15 B"
-display_name = "Groombridge 34 B"
-
-[[star]]
-name = "Gmb 1618"
-display_name = "Groombridge 1618"
-
-[[star]]
-name = "Gmb 1830"
-display_name = "Groombridge 1830"
-
-[[star]]
-name = "HD 173739"
-display_name = "Struve 2398 A"
-aliases = ["Struve 2398"]
-
-[[star]]
-name = "HD 173740"
-display_name = "Struve 2398 B"
-
-[[star]]
-name = "HD 239960"
-display_name = "Kruger 60"
-
-[[star]]
-name = "GJ 860 A"
-display_name = "Kruger 60 A"
-
-[[star]]
-name = "HD 239960B"
-display_name = "Kruger 60 B"
-
-[[star]]
-name = "L 726-8"
-display_name = "Luyten 726-8"
-
-[[star]]
-name = "L 726-8 A"
-aliases = ["Luyten 726-8 A"]
-
-[[star]]
-name = "L 726-8 B"
-aliases = ["Luyten 726-8 B"]
-
-[[star]]
-name = "L 789-6"
-aliases = ["Luyten 789-6"]
-
-[[star]]
-name = "HD 217987"
-display_name = "Lacaille 9352"
-
-[[star]]
-name = "HD 33793"
-display_name = "Kapteyn's Star"
-
-[[star]]
-name = "Wolf 28"
-display_name = "van Maanen's Star"
-
-[[star]]
-name = "GJ 752 B"
-display_name = "Van Biesbroeck's Star"

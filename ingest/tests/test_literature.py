@@ -8,7 +8,6 @@ from arcosmos_ingest.sources.literature import SOURCE, UNITS, parse
 STAR = '''
 [[star]]
 name = "V* VY CMa"
-aliases = ["Example Star"]
 
   [[star.values]]
   quantity = "angular_diameter_limb_darkened"
@@ -30,10 +29,8 @@ aliases = ["Example Star"]
 '''
 
 
-def test_reads_values_and_aliases():
-    c = parse(STAR)
-    assert c.aliases == [{"star": "V* VY CMa", "alias": "Example Star", "display": False}]
-    diameter, distance = c.entries
+def test_reads_values():
+    diameter, distance = parse(STAR).entries
     assert diameter == {
         "star": "V* VY CMa", "quantity": "angular_diameter_limb_darkened", "value": 11.3,
         "error": 0.3, "error_plus": None, "error_minus": None, "unit": "mas",
@@ -65,24 +62,17 @@ def test_rejects_a_malformed_value(change, message):
         parse(STAR.replace(old, new, 1))
 
 
-def test_rejects_repeated_stars_and_aliases():
+def test_rejects_repeated_stars():
     with pytest.raises(IngestError, match="listed twice"):
         parse(STAR + STAR)
-    other = STAR.replace("V* VY CMa", "V* NML Cyg").replace("Example Star", "example  STAR")
-    with pytest.raises(IngestError, match="'example  STAR' is also V\\* VY CMa's name or alias"):
-        parse(STAR + other)
 
 
-def test_a_display_name_comes_first_and_counts_as_a_name():
-    named = STAR.replace('aliases = ["Example Star"]',
-                         'display_name = "Vy Canis"\naliases = ["Example Star"]')
-    assert parse(named).aliases == [
-        {"star": "V* VY CMa", "alias": "Vy Canis", "display": True},
-        {"star": "V* VY CMa", "alias": "Example Star", "display": False},
-    ]
-    # The alias repeats the display name, ignoring case.
-    with pytest.raises(IngestError, match="'Example Star' is also V\\* VY CMa's name or alias"):
-        parse(named.replace('"Vy Canis"', '"example star"'))
+def test_names_go_in_the_curated_names():
+    """A star's display name and aliases are names.toml's, and a star here has values."""
+    with pytest.raises(IngestError, match=r"unknown keys \['aliases'\]"):
+        parse(STAR.replace('name = "V* VY CMa"', 'name = "V* VY CMa"\naliases = ["X"]'))
+    with pytest.raises(IngestError, match="has no values"):
+        parse('[[star]]\nname = "LAL 21185"\n')
 
 
 def test_signed_quantities_may_be_negative():

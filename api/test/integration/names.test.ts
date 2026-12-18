@@ -71,15 +71,34 @@ describeWithDatabase('GET /names', () => {
     'Betelgeuse', 'Garnet Star', 'Stephenson 2-18', 'Barnard\'s Star', 'Polaris', 'VV Cephei', 'Zeta Ophiuchi',
   ]
 
+  /** That `q` resolves, and the first name offered for it is the object it resolves to. */
+  async function expectOfferedFirst(q: string) {
+    const object = await api(`/api/v1/objects/${enc(q)}`)
+    expect(object.status, q).toBe(200)
+    const { body } = await api(`/api/v1/names?q=${enc(q)}`)
+    expect(body.data[0]?.object.id, q).toBe(object.body.data.id)
+    expect(body.data.filter((c: any) => c.match === 'similar'), q).toEqual([])
+  }
+
   it('offers what a popular search resolves to first', async () => {
     if (!(await objectNamed('NAME Betelgeuse'))) return
-    for (const q of POPULAR) {
-      const object = await api(`/api/v1/objects/${enc(q)}`)
-      expect(object.status, q).toBe(200)
-      const { body } = await api(`/api/v1/names?q=${enc(q)}`)
-      expect(body.data[0]?.object.id, q).toBe(object.body.data.id)
-      expect(body.data.filter((c: any) => c.match === 'similar'), q).toEqual([])
-    }
+    for (const q of POPULAR) await expectOfferedFirst(q)
+  })
+
+  // Names the curated names give (ingest/curated/names.toml): SIMBAD writes Cygnus X-1 as the
+  // X-ray source "X Cyg X-1", has no Tabby's Star, and shows the Eagle Nebula as Star Queen.
+  const CURATED = [
+    'Cygnus X-1', 'Tabby\'s Star', 'Lalande 21185', 'Hind\'s Crimson Star', 'Eagle Nebula', 'Crab Nebula',
+    'Andromeda Galaxy', 'Sombrero Galaxy', 'Omega Centauri', 'Kepler-90', 'WR 104', 'Gaia BH1',
+  ]
+
+  it('offers a curated name first, and shows the object by its display name', async () => {
+    const [{ loaded }] = await database()<{ loaded: boolean }[]>`
+      select to_regclass('names.entries') is not null as loaded`
+    if (!loaded || !(await objectNamed('NAME Betelgeuse'))) return
+    for (const q of CURATED) await expectOfferedFirst(q)
+    const eagle = await api(`/api/v1/objects/${enc('Star Queen')}`)
+    expect(eagle.body.data.canonical_name).toBe('Eagle Nebula')
   })
 
   it('completes a designation written out, from its start', async () => {

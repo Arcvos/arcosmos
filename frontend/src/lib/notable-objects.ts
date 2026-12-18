@@ -62,8 +62,7 @@ const NAMED = [
   "RMC 136a1",
   "KIC 8462852",
   "Przybylski's star",
-  // Cygnus X-1, whose names don't resolve yet.
-  "V* V1357 Cyg",
+  "Cygnus X-1",
   "Sgr A*",
   // Exoplanets and their stars.
   "TRAPPIST-1",
