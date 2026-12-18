@@ -11,7 +11,11 @@ import { EARTH_IN_SOLAR_RADII, planetRadius, starRadius } from "#/components/app
 import type { Example } from "#/components/apps/SearchForm";
 import { AppPage, PageBody, PanelPage, Viewport } from "#/components/apps/viewport/Viewport";
 import { OverlayCard } from "#/components/apps/viewport/overlay";
-import { ViewportPanel, type PanelHeader } from "#/components/apps/viewport/ViewportPanel";
+import {
+  ViewportPanel,
+  type HelpItem,
+  type PanelHeader,
+} from "#/components/apps/viewport/ViewportPanel";
 import { Card } from "#/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { canonicalPairKey, pairSide } from "#/lib/object-paths";
@@ -138,6 +142,7 @@ export function ObjectView({
       header={header}
       examples={examples}
       inline={inline}
+      help={portrait && portrait.kind !== "black_hole" ? portraitHelp : undefined}
     />
   );
 
@@ -227,6 +232,11 @@ export function ObjectView({
       <PageBody>{details}</PageBody>
     </AppPage>
   );
+}
+
+/** The portrait's gesture, for the panel's ? popover. */
+function portraitHelp(): HelpItem[] {
+  return [{ keys: "Drag", does: "Spin the star around" }];
 }
 
 /** The bodies an object's size is compared with: their pages' keys and radii in R☉. */

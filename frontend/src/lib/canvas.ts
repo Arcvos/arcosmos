@@ -11,9 +11,10 @@ interface RenderLoopOptions {
   restTime?: number;
   /**
    * Upper bound on frames drawn per second. Without it, a 144 or 165 Hz display redraws
-   * two to three times more often than a 60 Hz one for the same animation.
+   * two to three times more often than a 60 Hz one for the same animation. A function is
+   * asked before each frame, for a scene that sometimes needs more.
    */
-  maxFps?: number;
+  maxFps?: number | (() => number);
 }
 
 /**
@@ -28,7 +29,7 @@ export function startRenderLoop(
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   // A little under the frame interval, so jitter in rAF timestamps doesn't skip frames
   // that should be drawn (for example every frame at 60 Hz with maxFps 60).
-  const minInterval = 1000 / maxFps - 2;
+  const minInterval = () => 1000 / (typeof maxFps === "function" ? maxFps() : maxFps) - 2;
   let time = reduced ? restTime : startTime;
   let raf = 0;
   let lastDraw = 0;
@@ -36,7 +37,7 @@ export function startRenderLoop(
   const tick = (now: number) => {
     raf = requestAnimationFrame(tick);
     const elapsed = now - lastDraw;
-    if (elapsed < minInterval) return;
+    if (elapsed < minInterval()) return;
     lastDraw = now;
     const delta = Math.min(0.1, elapsed / 1000);
     time += delta;

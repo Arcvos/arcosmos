@@ -2597,6 +2597,28 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       fixed 70%.
     - **A portrait scrolled out of view isn't drawn** (`startRenderLoop` in `lib/canvas.ts`),
       nor in a hidden tab.
+  - **A star can be turned by hand** (`turning.ts`, `Grip` in `renderer.ts`, 2026-12-18, on
+    the user's request): dragging anywhere on the portrait turns it, in the lookup and in the
+    Gaia app's "See it up close" alike, since both draw `PortraitCanvas`.
+    - **Held, its spin stops.** Let go, it glides on if it was flicked, and the spin eases
+      back in over 1.5 s about the star's own axis, at whatever tilt the drag left it. At the
+      middle of the disk the surface follows the pointer; a star under 80 px in radius turns
+      as one of 80 would (`GRIP_MIN`).
+    - **In a pair,** the star nearest the pointer turns. The two stop orbiting while it's held,
+      so it stays under the pointer.
+    - **A neutron star** turns its beams and field lines. A black hole doesn't turn: its light
+      paths are traced once for one viewing angle.
+    - The shader takes each star's turn as a matrix (`uTurn`), which `Turning` works out from
+      the spin and the drags. The size comparison and the scale chain use it too, undragged; a
+      planet still turns in the shader (`uSpin`).
+    - It draws at 60 frames a second while held or gliding (`GRIP_FPS`), 30 otherwise. With
+      reduced motion it doesn't glide or spin, and each move of a drag draws a frame.
+    - On a phone a sideways swipe turns it, and one up or down scrolls the page, but in full
+      screen and the Gaia dialog every way turns it (`overPage`).
+    - The corona, the flames and a flare are drawn around the disk as seen, so they don't
+      turn with the surface.
+    - **Not built yet:** portraits of planets in the lookup, to be turned the same way (the
+      size comparison's planet shader draws them).
   - Their noise is read from a small 3D texture (`noiseTexture` in `renderer.ts`), one fetch
     per octave rather than hashing each lattice point. Each octave fades out by its size on
     screen, so fine detail never shimmers. The pattern is fixed to the sphere, so resizing

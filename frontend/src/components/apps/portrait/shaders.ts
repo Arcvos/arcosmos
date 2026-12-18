@@ -303,7 +303,8 @@ uniform vec3 uColor[${slots}];
 uniform vec3 uLanes[${slots}];   // the color of the dark lanes between convection cells
 uniform float uGran[${slots}];   // convection cells per unit of sphere; 0 for cloud bands
 uniform float uConvect[${slots}]; // how strongly convection marks the surface, 0 to 1
-uniform float uSpin[${slots}];   // radians per second
+uniform mat3 uTurn[${slots}];    // how a star is turned: from the view to its axes (turning.ts)
+uniform float uSpin[${slots}];   // a planet's turn, radians per second
 uniform float uGlow[${slots}];
 uniform float uWind[${slots}];   // turbulence in the corona: a Wolf-Rayet star's wind
 uniform float uFlares[${slots}];
@@ -420,7 +421,7 @@ vec3 ramp(vec3 col, vec3 lanes, float heat) {
 struct Star { vec3 surface; float cover; vec3 light; };
 
 Star shade(vec2 p, vec2 c, float R, vec3 col, vec3 lanes, float gran, float convect,
-           float spin, float glow, float wind, float flares, float spots, float seed) {
+           mat3 turn, float glow, float wind, float flares, float spots, float seed) {
   Star s;
   s.surface = vec3(0.0);
   float px = 1.0 / uFrame.z;
@@ -440,13 +441,9 @@ Star shade(vec2 p, vec2 c, float R, vec3 col, vec3 lanes, float gran, float conv
   float point = 1.0 - smoothstep(10.0, 40.0, Rlook);
 
   if (s.cover > 0.0) {
-    // The sphere, its spin axis tipped toward the viewer, turning.
+    // The sphere, turned as it spins and as it's dragged.
     float z = sqrt(max(1.0 - d * d, 0.0));
-    vec3 n = vec3(q, z);
-    float tilt = 0.3 + 0.25 * seed;
-    n = vec3(n.x, n.y * cos(tilt) - n.z * sin(tilt), n.y * sin(tilt) + n.z * cos(tilt));
-    float a = uTime * spin + seed * 6.2831;
-    vec3 sp = vec3(n.x * cos(a) + n.z * sin(a), n.y, -n.x * sin(a) + n.z * cos(a));
+    vec3 sp = turn * vec3(q, z);
 
     float rim = exp(-(1.0 - d) / max(0.04 * lim, 2.5 * px / R));
     float spotted = 1.0;
@@ -658,7 +655,7 @@ Star world(int i, vec2 p) {
 Star starAt(int i, vec2 p) {
   if (uWorld[i] > 0.5) return world(i, p);
   return shade(p, uCenter[i], uRadius[i], uColor[i], uLanes[i], uGran[i], uConvect[i],
-               uSpin[i], uGlow[i], uWind[i], uFlares[i], uSpots[i], uSeed[i]);
+               uTurn[i], uGlow[i], uWind[i], uFlares[i], uSpots[i], uSeed[i]);
 }
 `;
 }

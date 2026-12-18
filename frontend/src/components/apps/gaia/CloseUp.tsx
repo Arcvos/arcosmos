@@ -151,7 +151,12 @@ function CloseUpView({ closeUp }: { closeUp: CloseUp | null }) {
       <PortalContainer.Provider value={frame}>
         <div ref={setFrame} className="absolute inset-0">
           {object && portrait && (
-            <PortraitCanvas key={object.id} portrait={portrait} objectId={object.id} />
+            <PortraitCanvas
+              key={object.id}
+              portrait={portrait}
+              objectId={object.id}
+              overPage={false}
+            />
           )}
           {/* First, so it takes the focus when the dialog opens, not the caption's hint. */}
           <DialogPrimitive.Close asChild>

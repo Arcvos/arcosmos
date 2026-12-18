@@ -18,9 +18,17 @@ import {
   type PixelRange,
 } from "./resolution";
 import { NOISE_SIZE, PULSAR_FRAGMENT, STAR_FRAGMENT, VERTEX, chainFragment } from "./shaders";
+import { HeldClock, Turning, starTurning } from "./turning";
 
 /** Stars move slowly, so 30 frames per second looks smooth. */
 const MAX_FPS = 30;
+/** Turned by hand, a star follows the pointer, which at 30 looks like it's lagging. */
+const GRIP_FPS = 60;
+/**
+ * The least radius a drag turns a star by, in CSS pixels. By its own, a white dwarf would
+ * spin around at a touch.
+ */
+const GRIP_MIN = 80;
 
 /** The part of the canvas to center the picture in, in canvas pixels from its top left. */
 interface Area {
@@ -37,6 +45,55 @@ interface Scene {
    */
   resize: (width: number, height: number, pixelRatio: number, area: Area, scale: number) => void;
   draw: (time: number) => void;
+  /** Turning the star by hand, in a scene that can be. */
+  grip?: Grip;
+}
+
+/**
+ * A drag that turns a star, in CSS pixels from the canvas's top left, y down. Times are
+ * events' (timeStamp), ms.
+ */
+export interface Grip {
+  /** Takes hold of the star nearest a place: it stops spinning. */
+  grab: (x: number, y: number) => void;
+  drag: (dx: number, dy: number, at: number) => void;
+  /** Lets go: it glides on if it was flicked, then spins as before. Null lets go at rest. */
+  release: (at: number | null) => void;
+  /** Whether a star is held or still gliding. */
+  moving: () => boolean;
+}
+
+/**
+ * The grip on a scene's bodies. `frame` is the area the picture is centered in and canvas
+ * pixels per CSS pixel; `pick` gives the body nearest a place, and its radius, both in the
+ * picture's units (uFrame).
+ */
+function gripOn(
+  turnings: Turning[],
+  frame: () => { area: Area; ratio: number },
+  pick: (x: number, y: number) => { turning: Turning; radius: number },
+): Grip {
+  let held: { turning: Turning; radius: number } | null = null;
+  return {
+    grab(x, y) {
+      const { area, ratio } = frame();
+      const { turning, radius } = pick(
+        (x * ratio - area.x - area.width / 2) / area.height,
+        -(y * ratio - area.y - area.height / 2) / area.height,
+      );
+      held?.turning.release(null);
+      held = { turning, radius: Math.max((radius * area.height) / ratio, GRIP_MIN) };
+      turning.grab();
+    },
+    drag(dx, dy, at) {
+      held?.turning.drag(dx / held.radius, -dy / held.radius, at);
+    },
+    release(at) {
+      held?.turning.release(at);
+      held = null;
+    },
+    moving: () => turnings.some((t) => t.moving),
+  };
 }
 
 /**
@@ -239,6 +296,7 @@ const WORLD_SPIN: Record<World, number> = { rocky: 0.02, neptune: 0.035, giant: 
  * point-like star's diffraction spikes reach, in frame heights. A planet sets none of a
  * star's light: no convection, glow, wind or flares.
  * `slots` is how many bodies the shader holds: two, but for the scale instrument's chain.
+ * Returns each body's turning, for turnUniform on each frame.
  */
 function bodyUniforms(
   gl: WebGL2RenderingContext,
@@ -247,8 +305,9 @@ function bodyUniforms(
   seed: number,
   { spin, flares, spike }: { spin: number[]; flares: boolean; spike: number },
   slots = 2,
-) {
+): Turning[] {
   const each = Array.from({ length: slots }, (_, i) => i);
+  const seeds = each.map((i) => (bodies[i] ? (seed * (i + 1) * 0.618) % 1 : 0));
   const star = (i: number) => (bodies[i]?.kind === "star" ? bodies[i].star : null);
   const per = (f: (s: StarSpec, i: number) => number) =>
     new Float32Array(
@@ -313,10 +372,7 @@ function bodyUniforms(
     uniform("uSpots"),
     per((s) => (s.spots ? 1 : 0)),
   );
-  gl.uniform1fv(
-    uniform("uSeed"),
-    new Float32Array(each.map((i) => (bodies[i] ? (seed * (i + 1) * 0.618) % 1 : 0))),
-  );
+  gl.uniform1fv(uniform("uSeed"), new Float32Array(seeds));
   gl.uniform3fv(
     uniform("uAir"),
     new Float32Array(
@@ -327,6 +383,21 @@ function bodyUniforms(
     ),
   );
   gl.uniform1fv(uniform("uMapped"), new Float32Array(slots));
+  return bodies.map((_, i) => starTurning(seeds[i], spin[i]));
+}
+
+/** How each star is turned at `time` (uTurn). A planet turns by uSpin, in the shader. */
+function turnUniform(
+  gl: WebGL2RenderingContext,
+  uniform: Uniform,
+  turnings: Turning[],
+  time: number,
+) {
+  gl.uniformMatrix3fv(
+    uniform("uTurn"),
+    true,
+    new Float32Array(turnings.flatMap((t) => [...t.at(time)])),
+  );
 }
 
 /** The texture unit body `i`'s map is bound to (unit 0 holds the noise). */
@@ -420,7 +491,7 @@ function starScene(gl: WebGL2RenderingContext, stars: StarSpec[], seed: number):
   };
 
   const bodies: BodyLook[] = stars.map((star) => ({ kind: "star", star }));
-  bodyUniforms(gl, uniform, bodies, seed, {
+  const turnings = bodyUniforms(gl, uniform, bodies, seed, {
     spin: stars.map((s) => SPIN[s.size]),
     flares: true,
     spike: 0.16,
@@ -428,10 +499,28 @@ function starScene(gl: WebGL2RenderingContext, stars: StarSpec[], seed: number):
 
   let width = 0;
   let height = 0;
+  let frame = { area: { x: 0, y: 0, width: 1, height: 1 }, ratio: 1 };
+  // Where each star was last drawn, and which was in front. They stay there while one is held.
+  let centers = [0, 0, 0, 0];
+  let front = 0;
+  const orbit = new HeldClock();
+  const grip = gripOn(
+    turnings,
+    () => frame,
+    (x, y) => {
+      const off = radii.map((r, i) =>
+        Math.max(Math.hypot(x - centers[2 * i], y - centers[2 * i + 1]) - r * fit, 0),
+      );
+      const i = pair && off[1 - front] < off[front] ? 1 - front : front;
+      return { turning: turnings[i], radius: radii[i] * fit };
+    },
+  );
   return {
-    resize(w, h, _ratio, area, scale) {
+    grip,
+    resize(w, h, ratio, area, scale) {
       width = w;
       height = h;
+      frame = { area, ratio };
       gl.uniform2f(uniform("uRes"), w, h);
       frameUniform(gl, uniform, h, area, scale);
       fitTo(area.width / area.height);
@@ -441,21 +530,18 @@ function starScene(gl: WebGL2RenderingContext, stars: StarSpec[], seed: number):
       gl.viewport(0, 0, width, height);
       if (pair) {
         // They start near their widest apart, side by side, and meet about 12 seconds in.
-        const angle = (2 * Math.PI * time) / 48 + (seed - 0.5) * 0.8;
-        const centers = offsets.flatMap((o) => [
+        const held = turnings.some((t) => t.held);
+        const angle = (2 * Math.PI * orbit.at(time, held)) / 48 + (seed - 0.5) * 0.8;
+        centers = offsets.flatMap((o) => [
           o * fit * Math.cos(angle),
           o * fit * Math.sin(angle) * TILT,
         ]);
-        gl.uniform2fv(uniform("uCenter"), new Float32Array(centers));
         // The star with the larger depth toward the viewer is in front.
-        gl.uniform1i(
-          uniform("uFront"),
-          offsets[0] * Math.sin(angle) > offsets[1] * Math.sin(angle) ? 0 : 1,
-        );
-      } else {
-        gl.uniform2fv(uniform("uCenter"), new Float32Array([0, 0, 0, 0]));
-        gl.uniform1i(uniform("uFront"), 0);
+        front = offsets[0] * Math.sin(angle) > offsets[1] * Math.sin(angle) ? 0 : 1;
       }
+      gl.uniform2fv(uniform("uCenter"), new Float32Array(centers));
+      gl.uniform1i(uniform("uFront"), front);
+      turnUniform(gl, uniform, turnings, time);
       gl.uniform1f(uniform("uTime"), time % 3600);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
@@ -500,7 +586,7 @@ function comparisonScene(
   const close = closeRadii(radii);
   const turn = (b: BodyLook) =>
     b.kind === "star" ? SPIN[b.star.size] : WORLD_SPIN[b.planet.world];
-  bodyUniforms(gl, uniform, bodies, seed, {
+  const turnings = bodyUniforms(gl, uniform, bodies, seed, {
     spin: bodies.map((b, i) => turn(b) * Math.min(1, 0.5 / close[i])),
     flares: false,
     spike: 0.05,
@@ -534,6 +620,7 @@ function comparisonScene(
     draw(time) {
       if (!width) return;
       gl.viewport(0, 0, width, height);
+      turnUniform(gl, uniform, turnings, time);
       gl.uniform1f(uniform("uTime"), time % 3600);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
@@ -576,7 +663,7 @@ function chainScene(
   const slots = bodies.length;
   const { uniform } = fullscreen(gl, chainFragment(slots));
   const textures = mapTextures(gl, uniform, slots);
-  bodyUniforms(
+  const turnings = bodyUniforms(
     gl,
     uniform,
     bodies,
@@ -615,6 +702,7 @@ function chainScene(
       gl.uniform1f(uniform("uSky"), v.sky);
       const order = v.radii.map((_, i) => i).sort((a, b) => v.radii[b] - v.radii[a]);
       gl.uniform1iv(uniform("uOrder"), new Int32Array(order));
+      turnUniform(gl, uniform, turnings, time);
       gl.viewport(0, 0, width, height);
       gl.uniform1f(uniform("uTime"), time % 3600);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -624,11 +712,14 @@ function chainScene(
   };
 }
 
+/** How far a neutron star's field lines reach, about, in frame heights: what a drag grips. */
+const FIELD_RADIUS = 0.25;
+
 /**
  * A neutron star turning about an axis tipped toward the viewer, with its magnetic axis
  * inclined from the spin axis by about as much, so a pulsar's beam sweeps across the
  * viewer once a turn. Real pulsars turn up to hundreds of times a second; this one is
- * slowed to a turn every two seconds.
+ * slowed to a turn every two seconds. A drag turns both axes, by the size of its field.
  */
 function pulsarScene(gl: WebGL2RenderingContext, pulsar: boolean, seed: number): Scene {
   const { uniform } = fullscreen(gl, PULSAR_FRAGMENT);
@@ -636,26 +727,30 @@ function pulsarScene(gl: WebGL2RenderingContext, pulsar: boolean, seed: number):
   gl.uniform1f(uniform("uSeed"), seed);
   const spinAxis = normalize([0.22, 0.78, 0.58]);
   const u = normalize(cross(spinAxis, [0, 0, 1]));
-  const v = cross(spinAxis, u);
   const tilt = Math.acos(spinAxis[2]);
+  const turning = new Turning([...u, ...spinAxis, ...cross(u, spinAxis)], pulsar ? -Math.PI : -0.4);
   let width = 0;
   let height = 0;
+  let frame = { area: { x: 0, y: 0, width: 1, height: 1 }, ratio: 1 };
   return {
-    resize(w, h, _ratio, area, scale) {
+    grip: gripOn(
+      [turning],
+      () => frame,
+      () => ({ turning, radius: FIELD_RADIUS }),
+    ),
+    resize(w, h, ratio, area, scale) {
       width = w;
       height = h;
+      frame = { area, ratio };
       gl.uniform2f(uniform("uRes"), w, h);
       frameUniform(gl, uniform, h, area, scale);
     },
     draw(time) {
       if (!width) return;
       gl.viewport(0, 0, width, height);
-      const turn = time * (pulsar ? Math.PI : 0.4);
-      const m = [0, 1, 2].map(
-        (k) =>
-          Math.cos(tilt) * spinAxis[k] +
-          Math.sin(tilt) * (Math.cos(turn) * u[k] + Math.sin(turn) * v[k]),
-      );
+      // The magnetic axis in the body is (sin tilt, cos tilt, 0); this is it in the view.
+      const turn = turning.at(time);
+      const m = [0, 1, 2].map((k) => Math.sin(tilt) * turn[k] + Math.cos(tilt) * turn[3 + k]);
       gl.uniform3f(uniform("uMag"), m[0], m[1], m[2]);
       gl.uniform1f(uniform("uTime"), time % 3600);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -703,6 +798,12 @@ export interface PortraitRun {
   setInsets: (insets: Insets) => void;
 }
 
+/** A running portrait of one object, whose star can be turned by hand. */
+export interface ObjectPortraitRun extends PortraitRun {
+  /** Null where nothing turns: a black hole. */
+  grip: Grip | null;
+}
+
 /** A WebGL2 context for a portrait, or null on a device that can't draw one quickly. */
 function context(canvas: HTMLCanvasElement) {
   const gl = canvas.getContext("webgl2", {
@@ -724,7 +825,7 @@ export async function startPortrait(
   portrait: Portrait,
   seed: number,
   initialInsets: Insets,
-): Promise<PortraitRun | null> {
+): Promise<ObjectPortraitRun | null> {
   const gl = context(canvas);
   if (!gl) return null;
 
@@ -745,7 +846,19 @@ export async function startPortrait(
   // landing page; star surfaces render as sharp as the GPU allows.
   const resolution: Resolution =
     portrait.kind === "black_hole" ? { maxRatio: 3, fraction: 0.7 } : "measured";
-  return runScene(canvas, gl, scene, initialInsets, resolution);
+  const { redraw, ...run } = runScene(canvas, gl, scene, initialInsets, resolution);
+  const { grip = null } = scene;
+  return {
+    ...run,
+    // With reduced motion the loop is at rest, so each move of a drag draws its own frame.
+    grip: grip && {
+      ...grip,
+      drag: (dx, dy, at) => {
+        grip.drag(dx, dy, at);
+        redraw();
+      },
+    },
+  };
 }
 
 /** A running size comparison: a portrait whose zoom can also be set. */
@@ -844,7 +957,8 @@ type Resolution = "measured" | { maxRatio: number; fraction: number };
 
 /**
  * Draws `scene` into `canvas` until stopped: sized to the canvas, centered in the space the
- * insets leave, paused while off screen, at `resolution`, `maxFps` frames a second at most.
+ * insets leave, paused while off screen, at `resolution`, `maxFps` frames a second at most,
+ * or GRIP_FPS while its star is turned by hand.
  */
 function runScene(
   canvas: HTMLCanvasElement,
@@ -933,7 +1047,7 @@ function runScene(
     timer?.end(canvas.width * canvas.height);
   };
   const loop = startRenderLoop(canvas, draw, {
-    maxFps,
+    maxFps: () => (scene.grip?.moving() ? Math.max(GRIP_FPS, maxFps) : maxFps),
     // Reduced motion draws one still frame; this one has the stars settled and no flare.
     startTime: 2,
     restTime: 4,

@@ -6,7 +6,7 @@ import { Eyebrow } from "#/components/apps/viewport/overlay";
 import { useViewport } from "#/components/apps/viewport/Viewport";
 import type { Portrait } from "./portrait";
 import { PerfReadout } from "./PerfReadout";
-import type { PortraitRun } from "./renderer";
+import type { ObjectPortraitRun } from "./renderer";
 import { displayColor } from "./spectral";
 
 /** How each kind of portrait is drawn, and what in it is made up. */
@@ -56,12 +56,24 @@ function fallback(portrait: Portrait, insets: Insets): React.CSSProperties {
  * SIMBAD types. It fills its Viewport, centered in the space the panels leave.
  * PortraitCaption says what it was drawn from. Key it by object id: a new object needs a
  * new canvas.
+ *
+ * Dragging anywhere on it turns the star (turning.ts), but for a black hole. `overPage`
+ * says it lies on a page a finger scrolls, so there only a sideways swipe turns the star.
  */
-export function PortraitCanvas({ portrait, objectId }: { portrait: Portrait; objectId: string }) {
+export function PortraitCanvas({
+  portrait,
+  objectId,
+  overPage = true,
+}: {
+  portrait: Portrait;
+  objectId: string;
+  overPage?: boolean;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const run = useRef<PortraitRun | null>(null);
+  const run = useRef<ObjectPortraitRun | null>(null);
   const [live, setLive] = useState(false);
-  const { insets } = useViewport();
+  const [turns, setTurns] = useState(false);
+  const { insets, fullscreen } = useViewport();
   const insetsRef = useRef(insets);
   insetsRef.current = insets;
 
@@ -76,6 +88,7 @@ export function PortraitCanvas({ portrait, objectId }: { portrait: Portrait; obj
       else if (started) {
         run.current = started;
         setLive(true);
+        setTurns(started.grip !== null);
       }
     });
     return () => {
@@ -88,15 +101,47 @@ export function PortraitCanvas({ portrait, objectId }: { portrait: Portrait; obj
   // The panels moved: center the picture in the space they now leave.
   useEffect(() => run.current?.setInsets(insets), [insets]);
 
+  // One pointer turns the star; a second finger is left to the browser.
+  const dragged = useRef<{ pointer: number; x: number; y: number } | null>(null);
+  function onPointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
+    const grip = run.current?.grip;
+    const other = dragged.current && dragged.current.pointer !== event.pointerId;
+    if (!grip || other || event.button !== 0) return;
+    const canvas = event.currentTarget;
+    canvas.setPointerCapture(event.pointerId);
+    const box = canvas.getBoundingClientRect();
+    grip.grab(event.clientX - box.left, event.clientY - box.top);
+    dragged.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY };
+  }
+  function onPointerMove(event: React.PointerEvent<HTMLCanvasElement>) {
+    const last = dragged.current;
+    if (last?.pointer !== event.pointerId) return;
+    run.current?.grip?.drag(event.clientX - last.x, event.clientY - last.y, event.timeStamp);
+    dragged.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY };
+  }
+  /** Lifted, a flicked star glides on; taken by the browser (a scroll, another window), not. */
+  function onPointerEnd(event: React.PointerEvent<HTMLCanvasElement>) {
+    if (dragged.current?.pointer !== event.pointerId) return;
+    dragged.current = null;
+    run.current?.grip?.release(event.type === "pointerup" ? event.timeStamp : null);
+  }
+
   return (
     <div className="absolute inset-0" style={fallback(portrait, insets)}>
       <canvas
         ref={canvasRef}
         role="img"
         aria-label={`${portrait.title}: an illustration, not to scale`}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
+        onLostPointerCapture={onPointerEnd}
         className={cn(
-          "absolute inset-0 block h-full w-full transition-opacity duration-700",
+          "absolute inset-0 block h-full w-full transition-opacity duration-700 select-none",
           live ? "opacity-100" : "opacity-0",
+          turns && "cursor-grab active:cursor-grabbing",
+          turns && (overPage && !fullscreen ? "touch-pan-y touch-pinch-zoom" : "touch-none"),
         )}
       />
       <PerfReadout insets={insets} />
