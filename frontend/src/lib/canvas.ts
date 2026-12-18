@@ -69,13 +69,25 @@ export function startRenderLoop(
 }
 
 /**
+ * An element's size as it's laid out, in CSS pixels, fractions kept. Not as a transform shows
+ * it, which is what getBoundingClientRect gives: a dialog that opens by growing from nothing
+ * would start its canvas at no size, and no ResizeObserver tells of a transform.
+ */
+export function layoutSize(element: Element): { width: number; height: number } {
+  const { width, height } = getComputedStyle(element);
+  // An element that isn't laid out (display: none) gives its style's own words, such as "100%".
+  const px = (length: string) => (length.endsWith("px") ? parseFloat(length) : 0);
+  return { width: px(width), height: px(height) };
+}
+
+/**
  * Matches the canvas backing store to its CSS size times the device pixel ratio, capped at
  * `maxRatio`, times `fraction`. A fraction below 1 suits soft scenes: fewer pixels to shade,
  * upscaled by the browser. It applies to the screen's resolution, not the CSS size, so a
  * denser screen keeps more detail. Returns the scale, in canvas pixels per CSS pixel.
  */
 export function fitCanvas(canvas: HTMLCanvasElement, maxRatio: number, fraction = 1): number {
-  const box = canvas.getBoundingClientRect();
+  const box = layoutSize(canvas);
   const scale = Math.min(window.devicePixelRatio || 1, maxRatio) * fraction;
   const width = Math.max(1, Math.round(box.width * scale));
   const height = Math.max(1, Math.round(box.height * scale));
@@ -85,6 +97,19 @@ export function fitCanvas(canvas: HTMLCanvasElement, maxRatio: number, fraction 
     canvas.height = height;
   }
   return scale;
+}
+
+/**
+ * Frees a removed canvas's WebGL context now, not when the canvas is collected. A browser holds
+ * only so many (Chrome about 16), then drops the oldest: in the Gaia viewer, where each pick
+ * draws a portrait, the map's own. Only once the canvas has left the page: React may run an
+ * effect twice on one canvas (StrictMode), which gets the same context back.
+ */
+export function freeRemoved(canvas: HTMLCanvasElement) {
+  setTimeout(() => {
+    if (canvas.isConnected) return;
+    canvas.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext();
+  });
 }
 
 /** Deterministic PRNG (mulberry32), so every visitor sees the same starfield. */

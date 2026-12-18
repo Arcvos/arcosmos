@@ -7,8 +7,10 @@ import type { ObjectData } from "#/components/apps/lookup/types";
 import { portraitWithEstimate, type Estimate } from "#/components/apps/portrait/estimate";
 import { isSun, isWhiteDwarf } from "#/components/apps/portrait/portrait";
 import type { BodyLook } from "#/components/apps/portrait/renderer";
+import { inProse } from "#/components/apps/head-text";
 import type { compareSizes } from "#/server/sizes";
 import { planetSpec } from "./planet";
+import type { ComparedBody } from "./SizeCanvas";
 import {
   EARTH_RADIUS_KM,
   SOLAR_RADIUS_KM,
@@ -18,6 +20,7 @@ import {
   planetRadius,
   radiusEvidence,
   radiusText,
+  ratioAbout,
   starRadius,
   type Radius,
 } from "./radius";
@@ -45,6 +48,9 @@ export type Outcome =
       /** Names that look like a query nothing matched, offered as "Did you mean". */
       suggestions?: Suggestion[];
     };
+
+/** A side that can be drawn. */
+export type Drawn = Extract<Outcome, { kind: "body" }>;
 
 export function outcomeOf(side: Side): Outcome {
   const { query, object: body } = side;
@@ -139,13 +145,30 @@ function withArticle(text: string) {
   return `${/^[aeiou]/i.test(text) ? "an" : "a"} ${text}`;
 }
 
+/** How two bodies compare: "Betelgeuse is about 790 times as wide as the Sun." */
+export function comparisonSentence(first: Drawn, second: Drawn) {
+  const [larger, smaller] =
+    first.radius.value >= second.radius.value ? [first, second] : [second, first];
+  const largerName = inProse(larger.object.canonical_name, true);
+  const smallerName = inProse(smaller.object.canonical_name);
+  if (larger.radius.value === smaller.radius.value) {
+    return `${largerName} and ${smallerName} are the same size.`;
+  }
+  return `${largerName} is about ${ratioAbout(larger.radius, smaller.radius)} times as wide as ${smallerName}.`;
+}
+
+/** A body as the drawing labels and draws it. */
+export function comparedBody(o: Drawn): ComparedBody {
+  return { name: o.object.canonical_name, radius: radiusLine(o.radius), look: o.look };
+}
+
 /** The radius as one string: "694 ± 88 R☉". */
 export function radiusLine(r: Radius) {
   const { value, uncertainty } = radiusText(r);
   return uncertainty ? `${value} ${uncertainty}` : value;
 }
 
-/** Where a radius the panel shows comes from, for its tooltip. */
+/** Where a radius comes from, for its tooltip, or beside it. */
 export function radiusSource(r: Radius, catalogs: CatalogInfo[]) {
   switch (r.kind) {
     case "sun":
@@ -166,9 +189,9 @@ export function radiusSource(r: Radius, catalogs: CatalogInfo[]) {
 /** Where a derived radius comes from, for its tooltip, given where its distance comes from. */
 const DERIVED_SOURCE = {
   measured: (distance: string) =>
-    `Computed by Arcosmos from its measured angular diameter and ${distance}, and rounded to its uncertainty. The card below shows both.`,
+    `Computed by Arcosmos from its measured angular diameter and ${distance}, and rounded to its uncertainty.`,
   estimated: (distance: string) =>
-    `An estimate: computed by Arcosmos from the angular diameter JSDC estimates from its brightness and spectral type, and ${distance}, rounded to its uncertainty. No measured diameter is known. The card below shows both inputs.`,
+    `An estimate: computed by Arcosmos from the angular diameter JSDC estimates from its brightness and spectral type, and ${distance}, rounded to its uncertainty. No measured diameter is known.`,
   inferred: () =>
-    "Inferred, not measured: computed by Arcosmos with the Stefan–Boltzmann law from the luminosity and temperature a publication gives. No one has measured its angular size, and published values for such stars differ widely. The card below shows both inputs.",
+    "Inferred, not measured: computed by Arcosmos with the Stefan–Boltzmann law from the luminosity and temperature a publication gives. No one has measured its angular size, and published values for such stars differ widely.",
 };

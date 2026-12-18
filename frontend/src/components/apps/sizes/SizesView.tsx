@@ -1,13 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import {
-  ArrowLeftRightIcon,
-  ArrowRightIcon,
-  CircleAlertIcon,
-  MinusIcon,
-  PlusIcon,
-  RotateCcwIcon,
-} from "lucide-react";
+import { ArrowLeftRightIcon, ArrowRightIcon, CircleAlertIcon } from "lucide-react";
 import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
 import { objectTypeLabel } from "#/components/apps/format";
 import { inProse } from "#/components/apps/head-text";
@@ -15,7 +8,7 @@ import { NameCompletionBox } from "#/components/apps/NameCompletion";
 import { RadiusBlock } from "#/components/apps/lookup/RadiusBlock";
 import { EstimateBadge } from "#/components/apps/portrait/EstimateBadge";
 import { seedOf } from "#/components/apps/portrait/ObjectPortrait";
-import { Hint, ObjectLink, PanelHeading, TypeBadge } from "#/components/apps/parts";
+import { ObjectLink, PanelHeading, TypeBadge } from "#/components/apps/parts";
 import { AppPage, PageBody, PanelPage, Viewport } from "#/components/apps/viewport/Viewport";
 import {
   SubmitButton,
@@ -25,7 +18,6 @@ import {
   type PanelHeader,
 } from "#/components/apps/viewport/ViewportPanel";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
-import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
 import {
   InputGroup,
@@ -41,9 +33,18 @@ import { comparisonArticle, type ArticleSide, type ComparisonArticle } from "./a
 import { ArticleView } from "./ArticleView";
 import { canZoom, magnification, zoomBy } from "./layout";
 import { pairOfPath, relatedComparisons } from "./related";
-import { outcomeOf, radiusLine, radiusSource, type Outcome, type Side } from "./outcome";
+import {
+  comparedBody,
+  comparisonSentence,
+  outcomeOf,
+  radiusSource,
+  type Drawn,
+  type Outcome,
+  type Side,
+} from "./outcome";
 import { WORLD_LABEL, type PlanetSpec } from "./planet";
 import { SizeCanvas, type ComparedBody } from "./SizeCanvas";
+import { EstimatedType, ZoomBar } from "./ZoomBar";
 import {
   EARTH_RADIUS_KM,
   SOLAR_RADIUS_KM,
@@ -95,31 +96,16 @@ export function drawnPair(comparison: Comparison): DrawnPair | null {
     first.radius.value >= second.radius.value ? [first, second] : [second, first];
   const bySize: [string, string] = [larger.object.canonical_name, smaller.object.canonical_name];
   const radii: [number, number] = [first.radius.value, second.radius.value];
-  const largerName = inProse(bySize[0], true);
-  const smallerName = inProse(bySize[1]);
-  if (larger.radius.value === smaller.radius.value) {
-    return {
-      names,
-      bySize,
-      radii,
-      sentence: `${largerName} and ${smallerName} are the same size.`,
-      times: null,
-      article,
-    };
-  }
-  const value = ratioAbout(larger.radius, smaller.radius);
+  const same = larger.radius.value === smaller.radius.value;
   return {
     names,
     bySize,
     radii,
-    sentence: `${largerName} is about ${value} times as wide as ${smallerName}.`,
-    times: value,
+    sentence: comparisonSentence(first, second),
+    times: same ? null : ratioAbout(larger.radius, smaller.radius),
     article,
   };
 }
-
-/** A side that can be drawn. */
-type Drawn = Extract<Outcome, { kind: "body" }>;
 
 /** A drawn side, as its article reads it (article.ts). */
 function articleSide(o: Drawn, side: Side): ArticleSide {
@@ -195,15 +181,10 @@ export function SizesView({
     const [first, second] = outcomes;
     const words = drawnPair(comparison);
     if (first.kind !== "body" || second.kind !== "body" || !words) return null;
-    const label = (o: typeof first): ComparedBody => ({
-      name: o.object.canonical_name,
-      radius: radiusLine(o.radius),
-      look: o.look,
-    });
     return {
       drawn: [first, second] as const,
       radii: [first.radius.value, second.radius.value] as [number, number],
-      compared: [label(first), label(second)] as [ComparedBody, ComparedBody],
+      compared: [comparedBody(first), comparedBody(second)] as [ComparedBody, ComparedBody],
       article: words.article,
       sentence: words.sentence,
     };
@@ -244,7 +225,7 @@ export function SizesView({
           label: star.object.canonical_name,
           value,
           extra: uncertainty,
-          source: radiusSource(star.radius, star.catalogs),
+          source: `${radiusSource(star.radius, star.catalogs)}${star.radius.kind === "derived" ? " The card below shows what it's computed from." : ""}`,
         };
       }),
       {
@@ -517,121 +498,6 @@ function sizesHelp(): HelpItem[] {
     { keys: "+ −", does: "Zoom in and out, with the drawing focused" },
     { keys: "0", does: "Show both" },
   ];
-}
-
-/** How much one press of a zoom button scales the view. */
-const BUTTON_STEP = 2;
-
-/** The zoom, from both in view to the smaller up close, and what's to scale. */
-function ZoomBar({
-  zoom,
-  onZoom,
-  onStep,
-  zoomable,
-  magnification: times,
-  smallerName,
-}: {
-  zoom: number;
-  onZoom: (t: number) => void;
-  /** Scales the view by a factor, above 1 closer. */
-  onStep: (factor: number) => void;
-  zoomable: boolean;
-  magnification: number;
-  smallerName: string;
-}) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-center gap-1">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Zoom out"
-          title="Zoom out (−)"
-          disabled={!zoomable || zoom <= 0}
-          onClick={() => onStep(1 / BUTTON_STEP)}
-        >
-          <MinusIcon />
-        </Button>
-        <input
-          type="range"
-          min={0}
-          max={1000}
-          step={1}
-          value={Math.round(zoom * 1000)}
-          onChange={(event) => onZoom(Number(event.target.value) / 1000)}
-          disabled={!zoomable}
-          aria-label={`Zoom, from both to ${smallerName} up close`}
-          aria-valuetext={`${formatTimes(times)} times`}
-          className="h-1.5 min-w-0 flex-1 cursor-pointer accent-nebula disabled:cursor-default disabled:opacity-40"
-        />
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Zoom in"
-          title="Zoom in (+)"
-          disabled={!zoomable || zoom >= 1}
-          onClick={() => onStep(BUTTON_STEP)}
-        >
-          <PlusIcon />
-        </Button>
-        <span className="w-12 text-right font-mono text-xs text-foreground/85 tabular-nums">
-          ×{formatTimes(times)}
-        </span>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Show both"
-          title="Show both (0)"
-          disabled={zoom <= 0}
-          onClick={() => onZoom(0)}
-        >
-          <RotateCcwIcon />
-        </Button>
-      </div>
-      <div className="flex justify-between gap-3 px-1 text-[11px] text-muted-foreground">
-        <span>Both in view</span>
-        <span className="truncate">{smallerName} up close</span>
-      </div>
-      <p className="flex items-center gap-1 px-1 text-[11px] text-muted-foreground">
-        {zoomable ? "Sizes to scale" : "Sizes to scale; both fit, so there's nothing to zoom"}
-        <Hint label="What the drawing shows">
-          Each is drawn at its radius, so their sizes compare truly, at any zoom. A star's colors
-          follow its spectral type or temperature, as in the object lookup, or where no type is
-          published, the type Arcosmos estimates from its color and brightness; its surface pattern,
-          rim and glow are illustrative, not to scale. No one has seen what a planet beyond the
-          Solar System looks like: each is drawn as rock, a Neptune-like world or a gas giant by its
-          radius alone, in made-up colors. The Sun's planets are drawn as wide as their equator and
-          as tall as their poles. Mercury, Earth, Mars and Jupiter wear NASA's global maps of them;
-          Venus and Uranus are nearly featureless in visible light; Saturn and Neptune have no NASA
-          global map, so their bands and clouds are stand-ins, in their own colors.
-        </Hint>
-      </p>
-    </div>
-  );
-}
-
-/** A magnification as the zoom bar shows it: 1.6, 24, 3200. */
-function formatTimes(times: number) {
-  if (times < 10) return times.toFixed(1);
-  return String(Number(times.toPrecision(2)));
-}
-
-/**
- * What a star with no published type is drawn as, under the drawing's controls, marked as the
- * estimate it is. Nothing for any other body.
- */
-function EstimatedType({ star }: { star: Drawn }) {
-  const { object, estimate } = star;
-  if (!estimate) return null;
-  return (
-    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-muted-foreground">
-      <span>
-        {object.canonical_name}:{" "}
-        <span className="text-foreground/90">{estimate.title.replace("Likely", "likely")}</span>
-      </span>
-      <EstimateBadge estimate={estimate} />
-    </p>
-  );
 }
 
 /**

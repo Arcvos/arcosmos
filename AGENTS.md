@@ -2683,9 +2683,12 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     - **A portrait scrolled out of view isn't drawn** (`startRenderLoop` in `lib/canvas.ts`),
       nor in a hidden tab.
     - **A removed portrait frees its WebGL context at once** (`freeRemoved` in
-      `ObjectPortrait.tsx`, 2026-12-18). A browser holds only so many (Chrome about 16), then
+      `lib/canvas.ts`, 2026-12-18), as the size comparison's drawing does. A browser holds only so many (Chrome about 16), then
       drops the oldest. The Gaia viewer draws a portrait for each pick, so the one dropped
       would be its map's. 26 picks in a row lost none.
+    - **A canvas is sized as it's laid out** (`layoutSize` in `lib/canvas.ts`), not by
+      `getBoundingClientRect`: in a dialog still growing from nothing, that gives no size, and
+      no ResizeObserver tells of the growth.
   - **A star can be turned by hand** (`turning.ts`, `Grip` in `renderer.ts`, 2026-12-18, on
     the user's request): dragging anywhere on the portrait turns it, in the lookup, on the
     Gaia app's star card and in its close-up alike, since all draw `PortraitCanvas`.
@@ -3208,8 +3211,8 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     - its name, what it is (the portrait's title, or an estimate, below), its designation,
       and its distance in light-years;
     - **its buttons, each an icon over a word** (`Actions`): Up close, Measure, its planets
-      (the system viewer), Beside the Sun (the size comparison, for the brightest stars) and
-      Full page. Only those that apply show;
+      (the system viewer), Beside the Sun (for the brightest stars) and Full page. Only those
+      that apply show. Up close and Beside the Sun open in a dialog over the map (below);
     - **tabs:** Key values, All values and Notes. The notes are its cautions: a poor
       parallax, a model distance, RUWE, ESA's flags, Hipparcos's estimates.
 
@@ -3257,6 +3260,32 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     - Not in the URL: a pick isn't either, and the star's own page ("Full page") is its
       address.
     - Not yet: planets or the system, a flight in to the star.
+  - **"Beside the Sun" opens in the same dialog** (`BesideSun.tsx`, 2026-12-18, on the user's
+    request: before, it left for the size comparison). Both are a `StageDialog`
+    (`StageDialog.tsx`), a drawing with a caption card over it, so they open, close and lay out
+    alike.
+    - It's the size comparison's own drawing (`SizeCanvas`, `outcomeOf`, the same seed), the Sun
+      on the left, with its zoom bar. "Full comparison" leads to the pair's page.
+    - Drawn from what the pick has asked for: for a star with the button, `useCloseUp` asks for
+      the Sun's object and classifications too, once a visit.
+    - A star with no radius gets the size comparison's reason, in the middle of the dialog,
+      without the link: that page could only say the same.
+  - **The dialog opens out of the middle of the screen into its corners and closes back into
+    it** (`opens-from-center` in `styles.css`, 2026-12-18, the user's design, after a Mac's
+    window going to the Dock): 540 ms open, 400 ms closed. With reduced motion it fades.
+    - **It waits at a point until its star is drawn** (`onDrawn` on `PortraitCanvas` and
+      `SizeCanvas`), about 70 ms, at most 700 (`LATEST_MS`), while the map dims. Growing at the
+      click, it dropped the frames WebGL's start took, and grew with the flat stand-in, the star
+      fading in over it.
+    - **Script plays the opening, at most 34 ms of it a frame** (`playOpening`). In a browser that
+      has never drawn it, the GPU compiles what the growing window needs over a few frames of 50
+      to 200 ms. Left to CSS's clock, the window skipped from a tenth to half its size. Played
+      so, it waits out most of them as a speck.
+    - Closed while it's still growing, it closes from the size it has got to (`--open-scale`).
+      That's why `StageDialog` keeps the open state: Radix tells of a change only once the new
+      styles are on.
+    - Measured in headless Chrome on 2026-12-18 (1440 × 900, 165 Hz): a frame every 6 ms both
+      ways once it has opened before.
   - **Every star is drawn alike**, as the field draws its stars (points of light, below). The
     map's own stars and the Sun are one more node of the field's records (`OWN_NODE` in
     `starlayer/renderer.ts`, `ownRecords` in `field/pick.ts`), drawn and picked with the

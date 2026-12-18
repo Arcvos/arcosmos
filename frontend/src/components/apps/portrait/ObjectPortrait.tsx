@@ -4,6 +4,7 @@ import { Hint } from "#/components/apps/parts";
 import type { Insets } from "#/components/apps/viewport/insets";
 import { Eyebrow } from "#/components/apps/viewport/overlay";
 import { useViewport } from "#/components/apps/viewport/Viewport";
+import { freeRemoved } from "#/lib/canvas";
 import type { Portrait } from "./portrait";
 import { PerfReadout } from "./PerfReadout";
 import type { ObjectPortraitRun } from "./renderer";
@@ -52,19 +53,6 @@ function fallback(portrait: Portrait, insets: Insets): React.CSSProperties {
 }
 
 /**
- * Frees a removed canvas's WebGL context now, not when the canvas is collected. A browser holds
- * only so many (Chrome about 16), then drops the oldest: in the Gaia viewer, where each pick
- * draws a portrait, the map's own. Only once the canvas has left the page: React may run an
- * effect twice on one canvas (StrictMode), which gets the same context back.
- */
-function freeRemoved(canvas: HTMLCanvasElement) {
-  setTimeout(() => {
-    if (canvas.isConnected) return;
-    canvas.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext();
-  });
-}
-
-/**
  * An animated illustration of an object, drawn from its published spectral type and
  * SIMBAD types. It fills its Viewport, centered in the space the panels leave.
  * PortraitCaption says what it was drawn from. Key it by object id: a new object needs a
@@ -80,15 +68,19 @@ export function PortraitCanvas({
   objectId,
   overPage = true,
   small = false,
+  onDrawn,
 }: {
   portrait: Portrait;
   objectId: string;
   overPage?: boolean;
   small?: boolean;
+  /** Told once its first frame is drawn, or that the device can't draw it. */
+  onDrawn?: () => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const run = useRef<ObjectPortraitRun | null>(null);
-  const [live, setLive] = useState(false);
+  // Null until it's known whether the device can draw it.
+  const [live, setLive] = useState<boolean | null>(null);
   const [turns, setTurns] = useState(false);
   const { insets, fullscreen } = useViewport();
   const insetsRef = useRef(insets);
@@ -104,11 +96,11 @@ export function PortraitCanvas({
       if (cancelled) {
         started?.stop();
         freeRemoved(canvas);
-      } else if (started) {
-        run.current = started;
-        setLive(true);
-        setTurns(started.grip !== null);
+        return;
       }
+      run.current = started;
+      setLive(started !== null);
+      setTurns(Boolean(started?.grip));
     });
     return () => {
       cancelled = true;
@@ -118,6 +110,11 @@ export function PortraitCanvas({
       freeRemoved(canvas);
     };
   }, [portrait, objectId]);
+
+  // Told from here, not as it starts, so the canvas is on the page by then.
+  useEffect(() => {
+    if (live !== null) onDrawn?.();
+  }, [live, onDrawn]);
 
   // The panels moved: center the picture in the space they now leave.
   useEffect(() => run.current?.setInsets(insets), [insets]);

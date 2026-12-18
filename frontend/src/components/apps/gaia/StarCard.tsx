@@ -25,8 +25,9 @@ import { Sourced } from "#/components/apps/viewport/overlay";
 import { useViewport, ViewportScope } from "#/components/apps/viewport/Viewport";
 import { idPath } from "#/lib/object-paths";
 import { objectLink } from "#/lib/object-routes";
-import { CloseUpDialog, type CloseUp } from "./CloseUp";
 import { aliasesOf, type Identifier } from "./aliases";
+import { BesideSunDialog } from "./BesideSun";
+import { CloseUpDialog, type CloseUp } from "./CloseUp";
 import { heroInsets } from "./hero";
 import type { Measurement } from "./StarDetails";
 import {
@@ -272,7 +273,7 @@ function tile(few: boolean, kind: "main" | "on" | "plain" = "plain") {
   );
 }
 
-/** What can be done with the star: see it up close, measure from it, and where to go next. */
+/** What can be done with the star: see it up close or beside the Sun, measure, and where next. */
 function Actions({
   star,
   closeUp,
@@ -318,15 +319,12 @@ function Actions({
         </Link>
       )}
       {star.besideSun && (
-        <Link
-          to="/apps/sizes"
-          search={{ a: "Sun", b: id }}
-          title="Compare its size with the Sun's"
-          className={tile(few)}
-        >
-          <BesideIcon />
-          Beside the Sun
-        </Link>
+        <BesideSunDialog closeUp={closeUp}>
+          <button type="button" title="Compare its size with the Sun's" className={tile(few)}>
+            <BesideIcon />
+            Beside the Sun
+          </button>
+        </BesideSunDialog>
       )}
       <Link
         {...objectLink(idPath({ id }))}

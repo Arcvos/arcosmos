@@ -1,6 +1,12 @@
 // The shapes the Gaia app renders, taken from what its server functions
 // return, which is what the API's routes declare (AppType). Nothing here is written by hand.
-import type { gaiaRecord, measureDistance, objectByDesignation, viewGaia } from "#/server/gaia";
+import type {
+  gaiaRecord,
+  measureDistance,
+  objectByDesignation,
+  starCloseUp,
+  viewGaia,
+} from "#/server/gaia";
 
 /** A body without its error variants. */
 type Ok<T> = Exclude<T, { error: unknown }>;
@@ -20,6 +26,9 @@ export type DistanceBody = Ok<DistanceResult["body"]>;
 /** GET /objects/{identifier} for a picked field star's designation, as the API returns it. */
 export type DesignationResult = Awaited<ReturnType<typeof objectByDesignation>>;
 export type ObjectBody = Ok<DesignationResult["body"]>;
+
+/** GET /objects/{id}/classifications for a picked star, or its error. */
+export type ClassificationsBody = Awaited<ReturnType<typeof starCloseUp>>["classifications"];
 
 /** GET /catalogs/{id}/records/{key} for a Gaia source searched for, as the API returns it. */
 export type GaiaRecordResult = Awaited<ReturnType<typeof gaiaRecord>>;

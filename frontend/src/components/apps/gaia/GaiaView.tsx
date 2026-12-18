@@ -939,8 +939,8 @@ export function GaiaView({
           : selected?.kind === "found"
             ? foundStarInfo(selected.key, selected.center, catalogs)
             : null;
-  // Its portrait, on the card and up close.
-  const closeUp = useCloseUp(info?.objectId ?? null);
+  // Its portrait, on the card and up close, and the Sun to see it beside.
+  const closeUp = useCloseUp(info?.objectId ?? null, info?.besideSun ? center.object.id : null);
 
   const brightParams = new URLSearchParams(BRIGHT_QUERY).toString().replaceAll("+", "%20");
   const calls: ApiCall[] = [

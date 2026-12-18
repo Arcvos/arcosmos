@@ -141,7 +141,8 @@ export const objectByDesignation = createServerFn({ method: "GET" })
   });
 
 /**
- * What a picked star's close-up draws its portrait from: GET /objects/{id} and its
+ * What a picked star's close-up draws its portrait from, and the star beside the Sun each of
+ * the two: GET /objects/{id} and its
  * GET /objects/{id}/classifications, requested together by the object's id. Each body is
  * relayed as the API returns it.
  */

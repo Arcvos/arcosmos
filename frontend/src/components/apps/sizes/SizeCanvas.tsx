@@ -5,6 +5,7 @@ import type { BodyLook, ComparisonRun } from "#/components/apps/portrait/rendere
 import { displayColor } from "#/components/apps/portrait/spectral";
 import { useViewport } from "#/components/apps/viewport/Viewport";
 import { focusVisual, wheelPixels } from "#/components/apps/viewport/wheel";
+import { freeRemoved } from "#/lib/canvas";
 import { layoutAt, zoomBy } from "./layout";
 
 /** One of the two bodies compared, as the drawing labels it. */
@@ -44,6 +45,8 @@ export function SizeCanvas({
   zoom,
   onZoom,
   onAspect,
+  onDrawn,
+  clearCorner = 0,
 }: {
   stars: [ComparedBody, ComparedBody];
   /** In solar radii. */
@@ -53,11 +56,16 @@ export function SizeCanvas({
   onZoom: (t: number) => void;
   /** Told the free area's width over its height whenever it changes, for a zoom control. */
   onAspect?: (aspect: number) => void;
+  /** Told once its first frame is drawn, or that the device can't draw it. */
+  onDrawn?: () => void;
+  /** Something sits in the frame's top right corner, this many CSS pixels wide: labels clear it. */
+  clearCorner?: number;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const run = useRef<ComparisonRun | null>(null);
-  const [live, setLive] = useState(false);
+  // Null until it's known whether the device can draw it.
+  const [live, setLive] = useState<boolean | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const viewport = useViewport();
   const { insets } = viewport;
@@ -107,17 +115,22 @@ export function SizeCanvas({
         initialInsets,
         initialZoom,
       );
-      if (started) {
-        run.current = started;
-        setLive(true);
-      }
+      run.current = started;
+      setLive(started !== null);
     });
     return () => {
       cancelled = true;
-      run.current?.stop();
+      if (!run.current) return;
+      run.current.stop();
       run.current = null;
+      freeRemoved(canvas);
     };
   }, [stars, radii, seed]);
+
+  // Told from here, not as it starts, so the canvas is on the page by then.
+  useEffect(() => {
+    if (live !== null) onDrawn?.();
+  }, [live, onDrawn]);
 
   useEffect(() => run.current?.setInsets(insets), [insets]);
   useEffect(() => run.current?.setZoom(zoom), [zoom]);
@@ -219,6 +232,7 @@ export function SizeCanvas({
             at={p}
             area={area}
             frameHeight={size.height - insets.bottom}
+            clearCorner={clearCorner}
           />
         ))}
       <PerfReadout insets={insets} />
@@ -236,12 +250,14 @@ function StarLabel({
   at,
   area,
   frameHeight,
+  clearCorner,
 }: {
   star: ComparedBody;
   at: { x: number; y: number; r: number };
   area: { x: number; y: number; width: number; height: number };
   /** Where the frame's free area ends, at the bottom. */
   frameHeight: number;
+  clearCorner: number;
 }) {
   const inView = at.x >= area.x && at.x <= area.x + area.width;
   const tiny = at.r < TINY;
@@ -267,7 +283,7 @@ function StarLabel({
           top: area.y + 12,
           ...(left
             ? { left: area.x + 12 }
-            : { right: `calc(100% - ${area.x + area.width - 12}px)` }),
+            : { right: `calc(100% - ${area.x + area.width - 12 - clearCorner}px)` }),
         }}
       >
         {chip(left ? "left" : "right")}

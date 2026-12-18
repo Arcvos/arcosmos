@@ -4,7 +4,7 @@ import { closeRadii, layoutAt } from "#/components/apps/sizes/layout";
 import type { ChainView } from "#/components/apps/scale/chain";
 import type { PlanetSpec, World } from "#/components/apps/sizes/planet";
 import type { Insets } from "#/components/apps/viewport/insets";
-import { fitCanvas, startRenderLoop } from "#/lib/canvas";
+import { fitCanvas, layoutSize, startRenderLoop } from "#/lib/canvas";
 import type { Portrait, StarSpec } from "./portrait";
 import { displayColor, type SizeClass } from "./spectral";
 import { perfMode, perfReadings } from "./perf";
@@ -995,7 +995,7 @@ function runScene(
     });
   };
   const measure = () => {
-    const box = canvas.getBoundingClientRect();
+    const box = layoutSize(canvas);
     const css = Math.max(1, box.width * box.height);
     const dpr = window.devicePixelRatio || 1;
     let pixelRatio: number;
