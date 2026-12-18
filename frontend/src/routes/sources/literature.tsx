@@ -20,7 +20,7 @@ export const Route = createFileRoute("/sources/literature")({
     pageHead({
       title: "Literature compilation | Data sources | Arcosmos",
       description:
-        "Arcosmos's literature compilation: diameters, distances, temperatures and luminosities of famous supergiants and hypergiants that the catalogs miss, each copied by hand from its paper and cited.",
+        "Arcosmos's literature compilation: sizes, distances, temperatures and luminosities of famous supergiants, hypergiants and white dwarfs that the catalogs miss, each copied by hand from its paper and cited.",
       canonical: siteUrl("/sources/literature"),
       structuredData: sourceGraph("/sources/literature"),
     }),
@@ -31,7 +31,7 @@ const FACTS: Fact[] = [
   { label: "Compiled by", value: "Arcosmos, from the papers cited for each value" },
   {
     label: "Covers",
-    value: "23 stars so far, most of them supergiants and hypergiants",
+    value: "27 stars so far, most of them supergiants and hypergiants",
   },
   { label: "In Arcosmos", value: "Hosted in full, each change a new release" },
   { label: "Credit", value: "The paper given for each value" },
@@ -67,6 +67,12 @@ function LiteraturePage() {
           inferred from its luminosity and temperature. And where the catalogs do hold a star, as
           they hold Betelgeuse and Antares, its size can rest on a dated parallax or a diameter
           measured in a molecular band.
+        </p>
+        <p>
+          White dwarfs are missing for the opposite reason: they are too small. No one has measured
+          one's angular diameter, and Gaia's models have none among them, so they make Sirius B at
+          least twelve times as wide as it is. Its radius here comes from its spectrum, its
+          brightness and its distance.
         </p>
         <p>
           So Arcosmos compiles values for them from the papers themselves: measured angular

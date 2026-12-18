@@ -304,6 +304,7 @@ export const NOTABLE_PAIR_GROUPS: PairGroup[] = [
     title: "Exoplanets and small stars beside Earth",
     pairs: [
       ["TRAPPIST-1 e", "Earth"],
+      ["Sirius B", "Earth"],
       ...[
         "Kepler-452 b",
         "Kepler-22 b",
@@ -316,7 +317,6 @@ export const NOTABLE_PAIR_GROUPS: PairGroup[] = [
         "Kepler-442 b",
         "Kepler-62 f",
         "Proxima Centauri",
-        "Sirius B",
       ].map((body): [string, string] => ["Earth", body]),
     ],
   },

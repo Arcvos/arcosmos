@@ -23,4 +23,8 @@ export const LITERATURE_STARS: { name: string; q: string }[] = [
   { name: "AH Scorpii", q: "AH Sco" },
   { name: "VX Sagittarii", q: "VX Sgr" },
   { name: "HR 5171 A", q: "HR 5171 A" },
+  { name: "Sirius B", q: "Sirius B" },
+  { name: "40 Eridani B", q: "40 Eri B" },
+  { name: "Procyon B", q: "Procyon B" },
+  { name: "Stein 2051 B", q: "Stein 2051 B" },
 ];

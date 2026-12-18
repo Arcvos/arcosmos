@@ -1428,3 +1428,135 @@ name = "V* V766 Cen"
   basis = "Gaia DR3 parallaxes of the stars within 10 arcmin that share its proper motion, combined"
   bibcode = "2026A&A...708A..78K"
   note = "The authors place it at 2,900 to 3,600 pc: H I gas at its radial velocity lies at about 3,500 pc. They say it may be farther, since more distant stars of the group were left out for their parallax errors. The H I distance has a second solution, near 6,000 pc."
+
+# --- White dwarfs: Sirius B, 40 Eri B, Procyon B, Stein 2051 B ---------------------------
+# Four nearby white dwarfs whose masses are measured from their orbits or, for Stein 2051 B,
+# from how it bends light, with the radii those studies use (2026-12-18). Nothing the hosted
+# catalogs give them serves: Gaia DR4's models have no white dwarfs among them, and make
+# Sirius B and 40 Eri B 0.10 R_sun, about twelve and eight times too large, at 3,500 K.
+# Each radius comes from the star's light: its spectrum or colors give the temperature, and
+# the flux and the parallax then give the size. None is read off a mass-radius relation.
+# No luminosities are listed: each is computed from the radius and temperature here.
+
+# Sirius B's radius is Joyce et al. 2018's, which gives in full the analysis of the 2013 HST
+# spectra whose result Bond et al. 2017 used ahead of it (Precedence, rule 1). Bond et al.'s
+# errors are only their fits' internal ones.
+
+[[star]]
+name = "* alf CMa B"
+
+  [[star.values]]
+  quantity = "radius"
+  value = 0.00802
+  error = 0.00011
+  unit = "R_sun"
+  basis = "Balmer lines and absolute flux of four HST/STIS spectra (G430L, 2013 January 26), pure-hydrogen model atmospheres"
+  bibcode = "2018MNRAS.479.1612J"
+  note = "Table 4's average, published as 0.802 ± 0.011 in units of 0.01 R_sun. Assumes the revised Hipparcos parallax, 379.21 ± 1.58 mas."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 25922
+  error = 296
+  unit = "K"
+  basis = "Balmer lines of four HST/STIS spectra (G430L), pure-hydrogen model atmospheres"
+  bibcode = "2018MNRAS.479.1612J"
+  note = "Table 3's average. The four spectra give 25,807 to 26,102 K."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 0.008098
+  error = 0.000046
+  unit = "R_sun"
+  basis = "Absolute flux of HST/STIS spectra, model atmospheres"
+  bibcode = "2017ApJ...840...70B"
+  note = "Section 8. The error is the fit's internal one, without the systematic errors the authors call modestly larger. Assumes a parallax of 378.9 ± 1.4 mas."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 25369
+  error = 46
+  unit = "K"
+  basis = "Model atmospheres fitted to HST/STIS spectra"
+  bibcode = "2017ApJ...840...70B"
+  note = "Section 8. The error is the fit's internal one."
+
+# 40 Eri B goes by its HD number: SIMBAD's "* omi02 Eri b" is the planet
+# candidate at 40 Eri A, and normalizes like "* omi02 Eri B".
+
+[[star]]
+name = "HD 26976"
+
+  [[star.values]]
+  quantity = "radius"
+  value = 0.01308
+  error = 0.00020
+  unit = "R_sun"
+  basis = "Model fluxes at the spectroscopic temperature, fitted to BVRI, Strömgren and 2MASS photometry"
+  bibcode = "2017ApJ...848...16B"
+  note = "Section 4. Assumes the revised Hipparcos parallax, 200.62 ± 0.23 mas."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 17200
+  error = 110
+  unit = "K"
+  basis = "Balmer lines of nine spectra, pure-hydrogen model atmospheres"
+  bibcode = "2017ApJ...848...16B"
+  note = "Section 4, the mean of the nine spectra and its error."
+
+# Procyon B's radius is Provencal et al. 2002's, the measurement itself. Bond et al. 2015
+# move it to a newer parallax, but a smaller parallax puts the star farther away, which
+# should make the radius larger (0.01238), and theirs is smaller. The two differ by a
+# sixteenth of their error.
+
+[[star]]
+name = "* alf CMi B"
+
+  [[star.values]]
+  quantity = "radius"
+  value = 0.01234
+  error = 0.00032
+  unit = "R_sun"
+  basis = "Solid angle from helium model atmospheres fitted to the HST/STIS energy distribution (1800 to 10000 Å)"
+  bibcode = "2002ApJ...568..324P"
+  note = "Assumes a parallax of 285.9 ± 0.9 mas."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 7740
+  error = 50
+  unit = "K"
+  basis = "Helium model atmospheres with carbon, fitted to the HST/STIS energy distribution (1800 to 10000 Å)"
+  bibcode = "2002ApJ...568..324P"
+  note = "An earlier fit to HST photometry gave 8688 ± 200 K and an implausibly small 0.0096 R_sun (Provencal et al. 1997)."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 0.01232
+  error = 0.00032
+  unit = "R_sun"
+  basis = "Provencal et al. 2002's radius, adjusted to the paper's adopted parallax"
+  bibcode = "2015ApJ...813..106B"
+  note = "Section 8.1. Assumes a weighted mean of three parallaxes, 285.0 ± 0.7 mas."
+
+[[star]]
+name = "G 175-34B"
+
+  [[star.values]]
+  quantity = "radius"
+  value = 0.0114
+  error = 0.0004
+  unit = "R_sun"
+  basis = "Solid angle from pure-helium model fluxes fitted to BVRI and JHK photometry"
+  bibcode = "2017Sci...356.1046S"
+  note = "Assumes a weighted mean of published parallaxes, 181.0 ± 0.5 mas."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 7122
+  error = 181
+  unit = "K"
+  basis = "Pure-helium model fluxes fitted to BVRI and JHK photometry"
+  bibcode = "2017Sci...356.1046S"
+  note = "Corrects the 7178 ± 182 K of Giammichele et al. 2012, whose helium models had an error."

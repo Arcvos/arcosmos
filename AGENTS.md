@@ -545,14 +545,14 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
     paper with its bibcode. It covers the famous red supergiants and hypergiants: VY CMa's
     diameter is in a paper JMDC lacks, μ Cep has no usable parallax, and Stephenson 2-18 has
     only a luminosity and a temperature.
-    - So far 23 stars: VY CMa, NML Cyg, S Per, UY Sct, KY Cyg, Westerlund 1-26, Stephenson
+    - So far 27 stars: VY CMa, NML Cyg, S Per, UY Sct, KY Cyg, Westerlund 1-26, Stephenson
       2-18, WOH G64, Alnilam, μ Cep, RW Cep, ρ Cas and the Pistol Star (2026-12-01), then
       Betelgeuse and Antares (2026-12-12), whose catalog radii rested on Hipparcos 2007's
       parallax and, for Antares, an 800 nm diameter, then Arcturus (2026-12-14), whose
       temperature no catalog gave: the Gaia FGK benchmark stars' 4,286 ± 35 K (Heiter et al.
       2015, Table 10). Its spectral type read as 4,487 K, too hot for a metal-poor giant.
-      Then R Lep (2026-12-15), and R Scl, Y CVn, KW Sgr, AH Sco, VX Sgr and HR 5171 A
-      (2026-12-17), both below.
+      Then R Lep (2026-12-15), R Scl, Y CVn, KW Sgr, AH Sco, VX Sgr and HR 5171 A
+      (2026-12-17), and four white dwarfs (2026-12-18), all below.
       Research agents read each value in the paper itself (ar5iv, arXiv), quoting it; values
       they couldn't confirm, or converted themselves, were left out.
     - **R Lep** (Hind's Crimson Star, 2026-12-15, the user's call: a carbon Mira unusual
@@ -601,6 +601,26 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
       - The sources page's star list (`components/sources/literature-stars.ts`) and
         `/largest-stars` (VX Sgr, HR 5171 A and AH Sco) follow. Production needs
         `pnpm ingest:prod literature`, then `identity`.
+    - **Four white dwarfs** (2026-12-18, the user's call), which the catalogs give no right size:
+      Gaia DR4's models have none (Object lookup, below). Each has a published radius and the
+      temperature it rests on, read in the papers:
+
+      | Star | Radius, R☉ | Temperature, K | From |
+      | --- | --- | --- | --- |
+      | Sirius B | 0.00802 ± 0.00011 | 25,922 ± 296 | Joyce et al. 2018 |
+      | 40 Eri B | 0.01308 ± 0.00020 | 17,200 ± 110 | Bond, Bergeron & Bédard 2017 |
+      | Procyon B | 0.01234 ± 0.00032 | 7,740 ± 50 | Provencal et al. 2002 |
+      | Stein 2051 B | 0.0114 ± 0.0004 | 7,122 ± 181 | Sahu et al. 2017 |
+
+      - Nobody has measured a white dwarf's angular diameter. These come from the star's
+        spectrum or colors, its flux and its parallax, not from a mass-radius relation.
+      - Bond et al. 2017's 0.008098 ± 0.000046 for Sirius B, the value usually quoted, is listed
+        second: its error is the fit's internal one, and Joyce et al. publish the same analysis
+        in full.
+      - Procyon B leads with the 2002 measurement. Bond et al. 2015 move it to a smaller
+        parallax, which should make the radius larger, and theirs is smaller (0.01232).
+      - 40 Eri B goes by HD 26976: SIMBAD's `* omi02 Eri b`, a planet candidate at 40 Eri A,
+        normalizes like `* omi02 Eri B`.
     - μ Cep deliberately has no distance: Cep OB2 membership is disputed and the other
       distances come from comparing it with Betelgeuse, so it shows its first published
       radius (Montargès et al. 2019, 972 ± 228 R☉) instead of one derived from a guess.
@@ -2438,12 +2458,14 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       published type, a SIMBAD type, a candidate one (`WD?`) or Arcosmos's estimate. A K dwarf
       with a white dwarf beside it (V471 Tau) keeps its model radius.
     - **What shows instead:** a measured, published or JSDC-based radius where there is one
-      (WD 1856+534's 0.0131 R☉), else "None known", and
+      (WD 1856+534's 0.0131 R☉, and the literature compilation's four), else "None known", and
       why. The size comparison refuses the star and says why. A temperature shows only where
       one is published. The Measurements tab, the API and the MCP server still give ESA's
       values as published.
     - `starRadius`, `keyFacts` and `RadiusBlock` all require to be told, so a new caller can't
       forget.
+    - **Sirius B's two notable comparisons** had said it is 16.9 times as wide as Earth. By its
+      measured radius it is the smaller, so that pair is now `sirius-b-vs-earth`.
   - The portrait is drawn from the spectral type, SIMBAD types and any published temperature
     or measured B−V (below), and its caption, in the inspector, names them. With none of
     those, Gaia DR4's model temperature colors it (ESA's preferred value, `modelTemperature`

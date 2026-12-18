@@ -104,11 +104,6 @@
     "title": "Earth vs Saturn",
     "sentence": "Saturn is about 9.45 times as wide as Earth."
   },
-  "earth-vs-sirius-b": {
-    "src": "/share/compare/earth-vs-sirius-b-cc457bc3.jpg",
-    "title": "Earth vs Sirius B",
-    "sentence": "Sirius B is about 16.9 times as wide as Earth."
-  },
   "earth-vs-sun": {
     "src": "/share/compare/earth-vs-sun-c8ca13d3.jpg",
     "title": "Earth vs Sun",
@@ -239,10 +234,15 @@
     "title": "Saturn vs Sun",
     "sentence": "The Sun is about 11.5 times as wide as Saturn."
   },
+  "sirius-b-vs-earth": {
+    "src": "/share/compare/sirius-b-vs-earth-6f530a89.jpg",
+    "title": "Sirius B vs Earth",
+    "sentence": "Earth is about 1.14 times as wide as Sirius B."
+  },
   "sirius-b-vs-sun": {
-    "src": "/share/compare/sirius-b-vs-sun-164c8db3.jpg",
+    "src": "/share/compare/sirius-b-vs-sun-f9faf039.jpg",
     "title": "Sirius B vs Sun",
-    "sentence": "The Sun is about 6.47 times as wide as Sirius B."
+    "sentence": "The Sun is about 125 times as wide as Sirius B."
   },
   "sirius-vs-betelgeuse": {
     "src": "/share/compare/sirius-vs-betelgeuse-c37e6f53.jpg",
