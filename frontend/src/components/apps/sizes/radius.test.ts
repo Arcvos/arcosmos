@@ -6,7 +6,6 @@ import {
   missingPlanetRadiusReason,
   missingRadiusReason,
   modelPipeline,
-  modelRadius,
   planetRadius,
   radiusEvidence,
   radiusMethodLabel,
@@ -14,7 +13,12 @@ import {
   ratioAbout,
   ratioText,
   starRadius,
+  usableModelRadii,
 } from "./radius";
+
+const STAR = { sun: false, whiteDwarf: false };
+const SUN = { sun: true, whiteDwarf: false };
+const WHITE_DWARF = { sun: false, whiteDwarf: true };
 
 const source = { catalog: "simbad", release: "2026-10-14", record: "1" };
 
@@ -39,7 +43,7 @@ const earthRadius: Measurement = { ...published, value: 1.07, unit: "R_earth" };
 
 describe("a star's radius for the size comparison", () => {
   it("is the unit for the Sun", () => {
-    expect(starRadius({ derived: [], measurements: [] }, true)).toEqual({
+    expect(starRadius({ derived: [], measurements: [] }, SUN)).toEqual({
       kind: "sun",
       value: 1,
       relativeError: 0,
@@ -47,17 +51,17 @@ describe("a star's radius for the size comparison", () => {
   });
 
   it("prefers a derived radius, else a published one in solar radii", () => {
-    expect(starRadius({ derived: [derived], measurements: [published] }, false)).toMatchObject({
+    expect(starRadius({ derived: [derived], measurements: [published] }, STAR)).toMatchObject({
       kind: "derived",
       value: derived.value,
     });
-    const r = starRadius({ derived: [], measurements: [earthRadius, published] }, false);
+    const r = starRadius({ derived: [], measurements: [earthRadius, published] }, STAR);
     expect(r).toMatchObject({ kind: "published", value: 45.1 });
     // The larger side of an asymmetric error.
     expect(r?.relativeError).toBeCloseTo(0.2 / 45.1, 12);
-    expect(starRadius({ derived: [], measurements: [earthRadius] }, false)).toBeNull();
+    expect(starRadius({ derived: [], measurements: [earthRadius] }, STAR)).toBeNull();
     const parallax: Measurement = { ...published, quantity: "parallax", unit: "mas", source };
-    expect(starRadius({ derived: [], measurements: [parallax] }, false)).toBeNull();
+    expect(starRadius({ derived: [], measurements: [parallax] }, STAR)).toBeNull();
   });
 
   it("ranks a measured diameter's radius over a published one, and a published one over an estimate's", () => {
@@ -74,15 +78,15 @@ describe("a star's radius for the size comparison", () => {
     expect(radiusMethodLabel({ method: "angular_diameter_and_distance" })).toBe(
       "from angular diameter and distance",
     );
-    expect(starRadius({ derived: [estimated], measurements: [published] }, false)).toMatchObject({
+    expect(starRadius({ derived: [estimated], measurements: [published] }, STAR)).toMatchObject({
       kind: "published",
       value: 45.1,
     });
-    expect(starRadius({ derived: [estimated], measurements: [earthRadius] }, false)).toMatchObject({
+    expect(starRadius({ derived: [estimated], measurements: [earthRadius] }, STAR)).toMatchObject({
       kind: "derived",
       value: 1202.75,
     });
-    expect(starRadius({ derived: [estimated], measurements: [] }, false)).toMatchObject({
+    expect(starRadius({ derived: [estimated], measurements: [] }, STAR)).toMatchObject({
       kind: "derived",
       derived: estimated,
     });
@@ -93,10 +97,10 @@ describe("a star's radius for the size comparison", () => {
       uncertainty: null,
       method: "luminosity_and_temperature",
     };
-    expect(starRadius({ derived: [inferred], measurements: [published] }, false)?.kind).toBe(
+    expect(starRadius({ derived: [inferred], measurements: [published] }, STAR)?.kind).toBe(
       "published",
     );
-    expect(radiusText(starRadius({ derived: [inferred], measurements: [] }, false)!)).toEqual({
+    expect(radiusText(starRadius({ derived: [inferred], measurements: [] }, STAR)!)).toEqual({
       value: "≈ 2160 R☉",
       uncertainty: null,
     });
@@ -123,32 +127,48 @@ describe("a star's radius for the size comparison", () => {
       };
       const inferred: DerivedValue = { ...derived, method: "luminosity_and_temperature" };
       const models = [gspPhot, flame];
-      expect(starRadius({ derived: [derived], measurements: models }, false)?.kind).toBe("derived");
-      expect(starRadius({ derived: [], measurements: [...models, published] }, false)?.kind).toBe(
+      expect(starRadius({ derived: [derived], measurements: models }, STAR)?.kind).toBe("derived");
+      expect(starRadius({ derived: [], measurements: [...models, published] }, STAR)?.kind).toBe(
         "published",
       );
-      expect(starRadius({ derived: [estimated], measurements: models }, false)?.kind).toBe(
+      expect(starRadius({ derived: [estimated], measurements: models }, STAR)?.kind).toBe(
         "derived",
       );
-      expect(starRadius({ derived: [inferred], measurements: models }, false)?.kind).toBe(
-        "derived",
-      );
+      expect(starRadius({ derived: [inferred], measurements: models }, STAR)?.kind).toBe("derived");
     });
 
     it("is FLAME's, else GSP-Phot's", () => {
-      expect(starRadius({ derived: [], measurements: [gspPhot, flame] }, false)).toMatchObject({
+      expect(starRadius({ derived: [], measurements: [gspPhot, flame] }, STAR)).toMatchObject({
         kind: "model",
         value: 0.1497,
         measurement: flame,
       });
-      expect(modelRadius([gspPhot, flame])).toBe(flame);
-      expect(modelRadius([gspPhot])).toBe(gspPhot);
+      expect(usableModelRadii([gspPhot, flame], STAR)).toEqual([flame, gspPhot]);
       expect(modelPipeline(gspPhot)).toBe("GSP-Phot");
-      expect(modelRadius([{ ...flame, unit: "km" }])).toBeNull();
+      expect(usableModelRadii([{ ...flame, unit: "km" }], STAR)).toEqual([]);
+    });
+
+    it("is never a white dwarf's, whose other radii still count", () => {
+      const models = [gspPhot, flame];
+      expect(usableModelRadii(models, WHITE_DWARF)).toEqual([]);
+      expect(starRadius({ derived: [], measurements: models }, WHITE_DWARF)).toBeNull();
+      expect(
+        starRadius({ derived: [], measurements: [...models, published] }, WHITE_DWARF)?.kind,
+      ).toBe("published");
+      expect(starRadius({ derived: [derived], measurements: models }, WHITE_DWARF)?.kind).toBe(
+        "derived",
+      );
+      expect(missingRadiusReason({ measurements: models }, WHITE_DWARF)).toMatch(
+        /Gaia DR4 gives a model radius, which isn't used: its models have no white dwarfs/,
+      );
+      // With no model radius either, it says only that.
+      expect(missingRadiusReason({ measurements: [] }, WHITE_DWARF)).toMatch(
+        /gives no model radius/,
+      );
     });
 
     it("takes the wider side of its percentiles as its error, and prints them as published", () => {
-      const r = starRadius({ derived: [], measurements: [flame] }, false)!;
+      const r = starRadius({ derived: [], measurements: [flame] }, STAR)!;
       expect(r.relativeError).toBeCloseTo((0.1569 - 0.1497) / 0.1497, 12);
       expect(radiusText(r)).toEqual({
         value: "0.1497 R☉",
@@ -172,26 +192,26 @@ describe("a star's radius for the size comparison", () => {
       uncertainty: { kind: "symmetric", value: 1.000375 },
       source: { catalog: "jsdc", release: "2026-12-01", record: "* mu. Cep" },
     };
-    expect(missingRadiusReason({ measurements: [plx(10, 0.1)] })).toMatch(
+    expect(missingRadiusReason({ measurements: [plx(10, 0.1)] }, STAR)).toMatch(
       /measured or estimated its angular diameter/,
     );
-    expect(missingRadiusReason({ measurements: [diameter, plx(0.119, 0.2637)] })).toBe(
+    expect(missingRadiusReason({ measurements: [diameter, plx(0.119, 0.2637)] }, STAR)).toBe(
       "Its angular diameter is known, but no parallax measures its distance precisely enough (5 sigma) to turn it into a radius. The best is 0.119 ± 0.2637 mas.",
     );
-    expect(missingRadiusReason({ measurements: [diameter] })).toMatch(
+    expect(missingRadiusReason({ measurements: [diameter] }, STAR)).toMatch(
       /precisely enough \(5 sigma\)/,
     );
-    expect(missingRadiusReason({ measurements: [diameter, plx(10, 0.1)] })).toMatch(
+    expect(missingRadiusReason({ measurements: [diameter, plx(10, 0.1)] }, STAR)).toMatch(
       /none passes the checks/,
     );
   });
 
   it("prints a derived radius rounded to its uncertainty, a published one as published", () => {
-    expect(radiusText(starRadius({ derived: [derived], measurements: [] }, false)!)).toEqual({
+    expect(radiusText(starRadius({ derived: [derived], measurements: [] }, STAR)!)).toEqual({
       value: "694 R☉",
       uncertainty: "± 88",
     });
-    expect(radiusText(starRadius({ derived: [], measurements: [published] }, false)!)).toEqual({
+    expect(radiusText(starRadius({ derived: [], measurements: [published] }, STAR)!)).toEqual({
       value: "45.1 R☉",
       uncertainty: "+0.1 / -0.2",
     });
@@ -202,8 +222,8 @@ describe("a star's radius for the size comparison", () => {
   });
 
   it("rounds the ratio to the radii's combined uncertainty, or to three digits without one", () => {
-    const betelgeuse = starRadius({ derived: [derived], measurements: [] }, false)!;
-    const sun = starRadius({ derived: [], measurements: [] }, true)!;
+    const betelgeuse = starRadius({ derived: [derived], measurements: [] }, STAR)!;
+    const sun = starRadius({ derived: [], measurements: [] }, SUN)!;
     expect(ratioText(betelgeuse, sun)).toEqual({
       value: "694",
       uncertainty: "88",
@@ -228,7 +248,7 @@ describe("a star's radius for the size comparison", () => {
   });
 
   it("gives a ratio to the Sun no more digits than its nominal radius has", () => {
-    const sun = starRadius({ derived: [], measurements: [] }, true)!;
+    const sun = starRadius({ derived: [], measurements: [] }, SUN)!;
     // Earth's equatorial radius, 6378.1366 ± 0.0001 km: 109.0757448 by its own error.
     const earth = {
       kind: "published" as const,
@@ -238,12 +258,12 @@ describe("a star's radius for the size comparison", () => {
     };
     expect(ratioText(sun, earth)).toEqual({ value: "109.1", uncertainty: null, rounding: "sun" });
     // A star's own error is coarser: it decides.
-    const betelgeuse = starRadius({ derived: [derived], measurements: [] }, false)!;
+    const betelgeuse = starRadius({ derived: [derived], measurements: [] }, STAR)!;
     expect(ratioText(betelgeuse, sun).rounding).toBe("uncertainty");
   });
 
   it("says a ratio in a sentence to no more than three digits, nor more than its error allows", () => {
-    const sun = starRadius({ derived: [], measurements: [] }, true)!;
+    const sun = starRadius({ derived: [], measurements: [] }, SUN)!;
     const earth = {
       kind: "published" as const,
       value: 6378.1366 / 695_700,
@@ -255,7 +275,7 @@ describe("a star's radius for the size comparison", () => {
     expect(ratioText(jupiter, earth).value.length).toBeGreaterThan(4);
     expect(ratioAbout(jupiter, earth)).toBe("11.2");
     expect(ratioAbout(sun, earth)).toBe("109");
-    const betelgeuse = starRadius({ derived: [derived], measurements: [] }, false)!;
+    const betelgeuse = starRadius({ derived: [derived], measurements: [] }, STAR)!;
     expect(ratioAbout(betelgeuse, sun)).toBe("694");
   });
 });
@@ -300,7 +320,7 @@ describe("a planet's radius for the size comparison", () => {
 
   it("compares with a star on one scale: the Sun is about 109 Earths wide", () => {
     const earth = planetRadius({ measurements: [{ ...transit, value: 1, uncertainty: null }] })!;
-    const sun = starRadius({ derived: [], measurements: [] }, true)!;
+    const sun = starRadius({ derived: [], measurements: [] }, SUN)!;
     expect(ratioText(sun, earth)).toEqual({ value: "109", uncertainty: null, rounding: "digits" });
   });
 

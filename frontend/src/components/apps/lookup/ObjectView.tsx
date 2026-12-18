@@ -6,7 +6,9 @@ import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
 import { CopyButton } from "#/components/apps/CopyButton";
 import { inProse } from "#/components/apps/head-text";
 import { PortraitCanvas, PortraitCaption } from "#/components/apps/portrait/ObjectPortrait";
-import { isSun, portraitOf } from "#/components/apps/portrait/portrait";
+import { EstimateBadge } from "#/components/apps/portrait/EstimateBadge";
+import { portraitWithEstimate } from "#/components/apps/portrait/estimate";
+import { isSun, isWhiteDwarf } from "#/components/apps/portrait/portrait";
 import { EARTH_IN_SOLAR_RADII, planetRadius, starRadius } from "#/components/apps/sizes/radius";
 import type { Example } from "#/components/apps/SearchForm";
 import { AppPage, PageBody, PanelPage, Viewport } from "#/components/apps/viewport/Viewport";
@@ -77,15 +79,20 @@ export function ObjectView({
     "data" in related.classifications ? related.classifications.data : null;
   const classifications = classificationList?.length ?? 0;
   // Memoized: a new portrait object would restart its WebGL scene.
-  const portrait = useMemo(
-    () => portraitOf(object, classificationList ?? [], (id) => catalogShortName(id, catalogs)),
+  const { portrait, estimate } = useMemo(
+    () =>
+      portraitWithEstimate(object, classificationList ?? [], (id) =>
+        catalogShortName(id, catalogs),
+      ),
     [object, classificationList, catalogs],
   );
+  const whiteDwarf = isWhiteDwarf(portrait);
 
   const summary = summaryOf({
     object,
     catalogs,
     portrait,
+    estimate,
     classifications: classificationList ?? [],
     sun: isSun(object),
   });
@@ -127,7 +134,7 @@ export function ObjectView({
         {formatRa(object.position.ra)} {formatDec(object.position.dec)}
       </span>
     ),
-    facts: keyFacts(object, catalogs),
+    facts: keyFacts(object, catalogs, { whiteDwarf }),
     origin,
     calls,
   };
@@ -148,7 +155,7 @@ export function ObjectView({
 
   const details = (
     <>
-      <Summary sentences={summary} object={object} objectKey={objectKey} />
+      <Summary sentences={summary} object={object} whiteDwarf={whiteDwarf} objectKey={objectKey} />
       <ResolutionNote resolution={body.metadata.resolution} catalogs={catalogs} />
 
       <Card className="gap-5 px-5 py-5 sm:px-6">
@@ -160,7 +167,7 @@ export function ObjectView({
         <div className="grid gap-6 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <div className="flex min-w-0 flex-col gap-6">
             <PositionBlock object={object} catalogs={catalogs} />
-            <RadiusBlock object={object} catalogs={catalogs} />
+            <RadiusBlock object={object} catalogs={catalogs} whiteDwarf={whiteDwarf} />
           </div>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4 md:grid-cols-2">
             <Stat label="Catalogs" value={object.sources.length} />
@@ -223,7 +230,10 @@ export function ObjectView({
         panel={panel(false)}
         bottom={() => (
           <OverlayCard className="gap-1">
-            <PortraitCaption portrait={portrait} />
+            <PortraitCaption
+              portrait={portrait}
+              badge={estimate && <EstimateBadge estimate={estimate} />}
+            />
           </OverlayCard>
         )}
       >
@@ -254,10 +264,12 @@ const BESIDE = {
 function Summary({
   sentences,
   object,
+  whiteDwarf,
   objectKey,
 }: {
   sentences: string[];
   object: ObjectData;
+  whiteDwarf: boolean;
   objectKey: string | null;
 }) {
   if (sentences.length === 0) return null;
@@ -268,7 +280,7 @@ function Summary({
       ? planetRadius(object)
       : null
     : !sun
-      ? starRadius(object, false)
+      ? starRadius(object, { sun: false, whiteDwarf })
       : null;
   if (!radius) return <SummaryText sentences={sentences} />;
   const beside = planet ? "Earth" : "Sun";

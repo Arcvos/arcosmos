@@ -13,6 +13,8 @@ import {
   modelRadii,
   radiusEvidence,
   radiusMethodLabel,
+  usableModelRadii,
+  WHITE_DWARF_MODELS,
   type RadiusEvidence,
 } from "#/components/apps/sizes/radius";
 import type { ObjectData } from "./types";
@@ -60,8 +62,18 @@ const ASIDE: Record<RadiusEvidence, string> = {
  * radius a catalog publishes; else a radius the API derives from an estimated diameter or
  * infers from a luminosity and a temperature; else Gaia DR4's model radius, FLAME's before
  * GSP-Phot's. Every other radius follows, so a reader sees where they differ.
+ *
+ * A white dwarf's model radii aren't shown, and a line says why.
  */
-export function RadiusBlock({ object, catalogs }: { object: ObjectData; catalogs: CatalogInfo[] }) {
+export function RadiusBlock({
+  object,
+  catalogs,
+  whiteDwarf,
+}: {
+  object: ObjectData;
+  catalogs: CatalogInfo[];
+  whiteDwarf: boolean;
+}) {
   const derived = object.derived.find((d) => d.quantity === "radius");
   const published = object.measurements.filter((m) => m.quantity === "radius");
   // A planet of the Sun's has its shape too: the radius to its equator, and to a pole.
@@ -69,11 +81,22 @@ export function RadiusBlock({ object, catalogs }: { object: ObjectData; catalogs
     (m) => m.quantity === "equatorial_radius" || m.quantity === "polar_radius",
   );
   // Gaia DR4's model radii, FLAME's first: the lead only when nothing else is known.
-  const models = modelRadii(object.measurements);
+  const models = usableModelRadii(object.measurements, { whiteDwarf });
+  const unused = whiteDwarf && modelRadii(object.measurements).length > 0 ? <UnusedModels /> : null;
   if (!derived && published.length === 0 && models.length > 0) {
     return <ModelLead model={models[0]} others={models.slice(1)} catalogs={catalogs} />;
   }
-  if (!derived && published.length === 0 && shape.length === 0) return null;
+  if (!derived && published.length === 0 && shape.length === 0) {
+    return (
+      unused && (
+        <div className="flex flex-col gap-2">
+          <span className="text-xs text-muted-foreground">Radius</span>
+          <p className="text-sm text-foreground/85">None known.</p>
+          {unused}
+        </div>
+      )
+    );
+  }
   if (!derived && published.length === 0) {
     return (
       <div className="flex flex-col gap-2">
@@ -134,8 +157,19 @@ export function RadiusBlock({ object, catalogs }: { object: ObjectData; catalogs
           ))}
         </ul>
       )}
+      {unused}
       {shape.length > 0 && <ShapeList shape={shape} catalogs={catalogs} />}
     </div>
+  );
+}
+
+/** Why a white dwarf's model radii aren't among its radii, and where they are. */
+function UnusedModels() {
+  return (
+    <p className="text-xs text-muted-foreground">
+      Gaia DR4's model radii aren't used for a white dwarf: {WHITE_DWARF_MODELS}. The Measurements
+      tab lists them.
+    </p>
   );
 }
 

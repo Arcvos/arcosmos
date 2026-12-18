@@ -4,7 +4,8 @@
 import type { Candidate, CatalogInfo, Suggestion } from "api/rpc";
 import { catalogShortName, objectTypeLabel } from "#/components/apps/format";
 import type { ObjectData } from "#/components/apps/lookup/types";
-import { isSun, portraitOf } from "#/components/apps/portrait/portrait";
+import { portraitWithEstimate, type Estimate } from "#/components/apps/portrait/estimate";
+import { isSun, isWhiteDwarf } from "#/components/apps/portrait/portrait";
 import type { BodyLook } from "#/components/apps/portrait/renderer";
 import type { compareSizes } from "#/server/sizes";
 import { planetSpec } from "./planet";
@@ -32,6 +33,8 @@ export type Outcome =
       catalogs: CatalogInfo[];
       radius: Radius;
       look: BodyLook;
+      /** What a star is drawn as where no type is published (portrait/estimate.ts), else null. */
+      estimate: Estimate | null;
     }
   | {
       kind: "problem";
@@ -86,12 +89,22 @@ export function outcomeOf(side: Side): Outcome {
       };
     }
     const planet = planetSpec(object, (radius.value * SOLAR_RADIUS_KM) / EARTH_RADIUS_KM);
-    return { kind: "body", object, catalogs, radius, look: { kind: "planet", planet } };
+    return {
+      kind: "body",
+      object,
+      catalogs,
+      radius,
+      look: { kind: "planet", planet },
+      estimate: null,
+    };
   }
   const classifications =
     side.classifications && "data" in side.classifications ? side.classifications.data : [];
-  const radius = starRadius(object, isSun(object));
-  const portrait = portraitOf(object, classifications, (id) => catalogShortName(id, catalogs));
+  const { portrait, estimate } = portraitWithEstimate(object, classifications, (id) =>
+    catalogShortName(id, catalogs),
+  );
+  const whiteDwarf = isWhiteDwarf(portrait);
+  const radius = starRadius(object, { sun: isSun(object), whiteDwarf });
   if (portrait?.kind !== "stars") {
     const type = objectTypeLabel(object.object_type).toLowerCase();
     return {
@@ -109,7 +122,7 @@ export function outcomeOf(side: Side): Outcome {
       kind: "problem",
       query,
       title: `No radius is known for ${name}`,
-      text: missingRadiusReason(object),
+      text: missingRadiusReason(object, { whiteDwarf }),
     };
   }
   return {
@@ -118,6 +131,7 @@ export function outcomeOf(side: Side): Outcome {
     catalogs,
     radius,
     look: { kind: "star", star: portrait.stars[0] },
+    estimate,
   };
 }
 

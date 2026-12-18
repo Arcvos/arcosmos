@@ -377,7 +377,11 @@ export function ScaleView({
                 {sentence}
               </p>
             ))}
-            <RadiusBlock object={shown.side.object} catalogs={shown.side.catalogs} />
+            <RadiusBlock
+              object={shown.side.object}
+              catalogs={shown.side.catalogs}
+              whiteDwarf={false}
+            />
           </>
         )}
       </LabDrawer>

@@ -389,6 +389,65 @@ describe("portraitOf", () => {
     ).toBeNull();
   });
 
+  it("draws an untyped star as what the caller estimates it to be, and says so", () => {
+    const untyped = object("star");
+    const flaring = [type("*", ["*"], { main: true }), type("Er*", ["*", "V*", "Er*"])];
+    expect(portraitOf(untyped, flaring, name)).toMatchObject({
+      title: "A star with flares",
+      typed: false,
+      stars: [{ size: "dwarf" }],
+    });
+    const giant = portraitOf(untyped, flaring, name, {
+      kind: "red giant",
+      size: "giant",
+      color: null,
+    });
+    expect(giant).toMatchObject({
+      title: "Likely a red giant with flares",
+      typed: false,
+      stars: [{ size: "giant" }],
+    });
+    expect(giant?.basis).toContainEqual({
+      label: "type",
+      value: "red giant",
+      catalog: "Arcosmos's estimate",
+    });
+    // A white dwarf's color, not the temperature GSP-Phot gives it.
+    const white = portraitOf(untyped, [], name, {
+      kind: "white dwarf",
+      size: "white_dwarf",
+      color: { bpRp: -0.16, kelvin: 14000 },
+    });
+    expect(white).toMatchObject({ stars: [{ size: "white_dwarf", temperature: 14000 }] });
+    expect(white?.basis[0]).toEqual({ label: "color", value: "BP−RP −0.16", catalog: "Gaia" });
+  });
+
+  it("never colors a white dwarf by Gaia DR4's model temperature", () => {
+    const model = measurement("effective_temperature_estimated", 3102, "gaia-dr4");
+    const path = ["*", "Ev*", "WD*"];
+    const candidate = portraitOf(
+      object("star", [model]),
+      [type("WD?", path, { main: true, candidateFor: "WD*" })],
+      name,
+    );
+    expect(candidate).toMatchObject({
+      title: "A white dwarf candidate",
+      stars: [{ size: "white_dwarf", temperature: 12000 }],
+    });
+    expect(candidate?.basis.map((b) => b.label)).not.toContain("model temperature");
+    // A published one still colors it: Sirius B's, from the literature compilation.
+    const measured = portraitOf(
+      object("star", [
+        spectralType("DA1.9"),
+        model,
+        measurement("effective_temperature", 25922, "literature"),
+      ]),
+      [type("WD*", path, { main: true })],
+      name,
+    );
+    expect(measured).toMatchObject({ stars: [{ size: "white_dwarf", temperature: 25922 }] });
+  });
+
   it("adds flares from a secondary type (Proxima Centauri)", () => {
     const portrait = portraitOf(
       object("star", [spectralType("M5.5Ve")]),

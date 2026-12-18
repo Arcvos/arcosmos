@@ -45,10 +45,38 @@ export interface Basis {
   catalog: string;
 }
 
+/**
+ * What a star is taken to be where nothing published says: an estimate made here
+ * (estimate.ts). The portrait's title and basis say it's one.
+ */
+export interface AssumedType {
+  /** As a title names it: "red giant". */
+  kind: string;
+  /** Null where the kind doesn't settle it. */
+  size: SizeClass | null;
+  /**
+   * Its Gaia color and the temperature of that, drawn in place of Gaia DR4's model temperature.
+   * Null where the model's can be trusted.
+   */
+  color: { bpRp: number; kelvin: number } | null;
+}
+
 export type Portrait =
-  | { kind: "stars"; stars: StarSpec[]; title: string; basis: Basis[] }
+  | {
+      kind: "stars";
+      stars: StarSpec[];
+      title: string;
+      basis: Basis[];
+      /** Whether its spectral type or SIMBAD types say more than that it's a star. */
+      typed: boolean;
+    }
   | { kind: "neutron_star"; pulsar: boolean; title: string; basis: Basis[] }
   | { kind: "black_hole"; candidate: boolean; title: string; basis: Basis[] };
+
+/** Whether a portrait is of a white dwarf: published, suspected or estimated to be one. */
+export function isWhiteDwarf(portrait: Portrait | null) {
+  return portrait?.kind === "stars" && portrait.stars[0]?.size === "white_dwarf";
+}
 
 /** SIMBAD types that settle a star's size when its spectral type doesn't, in order. */
 const SIZE_BY_TYPE: [string, SizeClass][] = [
@@ -161,19 +189,21 @@ function describe(c: SpectralComponent | null, size: SizeClass | null) {
   }
 }
 
-function withArticle(text: string) {
+export function withArticle(text: string) {
   const an = /^[A-Z][- ]/.test(text) ? AN_LETTERS.has(text[0]) : /^[aeiou]/i.test(text);
   return `${an ? "an" : "a"} ${text}`;
 }
 
 /**
  * The portrait for an object, or null when there is none yet (planets, galaxies, clusters
- * and anything else not stellar). `catalogName` names a catalog id for the caption.
+ * and anything else not stellar). `catalogName` names a catalog id for the caption. `assumed`
+ * is for a star the portrait without it calls only "a star" (`typed` false).
  */
 export function portraitOf(
   object: Pick<ObjectData, "object_type" | "measurements" | "sources">,
   classifications: Classification[],
   catalogName: (id: string) => string,
+  assumed: AssumedType | null = null,
 ): Portrait | null {
   const { object_type: objectType, measurements } = object;
   // The canonical type decides what can have a portrait. SIMBAD's own types can't: planets
@@ -255,7 +285,13 @@ export function portraitOf(
     ? undefined
     : SIZE_BY_TYPE.find(([t]) => mainCandidate.has(t));
   const sizeType = confirmedSize ?? candidateSize;
-  const temperatureType = first(TEMPERATURE_BY_TYPE);
+  // A candidate white dwarf takes a white dwarf's temperature: Gaia DR4's model one, which would
+  // color it otherwise, is never right for one.
+  const temperatureType =
+    first(TEMPERATURE_BY_TYPE) ??
+    (candidateSize?.[1] === "white_dwarf"
+      ? TEMPERATURE_BY_TYPE.find(([t]) => t === candidateSize[0])
+      : undefined);
   const flaring = confirmed.get("Er*") ?? confirmed.get("Fl*");
   const spotted = confirmed.get("BY*") ?? confirmed.get("RS*") ?? confirmed.get("Ro*");
   // A published temperature sets a single star's color; a pair's belongs to neither star.
@@ -325,7 +361,7 @@ export function portraitOf(
   // Last, Gaia DR4's model temperature, for a star nothing else gives one: a star known only
   // to Gaia, or one SIMBAD has no spectral type or telling type for.
   const model =
-    !published && components.length === 0 && !temperatureType
+    !published && components.length === 0 && !temperatureType && !assumed?.color
       ? modelTemperature(measurements)
       : null;
   let colorBasis: Basis | null = null;
@@ -334,7 +370,9 @@ export function portraitOf(
     const size =
       c?.size ??
       (i === 0 ? sizeType?.[1] : undefined) ??
-      (objectType === "brown_dwarf" ? "brown_dwarf" : null);
+      (objectType === "brown_dwarf" ? "brown_dwarf" : null) ??
+      assumed?.size ??
+      null;
     // A spectral type's temperature depends on the size too: a K giant is cooler than a K dwarf.
     const typical = c ? typicalTemperature(c, size) : (temperatureType?.[1] ?? null);
     // Molecular bands set the color of a carbon, S or late M star, not its temperature.
@@ -349,7 +387,10 @@ export function portraitOf(
     const temperature =
       i === 0 && published
         ? published.value
-        : (fromColor ?? typical ?? (i === 0 && model ? model.value : null));
+        : (fromColor ??
+          typical ??
+          assumed?.color?.kelvin ??
+          (i === 0 && model ? model.value : null));
     const coolDwarf = (size ?? "dwarf") === "dwarf" && (c?.letter === "M" || c?.letter === "K");
     // A carbon star by its Gaia BP - RP, an S or late M star by its Hipparcos colors, else by
     // its class's colors.
@@ -398,7 +439,10 @@ export function portraitOf(
     };
     // A size only a candidate type gave is named as a candidate: "a supergiant candidate".
     const candidate = i === 0 && !c?.size && candidateSize !== undefined;
-    return { spec, word: `${describe(c, size)}${candidate ? " candidate" : ""}` };
+    return {
+      spec,
+      word: assumed?.kind ?? `${describe(c, size)}${candidate ? " candidate" : ""}`,
+    };
   });
 
   const basis: Basis[] = [];
@@ -419,6 +463,16 @@ export function portraitOf(
       value: `${model.value} K`,
       catalog: catalogName(model.source.catalog),
     });
+  }
+  if (assumed?.color && !published && !colorPlaced) {
+    basis.push({
+      label: "color",
+      value: `BP−RP ${assumed.color.bpRp.toFixed(2).replace("-", "−")}`,
+      catalog: "Gaia",
+    });
+  }
+  if (assumed) {
+    basis.push({ label: "type", value: assumed.kind, catalog: "Arcosmos's estimate" });
   }
   if (colorBasis) basis.push(colorBasis);
   const types = [
@@ -441,8 +495,9 @@ export function portraitOf(
       : lead.word;
   const title = second
     ? `A pair: ${withArticle(leadText)} and ${withArticle(second.word)}`
-    : capitalize(withArticle(leadText));
-  return { kind: "stars", stars: stars.map((s) => s.spec), title, basis };
+    : `${assumed ? "Likely " : ""}${withArticle(leadText)}`;
+  const typed = !assumed && (second !== undefined || lead.word !== "star");
+  return { kind: "stars", stars: stars.map((s) => s.spec), title: capitalize(title), basis, typed };
 }
 
 function capitalize(text: string) {

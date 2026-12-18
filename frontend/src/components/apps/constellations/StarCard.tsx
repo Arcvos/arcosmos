@@ -3,7 +3,7 @@ import { ArrowRightIcon, LoaderCircleIcon, XIcon } from "lucide-react";
 import { formatDec, formatRa } from "#/components/apps/format";
 import { keyFacts } from "#/components/apps/lookup/facts";
 import { TypeBadge } from "#/components/apps/parts";
-import { starRadius as radiusOf } from "#/components/apps/sizes/radius";
+import { starRadius as radiusOf, type StarKind } from "#/components/apps/sizes/radius";
 import { Eyebrow, Facts, OverlayCard, type Fact } from "#/components/apps/viewport/overlay";
 import { Button } from "#/components/ui/button";
 import type { constellationStar } from "#/server/constellations";
@@ -20,6 +20,9 @@ export type StarRecord =
   | { status: "pending" }
   | { status: "done"; body: StarBody }
   | { status: "error" };
+
+/** No figure has a white dwarf among its stars: none is bright enough for the naked eye. */
+const KIND: StarKind = { sun: false, whiteDwarf: false };
 
 const LINK =
   "inline-flex items-center gap-1 text-xs font-medium text-nebula-soft underline-offset-3 hover:text-foreground hover:underline [&_svg]:size-3";
@@ -56,9 +59,9 @@ export function StarCard({
   };
   const facts: Fact[] = [
     magnitude,
-    ...(found ? keyFacts(found.data, found.metadata.catalogs).slice(0, 3) : []),
+    ...(found ? keyFacts(found.data, found.metadata.catalogs, KIND).slice(0, 3) : []),
   ];
-  const hasRadius = found ? radiusOf(found.data, false) !== null : false;
+  const hasRadius = found ? radiusOf(found.data, KIND) !== null : false;
 
   return (
     <OverlayCard aria-live="polite">

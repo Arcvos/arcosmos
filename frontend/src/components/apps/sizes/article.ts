@@ -27,9 +27,9 @@ import {
   roundToUncertainty,
 } from "#/components/apps/format";
 import { inProse, listInProse } from "#/components/apps/head-text";
-import { distanceOf, summaryOf } from "#/components/apps/lookup/summary";
+import { distanceOf, summaryOfObject } from "#/components/apps/lookup/summary";
 import type { Classification, ObjectData } from "#/components/apps/lookup/types";
-import { isSun, portraitOf } from "#/components/apps/portrait/portrait";
+import { isSun } from "#/components/apps/portrait/portrait";
 import {
   SOLAR_RADIUS_KM,
   modelPipeline,
@@ -364,9 +364,7 @@ function inPlaceOf(larger: ArticleSide): ComparisonArticle["inPlace"] {
 // --- What each is -----------------------------------------------------------------------
 
 function aboutOf(side: ArticleSide): string[] {
-  const { object, catalogs, classifications } = side;
-  const portrait = portraitOf(object, classifications, (id) => catalogShortName(id, catalogs));
-  return summaryOf({ object, catalogs, portrait, classifications, sun: isSun(object) });
+  return summaryOfObject(side.object, side.catalogs, side.classifications);
 }
 
 // --- How each was measured --------------------------------------------------------------

@@ -13,6 +13,7 @@ import { objectTypeLabel } from "#/components/apps/format";
 import { inProse } from "#/components/apps/head-text";
 import { NameCompletionBox } from "#/components/apps/NameCompletion";
 import { RadiusBlock } from "#/components/apps/lookup/RadiusBlock";
+import { EstimateBadge } from "#/components/apps/portrait/EstimateBadge";
 import { seedOf } from "#/components/apps/portrait/ObjectPortrait";
 import { Hint, ObjectLink, PanelHeading, TypeBadge } from "#/components/apps/parts";
 import { AppPage, PageBody, PanelPage, Viewport } from "#/components/apps/viewport/Viewport";
@@ -117,8 +118,11 @@ export function drawnPair(comparison: Comparison): DrawnPair | null {
   };
 }
 
-/** A side that can be drawn, as its article reads it (article.ts). */
-function articleSide(o: Extract<Outcome, { kind: "body" }>, side: Side): ArticleSide {
+/** A side that can be drawn. */
+type Drawn = Extract<Outcome, { kind: "body" }>;
+
+/** A drawn side, as its article reads it (article.ts). */
+function articleSide(o: Drawn, side: Side): ArticleSide {
   const classifications =
     side.classifications && "data" in side.classifications ? side.classifications.data : [];
   return {
@@ -279,6 +283,9 @@ export function SizesView({
               magnification={shown}
               smallerName={smallerName}
             />
+            {drawn.map((star) => (
+              <EstimatedType key={star.object.id} star={star} />
+            ))}
           </ViewportPanel>
         }
       >
@@ -589,9 +596,10 @@ function ZoomBar({
         {zoomable ? "Sizes to scale" : "Sizes to scale; both fit, so there's nothing to zoom"}
         <Hint label="What the drawing shows">
           Each is drawn at its radius, so their sizes compare truly, at any zoom. A star's colors
-          follow its spectral type or temperature, as in the object lookup; its surface pattern, rim
-          and glow are illustrative, not to scale. No one has seen what a planet beyond the Solar
-          System looks like: each is drawn as rock, a Neptune-like world or a gas giant by its
+          follow its spectral type or temperature, as in the object lookup, or where no type is
+          published, the type Arcosmos estimates from its color and brightness; its surface pattern,
+          rim and glow are illustrative, not to scale. No one has seen what a planet beyond the
+          Solar System looks like: each is drawn as rock, a Neptune-like world or a gas giant by its
           radius alone, in made-up colors. The Sun's planets are drawn as wide as their equator and
           as tall as their poles. Mercury, Earth, Mars and Jupiter wear NASA's global maps of them;
           Venus and Uranus are nearly featureless in visible light; Saturn and Neptune have no NASA
@@ -609,11 +617,29 @@ function formatTimes(times: number) {
 }
 
 /**
- * Where a body's radius comes from: the lookup's radius block, or for the Sun, the unit. A
- * planet's says what it's drawn as, and why.
+ * What a star with no published type is drawn as, under the drawing's controls, marked as the
+ * estimate it is. Nothing for any other body.
  */
-function SourceCard({ star }: { star: Extract<Outcome, { kind: "body" }> }) {
-  const { object, catalogs, radius, look } = star;
+function EstimatedType({ star }: { star: Drawn }) {
+  const { object, estimate } = star;
+  if (!estimate) return null;
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-muted-foreground">
+      <span>
+        {object.canonical_name}:{" "}
+        <span className="text-foreground/90">{estimate.title.replace("Likely", "likely")}</span>
+      </span>
+      <EstimateBadge estimate={estimate} />
+    </p>
+  );
+}
+
+/**
+ * Where a body's radius comes from: the lookup's radius block, or for the Sun, the unit. A
+ * planet's, and that of a star whose type is an estimate, says what it's drawn as, and why.
+ */
+function SourceCard({ star }: { star: Drawn }) {
+  const { object, catalogs, radius, look, estimate } = star;
   return (
     <Card className="gap-4 px-5 py-5">
       <div className="flex items-center justify-between gap-3">
@@ -630,7 +656,23 @@ function SourceCard({ star }: { star: Extract<Outcome, { kind: "body" }> }) {
           </p>
         </div>
       ) : (
-        <RadiusBlock object={object} catalogs={catalogs} />
+        <RadiusBlock
+          object={object}
+          catalogs={catalogs}
+          whiteDwarf={look.kind === "star" && look.star.size === "white_dwarf"}
+        />
+      )}
+      {estimate && (
+        <div className="flex flex-col gap-1.5">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-foreground/90">
+            {estimate.title}
+            <EstimateBadge estimate={estimate} />
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {estimate.source} It's drawn as one, at the radius above, which doesn't depend on the
+            type.
+          </p>
+        </div>
       )}
       {look.kind === "planet" && look.planet.solar && <SolarFace planet={look.planet} />}
       {look.kind === "planet" && !look.planet.solar && (

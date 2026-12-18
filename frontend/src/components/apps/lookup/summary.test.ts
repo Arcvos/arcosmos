@@ -50,7 +50,47 @@ function at(m: Measurement, fields: Partial<ObjectData> = {}): ObjectData {
   return object({ measurements: [m], derived: placedBy(m), ...fields });
 }
 
-const SUPERGIANT: Portrait = { kind: "stars", stars: [], title: "A red supergiant", basis: [] };
+const SUPERGIANT: Portrait = {
+  kind: "stars",
+  stars: [],
+  title: "A red supergiant",
+  basis: [],
+  typed: true,
+};
+
+describe("an estimated type", () => {
+  it("is named as one, right after it's given", () => {
+    const star = at(measurement("parallax", 3.259, "mas", 0.0319), { canonical_name: "V338 Peg" });
+    const portrait: Portrait = { ...SUPERGIANT, title: "Likely a red giant", typed: false };
+    const input = { object: star, catalogs: CATALOGS, portrait, classifications: [], sun: false };
+    const estimate = { kind: "red giant", title: "", size: null, color: null, source: "" };
+    expect(summaryOf({ ...input, estimate })).toEqual([
+      "V338 Peg is likely a red giant 1,000.8 ± 9.8 light-years from the Sun, by SIMBAD's parallax of 3.259 ± 0.0319 mas.",
+      "The type is Arcosmos's estimate, from its color and brightness.",
+    ]);
+    expect(summaryOf({ ...input, portrait: SUPERGIANT })).toHaveLength(1);
+  });
+});
+
+describe("a white dwarf's radius", () => {
+  const model = {
+    ...measurement("radius_estimated", 0.1546, "R_sun", null, "gaia-dr4"),
+    basis: "FLAME",
+  } as Measurement;
+  const summary = (title: string, size: string) =>
+    summaryOf({
+      object: object({ canonical_name: "Sirius B", measurements: [model] }),
+      catalogs: CATALOGS,
+      portrait: { ...SUPERGIANT, title, stars: [{ size }] } as never,
+      classifications: [],
+      sun: false,
+    });
+
+  it("is never Gaia DR4's model radius, as another star's can be", () => {
+    expect(summary("A white dwarf", "white_dwarf")).toEqual(["Sirius B is a white dwarf."]);
+    expect(summary("A red dwarf", "dwarf")[1]).toMatch(/^Gaia DR4's model puts its radius at/);
+  });
+});
 
 describe("an object's distance", () => {
   it("is its parallax turned into light-years, rounded to its uncertainty", () => {

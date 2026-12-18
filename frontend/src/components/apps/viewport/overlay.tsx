@@ -88,7 +88,13 @@ export function Facts({
 }
 
 /** A value that names its source on hover or focus. */
-function Sourced({ source, children }: { source: React.ReactNode; children: React.ReactNode }) {
+export function Sourced({
+  source,
+  children,
+}: {
+  source: React.ReactNode;
+  children: React.ReactNode;
+}) {
   if (!source) return <span>{children}</span>;
   return (
     <Tooltip>

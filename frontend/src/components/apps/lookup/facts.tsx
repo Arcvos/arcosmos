@@ -15,9 +15,10 @@ import { CompactUncertainty } from "#/components/apps/parts";
 import { isSun, SUN } from "#/components/apps/portrait/portrait";
 import {
   modelPipeline,
-  modelRadii,
   radiusEvidence,
   SOLAR_RADIUS_KM,
+  usableModelRadii,
+  type StarKind,
 } from "#/components/apps/sizes/radius";
 import type { Fact } from "#/components/apps/viewport/overlay";
 import type { ObjectData } from "./types";
@@ -35,7 +36,7 @@ const CATALOG_ORDER = ["simbad", "nasa-exoplanet-archive", "cns5", "jmdc", "gcns
 /**
  * The quantities a fact can show, in the order tried; a slot takes the first one present.
  * Gaia DR4's model estimates (`_estimated`) come last in theirs: a measurement, or a value
- * derived from one, always wins.
+ * derived from one, always wins. A white dwarf shows none of them (factFor).
  */
 const FOR_PLANETS: string[][] = [
   ["radius"],
@@ -97,15 +98,22 @@ export function preferredMeasurement(
     )[0];
 }
 
-/** The key facts for an object: up to four, from the quantities its catalogs publish. */
-export function keyFacts(object: ObjectData, catalogs: CatalogInfo[]): Fact[] {
-  const sun = isSun(object);
+/**
+ * The key facts for an object: up to four, from the quantities its catalogs publish. None of
+ * a white dwarf's is a Gaia DR4 model estimate.
+ */
+export function keyFacts(
+  object: ObjectData,
+  catalogs: CatalogInfo[],
+  { whiteDwarf }: Pick<StarKind, "whiteDwarf">,
+): Fact[] {
+  const kind = { sun: isSun(object), whiteDwarf };
   const slots = object.object_type === "planet" ? FOR_PLANETS : FOR_OTHERS;
   const facts: Fact[] = [];
   for (const quantities of slots) {
     if (facts.length === MAX_FACTS) break;
     const fact = quantities.reduce<Fact | null>(
-      (found, q) => found ?? factFor(object, q, catalogs, sun),
+      (found, q) => found ?? factFor(object, q, catalogs, kind),
       null,
     );
     if (fact) facts.push(fact);
@@ -117,8 +125,11 @@ function factFor(
   object: ObjectData,
   quantity: string,
   catalogs: CatalogInfo[],
-  sun: boolean,
+  kind: StarKind,
 ): Fact | null {
+  // Gaia DR4's models have no white dwarfs among them: they put Sirius B, measured at
+  // 25,922 K, at 3,495 K, and its radius at twelve times the measured one or more. The masses follow.
+  if (kind.whiteDwarf && quantity.endsWith("_estimated")) return null;
   const label = labelOf(quantity);
   // Only a derived radius stands in a fact's slot: the distance slot shows what a catalog
   // published (a parallax), and the summary above gives the distance derived from it.
@@ -126,13 +137,13 @@ function factFor(
     quantity === "radius" ? object.derived.find((d) => d.quantity === quantity) : undefined;
   const published =
     quantity === "radius_estimated"
-      ? modelRadii(object.measurements)[0]
+      ? usableModelRadii(object.measurements, kind)[0]
       : preferredMeasurement(object, quantity);
   // A published value beats one derived from an estimate or inferred, as in the radius block.
   const indirect = derived !== undefined && radiusEvidence(derived) !== "measured";
   if (derived && !(indirect && published)) return derivedFact(label, derived);
   if (published) return publishedFact(label, published, catalogs);
-  return sun ? sunFact(quantity, label) : null;
+  return kind.sun ? sunFact(quantity, label) : null;
 }
 
 function publishedFact(label: string, m: Measurement, catalogs: CatalogInfo[]): Fact {

@@ -16,7 +16,8 @@ import {
   objectTypeLabel,
   roundToSignificant,
 } from "#/components/apps/format";
-import { SUN, isSun, portraitOf, type Portrait } from "#/components/apps/portrait/portrait";
+import { portraitWithEstimate, type Estimate } from "#/components/apps/portrait/estimate";
+import { SUN, isSun, isWhiteDwarf, type Portrait } from "#/components/apps/portrait/portrait";
 import {
   EARTH_RADIUS_KM,
   planetRadius,
@@ -38,6 +39,8 @@ export interface SummaryInput {
   catalogs: CatalogInfo[];
   /** The portrait drawn for it, whose title says what kind of star it is. */
   portrait: Portrait | null;
+  /** What the portrait takes it to be, where that's an estimate (portrait/estimate.ts). */
+  estimate?: Estimate | null;
   /** SIMBAD's types for it, for an object that isn't a star or a planet. */
   classifications: Classification[];
   /** Whether the object is the Sun, whose reference values stand in for catalogs'. */
@@ -61,8 +64,10 @@ export function summaryOfObject(
   catalogs: CatalogInfo[],
   classifications: Classification[],
 ): string[] {
-  const portrait = portraitOf(object, classifications, (id) => catalogShortName(id, catalogs));
-  return summaryOf({ object, catalogs, portrait, classifications, sun: isSun(object) });
+  const drawn = portraitWithEstimate(object, classifications, (id) =>
+    catalogShortName(id, catalogs),
+  );
+  return summaryOf({ object, catalogs, ...drawn, classifications, sun: isSun(object) });
 }
 
 /** A summary as a page's description: whole sentences, up to about what a result shows. */
@@ -87,8 +92,13 @@ function starSummary(input: SummaryInput): string[] {
       distance ? `, by ${distance.source}` : ""
     }.`,
   ];
+  if (input.estimate) {
+    sentences.push("The type is Arcosmos's estimate, from its color and brightness.");
+  }
 
-  const radius = sun ? null : starRadius(object, false);
+  const radius = sun
+    ? null
+    : starRadius(object, { sun: false, whiteDwarf: isWhiteDwarf(portrait) });
   if (radius) sentences.push(radiusSentence(radius, catalogs));
 
   const temperature = preferredMeasurement(object, "effective_temperature");

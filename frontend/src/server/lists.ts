@@ -133,7 +133,7 @@ export const largestStars = createServerFn({ method: "GET" }).handler(async () =
   for (const { star, body } of answers) {
     if (!("data" in body) || seen.has(body.data.id)) continue;
     const object = body.data;
-    const radius = starRadius(object, false);
+    const radius = starRadius(object, { sun: false, whiteDwarf: false });
     if (radius?.kind !== "derived" && radius?.kind !== "published") continue;
     seen.add(object.id);
 

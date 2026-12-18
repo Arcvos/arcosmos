@@ -12,7 +12,7 @@ import { displayColor } from "./spectral";
 /** How each kind of portrait is drawn, and what in it is made up. */
 const ABOUT: Record<Portrait["kind"], string> = {
   stars:
-    "The color is a model spectrum's (PHOENIX) at the star's temperature, for a dwarf, a giant or a supergiant as its size says, since a cool star's molecular bands deepen as its gravity falls; it's deepened a little for the screen. Below about 3,600 K the models turn back toward yellow, where real giants don't, so the coolest giants and supergiants deepen as real M giants' spectra from Gaia do. Carbon stars, S stars and M stars from M7 on are redder than any model here, since molecules in their atmospheres absorb much of their blue and green light: a carbon star takes the color real carbon stars' spectra have at its Gaia BP − RP, an S or late M star the color of its own B−V and V−I from Hipparcos, and either, without those, the typical colors of its class. The darker lanes between convection cells take the color of cooler gas, or for a hot star a deeper shade of its own. The temperature is the published effective temperature when there is one; else, for a single star within 70 pc, where dust reddens nothing to speak of, the one at which its model has its measured B−V from Hipparcos; else a typical one for its spectral type; else, with none of those, Gaia DR4's model temperature (ESA's preferred value). The size follows its luminosity class (dwarf, giant, supergiant), not its radius. Without one, a SIMBAD type sets it, even a type SIMBAD only suspects, when it is the main one: Stephenson 2-18 is drawn as a supergiant candidate. Flares and starspots mark SIMBAD types for eruptive and spotted stars. The surface pattern, the bright rim and the flames at the edge are made up.",
+    "The color is a model spectrum's (PHOENIX) at the star's temperature, for a dwarf, a giant or a supergiant as its size says, since a cool star's molecular bands deepen as its gravity falls; it's deepened a little for the screen. Below about 3,600 K the models turn back toward yellow, where real giants don't, so the coolest giants and supergiants deepen as real M giants' spectra from Gaia do. Carbon stars, S stars and M stars from M7 on are redder than any model here, since molecules in their atmospheres absorb much of their blue and green light: a carbon star takes the color real carbon stars' spectra have at its Gaia BP − RP, an S or late M star the color of its own B−V and V−I from Hipparcos, and either, without those, the typical colors of its class. The darker lanes between convection cells take the color of cooler gas, or for a hot star a deeper shade of its own. The temperature is the published effective temperature when there is one; else, for a single star within 70 pc, where dust reddens nothing to speak of, the one at which its model has its measured B−V from Hipparcos; else a typical one for its spectral type; else, with none of those, Gaia DR4's model temperature (ESA's preferred value). The size follows its luminosity class (dwarf, giant, supergiant), not its radius. Without one, a SIMBAD type sets it, even a type SIMBAD only suspects, when it is the main one: Stephenson 2-18 is drawn as a supergiant candidate. Where nothing published says more than that it's a star, its type and size are Arcosmos's own estimate, from its color and brightness, and the title says so. Flares and starspots mark SIMBAD types for eruptive and spotted stars. The surface pattern, the bright rim and the flames at the edge are made up.",
   neutron_star:
     "Drawn from its SIMBAD type. A pulsar's beams sweep past as they do in the sky, slowed down; the angles and field lines are illustrative.",
   black_hole:
@@ -150,14 +150,24 @@ export function PortraitCanvas({
 }
 
 /** What a portrait shows and what it was drawn from, for under or over it. */
-export function PortraitCaption({ portrait }: { portrait: Portrait }) {
+export function PortraitCaption({
+  portrait,
+  badge,
+}: {
+  portrait: Portrait;
+  /** After the title: that it's an estimate. */
+  badge?: React.ReactNode;
+}) {
   return (
     <>
       <Eyebrow>
         Illustration, not to scale
         <Hint label="How this illustration is drawn">{ABOUT[portrait.kind]}</Hint>
       </Eyebrow>
-      <p className="text-sm font-medium">{portrait.title}</p>
+      <p className="text-sm font-medium">
+        {portrait.title}
+        {badge && <> {badge}</>}
+      </p>
       {/* On a phone the title alone, so the caption leaves the star in view. */}
       <p className="hidden text-xs leading-relaxed text-muted-foreground sm:block">
         {portrait.basis.length > 0 ? (

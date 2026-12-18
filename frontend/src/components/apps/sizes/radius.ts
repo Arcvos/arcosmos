@@ -2,9 +2,9 @@
 // order is the object lookup's, best evidence first: a radius the API derives from a
 // measured angular diameter, then one a catalog publishes, then one the API derives from an
 // estimated diameter (JSDC's, from photometry) or infers from a luminosity and a
-// temperature, and last Gaia DR4's model radius (FLAME's, else GSP-Phot's). The Sun is the
-// unit itself. A planet's is the one a paper published, as the NASA Exoplanet Archive lists
-// it.
+// temperature, and last Gaia DR4's model radius (FLAME's, else GSP-Phot's), but never for a
+// white dwarf. The Sun is the unit itself. A planet's is the one a paper published, as the
+// NASA Exoplanet Archive lists it.
 import { NOMINAL_EARTH_RADIUS, NOMINAL_SOLAR_RADIUS } from "@arcosmos/astronomy";
 import type { DerivedValue, Measurement } from "api/rpc";
 import {
@@ -62,7 +62,28 @@ export type RadiusEvidence = "measured" | "estimated" | "inferred" | "model";
 /** Gaia DR4's model radii, from its pipelines in the order trusted: FLAME, then GSP-Phot. */
 const MODEL_PIPELINES = ["FLAME", "GSP-Phot"];
 
-/** Gaia DR4's model radii in solar radii, FLAME's first, then GSP-Phot's. */
+/**
+ * Why a white dwarf's model radii aren't used. Of 332 with a published type, sampled out to
+ * 91 pc on 2026-12-18, 261 have one, each fitted with the spectra of ordinary cool stars
+ * (MARCS): 242 are over 0.05 solar radii, where a white dwarf is about 0.01. The other 19 are
+ * near it by accident, with every star's temperature put at about 6,600 K whatever its color.
+ */
+export const WHITE_DWARF_MODELS =
+  "its models have no white dwarfs among them, and make most of them about ten times too large";
+
+/**
+ * What a star is, as far as finding its radius goes. Required wherever a model radius could be
+ * taken, so that none is for a white dwarf (isWhiteDwarf in portrait/portrait.ts).
+ */
+export interface StarKind {
+  sun: boolean;
+  whiteDwarf: boolean;
+}
+
+/**
+ * Every model radius Gaia DR4 publishes, in solar radii, FLAME's first, then GSP-Phot's. Not
+ * all can be used: see usableModelRadii.
+ */
 export function modelRadii(measurements: Measurement[]): Measurement[] {
   const rank = (m: Measurement) => {
     const i = MODEL_PIPELINES.findIndex((p) => m.basis?.startsWith(p));
@@ -80,11 +101,15 @@ export function modelRadii(measurements: Measurement[]): Measurement[] {
 }
 
 /**
- * Gaia DR4's model radius: FLAME's, which fits stellar evolution models to GSP-Phot's
- * parameters and the star's luminosity, else GSP-Phot's own. Null when DR4 gives neither.
+ * The model radii that say something of the star: none for a white dwarf (WHITE_DWARF_MODELS).
+ * FLAME's comes first, which fits stellar evolution models to GSP-Phot's parameters and the
+ * star's luminosity.
  */
-export function modelRadius(measurements: Measurement[]): Measurement | null {
-  return modelRadii(measurements)[0] ?? null;
+export function usableModelRadii(
+  measurements: Measurement[],
+  { whiteDwarf }: Pick<StarKind, "whiteDwarf">,
+): Measurement[] {
+  return whiteDwarf ? [] : modelRadii(measurements);
 }
 
 /** The pipeline a model radius came from, as its `basis` names it: "FLAME", "GSP-Phot". */
@@ -118,9 +143,9 @@ export function radiusMethodLabel(d: Pick<DerivedValue, "method">): string {
 /** The radius to draw `object` at, in solar radii, or null when none is known. */
 export function starRadius(
   object: Pick<ObjectData, "derived" | "measurements">,
-  sun: boolean,
+  kind: StarKind,
 ): Radius | null {
-  if (sun) return { kind: "sun", value: 1, relativeError: 0 };
+  if (kind.sun) return { kind: "sun", value: 1, relativeError: 0 };
   const derived = object.derived.find(
     (d) => d.quantity === "radius" && d.unit === "R_sun" && d.value > 0,
   );
@@ -147,7 +172,7 @@ export function starRadius(
     };
   }
   if (derived) return fromDerived(derived);
-  const model = modelRadius(object.measurements);
+  const model = usableModelRadii(object.measurements, kind)[0];
   if (!model) return null;
   const value = Number(model.value);
   return { kind: "model", value, relativeError: relativeError(model, value), measurement: model };
@@ -222,10 +247,17 @@ const DIAMETERS = ["angular_diameter_limb_darkened", "angular_diameter_limb_dark
 
 /**
  * Why a star has no radius, in a sentence: no angular diameter at all, or one with no
- * parallax precise enough (5 sigma, as the API requires) to place it.
+ * parallax precise enough (5 sigma, as the API requires) to place it. A white dwarf's model
+ * radius isn't used, which it says.
  */
-export function missingRadiusReason(object: Pick<ObjectData, "measurements">): string {
+export function missingRadiusReason(
+  object: Pick<ObjectData, "measurements">,
+  { whiteDwarf }: Pick<StarKind, "whiteDwarf">,
+): string {
   const diameter = object.measurements.some((m) => DIAMETERS.includes(m.quantity));
+  if (!diameter && whiteDwarf && modelRadii(object.measurements).length > 0) {
+    return `No catalog Arcosmos hosts has measured or estimated its angular diameter, and none publishes its radius. Gaia DR4 gives a model radius, which isn't used: ${WHITE_DWARF_MODELS}. A white dwarf is about the size of Earth.`;
+  }
   if (!diameter) {
     return "No catalog Arcosmos hosts has measured or estimated its angular diameter, none publishes its radius, and Gaia DR4 gives no model radius for it. Measured diameters come from JMDC, estimates from photometry from JSDC (most Hipparcos and Tycho stars), published radii from the NASA Exoplanet Archive, and model radii from Gaia DR4's FLAME and GSP-Phot.";
   }

@@ -2414,18 +2414,84 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     2. else a published one;
     3. else one derived from an estimated diameter, or inferred from a luminosity and a
        temperature, labeled as such (`radiusEvidence`: measured, estimated, inferred);
-    4. else Gaia DR4's model radius, FLAME's before GSP-Phot's (`modelRadii`), as a model
-       estimate with its percentiles and FLAME's note and flags (evidence `model`).
+    4. else Gaia DR4's model radius, FLAME's before GSP-Phot's (`usableModelRadii`), as a
+       model estimate with its percentiles and FLAME's note and flags (evidence `model`), but
+       never for a white dwarf (below).
 
     Every other radius follows below it, an estimate or a model passed over included. A
     derived value with no uncertainty (its inputs were published without errors) is printed
     to three significant digits after "≈" (`roundToSignificant`). The size comparison and the
     constellations' star card rank radii the same way (`starRadius`, `radiusEvidence` in
     `sizes/radius.ts`).
+  - **No app uses Gaia DR4's model values for a white dwarf** (2026-12-18, the user's
+    decision):
+    - its radius, in the summary, the radius block, its links to comparisons and the size
+      comparison (`usableModelRadii`, `WHITE_DWARF_MODELS` in `sizes/radius.ts`);
+    - its temperature, radius and mass among the key facts (`factFor`);
+    - its temperature, to color the portrait. A candidate (`WD?`) with nothing published is
+      drawn at 12,000 K, as a `WD*` with no spectral type is.
+    - **Why:** Gaia DR4's models have no white dwarfs among them. Of 332 with a published type,
+      sampled out to 91 pc, 261 have a model radius, all fitted with ordinary cool stars'
+      spectra (MARCS). The median is 0.089 R☉ (GSP-Phot) and 0.159 (FLAME), where a white
+      dwarf is about 0.01. The 19 under 0.025 are near it by accident: every one is put at
+      about 6,600 K, whatever its color. The temperatures are as wrong, half of them under
+      3,100 K: Sirius B's is 3,495 K, where it's measured at 25,922 K. The masses follow from
+      both.
+    - **Which stars:** those whose portrait is a white dwarf's (`isWhiteDwarf`), so by a
+      published type, a SIMBAD type, a candidate one (`WD?`) or Arcosmos's estimate. A K dwarf
+      with a white dwarf beside it (V471 Tau) keeps its model radius.
+    - **What shows instead:** a measured, published or JSDC-based radius where there is one
+      (WD 1856+534's 0.0131 R☉), else "None known", and
+      why. The size comparison refuses the star and says why. A temperature shows only where
+      one is published. The Measurements tab, the API and the MCP server still give ESA's
+      values as published.
+    - `starRadius`, `keyFacts` and `RadiusBlock` all require to be told, so a new caller can't
+      forget.
   - The portrait is drawn from the spectral type, SIMBAD types and any published temperature
     or measured B−V (below), and its caption, in the inspector, names them. With none of
     those, Gaia DR4's model temperature colors it (ESA's preferred value, `modelTemperature`
     in `format.ts`), as for a star known only to Gaia; the caption says "model temperature".
+  - **A star with no published type gets an estimated one** (`portrait/estimate.ts`,
+    2026-12-18, on the user's request), always marked as one: "Likely a red giant", with an
+    "Estimate" badge that says on hover what it's from. It's on the Gaia app's card, on the
+    star's own page, in the size comparison, and in the summaries they share ("The type is
+    Arcosmos's estimate"). All three take it from `portraitWithEstimate`, so they agree.
+    - **When:** only where the portrait says no more than "a star" (`typed` in
+      `portrait.ts`), so a published spectral type or SIMBAD type always wins. Not where
+      SIMBAD's types say the rules don't hold (`ELSEWHERE`: young stars, Cepheids,
+      cataclysmic and X-ray binaries).
+    - **From the object's own values** (`placeOf`): G, BP and RP, all from Gaia DR4, else DR3,
+      else CNS5. Its distance is by the Gaia octree's rules: the corrected parallax, else
+      GSP-Phot's distance, else the API's derived one, since DR4 gives a star it fits an orbit
+      to no parallax (40 Eri B).
+    - **Not where its values can't be trusted:** ESA flags G as unreliable, or BP and RP don't
+      add up to G (`EXCESS_MAX`, Riello et al. 2021's corrected flux excess beyond 0.2). Beside
+      a bright star, BP and RP take in its light: HD 127170 B's add up to twelve times its G,
+      and it passed for a white dwarf. Of 160 faint blue nearby rows tried, two of the five
+      untyped ones were such.
+    - **How** (`likelyKind`): by its place on the H–R diagram against the nearby-stars
+      table's main sequence. Within 70 pc its color and absolute G count as measured
+      (GSP-Phot puts 1.9 mag of dust before 61 Cyg A, at 3.5 pc). Farther, GSP-Phot's dust is
+      taken off, and a star without it gets no label.
+    - **What it says:** red giant, red, orange, yellow or white dwarf; only a class for hotter
+      stars (F-type, A-type, hot blue), whose dwarfs and giants lie too close to tell apart.
+      None for supergiants, subgiants, subdwarfs (Kapteyn's Star), the hottest white dwarfs,
+      what may be a brown dwarf, or a blue star fainter than white dwarfs are, whose color is
+      off.
+    - **How it's drawn** (`AssumedType`, which `portraitOf` draws an untyped star by): at its
+      kind's size, though a hotter star, given only a class, is still a dwarf. Its temperature
+      stays Gaia DR4's model one, but for white dwarfs, which GSP-Phot has no models of, and
+      stars within 70 pc: those take that of their own BP − RP.
+    - **Checked on 2026-12-18:**
+      - Against 863 stars past 125 pc with a spectral type in SIMBAD: giant or dwarf right for
+        366 of the 376 it calls one that SIMBAD gives a class V, III or II; class within one
+        letter for 739 of 747; no label for 116.
+      - On 540 stars sampled as clicks in the Gaia app: 250 had no type, and 238 of those get
+        a label. Gaia's own letter from the spectrum (`spectral_type_estimated`) agrees
+        within one class for 234 of the 236 that have one.
+    - **In the size comparison** (`outcomeOf` in `sizes/outcome.ts`) it sets only the star's
+      look. Its radius is found as any star's is. The label is in the inspector, under the zoom
+      bar, and on the star's card.
   - **A spectral type's temperature depends on its luminosity class** (`typicalTemperature`
     in `spectral.ts`, 2026-12-14), the class the star is drawn at, so one from its SIMBAD
     types too. It's used only where no temperature is published.
@@ -3343,11 +3409,12 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
   the first on the left. It opens on the Sun and Betelgeuse: `/apps/sizes` without a query
   moves (301) to that pair's page, the app's only page (see Search engines).
   - It calls `GET /objects/{q}` for each, then its `/classifications` by id
-    (`server/sizes.ts`). The star is drawn with the portrait's look (`portraitOf`, its first
-    star), at the radius the lookup shows (`sizes/radius.ts`):
+    (`server/sizes.ts`). The star is drawn with the portrait's look (`portraitWithEstimate`,
+    its first star), at the radius the lookup shows (`sizes/radius.ts`):
     - a radius derived from a measured diameter, else a published one in R☉, else one
       derived from JSDC's estimated diameter or inferred from a luminosity and a
-      temperature, else Gaia DR4's model radius (the tooltip and card say which). A model
+      temperature, else Gaia DR4's model radius, but never for a white dwarf (Object lookup,
+      above). The tooltip and card say which. A model
       radius's error, for rounding the ratio, is the wider side of its percentiles;
     - for the Sun, 1 R☉, the IAU's nominal radius.
   - It draws what the lookup draws a portrait of: an untyped object isn't a star here

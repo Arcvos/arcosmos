@@ -263,7 +263,11 @@ const QUANTITIES: Record<string, QuantityInfo> = {
     group: "Model estimates",
     hint: "GSP-Phot's distance, fitted together with the star's temperature, gravity, metallicity and extinction. Where the parallax is precise, the distance from the parallax (less its zero-point) is the more direct; GSP-Phot's also places stars whose parallax alone can't.",
   },
-  effective_temperature_estimated: { label: "Temperature (model)", group: "Model estimates" },
+  effective_temperature_estimated: {
+    label: "Temperature (model)",
+    group: "Model estimates",
+    hint: "The effective temperature of the model that best fits the star's spectrum and brightness, one for each of Gaia's pipelines. A white dwarf's is wrong: the models have none among them, and make most of them stars of a few thousand degrees, however hot they are.",
+  },
   log_surface_gravity_estimated: { label: "Surface gravity (model)", group: "Model estimates" },
   metallicity_estimated: {
     label: "Metallicity (model)",
@@ -273,13 +277,13 @@ const QUANTITIES: Record<string, QuantityInfo> = {
   radius_estimated: {
     label: "Radius (model)",
     group: "Model estimates",
-    hint: "FLAME's radius comes from the star's luminosity and GSP-Phot's temperature; GSP-Phot's from its fit to the BP/RP spectrum. Arcosmos uses one only when no measured or estimated angular diameter gives a radius, FLAME's first.",
+    hint: "FLAME's radius comes from the star's luminosity and GSP-Phot's temperature; GSP-Phot's from its fit to the BP/RP spectrum. Arcosmos uses one only when no measured or estimated angular diameter gives a radius, FLAME's first, and never for a white dwarf: the models have none among them, and make most about ten times too large.",
   },
   luminosity_estimated: { label: "Luminosity (model)", group: "Model estimates" },
   mass_estimated: {
     label: "Mass (model)",
     group: "Model estimates",
-    hint: "FLAME's, from stellar evolution models: the mass of a single star with this luminosity and temperature.",
+    hint: "FLAME's, from stellar evolution models: the mass of a single star with this luminosity and temperature. None of the models is a white dwarf's.",
   },
   age_estimated: {
     label: "Age (model)",
