@@ -52,6 +52,19 @@ function fallback(portrait: Portrait, insets: Insets): React.CSSProperties {
 }
 
 /**
+ * Frees a removed canvas's WebGL context now, not when the canvas is collected. A browser holds
+ * only so many (Chrome about 16), then drops the oldest: in the Gaia viewer, where each pick
+ * draws a portrait, the map's own. Only once the canvas has left the page: React may run an
+ * effect twice on one canvas (StrictMode), which gets the same context back.
+ */
+function freeRemoved(canvas: HTMLCanvasElement) {
+  setTimeout(() => {
+    if (canvas.isConnected) return;
+    canvas.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext();
+  });
+}
+
+/**
  * An animated illustration of an object, drawn from its published spectral type and
  * SIMBAD types. It fills its Viewport, centered in the space the panels leave.
  * PortraitCaption says what it was drawn from. Key it by object id: a new object needs a
@@ -59,15 +72,19 @@ function fallback(portrait: Portrait, insets: Insets): React.CSSProperties {
  *
  * Dragging anywhere on it turns the star (turning.ts), but for a black hole. `overPage`
  * says it lies on a page a finger scrolls, so there only a sideways swipe turns the star.
+ * `small` draws it in a card: without the glow under it, sized for a whole frame, which
+ * shows until the canvas draws, and without the perf readout.
  */
 export function PortraitCanvas({
   portrait,
   objectId,
   overPage = true,
+  small = false,
 }: {
   portrait: Portrait;
   objectId: string;
   overPage?: boolean;
+  small?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const run = useRef<ObjectPortraitRun | null>(null);
@@ -84,8 +101,10 @@ export function PortraitCanvas({
     void import("./renderer").then(async ({ startPortrait }) => {
       if (cancelled) return;
       const started = await startPortrait(canvas, portrait, seedOf(objectId), insetsRef.current);
-      if (cancelled) started?.stop();
-      else if (started) {
+      if (cancelled) {
+        started?.stop();
+        freeRemoved(canvas);
+      } else if (started) {
         run.current = started;
         setLive(true);
         setTurns(started.grip !== null);
@@ -93,8 +112,10 @@ export function PortraitCanvas({
     });
     return () => {
       cancelled = true;
-      run.current?.stop();
+      if (!run.current) return;
+      run.current.stop();
       run.current = null;
+      freeRemoved(canvas);
     };
   }, [portrait, objectId]);
 
@@ -127,7 +148,7 @@ export function PortraitCanvas({
   }
 
   return (
-    <div className="absolute inset-0" style={fallback(portrait, insets)}>
+    <div className="absolute inset-0" style={small ? undefined : fallback(portrait, insets)}>
       <canvas
         ref={canvasRef}
         role="img"
@@ -144,7 +165,7 @@ export function PortraitCanvas({
           turns && (overPage && !fullscreen ? "touch-pan-y touch-pinch-zoom" : "touch-none"),
         )}
       />
-      <PerfReadout insets={insets} />
+      {!small && <PerfReadout insets={insets} />}
     </div>
   );
 }

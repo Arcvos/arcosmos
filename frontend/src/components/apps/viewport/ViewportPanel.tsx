@@ -70,11 +70,6 @@ export interface PanelHeader {
   /** The calls the page made, for the API calls sheet. */
   origin: string;
   calls: ApiCall[];
-  /**
-   * After the calls' count on the sheet's button: requests counted as they go, such as the
-   * Gaia map's octree files. A component of its own, so its count re-renders alone.
-   */
-  callsExtra?: React.ReactNode;
 }
 
 /** One line of the ? popover: a key or gesture, and what it does. */
@@ -148,8 +143,7 @@ const SLIDE = "duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:tra
  * A visual app's panel. Over a Viewport it is the inspector, everything the app says and
  * offers in one place: its search, then the result (title, key facts, notices), the app's
  * own controls (`children`), the visual's buttons (ViewportControls), what's picked (the
- * Viewport's `bottom`), and a footer with the examples, API calls, keys and full screen (unless
- * the Viewport has it in its corner, `fullscreenCorner`).
+ * Viewport's `bottom`), and a footer with the examples, API calls, keys and full screen.
  * It slides away to a tab and back (its button, or I). `inline`, at the top of a page
  * without a visual, it is a plain card that stays open.
  */
@@ -262,9 +256,7 @@ function Inspector({
   children: React.ReactNode;
 }) {
   const viewport = useViewport();
-  // `byScreen`: not slid yet, and closed on a phone only. CSS says which, so the server's
-  // page is right before the script knows the screen.
-  const { inspectorOpen: open, inspectorByScreen: byScreen, setInspectorOpen } = viewport;
+  const { inspectorOpen: open, setInspectorOpen } = viewport;
   const hideRef = useRef<HTMLButtonElement>(null);
   const showRef = useRef<HTMLButtonElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -340,10 +332,8 @@ function Inspector({
           "sm:inset-x-auto sm:top-3 sm:bottom-3 sm:left-3 sm:max-h-none sm:w-[min(22rem,calc(100%-1.5rem))]",
           "transition-[translate,opacity]",
           SLIDE,
-          byScreen
-            ? "max-sm:translate-y-[calc(100%+1rem)] max-sm:opacity-0"
-            : !open &&
-                "translate-y-[calc(100%+1rem)] opacity-0 sm:translate-x-[calc(-100%-1rem)] sm:translate-y-0",
+          !open &&
+            "translate-y-[calc(100%+1rem)] opacity-0 sm:translate-x-[calc(-100%-1rem)] sm:translate-y-0",
         )}
       >
         <div
@@ -385,24 +375,19 @@ function Inspector({
           <span className="flex-1" />
           {footer[1]}
           <HelpButton items={keys} />
-          {!viewport.fullscreenCorner && (
-            <FullscreenButton size="icon-sm" className="text-muted-foreground" />
-          )}
+          <FullscreenButton size="icon-sm" className="text-muted-foreground" />
         </div>
       </aside>
 
-      {/* The tab the inspector slides away to: its title, to bring it back, and full screen
-          unless the frame has it in its corner. */}
+      {/* The tab the inspector slides away to: its title, to bring it back, and full screen. */}
       <div
         inert={open}
         className={cn(
           "absolute bottom-2 left-2 flex max-w-[calc(100%-1rem)] gap-1.5 sm:top-3 sm:bottom-auto sm:left-3",
           "transition-[translate,opacity] duration-200 motion-reduce:transition-none",
-          byScreen
-            ? "pointer-events-auto sm:pointer-events-none sm:-translate-x-2 sm:opacity-0"
-            : open
-              ? "pointer-events-none translate-y-2 opacity-0 sm:-translate-x-2 sm:translate-y-0"
-              : "pointer-events-auto delay-150",
+          open
+            ? "pointer-events-none translate-y-2 opacity-0 sm:-translate-x-2 sm:translate-y-0"
+            : "pointer-events-auto delay-150",
         )}
       >
         <button
@@ -423,11 +408,9 @@ function Inspector({
             <span className="shrink-0 text-muted-foreground">· {header.detail}</span>
           )}
         </button>
-        {!viewport.fullscreenCorner && (
-          <div className={cn(SURFACE, "shrink-0 overflow-hidden rounded-lg")}>
-            <FullscreenButton size="icon-lg" className="rounded-none" />
-          </div>
-        )}
+        <div className={cn(SURFACE, "shrink-0 overflow-hidden rounded-lg")}>
+          <FullscreenButton size="icon-lg" className="rounded-none" />
+        </div>
       </div>
     </>
   );
@@ -497,7 +480,6 @@ function ApiCallsButton({ header }: { header: PanelHeader }) {
           <span className="font-mono text-[10px] text-muted-foreground/80">
             {header.calls.length}
           </span>
-          {header.callsExtra}
         </Button>
       }
     />
@@ -505,7 +487,16 @@ function ApiCallsButton({ header }: { header: PanelHeader }) {
 }
 
 /** The ? popover: the visual's keys and gestures, and the frame's own. */
-function HelpButton({ items }: { items: HelpItem[] }) {
+export function HelpButton({
+  items,
+  offset = 6,
+  className,
+}: {
+  items: HelpItem[];
+  /** How far above the button the popover opens, CSS pixels. */
+  offset?: number;
+  className?: string;
+}) {
   const container = usePortalContainer();
   return (
     <PopoverPrimitive.Root>
@@ -515,7 +506,7 @@ function HelpButton({ items }: { items: HelpItem[] }) {
           size="icon-sm"
           aria-label="Keys and gestures"
           title="Keys and gestures"
-          className="text-muted-foreground"
+          className={cn("text-muted-foreground", className)}
         >
           <CircleHelpIcon />
         </Button>
@@ -524,7 +515,7 @@ function HelpButton({ items }: { items: HelpItem[] }) {
         <PopoverPrimitive.Content
           side="top"
           align="end"
-          sideOffset={6}
+          sideOffset={offset}
           collisionPadding={8}
           className="z-50 w-72 max-w-[calc(100vw-1rem)] rounded-lg bg-popover p-3 text-popover-foreground shadow-md ring-1 ring-foreground/10"
         >
@@ -590,25 +581,28 @@ const APP_LABELS: Record<AppRoute, AppLabel> = {
  * The search box. A plain GET form, so it works before the page hydrates; after that the
  * router navigates, or `onSearch` takes the query. A new query keeps the app's other search
  * values. Names complete as they are typed (NameCompletionBox); picking one searches for it.
+ * `className` styles the box, for an interface with a look of its own.
  */
-function PanelSearch({
+export function PanelSearch({
   to,
   q,
-  kept,
+  kept = {},
   onSearch,
   pending,
   placeholder,
   label,
   submitLabel,
+  className,
 }: {
   to: AppRoute;
   q: string | undefined;
-  kept: Record<string, string | boolean | undefined>;
+  kept?: Record<string, string | boolean | undefined>;
   onSearch?: (query: string) => void;
   pending: boolean;
   placeholder: string;
   label: string;
   submitLabel: string;
+  className?: string;
 }) {
   const navigate = useNavigate();
   const [value, setValue] = useState(q ?? "");
@@ -646,7 +640,7 @@ function PanelSearch({
         }}
       >
         {(completion) => (
-          <InputGroup className="h-9 rounded-lg bg-card/70 pr-1 dark:bg-card/70">
+          <InputGroup className={cn("h-9 rounded-lg bg-card/70 pr-1 dark:bg-card/70", className)}>
             <InputGroupAddon className="pl-3">
               <SearchIcon className="size-4" />
             </InputGroupAddon>

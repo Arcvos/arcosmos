@@ -2,12 +2,11 @@
 // its Gaia designation (the octree's release, DR3 or DR4) once its node's ids load, and its
 // name and type where the API knows the designation (GET /objects/{identifier}).
 import { distanceModulusPc } from "@arcosmos/astronomy";
-import { Facts, OverlayCard, type Fact } from "#/components/apps/viewport/overlay";
 import type { GaiaRelease } from "./field/octree";
 import type { FieldStar } from "./field/pick";
-import { CloseUpButton } from "./CloseUp";
-import { CardActions, Cautions, LookupLink, type Caution } from "./StarDetails";
-import { LY_PER_PC } from "./stars";
+import { kindOf } from "./StarDetails";
+import { minus, type KeyValue, type StarInfo, type StarNote } from "./starInfo";
+import { LY_PER_PC, starColor } from "./stars";
 import type { ObjectBody } from "./types";
 
 /** What the API says of the star's designation. */
@@ -54,7 +53,7 @@ function valuesOf(star: FieldStar) {
   return {
     pc,
     distance: `${figures(pc)} pc`,
-    distanceLy: `${figures(pc * LY_PER_PC)} ly`,
+    distanceLy: figures(pc * LY_PER_PC),
     // G again, from absolute G and the distance it was derived with.
     g: hasG ? (absG + distanceModulusPc(pc)).toFixed(2) : null,
     absG: hasG ? absG.toFixed(2) : null,
@@ -81,112 +80,135 @@ function sourcesOf(s: FieldSelection) {
   };
 }
 
-/** The panel's key values for a picked field star (ViewportPanel's facts). */
-export function fieldFacts(s: FieldSelection): Fact[] {
-  const v = valuesOf(s.star);
-  const source = sourcesOf(s);
-  return [
-    {
-      label: s.star.record.modelDistance ? "From the Sun (model)" : "From the Sun",
-      value: v.distance,
-      extra: v.distanceLy,
-      source: source.distance,
-    },
-    { label: "Gaia G", value: v.g ?? "—", source: source.g },
-    { label: "Absolute G", value: v.absG ?? "—", source: source.absG },
-    { label: "BP − RP", value: v.bpRp ?? "—", source: source.color },
-  ];
-}
-
-/** A line under the panel's title: its designation under a name, or how the lookup went. */
-export function fieldNote(s: FieldSelection): React.ReactNode {
-  if (s.idError) return `Its ${s.release} id didn't load: ${s.idError}`;
-  if (s.sourceId === null) return `Loading its ${s.release} id…`;
-  if (s.lookup?.status === "pending") return "Asking the API what it knows of it…";
-  if (s.lookup?.status === "error") return `The API lookup failed: ${s.lookup.message}`;
-  if (s.lookup?.status === "none") return "The API knows no object by this designation.";
-  return undefined;
+/** How naming it is going: its id from the octree, then what the API knows of it. */
+function statusOf(s: FieldSelection): StarInfo["status"] {
+  if (s.idError) {
+    return { tone: "error", text: `Its ${s.release} id didn't load: ${s.idError}` };
+  }
+  if (s.sourceId === null) return { tone: "busy", text: `Loading its ${s.release} id…` };
+  if (s.lookup?.status === "pending") {
+    return { tone: "busy", text: "Asking the API what it knows of it…" };
+  }
+  if (s.lookup?.status === "error") {
+    return { tone: "error", text: `The API lookup failed: ${s.lookup.message}` };
+  }
+  if (s.lookup?.status === "none") {
+    return { tone: "plain", text: "The API knows no object by this designation." };
+  }
+  return null;
 }
 
 /**
  * What may be off about a field star's values, from its record's flags, after how it was
  * placed: by its parallax, or by a model distance.
  */
-function cautionsOf(s: FieldSelection): Caution[] {
+function notesOf(s: FieldSelection): StarNote[] {
   const record = s.star.record;
   const dr4 = s.release === "Gaia DR4";
-  const cautions: Caution[] = [];
+  const notes: StarNote[] = [];
   if (record.modelDistance) {
-    cautions.push({
+    notes.push({
       tone: "warn",
-      text: "Placed by GSP-Phot's model distance, not a measured parallax: an estimate from its spectrum, parallax and photometry that leans on a prior and on stellar models.",
+      title: "Placed by a model distance",
+      text: "GSP-Phot's, not a measured parallax: an estimate from its spectrum, parallax and photometry that leans on a prior and on stellar models.",
     });
   } else {
-    cautions.push({
+    notes.push({
       tone: "info",
+      title: "Placed by its own parallax",
       text: dr4
-        ? "Placed at 1000 / (parallax − ESA's zero-point), from its own parallax."
-        : "Placed at 1000 / parallax, from its own parallax, with no zero-point correction.",
+        ? "At 1000 / (parallax − ESA's zero-point)."
+        : "At 1000 / parallax, with no zero-point correction.",
     });
   }
   if (record.distanceUncertain) {
-    cautions.push({
+    notes.push({
       tone: "warn",
+      title: "Uncertain distance",
       text: record.modelDistance
         ? "GSP-Phot's 16th to 84th percentiles reach more than 10% either side of its distance."
         : "Its parallax is under 10 times its error, so its distance is uncertain by 10 to 20%.",
     });
   }
   if (record.ruwe) {
-    cautions.push({
+    notes.push({
       tone: "warn",
-      text: "RUWE over 1.4: its astrometric solution fits poorly, often from an unresolved companion, so its parallax may be off.",
+      title: "Poor astrometric fit",
+      text: "Its RUWE is over 1.4, often from an unresolved companion, so its parallax may be off.",
     });
   }
   if (record.unreliableAstrometry) {
-    cautions.push({ tone: "warn", text: "ESA flags its astrometry as unreliable." });
+    notes.push({
+      tone: "warn",
+      title: "Unreliable astrometry",
+      text: "ESA flags its position, parallax and proper motion as unreliable.",
+    });
   }
   if (record.unreliableG) {
-    cautions.push({
+    notes.push({
       tone: "warn",
+      title: "Unreliable brightness",
       text: "ESA flags its G-band photometry as unreliable, so its brightness may be off.",
     });
   }
-  return cautions;
+  return notes;
 }
 
-/** A picked Gaia field star in the inspector: its cautions, its id and place, and a link. */
-export function FieldStarCard({ selection }: { selection: FieldSelection }) {
-  const { star, release, sourceId, lookup } = selection;
+/** A picked Gaia field star: its values from its record, and its name once the API gives it. */
+export function fieldStarInfo(s: FieldSelection): StarInfo {
+  const { star, release, sourceId, lookup } = s;
+  const { record } = star;
   const object = lookup?.status === "found" ? lookup.body.data : null;
-  const [x, y, z] = star.record.position;
-  return (
-    <OverlayCard className="sm:gap-3">
-      <Cautions items={cautionsOf(selection)} />
-      <Facts
-        columns={2}
-        facts={[
-          {
-            label: `${release} source_id`,
-            wide: true,
-            value: sourceId?.toString() ?? "Loading…",
-            source: `Its id in ${release}, read from the octree's ids for its node.`,
-          },
-          {
-            label: "Galactic x, y, z",
-            wide: true,
-            value: `${figures(x)}, ${figures(y)}, ${figures(z)} pc`,
-            source:
-              "Parsecs from the Sun, as the octree places it: x toward the galactic center, y along the Sun's orbit, z toward the north galactic pole.",
-          },
-        ]}
-      />
-      {object && (
-        <CardActions>
-          <CloseUpButton id={object.id} />
-          <LookupLink id={object.id} />
-        </CardActions>
-      )}
-    </OverlayCard>
-  );
+  const title = fieldTitle(s);
+  const designation = sourceId === null ? null : designationOf(release, sourceId);
+  const v = valuesOf(star);
+  const source = sourcesOf(s);
+  const [x, y, z] = record.position;
+  const keyValues: KeyValue[] = [
+    { label: "Apparent G", value: v.g, source: source.g },
+    { label: "Absolute G", value: v.absG, source: source.absG },
+    { label: "BP − RP", value: v.bpRp, source: source.color, swatch: true },
+  ].flatMap((k) => (k.value === null ? [] : [{ ...k, value: minus(k.value) }]));
+  return {
+    key: s.key,
+    title,
+    kind: object ? kindOf(object.object_type) : `${release} star`,
+    // A star known only to Gaia is titled by it.
+    designation: object && designation !== title ? designation : null,
+    listed: designation,
+    distance: {
+      value: record.modelDistance ? `About ${v.distanceLy}` : v.distanceLy,
+      error: null,
+      source: source.distance,
+    },
+    status: statusOf(s),
+    color: starColor(record.bpRp),
+    objectId: object?.id ?? null,
+    measurable: false,
+    planets: 0,
+    besideSun: false,
+    keyValues,
+    values: [
+      {
+        label: record.modelDistance ? "Distance (model)" : "Distance",
+        value: v.distance,
+        source: source.distance,
+      },
+      { label: "Apparent G", value: v.g ?? "—", source: source.g },
+      { label: "Absolute G", value: v.absG ?? "—", source: source.absG },
+      { label: "BP − RP", value: v.bpRp ?? "—", source: source.color },
+      {
+        label: `${release} id`,
+        value: sourceId?.toString() ?? "Loading…",
+        source: `Its source_id in ${release}, read from the octree's ids for its node.`,
+      },
+      {
+        label: "Galactic x, y, z",
+        value: `${figures(x)}, ${figures(y)}, ${figures(z)} pc`,
+        source:
+          "Parsecs from the Sun, as the octree places it: x toward the galactic center, y along the Sun's orbit, z toward the north galactic pole.",
+      },
+    ],
+    notes: notesOf(s),
+  };
 }

@@ -1,6 +1,6 @@
-// The Gaia field's requests (field/requests.ts), where the page lists its API calls: a live
-// count on the calls button, and a tab of the calls sheet with the totals and the latest
-// requests. Each reads the log itself, so a flight re-renders these alone, not the app.
+// The Gaia field's requests (field/requests.ts), where the page lists its API calls: a tab of
+// the calls sheet with the totals and the latest requests. It reads the log itself, so a
+// flight re-renders it alone, not the app.
 import { useSyncExternalStore } from "react";
 import { cn } from "cn";
 import type { FieldRequest, FieldRequestLog } from "./field/requests";
@@ -15,20 +15,6 @@ function bytes(n: number) {
   if (n >= 1e6) return `${(n / 1e6).toFixed(1)} MB`;
   if (n >= 1e3) return `${(n / 1e3).toFixed(0)} kB`;
   return `${n} B`;
-}
-
-/** After the API calls' count: how many requests the field has made, so far. */
-export function FieldRequestCount({ log }: { log: FieldRequestLog }) {
-  const { totals } = useLog(log);
-  if (!totals.requests) return null;
-  return (
-    <span
-      className="font-mono text-[10px] text-muted-foreground/80"
-      title="Gaia field requests: octree files fetched as the camera moves"
-    >
-      + {number(totals.requests)} Gaia
-    </span>
-  );
 }
 
 const STATUS: Record<FieldRequest["status"], string> = {

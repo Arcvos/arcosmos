@@ -2318,8 +2318,13 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     thing on the screen.
   - **All of an app's interface is in one inspector**, the `ViewportPanel`, over the frame's
     left side (on a phone, a sheet across its bottom, at most half the frame). Nothing else
-    floats over the visual but labels drawn on it, image credits, and full screen where the
-    frame keeps it in its corner (`fullscreenCorner`, below).
+    floats over the visual but labels drawn on it and image credits.
+  - **The Gaia viewer is the exception** (the user's choice on 2026-12-18): it passes an
+    interface of its own as the Viewport's `panel` (`gaia/GaiaInterface.tsx`; see Gaia,
+    below). Such an interface gives its own full screen button (`FullscreenButton`), a row
+    for `ViewportControls` (`setControls`) and the box to measure for the insets
+    (`setInspector`). It can reuse the inspector's `PanelSearch`, `HelpButton` and
+    `Notices`.
   - What's picked (the Viewport's `bottom`) goes in the inspector's last section, through the
     viewport's context, so it's in the server's HTML. When it appears or changes, the
     inspector scrolls it into view.
@@ -2335,10 +2340,7 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
   - the app's own controls (`children`), then the `ViewportControls` row, then what's picked;
   - a footer with an examples menu, on every result of an app that passes examples, the API
     calls, a ? popover of the keys and gestures, and full screen.
-  - **`fullscreenCorner`** (a Viewport prop, decided by the user on 2026-12-06 for the Gaia
-    app) puts full screen alone in the frame's top right corner, where a video player has
-    it, and takes it out of the footer and the tab. It sits in the interface's layer, so H
-    hides it with the rest. A Viewport with no inspector always has its full screen there.
+  - A Viewport with no inspector has its full screen in the frame's top right corner.
 
   An app lists its keys and gestures in `help` (`HelpItem`s, by whether the frame fills the
   screen), so no hints are drawn over the visual; the inspector adds I and F.
@@ -2354,27 +2356,22 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     wheel to the page. The strip below the frame always scrolls it.
 - **The inspector slides away and back** (its button, or I with focus in the frame): to the
   left on a desktop, down on a phone, over 300 ms (`SLIDE`), leaving a tab with the result's
-  title (and `header.detail`) and full screen, unless the frame has it in its corner. The
-  tab brings it back. Focus follows, and whichever is hidden is `inert`. The free area
-  changes at once, so the visual re-centers as the inspector moves.
-  - **`closedOnPhone`** (a Viewport prop) starts it slid away on a phone (below `sm`), and
-    open on a wider screen. Until someone slides it, CSS decides which
-    (`inspectorByScreen`), so the server's page is already closed on a phone and nothing
-    slides on load. The script learns the width after hydrating (`usePhone`), for `inert`
-    and the free area.
+  title (and `header.detail`) and full screen. The tab brings it back. Focus follows, and
+  whichever is hidden is `inert`. The free area changes at once, so the visual re-centers as
+  the inspector moves.
 - An app that takes more than one query passes its own form
   as `search` instead of `to` and `q`, and its examples as `ExampleLink`s. An app with one
   query whose examples set more than it, as the H–R diagram's set filters, adds them as
   `exampleLinks`. An app that acts
   on a query in place, as the neighborhood flies its map there, passes `onSearch`. The box
   then navigates only before the page hydrates. Requests that aren't API calls can join the
-  calls: a live count after the button's (`header.callsExtra`) and a tab of their own
-  (`ApiCall.content`), as the Gaia app shows its octree files.
+  calls in a tab of their own (`ApiCall.content`), as the Gaia app shows its octree files.
 - **One look for every overlay** (`viewport/overlay.tsx`): the surface (`SURFACE`), cards in
   the inspector (`OverlayCard`, which has no surface of its own and takes its width from the
   inspector), `Eyebrow`, the `Facts` grid (on a phone, one row that scrolls sideways), and
   `SEGMENTS`, `segment` and `toggle` for controls. Style an app's overlays with these, not
-  its own classes. Rows of controls wrap; the inspector is about 22rem wide.
+  its own classes. Rows of controls wrap; the inspector is about 22rem wide. The Gaia
+  viewer's interface has a look of its own (`gaia/surface.ts`).
 - **The free area.** `useViewport().insets` is the part of the frame the inspector leaves free
   (`insets.ts`), from its layout box, so not from where its slide has got to.
   - A sheet spanning most of the width (on a phone) takes a band off the bottom. A narrower
@@ -2388,7 +2385,7 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
   The frame stays mounted across searches, so a new search stays full screen.
 - **Hiding the interface.** A `hideable` Viewport hides the inspector and its tab on H
   (`useViewport().bare`), fading them out and making them `inert`, and the visual draws itself
-  alone. H or Escape brings them back. Only the neighborhood map opts in so far.
+  alone. H or Escape brings them back. The neighborhood's and the Gaia app's maps opt in.
 - **The rest of the page.** Everything else the app shows follows below the frame, in `PageBody`.
   A result with nothing to draw uses `PanelPage` instead: the panel, `inline`, at the top of an
   ordinary page.
@@ -2663,9 +2660,13 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       fixed 70%.
     - **A portrait scrolled out of view isn't drawn** (`startRenderLoop` in `lib/canvas.ts`),
       nor in a hidden tab.
+    - **A removed portrait frees its WebGL context at once** (`freeRemoved` in
+      `ObjectPortrait.tsx`, 2026-12-18). A browser holds only so many (Chrome about 16), then
+      drops the oldest. The Gaia viewer draws a portrait for each pick, so the one dropped
+      would be its map's. 26 picks in a row lost none.
   - **A star can be turned by hand** (`turning.ts`, `Grip` in `renderer.ts`, 2026-12-18, on
-    the user's request): dragging anywhere on the portrait turns it, in the lookup and in the
-    Gaia app's "See it up close" alike, since both draw `PortraitCanvas`.
+    the user's request): dragging anywhere on the portrait turns it, in the lookup, on the
+    Gaia app's star card and in its close-up alike, since all draw `PortraitCanvas`.
     - **Held, its spin stops.** Let go, it glides on if it was flicked, and the spin eases
       back in over 1.5 s about the star's own axis, at whatever tilt the drag left it. At the
       middle of the disk the surface follows the pointer; a star under 80 px in radius turns
@@ -3102,12 +3103,8 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     within 20 ly (`OWN_RADIUS` in `routes/apps/gaia.tsx`), for their names and planets, and
     the sky's brightest stars from Hipparcos (below). The Gaia field draws every other star.
     - `?q=` and the search box only fly to a star and pick it (`find` in `GaiaView.tsx`).
-    - **No examples menu, and full screen in the frame's top right corner**
-      (`fullscreenCorner`; decided by the user on 2026-12-06). The examples (`EXAMPLES` in
+    - **No examples menu** (decided by the user on 2026-12-06). The examples (`EXAMPLES` in
       `routes/apps/gaia.tsx`) show only on the page that says why the map can't be drawn.
-    - **On a phone the inspector starts closed** (`closedOnPhone`; decided by the user on
-      2026-12-07): as a sheet it covered much of the map at first sight. Its tab, the
-      result's title, opens it. A pick doesn't open it, but the tab then names the star.
     - A searched star beyond the 20 ly gets its own row: `GET /sky/nearby` with a 0.001 pc
       sphere at its place. It's then drawn as one of the map's own, so a star Gaia lacks
       (Vega) shows too.
@@ -3155,42 +3152,89 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       number the object lists: HIP 65378 names both Mizar and Mizar A, so its row
       is linked to neither. Found, one is flown to and picked; one that can't be placed says
       why, and the field is tried.
-    - Picked, the panel (`brightFacts`, `BrightStarCard` in `StarDetails.tsx`) gives
-      Hipparcos's values as published and the estimates rounded. "From the Sun" names the
-      distance's source, and a note says when it isn't Hipparcos's parallax.
+    - Picked, its card (`brightStarInfo` in `StarDetails.tsx`) gives Hipparcos's values as
+      published and the estimates rounded. Its distance names its source on hover, and a
+      note says when it isn't Hipparcos's parallax.
     - Checked in headless Chrome on 2026-12-04: Antares, Rigel, Betelgeuse and Mizar by
       name, Alnilam's notice, Vega as its nearby row, and a click on Rigel.
-  - **The pick shows in the panel**, in place of the origin: its title, type and key facts,
-    with × (or Escape) to clear it. Unpicked, the panel gives the field's totals, and the cut
-    from `index.json` (`cut`, else `source.cut`; `FieldSample`, which also names the release).
-  - **Everything about a pick is in the inspector, and the page below the map has only the
-    rules for every star** (decided by the user on 2026-12-06: nobody scrolls past the
-    map).
-    - The pick's card is the Viewport's `bottom` (`OwnStarCard`, `BrightStarCard`,
-      `FoundStarCard` in `StarDetails.tsx`, `FieldStarCard` in `FieldStarDetails.tsx`).
-      It holds its cautions first (`Cautions`: a poor parallax, a model distance, RUWE,
-      ESA's flags, Hipparcos's estimates), then the values the header's four facts leave
-      out, then its links and the measuring tool. It never repeats a header fact.
-    - Values the API derives are rounded to their uncertainty there (`DerivedValue`), the
-      value as computed on hover.
-    - Below the frame is only `MapNotes.tsx`: what's drawn, the streaming cutoff,
-      distances and how sure they are, how the panel prints values, what may be matched
-      wrongly, the sky behind, and the catalogs with their licenses and citations. The
-      legend, the nearby-stars table and the catalog cards are gone.
-  - **A pick can be seen up close** (`CloseUp.tsx`, 2026-12-17, on the user's request): "See
-    it up close" on every pick card with an object opens a dialog nearly the window's size
-    with the star's portrait, as its lookup page draws it (`PortraitCanvas`, `portraitOf`).
+  - **Its interface is its own, not the inspector** (2026-12-18, `GaiaInterface.tsx`). The
+    user found the inspector's account of a star disorganized and its buttons too small, and
+    chose the "Star card" direction (B) from the Claude Design canvas
+    [Gaia viewer: interface overhaul](https://claude.ai/artifact/A6GVy2HKyLCPkh5L9QSwAh), for
+    the weight it gives a star. The engine (map, field, camera) wasn't to change, and didn't.
+    Its look is `surface.ts`.
+    - **The search box** is at the top left, with notices under it.
+    - **Nothing picked,** a caption on the sky says how many stars the field holds and draws
+      (`FieldCaption`), and how far out. It subscribes to the field's status itself.
+    - **Full screen** is alone in the top right corner (decided by the user on 2026-12-06).
+    - **The dock** along the foot holds the map's own buttons, the ? popover and the API
+      calls. `StarMap` gives each button its word (`data-label`), hidden unless the dock
+      shows it: from `xl` up. The scale lab's finale draws the same buttons, as icons alone.
+    - **Below `lg` the dock is a strip down the right,** with no zoom buttons (pinching and
+      scrolling zoom), and Hide, ? and the API calls under "More tools".
+    - **The sky's credit** is at the bottom right from `md` up, in the interface
+      (`credit={false}` on `StarMap`). The notes below the map give it at every width.
+    - **I hides the card,** and the next pick brings it back. × or Escape clears the pick.
+  - **A picked star gets a card** (`StarCard.tsx`), the same for every kind of pick:
+    `ownStarInfo`, `brightStarInfo` and `foundStarInfo` (`StarDetails.tsx`) and
+    `fieldStarInfo` (`FieldStarDetails.tsx`) each give a `StarInfo` (`starInfo.tsx`). From
+    the top:
+    - **its portrait,** as its lookup page draws it, unless its type is an estimate (below).
+      `hero.ts` frames it: a giant is drawn larger than a dwarf, and it sinks into the card.
+      Until it loads, and for a star the API doesn't know, a point of light in the star's own
+      color stands there;
+    - its name, what it is (the portrait's title, or an estimate, below), its designation,
+      and its distance in light-years;
+    - **its buttons, each an icon over a word** (`Actions`): Up close, Measure, its planets
+      (the system viewer), Beside the Sun (the size comparison, for the brightest stars) and
+      Full page. Only those that apply show;
+    - **tabs:** Key values, All values and Notes. The notes are its cautions: a poor
+      parallax, a model distance, RUWE, ESA's flags, Hipparcos's estimates.
+
+    Below `md` it's a sheet across the bottom, at most 46% of the frame, with the portrait as
+    a thumbnail. So a phone's map is covered only once a star is picked (on 2026-12-07 the
+    user had the panel start closed there). On a wider screen a short window shrinks the
+    portrait, so the key values still fit.
+  - **A star with no published type gets an estimated one,** "Likely a red giant" with an
+    "Estimate" badge, a note and a "Type (estimate)" row, and its portrait is drawn by it, up
+    close too: the lookup page's own (`portraitWithEstimate`; Object lookup, above). It's
+    worked out from the object, so it waits for that to arrive, and a nearby-stars row with
+    no object gets none.
+  - **All values lists a star's aliases** (`aliases.ts`, 2026-12-18, on the user's request):
+    at most 5 (`MAX_ALIASES`), with a link to all of them on its page. Rigel has 56.
+    - **In order:** up to two proper names, then one each of Bayer or Flamsteed, HIP, HD, GJ,
+      Gaia (DR4 before DR3), HR, variable star, KIC, TYC, 2MASS, SAO and TIC.
+    - **Left out:** what the title already says or only respells, and Gaia DR1's ids
+      (SIMBAD's `gaia`). The archive's host names are all `name`, so one that is another
+      catalog's designation goes by how it's written.
+    - They come with the portrait's answer, so a pick costs nothing more.
+  - **Key values are shortened to read at a glance; All values has each in full.** An error is
+    cut to two significant digits, and a value longer than 10 characters is rounded to its
+    error (`published` in `starInfo.tsx`): CNS5 gives Vega's magnitude 17 digits. A derived
+    value is rounded to its uncertainty. Hovering any of them gives it as published, or as
+    computed.
+  - **Measuring** (`measure` and `pick` in `GaiaView.tsx`, `MeasureBox` in `StarCard.tsx`):
+    every click is for the other star until it's done or canceled. The map's own
+    nearby-stars rows can be measured to, and the Sun. Any other star says it's too far out
+    and keeps the pick and the measuring.
+  - **The page below the map has only the rules for every star** (decided by the user on
+    2026-12-06: nobody scrolls past the map). That is `MapNotes.tsx`: what's drawn, the
+    streaming cutoff, distances and how sure they are, how the card prints values, how it
+    estimates a type, what may be matched wrongly, the sky behind, and the catalogs with
+    their licenses and citations.
+  - **A pick can be seen up close** (`CloseUp.tsx`, 2026-12-17, on the user's request): "Up
+    close" on the card of every pick with an object opens a dialog nearly the window's size
+    with the star's portrait, the card's own whole (`PortraitCanvas`, `portraitOf`).
     - A button, never a click on the map, which picks and measures.
-    - It asks `starCloseUp` (`server/gaia.ts`) for `GET /objects/{id}` and its
-      `/classifications` when first opened, kept while the card shows that object. Those calls
-      aren't listed in the app's API calls.
+    - The card's portrait and the dialog's share one answer (`useCloseUp`): `starCloseUp`
+      (`server/gaia.ts`) asks for `GET /objects/{id}` and its `/classifications` on each pick,
+      and both join the app's API calls. Opening the dialog asks again after an error.
     - A `ViewportScope` gives the portrait the space its caption card leaves (a column on the
       left, or a band across the bottom on a phone), and the caption's tooltips portal into
       the dialog. In full screen the dialog opens inside the frame.
-    - Not in the URL: a pick isn't either, and the star's own page ("Every value") is its
+    - Not in the URL: a pick isn't either, and the star's own page ("Full page") is its
       address.
-    - Not yet: planets or the system, a flight in to the star. A Gaia-only star has no
-      luminosity class, so it's drawn as a dwarf at its model temperature, as on its page.
+    - Not yet: planets or the system, a flight in to the star.
   - **Every star is drawn alike**, as the field draws its stars (points of light, below). The
     map's own stars and the Sun are one more node of the field's records (`OWN_NODE` in
     `starlayer/renderer.ts`, `ownRecords` in `field/pick.ts`), drawn and picked with the
@@ -3199,7 +3243,8 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       main-sequence star at that temperature (`bpRpForTemperature` in `stars.ts`).
     - A star with no G isn't drawn, as in the field.
     - The Sun, in no catalog with a G, is drawn by Casagrande & VandenBerg (2018)'s absolute G
-      4.67 and BP − RP 0.82 (`sunStar` in `GaiaView.tsx`). Picking it shows the origin.
+      4.67 and BP − RP 0.82 (`sunStar` in `GaiaView.tsx`). Picking it clears the pick: it
+      has no card.
     - Without WebGL2 (or once the context is lost) the 2D canvas draws the map's own stars
       as glows, and there's no field.
   - **Only the picked and hovered stars are ringed, and only they and a few landmarks are
@@ -3238,12 +3283,12 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     - Picked, it's named by `GET /objects/Gaia DR4 <id>` (or DR3, for a DR3 octree) where the
       API knows the designation (`objectByDesignation`), else by its designation. A DR4
       designation reaches a stored object through its DR3 counterpart.
-    - Its card in the panel says how it was placed, and warns of what the record's flags
-      say: a model distance, RUWE over 1.4, a distance uncertain by over 10%, and ESA's
-      unreliable astrometry and G photometry.
+    - Its card's notes say how it was placed, and warn of what the record's flags say: a
+      model distance, RUWE over 1.4, a distance uncertain by over 10%, and ESA's unreliable
+      astrometry and G photometry.
   - **The field's requests are listed with the API calls** (`field/requests.ts`,
-    `FieldRequests.tsx`). They're octree files, not API calls. The calls button counts them
-    live ("+ 130 Gaia"), and the sheet's "Gaia field" tab gives totals and the latest 120.
+    `FieldRequests.tsx`). They're octree files, not API calls: the sheet's "Gaia field" tab
+    gives totals and the latest 120.
   - **The Gaia field** (`gaia/field/`) draws an octree of static files around the map's own
     stars. Each node holds its cube's most luminous stars that no ancestor holds, so
     detail adds as the camera nears. `pnpm ingest gaia-slice` and `gaia-octree` build it
@@ -3367,7 +3412,7 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     one, `ids/<key>.bin`. Drawn twice, a star would be twice as bright. While the field is
     ready nothing is explored.
   - **The movie tours the Gaia field, kiloparsecs around the Sun** (`movie.ts`, 2026-12-06),
-    not the neighborhood's 48 pc. M or its button starts it, and it stops as the
+    not the neighborhood's 48 pc. M or the dock's Tour button starts it, and it stops as the
     neighborhood's does.
     - **Where it goes** is read from the octree's index alone (`field/places.ts`, the loader's
       `populated()`). Its 256 pc cubes are binned by direction (12 of galactic longitude) and

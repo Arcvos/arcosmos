@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { Measurement } from "api/rpc";
+import { estimateNote, estimateValue } from "#/components/apps/gaia/starInfo";
 import type { Classification, ObjectData } from "#/components/apps/lookup/types";
 import { estimateOf, likelyKind, placeOf, portraitWithEstimate, type Place } from "./estimate";
 
@@ -178,6 +179,15 @@ describe("estimateOf", () => {
     expect(estimate(GIANT)?.source).toBe(
       "Arcosmos's estimate, from its absolute G (−2.16) and BP − RP (1.63) in Gaia DR4, less the dust GSP-Phot estimates in front of it (0.12 and 0.06 mag). Neither SIMBAD nor the NASA Exoplanet Archive lists a spectral type for it.",
     );
+  });
+
+  it("says it's an estimate in the Gaia card's notes and among its values", () => {
+    expect(estimateNote(estimate(GIANT)!).title).toBe("Its type is an estimate");
+    expect(estimateNote(estimate(GIANT)!).text).toContain("“Red giant” is Arcosmos's own reading");
+    expect(estimateValue(estimate(GIANT)!)).toMatchObject({
+      label: "Type (estimate)",
+      value: "Likely red giant",
+    });
   });
 
   it("leaves a published type alone", () => {

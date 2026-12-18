@@ -207,6 +207,7 @@ export function StarMap({
   onFieldStatus,
   locator,
   perf = false,
+  credit = true,
 }: {
   scene: Scene;
   resetKey: string;
@@ -236,6 +237,8 @@ export function StarMap({
   locator?: RefObject<FieldLocator | null>;
   /** Show what drawing costs over the map: frame times and the field's budget (PerfReadout). */
   perf?: boolean;
+  /** Credit the sky behind in the corner: false where the interface over the map does. */
+  credit?: boolean;
 }) {
   const onSettleRef = useRef(onSettle);
   onSettleRef.current = onSettle;
@@ -1301,13 +1304,17 @@ export function StarMap({
         className="absolute inset-0 block size-full cursor-grab touch-none outline-none active:cursor-grabbing"
       />
       <ViewportControls>
-        <ViewportButton aria-label="Zoom in" onClick={() => zoom(1 / 1.3)}>
-          <PlusIcon />
-        </ViewportButton>
-        <ViewportButton aria-label="Zoom out" onClick={() => zoom(1.3)}>
+        {/* Each button names itself (data-control) and carries its word (data-label), hidden
+            unless the interface that holds the row shows it (GaiaInterface's dock). */}
+        <ViewportButton data-control="zoom" aria-label="Zoom out" onClick={() => zoom(1.3)}>
           <MinusIcon />
         </ViewportButton>
+        <ViewportButton data-control="zoom" aria-label="Zoom in" onClick={() => zoom(1 / 1.3)}>
+          <PlusIcon />
+        </ViewportButton>
+        <span data-control="divider" aria-hidden="true" className="hidden" />
         <ViewportButton
+          data-control="galaxy"
           aria-label={atGalaxy ? "Back to the neighborhood" : "Zoom out to the Milky Way"}
           title={atGalaxy ? "Back to the neighborhood" : "Zoom out to the Milky Way"}
           onClick={() =>
@@ -1319,11 +1326,32 @@ export function StarMap({
           }
         >
           {atGalaxy ? <LocateFixedIcon /> : <GalaxyIcon />}
+          <span data-label className="hidden">
+            {atGalaxy ? "Neighborhood" : "Milky Way"}
+          </span>
         </ViewportButton>
-        <ViewportButton aria-label="Reset the view" onClick={reset}>
+        {onMovie && (
+          <ViewportButton
+            data-control="tour"
+            aria-label="Tour the Galaxy's stars"
+            title="Tour (M): the camera flies among the Galaxy's stars on its own. Any key or click stops it."
+            aria-pressed={movie}
+            onClick={() => onMovie(!movie)}
+          >
+            <ClapperboardIcon />
+            <span data-label className="hidden">
+              Tour
+            </span>
+          </ViewportButton>
+        )}
+        <ViewportButton data-control="reset" aria-label="Reset the view" onClick={reset}>
           <RotateCcwIcon />
+          <span data-label className="hidden">
+            Reset
+          </span>
         </ViewportButton>
         <ViewportButton
+          data-control="hide"
           aria-label="Hide the interface"
           title="Hide the interface (H): tap, H or Esc to bring it back"
           onClick={() => {
@@ -1333,21 +1361,14 @@ export function StarMap({
           }}
         >
           <EyeOffIcon />
+          <span data-label className="hidden">
+            Hide
+          </span>
         </ViewportButton>
-        {onMovie && (
-          <ViewportButton
-            aria-label="Play the movie"
-            title="Movie (M): the camera tours the Galaxy's stars on its own. Any key or click stops it."
-            aria-pressed={movie}
-            onClick={() => onMovie(!movie)}
-          >
-            <ClapperboardIcon />
-          </ViewportButton>
-        )}
       </ViewportControls>
       {perf && <PerfReadout store={perfReadings} />}
-      {/* The keys are in the inspector's ? popover; the sky's credit stays on the frame. */}
-      {!viewport.bare && (
+      {/* The sky's credit stays on the frame: here, or in the interface (`credit`). */}
+      {credit && !viewport.bare && (
         <p className="pointer-events-none absolute right-4 bottom-3 hidden text-right text-[11px] text-muted-foreground/80 sm:block">
           Sky: ESA/Gaia/DPAC, CC BY-SA 3.0 IGO · The Galaxy from outside is a model
         </p>

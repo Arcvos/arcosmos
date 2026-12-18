@@ -35,7 +35,7 @@ export function QuantityValue({
         {unit}
       </span>
       {q.uncertainty && (
-        <span className="text-[11px] text-muted-foreground">
+        <span className="text-muted-foreground">
           {inline && " "}± {q.uncertainty.value}
         </span>
       )}

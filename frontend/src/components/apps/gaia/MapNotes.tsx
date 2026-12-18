@@ -1,5 +1,5 @@
 // What the Gaia map shows and how far to trust it, under the frame: the rules for every star,
-// where each picked star's own cautions are in the inspector (StarDetails.tsx,
+// where each picked star's own cautions are among its card's notes (StarDetails.tsx,
 // FieldStarDetails.tsx). Kept short: it's the one thing on the page below the map.
 import { Link } from "@tanstack/react-router";
 import type { CatalogInfo } from "api/rpc";
@@ -105,19 +105,32 @@ export function MapNotes({
           paper&rsquo;s from the literature compilation where it has one (Betelgeuse&rsquo;s), else
           SIMBAD&rsquo;s parallax, else the most precise, so not always Hipparcos&rsquo;s. Each is
           drawn as a point, with no error bars: a star whose distance is uncertain by 10% could lie
-          10% nearer or farther along its line of sight. Pick a star and the panel says how it was
-          placed, and flags a model distance, an error over 10%, a poor astrometric fit (RUWE over
-          1.4), and what ESA marks unreliable.
+          10% nearer or farther along its line of sight. Pick a star and its card&rsquo;s notes say
+          how it was placed, and flag a model distance, an error over 10%, a poor astrometric fit
+          (RUWE over 1.4), and what ESA marks unreliable.
         </Note>
 
-        <Note title="The values in the panel">
-          Values a catalog publishes are printed as published, with their errors. Values the API
-          derives, such as a distance from a parallax, are rounded to their uncertainty: hover one
-          for the value as computed and where it comes from. A Gaia field star&rsquo;s values come
-          from the map&rsquo;s compact copy of {release}, which keeps flags rather than errors, so
-          they&rsquo;re rounded as they merit; &ldquo;Every value&rdquo; opens its full record.
-          Positions are as published, at each catalog&rsquo;s epoch ({epoch} for {release}, J1991.25
-          for Hipparcos), with no proper motion applied.
+        <Note title="The values on a star's card">
+          Values a catalog publishes are printed as published. At a glance, an error is cut to two
+          digits, and a value with far more digits than its error supports is rounded to it:
+          &ldquo;All values&rdquo; gives both in full. Values the API derives, such as a distance
+          from a parallax, are rounded to their uncertainty: hover one for the value as computed and
+          where it comes from. A Gaia field star&rsquo;s values come from the map&rsquo;s compact
+          copy of {release}, which keeps flags rather than errors, so they&rsquo;re rounded as they
+          merit; &ldquo;Full page&rdquo; opens its full record. Positions are as published, at each
+          catalog&rsquo;s epoch ({epoch} for {release}, J1991.25 for Hipparcos), with no proper
+          motion applied.
+        </Note>
+
+        <Note title="Types marked as estimates">
+          About half the stars a pick lands on have no measured spectral type. For those the card
+          gives Arcosmos&rsquo;s own estimate (&ldquo;Likely a red giant&rdquo;), and draws the star
+          by it, from its place on an H&ndash;R diagram: its color and absolute magnitude from Gaia,
+          less the dust GSP-Phot estimates in front of it. Tried on stars whose types SIMBAD lists,
+          it told giants from dwarfs rightly for 97 in 100. Neighboring kinds run into each other,
+          so a class may be off by one, and hot stars get a class alone, since their dwarfs and
+          giants lie too close together. A star whose place could mean several things, or whose
+          color is mixed with a brighter neighbor&rsquo;s, is left as &ldquo;Star&rdquo;.
         </Note>
 
         <Note title="What may be matched wrongly">
@@ -167,7 +180,7 @@ export function MapNotes({
           <Link to="/sources/vizier" className={LINK}>
             VizieR
           </Link>
-          . The catalogs the map and its panel draw on, and how to cite them:
+          . The catalogs the map and its stars&rsquo; cards draw on, and how to cite them:
         </p>
         <ul className="flex flex-col gap-1.5">
           {cited.map((c) => (

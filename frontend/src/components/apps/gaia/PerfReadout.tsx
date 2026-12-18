@@ -103,8 +103,8 @@ export function perfLines(r: PerfReading): string[] {
 }
 
 /**
- * The readout over the map, nothing until there's a reading: top left on a phone, clear of
- * full screen in the corner, and top middle on a wider screen, clear of the inspector.
+ * The readout over the map, nothing until there's a reading: on a phone at the left, under the
+ * search and the count of stars, and on a wider screen top middle, clear of the star's card.
  */
 export function PerfReadout({ store }: { store: PerfStore }) {
   const reading = useSyncExternalStore(store.subscribe, store.get, () => null);
@@ -112,7 +112,7 @@ export function PerfReadout({ store }: { store: PerfStore }) {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute top-2 right-14 left-2 w-fit rounded-md sm:right-0 sm:left-0 sm:mx-auto bg-black/75 px-2 py-1 font-mono text-[10px] leading-snug text-white/90 sm:text-[11px]"
+      className="pointer-events-none absolute top-38 right-18 left-2 w-fit rounded-md bg-black/75 md:top-2 md:right-0 md:left-0 md:mx-auto px-2 py-1 font-mono text-[10px] leading-snug text-white/90 sm:text-[11px]"
     >
       {perfLines(reading).map((line) => (
         <div key={line}>{line}</div>
