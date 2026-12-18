@@ -12,6 +12,7 @@ import {
   namespaceLabel,
 } from "#/components/apps/format";
 import { PanelHeading, PanelNote } from "#/components/apps/parts";
+import { CHIP } from "#/components/apps/viewport/surface";
 import type { ObjectData } from "./types";
 
 type Identifier = ObjectData["identifiers"][number];
@@ -116,8 +117,9 @@ function IdentifierChip({
           type="button"
           onClick={() => copy(identifier.identifier)}
           className={cn(
-            "rounded-md border border-border bg-secondary/40 px-2 py-0.5 text-left text-[13px] transition-colors hover:border-nebula/60 hover:bg-secondary",
-            prominent ? "font-medium text-foreground" : "font-mono text-foreground/85",
+            CHIP,
+            "h-auto min-h-8 px-2.5 py-1 text-left",
+            prominent ? "text-foreground" : "font-mono font-normal",
           )}
         >
           {identifier.identifier}

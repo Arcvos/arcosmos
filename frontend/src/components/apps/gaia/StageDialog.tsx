@@ -8,7 +8,7 @@ import { cn } from "cn";
 import { insetsOf, NO_INSETS, type Insets } from "#/components/apps/viewport/insets";
 import { ViewportScope } from "#/components/apps/viewport/Viewport";
 import { PortalContainer, usePortalContainer } from "#/components/ui/portal-container";
-import { FOCUS, GLASS } from "./surface";
+import { FOCUS, GLASS } from "#/components/apps/viewport/surface";
 
 /**
  * The dialog starts to grow by this long after it opens, ms, though its drawing may not have
@@ -98,8 +98,8 @@ export function StageDialog({
 
 /**
  * The dialog's inside: the drawing across all of it, centered in the space the caption leaves
- * (a column on the left, or a band across the bottom on a phone), as the other apps' inspector
- * leaves it.
+ * (a column on the left, or a band across the bottom on a phone), as the apps' own
+ * card leaves it.
  */
 function StageView({
   drawing,

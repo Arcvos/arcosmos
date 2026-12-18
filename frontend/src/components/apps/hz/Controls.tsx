@@ -1,6 +1,11 @@
-import { cn } from "cn";
 import { Hint } from "#/components/apps/parts";
-import { toggle } from "#/components/apps/viewport/overlay";
+import {
+  GroupLabel,
+  SELECT,
+  Slider,
+  toggle,
+  ToggleButton,
+} from "#/components/apps/viewport/overlay";
 import { SIZE_CLASSES, SIZE_LABELS, type SizeClass } from "./chart";
 import { SIZE_LOOKS } from "./draw";
 import { DISTANCES, METHODS, sizesOf, type HzSearch } from "./search";
@@ -40,9 +45,9 @@ export function Controls({
   const distance = search.ly ?? null;
 
   return (
-    <div className="flex flex-col gap-2.5">
-      <div className="flex flex-col gap-1.5">
-        <span className="flex items-center gap-1 text-xs text-muted-foreground">
+    <div className="flex flex-col gap-3.5">
+      <div className="flex flex-col gap-2">
+        <GroupLabel>
           Sizes
           <Hint label="About the sizes">
             By the planet's radius as a paper measured it. Most planets up to 1.6 Earth radii that
@@ -50,7 +55,7 @@ export function Controls({
             the archive calculated from the mass alone counts as no measured radius, unless
             “Calculated radii” is on, and is drawn hollow.
           </Hint>
-        </span>
+        </GroupLabel>
         <div className="flex flex-wrap gap-1.5">
           {SIZE_CLASSES.map((size) => (
             <button
@@ -60,9 +65,12 @@ export function Controls({
               onClick={() => flip(size)}
               className={toggle(sizes.includes(size))}
             >
+              {/* The color its points are drawn in, whether they're shown or not. */}
               <span
-                className="size-2 rounded-full"
+                aria-hidden="true"
+                className="size-2.5 shrink-0 rounded-full border-2"
                 style={{
+                  borderColor: SIZE_LOOKS[size].color,
                   background: sizes.includes(size) ? SIZE_LOOKS[size].color : "transparent",
                 }}
               />
@@ -72,18 +80,19 @@ export function Controls({
         </div>
       </div>
 
-      <label className="flex items-center gap-2.5 text-xs">
-        <span className="flex w-16 shrink-0 items-center gap-1 text-muted-foreground">
-          Method
+      <div className="flex flex-col gap-2">
+        <GroupLabel>
+          Discovery method
           <Hint label="About the discovery method">
             How the planet was discovered. Transits find planets close to their star, so they crowd
             the left of the chart; radial velocities and imaging reach farther out.
           </Hint>
-        </span>
+        </GroupLabel>
         <select
+          aria-label="Discovery method"
           value={search.method ?? ""}
           onChange={(event) => onChange({ method: event.target.value || undefined })}
-          className="h-7 min-w-0 flex-1 rounded-md border border-border/70 bg-background/40 px-2 text-xs"
+          className={SELECT}
         >
           <option value="">Any method</option>
           {METHODS.map(([key, label]) => (
@@ -92,77 +101,46 @@ export function Controls({
             </option>
           ))}
         </select>
-      </label>
+      </div>
 
-      <label className="flex items-center gap-2.5 text-xs">
-        <span className="flex w-16 shrink-0 items-center gap-1 text-muted-foreground">
-          Within
+      <Slider
+        label="Within"
+        hint={
           <Hint label="About the distance">
             Only planets this near the Sun, by the distance the archive gives their system.
           </Hint>
-        </span>
-        <input
-          type="range"
-          min={0}
-          max={DISTANCES.length - 1}
-          step={1}
-          value={nearestStep(DISTANCES, distance)}
-          onChange={(event) => onChange({ ly: DISTANCES[Number(event.target.value)] ?? undefined })}
-          aria-valuetext={distance === null ? "any distance" : `${distance} light-years`}
-          className="h-1.5 min-w-0 flex-1 cursor-pointer accent-nebula"
-        />
-        <span className="w-24 shrink-0 text-right font-mono text-[11px] text-foreground/85 tabular-nums">
-          {distance === null ? "any distance" : `${distance.toLocaleString("en-US")} ly`}
-        </span>
-      </label>
+        }
+        steps={DISTANCES.length}
+        step={nearestStep(DISTANCES, distance)}
+        onStep={(step) => onChange({ ly: DISTANCES[step] ?? undefined })}
+        value={
+          distance === null ? "Any distance" : `${distance.toLocaleString("en-US")} light-years`
+        }
+      />
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <Toggle
+        <ToggleButton
           on={Boolean(search.calcr)}
           onClick={() => onChange({ calcr: search.calcr ? undefined : true })}
           title="Count a radius the archive calculated from the planet's mass by its value. Such a radius is an estimate of what a planet of that mass might be, often from a minimum mass"
         >
           Calculated radii
-        </Toggle>
-        <Toggle
+        </ToggleButton>
+        <ToggleButton
           on={search.calc === "hide"}
           onClick={() => onChange({ calc: search.calc === "hide" ? undefined : "hide" })}
           title="Leave out planets whose starlight the archive calculated from its star and orbit, rather than took from a paper"
         >
           Papers' starlight only
-        </Toggle>
-        <Toggle
+        </ToggleButton>
+        <ToggleButton
           on={Boolean(search.masses)}
           onClick={() => onChange({ masses: search.masses ? undefined : true })}
           title="Also draw the runaway-greenhouse edge for a planet of 0.1 and of 5 Earth masses: a heavier planet holds water closer in"
         >
           Other masses
-        </Toggle>
+        </ToggleButton>
       </div>
     </div>
-  );
-}
-
-function Toggle({
-  on,
-  onClick,
-  title,
-  children,
-}: {
-  on: boolean;
-  onClick: () => void;
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <button type="button" aria-pressed={on} title={title} onClick={onClick} className={toggle(on)}>
-      <span
-        className={cn(
-          "size-2 rounded-full border",
-          on ? "border-nebula-soft bg-nebula-soft" : "border-muted-foreground",
-        )}
-      />
-      {children}
-    </button>
   );
 }

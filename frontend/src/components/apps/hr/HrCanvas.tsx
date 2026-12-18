@@ -2,7 +2,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { MinusIcon, PlusIcon, RotateCcwIcon, SquareDashedMousePointerIcon } from "lucide-react";
 import { cn } from "cn";
 import { labelOfRow } from "#/components/apps/neighborhood/allStars";
-import { useViewport, ViewportButton, ViewportControls } from "#/components/apps/viewport/Viewport";
+import {
+  ButtonWord,
+  useViewport,
+  ViewportButton,
+  ViewportControls,
+} from "#/components/apps/viewport/Viewport";
+import { LABEL_GLASS } from "#/components/apps/viewport/surface";
 import { focusVisual, wheelPixels } from "#/components/apps/viewport/wheel";
 import type { Luminary } from "./bright";
 import { drawOverlay, type Marked } from "./draw";
@@ -54,6 +60,8 @@ const CLICK_SLOP = 5;
 const REACH = 12;
 /** One of the brightest stars' marks is taken within this, before any plotted star. */
 const MARK_REACH = 9;
+/** How far down the frame the full screen button in its corner reaches, with space, CSS pixels. */
+const CORNER = 66;
 /** How much one press of a zoom button or key scales the view. */
 const BUTTON_STEP = 1.6;
 /** A dragged box smaller than this, CSS pixels, clears the selection instead of making one. */
@@ -66,9 +74,9 @@ type Gesture =
 
 /**
  * The diagram: every shown star as a point of light at its color and absolute magnitude,
- * under the axes and guides, filling the space the Viewport's inspector leaves. Drag pans it;
- * scrolling, a pinch, a double click and the + and - keys zoom; a click picks the star under the cursor; Shift + drag, or a drag with `brushing` on,
- * selects a box of stars.
+ * under the axes and guides, filling the space the Viewport's interface leaves. Drag pans it;
+ * scrolling, a pinch, a double click and the + and - keys zoom; a click picks the star under
+ * the cursor; Shift + drag, or a drag with `brushing` on, selects a box of stars.
  */
 export function HrCanvas({
   plotted,
@@ -116,11 +124,13 @@ export function HrCanvas({
   const margin = narrow
     ? { left: 44, right: 40, top: 38, bottom: 42 }
     : { left: 58, right: 58, top: 40, bottom: 44 };
+  // With nothing above it, its corner keeps under the full screen button.
+  const top = Math.max(insets.top, CORNER - margin.top) + margin.top;
   const rect: Rect = {
     left: insets.left + margin.left,
-    top: insets.top + margin.top,
+    top,
     width: Math.max(40, size.width - insets.left - insets.right - margin.left - margin.right),
-    height: Math.max(40, size.height - insets.top - insets.bottom - margin.top - margin.bottom),
+    height: Math.max(40, size.height - top - insets.bottom - margin.bottom),
   };
 
   const view = useRef<View>(HOME);
@@ -551,40 +561,48 @@ export function HrCanvas({
 
       <ViewportControls>
         <ViewportButton
+          data-control="zoom"
+          aria-label="Zoom out"
+          title="Zoom out (−)"
+          onClick={() => zoomMiddle(1 / BUTTON_STEP)}
+        >
+          <MinusIcon />
+        </ViewportButton>
+        <ViewportButton
+          data-control="zoom"
           aria-label="Zoom in"
           title="Zoom in (+)"
           onClick={() => zoomMiddle(BUTTON_STEP)}
         >
           <PlusIcon />
         </ViewportButton>
-        <ViewportButton
-          aria-label="Zoom out"
-          title="Zoom out (-)"
-          onClick={() => zoomMiddle(1 / BUTTON_STEP)}
-        >
-          <MinusIcon />
-        </ViewportButton>
+        <span data-control="divider" aria-hidden="true" className="hidden" />
         <ViewportButton
           aria-label="Show the whole diagram"
           title="Whole diagram (0)"
           onClick={() => setView(HOME)}
         >
           <RotateCcwIcon />
+          <ButtonWord>Reset</ButtonWord>
         </ViewportButton>
         <ViewportButton
           aria-label="Select a box of stars"
           aria-pressed={brushing}
           title="Select a box of stars (B, or Shift + drag)"
           onClick={() => onBrushing(!brushing)}
-          className={cn(brushing && "bg-nebula/30 text-foreground")}
+          className="aria-pressed:bg-nebula/40"
         >
           <SquareDashedMousePointerIcon />
+          <ButtonWord>Select</ButtonWord>
         </ViewportButton>
       </ViewportControls>
 
       {brushing && (
         <p
-          className="pointer-events-none absolute rounded bg-background/50 px-1.5 py-0.5 text-right text-[11px] text-muted-foreground backdrop-blur-sm"
+          className={cn(
+            LABEL_GLASS,
+            "pointer-events-none absolute px-2 py-1 text-right text-[13px] text-muted-foreground",
+          )}
           style={{
             right: size.width - rect.left - rect.width + 8,
             bottom: size.height - rect.top - rect.height + 8,

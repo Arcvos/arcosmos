@@ -11,7 +11,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "cn";
-import { Eyebrow, toggle } from "#/components/apps/viewport/overlay";
+import { GroupLabel, toggle } from "#/components/apps/viewport/overlay";
+import { CHIP, MAIN, PLAIN_BUTTON, QUIET } from "#/components/apps/viewport/surface";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Textarea } from "#/components/ui/textarea";
@@ -53,8 +54,8 @@ export interface LabTool {
   onToggle: (on: boolean) => void;
 }
 
-/** A step's text and question. The inspector they sit in scrolls as a whole. */
-const BODY = "flex flex-col gap-2.5";
+/** A step's text and question. The card they sit in scrolls as a whole. */
+const BODY = "flex flex-col gap-3";
 
 /**
  * An activity in an instrument's panel: the step at `index` with its question, or, one past
@@ -139,24 +140,19 @@ export function LabStep<S, D>({
         </div>
         <div className="flex items-center gap-1.5">
           {index > 0 && (
-            <Button asChild variant="ghost" size="sm">
-              <PageAnchor link={link(index - 1)}>
-                <ArrowLeftIcon data-icon="inline-start" />
-                Back
-              </PageAnchor>
-            </Button>
+            <PageAnchor link={link(index - 1)} className={cn(CHIP, QUIET)}>
+              <ArrowLeftIcon />
+              Back
+            </PageAnchor>
           )}
           {step && (
-            <Button
-              asChild
-              size="sm"
-              variant={settled(answers.outcomes[step.id]) ? "default" : "outline"}
+            <PageAnchor
+              link={link(index + 1)}
+              className={cn(CHIP, settled(answers.outcomes[step.id]) && MAIN)}
             >
-              <PageAnchor link={link(index + 1)}>
-                {index === steps.length - 1 ? "Finish" : "Next"}
-                <ArrowRightIcon data-icon="inline-end" />
-              </PageAnchor>
-            </Button>
+              {index === steps.length - 1 ? "Finish" : "Next"}
+              <ArrowRightIcon />
+            </PageAnchor>
           )}
         </div>
       </div>
@@ -277,7 +273,7 @@ function StepBody<S, D>({
         <p className="text-sm leading-relaxed font-medium">{question.ask}</p>
 
         {question.kind === "choice" && (
-          <div role="radiogroup" aria-label={question.ask} className="flex flex-col gap-1">
+          <div role="radiogroup" aria-label={question.ask} className="flex flex-col gap-1.5">
             {question.options.map((option, i) => {
               const chosen = locked ? outcome?.answer === option : choice === i;
               return (
@@ -293,14 +289,14 @@ function StepBody<S, D>({
                   }}
                   className={cn(
                     toggle(chosen),
-                    "h-auto min-h-7.5 justify-start py-1 text-left whitespace-normal disabled:opacity-100",
+                    "h-auto min-h-9.5 justify-start py-2 text-left leading-snug whitespace-normal disabled:opacity-100",
                     locked && !chosen && "disabled:opacity-50",
                   )}
                 >
                   <span
                     className={cn(
                       "size-2 shrink-0 rounded-full border",
-                      chosen ? "border-nebula-soft bg-nebula-soft" : "border-muted-foreground",
+                      chosen ? "border-white bg-white" : "border-muted-foreground",
                     )}
                   />
                   {option}
@@ -322,7 +318,7 @@ function StepBody<S, D>({
               autoComplete="off"
               aria-label={question.kind === "predict" ? "Your prediction" : "Your answer"}
               placeholder={question.kind === "predict" ? "Your prediction" : "Your answer"}
-              className="h-8 w-36 font-mono"
+              className="h-10 w-40 font-mono"
             />
             <span className="text-muted-foreground">{question.unit}</span>
           </label>
@@ -354,7 +350,7 @@ function StepBody<S, D>({
           </button>
         )}
 
-        {problem && <p className="text-xs leading-relaxed text-warm">{problem}</p>}
+        {problem && <p className="text-[13px] leading-relaxed text-warm">{problem}</p>}
 
         {outcome && (
           <div
@@ -362,7 +358,7 @@ function StepBody<S, D>({
             ref={result}
             role="status"
             className={cn(
-              "flex flex-col gap-1.5 rounded-lg border px-2.5 py-2 text-xs leading-relaxed",
+              "flex flex-col gap-1.5 rounded-xl border px-3 py-2.5 text-[13px] leading-relaxed",
               outcome.verdict === "incorrect"
                 ? "border-warm/50 bg-warm/10"
                 : "border-nebula/50 bg-nebula/15",
@@ -390,9 +386,9 @@ function StepBody<S, D>({
         )}
 
         {!locked && (
-          <Button type="submit" size="sm" variant="secondary" className="self-start">
+          <button type="submit" className={cn(PLAIN_BUTTON, "self-start")}>
             {submitLabel}
-          </Button>
+          </button>
         )}
       </form>
     </div>
@@ -434,7 +430,7 @@ function Report<S, D>({
             <li key={s.id}>
               <PageAnchor
                 link={link(i)}
-                className="flex items-baseline justify-between gap-3 rounded-md px-1.5 py-1 text-xs hover:bg-muted/50"
+                className="flex items-baseline justify-between gap-3 rounded-md px-1.5 py-1.5 text-[13px] hover:bg-white/7"
               >
                 <span className="min-w-0 truncate">
                   {i + 1}. {s.title}
@@ -456,19 +452,20 @@ function Report<S, D>({
           );
         })}
       </ol>
-      <label className="flex flex-col gap-1">
-        <Eyebrow>Your name, for the report</Eyebrow>
+      <label className="flex flex-col gap-1.5">
+        <GroupLabel>Your name, for the report</GroupLabel>
         <Input
           value={answers.student}
           onChange={(event) => answers.setStudent(event.target.value)}
           autoComplete="off"
           maxLength={120}
-          className="h-8"
+          className="h-10"
         />
       </label>
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          size="sm"
+        <button
+          type="button"
+          className={PLAIN_BUTTON}
           onClick={() =>
             printHtml(
               reportHtml({
@@ -481,15 +478,17 @@ function Report<S, D>({
             )
           }
         >
-          <PrinterIcon data-icon="inline-start" />
+          <PrinterIcon />
           Print or save as PDF
-        </Button>
-        <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
-          <PageAnchor link={link(0)} onClick={() => answers.clear()}>
-            <RotateCcwIcon data-icon="inline-start" />
-            Start over
-          </PageAnchor>
-        </Button>
+        </button>
+        <PageAnchor
+          link={link(0)}
+          onClick={() => answers.clear()}
+          className={cn(PLAIN_BUTTON, QUIET)}
+        >
+          <RotateCcwIcon />
+          Start over
+        </PageAnchor>
       </div>
     </div>
   );

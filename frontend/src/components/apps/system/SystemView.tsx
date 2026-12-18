@@ -2,11 +2,18 @@ import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { roundToSignificant, type HabitableZone } from "@arcosmos/astronomy";
 import type { CatalogInfo, Measurement } from "api/rpc";
-import { ArrowDownIcon, ArrowRightIcon } from "lucide-react";
+import { ArrowRightIcon, FileTextIcon, TableIcon } from "lucide-react";
 import { cn } from "cn";
 import { inProse } from "#/components/apps/head-text";
 import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
-import { catalogShortName, formatMeasurement, formatUncertainty } from "#/components/apps/format";
+import {
+  catalogShortName,
+  formatMeasurement,
+  formatPublished,
+  formatUncertainty,
+  oneSigma,
+} from "#/components/apps/format";
+import { inLightYears } from "#/components/apps/pick/starInfo";
 import {
   CompactUncertainty,
   Hint,
@@ -18,10 +25,10 @@ import {
   TypeBadge,
 } from "#/components/apps/parts";
 import type { Example } from "#/components/apps/SearchForm";
+import { BesideIcon, CardPart, PickSection, Tile, Tiles } from "#/components/apps/viewport/card";
 import {
-  Eyebrow,
   Facts,
-  OverlayCard,
+  FINE_PRINT,
   segment,
   SEGMENTS,
   type Fact as KeyFact,
@@ -39,7 +46,8 @@ import { LabActivity } from "#/components/labs/LabActivity";
 import { LabFind } from "#/components/labs/LabFind";
 import { useAnswers } from "#/components/labs/useAnswers";
 import type { HzLab, PickedPlanet, Situation } from "#/components/apps/hz/lab";
-import { Button } from "#/components/ui/button";
+import { planetRadius } from "#/components/apps/sizes/radius";
+import { PLAIN_BUTTON } from "#/components/apps/viewport/surface";
 import { Card } from "#/components/ui/card";
 import { PlanetZone, ZoneControls, ZoneNotes, type PlacedPlanet } from "./HabitableZone";
 import { OrbitControls, OrbitDiagram, canPlay, scaleFor } from "./OrbitDiagram";
@@ -51,6 +59,7 @@ import type { ZoneView } from "./search";
 import type { ObjectSummary, Planet, SolutionsEntry, SystemBody, SystemStar } from "./types";
 import { useSolarSystem } from "./useSolarSystem";
 import {
+  PLACE_LABELS,
   edgesOf,
   hostStar,
   planetPlace,
@@ -355,19 +364,28 @@ export function SystemView({
   const distance = host && hostValue(host.measurements, "distance");
   const sourceOf = (m: Measurement) =>
     `${catalogShortName(m.source.catalog, catalogs)}${m.source.release ? ` ${m.source.release}` : ""}`;
+  const sigma = distance ? oneSigma(distance) : null;
+  const away =
+    distance &&
+    typeof distance.value === "number" &&
+    distance.unit === "pc" &&
+    inLightYears({
+      value: distance.value,
+      unit: "pc",
+      uncertainty: sigma === null ? null : { value: sigma },
+    });
   const facts: KeyFact[] = [
-    { label: "Planets", value: planets.length },
     ...(stars.length > 1 ? [{ label: "Stars", value: stars.length }] : []),
     ...(type
       ? [{ label: "Spectral type", value: String(type.value), source: sourceOf(type) }]
       : []),
-    ...(distance
+    ...(distance && away
       ? [
           {
-            label: "Distance",
-            value: formatMeasurement(distance),
-            extra: <CompactUncertainty u={distance.uncertainty} />,
-            source: sourceOf(distance),
+            label: "Light-years away",
+            value: away.value,
+            extra: away.error && `± ${away.error}`,
+            source: `From the distance ${formatPublished(distance)} ${distance.unit} in ${sourceOf(distance)}.`,
           },
         ]
       : []),
@@ -387,12 +405,19 @@ export function SystemView({
     zoneStar && zoneState.zone
       ? zoneFactsOf(zoneStar, zoneState.zone, sourceOf, host?.object.canonical_name ?? "")
       : [];
-  // The app's inspector. A lab's card says whose system it is in words, and shows the zone's
+  // The app's card. A lab's says whose system it is in words, and shows the zone's
   // facts only for a step that reads them.
   const header: PanelHeader = {
-    eyebrow: planets.length > 0 ? "Planets of" : "System of",
+    lead: planets.length > 0 ? "Planets of" : "System of",
     title: name.canonical_name,
-    badge: <TypeBadge type={name.object_type} />,
+    kind: isSun ? "The Solar System" : "Planetary system",
+    figure: {
+      value: String(planets.length),
+      unit: planets.length === 1 ? "known planet" : "known planets",
+      source: isSun
+        ? "The Sun's planets, as the IAU lists them."
+        : "The NASA Exoplanet Archive's confirmed planets, matched to their host star by name.",
+    },
     note: <FoundBy foundBy={foundBy} target={target} system={system?.object ?? null} />,
     facts,
     origin,
@@ -433,7 +458,7 @@ export function SystemView({
   const controls = (
     <>
       {marking && host && drawn.length > 0 && (
-        <p className="text-xs leading-relaxed text-muted-foreground">
+        <p className={FINE_PRINT}>
           {marked.length === 0
             ? "Click a planet on the diagram to mark it, and again to unmark it."
             : `Marked: ${marked
@@ -443,7 +468,15 @@ export function SystemView({
         </p>
       )}
       {host && drawn.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
+        <CardPart
+          label="Distance scale"
+          hint={
+            <Hint label="About the scales">
+              Linear draws every distance true to the others. Log gives each tenfold step outward
+              the same room, so planets close to their star and far from it show together.
+            </Hint>
+          }
+        >
           {hosts.length > 1 && (
             <div
               role="group"
@@ -472,23 +505,25 @@ export function SystemView({
             onPlay={setPlaying}
             playable={canPlay(drawn)}
           />
-        </div>
+        </CardPart>
       )}
       {host && drawn.length > 0 && onZoneView && (!activity || step?.controls) && (
-        <ZoneControls
-          view={zoneView}
-          onView={onZoneView}
-          hostName={host.object.canonical_name}
-          isSun={isSun}
-          measured={zoneState.measured}
-          star={zoneState.star}
-          zone={zoneState.zone}
-          reach={reach}
-          innermost={innermost}
-          solar={solar}
-          why={zoneWhy}
-          catalogs={catalogs}
-        />
+        <CardPart>
+          <ZoneControls
+            view={zoneView}
+            onView={onZoneView}
+            hostName={host.object.canonical_name}
+            isSun={isSun}
+            measured={zoneState.measured}
+            star={zoneState.star}
+            zone={zoneState.zone}
+            reach={reach}
+            innermost={innermost}
+            solar={solar}
+            why={zoneWhy}
+            catalogs={catalogs}
+          />
+        </CardPart>
       )}
     </>
   );
@@ -507,6 +542,8 @@ export function SystemView({
       examples={examples}
       inline={inline}
       help={orbitHelp}
+      // A planet is always picked, the first until another is, so the system leads.
+      pickLast
     >
       {controls}
     </ViewportPanel>
@@ -631,27 +668,25 @@ export function SystemView({
               planet={picked}
               catalogs={catalogs}
               // No page below the frame for its parameter sets to be read on.
-              fullscreen
+              below={false}
               sets={setCounts.get(picked.id) ?? 0}
               zone={zoneShown ? pickedZone : null}
             />
           )
         }
       >
-        <p className="text-xs leading-relaxed text-muted-foreground">
+        <p className={FINE_PRINT}>
           The system of {name.canonical_name}.{" "}
           <FoundBy foundBy={foundBy} target={target} system={system?.object ?? null} />
         </p>
         {hosts.length === 0 && (
-          <p className="text-xs leading-relaxed text-muted-foreground">
+          <p className={FINE_PRINT}>
             No planets are known around {name.canonical_name}
             {stars.length > 1 ? "'s stars" : ""}, so there are no orbits to draw.
           </p>
         )}
         <Notices notices={notices} />
-        {zoneWhy && !step?.controls && (
-          <p className="text-xs leading-relaxed text-muted-foreground">{zoneWhy}</p>
-        )}
+        {zoneWhy && !step?.controls && <p className={FINE_PRINT}>{zoneWhy}</p>}
         {step?.facts && <Facts facts={zoneFacts} columns={2} />}
         {controls}
         {onSearch && (
@@ -682,16 +717,16 @@ export function SystemView({
       <Viewport
         pending={pending}
         panel={panel(false)}
-        bottom={(fullscreen) =>
-          picked ? (
+        pick={(fullscreen) =>
+          picked && (
             <PlanetSummary
               planet={picked}
               catalogs={catalogs}
-              fullscreen={fullscreen}
+              below={!fullscreen}
               sets={setCounts.get(picked.id) ?? 0}
               zone={zoneShown ? pickedZone : null}
             />
-          ) : null
+          )
         }
       >
         {diagram}
@@ -828,17 +863,18 @@ const PLANET_FACTS: [quantity: string, label: string][] = [
   ["equilibrium_temperature", "Temperature"],
 ];
 
-/** The selected planet, in the inspector: its key composite values. */
+/** The selected planet, as a section of the card: its key composite values. */
 function PlanetSummary({
   planet,
   catalogs,
-  fullscreen,
+  below,
   sets,
   zone,
 }: {
   planet: Planet;
   catalogs: CatalogInfo[];
-  fullscreen: boolean;
+  /** The page below the frame can be reached, with the planet's parameter sets on it. */
+  below: boolean;
   /** How many parameter sets the archive publishes for it. */
   sets: number;
   /** Where it sits against the habitable zone drawn, if one is. */
@@ -849,14 +885,43 @@ function PlanetSummary({
     const m = hostValue(planet.measurements, quantity);
     return m ? [{ label, m }] : [];
   });
+  // As the size comparison draws a planet: by a radius a paper published.
+  const sized = planetRadius(planet) !== null;
   return (
-    <OverlayCard>
-      <div className="flex flex-col gap-0.5">
-        <Eyebrow>Selected planet</Eyebrow>
-        <span className="font-medium">
-          <ObjectLink object={planet} />
-        </span>
-      </div>
+    <PickSection
+      label="Selected planet"
+      pickKey={planet.id}
+      title={planet.canonical_name}
+      kind={zone ? PLACE_LABELS[zone.place.place] : "Planet"}
+    >
+      <Tiles label="What to do with this planet">
+        {sized && (
+          <Tile asChild>
+            <Link
+              to="/apps/sizes"
+              search={{ a: "Earth", b: planet.id }}
+              title="Compare its size with Earth's"
+            >
+              <BesideIcon />
+              Beside Earth
+            </Link>
+          </Tile>
+        )}
+        {below && sets > 0 && (
+          <Tile asChild>
+            <a href="#solutions" title="Every published parameter set, under the diagram">
+              <TableIcon />
+              {sets === 1 ? "1 set" : `${sets} sets`} of values
+            </a>
+          </Tile>
+        )}
+        <Tile asChild>
+          <Link {...objectLink(idPath(planet))} title="Every value the API gives for it">
+            <FileTextIcon />
+            Full page
+          </Link>
+        </Tile>
+      </Tiles>
       {facts.length > 0 ? (
         <Facts
           columns={2}
@@ -867,20 +932,12 @@ function PlanetSummary({
           }))}
         />
       ) : (
-        <p className="text-xs text-muted-foreground">
+        <p className={FINE_PRINT}>
           The {catalogShortName(ARCHIVE, catalogs)} publishes no composite orbit or size for it.
         </p>
       )}
       {zone && <PlanetZone {...zone} catalogs={catalogs} />}
-      {!fullscreen && sets > 0 && (
-        <Button asChild variant="ghost" size="xs" className="self-start text-nebula-soft">
-          <a href="#solutions">
-            Every published parameter set
-            <ArrowDownIcon data-icon="inline-end" />
-          </a>
-        </Button>
-      )}
-    </OverlayCard>
+    </PickSection>
   );
 }
 
@@ -920,10 +977,10 @@ function HostCard({
       <div className="flex flex-col gap-5 px-5 py-5 sm:px-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex flex-col gap-1">
-            <span className="text-xs tracking-[0.14em] text-muted-foreground uppercase">
+            <span className={FINE_PRINT}>
               {host.kind === "system" ? "Orbiting the system" : "Host star"}
             </span>
-            <h3 className="text-xl font-medium">
+            <h3 className="font-display text-xl leading-tight font-black font-stretch-125%">
               <ObjectLink object={host.object} />
             </h3>
             {host.kind === "system" && (
@@ -934,12 +991,10 @@ function HostCard({
               </p>
             )}
           </div>
-          <Button asChild variant="ghost" size="sm" className="text-nebula-soft">
-            <Link {...objectLink(idPath(host.object))}>
-              Object lookup
-              <ArrowRightIcon data-icon="inline-end" />
-            </Link>
-          </Button>
+          <Link {...objectLink(idPath(host.object))} className={PLAIN_BUTTON}>
+            Object lookup
+            <ArrowRightIcon />
+          </Link>
         </div>
 
         {facts.length > 0 && (
@@ -949,18 +1004,18 @@ function HostCard({
                 const uncertainty = formatUncertainty(m.uncertainty);
                 return (
                   <div key={quantity} className="flex min-w-0 flex-col gap-0.5">
-                    <dt className="text-xs text-muted-foreground">{FACT_LABELS[quantity]}</dt>
+                    <dt className="text-[13px] text-muted-foreground">{FACT_LABELS[quantity]}</dt>
                     <dd className="flex flex-col">
-                      <span className="font-mono text-sm wrap-break-word tabular-nums">
+                      <span className="text-[15px] font-semibold wrap-break-word tabular-nums">
                         {formatMeasurement(m)}
                       </span>
                       {uncertainty && (
-                        <span className="font-mono text-[11px] wrap-break-word text-muted-foreground tabular-nums">
+                        <span className="text-[13px] wrap-break-word text-muted-foreground tabular-nums">
                           {uncertainty}
                         </span>
                       )}
                       {!oneCatalog && (
-                        <span className="text-[11px] text-muted-foreground">
+                        <span className="text-[13px] text-muted-foreground">
                           {catalogShortName(m.source.catalog, catalogs)}
                         </span>
                       )}
@@ -970,7 +1025,7 @@ function HostCard({
               })}
             </dl>
             {oneCatalog && (
-              <p className="text-xs text-muted-foreground">
+              <p className="text-[13px] text-muted-foreground">
                 As the {catalogShortName(oneCatalog, catalogs)} publishes them.
               </p>
             )}
@@ -987,7 +1042,7 @@ function HostCard({
           onHover={onHover}
           onCompare={onCompare}
         />
-        <p className="px-4 py-3 text-xs text-muted-foreground">
+        <p className="px-4 py-3 text-[13px] text-muted-foreground">
           {fromArchive
             ? "The NASA Exoplanet Archive's composite values, exactly as published."
             : `Values exactly as published, from the ${[...planetCatalogs].map((c) => catalogShortName(c, catalogs)).join(" and ")}.`}{" "}
@@ -1001,7 +1056,7 @@ function HostCard({
 /** What the diagram's marks mean, and what in it is published and what isn't. */
 function Legend() {
   return (
-    <section className="flex flex-col gap-3 text-xs leading-relaxed text-muted-foreground">
+    <section className="flex flex-col gap-3 text-[13px] leading-relaxed text-muted-foreground">
       <PanelHeading>Reading the diagram</PanelHeading>
       <ul className="flex flex-col gap-1.5">
         <li className="flex items-center gap-2.5">
@@ -1061,7 +1116,7 @@ function StarsSection({
                   <ObjectLink object={star.object} className="text-base" />
                   <TypeBadge type={star.object.object_type} />
                 </div>
-                <dl className="flex flex-col gap-1 text-xs text-muted-foreground">
+                <dl className="flex flex-col gap-1 text-[13px] text-muted-foreground">
                   {type && (
                     <div className="flex gap-1.5">
                       <dt>Spectral type</dt>

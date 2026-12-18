@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { SearchIcon } from "lucide-react";
+import { cn } from "cn";
 import { NameCompletionBox } from "#/components/apps/NameCompletion";
-import { SubmitButton } from "#/components/apps/viewport/ViewportPanel";
+import { SubmitButton } from "#/components/apps/viewport/SearchBox";
+import { SEARCH_BOX } from "#/components/apps/viewport/surface";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "#/components/ui/input-group";
 import type { AppLabel } from "#/server/api";
 
 /**
  * A lab's search box, in its card: finds a planet or star on the instrument in place, as
- * an app's inspector does (a step may say "use the search box"). Names complete as they're
+ * an app's search does (a step may say "use the search box"). Names complete as they're
  * typed, with the instrument's app label; picking one searches for it.
  */
 export function LabFind({
@@ -54,8 +56,14 @@ export function LabFind({
         }}
       >
         {(completion) => (
-          <InputGroup className="h-9 rounded-lg bg-card/70 pr-1 dark:bg-card/70">
-            <InputGroupAddon className="pl-3">
+          <InputGroup
+            // On the lab's glass already, so a box of its own and no shadow.
+            className={cn(
+              SEARCH_BOX,
+              "h-11 bg-white/5 shadow-none backdrop-blur-none dark:bg-white/5",
+            )}
+          >
+            <InputGroupAddon>
               <SearchIcon className="size-4" />
             </InputGroupAddon>
             <InputGroupInput
@@ -67,7 +75,6 @@ export function LabFind({
               spellCheck={false}
               maxLength={200}
               required
-              className="text-sm"
             />
             <InputGroupAddon align="inline-end">
               <SubmitButton pending={pending} label={submitLabel} />

@@ -6,7 +6,7 @@
 //
 // From a wider screen up, the steps and the card sit at the top right, and the drawing is
 // given the frame's free area left of the card and below the top row, as an app's Viewport
-// gives a visual what its inspector leaves (useViewport().insets): a chart or an orbit
+// gives a visual what its card leaves (useViewport().insets): a chart or an orbit
 // diagram keeps every planet out from under the card. On a phone the frame's own reserves
 // stand, the steps across the top and the card across the bottom.
 import { useEffect, useMemo, useState } from "react";

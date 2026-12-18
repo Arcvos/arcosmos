@@ -1,7 +1,7 @@
-// Where a viewport's visual should sit: the part of the frame the inspector leaves free.
-// On a desktop the inspector is a column down the left, so it takes that column off; on a
-// phone it is a sheet across the bottom, so it takes a band off the bottom. Slid away, it
-// takes nothing.
+// Where a viewport's visual should sit: the part of the frame the interface leaves free.
+// On a desktop the card is a column down the left, so it takes that column off; on a phone it
+// is a sheet across the bottom, so it takes a band off the bottom. Hidden, it takes nothing.
+// A visual beside the card, not under it, also keeps clear of the search and the dock.
 
 /** CSS pixels taken off each edge of the frame. */
 export interface Insets {
@@ -30,29 +30,37 @@ export interface FrameSize {
 const width = (b: Box) => b.right - b.left;
 const height = (b: Box) => b.bottom - b.top;
 
-/** An inspector this share of the frame's width or wider is a sheet across its bottom. */
+/** A card this share of the frame's width or wider is a sheet across its bottom. */
 const BAND = 0.6;
 /** The visual keeps at least this share of the frame's width and height, or the insets go. */
 const KEEP_WIDTH = 0.45;
 const KEEP_HEIGHT = 0.4;
 
-/** What the inspector, while open, takes off the frame. Null for one slid away. */
-export function insetsOf(frame: FrameSize, inspector: Box | null): Insets {
-  const insets = { ...NO_INSETS };
-  if (!inspector || width(inspector) === 0 || height(inspector) === 0) return insets;
-  if (width(inspector) >= frame.width * BAND) {
-    insets.bottom = Math.max(0, frame.height - inspector.top);
-  } else {
-    insets.left = Math.max(0, inspector.right);
+/**
+ * What the card, while it shows (null while it's hidden), and the bands reserved at the top
+ * and bottom for the search and the dock take off the frame.
+ */
+export function insetsOf(
+  frame: FrameSize,
+  card: Box | null,
+  reserved: { top: number; bottom: number } = { top: 0, bottom: 0 },
+): Insets {
+  const insets = { ...NO_INSETS, ...reserved };
+  if (card && width(card) > 0 && height(card) > 0) {
+    if (width(card) >= frame.width * BAND) {
+      insets.bottom = Math.max(insets.bottom, frame.height - card.top);
+    } else {
+      insets.left = Math.max(0, card.right);
+    }
   }
   if (frame.width - insets.left - insets.right < frame.width * KEEP_WIDTH) {
     insets.left = 0;
     insets.right = 0;
   }
-  if (frame.height - insets.top - insets.bottom < frame.height * KEEP_HEIGHT) {
-    insets.top = 0;
-    insets.bottom = 0;
-  }
+  // In a short frame the band at the top goes first: the search covers little.
+  const short = () => frame.height - insets.top - insets.bottom < frame.height * KEEP_HEIGHT;
+  if (short()) insets.top = 0;
+  if (short()) insets.bottom = 0;
   return insets;
 }
 

@@ -1,7 +1,8 @@
-// What a picked star's card shows (StarCard.tsx), in one shape for every kind of pick: the
-// map's own stars (StarDetails.tsx), the sky's brightest, a searched star it doesn't draw as
-// its own, and the Gaia field's (FieldStarDetails.tsx). Its key values are for reading at a
-// glance, an error cut to two digits; every published value is in full among all values.
+// What the card says of a picked star (StarPick.tsx), in one shape for every kind of pick in
+// every app: a nearby-stars row (nearbyStar.tsx), one of the sky's brightest (brightStar.tsx),
+// and the Gaia viewer's own kinds (gaia/StarDetails.tsx, gaia/FieldStarDetails.tsx). Its key
+// values are for reading at a glance, an error cut to two digits; every published value is in
+// full among all values.
 import {
   formatDec,
   formatRa,
@@ -10,8 +11,10 @@ import {
   roundToUncertainty,
 } from "#/components/apps/format";
 import type { Estimate } from "#/components/apps/portrait/estimate";
-import { LY_PER_PC, type Rgb } from "./stars";
-import type { Quantity } from "./values";
+import { LY_PER_PC, type Rgb } from "#/components/apps/neighborhood/stars";
+import type { Quantity } from "#/components/apps/neighborhood/values";
+import type { CardNote, CardStatus, Figure, FullValue } from "#/components/apps/viewport/card";
+import type { Fact } from "#/components/apps/viewport/overlay";
 
 /** A value at a glance, large, with its error beneath it. */
 export interface KeyValue {
@@ -20,28 +23,12 @@ export interface KeyValue {
   error?: string | null;
   /** Where it comes from, on hover. */
   source: React.ReactNode;
-  /** Shown beside a star's color: the color the map draws it in. */
+  /** Shown with a dot of the color the star is drawn in: its own color. */
   swatch?: boolean;
 }
 
-/** A value in full, in the list of all of them. */
-export interface FullValue {
-  label: string;
-  value: React.ReactNode;
-  /** Under the value, muted. */
-  extra?: React.ReactNode;
-  source?: React.ReactNode;
-}
-
-/** Something to know of the star's values: a caution, or a plain note. */
-export interface StarNote {
-  tone: "warn" | "info";
-  title: string;
-  text: React.ReactNode;
-}
-
 export interface StarInfo {
-  /** The pick's key on the map. */
+  /** The pick's key on the visual. */
   key: string;
   title: string;
   /** What it is in a word, until its portrait says more ("Red dwarf with flares"). */
@@ -53,8 +40,8 @@ export interface StarInfo {
   /** From the Sun, in light-years. */
   distance: { value: string; error: string | null; source: React.ReactNode } | null;
   /** How naming it is going: a field star's, whose id and name load after the pick. */
-  status: { text: string; tone: "busy" | "plain" | "error" } | null;
-  /** The color the map draws it in. */
+  status: CardStatus | null;
+  /** The color it's drawn in. */
   color: Rgb;
   /** Its Arcosmos object, which its portrait, its page and measuring need. */
   objectId: string | null;
@@ -66,7 +53,50 @@ export interface StarInfo {
   besideSun: boolean;
   keyValues: KeyValue[];
   values: FullValue[];
-  notes: StarNote[];
+  notes: CardNote[];
+}
+
+/** A pick known by its name alone, until its record loads, or where it didn't. */
+export function bareStarInfo(pick: Pick<StarInfo, "key" | "title"> & Partial<StarInfo>): StarInfo {
+  return {
+    kind: "Star",
+    designation: null,
+    listed: null,
+    distance: null,
+    status: null,
+    color: [255, 255, 255],
+    objectId: null,
+    measurable: false,
+    planets: 0,
+    besideSun: false,
+    keyValues: [],
+    values: [],
+    notes: [],
+    ...pick,
+  };
+}
+
+/** Its key values as the card lists them. */
+export function keyFacts({ keyValues, color }: Pick<StarInfo, "keyValues" | "color">): Fact[] {
+  return keyValues.map((v) => ({
+    label: v.label,
+    value: v.value,
+    extra: v.error ? `± ${v.error}` : undefined,
+    source: v.source,
+    swatch: v.swatch ? `rgb(${color.join(" ")})` : undefined,
+  }));
+}
+
+/** Its distance from the Sun as the card's one number. */
+export function distanceFigure({ distance }: Pick<StarInfo, "distance">): Figure | null {
+  return (
+    distance && {
+      value: distance.value,
+      unit: "light-years away",
+      error: distance.error && `± ${distance.error} ly`,
+      source: distance.source,
+    }
+  );
 }
 
 /** A share as a whole percentage. */
@@ -168,7 +198,7 @@ export function positionValues(
 }
 
 /** The card's note on an estimated type. */
-export function estimateNote({ kind }: Pick<Estimate, "kind">): StarNote {
+export function estimateNote({ kind }: Pick<Estimate, "kind">): CardNote {
   return {
     tone: "info",
     title: "Its type is an estimate",

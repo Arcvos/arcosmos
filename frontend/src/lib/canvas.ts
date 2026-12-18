@@ -1,6 +1,10 @@
 export interface RenderLoop {
-  /** Draws one frame at the current time. Use after a resize while paused. */
-  redraw: () => void;
+  /**
+   * Draws one frame at the current time. Use after a resize while paused. While it runs, the
+   * next frame is soon enough, unless `now`: a resize clears the canvas, which would show
+   * blank until then.
+   */
+  redraw: (now?: boolean) => void;
   stop: () => void;
 }
 
@@ -58,8 +62,8 @@ export function startRenderLoop(
   frame(time, 0);
 
   return {
-    redraw: () => {
-      if (!raf) frame(time, 0);
+    redraw: (now = false) => {
+      if (now || !raf) frame(time, 0);
     },
     stop: () => {
       pause();

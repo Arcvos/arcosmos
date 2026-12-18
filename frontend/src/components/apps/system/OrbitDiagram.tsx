@@ -319,8 +319,8 @@ export function OrbitControls({
   playable: boolean;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <div role="group" aria-label="Distance scale" className={SEGMENTS}>
+    <div className="flex items-center gap-2">
+      <div role="group" aria-label="Distance scale" className={cn(SEGMENTS, "flex-1 sm:max-w-56")}>
         {(["linear", "log"] as const).map((s) => (
           <button
             key={s}
@@ -329,7 +329,7 @@ export function OrbitControls({
             onClick={() => onScale(s)}
             className={segment(scale === s)}
           >
-            {s === "linear" ? "Linear" : "Log scale"}
+            {s === "linear" ? "Linear" : "Log"}
           </button>
         ))}
       </div>
@@ -341,7 +341,7 @@ export function OrbitControls({
         className={toggle(playing)}
       >
         {playing ? <PauseIcon /> : <PlayIcon />}
-        {playing ? "Pause" : "Play orbits"}
+        {playing ? "Pause" : "Play"}
       </button>
     </div>
   );

@@ -1,23 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
-import { cn } from "cn";
-import {
-  ArrowRightIcon,
-  CircleAlertIcon,
-  LoaderCircleIcon,
-  SquareDashedMousePointerIcon,
-} from "lucide-react";
+import { SquareDashedMousePointerIcon } from "lucide-react";
 import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
+import { LabPointer, Reading } from "#/components/apps/PageCards";
 import { CatalogCard, PanelHeading } from "#/components/apps/parts";
 import { stepAt } from "#/components/labs/engine";
 import { LabActivity } from "#/components/labs/LabActivity";
 import { LabFind } from "#/components/labs/LabFind";
 import type { LabTool } from "#/components/labs/LabStep";
 import { useAnswers } from "#/components/labs/useAnswers";
-import { Button } from "#/components/ui/button";
 import { LAB_IDS } from "#/lib/lab-ids";
-import { Facts, SURFACE } from "#/components/apps/viewport/overlay";
-import { AppPage, PageBody, Stage, Viewport } from "#/components/apps/viewport/Viewport";
+import type { CardNote } from "#/components/apps/viewport/card";
+import { Facts } from "#/components/apps/viewport/overlay";
+import { StageStatus } from "#/components/apps/viewport/StageStatus";
+import { AppPage, PageBody, Viewport } from "#/components/apps/viewport/Viewport";
 import {
   Notices,
   ViewportPanel,
@@ -26,9 +21,8 @@ import {
   type Notice,
   type PanelHeader,
 } from "#/components/apps/viewport/ViewportPanel";
-import { Card } from "#/components/ui/card";
 import type { viewChart } from "#/server/habitable-zone";
-import { PlanetCard, SelectionCard, SolarCard, SystemCard } from "./Cards";
+import { PlanetPick, SelectionPick, SolarPick, SystemPick } from "./Picks";
 import {
   census as countPlanets,
   indexOfId,
@@ -66,6 +60,10 @@ function chartHelp(): HelpItem[] {
 
 const count = (n: number) => n.toLocaleString("en-US");
 
+/** What the count of planets plotted counts. */
+const PLOTTED_SOURCE =
+  "Planets in the NASA Exoplanet Archive's composite table with a published starlight and star temperature, after the filters. Counted by this page.";
+
 /** What a search comes to on the chart: its system's planets, the one to pick, or why not. */
 function searchedOf(result: ChartResult) {
   const { searched } = result;
@@ -83,9 +81,8 @@ function searchedOf(result: ChartResult) {
 
 /**
  * The habitable zone chart, in a Viewport: every planet in the NASA Exoplanet Archive with a
- * published starlight and star temperature, over the zone (Kopparapu et al. 2014). Its
- * inspector holds the filters and what's picked or selected; below, how to read it and the
- * catalog. Given a lab's activity, it runs in the labs' frame instead (LabActivity): the
+ * published starlight and star temperature, over the zone (Kopparapu et al. 2014). Its card
+ * holds the filters and what's picked or selected; below, how to read it and the catalog. Given a lab's activity, it runs in the labs' frame instead (LabActivity): the
  * step's card holds the step, its controls and what's picked, and nothing is below.
  */
 export function HzView({
@@ -250,56 +247,56 @@ export function HzView({
 
   const notices: Notice[] = [];
   if (error) notices.push({ tone: "error", text: `The planets didn't load: ${error}` });
-  if (plotted && planets) {
-    notices.push({
-      tone: "info",
-      text: `${count(plotted.unplotted)} of the archive's ${count(planets.count)} planets have no published starlight or no star temperature, and aren't plotted.`,
-    });
-  }
-  if (census && census.clamped > 0) {
-    notices.push({
-      tone: "info",
-      text: `${count(census.clamped)} of the planets shown orbit stars outside the ${count(MODEL_COOLEST)} to ${count(MODEL_HOTTEST)} K the model covers. Where they sit against the zone uses the nearest end's edges, an extrapolation.`,
-    });
-  }
-  const searchNotices: Notice[] = [];
   if (searched?.error) {
-    searchNotices.push({ tone: "error", text: `“${searched.q}”: ${searched.error}` });
+    notices.push({ tone: "error", text: `“${searched.q}”: ${searched.error}` });
   } else if (searched && plotted && members.plotted.length === 0) {
-    searchNotices.push({
+    notices.push({
       tone: "info",
       text: `None of ${searched.name}'s planets has a published starlight and star temperature, so none is on the chart.`,
     });
   }
-  notices.push(...searchNotices);
-  // A step's own text is what to read: the standing notes would crowd it out.
-  const shownNotices = activity
-    ? notices.filter((n) => n.tone === "error" || searchNotices.includes(n))
-    : notices;
+  // What the chart leaves out. A step's own text is what to read, so its card has none of them.
+  const notes: CardNote[] = [];
+  if (plotted && planets) {
+    notes.push({
+      tone: "info",
+      title: `${count(plotted.unplotted)} planets aren't plotted`,
+      text: `Of the archive's ${count(planets.count)} planets, these have no published starlight or no star temperature.`,
+    });
+  }
+  if (census && census.clamped > 0) {
+    notes.push({
+      tone: "info",
+      title: `${count(census.clamped)} orbit stars outside the model`,
+      text: `The model covers stars from ${count(MODEL_COOLEST)} to ${count(MODEL_HOTTEST)} K. Where these planets sit against the zone uses the nearest end's edges, an extrapolation.`,
+    });
+  }
 
   const methodLabel = METHODS.find(([m]) => m === state.method)?.[1];
-  // The app's inspector: in a lab, the frame's pills and card say what the step is, and only
+  // The app's card: in a lab, the frame's pills and card say what the step is, and only
   // its facts are taken from here.
   const header: PanelHeader = {
-    eyebrow: "Habitable zone chart",
+    lead: "Habitable zone chart",
     title: `Planets${methodLabel ? ` found by ${methodLabel.toLowerCase()}` : ""}${state.ly ? ` within ${count(state.ly)} ly` : ""}`,
-    heading: "Habitable zone chart: exoplanets by starlight and star temperature",
+    kind: "By starlight and star temperature",
+    figure: census && {
+      value: count(census.total),
+      unit: census.total === 1 ? "planet plotted" : "planets plotted",
+      source: PLOTTED_SOURCE,
+    },
     detail: census ? `${count(census.total)} planets` : undefined,
-    // In an activity, only a step that reads the counts shows them.
+    // In an activity, only a step that reads the counts shows them, the total among them.
     facts:
       census && (!activity || step?.facts)
         ? [
+            ...(activity
+              ? [{ label: "Planets plotted", value: count(census.total), source: PLOTTED_SOURCE }]
+              : []),
             {
-              label: "Planets plotted",
-              value: count(census.total),
-              source:
-                "Planets in the NASA Exoplanet Archive's composite table with a published starlight and star temperature, after the filters. Counted by this page.",
-            },
-            {
-              label: "Conservative zone",
+              label: "In the zone",
               value: count(census.conservative),
               source:
-                "Shown planets whose starlight lies between the runaway and maximum greenhouse edges for their star's temperature (Kopparapu et al. 2014, for an Earth-mass planet). Counted by this page.",
+                "In the conservative zone: shown planets whose starlight lies between the runaway and maximum greenhouse edges for their star's temperature (Kopparapu et al. 2014, for an Earth-mass planet). Counted by this page.",
             },
             {
               label: "Optimistic zone",
@@ -308,7 +305,7 @@ export function HzView({
                 "Shown planets whose starlight lies between the recent Venus and early Mars edges, the conservative zone included. Counted by this page.",
             },
             {
-              label: "Rocky, conservative",
+              label: "Rocky in zone",
               value: count(census.bySize.rocky.conservative),
               source:
                 "Shown planets in the conservative zone with a measured radius of at most 1.6 Earth radii: the likeliest to be rocky. Counted by this page.",
@@ -319,38 +316,39 @@ export function HzView({
     calls,
   };
 
-  // What's picked or selected: the inspector's last section, or the end of a lab's card.
+  // What's picked or selected, at the start of the app's card, or the end of a lab's.
   const picked = (pick || (selection && census) || (searched && members.plotted.length > 0)) && (
-    <div className="flex flex-col gap-4">
-      {selection && plotted && mask && census && (
-        <SelectionCard
+    <>
+      {pick?.kind === "planet" && plotted && (
+        <PlanetPick
           plotted={plotted}
-          mask={mask}
-          selection={selection}
-          census={census}
-          onClose={() => change({ sel: undefined })}
+          index={pick.index}
+          papers={papers}
+          onClear={() => setPick(null)}
         />
       )}
+      {pickedSolar && <SolarPick planet={pickedSolar} onClear={() => setPick(null)} />}
       {searched && plotted && ringsShown && members.plotted.length > 0 && (
-        <SystemCard
+        <SystemPick
           name={searched.name}
           plotted={plotted}
           members={members.plotted}
           missing={members.missing}
+          picked={pick?.kind === "planet" ? pick.index : null}
           onPick={(index) => setPick({ kind: "planet", index })}
-          onClose={() => setRingsShown(false)}
+          onClear={() => setRingsShown(false)}
         />
       )}
-      {pick?.kind === "planet" && plotted && (
-        <PlanetCard
+      {selection && plotted && mask && census && (
+        <SelectionPick
           plotted={plotted}
-          index={pick.index}
-          papers={papers}
-          onClose={() => setPick(null)}
+          mask={mask}
+          selection={selection}
+          census={census}
+          onClear={() => change({ sel: undefined })}
         />
       )}
-      {pickedSolar && <SolarCard planet={pickedSolar} onClose={() => setPick(null)} />}
-    </div>
+    </>
   );
 
   const chart = (
@@ -370,12 +368,17 @@ export function HzView({
         onSelect={(box) => change({ sel: box ? selectionParam(box) : undefined })}
         onBrushing={setBrushing}
       />
-      {!plotted && <PlanetsLoading error={error} />}
+      {!plotted && (
+        <StageStatus
+          loading="Loading the planets"
+          error={error && `The planets didn't load: ${error}`}
+        />
+      )}
     </>
   );
 
   // In a lab, the frame's (components/labs/LabActivity.tsx): the step's card holds what the
-  // inspector would, and its search finds a planet in place.
+  // app's would, and its search finds a planet in place.
   if (lab && activity) {
     return (
       <LabActivity
@@ -389,7 +392,7 @@ export function HzView({
         drawing={chart}
         picked={picked}
       >
-        <Notices notices={shownNotices} />
+        <Notices notices={notices} />
         {header.facts && <Facts facts={header.facts} columns={2} />}
         {step?.controls && <Controls search={state} onChange={change} />}
         <LabFind
@@ -427,14 +430,15 @@ export function HzView({
             searchLabel="Planet or star to find on the chart"
             submitLabel="Find it"
             header={header}
-            notices={shownNotices}
+            notices={notices}
+            notes={notes}
             exampleLinks={examples}
             help={chartHelp}
           >
             <Controls search={state} onChange={change} />
           </ViewportPanel>
         }
-        bottom={() => picked}
+        pick={() => picked}
       >
         {chart}
       </Viewport>
@@ -477,22 +481,11 @@ export function HzView({
 
         {/* The habitable zone lab, whose id is "habitable-zone", where this copy of the site has it. */}
         {LAB_IDS.includes("habitable-zone") && (
-          <Card className="flex-row flex-wrap items-center justify-between gap-4 px-5 py-5">
-            <div className="flex max-w-2xl flex-col gap-1">
-              <h3 className="text-sm font-medium">Teaching with the chart?</h3>
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                The habitable zone lab has activities students work through on this chart and on
-                real systems' orbits, a step at a time, with checked answers, a report to hand in
-                and an instructor's key.
-              </p>
-            </div>
-            <Button asChild variant="outline" size="sm">
-              <Link to="/labs/$lab" params={{ lab: "habitable-zone" }}>
-                The lab
-                <ArrowRightIcon data-icon="inline-end" />
-              </Link>
-            </Button>
-          </Card>
+          <LabPointer lab="habitable-zone" title="Teaching with the chart?">
+            The habitable zone lab has activities students work through on this chart and on real
+            systems' orbits, a step at a time, with checked answers, a report to hand in and an
+            instructor's key.
+          </LabPointer>
         )}
 
         {planets && planets.catalogs.length > 0 && (
@@ -507,38 +500,5 @@ export function HzView({
         )}
       </PageBody>
     </AppPage>
-  );
-}
-
-function Reading({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <Card className="gap-2 px-5 py-5">
-      <h3 className="text-sm font-medium">{title}</h3>
-      <p className="text-sm leading-relaxed text-muted-foreground">{children}</p>
-    </Card>
-  );
-}
-
-/** Over the empty chart while its planets load, or why they didn't. */
-function PlanetsLoading({ error }: { error: string | null }) {
-  return (
-    <Stage className="pointer-events-none flex items-center justify-center p-6">
-      <div
-        role="status"
-        className={cn(SURFACE, "flex max-w-xs items-center gap-3 px-4 py-3 text-sm")}
-      >
-        {error ? (
-          <>
-            <CircleAlertIcon className="size-4 shrink-0 text-destructive" />
-            <span className="text-foreground">The planets didn't load: {error}</span>
-          </>
-        ) : (
-          <>
-            <LoaderCircleIcon className="size-5 shrink-0 animate-spin text-nebula-soft" />
-            <span className="text-foreground">Loading the planets…</span>
-          </>
-        )}
-      </div>
-    </Stage>
   );
 }

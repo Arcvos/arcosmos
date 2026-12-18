@@ -1,9 +1,9 @@
 import { useRouter } from "@tanstack/react-router";
-import { CircleAlertIcon, RotateCwIcon, type LucideIcon } from "lucide-react";
+import { RotateCwIcon, type LucideIcon } from "lucide-react";
 import { cn } from "cn";
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
-import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
+import { Problem } from "./PageCards";
+import { PLAIN_BUTTON } from "./viewport/surface";
 
 /**
  * A demo app's page: its title, its input, then its results. Until there are results, the
@@ -91,16 +91,12 @@ export function FeatureCards({ features }: { features: Feature[] }) {
 export function AppUnreachable({ app }: { app: string }) {
   const router = useRouter();
   return (
-    <Alert variant="destructive" className="mx-auto max-w-3xl">
-      <CircleAlertIcon />
-      <AlertTitle>The {app} couldn't reach the Arcosmos API</AlertTitle>
-      <AlertDescription>
-        <p>It may be restarting. Try again in a moment.</p>
-        <Button variant="outline" size="sm" onClick={() => router.invalidate()}>
-          <RotateCwIcon data-icon="inline-start" />
-          Try again
-        </Button>
-      </AlertDescription>
-    </Alert>
+    <Problem tone="error" title={`The ${app} couldn't reach the Arcosmos API`}>
+      <p>It may be restarting. Try again in a moment.</p>
+      <button type="button" onClick={() => router.invalidate()} className={PLAIN_BUTTON}>
+        <RotateCwIcon />
+        Try again
+      </button>
+    </Problem>
   );
 }

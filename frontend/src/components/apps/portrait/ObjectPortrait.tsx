@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "cn";
 import { Hint } from "#/components/apps/parts";
 import type { Insets } from "#/components/apps/viewport/insets";
-import { Eyebrow } from "#/components/apps/viewport/overlay";
+import { FINE_PRINT, GroupLabel } from "#/components/apps/viewport/overlay";
 import { useViewport } from "#/components/apps/viewport/Viewport";
 import { freeRemoved } from "#/lib/canvas";
 import type { Portrait } from "./portrait";
@@ -178,24 +178,32 @@ export function PortraitCaption({
 }) {
   return (
     <>
-      <Eyebrow>
-        Illustration, not to scale
-        <Hint label="How this illustration is drawn">{ABOUT[portrait.kind]}</Hint>
-      </Eyebrow>
-      <p className="text-sm font-medium">
+      <p className="text-sm font-semibold">
         {portrait.title}
         {badge && <> {badge}</>}
       </p>
-      {/* On a phone the title alone, so the caption leaves the star in view. */}
-      <p className="hidden text-xs leading-relaxed text-muted-foreground sm:block">
+      <PortraitBasis portrait={portrait} />
+    </>
+  );
+}
+
+/** That it's an illustration, and the values it was drawn from. */
+export function PortraitBasis({ portrait }: { portrait: Portrait }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <GroupLabel>
+        Illustration, not to scale
+        <Hint label="How this illustration is drawn">{ABOUT[portrait.kind]}</Hint>
+      </GroupLabel>
+      {/* Not on a phone, where the card leaves the star in view. */}
+      <p className={cn(FINE_PRINT, "max-sm:hidden")}>
         {portrait.basis.length > 0 ? (
           <>
             Drawn from{" "}
             {portrait.basis.map((b, i) => (
               <span key={b.label + b.value}>
-                {b.label}{" "}
-                <span className="font-mono whitespace-nowrap text-foreground/85">{b.value}</span> (
-                {b.catalog}){i < portrait.basis.length - 1 && ", "}
+                {b.label} <span className="whitespace-nowrap text-foreground/90">{b.value}</span> (
+                {b.catalog}){i < portrait.basis.length - 1 ? ", " : "."}
               </span>
             ))}
           </>
@@ -203,6 +211,6 @@ export function PortraitCaption({
           "No spectral type or temperature is published, so it's drawn white."
         )}
       </p>
-    </>
+    </div>
   );
 }

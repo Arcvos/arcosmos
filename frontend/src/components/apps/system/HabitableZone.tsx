@@ -1,4 +1,4 @@
-// The habitable zone's part of the system viewer: its controls in the inspector, where the
+// The habitable zone's part of the system viewer: its controls in the card, where the
 // selected planet sits, and the notes under the diagram. The zone itself is zone.ts's.
 import type { CatalogInfo, Measurement } from "api/rpc";
 import { KOPPARAPU_2014, type HabitableZone } from "@arcosmos/astronomy";
@@ -6,7 +6,15 @@ import { cn } from "cn";
 import { catalogShortName, formatMeasurement, roundToSignificant } from "#/components/apps/format";
 import { inProse } from "#/components/apps/head-text";
 import { Hint, PanelHeading } from "#/components/apps/parts";
-import { Eyebrow, Facts, toggle, type Fact } from "#/components/apps/viewport/overlay";
+import {
+  Facts,
+  FINE_PRINT,
+  GroupLabel,
+  Slider,
+  toggle,
+  type Fact,
+} from "#/components/apps/viewport/overlay";
+import { LINK_BUTTON } from "#/components/apps/viewport/surface";
 import {
   MAIN_SEQUENCE,
   MAIN_SEQUENCE_SOURCE,
@@ -74,7 +82,7 @@ function clampText(zone: HabitableZone, star: ZoneStar, hostName: string) {
 }
 
 /**
- * The inspector's habitable-zone controls: the zone on or off, the Sun's planets drawn over
+ * The card's habitable-zone controls: the zone on or off, the Sun's planets drawn over
  * the system, and a main-sequence star put in the host's place, with what the zone drawn is.
  */
 export function ZoneControls({
@@ -124,15 +132,21 @@ export function ZoneControls({
       : "";
 
   return (
-    <div className="flex flex-col gap-2.5">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-1.5">
         <button
           type="button"
           aria-pressed={shown}
           onClick={() => onView({ ...view, zone: shown ? false : undefined })}
           className={toggle(shown)}
         >
-          <span aria-hidden className="size-2 rounded-full bg-habitable/70" />
+          <span
+            aria-hidden="true"
+            className={cn(
+              "size-2.5 rounded-full border-2 border-habitable",
+              shown && "bg-habitable",
+            )}
+          />
           Habitable zone
         </button>
         {!isSun && (
@@ -142,78 +156,69 @@ export function ZoneControls({
             onClick={() => onView({ ...view, sun: view.sun ? undefined : true })}
             className={toggle(view.sun === true)}
           >
-            <span aria-hidden className="size-2 rounded-full border border-dashed border-cool" />
+            <span
+              aria-hidden="true"
+              className="size-2.5 rounded-full border-2 border-dashed border-cool"
+            />
             The Sun's planets
           </button>
         )}
       </div>
 
       {view.sun && !isSun && solar.status === "pending" && (
-        <p className="text-xs text-muted-foreground">Loading the Sun's planets…</p>
+        <p className={FINE_PRINT}>Loading the Sun's planets</p>
       )}
       {view.sun && !isSun && solar.status === "error" && (
-        <p className="text-xs text-destructive">
+        <p className="text-[13px] leading-snug text-destructive">
           The Sun's planets couldn't be loaded: {solar.message}
         </p>
       )}
 
       {shown && (
-        <>
-          <label className="flex items-center gap-2.5 text-xs">
-            <span className="flex w-16 shrink-0 items-center gap-1 text-muted-foreground">
-              Star
+        <div className="flex flex-col">
+          <Slider
+            label="With another star"
+            hint={
               <Hint label="About putting another star here">
                 Put a main-sequence star of another type in {possessive(hostName)} place: the zone
                 moves with its light, and the planets keep their orbits. Each type's temperature and
                 luminosity are the averages of {MAIN_SEQUENCE_SOURCE.label}: a model, not data about{" "}
                 {inProse(hostName)}.
               </Hint>
-            </span>
-            <input
-              type="range"
-              min={0}
-              max={MAIN_SEQUENCE.length - 1}
-              step={1}
-              value={step}
-              onChange={(event) =>
-                onView({ ...view, star: MAIN_SEQUENCE[Number(event.target.value)]?.type })
-              }
-              aria-valuetext={
-                row
-                  ? `A ${spectralTypeLabel(row.type)} star`
-                  : `${inProse(hostName, true)} as measured`
-              }
-              className="h-1.5 min-w-0 flex-1 cursor-pointer accent-habitable"
-            />
-            <span className="w-20 shrink-0 text-right font-mono text-[11px] text-foreground/85 tabular-nums">
-              {row ? spectralTypeLabel(row.type) : "as measured"}
-            </span>
-          </label>
-          <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+            }
+            steps={MAIN_SEQUENCE.length}
+            step={step}
+            onStep={(i) => onView({ ...view, star: MAIN_SEQUENCE[i]?.type })}
+            value={
+              row
+                ? `A ${spectralTypeLabel(row.type)} star`
+                : `${inProse(hostName, true)} as measured`
+            }
+            className="accent-habitable"
+          />
+          <div className="flex items-center justify-between gap-2 text-[13px] text-muted-foreground">
             <span>Hotter</span>
             {row && (
               <button
                 type="button"
                 onClick={() => onView({ ...view, star: undefined })}
-                className="rounded-sm text-nebula-soft underline-offset-4 hover:underline"
+                className={LINK_BUTTON}
               >
                 Back to {inProse(hostName)}
               </button>
             )}
             <span>Cooler</span>
           </div>
-        </>
+        </div>
       )}
 
       {shown && edges && star && zone ? (
-        <dl className="flex flex-col gap-1 text-xs">
-          <ZoneRow
-            label="Conservative"
-            swatch="bg-habitable/45"
-            value={`≈ ${edges.conservative}`}
-          />
-          <ZoneRow label="Optimistic" swatch="bg-habitable/20" value={`≈ ${edges.optimistic}`} />
-          <p className="pt-0.5 text-[11px] leading-snug text-muted-foreground">
+        <>
+          <dl className="flex flex-col gap-1.5 text-sm">
+            <ZoneRow label="Conservative" swatch="bg-habitable/45" value={edges.conservative} />
+            <ZoneRow label="Optimistic" swatch="bg-habitable/20" value={edges.optimistic} />
+          </dl>
+          <p className={FINE_PRINT}>
             By{" "}
             <a href={PAPER.url} className="text-nebula-soft underline-offset-4 hover:underline">
               {PAPER.label}
@@ -221,9 +226,9 @@ export function ZoneControls({
             , for an Earth-mass planet{star.kind === "whatIf" ? ", around " : ", from "}
             {starText(star, hostName, catalogs)}.{beyond ? " It lies beyond this drawing." : inside}
           </p>
-        </dl>
+        </>
       ) : (
-        shown && why && <p className="text-[11px] leading-snug text-muted-foreground">{why}</p>
+        shown && why && <p className={FINE_PRINT}>{why}</p>
       )}
     </div>
   );
@@ -248,9 +253,9 @@ function nearestRow(temperature: number) {
 function ZoneRow({ label, swatch, value }: { label: string; swatch: string; value: string }) {
   return (
     <div className="flex items-center gap-2">
-      <span aria-hidden className={cn("h-2.5 w-4 shrink-0 rounded-sm", swatch)} />
+      <span aria-hidden="true" className={cn("h-3 w-4.5 shrink-0 rounded-sm", swatch)} />
       <dt className="w-24 shrink-0 text-muted-foreground">{label}</dt>
-      <dd className="font-mono tabular-nums">{value}</dd>
+      <dd className="font-semibold tabular-nums">≈ {value}</dd>
     </div>
   );
 }
@@ -303,11 +308,11 @@ export function PlanetZone({
     });
   }
   return (
-    <div className="flex flex-col gap-1.5">
-      <Eyebrow>
-        <span aria-hidden className="size-1.5 rounded-full bg-habitable/80" />
+    <div className="flex flex-col gap-2">
+      <GroupLabel>
+        <span aria-hidden="true" className="size-2.5 rounded-full bg-habitable" />
         Habitable zone
-      </Eyebrow>
+      </GroupLabel>
       <Facts columns={2} facts={facts} />
     </div>
   );
@@ -347,7 +352,7 @@ export function ZoneNotes({
   const names = (list: PlacedPlanet[]) => list.map((p) => p.label).join(", ");
   const edges = zone && edgesText(zone);
   return (
-    <section className="flex flex-col gap-3 text-xs leading-relaxed text-muted-foreground">
+    <section className="flex flex-col gap-3 text-[13px] leading-relaxed text-muted-foreground">
       <PanelHeading>The habitable zone</PanelHeading>
       {star && zone && edges ? (
         <>

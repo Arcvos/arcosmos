@@ -3,6 +3,7 @@ import { cn } from "cn";
 import { PerfReadout } from "#/components/apps/portrait/PerfReadout";
 import type { BodyLook, ComparisonRun } from "#/components/apps/portrait/renderer";
 import { displayColor } from "#/components/apps/portrait/spectral";
+import { LABEL_GLASS } from "#/components/apps/viewport/surface";
 import { useViewport } from "#/components/apps/viewport/Viewport";
 import { focusVisual, wheelPixels } from "#/components/apps/viewport/wheel";
 import { freeRemoved } from "#/lib/canvas";
@@ -33,10 +34,10 @@ function cssColor(look: BodyLook) {
 
 /**
  * The two bodies, stars or planets, side by side at their true relative size, filling the
- * Viewport and drawn in the space its inspector leaves. `zoom` runs from 0, both in view, to
- * 1, the smaller one up close: the inspector's zoom bar, scrolling over the drawing, a pinch
- * and the + and - keys set it through `onZoom`. Each is labeled, and one
- * too small to see is ringed.
+ * Viewport and drawn in the space its interface leaves. `zoom` runs from 0, both in view, to
+ * 1, the smaller one up close: the card's zoom bar, the dock's buttons, scrolling over the
+ * drawing, a pinch and the + and - keys set it through `onZoom`. Each is labeled, and one too
+ * small to see is ringed.
  */
 export function SizeCanvas({
   stars,
@@ -262,13 +263,15 @@ function StarLabel({
   const inView = at.x >= area.x && at.x <= area.x + area.width;
   const tiny = at.r < TINY;
   const chip = (arrow?: "left" | "right") => (
-    <div className="flex flex-col items-center rounded-md bg-background/55 px-2 py-1 text-center leading-tight backdrop-blur-sm">
-      <span className="text-sm font-medium whitespace-nowrap text-foreground/95">
+    <div
+      className={cn(LABEL_GLASS, "flex flex-col items-center px-2 py-1 text-center leading-tight")}
+    >
+      <span className="text-sm font-semibold whitespace-nowrap">
         {arrow === "left" && "← "}
         {star.name}
         {arrow === "right" && " →"}
       </span>
-      <span className="font-mono text-[11px] whitespace-nowrap text-muted-foreground">
+      <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
         {star.radius}
       </span>
     </div>

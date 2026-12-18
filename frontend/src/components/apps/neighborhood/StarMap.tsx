@@ -9,7 +9,12 @@ import {
   PlusIcon,
   RotateCcwIcon,
 } from "lucide-react";
-import { useViewport, ViewportButton, ViewportControls } from "#/components/apps/viewport/Viewport";
+import {
+  ButtonWord,
+  useViewport,
+  ViewportButton,
+  ViewportControls,
+} from "#/components/apps/viewport/Viewport";
 import { focusVisual, wheelPixels } from "#/components/apps/viewport/wheel";
 import { fitCanvas } from "#/lib/canvas";
 import {
@@ -762,12 +767,23 @@ export function StarMap({
         className="absolute inset-0 block size-full cursor-grab touch-none outline-none active:cursor-grabbing"
       />
       <ViewportControls>
-        <ViewportButton aria-label="Zoom in" onClick={() => zoom(1 / 1.3)}>
-          <PlusIcon />
-        </ViewportButton>
-        <ViewportButton aria-label="Zoom out" onClick={() => zoom(1.3)}>
+        <ViewportButton
+          data-control="zoom"
+          aria-label="Zoom out"
+          title="Zoom out (−)"
+          onClick={() => zoom(1.3)}
+        >
           <MinusIcon />
         </ViewportButton>
+        <ViewportButton
+          data-control="zoom"
+          aria-label="Zoom in"
+          title="Zoom in (+)"
+          onClick={() => zoom(1 / 1.3)}
+        >
+          <PlusIcon />
+        </ViewportButton>
+        <span data-control="divider" aria-hidden="true" className="hidden" />
         <ViewportButton
           aria-label={atGalaxy ? "Back to the neighborhood" : "Zoom out to the Milky Way"}
           title={atGalaxy ? "Back to the neighborhood" : "Zoom out to the Milky Way"}
@@ -780,6 +796,7 @@ export function StarMap({
           }
         >
           {atGalaxy ? <LocateFixedIcon /> : <GalaxyIcon />}
+          <ButtonWord>{atGalaxy ? "Back" : "Milky Way"}</ButtonWord>
         </ViewportButton>
         <ViewportButton
           aria-label="Lines to the plane"
@@ -787,12 +804,15 @@ export function StarMap({
           title={stems ? "Hide the lines to the plane" : "Show the lines to the plane"}
           onClick={() => setStems((on) => !on)}
         >
-          <AlignEndHorizontalIcon className={stems ? undefined : "opacity-40"} />
+          <AlignEndHorizontalIcon />
+          <ButtonWord>Lines</ButtonWord>
         </ViewportButton>
         <ViewportButton aria-label="Reset the view" onClick={reset}>
           <RotateCcwIcon />
+          <ButtonWord>Reset</ButtonWord>
         </ViewportButton>
         <ViewportButton
+          data-control="hide"
           aria-label="Hide the interface"
           title="Hide the interface (H): tap, H or Esc to bring it back"
           onClick={() => {
@@ -802,6 +822,7 @@ export function StarMap({
           }}
         >
           <EyeOffIcon />
+          <ButtonWord>Hide</ButtonWord>
         </ViewportButton>
         {onMovie && (
           <ViewportButton
@@ -811,15 +832,10 @@ export function StarMap({
             onClick={() => onMovie(!movie)}
           >
             <ClapperboardIcon />
+            <ButtonWord>Movie</ButtonWord>
           </ViewportButton>
         )}
       </ViewportControls>
-      {/* The keys are in the inspector's ? popover; the sky's credit stays on the frame. */}
-      {!viewport.bare && (
-        <p className="pointer-events-none absolute right-4 bottom-3 hidden text-right text-[11px] text-muted-foreground/80 sm:block">
-          Sky: ESA/Gaia/DPAC, CC BY-SA 3.0 IGO · The Galaxy from outside is a model
-        </p>
-      )}
     </>
   );
 }

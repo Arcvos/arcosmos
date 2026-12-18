@@ -1,18 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
-import { cn } from "cn";
-import {
-  ArrowRightIcon,
-  CircleAlertIcon,
-  LoaderCircleIcon,
-  SquareDashedMousePointerIcon,
-} from "lucide-react";
+import { SquareDashedMousePointerIcon } from "lucide-react";
 import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
-import { labelOfRow } from "#/components/apps/neighborhood/allStars";
+import { keyOfRow, labelOfRow } from "#/components/apps/neighborhood/allStars";
 import { centerKey } from "#/components/apps/neighborhood/stars";
+import { LabPointer, Reading } from "#/components/apps/PageCards";
 import { CatalogCard, PanelHeading } from "#/components/apps/parts";
-import { SURFACE } from "#/components/apps/viewport/overlay";
-import { AppPage, PageBody, Stage, Viewport } from "#/components/apps/viewport/Viewport";
+import type { CardNote } from "#/components/apps/viewport/card";
+import { StageStatus } from "#/components/apps/viewport/StageStatus";
+import { AppPage, PageBody, Viewport } from "#/components/apps/viewport/Viewport";
 import {
   ViewportPanel,
   type ExampleLink,
@@ -24,8 +19,6 @@ import { stepAt } from "#/components/labs/engine";
 import { LabStep, type LabTool, type PageLink } from "#/components/labs/LabStep";
 import type { ReportSource } from "#/components/labs/report";
 import { useAnswers } from "#/components/labs/useAnswers";
-import { Button } from "#/components/ui/button";
-import { Card } from "#/components/ui/card";
 import { LAB_IDS } from "#/lib/lab-ids";
 import type { viewDiagram } from "#/server/hr";
 import { BRIGHT_QUERY, LOCATE_QUERY } from "#/server/hr";
@@ -36,14 +29,7 @@ import { HrCanvas, type Pick } from "./HrCanvas";
 import { census as countStars, indexOfRow, rowOfKey, visibility, type Plotted } from "./plot";
 import { SUN } from "./scales";
 import { filtersOf, gaiaIdOf, selectionOf, selectionParam, type HrSearch } from "./search";
-import {
-  BrightDetails,
-  PickSummary,
-  SelectionSummary,
-  StarDetails,
-  SunDetails,
-  type Picked,
-} from "./StarCards";
+import { PickedStar, Selection, type Picked } from "./Picks";
 import { useRecord, useStars } from "./useStars";
 
 export type DiagramResult = Awaited<ReturnType<typeof viewDiagram>>;
@@ -150,9 +136,9 @@ export interface HrLab {
 }
 
 /**
- * The H-R diagram of every star in the nearby-stars catalogs, in a Viewport: its inspector
- * holds the filters (or a lab's step) and what's picked and selected; below, the picked
- * star's values, how to read the diagram, and the catalogs.
+ * The H-R diagram of every star in the nearby-stars catalogs, in a Viewport: its card holds
+ * the filters (or a lab's step) and what's picked and selected; below, how to read the
+ * diagram, and the catalogs.
  */
 export function HrView({
   search,
@@ -273,8 +259,8 @@ export function HrView({
         : plotted
           ? {
               kind: "star",
+              key: keyOfRow(plotted.all, plotted.rows[pick.index]),
               label: labelOfRow(plotted.all, plotted.rows[pick.index]),
-              converted: plotted.converted[pick.index] === 1,
               record,
             }
           : null;
@@ -356,41 +342,52 @@ export function HrView({
     ...(recordCall ? [recordCall] : []),
   ];
 
-  // While the stars load, the diagram itself says so (StarsLoading), not the panel.
+  // While the stars load, the diagram itself says so (StageStatus), not the panel.
   const notices: Notice[] = [];
   if (stars.error) {
     notices.push({ tone: "error", text: `The stars didn't load: ${stars.error}` });
-  } else if (plotted) {
-    notices.push({
-      tone: "info",
-      text: `${plotted.unplotted.toLocaleString("en-US")} of the catalogs' ${plotted.all.count.toLocaleString("en-US")} rows have no G magnitude or no color, and aren't plotted. ${plotted.convertedCount} bright stars Gaia has no G for are placed by CNS5's values from Hipparcos.`,
-    });
   }
   if (brightError) {
     notices.push({ tone: "info", text: `The brightest stars didn't load: ${brightError}` });
-  } else if (brightest && brightOn) {
-    notices.push({
-      tone: "info",
-      text: `✦ ${brightest.marked} of the sky's ${brightest.stars.length + brightest.unplaced} brightest stars (Hipparcos, Hp ≤ 3) aren't in those catalogs: they lie beyond them, or are too bright for Gaia. Each is marked from its Hipparcos magnitude and color converted to Gaia's, with bars a sigma long, and isn't counted with the nearby stars.`,
-    });
   }
   if (found?.notice) notices.push(found.notice);
-  // A step's own text is what to read: the standing notes would crowd it out.
-  const shownNotices = activity
-    ? notices.filter((n) => n.tone === "error" || n === found?.notice || !plotted)
-    : notices;
+  // What the diagram leaves out or adds. A step's own text is what to read, so it has none.
+  const notes: CardNote[] = [];
+  if (plotted && !activity) {
+    notes.push({
+      tone: "info",
+      title: `${plotted.unplotted.toLocaleString("en-US")} rows aren't plotted`,
+      text: `Of the catalogs' ${plotted.all.count.toLocaleString("en-US")} rows, these have no G magnitude or no color. ${plotted.convertedCount} bright stars Gaia has no G for are placed by CNS5's values from Hipparcos.`,
+    });
+  }
+  if (brightest && brightOn && !activity) {
+    notes.push({
+      tone: "info",
+      title: "✦ marks the sky's brightest stars",
+      text: `${brightest.marked} of the ${brightest.stars.length + brightest.unplaced} brightest (Hipparcos, Hp ≤ 3) aren't in those catalogs: they lie beyond them, or are too bright for Gaia. Each is marked from its Hipparcos magnitude and color converted to Gaia's, with bars a sigma long, and isn't counted with the nearby stars.`,
+    });
+  }
 
   const count = (n: number) => n.toLocaleString("en-US");
   const share = (n: number, of: number) => (of > 0 ? `${((100 * n) / of).toFixed(1)}%` : "—");
   const header: PanelHeader = {
-    eyebrow: activity
-      ? step
-        ? `${activity.title} · step ${stepIndex + 1} of ${activity.steps.length}`
-        : activity.title
-      : "Hertzsprung–Russell (HR) diagram",
+    lead: activity?.title ?? "Hertzsprung–Russell (HR) diagram",
     title: activity
       ? (step?.title ?? "Your report")
       : `${eye ? "Naked-eye stars" : "Stars"} ${d ? `within ${d} pc` : "near the Sun"}`,
+    kind: activity
+      ? `${activity.title}${step ? ` · step ${stepIndex + 1} of ${activity.steps.length}` : ""}`
+      : "Hertzsprung–Russell diagram",
+    // In an activity, only a step that reads the counts shows them.
+    figure:
+      census && (!activity || step?.facts)
+        ? {
+            value: count(census.shown),
+            unit: census.shown === 1 ? "star plotted" : "stars plotted",
+            source:
+              "Rows of the nearby-stars catalogs (CNS5 and GCNS) with an absolute G and a color, after the filters. Counted by this page.",
+          }
+        : null,
     detail: activity
       ? step
         ? `step ${stepIndex + 1} of ${activity.steps.length}`
@@ -399,17 +396,10 @@ export function HrView({
         ? `${count(census.shown)} stars`
         : undefined,
     facts:
-      // In an activity, only a step that reads the counts shows them.
       census && (!activity || step?.facts)
         ? [
             {
-              label: "Stars plotted",
-              value: count(census.shown),
-              source:
-                "Rows of the nearby-stars catalogs (CNS5 and GCNS) with an absolute G and a color, after the filters. Counted by this page.",
-            },
-            {
-              label: "Fainter than the Sun",
+              label: "Fainter than Sun",
               value: share(census.fainterThanSun, census.shown),
               source:
                 "The share of the plotted stars whose absolute G is fainter than the Sun's, 4.67 (Casagrande & VandenBerg 2018). Counted by this page.",
@@ -433,7 +423,6 @@ export function HrView({
   };
 
   const reach = plotted ? Math.min(d ?? Infinity, plotted.reach) : 100;
-  const doneStar = record?.status === "done" ? record.star : null;
 
   return (
     <AppPage>
@@ -459,9 +448,12 @@ export function HrView({
             searchLabel="Star to find on the diagram"
             submitLabel="Find it"
             header={header}
-            notices={shownNotices}
+            notices={notices}
+            notes={notes}
             exampleLinks={examples}
             help={diagramHelp}
+            // The step stays first, whatever it has the student pick.
+            pickLast={activity !== null}
           >
             {lab && activity ? (
               <>
@@ -482,27 +474,30 @@ export function HrView({
             )}
           </ViewportPanel>
         }
-        bottom={(fullscreen) =>
+        pick={() =>
           (picked || (selection && plotted && mask && census)) && (
-            <div className="flex flex-col gap-4">
+            <>
+              {picked && (
+                <PickedStar
+                  picked={picked}
+                  catalogs={{
+                    nearby: plotted?.all.catalogs ?? [],
+                    bright: brightBody?.metadata.catalogs ?? [],
+                  }}
+                  onClear={() => setPick(null)}
+                />
+              )}
               {selection && plotted && mask && census && (
-                <SelectionSummary
+                <Selection
                   plotted={plotted}
                   mask={mask}
                   selection={selection}
                   census={census}
                   reach={reach}
-                  onClose={() => change({ sel: undefined })}
+                  onClear={() => change({ sel: undefined })}
                 />
               )}
-              {picked && (
-                <PickSummary
-                  picked={picked}
-                  fullscreen={fullscreen}
-                  onClose={() => setPick(null)}
-                />
-              )}
-            </div>
+            </>
           )
         }
       >
@@ -520,52 +515,26 @@ export function HrView({
           onSelect={(box) => change({ sel: box ? selectionParam(box) : undefined })}
           onBrushing={setBrushing}
         />
-        {!plotted && <StarsLoading received={stars.received} error={stars.error} />}
+        {!plotted && (
+          <StageStatus
+            loading="Loading the stars"
+            detail={
+              stars.received > 0
+                ? `${megabytes(stars.received)} so far`
+                : "Every star in CNS5 and GCNS"
+            }
+            error={stars.error && `The stars didn't load: ${stars.error}`}
+          />
+        )}
       </Viewport>
 
       <PageBody>
-        {pick?.kind === "sun" && (
-          <Card id="star-details" className="scroll-mt-(--header-height) px-5 py-5">
-            <SunDetails onClose={() => setPick(null)} />
-          </Card>
-        )}
-        {pickedBright && brightBody && (
-          <Card id="star-details" className="scroll-mt-(--header-height) px-5 py-5">
-            <BrightDetails
-              luminary={pickedBright}
-              catalogs={brightBody.metadata.catalogs}
-              onClose={() => setPick(null)}
-            />
-          </Card>
-        )}
-        {pick?.kind === "star" && doneStar && plotted && (
-          <Card id="star-details" className="scroll-mt-(--header-height) px-5 py-5">
-            <StarDetails
-              star={doneStar}
-              converted={plotted.converted[pick.index] === 1}
-              catalogs={plotted.all.catalogs}
-              onClose={() => setPick(null)}
-            />
-          </Card>
-        )}
-
         {/* The H–R diagram lab, whose id is "hr", where this copy of the site has it. */}
         {!lab && LAB_IDS.includes("hr") && (
-          <Card className="flex-row flex-wrap items-center justify-between gap-4 px-5 py-5">
-            <div className="flex max-w-2xl flex-col gap-1">
-              <h3 className="text-sm font-medium">Teaching with the diagram?</h3>
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                The H–R diagram lab has activities students work through on this diagram, a step at
-                a time, with checked answers, a report to hand in and an instructor's key.
-              </p>
-            </div>
-            <Button asChild variant="outline" size="sm">
-              <Link to="/labs/$lab" params={{ lab: "hr" }}>
-                The lab
-                <ArrowRightIcon data-icon="inline-end" />
-              </Link>
-            </Button>
-          </Card>
+          <LabPointer lab="hr" title="Teaching with the diagram?">
+            The H–R diagram lab has activities students work through on this diagram, a step at a
+            time, with checked answers, a report to hand in and an instructor's key.
+          </LabPointer>
         )}
 
         <section className="flex flex-col gap-3">
@@ -623,47 +592,5 @@ export function HrView({
         )}
       </PageBody>
     </AppPage>
-  );
-}
-
-function Reading({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <Card className="gap-2 px-5 py-5">
-      <h3 className="text-sm font-medium">{title}</h3>
-      <p className="text-sm leading-relaxed text-muted-foreground">{children}</p>
-    </Card>
-  );
-}
-
-/**
- * Over the empty diagram while its stars load, so it doesn't look stuck: a spinner and how
- * much of the stream has arrived, or why it didn't. The server's page has it too, so it shows
- * from the first paint, centered in the space the inspector leaves.
- */
-function StarsLoading({ received, error }: { received: number; error: string | null }) {
-  return (
-    <Stage className="pointer-events-none flex items-center justify-center p-6">
-      <div
-        role="status"
-        className={cn(SURFACE, "flex max-w-xs items-center gap-3 px-4 py-3 text-sm")}
-      >
-        {error ? (
-          <>
-            <CircleAlertIcon className="size-4 shrink-0 text-destructive" />
-            <span className="text-foreground">The stars didn't load: {error}</span>
-          </>
-        ) : (
-          <>
-            <LoaderCircleIcon className="size-5 shrink-0 animate-spin text-nebula-soft" />
-            <span className="flex flex-col gap-0.5">
-              <span className="text-foreground">Loading the stars…</span>
-              <span className="text-xs text-muted-foreground">
-                {received > 0 ? `${megabytes(received)} so far` : "Every star in CNS5 and GCNS"}
-              </span>
-            </span>
-          </>
-        )}
-      </div>
-    </Stage>
   );
 }

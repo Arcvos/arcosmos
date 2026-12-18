@@ -13,7 +13,7 @@ import {
 import { ObjectLink, PanelNote, ReferenceLink } from "#/components/apps/parts";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { Badge } from "#/components/ui/badge";
-import { Button } from "#/components/ui/button";
+import { toggle } from "#/components/apps/viewport/overlay";
 import { Card } from "#/components/ui/card";
 import {
   Table,
@@ -97,17 +97,16 @@ export function SolutionsPanel({
           const count = b.entry && "data" in b.entry.body ? b.entry.body.data.length : 0;
           const selected = b.object.id === body.object.id;
           return (
-            <Button
+            <button
               key={b.object.id}
-              variant={selected ? "secondary" : "outline"}
-              size="sm"
+              type="button"
               aria-pressed={selected}
               onClick={() => onSelect(b.object.id)}
-              className={cn(selected && "ring-1 ring-nebula/60")}
+              className={toggle(selected)}
             >
               {b.kind === "planet" ? b.object.canonical_name : `${b.object.canonical_name} (star)`}
-              <span className="font-mono text-[11px] text-muted-foreground">{count}</span>
-            </Button>
+              <span className="font-normal text-muted-foreground tabular-nums">{count}</span>
+            </button>
           );
         })}
       </div>
@@ -178,17 +177,16 @@ function Comparison({ body, sets }: { body: Body; sets: Solution[] }) {
         <Card className="gap-4 px-4 py-4 sm:px-5">
           <div role="group" aria-label="Quantity to compare" className="flex flex-wrap gap-1.5">
             {quantities.map((q) => (
-              <Button
+              <button
                 key={q.quantity}
-                variant={q.quantity === quantity ? "secondary" : "ghost"}
-                size="xs"
+                type="button"
                 aria-pressed={q.quantity === quantity}
                 onClick={() => setQuantity(q.quantity)}
-                className="px-2"
+                className={toggle(q.quantity === quantity)}
               >
                 {quantityInfo(q.quantity).label}
-                <span className="font-mono text-[10px] text-muted-foreground">{q.count}</span>
-              </Button>
+                <span className="font-normal text-muted-foreground tabular-nums">{q.count}</span>
+              </button>
             ))}
           </div>
           <ForestPlot sets={sets} quantity={quantity} />
@@ -273,7 +271,7 @@ function ForestPlot({ sets, quantity }: { sets: Solution[]; quantity: string }) 
           </div>
         </div>
       </div>
-      <figcaption className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground sm:pl-60">
+      <figcaption className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-[13px] text-muted-foreground sm:pl-60">
         <span>
           {info.label}
           {unit && ` (${unit})`}. Bars span each paper's published uncertainty.

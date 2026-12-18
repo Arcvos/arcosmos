@@ -41,11 +41,11 @@ const GAIA_SKY = "Milky Way: ESA/Gaia/DPAC, CC BY-SA 3.0 IGO";
 
 /**
  * The shots. `name` is the file, and the key lib/share-images.ts reads it by. An app's shot
- * is its frame as the page draws it, the inspector's place kept but hidden, so the visual is
- * centered where it is on the page and the words take the inspector's column. Anything else
+ * is its frame as the page draws it, the card's place kept but hidden, so the visual is
+ * centered where it is on the page and the words take the card's column. Anything else
  * drawn wholly in that column (a neighbor's name, a scale bar) is hidden with it. `pan` drags
  * the visual by so many pixels, Shift held, for one that centers on the whole frame rather
- * than beside the inspector; `width` narrows the words where the visual reaches into the
+ * than beside the card; `width` narrows the words where the visual reaches into the
  * column.
  */
 const SHOTS = [
@@ -249,31 +249,22 @@ const MAKE = `const make = (css, text) => {
 
 /**
  * Lays the words over an app's frame: the wordmark (the header's own, cloned) at the top of
- * the inspector's column, and the app's name and line at its foot, over a fall of the
- * night's color from the left. The inspector stays in the layout, hidden, and so does the
- * app's own credit where the shot gives one, since it is written larger here.
+ * the card's column, and the app's name and line at its foot, over a fall of the night's
+ * color from the left. The app's interface stays in the layout, hidden, its credit too: the
+ * shot writes that larger here.
  */
 function appOverlay({ title, line, credit, width = 460, titleSize = 50 }) {
   return `(async () => {
     await document.fonts.ready;
     ${TIDY}
     ${MAKE}
-    const panel = document.querySelector('[aria-label="Search and details"]');
+    const panel = document.querySelector("[data-interface]");
     const frame = panel.closest("div.relative.overflow-hidden");
     panel.style.visibility = "hidden";
-    const column = panel.getBoundingClientRect().right + 8;
+    const column = panel.querySelector('[aria-label="Details"]').getBoundingClientRect().right + 8;
     for (const el of frame.querySelectorAll("*")) {
       const box = el.getBoundingClientRect();
       if (box.width > 0 && box.right <= column) el.style.visibility = "hidden";
-    }
-    ${
-      credit
-        ? `for (const el of frame.querySelectorAll("*")) {
-      if (el.children.length === 0 && el.textContent.includes("ESA/Gaia/DPAC")) {
-        el.style.visibility = "hidden";
-      }
-    }`
-        : ""
     }
     const layer = make("position:absolute;inset:0;z-index:50;pointer-events:none;" +
       "background:linear-gradient(to right, rgb(5 6 12 / 0.94) 0px, rgb(5 6 12 / 0.82) 300px," +

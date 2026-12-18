@@ -21,6 +21,12 @@ export function listInProse(names: string[]) {
   return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
+/** A portrait's title as a label: "A red dwarf with flares" is "Red dwarf with flares". */
+export function withoutArticle(title: string) {
+  const rest = title.replace(/^an? /i, "");
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
+}
+
 /** A body's name in a sentence: "the Sun", else its name. */
 export function inProse(name: string, start = false) {
   if (name !== "Sun") return name;

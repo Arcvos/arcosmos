@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { cn } from "cn";
 import { Hint } from "#/components/apps/parts";
-import { Button } from "#/components/ui/button";
+import { CHIP, LINK_BUTTON } from "#/components/apps/viewport/surface";
 import {
   Table,
   TableBody,
@@ -77,7 +77,7 @@ export function StarTable({
                       event.stopPropagation();
                       onPick(key);
                     }}
-                    className="text-left font-medium underline-offset-3 hover:text-nebula-soft hover:underline"
+                    className={cn(LINK_BUTTON, "text-foreground hover:text-nebula-soft")}
                   >
                     {name}
                   </button>
@@ -119,14 +119,13 @@ export function StarTable({
         </TableBody>
       </Table>
       {visible < stars.length && (
-        <Button
-          variant="outline"
-          size="sm"
-          className="self-center"
+        <button
+          type="button"
+          className={cn(CHIP, "self-center")}
           onClick={() => setShown(visible + STEP)}
         >
           Show {Math.min(STEP, stars.length - visible)} more of {stars.length - visible}
-        </Button>
+        </button>
       )}
     </div>
   );

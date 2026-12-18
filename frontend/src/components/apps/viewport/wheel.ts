@@ -1,6 +1,6 @@
 // The scroll wheel inside a Viewport. A visual that zooms takes every wheel over it, Ctrl or
 // not, so a scroll zooms at once and never moves the page; it also takes the focus, so its
-// keys work from then on. The inspector scrolls itself and nothing else.
+// keys work from then on. The card scrolls itself and nothing else.
 
 /** Pixels per line, for a wheel that reports lines (Firefox with some mice). */
 const LINE = 16;

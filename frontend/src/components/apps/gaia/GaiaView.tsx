@@ -11,6 +11,10 @@ import {
   objectByDesignation,
   starsAround,
 } from "#/server/gaia";
+import { brightStarInfo } from "#/components/apps/pick/brightStar";
+import type { Measurement, MeasureTarget } from "#/components/apps/pick/MeasureBox";
+import { nearbyStarInfo } from "#/components/apps/pick/nearbyStar";
+import { inLightYears, type StarInfo } from "#/components/apps/pick/starInfo";
 import { AppPage, PageBody, Viewport } from "#/components/apps/viewport/Viewport";
 import type { HelpItem, Notice } from "#/components/apps/viewport/ViewportPanel";
 import { brightMapStars, brightSightlines, placeBright, type Luminary } from "./bright";
@@ -30,14 +34,7 @@ import { ownLandmarks } from "./landmarks";
 import type { Scene } from "./map";
 import { MapNotes } from "./MapNotes";
 import { StarMap, type FieldLocator } from "./StarMap";
-import {
-  brightStarInfo,
-  foundStarInfo,
-  ownStarInfo,
-  type Measurement,
-  type MeasureTarget,
-} from "./StarDetails";
-import { inLightYears, type StarInfo } from "./starInfo";
+import { foundStarInfo } from "./StarDetails";
 import { useExploration, type ExploreStatus } from "./useExploration";
 import {
   centerKey,
@@ -928,14 +925,14 @@ export function GaiaView({
     extraCatalogs,
   ]);
 
-  // What's picked, for its card: every kind of pick in one shape (starInfo.tsx).
+  // What's picked, for its card: every kind of pick in one shape (pick/starInfo.tsx).
   const info: StarInfo | null =
     selected?.kind === "field"
       ? fieldStarInfo(selected)
       : pickedBright
-        ? brightStarInfo(pickedBright, catalogs)
+        ? brightStarInfo(pickedBright, catalogs, "map")
         : picked
-          ? ownStarInfo(starKey(picked), picked, catalogs)
+          ? nearbyStarInfo(starKey(picked), picked, catalogs, "gaia")
           : selected?.kind === "found"
             ? foundStarInfo(selected.key, selected.center, catalogs)
             : null;
@@ -1000,7 +997,15 @@ export function GaiaView({
             pending={pending || finding}
             star={info}
             closeUp={closeUp}
-            measuring={{ on: measuring, measurement, missed, set: toggleMeasuring, within }}
+            measuring={{
+              on: measuring,
+              measurement,
+              hint: `Any star within ${within} of the Sun, or the Sun itself`,
+              missed: missed
+                ? `That one is too far out to measure. Pick one within ${within} of the Sun, or the Sun itself.`
+                : null,
+              set: toggleMeasuring,
+            }}
             onClear={clear}
             notices={notices}
             caption={

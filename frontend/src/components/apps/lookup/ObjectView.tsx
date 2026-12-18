@@ -1,18 +1,18 @@
 import { useMemo } from "react";
-import { Link } from "@tanstack/react-router";
-import { ArrowRightIcon } from "lucide-react";
 import type { CatalogInfo } from "api/rpc";
 import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
 import { CopyButton } from "#/components/apps/CopyButton";
-import { inProse } from "#/components/apps/head-text";
-import { PortraitCanvas, PortraitCaption } from "#/components/apps/portrait/ObjectPortrait";
+import { withoutArticle } from "#/components/apps/head-text";
+import { distanceFigure, distanceFromSun } from "#/components/apps/pick/starInfo";
+import { kindOf } from "#/components/apps/pick/values";
+import { PortraitBasis, PortraitCanvas } from "#/components/apps/portrait/ObjectPortrait";
 import { EstimateBadge } from "#/components/apps/portrait/EstimateBadge";
 import { portraitWithEstimate } from "#/components/apps/portrait/estimate";
 import { isSun, isWhiteDwarf } from "#/components/apps/portrait/portrait";
-import { EARTH_IN_SOLAR_RADII, planetRadius, starRadius } from "#/components/apps/sizes/radius";
 import type { Example } from "#/components/apps/SearchForm";
 import { AppPage, PageBody, PanelPage, Viewport } from "#/components/apps/viewport/Viewport";
-import { OverlayCard } from "#/components/apps/viewport/overlay";
+import { CardPart } from "#/components/apps/viewport/card";
+import { Sourced } from "#/components/apps/viewport/overlay";
 import {
   ViewportPanel,
   type HelpItem,
@@ -20,25 +20,18 @@ import {
 } from "#/components/apps/viewport/ViewportPanel";
 import { Card } from "#/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
-import { canonicalPairKey, pairSide } from "#/lib/object-paths";
 import { HIERARCHY_PAGE } from "#/server/objects";
 import { ClassificationsPanel } from "./ClassificationsPanel";
 import { keyFacts } from "./facts";
 import { IdentifiersPanel } from "./IdentifiersPanel";
 import { MeasurementsPanel } from "./MeasurementsPanel";
+import { CompareLink, ObjectActions } from "./ObjectActions";
 import { RadiusBlock } from "./RadiusBlock";
 import { RelationsPanel } from "./RelationsPanel";
 import { SourcesPanel } from "./SourcesPanel";
-import { summaryOf } from "./summary";
+import { derivedDistanceNote, summaryOf } from "./summary";
 import { catalogShortName, formatDec, formatRa } from "#/components/apps/format";
-import {
-  Hint,
-  ReferenceLink,
-  ResolutionNote,
-  SourceLabel,
-  Stat,
-  TypeBadge,
-} from "#/components/apps/parts";
+import { Hint, ReferenceLink, ResolutionNote, SourceLabel, Stat } from "#/components/apps/parts";
 import type { ObjectBody, ObjectData, Related } from "./types";
 
 /**
@@ -116,24 +109,45 @@ export function ObjectView({
     },
   ];
 
+  const derivedDistance = object.derived.find((d) => d.quantity === "distance");
+  const figure = distanceFigure({
+    distance: distanceFromSun(
+      derivedDistance,
+      derivedDistanceNote(derivedDistance, catalogs) ?? "",
+    ),
+  });
+  const typeSource = object.object_type_source
+    ? `Type from ${catalogShortName(object.object_type_source.catalog, catalogs)}`
+    : undefined;
+
   const header: PanelHeader = {
-    eyebrow: "Object lookup",
+    lead: "Object lookup",
     title: object.canonical_name,
-    badge: (
-      <TypeBadge
-        type={object.object_type}
-        source={
-          object.object_type_source
-            ? `Type from ${catalogShortName(object.object_type_source.catalog, catalogs)}`
-            : undefined
-        }
-      />
+    // A portrait says more than the type: "Red supergiant".
+    kind: (
+      <>
+        <Sourced source={estimate ? undefined : typeSource}>
+          {portrait ? withoutArticle(portrait.title) : kindOf(object.object_type)}
+        </Sourced>
+        {estimate && (
+          <>
+            {" "}
+            <EstimateBadge estimate={estimate} />
+          </>
+        )}
+        {object.position && (
+          <span
+            title="Right ascension and declination, as published"
+            className="block tabular-nums max-md:hidden"
+          >
+            {formatRa(object.position.ra)} {formatDec(object.position.dec)}
+          </span>
+        )}
+      </>
     ),
-    subtitle: object.position && (
-      <span title="Right ascension and declination, as published">
-        {formatRa(object.position.ra)} {formatDec(object.position.dec)}
-      </span>
-    ),
+    figure,
+    detail: figure ? `${figure.value} light-years` : undefined,
+    actions: <ObjectActions object={object} whiteDwarf={whiteDwarf} objectKey={objectKey} />,
     facts: keyFacts(object, catalogs, { whiteDwarf }),
     origin,
     calls,
@@ -150,12 +164,23 @@ export function ObjectView({
       examples={examples}
       inline={inline}
       help={portrait && portrait.kind !== "black_hole" ? portraitHelp : undefined}
-    />
+    >
+      {portrait && (
+        <CardPart>
+          <PortraitBasis portrait={portrait} />
+        </CardPart>
+      )}
+    </ViewportPanel>
   );
 
   const details = (
     <>
-      <Summary sentences={summary} object={object} whiteDwarf={whiteDwarf} objectKey={objectKey} />
+      {summary.length > 0 && (
+        <div className="flex max-w-[72ch] flex-col gap-2">
+          <p className="text-base leading-relaxed text-foreground/90">{summary.join(" ")}</p>
+          <CompareLink object={object} whiteDwarf={whiteDwarf} objectKey={objectKey} />
+        </div>
+      )}
       <ResolutionNote resolution={body.metadata.resolution} catalogs={catalogs} />
 
       <Card className="gap-5 px-5 py-5 sm:px-6">
@@ -169,7 +194,7 @@ export function ObjectView({
             <PositionBlock object={object} catalogs={catalogs} />
             <RadiusBlock object={object} catalogs={catalogs} whiteDwarf={whiteDwarf} />
           </div>
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4 md:grid-cols-2">
+          <dl className="grid grid-cols-2 content-start gap-x-6 gap-y-4 sm:grid-cols-4 md:grid-cols-2">
             <Stat label="Catalogs" value={object.sources.length} />
             <Stat label="Identifiers" value={object.identifiers.length} />
             <Stat label="Measurements" value={object.measurements.length} />
@@ -225,18 +250,7 @@ export function ObjectView({
   }
   return (
     <AppPage>
-      <Viewport
-        pending={pending}
-        panel={panel(false)}
-        bottom={() => (
-          <OverlayCard className="gap-1">
-            <PortraitCaption
-              portrait={portrait}
-              badge={estimate && <EstimateBadge estimate={estimate} />}
-            />
-          </OverlayCard>
-        )}
-      >
+      <Viewport pending={pending} panel={panel(false)}>
         <PortraitCanvas key={object.id} portrait={portrait} objectId={object.id} />
       </Viewport>
       <PageBody>{details}</PageBody>
@@ -247,83 +261,6 @@ export function ObjectView({
 /** The portrait's gesture, for the panel's ? popover. */
 function portraitHelp(): HelpItem[] {
   return [{ keys: "Drag", does: "Spin the star around" }];
-}
-
-/** The bodies an object's size is compared with: their pages' keys and radii in R☉. */
-const BESIDE = {
-  Sun: { key: "sun", radius: 1 },
-  Earth: { key: "earth", radius: EARTH_IN_SOLAR_RADII },
-} as const;
-
-/**
- * The summary's plain sentences (summary.ts), and for a star or planet whose size is known,
- * the size comparison beside the Sun or Earth. On the object's own page the link goes to the
- * comparison's page by its canonical key (the smaller body first), so a search engine reaches
- * it directly; elsewhere, through the app's query, which moves there.
- */
-function Summary({
-  sentences,
-  object,
-  whiteDwarf,
-  objectKey,
-}: {
-  sentences: string[];
-  object: ObjectData;
-  whiteDwarf: boolean;
-  objectKey: string | null;
-}) {
-  if (sentences.length === 0) return null;
-  const sun = isSun(object);
-  const planet = object.object_type === "planet";
-  const radius = planet
-    ? object.canonical_name !== "Earth"
-      ? planetRadius(object)
-      : null
-    : !sun
-      ? starRadius(object, { sun: false, whiteDwarf })
-      : null;
-  if (!radius) return <SummaryText sentences={sentences} />;
-  const beside = planet ? "Earth" : "Sun";
-  const other = BESIDE[beside];
-  const className =
-    "inline-flex items-center gap-1 self-start text-sm font-medium text-nebula-soft underline-offset-3 hover:underline";
-  const label = (
-    <>
-      Compare {inProse(object.canonical_name)}'s size with {beside === "Sun" ? "the Sun" : "Earth"}
-      <ArrowRightIcon className="size-3.5" />
-    </>
-  );
-  return (
-    <SummaryText sentences={sentences}>
-      {objectKey ? (
-        <Link
-          to="/compare/$pair"
-          params={{
-            pair: canonicalPairKey(
-              [other.key, pairSide(objectKey, object.id)],
-              [other.radius, radius.value],
-            ),
-          }}
-          className={className}
-        >
-          {label}
-        </Link>
-      ) : (
-        <Link to="/apps/sizes" search={{ a: beside, b: object.id }} className={className}>
-          {label}
-        </Link>
-      )}
-    </SummaryText>
-  );
-}
-
-function SummaryText({ sentences, children }: { sentences: string[]; children?: React.ReactNode }) {
-  return (
-    <div className="flex max-w-[72ch] flex-col gap-2">
-      <p className="text-base leading-relaxed text-foreground/90">{sentences.join(" ")}</p>
-      {children}
-    </div>
-  );
 }
 
 function Tab({ value, label, count }: { value: string; label: string; count: number }) {
@@ -342,7 +279,7 @@ function PositionBlock({ object, catalogs }: { object: ObjectData; catalogs: Cat
   if (!position) {
     return (
       <div className="flex flex-col gap-1">
-        <span className="text-xs text-muted-foreground">Position</span>
+        <span className="text-[13px] text-muted-foreground">Position</span>
         <span className="text-sm text-muted-foreground">
           No catalog gives this object a position.
         </span>
@@ -356,30 +293,30 @@ function PositionBlock({ object, catalogs }: { object: ObjectData; catalogs: Cat
 
   return (
     <div className="flex flex-col gap-2">
-      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+      <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
         Position{frame && ` (${frame})`}
         <Hint label="About the position">
           As published, with no proper motion applied. The sexagesimal form is converted from the
           decimal degrees below it, which are the published values.
         </Hint>
       </span>
-      <div className="flex flex-wrap gap-x-6 gap-y-1 font-mono text-lg tabular-nums">
+      <div className="flex flex-wrap gap-x-6 gap-y-1 text-[17px] font-semibold tabular-nums">
         <span>
-          <span className="mr-2 text-xs text-muted-foreground">RA</span>
+          <span className="mr-1.5 text-[13px] font-normal text-muted-foreground">RA</span>
           {formatRa(position.ra)}
         </span>
         <span>
-          <span className="mr-2 text-xs text-muted-foreground">Dec</span>
+          <span className="mr-1.5 text-[13px] font-normal text-muted-foreground">Dec</span>
           {formatDec(position.dec)}
         </span>
       </div>
-      <p className="font-mono text-xs break-all text-muted-foreground">
+      <p className="text-[13px] break-all text-muted-foreground tabular-nums">
         {position.ra}°, {position.dec}°
       </p>
-      <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs text-muted-foreground">
+      <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
         {position.source && <SourceLabel source={position.source} catalogs={catalogs} />}
         {ellipse && (
-          <span className="font-mono">
+          <span className="tabular-nums">
             ± {ellipse.major ?? "?"} × {ellipse.minor ?? "?"} {ellipse.unit}
             {ellipse.angle_deg !== null && `, PA ${ellipse.angle_deg}°`}
           </span>

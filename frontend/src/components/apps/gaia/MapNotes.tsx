@@ -189,7 +189,7 @@ export function MapNotes({
               {c.release && (
                 <span className="font-mono text-[11px] text-muted-foreground">{c.release}</span>
               )}
-              {c.license && <span className="text-xs text-muted-foreground">{c.license}</span>}
+              {c.license && <span className="text-[13px] text-muted-foreground">{c.license}</span>}
               {c.citation && <CopyButton text={c.citation} label="Copy citation" />}
             </li>
           ))}

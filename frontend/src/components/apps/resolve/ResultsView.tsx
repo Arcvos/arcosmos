@@ -2,7 +2,6 @@ import { Fragment, useState } from "react";
 import {
   CheckIcon,
   ChevronDownIcon,
-  CircleAlertIcon,
   ClipboardCopyIcon,
   DownloadIcon,
   LoaderCircleIcon,
@@ -30,8 +29,9 @@ import {
   SourceLabel,
   TypeBadge,
 } from "#/components/apps/parts";
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
-import { Button } from "#/components/ui/button";
+import { Problem } from "#/components/apps/PageCards";
+import { toggle } from "#/components/apps/viewport/overlay";
+import { CHIP, LINK_BUTTON } from "#/components/apps/viewport/surface";
 import { Card } from "#/components/ui/card";
 import {
   Table,
@@ -135,19 +135,16 @@ export function ResultsView({
       </div>
 
       {failed && !busy && (
-        <Alert variant="destructive">
-          <CircleAlertIcon />
-          <AlertTitle>
-            {counts.error === 1 ? "A line wasn't" : `${counts.error} lines weren't`} resolved
-          </AlertTitle>
-          <AlertDescription>
-            <p>{failed.message}</p>
-            <Button variant="outline" size="sm" onClick={onRetry}>
-              <RotateCwIcon data-icon="inline-start" />
-              Try {counts.error === 1 ? "it" : "them"} again
-            </Button>
-          </AlertDescription>
-        </Alert>
+        <Problem
+          tone="error"
+          title={`${counts.error === 1 ? "A line wasn't" : `${counts.error} lines weren't`} resolved`}
+        >
+          <p>{failed.message}</p>
+          <button type="button" onClick={onRetry} className={CHIP}>
+            <RotateCwIcon />
+            Try {counts.error === 1 ? "it" : "them"} again
+          </button>
+        </Problem>
       )}
 
       <Card className="gap-0 py-0">
@@ -230,17 +227,7 @@ function FilterButton({
   onClick: () => void;
 }) {
   return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn(
-        "inline-flex h-8 items-center gap-2 rounded-full border px-3 text-[13px] transition-colors",
-        active
-          ? "border-nebula/60 bg-secondary text-foreground"
-          : "border-border bg-background/40 text-foreground/80 hover:border-nebula/40 hover:text-foreground",
-      )}
-    >
+    <button type="button" aria-pressed={active} onClick={onClick} className={toggle(active)}>
       {dot && <span aria-hidden="true" className={cn("size-1.5 rounded-full", dot)} />}
       {label}
       <span className="font-mono text-xs text-muted-foreground">{count}</span>
@@ -280,42 +267,38 @@ function Exports({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button
-        variant="outline"
-        size="sm"
+      <button
+        type="button"
+        className={CHIP}
         title={title}
         disabled={disabled}
         onClick={() => download(toCsv(rows), `${stem}.csv`, "text/csv;charset=utf-8")}
       >
-        <DownloadIcon data-icon="inline-start" />
+        <DownloadIcon />
         CSV
-      </Button>
-      <Button
-        variant="outline"
-        size="sm"
+      </button>
+      <button
+        type="button"
+        className={CHIP}
         title={title}
         disabled={disabled}
         onClick={() =>
           download(toJson(rows, catalogs, generatedAt), `${stem}.json`, "application/json")
         }
       >
-        <DownloadIcon data-icon="inline-start" />
+        <DownloadIcon />
         JSON
-      </Button>
-      <Button
-        variant="outline"
-        size="sm"
+      </button>
+      <button
+        type="button"
+        className={CHIP}
         title={`${title}, tab-separated, to paste into a spreadsheet`}
         disabled={disabled}
         onClick={() => copy(toTsv(rows))}
       >
-        {copied ? (
-          <CheckIcon data-icon="inline-start" className="text-nebula-soft" />
-        ) : (
-          <ClipboardCopyIcon data-icon="inline-start" />
-        )}
+        {copied ? <CheckIcon className="text-nebula-soft" /> : <ClipboardCopyIcon />}
         {copied ? "Copied" : "Copy table"}
-      </Button>
+      </button>
       {origin && calls.length > 0 && <ApiCallsSheet origin={origin} calls={calls} />}
     </div>
   );
@@ -377,9 +360,9 @@ function ResultRow({
             {entry?.status === "ambiguous" ? (
               <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
                 Fits {entry.candidates.length} objects equally well.
-                <Button
-                  variant="outline"
-                  size="xs"
+                <button
+                  type="button"
+                  className={cn(CHIP, "h-8")}
                   aria-expanded={open}
                   onClick={() => setOpen(!open)}
                 >
@@ -388,7 +371,7 @@ function ResultRow({
                     data-icon="inline-end"
                     className={cn("transition-transform", open && "rotate-180")}
                   />
-                </Button>
+                </button>
               </span>
             ) : entry?.status === "not_found" && entry.suggestions?.length ? (
               <span className="inline-flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -484,7 +467,7 @@ function ResolvedCells({
                 type="button"
                 disabled={busy}
                 onClick={() => onUndoChoice(row)}
-                className="inline-flex items-center gap-0.5 text-nebula-soft underline-offset-3 hover:text-foreground hover:underline disabled:opacity-50"
+                className={cn(LINK_BUTTON, "inline-flex items-center gap-0.5")}
               >
                 <Undo2Icon className="size-3" />
                 Change
@@ -552,16 +535,15 @@ function CandidatesRow({
                   <span className="font-mono text-foreground/85">{c.matched_identifier}</span>,{" "}
                   {nameMatchLabel(c.match)}. Confidence {formatConfidence(c.confidence)}.
                 </p>
-                <Button
-                  variant="secondary"
-                  size="xs"
+                <button
+                  type="button"
+                  className={cn(CHIP, "h-8 self-start")}
                   disabled={busy || pending !== null}
                   onClick={() => onChoose(row, c)}
-                  className="self-start"
                 >
                   {pending === c.id && <LoaderCircleIcon className="animate-spin" />}
                   Use this one
-                </Button>
+                </button>
               </li>
             ))}
           </ul>

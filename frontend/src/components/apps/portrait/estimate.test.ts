@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { Measurement } from "api/rpc";
-import { estimateNote, estimateValue } from "#/components/apps/gaia/starInfo";
+import { estimateNote, estimateValue } from "#/components/apps/pick/starInfo";
 import type { Classification, ObjectData } from "#/components/apps/lookup/types";
 import { estimateOf, likelyKind, placeOf, portraitWithEstimate, type Place } from "./estimate";
 

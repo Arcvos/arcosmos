@@ -1,17 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { CatalogInfo } from "api/rpc";
-import {
-  ChevronDownIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  CircleAlertIcon,
-  WaypointsIcon,
-} from "lucide-react";
+import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { cn } from "cn";
 import type { ApiCall } from "#/components/apps/ApiCallsSheet";
 import { catalogShortName, formatDec, formatRa } from "#/components/apps/format";
+import { Problem } from "#/components/apps/PageCards";
 import { Hint, ObjectLink, PanelHeading, TypeBadge } from "#/components/apps/parts";
+import { FINE_PRINT } from "#/components/apps/viewport/overlay";
+import { CHIP, GLASS, MENU, ROUND_BUTTON, ROW_BUTTON } from "#/components/apps/viewport/surface";
 import { AppPage, PageBody, PanelPage, Viewport } from "#/components/apps/viewport/Viewport";
 import {
   ViewportPanel,
@@ -19,9 +16,6 @@ import {
   type Notice,
   type PanelHeader,
 } from "#/components/apps/viewport/ViewportPanel";
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
-import { Badge } from "#/components/ui/badge";
-import { Button } from "#/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -93,7 +87,7 @@ function carouselHelp(): HelpItem[] {
 /**
  * A carousel of constellations across a Viewport: the one shown in the middle, drawn from
  * its stars' positions, each star named and a button, and its neighbors at the sides. Picking
- * one shows what the API knows about it in the inspector. Below, the stars as a table.
+ * one shows what the API knows about it in the card. Below, the stars as a table.
  */
 export function ConstellationsView({
   route,
@@ -218,11 +212,9 @@ export function ConstellationsView({
         pending={pending}
         panel={<ViewportPanel inline search={picker} pending={pending} header={null} />}
       >
-        <Alert variant="destructive" className="mx-auto max-w-3xl">
-          <CircleAlertIcon />
-          <AlertTitle>{figure.name}'s stars couldn't be looked up</AlertTitle>
-          <AlertDescription>{message}</AlertDescription>
-        </Alert>
+        <Problem tone="error" title={`${figure.name}'s stars couldn't be looked up`}>
+          <p>{message}</p>
+        </Problem>
       </PanelPage>
     );
   }
@@ -265,22 +257,17 @@ export function ConstellationsView({
   }
 
   const header: PanelHeader = {
-    eyebrow: `Constellation ${index + 1} of ${FIGURES.length}`,
-    heading: "Constellation",
+    lead: "Constellation",
     title: figure.name,
+    kind: `Constellation · ${figure.meaning}`,
+    figure: {
+      value: String(placed.length),
+      unit: placed.length === 1 ? "star drawn" : "stars drawn",
+      source:
+        "The stars this figure joins. Which stars a figure is drawn from is a convention: the IAU defines only each constellation's boundary.",
+    },
     detail: figure.meaning,
-    badge: (
-      <Badge variant="outline" className="border-nebula/50 text-nebula-soft">
-        {figure.meaning}
-      </Badge>
-    ),
     facts: [
-      {
-        label: "Stars drawn",
-        value: placed.length,
-        source:
-          "The stars this figure joins. Which stars a figure is drawn from is a convention: the IAU defines only each constellation's boundary.",
-      },
       ...(brightest
         ? [
             {
@@ -326,9 +313,10 @@ export function ConstellationsView({
             header={header}
             notices={notices}
             help={carouselHelp}
+            credit="Milky Way: ESA/Gaia/DPAC, CC BY-SA 3.0 IGO"
           >
-            <p className="flex items-center gap-1 text-xs text-muted-foreground">
-              Pick a star to see what's known about it.
+            <p className={cn(FINE_PRINT, "flex items-center gap-1.5")}>
+              Pick a star to see what's known about it
               <Hint label="What the chart shows">
                 Each star sits at its published position, with north up and east to the left, as the
                 sky is seen. Its size follows its apparent magnitude and its tint its B − V color,
@@ -340,17 +328,18 @@ export function ConstellationsView({
             </p>
           </ViewportPanel>
         }
-        bottom={() =>
-          picked !== null && pickedEntry ? (
+        pick={() =>
+          picked !== null &&
+          pickedEntry && (
             <StarCard
               figure={figure}
               spec={figure.stars[picked]}
               label={stars[picked]?.label ?? figure.stars[picked].id}
               entry={pickedEntry}
               record={records[pickedEntry.object.id]}
-              onClose={() => pick(null)}
+              onClear={() => pick(null)}
             />
-          ) : null
+          )
         }
       >
         <Carousel items={items} picked={picked} onPick={pick} onStep={go} />
@@ -370,7 +359,7 @@ export function ConstellationsView({
               frame.current?.scrollIntoView({ behavior: "smooth", block: "start" });
             }}
           />
-          <p className="max-w-[80ch] text-xs leading-relaxed text-muted-foreground">
+          <p className="max-w-[80ch] text-[13px] leading-relaxed text-muted-foreground">
             Names, types and positions are the Arcosmos API's, printed as published, with no proper
             motion applied. Magnitudes are SIMBAD's (read {MAGNITUDES_RETRIEVED}), V unless marked
             G: the API doesn't hold them yet, so they come with the figure and only size the stars.
@@ -382,66 +371,70 @@ export function ConstellationsView({
   );
 }
 
-/** The carousel's controls, in the panel's search row: back, every constellation, forward. */
+/** The carousel's controls, in the search's place: back, every constellation, forward. */
 export function Picker({ index }: { index: number }) {
   const previous = neighbor(index, -1);
   const next = neighbor(index, 1);
+  const step = cn(ROUND_BUTTON, "rounded-lg text-foreground/85 hover:bg-white/10");
   return (
-    <nav aria-label="Constellations" className="flex items-center gap-1">
-      <Button asChild variant="ghost" size="icon-sm" className="text-muted-foreground">
-        <Link
-          to="/constellations/$key"
-          params={{ key: previous.key }}
-          aria-label={`Previous: ${previous.name}`}
-          title={`${previous.name} (←)`}
-        >
-          <ChevronLeftIcon />
-        </Link>
-      </Button>
+    <nav
+      aria-label="Constellations"
+      className={cn(GLASS, "flex h-12 min-w-0 items-center gap-0.5 rounded-xl px-1")}
+    >
+      <Link
+        to="/constellations/$key"
+        params={{ key: previous.key }}
+        aria-label={`Previous: ${previous.name}`}
+        title={`${previous.name} (←)`}
+        className={step}
+      >
+        <ChevronLeftIcon />
+      </Link>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button
-            variant="outline"
-            className="h-9 min-w-0 flex-1 justify-between gap-2 rounded-lg bg-card/70 px-3 font-normal dark:bg-card/70"
+          <button
+            type="button"
+            className={cn(ROW_BUTTON, "h-10 w-auto flex-1 px-2.5 text-[15px] font-semibold")}
           >
-            <span className="flex min-w-0 items-center gap-2">
-              <WaypointsIcon className="size-4 shrink-0 text-muted-foreground" />
-              <span className="truncate">{FIGURES[index].name}</span>
+            <span className="truncate">{FIGURES[index].name}</span>
+            <span className="flex shrink-0 items-center gap-1.5 text-[13px] font-normal text-muted-foreground tabular-nums">
+              <span className="max-sm:hidden">
+                {index + 1} of {FIGURES.length}
+              </span>
+              <ChevronDownIcon className="size-4.5" />
             </span>
-            <span className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
-              {index + 1} / {FIGURES.length}
-              <ChevronDownIcon className="size-4" />
-            </span>
-          </Button>
+          </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="max-h-[min(60vh,28rem)] w-64 overflow-y-auto">
+        <DropdownMenuContent
+          align="start"
+          sideOffset={10}
+          collisionPadding={8}
+          className={cn(MENU, "max-h-[min(60vh,28rem)] w-72 overflow-y-auto p-1.5")}
+        >
           {FIGURES.map((f, i) => (
             <DropdownMenuItem key={f.key} asChild>
               <Link
                 to="/constellations/$key"
                 params={{ key: f.key }}
-                className={cn(
-                  "flex items-baseline justify-between gap-3",
-                  i === index && "bg-muted/60",
-                )}
+                aria-current={i === index ? "page" : undefined}
+                className="flex items-baseline justify-between gap-3 rounded-[10px] px-3 py-2 focus:bg-white/10 aria-[current]:bg-white/10"
               >
-                <span className="text-sm text-foreground">{f.name}</span>
-                <span className="text-xs text-muted-foreground">{f.meaning}</span>
+                <span className="text-sm font-semibold text-foreground">{f.name}</span>
+                <span className="text-[13px] text-muted-foreground">{f.meaning}</span>
               </Link>
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-      <Button asChild variant="ghost" size="icon-sm" className="text-muted-foreground">
-        <Link
-          to="/constellations/$key"
-          params={{ key: next.key }}
-          aria-label={`Next: ${next.name}`}
-          title={`${next.name} (→)`}
-        >
-          <ChevronRightIcon />
-        </Link>
-      </Button>
+      <Link
+        to="/constellations/$key"
+        params={{ key: next.key }}
+        aria-label={`Next: ${next.name}`}
+        title={`${next.name} (→)`}
+        className={step}
+      >
+        <ChevronRightIcon />
+      </Link>
     </nav>
   );
 }
@@ -494,39 +487,34 @@ function StarTable({
                 </TableCell>
                 <TableCell className="whitespace-nowrap">{designationLabel(spec.id)}</TableCell>
                 <TableCell>{entry && <TypeBadge type={entry.object.object_type} />}</TableCell>
-                <TableCell className="font-mono text-xs whitespace-nowrap tabular-nums">
+                <TableCell className="font-mono text-[13px] whitespace-nowrap tabular-nums">
                   {position ? (
                     <span title={formatRa(position.ra)}>{position.ra}°</span>
                   ) : (
                     <span className="text-muted-foreground/60">—</span>
                   )}
                 </TableCell>
-                <TableCell className="font-mono text-xs whitespace-nowrap tabular-nums">
+                <TableCell className="font-mono text-[13px] whitespace-nowrap tabular-nums">
                   {position ? (
                     <span title={formatDec(position.dec)}>{position.dec}°</span>
                   ) : (
                     <span className="text-muted-foreground/60">—</span>
                   )}
                 </TableCell>
-                <TableCell className="text-xs whitespace-nowrap text-muted-foreground">
+                <TableCell className="text-[13px] whitespace-nowrap text-muted-foreground">
                   {position?.source
                     ? `${catalogShortName(position.source.catalog, catalogs)}${position.epoch !== null ? `, J${position.epoch}` : ""}`
                     : "—"}
                 </TableCell>
-                <TableCell className="text-right font-mono text-xs tabular-nums">
+                <TableCell className="text-right font-mono text-[13px] tabular-nums">
                   {spec.mag}
                   {spec.band === "G" && <span className="text-muted-foreground"> G</span>}
                 </TableCell>
                 <TableCell className="text-right">
                   {stars[i] && (
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      className="text-muted-foreground"
-                      onClick={() => onPick(i)}
-                    >
+                    <button type="button" className={cn(CHIP, "h-8")} onClick={() => onPick(i)}>
                       Show
-                    </Button>
+                    </button>
                   )}
                 </TableCell>
               </TableRow>

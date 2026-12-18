@@ -4,7 +4,7 @@ import { cn } from "cn";
 import { formatUncertainty, formatUnit, formatValue, isCalculated } from "#/components/apps/format";
 import { Hint, ObjectLink } from "#/components/apps/parts";
 import { Badge } from "#/components/ui/badge";
-import { Button } from "#/components/ui/button";
+import { CHIP } from "#/components/apps/viewport/surface";
 import {
   Table,
   TableBody,
@@ -124,15 +124,14 @@ export function PlanetTable({
               ))}
               <TableCell className="py-3 pr-4 text-right align-top">
                 {sets > 0 && (
-                  <Button
-                    variant="ghost"
-                    size="xs"
+                  <button
+                    type="button"
                     onClick={() => onCompare(planet.id)}
-                    className="text-nebula-soft"
+                    className={cn(CHIP, "h-8")}
                   >
                     {sets} {sets === 1 ? "set" : "sets"}
-                    <ArrowDownIcon data-icon="inline-end" />
-                  </Button>
+                    <ArrowDownIcon />
+                  </button>
                 )}
               </TableCell>
             </TableRow>

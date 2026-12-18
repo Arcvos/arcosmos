@@ -1,27 +1,19 @@
-// What the apps draw over a Viewport's frame: the inspector, its tab, and the pieces inside
-// them. They share one surface and one type scale, so every app's interface reads as one
-// system. Change the look here, not in an app.
+// The small pieces an app's card is made of: values, choices, switches and sliders, in one
+// type scale, so every app's interface reads as one system. The glass they sit on and the
+// buttons are in surface.ts, and the card itself in card.tsx. Change the look here, not in an app.
 import { cn } from "cn";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
+import { FOCUS } from "./surface";
 
-/** The glass the inspector sits on: dark enough to read over a bright star. */
-export const SURFACE =
-  "rounded-xl border border-border/70 bg-background/80 shadow-xl shadow-black/40 backdrop-blur-xl";
+/** A line of plain text in a card: what a control does, what a value leaves out. */
+export const FINE_PRINT = "text-[13px] leading-snug text-muted-foreground";
 
-/**
- * A card in the inspector's last section (a Viewport's `bottom`): what's picked, what the
- * drawing shows. The inspector is its surface, so it has none of its own.
- */
-export function OverlayCard({ className, ...props }: React.ComponentProps<"div">) {
-  return <div className={cn("flex min-w-0 flex-col gap-2.5", className)} {...props} />;
-}
-
-/** Small capitals over a title: what an overlay shows, such as "Picked star". */
-export function Eyebrow({ children, className, ...props }: React.ComponentProps<"span">) {
+/** The name of a group in a card, over it: "Papers", "Drawn from". */
+export function GroupLabel({ children, className, ...props }: React.ComponentProps<"span">) {
   return (
     <span
       className={cn(
-        "flex items-center gap-1 text-[10px] font-medium tracking-[0.16em] text-muted-foreground uppercase",
+        "flex items-center gap-1.5 text-[13px] leading-snug font-semibold text-foreground/85",
         className,
       )}
       {...props}
@@ -31,55 +23,74 @@ export function Eyebrow({ children, className, ...props }: React.ComponentProps<
   );
 }
 
-/** One key value: a label over it, the value in mono. */
+/** One value at a glance: a label, the value large under it, its uncertainty beneath. */
 export interface Fact {
   label: React.ReactNode;
   value: React.ReactNode;
-  /** After the value, smaller and muted: its uncertainty, say. */
+  /** Under the value, smaller and muted: its uncertainty, say. */
   extra?: React.ReactNode;
   /** On hover or focus: where the value comes from. Every value should say. */
   source?: React.ReactNode;
   /** Takes two columns, for a value with a name in it. */
   wide?: boolean;
+  /** A dot of this color before the value: the color a star is drawn in. */
+  swatch?: string;
 }
 
-const COLUMNS = ["", "sm:grid-cols-1", "sm:grid-cols-2", "sm:grid-cols-3", "sm:grid-cols-4"];
+/** A value longer than this, in characters, doesn't fit three columns at the larger size. */
+const SHORT = 9;
+
+const isLong = ({ value }: Fact) =>
+  typeof value === "string" || typeof value === "number" ? String(value).length > SHORT : true;
+
+const COLUMNS = {
+  1: "grid-cols-1",
+  2: "grid-cols-2",
+  3: "grid-cols-3",
+  4: "grid-cols-2 sm:grid-cols-4",
+} as const;
 
 /**
- * Key values. On a phone, one row that scrolls sideways, so the drawing stays in view;
- * from a small screen up, a grid of one column per fact, up to `columns`.
+ * Values at a glance, in a grid: three to a row where all are short, else two, unless
+ * `columns` says. One size for all, so they line up.
  */
 export function Facts({
   facts,
-  columns = 4,
+  columns,
   className,
 }: {
   facts: Fact[];
-  columns?: number;
+  columns?: keyof typeof COLUMNS;
   className?: string;
 }) {
   if (facts.length === 0) return null;
-  const span = facts.reduce((n, f) => n + (f.wide ? 2 : 1), 0);
+  const long = facts.some(isLong);
+  // Two share the row, and four go two by two, rather than leave one alone on its row.
+  const across = columns ?? (long || facts.length <= 2 || facts.length === 4 ? 2 : 3);
   return (
-    <dl
-      className={cn(
-        "flex gap-x-4 overflow-x-auto [scrollbar-width:none] sm:grid sm:gap-x-3 sm:gap-y-2.5 sm:overflow-visible",
-        COLUMNS[Math.max(1, Math.min(span, columns, 4))],
-        className,
-      )}
-    >
+    <dl className={cn("grid gap-x-3 gap-y-3", COLUMNS[across], className)}>
       {facts.map((f, i) => (
-        <div
-          key={i}
-          className={cn(
-            "flex max-w-40 min-w-0 shrink-0 flex-col gap-0.5 sm:max-w-none",
-            f.wide && "sm:col-span-2",
-          )}
-        >
-          <dt className="truncate text-[11px] text-muted-foreground">{f.label}</dt>
-          <dd className="flex min-w-0 flex-col font-mono text-xs leading-snug tabular-nums wrap-anywhere sm:text-[13px]">
-            <Sourced source={f.source}>{f.value}</Sourced>
-            {f.extra && <span className="text-[11px] text-muted-foreground">{f.extra}</span>}
+        <div key={i} className={cn("flex min-w-0 flex-col gap-0.5", f.wide && "col-span-2")}>
+          <dt className="truncate text-[13px] text-muted-foreground">{f.label}</dt>
+          <dd className="flex min-w-0 flex-col gap-0.5 tabular-nums">
+            <span className="flex min-w-0 items-center gap-2">
+              {f.swatch && (
+                <span
+                  aria-hidden="true"
+                  className="size-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: f.swatch, boxShadow: `0 0 8px ${f.swatch}` }}
+                />
+              )}
+              <span
+                className={cn(
+                  "min-w-0 leading-snug font-semibold wrap-break-word",
+                  long ? "text-[15px]" : "text-base lg:text-[17px]",
+                )}
+              >
+                <Sourced source={f.source}>{f.value}</Sourced>
+              </span>
+            </span>
+            {f.extra && <span className="text-[13px] text-muted-foreground">{f.extra}</span>}
           </dd>
         </div>
       ))}
@@ -114,26 +125,115 @@ export function Sourced({
   );
 }
 
-/** A row of choices that are one control: a scale, a radius. Holds `segment`s. */
-export const SEGMENTS =
-  "inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-border/70 bg-background/40 p-0.5";
+/** A row of choices that are one control: a scale, a radius, a card's tabs. Holds `segment`s. */
+export const SEGMENTS = "flex min-w-0 gap-0.5 rounded-xl bg-white/7 p-[3px]";
 
-/** One choice in SEGMENTS, a link or a button. */
+/** One choice in SEGMENTS, a link or a button. They share its width. */
 export function segment(active: boolean) {
   return cn(
-    "inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-2.5 text-xs font-medium whitespace-nowrap transition-colors [&_svg]:size-3",
-    active
-      ? "bg-nebula/30 text-foreground"
-      : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+    FOCUS,
+    "flex h-9.5 min-w-0 flex-auto items-center justify-center gap-1.5 rounded-[9px] px-2 text-sm font-semibold whitespace-nowrap transition-colors [&_svg]:size-4 [&_svg]:shrink-0",
+    active ? "bg-white/18 text-foreground" : "text-muted-foreground hover:text-foreground",
   );
 }
 
-/** A choice that stands alone, on or off, as tall as SEGMENTS: "With planets", "Play". */
+/** A choice that stands alone, on or off: "With planets", "Play". */
 export function toggle(active: boolean) {
   return cn(
-    "inline-flex h-7.5 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3",
+    FOCUS,
+    "inline-flex h-9.5 shrink-0 items-center justify-center gap-2 rounded-[10px] border px-3 text-[13px] font-semibold whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
     active
-      ? "border-nebula/60 bg-nebula/25 text-foreground"
-      : "border-border/70 bg-background/40 text-muted-foreground hover:text-foreground",
+      ? "border-nebula bg-nebula/30 text-foreground hover:bg-nebula/40"
+      : "border-white/15 bg-white/7 text-foreground/85 hover:bg-white/14 hover:text-foreground",
   );
 }
+
+/** A dot in a `toggle`, lit while it's on. */
+export function ToggleDot({ on }: { on: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "size-2 shrink-0 rounded-full border",
+        on ? "border-white bg-white" : "border-muted-foreground",
+      )}
+    />
+  );
+}
+
+/** A switch over the drawing: a filter, a guide. */
+export function ToggleButton({
+  on,
+  onClick,
+  title,
+  children,
+}: {
+  on: boolean;
+  onClick: () => void;
+  title?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <button type="button" aria-pressed={on} title={title} onClick={onClick} className={toggle(on)}>
+      <ToggleDot on={on} />
+      {children}
+    </button>
+  );
+}
+
+/** A slider over steps, 0 to `steps` − 1, its name and value over it. */
+export function Slider({
+  label,
+  hint,
+  steps,
+  step,
+  onStep,
+  value,
+  disabled,
+  className,
+}: {
+  label: string;
+  /** A Hint beside the name. */
+  hint?: React.ReactNode;
+  steps: number;
+  step: number;
+  onStep: (step: number) => void;
+  /** What the step stands for, in words. */
+  value: string;
+  disabled?: boolean;
+  /** The track's own color: "accent-habitable". */
+  className?: string;
+}) {
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="flex items-baseline justify-between gap-3 text-[13px] leading-snug">
+        <span className="flex items-center gap-1.5 text-muted-foreground">
+          {label}
+          {hint}
+        </span>
+        <span className="text-right font-semibold tabular-nums">{value}</span>
+      </span>
+      <input
+        type="range"
+        min={0}
+        max={steps - 1}
+        step={1}
+        value={step}
+        disabled={disabled}
+        onChange={(event) => onStep(Number(event.target.value))}
+        aria-label={label}
+        aria-valuetext={value}
+        className={cn(
+          "h-5 w-full min-w-0 cursor-pointer accent-nebula disabled:cursor-default disabled:opacity-50",
+          className,
+        )}
+      />
+    </label>
+  );
+}
+
+/** A menu of choices too many for SEGMENTS, as a <select>. */
+export const SELECT = cn(
+  FOCUS,
+  "h-9.5 w-full min-w-0 cursor-pointer rounded-[10px] border border-white/15 bg-[rgb(28_29_36)] px-3 text-sm font-semibold text-foreground",
+);

@@ -6,7 +6,6 @@ import {
   useRouterState,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { SearchXIcon } from "lucide-react";
 import { AppUnreachable } from "#/components/apps/AppLayout";
 import { HrView } from "#/components/apps/hr/HrView";
 import { parseSearch as parseDiagramSearch } from "#/components/apps/hr/search";
@@ -21,7 +20,6 @@ import { PageAnchor } from "#/components/labs/LabStep";
 import { LabCard } from "#/components/labs/shell/LabCard";
 import { labShellOf, type LabShellInfo } from "#/components/labs/shell/route";
 import { useAnswers } from "#/components/labs/useAnswers";
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { identifierOf } from "#/lib/identifiers";
 import {
   activityOf,
@@ -96,7 +94,7 @@ const SYSTEM_DEFAULT = "Sun";
 
 /**
  * The instruments whose activities run in the labs' frame (routes/_lab.tsx), with no site
- * header or footer. The H–R lab's still run in its diagram's inspector, on the site's page:
+ * header or footer. The H–R lab's still run in its diagram's card, on the site's page:
  * its route gives no `labShell`, so the layout and the root leave it as it was.
  */
 const IN_FRAME: ReadonlySet<Lab["instrument"]> = new Set(["habitable-zone"]);
@@ -329,18 +327,14 @@ function LabSystemProblem({
         eyebrow={activity.title}
         place="top-right"
       >
-        <Alert>
-          <SearchXIcon />
-          <AlertTitle>No system to draw for “{query}”</AlertTitle>
-          <AlertDescription>
-            <p>{message}</p>
-            <p>
-              <PageAnchor link={link(index)} className="underline">
-                Back to step {index + 1} of “{activity.title}”
-              </PageAnchor>
-            </p>
-          </AlertDescription>
-        </Alert>
+        <h2 className="text-[17px] leading-snug font-semibold">No system to draw for “{query}”</h2>
+        <p className="text-sm leading-relaxed text-muted-foreground">{message}</p>
+        <PageAnchor
+          link={link(index)}
+          className="text-sm font-semibold text-nebula-soft underline-offset-3 hover:underline"
+        >
+          Back to step {index + 1} of “{activity.title}”
+        </PageAnchor>
       </LabCard>
     </>
   );

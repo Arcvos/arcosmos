@@ -1,8 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRightIcon, BracesIcon } from "lucide-react";
+import { cn } from "cn";
 import { CopyButton } from "#/components/apps/CopyButton";
+import { CHIP, PLAIN_BUTTON, QUIET } from "#/components/apps/viewport/surface";
 import { Badge } from "#/components/ui/badge";
-import { Button } from "#/components/ui/button";
 import { identifierOf } from "#/lib/identifiers";
 import {
   Sheet,
@@ -73,10 +74,10 @@ export function ApiCallsSheet({
     <Sheet>
       <SheetTrigger asChild>
         {trigger ?? (
-          <Button variant="outline" size="sm">
-            <BracesIcon data-icon="inline-start" />
+          <button type="button" className={PLAIN_BUTTON}>
+            <BracesIcon />
             API calls
-          </Button>
+          </button>
         )}
       </SheetTrigger>
       <SheetContent
@@ -109,12 +110,10 @@ export function ApiCallsSheet({
         </Tabs>
 
         <div className="border-t border-border/60 px-5 py-3">
-          <Button asChild variant="ghost" size="sm" className="-ml-2 text-nebula-soft">
-            <Link to="/docs/api">
-              Read the API reference
-              <ArrowRightIcon data-icon="inline-end" />
-            </Link>
-          </Button>
+          <Link to="/docs/api" className={cn(CHIP, QUIET, "-ml-3 text-nebula-soft")}>
+            Read the API reference
+            <ArrowRightIcon />
+          </Link>
         </div>
       </SheetContent>
     </Sheet>

@@ -1,16 +1,74 @@
 // What goes with the size comparison's drawing (SizeCanvas.tsx) wherever it's shown: its zoom,
-// and what a star of no published type is drawn as. In the comparison's inspector, and in the
-// Gaia viewer's dialog beside the Sun (gaia/BesideSun.tsx).
-import { MinusIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
+// and what a star of no published type is drawn as. In the comparison's card, and in the Gaia
+// viewer's dialog beside the Sun (gaia/BesideSun.tsx).
+import { MinusIcon, PlusIcon } from "lucide-react";
 import { Hint } from "#/components/apps/parts";
 import { EstimateBadge } from "#/components/apps/portrait/EstimateBadge";
-import { Button } from "#/components/ui/button";
+import { GroupLabel } from "#/components/apps/viewport/overlay";
+import { ICON_BUTTON } from "#/components/apps/viewport/surface";
+import { ButtonWord, ViewportButton, ViewportControls } from "#/components/apps/viewport/Viewport";
 import type { Drawn } from "./outcome";
 
 /** How much one press of a zoom button scales the view. */
 const BUTTON_STEP = 2;
 
-/** The zoom, from both in view to the smaller up close, and what's to scale. */
+interface Zoom {
+  zoom: number;
+  onZoom: (t: number) => void;
+  /** Scales the view by a factor, above 1 closer. */
+  onStep: (factor: number) => void;
+  zoomable: boolean;
+}
+
+/** The zoom's buttons, in the frame's dock. */
+export function ZoomButtons({ zoom, onZoom, onStep, zoomable }: Zoom) {
+  return (
+    <ViewportControls>
+      <ViewportButton
+        data-control="zoom"
+        aria-label="Zoom out"
+        title="Zoom out (−)"
+        disabled={!zoomable || zoom <= 0}
+        onClick={() => onStep(1 / BUTTON_STEP)}
+      >
+        <MinusIcon />
+      </ViewportButton>
+      <ViewportButton
+        data-control="zoom"
+        aria-label="Zoom in"
+        title="Zoom in (+)"
+        disabled={!zoomable || zoom >= 1}
+        onClick={() => onStep(BUTTON_STEP)}
+      >
+        <PlusIcon />
+      </ViewportButton>
+      <ViewportButton
+        aria-label="Show both"
+        title="Show both (0)"
+        disabled={zoom <= 0}
+        onClick={() => onZoom(0)}
+      >
+        <BothIcon />
+        <ButtonWord>Show both</ButtonWord>
+      </ViewportButton>
+    </ViewportControls>
+  );
+}
+
+/** Two disks side by side, drawn as lucide's icons are. */
+function BothIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+      <circle cx="6" cy="15" r="3" />
+      <circle cx="16" cy="12" r="6" />
+    </svg>
+  );
+}
+
+/**
+ * The zoom, from both in view to the smaller up close, and what's to scale. With its own
+ * buttons, `buttons`, where the drawing has no dock (ZoomButtons).
+ */
 export function ZoomBar({
   zoom,
   onZoom,
@@ -18,28 +76,45 @@ export function ZoomBar({
   zoomable,
   magnification: times,
   smallerName,
-}: {
-  zoom: number;
-  onZoom: (t: number) => void;
-  /** Scales the view by a factor, above 1 closer. */
-  onStep: (factor: number) => void;
-  zoomable: boolean;
+  buttons = false,
+}: Zoom & {
   magnification: number;
   smallerName: string;
+  buttons?: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-center gap-1">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Zoom out"
-          title="Zoom out (−)"
-          disabled={!zoomable || zoom <= 0}
-          onClick={() => onStep(1 / BUTTON_STEP)}
-        >
-          <MinusIcon />
-        </Button>
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center justify-between gap-3">
+        <GroupLabel>
+          Sizes to scale
+          <Hint label="What the drawing shows">
+            Each is drawn at its radius, so their sizes compare truly, at any zoom. A star's colors
+            follow its spectral type or temperature, as in the object lookup, or where no type is
+            published, the type Arcosmos estimates from its color and brightness; its surface
+            pattern, rim and glow are illustrative, not to scale. No one has seen what a planet
+            beyond the Solar System looks like: each is drawn as rock, a Neptune-like world or a gas
+            giant by its radius alone, in made-up colors. The Sun's planets are drawn as wide as
+            their equator and as tall as their poles. Mercury, Earth, Mars and Jupiter wear NASA's
+            global maps of them; Venus and Uranus are nearly featureless in visible light; Saturn
+            and Neptune have no NASA global map, so their bands and clouds are stand-ins, in their
+            own colors.
+          </Hint>
+        </GroupLabel>
+        <span className="text-[13px] font-semibold tabular-nums">×{formatTimes(times)}</span>
+      </div>
+      <div className="flex items-center gap-2">
+        {buttons && (
+          <button
+            type="button"
+            aria-label="Zoom out"
+            title="Zoom out (−)"
+            disabled={!zoomable || zoom <= 0}
+            onClick={() => onStep(1 / BUTTON_STEP)}
+            className={ICON_BUTTON}
+          >
+            <MinusIcon />
+          </button>
+        )}
         <input
           type="range"
           min={0}
@@ -50,50 +125,31 @@ export function ZoomBar({
           disabled={!zoomable}
           aria-label={`Zoom, from both to ${smallerName} up close`}
           aria-valuetext={`${formatTimes(times)} times`}
-          className="h-1.5 min-w-0 flex-1 cursor-pointer accent-nebula disabled:cursor-default disabled:opacity-40"
+          className="h-6 min-w-0 flex-1 cursor-pointer accent-nebula disabled:cursor-default disabled:opacity-40"
         />
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Zoom in"
-          title="Zoom in (+)"
-          disabled={!zoomable || zoom >= 1}
-          onClick={() => onStep(BUTTON_STEP)}
-        >
-          <PlusIcon />
-        </Button>
-        <span className="w-12 text-right font-mono text-xs text-foreground/85 tabular-nums">
-          ×{formatTimes(times)}
-        </span>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Show both"
-          title="Show both (0)"
-          disabled={zoom <= 0}
-          onClick={() => onZoom(0)}
-        >
-          <RotateCcwIcon />
-        </Button>
+        {buttons && (
+          <button
+            type="button"
+            aria-label="Zoom in"
+            title="Zoom in (+)"
+            disabled={!zoomable || zoom >= 1}
+            onClick={() => onStep(BUTTON_STEP)}
+            className={ICON_BUTTON}
+          >
+            <PlusIcon />
+          </button>
+        )}
       </div>
-      <div className="flex justify-between gap-3 px-1 text-[11px] text-muted-foreground">
-        <span>Both in view</span>
-        <span className="truncate">{smallerName} up close</span>
+      <div className="flex justify-between gap-3 text-[13px] text-muted-foreground">
+        {zoomable ? (
+          <>
+            <span className="shrink-0">Both in view</span>
+            <span className="truncate">{smallerName} up close</span>
+          </>
+        ) : (
+          <span>Both fit, so there's nothing to zoom</span>
+        )}
       </div>
-      <p className="flex items-center gap-1 px-1 text-[11px] text-muted-foreground">
-        {zoomable ? "Sizes to scale" : "Sizes to scale; both fit, so there's nothing to zoom"}
-        <Hint label="What the drawing shows">
-          Each is drawn at its radius, so their sizes compare truly, at any zoom. A star's colors
-          follow its spectral type or temperature, as in the object lookup, or where no type is
-          published, the type Arcosmos estimates from its color and brightness; its surface pattern,
-          rim and glow are illustrative, not to scale. No one has seen what a planet beyond the
-          Solar System looks like: each is drawn as rock, a Neptune-like world or a gas giant by its
-          radius alone, in made-up colors. The Sun's planets are drawn as wide as their equator and
-          as tall as their poles. Mercury, Earth, Mars and Jupiter wear NASA's global maps of them;
-          Venus and Uranus are nearly featureless in visible light; Saturn and Neptune have no NASA
-          global map, so their bands and clouds are stand-ins, in their own colors.
-        </Hint>
-      </p>
     </div>
   );
 }
@@ -112,7 +168,7 @@ export function EstimatedType({ star }: { star: Drawn }) {
   const { object, estimate } = star;
   if (!estimate) return null;
   return (
-    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-muted-foreground">
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
       <span>
         {object.canonical_name}:{" "}
         <span className="text-foreground/90">{estimate.title.replace("Likely", "likely")}</span>

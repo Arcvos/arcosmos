@@ -1,6 +1,6 @@
 import { LoaderCircleIcon } from "lucide-react";
 import { cn } from "cn";
-import { Button } from "#/components/ui/button";
+import { CHIP, MAIN, PLAIN_BUTTON, QUIET } from "#/components/apps/viewport/surface";
 import { Textarea } from "#/components/ui/textarea";
 import { MAX_LINES, parseList } from "./list";
 
@@ -67,7 +67,7 @@ export function ListForm({
         aria-invalid={tooMany || undefined}
         aria-describedby="resolve-list-count"
         className={cn(
-          "field-sizing-fixed resize-y rounded-xl bg-card/80 px-4 py-3 font-mono text-sm leading-6 backdrop-blur-sm md:text-sm dark:bg-card/80",
+          "field-sizing-fixed resize-y rounded-xl bg-card px-4 py-3 font-mono text-sm leading-6 md:text-sm dark:bg-card",
           compact ? "h-36" : "h-60",
         )}
       />
@@ -84,24 +84,23 @@ export function ListForm({
         </p>
         <div className="flex items-center gap-2">
           {text && (
-            <Button
+            <button
               type="button"
-              variant="ghost"
               disabled={pending}
               onClick={() => onTextChange("")}
-              className="h-9 px-3"
+              className={cn(PLAIN_BUTTON, QUIET)}
             >
               Clear
-            </Button>
+            </button>
           )}
-          <Button
+          <button
             type="submit"
             disabled={pending || count === 0 || tooMany}
-            className="h-9 rounded-lg px-4"
+            className={cn(PLAIN_BUTTON, MAIN)}
           >
             {pending && <LoaderCircleIcon className="animate-spin" />}
             Resolve
-          </Button>
+          </button>
         </div>
       </div>
       {tabbed > 0 && (
@@ -135,7 +134,7 @@ export function ExampleLists({
               title={example.shows}
               disabled={disabled}
               onClick={() => onPick(example)}
-              className="inline-flex h-7 items-center rounded-full border border-border bg-background/40 px-3 text-[13px] text-foreground/80 transition-colors hover:border-nebula/60 hover:bg-secondary hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+              className={CHIP}
             >
               {example.label}
             </button>

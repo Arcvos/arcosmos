@@ -1052,10 +1052,13 @@ function runScene(
     startTime: 2,
     restTime: 4,
   });
-  const resize = new ResizeObserver(() => {
+  /** Measures again, and draws at once where that cleared the canvas. */
+  const remeasure = () => {
+    const { width, height } = canvas;
     measure();
-    loop.redraw();
-  });
+    loop.redraw(canvas.width !== width || canvas.height !== height);
+  };
+  const resize = new ResizeObserver(remeasure);
   resize.observe(canvas);
   return {
     stop: () => {
@@ -1066,8 +1069,7 @@ function runScene(
     },
     setInsets: (next) => {
       insets = next;
-      measure();
-      loop.redraw();
+      remeasure();
     },
     redraw: () => loop.redraw(),
   };

@@ -22,9 +22,9 @@ import {
 export function SourceLabel({ source, catalogs }: { source: Source; catalogs: CatalogInfo[] }) {
   const name = catalogShortName(source.catalog, catalogs);
   const label = (
-    // In a narrow column the release drops below the name rather than splitting it.
+    // In a narrow column the release drops below the name, which wraps only where it's too long.
     <span className="inline-flex flex-wrap items-baseline gap-x-1.5">
-      <span className="whitespace-nowrap text-foreground/90">{name}</span>
+      <span className="text-foreground/90">{name}</span>
       {source.release && (
         <span className="font-mono text-[11px] text-muted-foreground">{source.release}</span>
       )}
@@ -180,7 +180,7 @@ export function PanelNote({ children }: { children: React.ReactNode }) {
 export function Stat({ label, value }: { label: string; value: number }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dt className="text-[13px] text-muted-foreground">{label}</dt>
       <dd className="font-display text-2xl leading-none font-black font-stretch-125%">
         {value.toLocaleString("en-US")}
       </dd>
@@ -298,12 +298,16 @@ export function CatalogCard({ catalog }: { catalog: CatalogInfo }) {
   );
 }
 
-/** A panel's subsection heading. */
+/** A heading on an app's page, under its frame. */
 export function PanelHeading({ children, count }: { children: React.ReactNode; count?: number }) {
   return (
-    <h3 className="flex items-baseline gap-2 text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">
+    <h3 className="flex items-baseline gap-2.5 font-display text-lg leading-tight font-black font-stretch-125%">
       {children}
-      {count !== undefined && <span className="font-mono tracking-normal">{count}</span>}
+      {count !== undefined && (
+        <span className="font-sans text-sm font-semibold text-muted-foreground tabular-nums font-stretch-normal">
+          {count.toLocaleString("en-US")}
+        </span>
+      )}
     </h3>
   );
 }

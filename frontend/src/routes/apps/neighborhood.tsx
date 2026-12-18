@@ -1,9 +1,8 @@
 import { createFileRoute, useRouterState, type ErrorComponentProps } from "@tanstack/react-router";
 import { pathSegment } from "#/components/apps/ApiCallsSheet";
 import { AppUnreachable } from "#/components/apps/AppLayout";
-import { DEFAULT_RADIUS, Filters } from "#/components/apps/neighborhood/Filters";
+import { DEFAULT_RADIUS, Filters, type MapSearch } from "#/components/apps/neighborhood/Filters";
 import { NeighborhoodView, nearbyQuery } from "#/components/apps/neighborhood/NeighborhoodView";
-import type { MapSearch } from "#/components/apps/neighborhood/StarDetails";
 import type { NeighborhoodResult } from "#/components/apps/neighborhood/types";
 import { QueryProblem } from "#/components/apps/QueryProblem";
 import type { Example } from "#/components/apps/SearchForm";

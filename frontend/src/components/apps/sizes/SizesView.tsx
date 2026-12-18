@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeftRightIcon, ArrowRightIcon, CircleAlertIcon } from "lucide-react";
+import { ArrowLeftRightIcon, ArrowRightIcon } from "lucide-react";
+import { cn } from "cn";
 import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
 import { objectTypeLabel } from "#/components/apps/format";
 import { inProse } from "#/components/apps/head-text";
@@ -9,15 +10,17 @@ import { RadiusBlock } from "#/components/apps/lookup/RadiusBlock";
 import { EstimateBadge } from "#/components/apps/portrait/EstimateBadge";
 import { seedOf } from "#/components/apps/portrait/ObjectPortrait";
 import { ObjectLink, PanelHeading, TypeBadge } from "#/components/apps/parts";
+import { Problem } from "#/components/apps/PageCards";
+import { CardPart } from "#/components/apps/viewport/card";
+import { SubmitButton } from "#/components/apps/viewport/SearchBox";
+import { CHIP, SEARCH_BOX, SEARCH_SUBMIT } from "#/components/apps/viewport/surface";
 import { AppPage, PageBody, PanelPage, Viewport } from "#/components/apps/viewport/Viewport";
 import {
-  SubmitButton,
   ViewportPanel,
   type ExampleLink,
   type HelpItem,
   type PanelHeader,
 } from "#/components/apps/viewport/ViewportPanel";
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { Card } from "#/components/ui/card";
 import {
   InputGroup,
@@ -44,7 +47,7 @@ import {
 } from "./outcome";
 import { WORLD_LABEL, type PlanetSpec } from "./planet";
 import { SizeCanvas, type ComparedBody } from "./SizeCanvas";
-import { EstimatedType, ZoomBar } from "./ZoomBar";
+import { EstimatedType, ZoomBar, ZoomButtons } from "./ZoomBar";
 import {
   EARTH_RADIUS_KM,
   SOLAR_RADIUS_KM,
@@ -122,7 +125,7 @@ function articleSide(o: Drawn, side: Side): ArticleSide {
 
 /**
  * Two bodies, stars or planets, side by side at their true relative size, in a Viewport,
- * its inspector holding the zoom bar; below, where each radius comes from. If either
+ * its card holding the zoom bar; below, where each radius comes from. If either
  * query doesn't give a star or a planet with a radius, the panel heads the page with what
  * went wrong.
  */
@@ -195,11 +198,11 @@ export function SizesView({
   if (!pair) {
     return (
       <PanelPage pending={pending} panel={<InlinePanel a={a} b={b} pending={pending} />}>
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+        <div className="flex w-full flex-col gap-6">
           {outcomes.map((o, i) =>
-            o.kind === "problem" ? <Problem key={i} problem={o} side={i} a={a} b={b} /> : null,
+            o.kind === "problem" ? <SideProblem key={i} problem={o} side={i} a={a} b={b} /> : null,
           )}
-          <ExampleLinks examples={EXAMPLES_ON_PROBLEM} className="justify-center" />
+          <ExampleLinks examples={EXAMPLES_ON_PROBLEM} />
         </div>
       </PanelPage>
     );
@@ -215,34 +218,39 @@ export function SizesView({
   const same = larger.radius.value === smaller.radius.value;
 
   const header: PanelHeader = {
-    eyebrow: "Star size comparison",
+    lead: "Star size comparison",
     title: `${drawn[0].object.canonical_name} vs ${drawn[1].object.canonical_name}`,
+    kind: "Size comparison",
+    figure: {
+      value: same ? "The same" : ratio.value,
+      unit: same ? "size" : "times as wide",
+      error: ratio.uncertainty && `± ${ratio.uncertainty}`,
+      source: same
+        ? "Both radii are the same"
+        : `${inProse(largerName, true)}'s radius is ${ratioLine} times ${inProse(smallerName)}'s, ${ROUNDED[ratio.rounding]}.`,
+    },
     detail: same ? "same size" : `${ratio.value}×`,
-    facts: [
-      ...drawn.map((star) => {
-        const { value, uncertainty } = radiusText(star.radius);
-        return {
-          label: star.object.canonical_name,
-          value,
-          extra: uncertainty,
-          source: `${radiusSource(star.radius, star.catalogs)}${star.radius.kind === "derived" ? " The card below shows what it's computed from." : ""}`,
-        };
-      }),
-      {
-        label: "Size ratio",
-        value: same ? "1×" : `${ratio.value}×`,
-        extra: ratio.uncertainty && `± ${ratio.uncertainty}`,
-        source: same
-          ? "Both radii are the same"
-          : `${inProse(largerName, true)}'s radius is ${ratioLine} times ${inProse(smallerName)}'s, ${ROUNDED[ratio.rounding]}.`,
-      },
-    ],
+    facts: drawn.map((star) => {
+      const { value, uncertainty } = radiusText(star.radius);
+      return {
+        label: `${star.object.canonical_name}'s radius`,
+        value,
+        extra: uncertainty,
+        source: `${radiusSource(star.radius, star.catalogs)}${star.radius.kind === "derived" ? " The card below shows what it's computed from." : ""}`,
+      };
+    }),
     origin,
     calls,
   };
 
   const zoomable = canZoom(radii, aspect);
   const shown = magnification(radii, aspect, zoom);
+  const zooming = {
+    zoom,
+    onZoom: setZoom,
+    onStep: (factor: number) => setZoom(zoomBy(radii, aspect, zoom, factor)),
+    zoomable,
+  };
 
   return (
     <AppPage>
@@ -256,17 +264,12 @@ export function SizesView({
             examples={examples?.map(exampleLink)}
             help={sizesHelp}
           >
-            <ZoomBar
-              zoom={zoom}
-              onZoom={setZoom}
-              onStep={(factor) => setZoom(zoomBy(radii, aspect, zoom, factor))}
-              zoomable={zoomable}
-              magnification={shown}
-              smallerName={smallerName}
-            />
-            {drawn.map((star) => (
-              <EstimatedType key={star.object.id} star={star} />
-            ))}
+            <CardPart>
+              <ZoomBar {...zooming} magnification={shown} smallerName={smallerName} />
+              {drawn.map((star) => (
+                <EstimatedType key={star.object.id} star={star} />
+              ))}
+            </CardPart>
           </ViewportPanel>
         }
       >
@@ -279,6 +282,7 @@ export function SizesView({
           onZoom={setZoom}
           onAspect={setAspect}
         />
+        <ZoomButtons {...zooming} />
       </Viewport>
       <PageBody>
         {article && (
@@ -317,11 +321,7 @@ function RelatedComparisons({ pages }: { pages: ComparisonPage[] }) {
       <ul className="flex flex-wrap gap-2">
         {pages.map((page) => (
           <li key={page.path}>
-            <Link
-              to="/compare/$pair"
-              params={{ pair: pairOfPath(page.path) }}
-              className="inline-flex h-8 items-center rounded-full border border-border bg-background/40 px-3.5 text-sm text-foreground/85 transition-colors hover:border-nebula/60 hover:text-foreground"
-            >
+            <Link to="/compare/$pair" params={{ pair: pairOfPath(page.path) }} className={CHIP}>
               {page.objects[0].name} vs {page.objects[1].name}
             </Link>
           </li>
@@ -376,17 +376,17 @@ const EXAMPLES_ON_PROBLEM: PairExample[] = [
   { a: "TRAPPIST-1 e", b: "Earth", shows: "An Earth-sized planet of another star" },
 ];
 
-function ExampleLinks({ examples, className }: { examples: PairExample[]; className?: string }) {
+function ExampleLinks({ examples }: { examples: PairExample[] }) {
   return (
-    <div className={`flex flex-wrap items-center gap-1.5 ${className ?? ""}`}>
-      <span className="text-xs text-muted-foreground">Try</span>
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="mr-1 text-[13px] text-muted-foreground">Try</span>
       {examples.map((e) => (
         <Link
           key={`${e.a}|${e.b}`}
           to="/apps/sizes"
           search={{ a: e.a, b: e.b }}
           title={e.shows}
-          className="inline-flex h-6 items-center rounded-full border border-border bg-background/40 px-2.5 text-xs text-foreground/80 transition-colors hover:border-nebula/60 hover:text-foreground"
+          className={CHIP}
         >
           {e.a} vs {e.b}
         </Link>
@@ -410,7 +410,7 @@ function SizesSearch({ a, b, pending }: { a: string; b: string; pending: boolean
     }
   }
 
-  const field = "w-full min-w-0 text-sm";
+  const field = "w-full min-w-0 px-0";
   return (
     <form
       role="search"
@@ -422,7 +422,7 @@ function SizesSearch({ a, b, pending }: { a: string; b: string; pending: boolean
       }}
     >
       {/* One bar, like the other apps' search: one body, the swap, the other, the submit. */}
-      <InputGroup className="h-9 rounded-lg bg-card/70 pr-1 dark:bg-card/70">
+      <InputGroup className={SEARCH_BOX}>
         <NameCompletionBox
           app="sizes"
           value={first}
@@ -442,7 +442,7 @@ function SizesSearch({ a, b, pending }: { a: string; b: string; pending: boolean
               spellCheck={false}
               maxLength={200}
               required
-              className={`${field} pl-3`}
+              className={`${field} pl-4!`}
             />
           )}
         </NameCompletionBox>
@@ -455,7 +455,11 @@ function SizesSearch({ a, b, pending }: { a: string; b: string; pending: boolean
             setSecond(first);
             go(second, first);
           }}
-          className="shrink-0 text-muted-foreground"
+          // The two names need the room on a phone.
+          className={cn(
+            SEARCH_SUBMIT,
+            "mx-1 shrink-0 text-muted-foreground max-sm:hidden [&_svg]:size-4.5",
+          )}
         >
           <ArrowLeftRightIcon />
         </InputGroupButton>
@@ -478,7 +482,7 @@ function SizesSearch({ a, b, pending }: { a: string; b: string; pending: boolean
               spellCheck={false}
               maxLength={200}
               required
-              className={field}
+              className={`${field} max-sm:border-l max-sm:border-white/15 max-sm:pl-2.5!`}
             />
           )}
         </NameCompletionBox>
@@ -490,7 +494,7 @@ function SizesSearch({ a, b, pending }: { a: string; b: string; pending: boolean
   );
 }
 
-/** The size comparison's keys and gestures, for the inspector's ? popover. */
+/** The size comparison's keys and gestures, for the ? popover. */
 function sizesHelp(): HelpItem[] {
   return [
     { keys: "Scroll", does: "Zoom" },
@@ -514,9 +518,9 @@ function SourceCard({ star }: { star: Drawn }) {
       </div>
       {radius.kind === "sun" ? (
         <div className="flex flex-col gap-2">
-          <span className="text-xs text-muted-foreground">Radius</span>
-          <span className="font-mono text-lg">1 R☉</span>
-          <p className="text-xs text-muted-foreground">
+          <span className="text-[13px] text-muted-foreground">Radius</span>
+          <span className="text-[17px] font-semibold">1 R☉</span>
+          <p className="text-[13px] text-muted-foreground">
             The unit stars' radii are given in: the IAU's nominal solar radius,{" "}
             {SOLAR_RADIUS_KM.toLocaleString("en-US")} km (IAU 2015 Resolution B3).
           </p>
@@ -534,7 +538,7 @@ function SourceCard({ star }: { star: Drawn }) {
             {estimate.title}
             <EstimateBadge estimate={estimate} />
           </p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-[13px] text-muted-foreground">
             {estimate.source} It's drawn as one, at the radius above, which doesn't depend on the
             type.
           </p>
@@ -542,7 +546,7 @@ function SourceCard({ star }: { star: Drawn }) {
       )}
       {look.kind === "planet" && look.planet.solar && <SolarFace planet={look.planet} />}
       {look.kind === "planet" && !look.planet.solar && (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-[13px] text-muted-foreground">
           Drawn as {WORLD_LABEL[look.planet.world]}, from its radius alone: planets smaller than
           about 1.6 R⊕ are mostly rock, and from about 6 R⊕ mostly gas. Its colors and surface are
           made up. One Earth radius is {EARTH_RADIUS_KM.toLocaleString("en-US")} km, the IAU's
@@ -558,7 +562,7 @@ function SolarFace({ planet }: { planet: PlanetSpec }) {
   const shape = "Drawn at its equatorial radius across and its polar radius from pole to pole";
   const { map } = planet;
   return (
-    <p className="text-xs text-muted-foreground">
+    <p className="text-[13px] text-muted-foreground">
       {map ? (
         <>
           {shape}, in NASA's global map of it: {map.title}. Credit:{" "}
@@ -582,7 +586,7 @@ function SolarFace({ planet }: { planet: PlanetSpec }) {
 }
 
 /** A query that gave nothing to draw, and what to do about it. */
-function Problem({
+function SideProblem({
   problem,
   side,
   a,
@@ -594,57 +598,53 @@ function Problem({
   b: string;
 }) {
   return (
-    <Alert>
-      <CircleAlertIcon />
-      <AlertTitle>{problem.title}</AlertTitle>
-      <AlertDescription>
-        {problem.text && <p>{problem.text}</p>}
-        {problem.suggestions && problem.suggestions.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            <span>Did you mean</span>
-            {problem.suggestions.map((c) => (
+    <Problem title={problem.title}>
+      {problem.text && <p>{problem.text}</p>}
+      {problem.suggestions && problem.suggestions.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span>Did you mean</span>
+          {problem.suggestions.map((c) => (
+            <Link
+              key={c.id}
+              to="/apps/sizes"
+              search={side === 0 ? { a: c.id, b } : { a, b: c.id }}
+              className={CHIP}
+            >
+              {c.canonical_name}
+              {c.name !== c.canonical_name && (
+                <span className="font-normal text-muted-foreground">as {c.name}</span>
+              )}
+            </Link>
+          ))}
+        </div>
+      )}
+      {problem.candidates && (
+        <ul className="flex flex-wrap gap-2">
+          {problem.candidates.map((c) => (
+            <li key={c.id}>
               <Link
-                key={c.id}
                 to="/apps/sizes"
                 search={side === 0 ? { a: c.id, b } : { a, b: c.id }}
-                className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-background/40 px-3 text-[13px] text-foreground/85 hover:border-nebula/60 hover:text-foreground"
+                className={CHIP}
               >
                 {c.canonical_name}
-                {c.name !== c.canonical_name && (
-                  <span className="text-[11px] text-muted-foreground">as {c.name}</span>
-                )}
+                <span className="font-normal text-muted-foreground">
+                  {objectTypeLabel(c.object_type)}
+                </span>
               </Link>
-            ))}
-          </div>
-        )}
-        {problem.candidates && (
-          <ul className="flex flex-wrap gap-1.5 pt-1">
-            {problem.candidates.map((c) => (
-              <li key={c.id}>
-                <Link
-                  to="/apps/sizes"
-                  search={side === 0 ? { a: c.id, b } : { a, b: c.id }}
-                  className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-background/40 px-3 text-[13px] text-foreground/85 hover:border-nebula/60 hover:text-foreground"
-                >
-                  {c.canonical_name}
-                  <span className="text-[11px] text-muted-foreground">
-                    {objectTypeLabel(c.object_type)}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-        {!problem.candidates && (
-          <Link
-            to="/apps/lookup"
-            search={{ q: problem.query }}
-            className="font-medium text-nebula-soft underline-offset-3 hover:underline"
-          >
-            Open “{problem.query}” in the object lookup
-          </Link>
-        )}
-      </AlertDescription>
-    </Alert>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!problem.candidates && (
+        <Link
+          to="/apps/lookup"
+          search={{ q: problem.query }}
+          className="font-semibold text-nebula-soft underline-offset-3 hover:underline"
+        >
+          Open “{problem.query}” in the object lookup
+        </Link>
+      )}
+    </Problem>
   );
 }

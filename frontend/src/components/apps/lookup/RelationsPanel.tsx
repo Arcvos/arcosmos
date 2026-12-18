@@ -3,7 +3,7 @@ import { LoaderCircleIcon } from "lucide-react";
 import type { CatalogInfo } from "api/rpc";
 import { listHierarchy } from "#/server/objects";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
-import { Button } from "#/components/ui/button";
+import { CHIP } from "#/components/apps/viewport/surface";
 import { Card } from "#/components/ui/card";
 import {
   Table,
@@ -234,10 +234,10 @@ function HierarchySection({
             links
           </span>
           {page.next_cursor && (
-            <Button variant="outline" size="sm" onClick={loadMore} disabled={loading}>
+            <button type="button" onClick={loadMore} disabled={loading} className={CHIP}>
               {loading && <LoaderCircleIcon className="animate-spin" />}
               Load more
-            </Button>
+            </button>
           )}
           {error && <span className="text-destructive">{error}</span>}
         </div>

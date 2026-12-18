@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
 import type { CatalogInfo } from "api/rpc";
-import { cn } from "cn";
+import { CrosshairIcon, RulerIcon } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
+import { distanceWords } from "#/components/apps/head-text";
 import { CatalogCard, PanelHeading, ResolutionNote } from "#/components/apps/parts";
 import type { Example } from "#/components/apps/SearchForm";
 import { Card } from "#/components/ui/card";
@@ -15,26 +16,25 @@ import {
   nearbyPage,
   PAGE_SIZE,
 } from "#/server/neighborhood";
-import { AppPage, PageBody, Viewport } from "#/components/apps/viewport/Viewport";
+import type { Measurement, MeasureTarget } from "#/components/apps/pick/MeasureBox";
+import { nearbyStarInfo } from "#/components/apps/pick/nearbyStar";
+import { inLightYears } from "#/components/apps/pick/starInfo";
+import { StarPick } from "#/components/apps/pick/StarPick";
+import { CardPart, Tile } from "#/components/apps/viewport/card";
+import { MILKY_WAY_CREDIT } from "#/components/apps/viewport/Interface";
 import type { Fact } from "#/components/apps/viewport/overlay";
+import { AppPage, PageBody, Viewport } from "#/components/apps/viewport/Viewport";
 import {
   ViewportPanel,
   type HelpItem,
   type Notice,
   type PanelHeader,
 } from "#/components/apps/viewport/ViewportPanel";
-import { TypeBadge } from "#/components/apps/parts";
-import { Filters } from "./Filters";
+import { CenterDetails } from "./CenterDetails";
+import { Filters, type MapSearch } from "./Filters";
 import type { Scene } from "./map";
 import { starDistance } from "./camera";
 import { StarMap } from "./StarMap";
-import {
-  CenterDetails,
-  PickSummary,
-  StarDetails,
-  type MapSearch,
-  type Measurement,
-} from "./StarDetails";
 import { StarTable } from "./StarTable";
 import { useAllStars, useBulkRecords, type AllStarsState } from "./useAllStars";
 import { useExploration, type ExploreStatus } from "./useExploration";
@@ -49,6 +49,13 @@ import {
   type Vec3,
 } from "./stars";
 import type { MorePage, NearbyBody, NeighborhoodResult, NearbyStar } from "./types";
+
+/** A star as measuring names it. */
+const asTarget = (star: NearbyStar): MeasureTarget => ({
+  key: starKey(star),
+  name: starName(star),
+  objectId: star.object?.id ?? null,
+});
 
 /** The center isn't among the results, and the API gives no photometry for it: drawn white. */
 const CENTER_COLOR: Rgb = [240, 244, 255];
@@ -70,7 +77,7 @@ export function nearbyQuery(query: NeighborhoodResult["query"], cursor?: string)
 function Legend({ centerName }: { centerName: string }) {
   const item = "flex items-center gap-2.5";
   return (
-    <section className="flex flex-col gap-3 text-xs leading-relaxed text-muted-foreground">
+    <section className="flex flex-col gap-3 text-[13px] leading-relaxed text-muted-foreground">
       <PanelHeading>Reading the map</PanelHeading>
       <ul className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
         <li className={item}>
@@ -123,7 +130,7 @@ function Legend({ centerName }: { centerName: string }) {
   );
 }
 
-/** The map's keys and gestures, for the inspector's ? popover. */
+/** The map's keys and gestures, for the ? popover. */
 function mapHelp(): HelpItem[] {
   return [
     { keys: "Drag", does: "Turn" },
@@ -236,7 +243,7 @@ function noticesFor(
   return notices;
 }
 
-/** The map with its panel, then the picked star, the legend, the table and the catalogs. */
+/** The map with its interface, then its center, the legend, the table and the catalogs. */
 export function NeighborhoodView({
   q,
   search,
@@ -421,23 +428,24 @@ export function NeighborhoodView({
     if (selected && bulk && !byKey.has(selected)) void fetchRecord(selected);
   }, [selected, bulk, byKey, fetchRecord]);
 
-  async function measure(from: NearbyStar, to: NearbyStar) {
+  async function measure(from: NearbyStar, star: NearbyStar) {
     const run = ++measureRun.current;
-    if (!from.object || !to.object) {
+    const to = asTarget(star);
+    if (!from.object || !to.objectId) {
       setMeasurement({
         to,
         status: "error",
-        message: `${starName(to)} has no Arcosmos object, so the API can't name it to measure to.`,
+        message: `${to.name} has no Arcosmos object, so the API can't name it to measure to.`,
       });
       return;
     }
     setMeasurement({ to, status: "pending" });
     try {
-      const { body } = await measureDistance({ data: { from: from.object.id, to: to.object.id } });
+      const { body } = await measureDistance({ data: { from: from.object.id, to: to.objectId } });
       if (run !== measureRun.current) return;
       setDistanceCall({
         label: "Distance",
-        path: `/objects/${from.object.id}/distance/${to.object.id}`,
+        path: `/objects/${from.object.id}/distance/${to.objectId}`,
         body,
       });
       if ("error" in body) {
@@ -506,7 +514,7 @@ export function NeighborhoodView({
       measureRun.current++;
       setMeasuring(false);
       setMeasurement(null);
-      // The map's own center is drawn apart from its stars, and its details show unpicked.
+      // The map's own center is drawn apart from its stars, so it isn't picked.
       const key = star.object.id === center.object.id ? null : centerKey(star);
       const drawn = key !== null && (byKey.has(key) || (bulk?.find(key) ?? -1) >= 0);
       setSelected(drawn ? key : null);
@@ -563,7 +571,7 @@ export function NeighborhoodView({
         picked && measurement
           ? {
               from: starKey(picked),
-              to: starKey(measurement.to),
+              to: measurement.to.key,
               label:
                 measurement.status === "done" ? `${measurement.body.data.distance.value} pc` : null,
             }
@@ -650,30 +658,42 @@ export function NeighborhoodView({
         ]),
   ];
   const pickedExplored = picked !== null && !searchedKeys.has(starKey(picked));
-  const count = (n: number | null) => (n === null ? "Loading…" : n.toLocaleString("en-US"));
+  const count = (n: number | null) => (n === null ? "…" : n.toLocaleString("en-US"));
+  const within = everything ? null : `within ${distanceWords(radius)}`;
   const facts: Fact[] = [
-    {
-      label: search.planets ? "Planet hosts" : "Stars",
-      value: count(total),
-    },
     search.planets
-      ? { label: "Their planets", value: count(planetCount) }
-      : { label: "With planets", value: count(hosts) },
+      ? {
+          label: "Their planets",
+          value: count(planetCount),
+          source: "The NASA Exoplanet Archive's confirmed planets for these stars.",
+        }
+      : {
+          label: "With planets",
+          value: count(hosts),
+          source: "Stars the NASA Exoplanet Archive lists at least one confirmed planet for.",
+        },
     ...(nearest
       ? [
           {
             label: "Nearest",
-            wide: true,
-            value: <span className="font-sans font-medium">{starName(nearest)}</span>,
-            extra: `${nearest.distance.value} ${nearest.distance.unit}`,
+            value: starName(nearest),
+            extra: `${inLightYears(nearest.distance).value} light-years`,
+            source: `Derived by the API from parallaxes. As computed: ${nearest.distance.value} ${nearest.distance.unit} from ${center.object.canonical_name}.`,
           },
         ]
       : []),
   ];
   const header: PanelHeader = {
-    eyebrow: "Stellar neighborhood of",
+    lead: "Stellar neighborhood of",
     title: center.object.canonical_name,
-    badge: <TypeBadge type={center.object.object_type} />,
+    kind: "Stellar neighborhood",
+    figure: {
+      value: count(total),
+      unit: `${search.planets ? (total === 1 ? "planet host" : "planet hosts") : total === 1 ? "star" : "stars"} ${within ?? "in the catalogs"}`,
+      source: everything
+        ? "Every row of the nearby-stars catalogs (CNS5 and GCNS), out to about 408 light-years from the Sun."
+        : "Rows of the nearby-stars catalogs (CNS5 and GCNS), counted by the API.",
+    },
     detail: everything ? "every star" : radius,
     note:
       center.via === "host_star"
@@ -708,23 +728,70 @@ export function NeighborhoodView({
             notices={notices}
             examples={examples}
             help={mapHelp}
+            fills
+            credit={MILKY_WAY_CREDIT}
           >
-            <Filters q={q} search={search} />
+            <CardPart>
+              <Filters q={q} search={search} />
+            </CardPart>
           </ViewportPanel>
         }
-        bottom={(fullscreen) =>
-          picked ? (
-            <PickSummary
-              star={picked}
-              explored={pickedExplored}
-              center={center}
-              measuring={measuring}
-              measurement={measurement}
-              onMeasure={toggleMeasuring}
-              onClose={clear}
-              fullscreen={fullscreen}
+        pick={() =>
+          picked && (
+            <StarPick
+              star={nearbyStarInfo(starKey(picked), picked, catalogs, "map")}
+              // From the map's center, where that isn't the Sun, whose distance leads. A star
+              // loaded around where the camera settled has its distance from there instead.
+              facts={
+                pickedExplored || center.position === null
+                  ? []
+                  : [
+                      {
+                        label: `From ${center.object.canonical_name}`,
+                        value: `${inLightYears(picked.distance).value} ly`,
+                        source: `Derived by the API from both stars' parallaxes. As computed: ${picked.distance.value} ${picked.distance.unit}.`,
+                      },
+                    ]
+              }
+              actions={
+                picked.object && (
+                  <>
+                    <Tile
+                      kind={measuring ? "on" : "plain"}
+                      aria-pressed={measuring}
+                      title="Measure the distance to another star"
+                      onClick={() => toggleMeasuring(!measuring)}
+                    >
+                      <RulerIcon />
+                      Measure
+                    </Tile>
+                    <Tile asChild>
+                      <Link
+                        to="/apps/neighborhood"
+                        search={{
+                          q: picked.object.id,
+                          radius: search.radius,
+                          planets: search.planets,
+                        }}
+                        title="Center the map on this star"
+                      >
+                        <CrosshairIcon />
+                        Center here
+                      </Link>
+                    </Tile>
+                  </>
+                )
+              }
+              measuring={{
+                on: measuring,
+                measurement,
+                hint: "Any star on the map or in the table under it",
+                missed: null,
+                set: toggleMeasuring,
+              }}
+              onClear={clear}
             />
-          ) : null
+          )
         }
       >
         <StarMap
@@ -740,24 +807,10 @@ export function NeighborhoodView({
       </Viewport>
 
       <PageBody>
-        <section id="star-details" className="flex scroll-mt-24 flex-col gap-3">
+        <section className="flex flex-col gap-3">
           <ResolutionNote resolution={resolution} catalogs={catalogs} to="/apps/neighborhood" />
-          <Card className={cn("px-5 py-5 sm:px-6", picked && "ring-1 ring-nebula/40")}>
-            {picked ? (
-              <StarDetails
-                star={picked}
-                explored={pickedExplored}
-                center={center}
-                catalogs={catalogs}
-                search={search}
-                measuring={measuring}
-                measurement={measurement}
-                onMeasure={toggleMeasuring}
-                onClose={clear}
-              />
-            ) : (
-              <CenterDetails center={center} catalogs={catalogs} />
-            )}
+          <Card className="px-5 py-5 sm:px-6">
+            <CenterDetails center={center} catalogs={catalogs} />
           </Card>
         </section>
 

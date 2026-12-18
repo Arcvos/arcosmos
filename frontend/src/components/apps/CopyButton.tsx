@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { CheckIcon, CopyIcon } from "lucide-react";
-import { Button } from "#/components/ui/button";
+import { cn } from "cn";
+import { ROUND_BUTTON } from "#/components/apps/viewport/surface";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
 
 /** Copies text to the clipboard. `copied` stays true for a moment after each copy. */
@@ -33,16 +34,17 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button
+        <button
           type="button"
-          variant="ghost"
-          size="icon-xs"
           onClick={() => copy(text)}
           aria-label={label}
-          className="text-muted-foreground hover:text-foreground"
+          className={cn(
+            ROUND_BUTTON,
+            "size-7 text-muted-foreground hover:text-foreground [&_svg]:size-3.5",
+          )}
         >
           {copied ? <CheckIcon className="text-nebula-soft" /> : <CopyIcon />}
-        </Button>
+        </button>
       </TooltipTrigger>
       <TooltipContent>{copied ? "Copied" : label}</TooltipContent>
     </Tooltip>

@@ -20,7 +20,7 @@ import { SizeCanvas, type ComparedBody } from "#/components/apps/sizes/SizeCanva
 import { EstimatedType, ZoomBar } from "#/components/apps/sizes/ZoomBar";
 import type { Answer, CloseUp } from "./CloseUp";
 import { StageDialog } from "./StageDialog";
-import { PLAIN_BUTTON } from "./surface";
+import { PLAIN_BUTTON } from "#/components/apps/viewport/surface";
 
 /** The pair as it's drawn, the Sun on the left, or why it can't be. */
 type Pair =
@@ -143,25 +143,21 @@ function PairCaption({
     <>
       <p className="text-sm font-medium">{comparisonSentence(star, sun)}</p>
       {/* On a phone the sentence alone, so the caption leaves the two in view. */}
-      <p className="hidden text-xs leading-relaxed text-muted-foreground sm:block">
+      <p className="hidden text-[13px] leading-relaxed text-muted-foreground sm:block">
         Its radius is{" "}
-        <span className="font-mono whitespace-nowrap text-foreground/85">
-          {radiusLine(star.radius)}
-        </span>
-        . {radiusSource(star.radius, star.catalogs)}
+        <span className="whitespace-nowrap text-foreground/90">{radiusLine(star.radius)}</span>.{" "}
+        {radiusSource(star.radius, star.catalogs)}
       </p>
       <EstimatedType star={star} />
-      {/* Out by its own inner margin, so it lines up with the text. */}
-      <div className="-mx-1">
-        <ZoomBar
-          zoom={zoom}
-          onZoom={onZoom}
-          onStep={(factor) => onZoom(zoomBy(radii, aspect, zoom, factor))}
-          zoomable={canZoom(radii, aspect)}
-          magnification={magnification(radii, aspect, zoom)}
-          smallerName={smaller.object.canonical_name}
-        />
-      </div>
+      <ZoomBar
+        zoom={zoom}
+        onZoom={onZoom}
+        onStep={(factor) => onZoom(zoomBy(radii, aspect, zoom, factor))}
+        zoomable={canZoom(radii, aspect)}
+        magnification={magnification(radii, aspect, zoom)}
+        smallerName={smaller.object.canonical_name}
+        buttons
+      />
     </>
   );
 }

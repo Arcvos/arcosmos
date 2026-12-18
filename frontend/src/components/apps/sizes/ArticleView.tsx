@@ -14,7 +14,7 @@ import { COMPARISON_IMAGE_LICENSE, type ShareImage } from "#/lib/share-images";
 import type { ComparisonArticle } from "./article";
 
 const HEADING =
-  "font-display text-[clamp(1.1rem,2vw,1.35rem)] leading-tight font-black text-foreground font-stretch-125% uppercase";
+  "font-display text-[clamp(1.1rem,2vw,1.35rem)] leading-tight font-black text-foreground font-stretch-125%";
 const PROSE = "max-w-[72ch] text-base leading-relaxed text-foreground/90";
 
 /**
@@ -79,7 +79,7 @@ export function ArticleView({
             </TableBody>
           </Table>
         </div>
-        <p className="max-w-[72ch] text-xs text-muted-foreground">
+        <p className="max-w-[72ch] text-[13px] text-muted-foreground">
           Radii as their sources give them, or as Arcosmos computes them from published
           measurements, rounded to their uncertainty. Diameters, volumes and ratios are worked out
           from the radii, with their uncertainty carried through.
@@ -94,7 +94,7 @@ export function ArticleView({
               loading="lazy"
               className="h-auto w-full rounded-xl border border-border/60"
             />
-            <figcaption className="text-xs leading-relaxed text-muted-foreground">
+            <figcaption className="text-[13px] leading-relaxed text-muted-foreground">
               {sentence} Drawn to scale from the radii above. Free to reuse under{" "}
               <a
                 href={COMPARISON_IMAGE_LICENSE.url}

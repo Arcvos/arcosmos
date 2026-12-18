@@ -4,8 +4,9 @@
 import { distanceModulusPc } from "@arcosmos/astronomy";
 import type { GaiaRelease } from "./field/octree";
 import type { FieldStar } from "./field/pick";
-import { kindOf } from "./StarDetails";
-import { minus, type KeyValue, type StarInfo, type StarNote } from "./starInfo";
+import { kindOf } from "#/components/apps/pick/values";
+import { minus, type KeyValue, type StarInfo } from "#/components/apps/pick/starInfo";
+import type { CardNote } from "#/components/apps/viewport/card";
 import { LY_PER_PC, starColor } from "./stars";
 import type { ObjectBody } from "./types";
 
@@ -102,10 +103,10 @@ function statusOf(s: FieldSelection): StarInfo["status"] {
  * What may be off about a field star's values, from its record's flags, after how it was
  * placed: by its parallax, or by a model distance.
  */
-function notesOf(s: FieldSelection): StarNote[] {
+function notesOf(s: FieldSelection): CardNote[] {
   const record = s.star.record;
   const dr4 = s.release === "Gaia DR4";
-  const notes: StarNote[] = [];
+  const notes: CardNote[] = [];
   if (record.modelDistance) {
     notes.push({
       tone: "warn",

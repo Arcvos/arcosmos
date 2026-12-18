@@ -17,7 +17,7 @@ import { idPath } from "#/lib/object-paths";
 import { objectLink } from "#/lib/object-routes";
 import { starCloseUp } from "#/server/gaia";
 import { StageDialog } from "./StageDialog";
-import { PLAIN_BUTTON } from "./surface";
+import { PLAIN_BUTTON } from "#/components/apps/viewport/surface";
 import type { ClassificationsBody, ObjectBody } from "./types";
 
 /** What asking for an object and its classifications came to. */

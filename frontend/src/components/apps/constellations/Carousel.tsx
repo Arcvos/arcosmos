@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { cn } from "cn";
+import { LABEL_GLASS } from "#/components/apps/viewport/surface";
 import { useViewport } from "#/components/apps/viewport/Viewport";
 import { carouselLayout, fit, marginsOf, project, skyCenter, type Size } from "./chart";
 import { CHART_STYLES, ConstellationChart } from "./ConstellationChart";
@@ -235,10 +236,6 @@ export function Carousel({
             />
           ) : null,
         )}
-
-      <p className="pointer-events-none absolute bottom-1 left-2 text-[9px] text-muted-foreground/50 sm:right-3 sm:left-auto">
-        Milky Way: ESA/Gaia/DPAC, CC BY-SA 3.0 IGO
-      </p>
     </div>
   );
 }
@@ -273,7 +270,8 @@ function SideLink({
     >
       <span
         className={cn(
-          "absolute top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full border border-border/70 bg-background/50 backdrop-blur transition-colors group-hover:border-nebula/60 [&_svg]:size-4",
+          LABEL_GLASS,
+          "absolute top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full border border-white/15 transition-colors group-hover:bg-white/14 [&_svg]:size-5",
           side === "left" ? "left-1 sm:left-3" : "right-1 sm:right-3",
         )}
       >

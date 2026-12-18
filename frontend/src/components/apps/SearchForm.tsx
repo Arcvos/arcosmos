@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { CHIP } from "./viewport/surface";
 
 /** The app routes that take a `q` query. */
 export type AppRoute =
@@ -26,15 +27,10 @@ export function Examples({
   className?: string;
 }) {
   return (
-    <ul className={className ?? "flex flex-wrap justify-center gap-2"}>
+    <ul className={className ?? "flex flex-wrap gap-2"}>
       {examples.map((example) => (
         <li key={example.query}>
-          <Link
-            to={to}
-            search={{ q: example.query }}
-            title={example.shows}
-            className="inline-flex h-7 items-center rounded-full border border-border bg-background/40 px-3 text-[13px] text-foreground/80 transition-colors hover:border-nebula/60 hover:bg-secondary hover:text-foreground"
-          >
+          <Link to={to} search={{ q: example.query }} title={example.shows} className={CHIP}>
             {example.query}
           </Link>
         </li>
