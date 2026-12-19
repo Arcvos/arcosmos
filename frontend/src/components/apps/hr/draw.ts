@@ -1,4 +1,4 @@
-// Everything the H-R diagram draws but its stars (splat.ts): the axes and their second
+// Everything the H-R diagram draws but its stars (painter.ts): the axes and their second
 // readings (spectral class and temperature along the top, luminosity down the right), the
 // lines of constant radius, the regions' names, the Sun, the selection, and the rings and
 // names of the hovered and picked stars, and the brightest stars' marks and names. On a 2D

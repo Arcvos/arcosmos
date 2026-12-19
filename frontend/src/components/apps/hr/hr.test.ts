@@ -41,7 +41,8 @@ import {
   SUN,
 } from "./scales";
 import { gaiaIdOf, filtersOf, parseSearch, selectionOf, selectionParam } from "./search";
-import { accumulate, kernelOf, pointOf, toneMap } from "./splat";
+import { packStars, STAR_BYTES } from "./gpuStars";
+import { accumulate, kernelOf, LEAST_WEIGHT, pointOf, toneMap } from "./splat";
 import { identifierOf } from "#/lib/identifiers";
 import {
   brightOfObject,
@@ -352,6 +353,42 @@ describe("drawing the stars", () => {
     expect(total(all, { x0: 2, x1: 3, y0: 11, y1: 12 })).toBeLessThan(full * 0.6);
     expect(total(visibility(p, filtersOf({ d: 5 })), null)).toBeLessThan(full * 0.5);
     expect(total(new Uint8Array(p.count), null)).toBe(0);
+  });
+
+  it("packs the shown stars for the GPU, each with its own place and color", async () => {
+    const p = await sample();
+    const mask = visibility(p, filtersOf({ d: 5 }));
+    const shown = [...mask.keys()].filter((i) => mask[i]);
+    expect(shown.length).toBeGreaterThan(0);
+    expect(shown.length).toBeLessThan(p.count);
+    const { count, bytes } = packStars(p, mask);
+    expect(count).toBe(shown.length);
+    expect(bytes.byteLength).toBe(count * STAR_BYTES);
+    const view = new DataView(bytes);
+    shown.forEach((i, n) => {
+      const at = n * STAR_BYTES;
+      expect(view.getFloat32(at, true)).toBe(p.bpRp[i]);
+      expect(view.getFloat32(at + 4, true)).toBe(p.absoluteG[i]);
+      expect([0, 1, 2].map((c) => view.getUint8(at + 8 + c))).toEqual([
+        ...p.rgb.subarray(i * 3, i * 3 + 3),
+      ]);
+    });
+    expect(packStars(p, new Uint8Array(p.count)).count).toBe(0);
+  });
+
+  it("gives the GPU the same soft point, as its width and reach", () => {
+    // gpuStars.ts draws a soft point from sigma, reach and LEAST_WEIGHT alone.
+    for (const radius of [0.2, 0.5, 0.62, 0.9, 1.29]) {
+      const k = kernelOf(radius);
+      const weights = new Map(Array.from(k.weight, (w, i) => [`${k.dx[i]},${k.dy[i]}`, w]));
+      for (let y = -k.reach - 1; y <= k.reach + 1; y++) {
+        for (let x = -k.reach - 1; x <= k.reach + 1; x++) {
+          const inside = Math.max(Math.abs(x), Math.abs(y)) <= k.reach;
+          const w = Math.exp(-(x * x + y * y) / (2 * k.sigma ** 2));
+          expect(weights.get(`${x},${y}`) ?? 0).toBeCloseTo(inside && w >= LEAST_WEIGHT ? w : 0, 6);
+        }
+      }
+    }
   });
 
   it("never clips: a thousand stars in one pixel are bright, not overflowed", () => {

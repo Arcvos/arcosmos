@@ -3721,16 +3721,32 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
   - **A picked star's values** come from `GET /sky/nearby` for a 0.001 pc sphere at its
     place (`useRecord`), as the neighborhood's bulk stars do, and are printed as published.
     A hovered star shows only its name, since the stream's values are float32.
-  - **The stars are drawn on the CPU** (`splat.ts`), into an ImageData: each adds its color
-    to the pixels around it, and the sums are mapped by 1 − e^−m, keeping the color and
-    whitening by the logarithm of the density. A frame takes about 10 ms per million
-    pixels, so it draws at half resolution while the view moves and in full 140 ms after.
-    The axes, guides, rings and names are a 2D canvas over it (`draw.ts`).
-    - A star under 1.3 drawn pixels in radius is a soft Gaussian point, which reads well in a
-      crowd. Closed in, it's a disc placed to a fraction of a pixel, its edge sharpening to
-      one pixel by twice that size (`pointOf`). A Gaussian that large looked blurred.
-    - If a later version plots millions (a cluster from the Gaia tiles), move the stars to
-      WebGL as the neighborhood's are.
+  - **The stars are drawn on the GPU** (`gpuStars.ts`, WebGL2, 2026-12-19), at the screen's own
+    resolution while the view moves too, up to 8.3 million pixels. Each adds its color to the
+    pixels around it, and the sums are mapped by 1 − e^−m, keeping the color and whitening by
+    the logarithm of the density. The axes, guides, rings and names are a 2D canvas over it
+    (`draw.ts`).
+    - **Before, the processor drew them,** about 10 ms per million pixels, so at half the
+      resolution each way while the view moved, which the user found soft.
+    - **It's built as the Milky Way map's star layer is:** a quad per star, their light added up
+      in a half-float target, then one pass onto the canvas. The two share `lib/webgl.ts` (a
+      program, the float target, the full-view triangle) and nothing of their looks. The
+      neighborhood keeps its own copies.
+    - **Where there's no GPU to draw with, `splat.ts` still does** (`cpuStars` in
+      `painter.ts`), as before: no WebGL2, only a software renderer, no float target, or a lost
+      context. The selection's sphere (`SkyInset`) is always drawn by it.
+    - **The two draw one picture,** from the same sizes and constants (`splat.ts`). So a change
+      to the look is made in both: the shaders are `accumulate` and `toneMap`. Compared in
+      headless Chrome at eight views and two densities, they differ by at most 3 of 255, but
+      for a few stars a pixel over, and at the frame's edge, where a star just outside now
+      shows its near side.
+    - Every star takes about 0.7 ms of GPU time a frame on an RTX 3070, from 1088 × 675 to
+      3328 × 1835, and under 1 ms of script, against the processor's 4.5 to 13 ms at a quarter of the
+      pixels. Integrated GPUs are unmeasured.
+    - A star under 1.3 drawn pixels in radius is a soft Gaussian point, placed on a whole pixel,
+      which reads well in a crowd. Closed in, it's a disc placed to a fraction of a pixel, its
+      edge sharpening to one pixel by twice that size (`pointOf`). A Gaussian that large looked
+      blurred.
   - **The top and right axes are readings, not data** (`scales.ts`): the spectral class and
     temperature of a main-sequence star of each color (the neighborhood's color table,
     inverted), and luminosity in the G band with the Sun as 1.

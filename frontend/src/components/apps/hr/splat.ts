@@ -1,16 +1,24 @@
 // How the H-R diagram's stars are drawn: each adds its color's light to the pixels around its
 // place, and the sums are mapped to the screen so one star is a visible point and a thousand
-// in the same pixels are a bright band, still in their color. On the CPU, into an ImageData:
-// a few hundred thousand stars take a few milliseconds, and the diagram redraws only when its
-// view, filters or selection change.
+// in the same pixels are a bright band, still in their color.
+//
+// The GPU does it (gpuStars.ts), by the sizes and constants here. `accumulate` and `toneMap`
+// do the same on the processor, where the browser has no GPU to give (painter.ts), and for the
+// selection's small sphere (SkyInset.tsx). A change to the look is made in both.
 import type { Box, Plotted, View } from "./plot";
 
 /** A star's light spread over the pixels around it: offsets from its pixel, and each one's share. */
 export interface Kernel {
+  /** The Gaussian's width, and how many pixels out from its middle one it is cut at. */
+  sigma: number;
+  reach: number;
   dx: Int8Array;
   dy: Int8Array;
   weight: Float32Array;
 }
+
+/** A soft point's light is left out where it is under this share of its middle's. */
+export const LEAST_WEIGHT = 0.04;
 
 /**
  * A round, soft-edged point `radius` pixels across its half-light: a Gaussian cut at about
@@ -25,13 +33,19 @@ export function kernelOf(radius: number): Kernel {
   for (let y = -reach; y <= reach; y++) {
     for (let x = -reach; x <= reach; x++) {
       const w = Math.exp(-(x * x + y * y) / (2 * sigma * sigma));
-      if (w < 0.04) continue;
+      if (w < LEAST_WEIGHT) continue;
       dx.push(x);
       dy.push(y);
       weight.push(w);
     }
   }
-  return { dx: Int8Array.from(dx), dy: Int8Array.from(dy), weight: Float32Array.from(weight) };
+  return {
+    sigma,
+    reach,
+    dx: Int8Array.from(dx),
+    dy: Int8Array.from(dy),
+    weight: Float32Array.from(weight),
+  };
 }
 
 /**
@@ -66,9 +80,9 @@ export function pointOf(radius: number): Kernel | Disc {
 }
 
 /** The light one star adds at its middle pixel: enough to show alone. */
-const STAR_LIGHT = 1.2;
+export const STAR_LIGHT = 1.2;
 /** A star outside the selection keeps this share of its light. */
-const UNSELECTED = 0.22;
+export const UNSELECTED = 0.22;
 
 /**
  * Adds the shown stars' light to `sums` (three floats a pixel, `width` by `height`, cleared
@@ -196,10 +210,11 @@ for (let i = 0; i < TONE.length; i++) {
  * whitest at WHITEN_TO: a few stars keep their color, and a crowd's density still reads
  * where every pixel is already as bright as it can be.
  */
-const WHITEN_FROM = 3;
+export const WHITEN_FROM = 3;
 const WHITEN_TO = 500;
-const WHITEN_MOST = 0.9;
-const WHITEN_SCALE = WHITEN_MOST / Math.log(WHITEN_TO / WHITEN_FROM);
+export const WHITEN_MOST = 0.9;
+/** How much whiter a pixel is for each factor of e in its light, from WHITEN_FROM up. */
+export const WHITEN_SCALE = WHITEN_MOST / Math.log(WHITEN_TO / WHITEN_FROM);
 
 /**
  * Maps the sums to pixels (RGBA, not premultiplied, the same size). A pixel's opacity is

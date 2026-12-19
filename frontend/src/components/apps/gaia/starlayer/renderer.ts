@@ -7,13 +7,20 @@
 // own buffer and vertex array; their light adds up in a half-float target, laid onto the
 // canvas through a soft curve. Picking draws each star's node and place into a one-pixel
 // target under the cursor.
+import {
+  createLightTarget,
+  createProgram,
+  freeLightTarget,
+  FULL_VIEW_VERTEX,
+  type LightTarget,
+  type Program,
+} from "#/lib/webgl";
 import { colorTable, COLOR_ENTRIES } from "../field/colors";
 import type { FieldDraw } from "../field/loader";
 import { RECORD_BYTES } from "../field/octree";
 import type { Vec3 } from "../stars";
 import {
   COMPOSE_FRAGMENT,
-  COMPOSE_VERTEX,
   FIELD_FRAGMENT,
   FIELD_PICK_VERTEX,
   FIELD_VERTEX,
@@ -83,36 +90,6 @@ export interface Picked {
 /** Canvas pixels per CSS pixel at most, as the 2D canvas over it (fitCanvas). */
 const MAX_RATIO = 2;
 
-function compile(gl: WebGL2RenderingContext, type: number, source: string) {
-  const shader = gl.createShader(type);
-  if (!shader) throw new Error("Could not create shader");
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    throw new Error(gl.getShaderInfoLog(shader) ?? "Shader failed to compile");
-  }
-  return shader;
-}
-
-/** A program and its uniforms, looked up once. */
-function program(gl: WebGL2RenderingContext, vertex: string, fragment: string) {
-  const p = gl.createProgram();
-  gl.attachShader(p, compile(gl, gl.VERTEX_SHADER, vertex));
-  gl.attachShader(p, compile(gl, gl.FRAGMENT_SHADER, fragment));
-  gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
-    throw new Error(gl.getProgramInfoLog(p) ?? "Shader program failed to link");
-  }
-  const cache = new Map<string, WebGLUniformLocation | null>();
-  const uniform = (name: string) => {
-    if (!cache.has(name)) cache.set(name, gl.getUniformLocation(p, name));
-    return cache.get(name) ?? null;
-  };
-  return { program: p, uniform };
-}
-
-type Program = ReturnType<typeof program>;
-
 /**
  * Starts drawing stars into `canvas`, or returns null where WebGL2 isn't available: the map
  * then draws its own stars on its 2D canvas, and there is no field. Unlike the Milky Way it
@@ -148,14 +125,13 @@ export function startStarLayer(canvas: HTMLCanvasElement, onLost: () => void): S
    * (EXT_color_buffer_float) the stars are drawn straight onto the canvas instead.
    */
   let floatTargets = gl.getExtension("EXT_color_buffer_float") !== null;
-  let light: { framebuffer: WebGLFramebuffer; texture: WebGLTexture; w: number; h: number } | null =
-    null;
+  let light: LightTarget | null = null;
   let pickTarget: { framebuffer: WebGLFramebuffer } | null = null;
   try {
     programs = {
-      field: program(gl, FIELD_VERTEX, FIELD_FRAGMENT),
-      fieldPick: program(gl, FIELD_PICK_VERTEX, PICK_FRAGMENT),
-      compose: program(gl, COMPOSE_VERTEX, COMPOSE_FRAGMENT),
+      field: createProgram(gl, FIELD_VERTEX, FIELD_FRAGMENT),
+      fieldPick: createProgram(gl, FIELD_PICK_VERTEX, PICK_FRAGMENT),
+      compose: createProgram(gl, FULL_VIEW_VERTEX, COMPOSE_FRAGMENT),
     };
     // A quad's corners, for every node (uploadField).
     gl.bindBuffer(gl.ARRAY_BUFFER, corners);
@@ -203,39 +179,13 @@ export function startStarLayer(canvas: HTMLCanvasElement, onLost: () => void): S
   /** The float target for the light, the canvas's size; null where there can't be one. */
   const lightTarget = () => {
     if (!floatTargets) return null;
-    if (light && light.w === canvas.width && light.h === canvas.height) return light;
-    if (light) {
-      gl.deleteFramebuffer(light.framebuffer);
-      gl.deleteTexture(light.texture);
-    }
-    const texture = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texImage2D(
-      gl.TEXTURE_2D,
-      0,
-      gl.RGBA16F,
-      canvas.width,
-      canvas.height,
-      0,
-      gl.RGBA,
-      gl.HALF_FLOAT,
-      null,
-    );
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    const framebuffer = gl.createFramebuffer();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
-    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+    if (light && light.width === canvas.width && light.height === canvas.height) return light;
+    if (light) freeLightTarget(gl, light);
+    light = createLightTarget(gl, canvas.width, canvas.height);
+    if (!light) {
       console.warn("No float target for the stars; drawing them on the canvas directly.");
       floatTargets = false;
-      gl.deleteFramebuffer(framebuffer);
-      gl.deleteTexture(texture);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      light = null;
-      return null;
     }
-    light = { framebuffer, texture, w: canvas.width, h: canvas.height };
     return light;
   };
 

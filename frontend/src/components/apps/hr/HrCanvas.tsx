@@ -12,6 +12,8 @@ import { LABEL_GLASS } from "#/components/apps/viewport/surface";
 import { focusVisual, wheelPixels } from "#/components/apps/viewport/wheel";
 import type { Luminary } from "./bright";
 import { drawOverlay, type Marked } from "./draw";
+import { gpuStars } from "./gpuStars";
+import { cpuStars, type StarPainter } from "./painter";
 import {
   HOME,
   inView,
@@ -21,14 +23,12 @@ import {
   toData,
   toScreen,
   zoomAbout,
-  zoomOf,
   type Box,
   type Plotted,
   type Rect,
   type View,
 } from "./plot";
 import { SUN } from "./scales";
-import { accumulate, pointOf, pointRadius, toneMap } from "./splat";
 
 /**
  * What's picked on the diagram: a plotted star, by its index, the Sun's mark, or one of the
@@ -46,13 +46,10 @@ function samePick(a: Pick | null, b: Pick | null) {
   return true;
 }
 
-/** The stars are drawn in at most this many pixels, however dense the screen. */
-const MAX_PIXELS = 2_000_000;
 /**
- * While the view moves the stars are drawn at this share of that resolution, and once it has
- * been still for SETTLE milliseconds, in full: a frame costs about 10 ms per million pixels.
+ * Where the stars are drawn coarser while the view moves (StarPainter's movingScale, on the
+ * processor only), they're drawn in full once it has been still this long, milliseconds.
  */
-const MOVING_SCALE = 0.5;
 const SETTLE = 140;
 /** A press that moves less than this, in CSS pixels, is a click. */
 const CLICK_SLOP = 5;
@@ -136,11 +133,13 @@ export function HrCanvas({
   const view = useRef<View>(HOME);
   const hover = useRef<Pick | null>(null);
   const brush = useRef<Box | null>(null);
-  const buffers = useRef<{ sums: Float32Array; image: ImageData } | null>(null);
+  const painter = useRef<StarPainter | null>(null);
+  /** Whether the GPU draws the stars; false once it can't, or its context is lost. */
+  const [onGpu, setOnGpu] = useState(true);
   const fontFamily = useRef("ui-sans-serif, system-ui, sans-serif");
   const frame = useRef(0);
   const hoverFrame = useRef(0);
-  /** When the view last moved, and the timer that redraws it in full afterwards. */
+  /** When the view last moved, and the timer that redraws a coarser picture in full. */
   const moved = useRef({ at: -Infinity, timer: 0 });
   const stale = useRef(true);
 
@@ -184,19 +183,19 @@ export function HrCanvas({
   const render = useCallback(() => {
     frame.current = 0;
     const s = latest.current;
-    const stars = starsRef.current;
     const overlay = overlayRef.current;
-    if (!stars || !overlay || s.size.width === 0) return;
+    if (!overlay || s.size.width === 0) return;
     const ratio = window.devicePixelRatio || 1;
 
-    if (stale.current) {
+    const paint = painter.current;
+    if (stale.current && paint) {
       stale.current = false;
       // The stars' canvas is the diagram's own box, at the screen's density up to a cap.
-      const moving = performance.now() - moved.current.at < SETTLE;
+      const coarse = paint.movingScale < 1 && performance.now() - moved.current.at < SETTLE;
       const scale =
-        Math.min(ratio, Math.sqrt(MAX_PIXELS / (s.rect.width * s.rect.height))) *
-        (moving ? MOVING_SCALE : 1);
-      if (moving) {
+        Math.min(ratio, Math.sqrt(paint.maxPixels / (s.rect.width * s.rect.height))) *
+        (coarse ? paint.movingScale : 1);
+      if (coarse) {
         window.clearTimeout(moved.current.timer);
         moved.current.timer = window.setTimeout(() => {
           stale.current = true;
@@ -205,26 +204,10 @@ export function HrCanvas({
       }
       const width = Math.max(1, Math.round(s.rect.width * scale));
       const height = Math.max(1, Math.round(s.rect.height * scale));
-      const ctx = stars.getContext("2d");
-      if (ctx) {
-        if (stars.width !== width || stars.height !== height || !buffers.current) {
-          stars.width = width;
-          stars.height = height;
-          buffers.current = {
-            sums: new Float32Array(width * height * 3),
-            image: ctx.createImageData(width, height),
-          };
-        }
-        const { sums, image } = buffers.current;
-        if (s.plotted && s.mask) {
-          const point = pointOf(pointRadius(zoomOf(view.current), s.shown, scale));
-          accumulate(sums, width, height, s.plotted, s.mask, view.current, point, s.selection);
-          toneMap(sums, image.data);
-          ctx.putImageData(image, 0, 0);
-        } else {
-          ctx.clearRect(0, 0, width, height);
-        }
-      }
+      const { plotted, mask, shown, selection } = s;
+      const scene =
+        plotted && mask ? { plotted, mask, shown, selection, view: view.current } : null;
+      paint.draw(scene, width, height, scale);
     }
 
     const width = Math.round(s.size.width * ratio);
@@ -303,6 +286,24 @@ export function HrCanvas({
       hoverFrame.current = 0;
     };
   }, []);
+
+  // The GPU draws the stars, or the processor where it can't. A canvas keeps the first kind of
+  // context it gives, so the other painter gets a canvas of its own (its `key`).
+  useEffect(() => {
+    const canvas = starsRef.current;
+    if (!canvas) return;
+    const started = onGpu ? gpuStars(canvas, () => setOnGpu(false)) : cpuStars(canvas);
+    if (!started) {
+      setOnGpu(false);
+      return;
+    }
+    painter.current = started;
+    redraw(true);
+    return () => {
+      painter.current = null;
+      started.stop();
+    };
+  }, [onGpu, redraw]);
 
   // Anything the page changes (the stars, a filter, the selection, the frame's size) redraws.
   useEffect(
@@ -526,6 +527,7 @@ export function HrCanvas({
   return (
     <div ref={boxRef} className="absolute inset-0">
       <canvas
+        key={onGpu ? "gpu" : "cpu"}
         ref={starsRef}
         aria-hidden
         className="pointer-events-none absolute"
