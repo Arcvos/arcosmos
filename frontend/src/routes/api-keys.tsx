@@ -298,9 +298,15 @@ function UsingAKey({ origin }: { origin: string }) {
     <PageSection id="using-a-key" title="Using a key">
       <p>
         Send the key in the <Code>Authorization</Code> header with every request: the API refuses a
-        request without one, or with a malformed, unknown or revoked key, with a 401. Each key may
-        make about 100 requests every 10 seconds; past that, requests get a 429 until the window has
-        passed.
+        request without one, or with a malformed, unknown or revoked key, with a 401.
+      </p>
+      <p>
+        All your account's keys and connected apps share one rate limit, set by{" "}
+        <Link to="/pricing" className={LINK}>
+          its plan
+        </Link>
+        : on Free, 10 requests every 10 seconds. Past it, requests get a 429 whose{" "}
+        <Code>Retry-After</Code> header says how many seconds to wait.
       </p>
       <CodeBox code={curl} lang="bash" label="Copy as curl" />
       <Button asChild className="self-start">
