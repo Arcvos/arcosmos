@@ -1,28 +1,28 @@
 // A picked star beside the Sun at their true relative size, as the size comparison draws the
 // two, in the dialog its close-up opens in (StageDialog.tsx). Drawn from what the pick has
-// asked for already: the star's object and the Sun's, with their classifications (CloseUp.tsx).
+// asked for already: the star, which is offered only where it has a radius (pick/starObject.ts),
+// and the Sun's object with its classifications (CloseUp.tsx).
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRightIcon } from "lucide-react";
 import { cn } from "cn";
+import { sizeOf, type Answer } from "#/components/apps/pick/starObject";
 import { seedOf } from "#/components/apps/portrait/ObjectPortrait";
 import { canZoom, magnification, zoomBy } from "#/components/apps/sizes/layout";
 import {
   comparedBody,
   comparisonSentence,
-  outcomeOf,
   radiusLine,
   radiusSource,
   type Drawn,
-  type Side,
 } from "#/components/apps/sizes/outcome";
 import { SizeCanvas, type ComparedBody } from "#/components/apps/sizes/SizeCanvas";
 import { EstimatedType, ZoomBar } from "#/components/apps/sizes/ZoomBar";
-import type { Answer, CloseUp } from "./CloseUp";
+import type { CloseUp } from "./CloseUp";
 import { StageDialog } from "./StageDialog";
 import { PLAIN_BUTTON } from "#/components/apps/viewport/surface";
 
-/** The pair as it's drawn, the Sun on the left, or why it can't be. */
+/** The pair as it's drawn, the Sun on the left, or why the Sun didn't load. */
 type Pair =
   | {
       kind: "pair";
@@ -32,26 +32,17 @@ type Pair =
       radii: [number, number];
       seed: number;
     }
-  | { kind: "problem"; title: string | null; text?: string };
+  | { kind: "problem"; text?: string };
 
 /** The dialog's close button and the space around it, CSS pixels, in its top right corner. */
 const CLOSE_BUTTON = 56;
 
-/** An object as the size comparison reads it (sizes/outcome.ts). */
-function sideOf({ id, body, classifications }: Extract<Answer, { status: "found" }>): Side {
-  return { query: id, object: body, classifications };
-}
-
-/** Null until both have loaded. */
-function pairOf(sunAnswer: Answer | null, starAnswer: Answer | null): Pair | null {
-  for (const answer of [starAnswer, sunAnswer]) {
-    if (answer?.status === "error") return { kind: "problem", title: null, text: answer.message };
-  }
-  if (sunAnswer?.status !== "found" || starAnswer?.status !== "found") return null;
-  const star = outcomeOf(sideOf(starAnswer));
-  const sun = outcomeOf(sideOf(sunAnswer));
-  for (const o of [star, sun]) if (o.kind === "problem") return o;
-  if (star.kind !== "body" || sun.kind !== "body") return null;
+/** Null until the Sun has loaded. */
+function pairOf(answer: Answer | null, star: Drawn): Pair | null {
+  if (answer?.status === "error") return { kind: "problem", text: answer.message };
+  if (answer?.status !== "found") return null;
+  const sun = sizeOf(answer);
+  if (sun.kind === "problem") return { kind: "problem", text: sun.text ?? sun.title };
   return {
     kind: "pair",
     sun,
@@ -65,18 +56,19 @@ function pairOf(sunAnswer: Answer | null, starAnswer: Answer | null): Pair | nul
 
 /** The star beside the Sun in a dialog like its close-up's. `children` is the button for it. */
 export function BesideSunDialog({
-  closeUp: { answer, sun, retry },
+  star,
+  closeUp: { sun, retry },
   children,
 }: {
+  star: Drawn;
   closeUp: CloseUp;
   children: React.ReactElement;
 }) {
   // Memoized: new bodies would restart the drawing.
-  const pair = useMemo(() => pairOf(sun, answer), [sun, answer]);
+  const pair = useMemo(() => pairOf(sun, star), [sun, star]);
   const [zoom, setZoom] = useState(0);
   const [aspect, setAspect] = useState(1.6);
   const drawn = pair?.kind === "pair" ? pair : null;
-  const object = answer?.status === "found" ? answer.body.data : null;
 
   return (
     <StageDialog
@@ -101,26 +93,19 @@ export function BesideSunDialog({
           />
         ))
       }
-      waiting={pair === null ? "Loading the two" : null}
-      title={object ? `Sun vs ${object.canonical_name}` : "Beside the Sun"}
+      waiting={pair === null ? "Loading the Sun" : null}
+      title={`Sun vs ${star.object.canonical_name}`}
     >
-      {pair?.kind === "problem" && (
-        <div className="flex flex-col gap-1.5 text-sm">
-          {pair.title && <p className="font-medium">{pair.title}</p>}
-          {pair.text && <p className="text-muted-foreground">{pair.text}</p>}
-        </div>
-      )}
+      {pair?.kind === "problem" && <p className="text-sm text-muted-foreground">{pair.text}</p>}
       {drawn && <PairCaption pair={drawn} zoom={zoom} onZoom={setZoom} aspect={aspect} />}
-      {object && pair?.kind !== "problem" && (
-        <Link
-          to="/apps/sizes"
-          search={{ a: "Sun", b: object.id }}
-          className={cn(PLAIN_BUTTON, "mt-1 gap-2")}
-        >
-          Full comparison
-          <ArrowRightIcon className="size-4" />
-        </Link>
-      )}
+      <Link
+        to="/apps/sizes"
+        search={{ a: "Sun", b: star.object.id }}
+        className={cn(PLAIN_BUTTON, "mt-1 gap-2")}
+      >
+        Full comparison
+        <ArrowRightIcon className="size-4" />
+      </Link>
     </StageDialog>
   );
 }

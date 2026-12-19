@@ -11,7 +11,7 @@ export const Route = createFileRoute("/apps/")({
     pageHead({
       title: "Free interactive astronomy apps | Arcosmos",
       description:
-        "Free astronomy apps on real catalog data: compare star sizes, fly through a 3D map of the nearest stars and Gaia's Milky Way, explore an interactive HR diagram, and look up any star or exoplanet.",
+        "Free astronomy apps on real catalog data: compare star sizes, fly through 3D maps of the nearest stars and the whole Milky Way, explore an interactive HR diagram, and look up any star or exoplanet.",
       canonical: siteUrl("/apps"),
       structuredData: [breadcrumbs([APPS_CRUMB])],
     }),
@@ -24,8 +24,8 @@ function AppsPage() {
       <PageHeading eyebrow="Apps" title="Explore the Sky">
         <p>
           Free astronomy apps on real catalog data: star size comparisons, 3D maps of the nearest
-          stars and of Gaia's Milky Way, an interactive Hertzsprung–Russell diagram, and lookups for
-          any star, exoplanet or galaxy. Nothing to install and no account needed.
+          stars and of the whole Milky Way, an interactive Hertzsprung–Russell diagram, and lookups
+          for any star, exoplanet or galaxy. Nothing to install and no account needed.
         </p>
         <p>
           Every app is built on the{" "}

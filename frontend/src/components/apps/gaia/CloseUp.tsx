@@ -2,13 +2,19 @@
 // close in a dialog over the map. Both, and the star beside the Sun (BesideSun.tsx), are drawn
 // from GET /objects/{id} and its classifications, asked for once, as the star is picked
 // (useCloseUp).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRightIcon } from "lucide-react";
 import { cn } from "cn";
 import type { ApiCall } from "#/components/apps/ApiCallsSheet";
 import { catalogShortName } from "#/components/apps/format";
 import { TypeBadge } from "#/components/apps/parts";
+import {
+  besideSunOf,
+  useStarObject,
+  type Answer,
+  type BesideSun,
+} from "#/components/apps/pick/starObject";
 import { PortraitCanvas, PortraitCaption } from "#/components/apps/portrait/ObjectPortrait";
 import { EstimateBadge } from "#/components/apps/portrait/EstimateBadge";
 import { portraitWithEstimate, type Estimate } from "#/components/apps/portrait/estimate";
@@ -18,13 +24,6 @@ import { objectLink } from "#/lib/object-routes";
 import { starCloseUp } from "#/server/gaia";
 import { StageDialog } from "./StageDialog";
 import { PLAIN_BUTTON } from "#/components/apps/viewport/surface";
-import type { ClassificationsBody, ObjectBody } from "./types";
-
-/** What asking for an object and its classifications came to. */
-export type Answer =
-  | { id: string; status: "pending" }
-  | { id: string; status: "error"; message: string }
-  | { id: string; status: "found"; body: ObjectBody; classifications: ClassificationsBody };
 
 /** A picked star's portrait, and how asking for it is going. */
 export interface CloseUp {
@@ -36,6 +35,8 @@ export interface CloseUp {
   portrait: Portrait | null;
   /** What it likely is, where no type is published (portrait/estimate.ts). */
   estimate: Estimate | null;
+  /** The star as it's drawn beside the Sun, where it has a radius: whether that's offered. */
+  besideSun: BesideSun;
   /** The Sun, for a star offered beside it. */
   sun: Answer | null;
   /** The calls made, for the page's list of them. */
@@ -45,69 +46,16 @@ export interface CloseUp {
 }
 
 /**
- * An object and its classifications, asked for whenever `id` changes, and kept while it's
- * null. Its calls are listed by `label`.
+ * The portrait of the picked star's object (`id`), and for a star that can be drawn beside the
+ * Sun, the Sun's object (`sunId`), asked for once.
  */
-function useAnswer(id: string | null, label: string) {
-  const [held, setHeld] = useState<{ answer: Answer; calls: ApiCall[] } | null>(null);
-  const [tries, setTries] = useState(0);
-  const heldRef = useRef(held);
-  heldRef.current = held;
-
-  useEffect(() => {
-    const last = heldRef.current?.answer;
-    if (id === null || (last?.id === id && last.status === "found")) return;
-    let live = true;
-    setHeld({ answer: { id, status: "pending" }, calls: [] });
-    starCloseUp({ data: { id } })
-      .then(({ object, classifications }) => {
-        if (!live) return;
-        setHeld({
-          answer:
-            "error" in object
-              ? { id, status: "error", message: object.error.message }
-              : { id, status: "found", body: object, classifications },
-          calls: [
-            { label, path: `/objects/${id}`, body: object },
-            {
-              label: `${label} types`,
-              path: `/objects/${id}/classifications`,
-              body: classifications,
-            },
-          ],
-        });
-      })
-      .catch((error: unknown) => {
-        console.error(error);
-        if (!live) return;
-        const message = "The app couldn't reach the Arcosmos API.";
-        setHeld({ answer: { id, status: "error", message }, calls: [] });
-      });
-    return () => {
-      live = false;
-    };
-  }, [id, label, tries]);
-
-  // The last one's, until the effect above asks for this one's.
-  const current = held?.answer.id === id ? held : null;
-  const answer = current?.answer ?? null;
-  return {
-    answer,
-    calls: current?.calls ?? [],
-    retry: () => {
-      if (answer?.status === "error") setTries((n) => n + 1);
-    },
-  };
-}
-
-/**
- * The portrait of the picked star's object (`id`), and for a star offered beside the Sun, the
- * Sun's object (`sunId`), asked for once.
- */
-export function useCloseUp(id: string | null, sunId: string | null): CloseUp {
-  const star = useAnswer(id, "Portrait");
-  const sun = useAnswer(sunId, "Sun");
+export function useCloseUp(id: string | null, sunId: string): CloseUp {
+  const star = useStarObject(starCloseUp, id, "Portrait");
   const { answer } = star;
+  // Memoized: a new star beside the Sun would restart the drawing of the two.
+  const besideSun = useMemo(() => besideSunOf(id, answer), [id, answer]);
+  const offered = besideSun !== null && besideSun !== "pending";
+  const sun = useStarObject(starCloseUp, offered ? sunId : null, "Sun");
   // Memoized: a new portrait object would restart its WebGL scene.
   const { portrait, estimate } = useMemo(() => {
     if (answer?.status !== "found") return { portrait: null, estimate: null };
@@ -122,6 +70,7 @@ export function useCloseUp(id: string | null, sunId: string | null): CloseUp {
     answer,
     portrait,
     estimate,
+    besideSun,
     sun: sun.answer,
     calls: [...star.calls, ...sun.calls],
     retry: () => {

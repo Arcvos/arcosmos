@@ -9,6 +9,7 @@ import { idPath } from "#/lib/object-paths";
 import { objectLink } from "#/lib/object-routes";
 import { MeasureBox, type Measuring } from "./MeasureBox";
 import { distanceFigure, keyFacts, type StarInfo } from "./starInfo";
+import type { BesideSun } from "./starObject";
 
 /** What a star is, with its other designation after it: "Star · GJ 551". */
 export function KindLine({
@@ -37,15 +38,31 @@ export function KindLine({
   );
 }
 
+/**
+ * Holds the place of "Beside the Sun" until it's known whether the star has a radius, so that
+ * the buttons beside it don't move under the pointer.
+ */
+export function BesideSunPending() {
+  return (
+    <Tile disabled title="Looking up its size">
+      <BesideIcon />
+      Beside the Sun
+    </Tile>
+  );
+}
+
 /** Where every star's card can lead: its planets, its size beside the Sun's, its own page. */
 export function StarPick({
   star,
+  besideSun = null,
   actions,
   measuring,
   facts = [],
   onClear,
 }: {
   star: StarInfo;
+  /** For an app that offers its size beside the Sun's: whether it has one (besideSunOf). */
+  besideSun?: BesideSun;
   /** The app's own Tiles, before those every star gets. */
   actions?: React.ReactNode;
   /** For an app that measures between stars, whose button is one of its own. */
@@ -75,7 +92,8 @@ export function StarPick({
             </Link>
           </Tile>
         )}
-        {id && star.besideSun && (
+        {besideSun === "pending" && <BesideSunPending />}
+        {id && besideSun !== null && besideSun !== "pending" && (
           <Tile asChild>
             <Link
               to="/apps/sizes"

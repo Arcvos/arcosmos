@@ -187,7 +187,6 @@ export function fieldStarInfo(s: FieldSelection): StarInfo {
     objectId: object?.id ?? null,
     measurable: false,
     planets: 0,
-    besideSun: false,
     keyValues,
     values: [
       {

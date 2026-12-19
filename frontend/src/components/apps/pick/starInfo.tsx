@@ -49,8 +49,6 @@ export interface StarInfo {
   measurable: boolean;
   /** How many planets the NASA Exoplanet Archive lists for it. */
   planets: number;
-  /** Offer its size beside the Sun's: the brightest stars, nearly all with a known radius. */
-  besideSun: boolean;
   keyValues: KeyValue[];
   values: FullValue[];
   notes: CardNote[];
@@ -68,7 +66,6 @@ export function bareStarInfo(pick: Pick<StarInfo, "key" | "title"> & Partial<Sta
     objectId: null,
     measurable: false,
     planets: 0,
-    besideSun: false,
     keyValues: [],
     values: [],
     notes: [],

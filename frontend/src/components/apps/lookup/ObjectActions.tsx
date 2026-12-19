@@ -1,7 +1,8 @@
 // Where an object's page leads: its size beside the Sun's or Earth's, its planets, the stars
-// around it, and its place on the Gaia map. Each shows only for an object its app can take.
+// around it, and its place on the Milky Way map. Each shows only for an object its app can take.
 import { Link } from "@tanstack/react-router";
 import { ArrowRightIcon, OrbitIcon, SparklesIcon, WaypointsIcon } from "lucide-react";
+import { isOnMap } from "#/components/apps/gaia/onMap";
 import { counted, inProse } from "#/components/apps/head-text";
 import { isSun } from "#/components/apps/portrait/portrait";
 import { EARTH_IN_SOLAR_RADII, planetRadius, starRadius } from "#/components/apps/sizes/radius";
@@ -79,9 +80,7 @@ export function ObjectActions(props: Linked) {
   const compare = besideLink(props);
   const planets = object.relations.filter((r) => r.relation === "orbited_by").length;
   const host = object.relations.some((r) => r.relation === "orbits");
-  const star = object.object_type === "star" || object.object_type === "brown_dwarf";
   const nearby = object.sources.some((s) => NEARBY.has(s.catalog));
-  const inGaia = star && object.identifiers.some((i) => i.namespace.startsWith("gaia_dr"));
   // The app's box shows what it's asked for: the name, where the name leads back here.
   const q = objectKey && objectKey !== object.id ? object.canonical_name : object.id;
   return (
@@ -110,11 +109,11 @@ export function ObjectActions(props: Linked) {
           </Link>
         </Tile>
       )}
-      {inGaia && (
+      {isOnMap(object) && (
         <Tile asChild>
-          <Link to="/apps/gaia" search={{ q }} title="Fly to it among the stars Gaia measured">
+          <Link to="/apps/milky-way" search={{ q }} title="Fly to it among the stars of our galaxy">
             <SparklesIcon />
-            Gaia map
+            Milky Way map
           </Link>
         </Tile>
       )}

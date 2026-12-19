@@ -336,7 +336,7 @@ export function ScaleView({
       {finaleScene?.stage === "explore" && finale && "stars" in finale && (
         <LabCard label="Explore the galaxy" eyebrow="Explore">
           <p className="text-sm leading-relaxed text-foreground/85">
-            The Gaia viewer is yours now. Drag to look around, scroll or pinch to zoom, and pick a
+            The Milky Way map is yours now. Drag to look around, scroll or pinch to zoom, and pick a
             star to see what it is. The Milky Way button takes you out to the whole Galaxy and back.
           </p>
           <div

@@ -6,7 +6,7 @@ const APPS: ReadonlySet<AppLabel> = new Set([
   "lookup",
   "system",
   "neighborhood",
-  "gaia",
+  "milky-way",
   "sizes",
   "hr",
   "habitable-zone",

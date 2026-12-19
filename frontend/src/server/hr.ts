@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { api, apiOrigin, identifierParam } from "./api";
+import { fetchObjectWithTypes } from "./object-keys";
 
 /** The query locating a star sends: the smallest sphere, since only its center is read. */
 export const LOCATE_QUERY = { radius: "1 ly", limit: "1" } as const;
@@ -62,3 +63,11 @@ export const starRecord = createServerFn({ method: "GET" })
     const body = await (await api("hr").sky.nearby.$get({ query })).json();
     return { query, body };
   });
+
+/**
+ * A picked star's object and its classifications, by its object's id: what the size comparison
+ * would draw it from, so its card offers that only where there's a radius.
+ */
+export const starObject = createServerFn({ method: "GET" })
+  .validator((input: { id: string }) => input)
+  .handler(async ({ data: { id } }) => fetchObjectWithTypes("hr", id));

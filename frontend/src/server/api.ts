@@ -31,7 +31,7 @@ export type AppLabel =
   | "system"
   | "resolve"
   | "neighborhood"
-  | "gaia"
+  | "milky-way"
   | "sizes"
   | "scale"
   | "hr"

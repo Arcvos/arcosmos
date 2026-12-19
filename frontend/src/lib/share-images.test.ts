@@ -39,7 +39,7 @@ describe("the share images", () => {
 
   it("give each app its own, or the site's", () => {
     expect(appImage("/apps/sizes")).toBe(SHARE_IMAGES.sizes);
-    expect(appImage("/apps/gaia")).toBe(SHARE_IMAGES.site);
+    expect(appImage("/apps/milky-way")).toBe(SHARE_IMAGES.site);
     for (const app of APPS) expect(appImage(String(app.to)).src).toMatch(/^\/share\//);
   });
 });

@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
+import { BRIGHT_HP_MAX } from "#/components/apps/gaia/onMap";
 import { api, apiOrigin, identifierParam } from "./api";
+import { fetchObjectWithTypes } from "./object-keys";
 
 /** Stars per page: the most GET /objects/{identifier}/nearby gives in one. */
 export const PAGE_SIZE = 1000;
@@ -24,7 +26,7 @@ export interface NearbyParams {
  * page. Gaia lacks nearly every star brighter than Hp 2 and many fainter, so the map draws
  * all of them from Hipparcos (bright.ts).
  */
-export const BRIGHT_QUERY = { hp_mag_max: "3 mag", limit: "1000" } as const;
+export const BRIGHT_QUERY = { hp_mag_max: `${BRIGHT_HP_MAX} mag`, limit: "1000" } as const;
 
 /**
  * The stars the Gaia map draws from the API, each body relayed as the API returns it:
@@ -38,7 +40,7 @@ export const BRIGHT_QUERY = { hp_mag_max: "3 mag", limit: "1000" } as const;
 export const viewGaia = createServerFn({ method: "GET" })
   .validator((input: GaiaQuery) => input)
   .handler(async ({ data: { q, radius, planets } }) => {
-    const client = api("gaia");
+    const client = api("milky-way");
     const query: NearbyParams = {
       radius,
       limit: String(PAGE_SIZE),
@@ -67,7 +69,7 @@ export const locateStar = createServerFn({ method: "GET" })
   .validator((input: { q: string }) => input)
   .handler(async ({ data: { q } }) => {
     const body = await (
-      await api("gaia").objects[":identifier"].nearby.$get({
+      await api("milky-way").objects[":identifier"].nearby.$get({
         param: identifierParam(q),
         query: LOCATE_QUERY,
       })
@@ -97,7 +99,7 @@ export const starsAround = createServerFn({ method: "GET" })
       ...(planets && { has_planets: "true" as const }),
       ...(cursor && { cursor }),
     };
-    const body = await (await api("gaia").sky.nearby.$get({ query })).json();
+    const body = await (await api("milky-way").sky.nearby.$get({ query })).json();
     return { query, body };
   });
 
@@ -105,7 +107,7 @@ export const starsAround = createServerFn({ method: "GET" })
 export const measureDistance = createServerFn({ method: "GET" })
   .validator((input: { from: string; to: string }) => input)
   .handler(async ({ data: { from, to } }) => {
-    const res = await api("gaia").objects[":identifier"].distance[":other"].$get({
+    const res = await api("milky-way").objects[":identifier"].distance[":other"].$get({
       param: { ...identifierParam(from), other: encodeURIComponent(to) },
     });
     return { origin: apiOrigin(), body: await res.json() };
@@ -119,7 +121,7 @@ export const measureDistance = createServerFn({ method: "GET" })
 export const gaiaRecord = createServerFn({ method: "GET" })
   .validator((input: { catalog: "gaia-dr3" | "gaia-dr4"; sourceId: string }) => input)
   .handler(async ({ data: { catalog, sourceId } }) => {
-    const res = await api("gaia").catalogs[":id"].records[":key"].$get({
+    const res = await api("milky-way").catalogs[":id"].records[":key"].$get({
       param: { id: catalog, key: encodeURIComponent(sourceId) },
     });
     return { body: await res.json() };
@@ -134,7 +136,7 @@ export const gaiaRecord = createServerFn({ method: "GET" })
 export const objectByDesignation = createServerFn({ method: "GET" })
   .validator((input: { designation: string }) => input)
   .handler(async ({ data: { designation } }) => {
-    const res = await api("gaia").objects[":identifier"].$get({
+    const res = await api("milky-way").objects[":identifier"].$get({
       param: identifierParam(designation),
     });
     return { body: await res.json() };
@@ -142,19 +144,8 @@ export const objectByDesignation = createServerFn({ method: "GET" })
 
 /**
  * What a picked star's close-up draws its portrait from, and the star beside the Sun each of
- * the two: GET /objects/{id} and its
- * GET /objects/{id}/classifications, requested together by the object's id. Each body is
- * relayed as the API returns it.
+ * the two: its object and its classifications.
  */
 export const starCloseUp = createServerFn({ method: "GET" })
   .validator((input: { id: string }) => input)
-  .handler(async ({ data: { id } }) => {
-    const objects = api("gaia").objects[":identifier"];
-    const param = identifierParam(id);
-    // Awaited one by one inside: each response is a union of one type per status.
-    const [object, classifications] = await Promise.all([
-      (async () => (await objects.$get({ param })).json())(),
-      (async () => (await objects.classifications.$get({ param })).json())(),
-    ]);
-    return { object, classifications };
-  });
+  .handler(async ({ data: { id } }) => fetchObjectWithTypes("milky-way", id));

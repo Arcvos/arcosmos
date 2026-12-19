@@ -4,6 +4,7 @@ import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
 import { keyOfRow, labelOfRow } from "#/components/apps/neighborhood/allStars";
 import { centerKey } from "#/components/apps/neighborhood/stars";
 import { LabPointer, Reading } from "#/components/apps/PageCards";
+import { besideSunOf, useStarObject } from "#/components/apps/pick/starObject";
 import { CatalogCard, PanelHeading } from "#/components/apps/parts";
 import type { CardNote } from "#/components/apps/viewport/card";
 import { StageStatus } from "#/components/apps/viewport/StageStatus";
@@ -21,7 +22,7 @@ import type { ReportSource } from "#/components/labs/report";
 import { useAnswers } from "#/components/labs/useAnswers";
 import { LAB_IDS } from "#/lib/lab-ids";
 import type { viewDiagram } from "#/server/hr";
-import { BRIGHT_QUERY, LOCATE_QUERY } from "#/server/hr";
+import { BRIGHT_QUERY, LOCATE_QUERY, starObject } from "#/server/hr";
 import { BRUSH_TOOL, countWithin, tally, type HrActivity, type Situation } from "./lab";
 import { brightOfObject, placeBrightest, shownBrightest, type Brightest } from "./bright";
 import { Controls } from "./Controls";
@@ -29,7 +30,7 @@ import { HrCanvas, type Pick } from "./HrCanvas";
 import { census as countStars, indexOfRow, rowOfKey, visibility, type Plotted } from "./plot";
 import { SUN } from "./scales";
 import { filtersOf, gaiaIdOf, selectionOf, selectionParam, type HrSearch } from "./search";
-import { PickedStar, Selection, type Picked } from "./Picks";
+import { pickedObjectId, PickedStar, Selection, type Picked } from "./Picks";
 import { useRecord, useStars } from "./useStars";
 
 export type DiagramResult = Awaited<ReturnType<typeof viewDiagram>>;
@@ -265,6 +266,15 @@ export function HrView({
             }
           : null;
 
+  // Its object, which says whether it has a size to show beside the Sun's.
+  const pickedId = pickedObjectId(picked);
+  const { answer: pickedObject, calls: objectCalls } = useStarObject(
+    starObject,
+    pickedId,
+    "Picked object",
+  );
+  const besideSun = useMemo(() => besideSunOf(pickedId, pickedObject), [pickedId, pickedObject]);
+
   // What an activity's answers are checked against: the counts, the selection and the pick.
   const selected = useMemo(
     () => (plotted && mask && selection ? tally(plotted, mask, selection) : null),
@@ -340,6 +350,7 @@ export function HrView({
         ]
       : []),
     ...(recordCall ? [recordCall] : []),
+    ...objectCalls,
   ];
 
   // While the stars load, the diagram itself says so (StageStatus), not the panel.
@@ -480,6 +491,7 @@ export function HrView({
               {picked && (
                 <PickedStar
                   picked={picked}
+                  besideSun={besideSun}
                   catalogs={{
                     nearby: plotted?.all.catalogs ?? [],
                     bright: brightBody?.metadata.catalogs ?? [],

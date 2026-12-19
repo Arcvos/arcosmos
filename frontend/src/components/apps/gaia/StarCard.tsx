@@ -15,7 +15,7 @@ import {
   keyFacts,
   type StarInfo,
 } from "#/components/apps/pick/starInfo";
-import { KindLine } from "#/components/apps/pick/StarPick";
+import { BesideSunPending, KindLine } from "#/components/apps/pick/StarPick";
 import { PortraitCanvas } from "#/components/apps/portrait/ObjectPortrait";
 import { EstimateBadge } from "#/components/apps/portrait/EstimateBadge";
 import type { Estimate } from "#/components/apps/portrait/estimate";
@@ -173,7 +173,7 @@ function Heading({
   return (
     <CardHeading
       as="h1"
-      lead="Gaia star map: "
+      lead="Milky Way map: "
       title={star.title}
       kind={
         <KindLine kind={kind} designation={star.designation}>
@@ -204,6 +204,7 @@ function Actions({
 }) {
   const id = star.objectId;
   if (!id) return null;
+  const { besideSun } = closeUp;
   return (
     <Tiles label="What to do with this star">
       <CloseUpDialog closeUp={closeUp}>
@@ -231,8 +232,9 @@ function Actions({
           </Link>
         </Tile>
       )}
-      {star.besideSun && (
-        <BesideSunDialog closeUp={closeUp}>
+      {besideSun === "pending" && <BesideSunPending />}
+      {besideSun !== null && besideSun !== "pending" && (
+        <BesideSunDialog star={besideSun} closeUp={closeUp}>
           <Tile title="Compare its size with the Sun's">
             <BesideIcon />
             Beside the Sun

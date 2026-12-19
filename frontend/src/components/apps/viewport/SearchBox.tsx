@@ -21,7 +21,7 @@ const APP_LABELS: Record<AppRoute, AppLabel> = {
   "/apps/lookup": "lookup",
   "/apps/system": "system",
   "/apps/neighborhood": "neighborhood",
-  "/apps/gaia": "gaia",
+  "/apps/milky-way": "milky-way",
   "/apps/hr": "hr",
   "/apps/habitable-zone": "habitable-zone",
 };

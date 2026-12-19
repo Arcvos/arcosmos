@@ -389,10 +389,11 @@ candidates) says what each table holds and how the API uses it. The code is
   for the same-number DR3 sources. It needs the R2 credentials,
   for the builds. `--refresh` downloads ESA's files again.
 
-## Gaia slices and octrees, for the Gaia app
+## Gaia slices and octrees, for the Milky Way map
 
-The Gaia app (`/apps/gaia`) is being built to draw the whole catalog in 3D. Its renderer is
-developed against local files first, made by two commands. Neither touches the database.
+The Milky Way map (`/apps/milky-way`) is being built to draw the whole catalog in 3D. Its
+renderer is developed against local files first, made by two commands. Neither touches the
+database.
 
 ```sh
 pnpm ingest gaia-slice --release dr4 --out G:/arcosmos-gaia/dr4-slice --workers 6
@@ -442,8 +443,8 @@ pnpm ingest gaia-octree --slice G:/arcosmos-gaia/dr4-slice --out D:/arcosmos-gai
     below it, so put the output on an SSD: on a hard drive the seeking dominates. The slice
     is read once, in order, and can stay on a hard drive.
 - **Drawing it:** put the octree's directory in `frontend/.env.local` as
-  `GAIA_OCTREE_DIR=D:/arcosmos-gaia/octree-dr4-20kpc`, and `pnpm dev` serves it to the Gaia
-  app at `/gaia-octree`. The app reads the release from `index.json`.
+  `GAIA_OCTREE_DIR=D:/arcosmos-gaia/octree-dr4-20kpc`, and `pnpm dev` serves it to the Milky
+  Way map at `/gaia-octree`. The app reads the release from `index.json`.
 - **Hosting it:** in production the app reads the octree from the public bucket
   `arcosmos-octree`, at `https://octree.arcosmos.space`, through Cloudflare's cache (Cost
   guardrails, in AGENTS.md). `gaia-octree-upload` puts it there

@@ -8,6 +8,7 @@ import { Hint } from "#/components/apps/parts";
 import { brightStarInfo } from "#/components/apps/pick/brightStar";
 import { nearbyStarInfo } from "#/components/apps/pick/nearbyStar";
 import { bareStarInfo, minus, type StarInfo } from "#/components/apps/pick/starInfo";
+import type { BesideSun } from "#/components/apps/pick/starObject";
 import { StarPick } from "#/components/apps/pick/StarPick";
 import { PickSection, Tile } from "#/components/apps/viewport/card";
 import { Facts, GroupLabel } from "#/components/apps/viewport/overlay";
@@ -53,6 +54,13 @@ const SUN_INFO: StarInfo = bareStarInfo({
   ],
 });
 
+/** What's picked's object, once it's known: the Sun's card leads to its page alone. */
+export function pickedObjectId(picked: Picked | null): string | null {
+  if (picked?.kind === "bright") return picked.luminary.star.object?.id ?? null;
+  if (picked?.kind !== "star" || picked.record?.status !== "done") return null;
+  return picked.record.star.object?.id ?? null;
+}
+
 function pickedInfo(
   picked: Picked,
   catalogs: { nearby: CatalogInfo[]; bright: CatalogInfo[] },
@@ -64,8 +72,7 @@ function pickedInfo(
   }
   const { key, label, record } = picked;
   if (record?.status === "done") {
-    const info = nearbyStarInfo(key, record.star, catalogs.nearby, "diagram");
-    return { ...info, besideSun: info.objectId !== null };
+    return nearbyStarInfo(key, record.star, catalogs.nearby, "diagram");
   }
   return bareStarInfo({
     key,
@@ -80,10 +87,13 @@ function pickedInfo(
 /** The picked star: its two values that place it first, then every other one. */
 export function PickedStar({
   picked,
+  besideSun,
   catalogs,
   onClear,
 }: {
   picked: Picked;
+  /** Whether it has a size to show beside the Sun's. */
+  besideSun: BesideSun;
   /** The catalogs the stream's rows and the brightest stars came from. */
   catalogs: { nearby: CatalogInfo[]; bright: CatalogInfo[] };
   onClear: () => void;
@@ -92,6 +102,7 @@ export function PickedStar({
   return (
     <StarPick
       star={star}
+      besideSun={besideSun}
       actions={
         picked.kind === "sun" ? (
           <Tile asChild>

@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { api } from "#/server/api";
 
 // Every star in the nearby-stars table, as GET /api/v1/stars/all gives it (an Arrow IPC
-// stream, about 15.5 MB), relayed for the Gaia app's "All" option. The browser never
+// stream, about 15.5 MB), relayed for the Milky Way map. The browser never
 // calls the API itself, so this site fetches it with its own key for the visitor, as its
 // server functions do, and streams it on unparsed.
 //
@@ -10,13 +10,13 @@ import { api } from "#/server/api";
 // Arrow's media type. Declaring Content-Encoding has the Workers runtime compress the body.
 // (`wrangler dev` and the Vite plugin send it uncompressed, under mf-content-encoding.)
 // Errors are relayed as the API gave them.
-export const Route = createFileRoute("/apps/gaia/stars.arrow")({
+export const Route = createFileRoute("/apps/milky-way/stars.arrow")({
   server: {
     handlers: {
       GET: async () => {
         let res: Response;
         try {
-          res = await api("gaia").stars.all.$get();
+          res = await api("milky-way").stars.all.$get();
         } catch (err) {
           console.error("Could not load every star:", err);
           return Response.json(

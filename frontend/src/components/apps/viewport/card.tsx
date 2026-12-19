@@ -288,7 +288,7 @@ export function Tile({
       {...props}
       className={cn(
         FOCUS,
-        "flex min-w-0 items-center justify-center rounded-xl border text-center text-[13px] leading-tight font-semibold transition-colors [&_svg]:size-5.5 [&_svg]:shrink-0",
+        "flex min-w-0 items-center justify-center rounded-xl border text-center text-[13px] leading-tight font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-5.5 [&_svg]:shrink-0",
         // One alone is a row across the card, not a slab.
         "only:h-12 only:gap-2.5 only:text-sm not-only:md:h-18 not-only:md:flex-col not-only:md:gap-1.5 not-only:md:[@media(max-height:690px)]:h-15",
         few

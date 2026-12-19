@@ -6,7 +6,7 @@ export type AppRoute =
   | "/apps/lookup"
   | "/apps/system"
   | "/apps/neighborhood"
-  | "/apps/gaia"
+  | "/apps/milky-way"
   | "/apps/hr"
   | "/apps/habitable-zone";
 

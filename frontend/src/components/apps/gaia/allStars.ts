@@ -17,8 +17,8 @@ import {
   type Vec3,
 } from "./stars";
 
-/** Where this site relays GET /stars/all (routes/apps/gaia/stars[.]arrow.ts). */
-export const ALL_STARS_URL = "/apps/gaia/stars.arrow";
+/** Where this site relays GET /stars/all (routes/apps/milky-way/stars[.]arrow.ts). */
+export const ALL_STARS_URL = "/apps/milky-way/stars.arrow";
 
 /** The table's columns, read from the stream. Nulls are NaN in the float columns. */
 export interface AllStars {

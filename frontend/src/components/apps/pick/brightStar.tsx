@@ -109,7 +109,6 @@ export function brightStarInfo(
     objectId: object?.id ?? null,
     measurable: false,
     planets: 0,
-    besideSun: object !== null,
     keyValues: [
       ...derived("G (est.)", estimate?.g_mag, ESTIMATE_SOURCE),
       ...derived("Abs. G (est.)", estimate?.absolute_g_mag, absolute),

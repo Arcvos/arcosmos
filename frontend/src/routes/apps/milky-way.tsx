@@ -11,7 +11,7 @@ import { siteUrl } from "#/lib/site";
 import { appHead } from "#/lib/structured-data";
 import { viewGaia } from "#/server/gaia";
 
-interface GaiaSearch {
+interface MapSearch {
   /** A star to fly to and pick. The map is always around the Sun. */
   q?: string;
   /** For measuring a device: pins the Gaia field's budget, as `800k` or `1.5m` (field/budget.ts). */
@@ -24,6 +24,13 @@ interface GaiaSearch {
 function searchFlag(raw: unknown) {
   return raw !== undefined && raw !== false && raw !== 0 && raw !== "0" && raw !== "false";
 }
+
+/**
+ * How many stars the field's octree holds: 968,637,492 in gaia/dr4/v1, the build FIELD_BASE
+ * names (components/apps/gaia/field/loader.ts). The map counts them itself once the index loads;
+ * the page's title can't, so a new build changes it here.
+ */
+const STARS = "969 million";
 
 /** The map's origin, whose neighbors the nearby-stars catalogs name. */
 const ORIGIN = "Sun";
@@ -48,8 +55,11 @@ function searchString(raw: unknown) {
   return typeof raw === "string" ? raw.trim() : typeof raw === "number" ? String(raw) : "";
 }
 
-export const Route = createFileRoute("/apps/gaia")({
-  validateSearch: (search: Record<string, unknown>): GaiaSearch => {
+// The Milky Way map: the stars Gaia measured, and those it can't, from Hipparcos, the nearby-stars
+// catalogs and papers. It was called Gaia until 2026-12-19, when it moved from /apps/gaia
+// (gaia.ts). Its code still is: components/apps/gaia and server/gaia.ts.
+export const Route = createFileRoute("/apps/milky-way")({
+  validateSearch: (search: Record<string, unknown>): MapSearch => {
     const q = searchString(search.q);
     const budget = searchString(search.budget);
     return {
@@ -62,17 +72,16 @@ export const Route = createFileRoute("/apps/gaia")({
   loader: () => viewGaia({ data: { q: ORIGIN, radius: OWN_RADIUS, planets: false } }),
   // A query only flies the map, so every page of it is the app's own.
   head: () =>
-    appHead("/apps/gaia", {
-      title: "Gaia 3D star map (preview) | Arcosmos",
-      description:
-        "Fly through the stars Gaia DR3 measured around the Sun in 3D, streamed as you move, with the nearby stars named from the Arcosmos API.",
-      canonical: siteUrl("/apps/gaia"),
+    appHead("/apps/milky-way", {
+      title: `Milky Way map: ${STARS} stars in 3D | Arcosmos`,
+      description: `Fly through ${STARS} stars of our galaxy in 3D and pick any to see what it is. Built on ESA's Gaia DR4, with the brightest stars from Hipparcos and published papers.`,
+      canonical: siteUrl("/apps/milky-way"),
     }),
-  component: GaiaPage,
-  errorComponent: GaiaError,
+  component: MapPage,
+  errorComponent: MapError,
 });
 
-function GaiaPage() {
+function MapPage() {
   const { q, budget, perf } = Route.useSearch();
   const result = Route.useLoaderData();
   const pending = useRouterState({ select: (s) => s.status === "pending" });
@@ -101,7 +110,7 @@ function Panel({ q, pending }: { q: string | undefined; pending: boolean }) {
   return (
     <ViewportPanel
       inline
-      to="/apps/gaia"
+      to="/apps/milky-way"
       q={q}
       pending={pending}
       placeholder="Star name or Gaia/HIP ID"
@@ -127,18 +136,18 @@ function Problem({ result }: { result: GaiaResult }) {
           body: first,
         },
       ]}
-      to="/apps/gaia"
+      to="/apps/milky-way"
       examples={EXAMPLES}
     />
   );
 }
 
-function GaiaError({ error }: ErrorComponentProps) {
+function MapError({ error }: ErrorComponentProps) {
   const { q } = Route.useSearch();
   console.error(error);
   return (
     <PanelPage pending={false} panel={<Panel q={q} pending={false} />}>
-      <AppUnreachable app="Gaia map" />
+      <AppUnreachable app="Milky Way map" />
     </PanelPage>
   );
 }

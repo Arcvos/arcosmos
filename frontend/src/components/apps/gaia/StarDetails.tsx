@@ -27,7 +27,6 @@ export function foundStarInfo(
     objectId: center.object.id,
     measurable: false,
     planets: 0,
-    besideSun: false,
     keyValues: [],
     values: [
       { label: "Distance", value: <DerivedValue q={center.distance_from_sun} />, source: distance },

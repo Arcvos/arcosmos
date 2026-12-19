@@ -1,4 +1,4 @@
-// The Gaia viewer's interface over its map, put together from the parts the other apps' panels
+// The Milky Way map's interface over its sky, put together from the parts the other apps' panels
 // are (viewport/Interface.tsx, card.tsx, Dock.tsx). It differs in what it shows: the card is the
 // picked star's alone, with its portrait across the top, and while nothing is picked a caption
 // on the sky says what the map holds. Nothing here draws the map (StarMap.tsx).
@@ -61,7 +61,7 @@ export function GaiaInterface({
     <Interface
       search={
         <PanelSearch
-          to="/apps/gaia"
+          to="/apps/milky-way"
           q={q}
           onSearch={onSearch}
           pending={pending}
@@ -80,7 +80,7 @@ export function GaiaInterface({
               <Notices notices={notices} />
             </div>
           )}
-          {!card && <h1 className="sr-only">Gaia star map: the stars around the Sun in 3D</h1>}
+          {!card && <h1 className="sr-only">Milky Way map: the stars of our galaxy in 3D</h1>}
           {star === null && caption}
         </div>
       )}

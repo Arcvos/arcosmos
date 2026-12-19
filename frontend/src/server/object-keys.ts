@@ -15,6 +15,26 @@ export async function fetchObject(app: AppLabel, query: string) {
 export type ObjectBody = Awaited<ReturnType<typeof fetchObject>>;
 
 /**
+ * What a picked star's picture is drawn from: GET /objects/{id} and its
+ * GET /objects/{id}/classifications, requested together by the object's id. Each body is as
+ * the API returns it.
+ */
+export async function fetchObjectWithTypes(app: AppLabel, id: string) {
+  const [object, classifications] = await Promise.all([
+    fetchObject(app, id),
+    (async () => {
+      const param = identifierParam(id);
+      const res = await api(app).objects[":identifier"].classifications.$get({ param });
+      return res.json();
+    })(),
+  ]);
+  return { object, classifications };
+}
+
+/** An object and its classifications, each a body or its error. */
+export type ObjectWithTypes = Awaited<ReturnType<typeof fetchObjectWithTypes>>;
+
+/**
  * The key an object is known by: its name's slug when the slug's words resolve back to the
  * object, else its id. Checking costs one request, which the page's own request for the slug
  * then finds in the API's response cache.

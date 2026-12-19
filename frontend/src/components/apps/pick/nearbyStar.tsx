@@ -119,7 +119,6 @@ export function nearbyStarInfo(
     objectId: object?.id ?? null,
     measurable: object !== null,
     planets: star.planet_count,
-    besideSun: false,
     keyValues: [
       ...published(
         fromHip ? "G (Hipparcos)" : "Apparent G",

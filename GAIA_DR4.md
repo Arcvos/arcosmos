@@ -263,7 +263,7 @@ Use concurrent ranged reads with retries, as the build's own reads of ESA do.
 
   A Gaia model radius is its own kind of evidence ("model"), not a published radius, so it
   never outranks an estimate.
-- **The Gaia viewer** places a star by its corrected parallax where that is good to 5 sigma,
+- **The Milky Way map** places a star by its corrected parallax where that is good to 5 sigma,
   else by its GSP-Phot distance:
 
   | Sample region | Parallax ≥ 5σ | With GSP-Phot distances |
@@ -482,8 +482,8 @@ sources, under `catalogs/gaia/dr4/test-1` and `catalogs/gaia/dr4-ap/test-1`.
   - **Its index is 7.3 MB** (478 KB for the 1 kpc DR3 octree), and the app reads all of
     it before drawing. To split before it's hosted.
 
-  The Gaia app reads DR4 octrees: it names picks `Gaia DR4 <id>`, hides its own stars by
-  their DR3 counterparts, and warns of model distances and ESA's flags.
+  The Milky Way map (then called Gaia) reads DR4 octrees: it names picks `Gaia DR4 <id>`,
+  hides its own stars by their DR3 counterparts, and warns of model distances and ESA's flags.
 - **2026-12-13: the exoplanet candidates** (above), loaded locally with their solutions and
   served by the API and both SDKs. Production needs `pnpm ingest:prod gaia-dr4-candidates`,
   then an API deploy.

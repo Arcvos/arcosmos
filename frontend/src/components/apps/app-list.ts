@@ -40,9 +40,28 @@ export interface AppEntry {
 
 /**
  * The apps, each an ordinary client of the public API, in the order every list of them
- * shows: the header's menu, the footer, the apps page, the home page and the sitemap.
+ * shows: the header's menu, the footer, the apps page, the home page and the sitemap. The first
+ * three are the user's choice (2026-12-19).
  */
 export const APPS: AppEntry[] = [
+  {
+    title: "Milky Way map",
+    to: "/apps/milky-way",
+    description: "Our galaxy in 3D, nearly a billion stars to fly through.",
+    summary:
+      "A 3D map of our galaxy: fly from the stars around the Sun out across the Milky Way, and pick any star to see what it is. Nearly a billion stars from ESA's Gaia mission, with the brightest placed from Hipparcos and published papers.",
+    icon: SparklesIcon,
+    badge: "Preview",
+  },
+  {
+    title: "Star size comparison",
+    to: "/apps/sizes",
+    opensAt: SIZES_HOME,
+    description: "Any two stars or planets side by side at their true relative size.",
+    summary:
+      "Put any two stars or planets side by side at their true relative size: the Sun beside Betelgeuse, Earth beside Jupiter, a red dwarf beside a hypergiant. Every radius is traced to the measurement it comes from.",
+    icon: ScalingIcon,
+  },
   {
     title: "Object lookup",
     to: "/apps/lookup",
@@ -58,15 +77,6 @@ export const APPS: AppEntry[] = [
     summary:
       "A 3D map of the nearest stars to the Sun, out to about 400 light-years. Fly to any nearby star, see its neighbors within 10, 20 or 100 light-years, and find the ones with planets.",
     icon: OrbitIcon,
-  },
-  {
-    title: "Gaia",
-    to: "/apps/gaia",
-    description: "The stars Gaia measured, mapped in 3D.",
-    summary:
-      "A 3D star map built from ESA's Gaia mission: fly from the stars around the Sun out across the Milky Way, and pick any star to see what Gaia measured of it.",
-    icon: SparklesIcon,
-    badge: "Preview",
   },
   {
     title: "H–R diagram",
@@ -99,15 +109,6 @@ export const APPS: AppEntry[] = [
     summary:
       "Every exoplanet with a known starlight, plotted against its star's temperature over the habitable zone, the band where an Earth-like planet could keep liquid water. Find the rocky planets in the zone, filter by size, discovery method and distance, and select any group to count and download.",
     icon: EarthIcon,
-  },
-  {
-    title: "Star size comparison",
-    to: "/apps/sizes",
-    opensAt: SIZES_HOME,
-    description: "Any two stars or planets side by side at their true relative size.",
-    summary:
-      "Put any two stars or planets side by side at their true relative size: the Sun beside Betelgeuse, Earth beside Jupiter, a red dwarf beside a hypergiant. Every radius is traced to the measurement it comes from.",
-    icon: ScalingIcon,
   },
   {
     title: "Batch name resolver",

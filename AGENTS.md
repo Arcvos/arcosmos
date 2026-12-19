@@ -477,8 +477,8 @@ this file win.
     2026-12-04 (± 90.9 to ± 96.0, ± 321.5 to ± 244.1 R☉).
   - The Hipparcos stars' estimated absolute G (`hipparcos-photometry.ts`) is G less
     `distanceModulus` at the star's distance from the Sun (its object's derived distance).
-    The apps add `distanceModulusPc` to an
-    absolute magnitude (the H–R diagram, the Gaia app, the neighborhood's names).
+    The apps add `distanceModulusPc` to an absolute magnitude (the H–R diagram, the Milky
+    Way map, the neighborhood's names).
   - **Every unit a measurement is written in** is in `MEASUREMENT_UNITS` (`schemas.ts`), which
     the Measurement schema's description lists. `test/unit/units.test.ts` holds every record
     table, the parameter sets and Gaia's measurements to it, and each must parse in the
@@ -486,8 +486,8 @@ this file win.
     (the literature and Solar System compilations). Adding `km` (the Solar System's radii)
     came from this, and `yr` and `W` (its orbital periods and the Sun's luminosity).
   - The frontend's galactic frame is the package's (`frameRotation`) in the neighborhood map,
-    the Gaia app and the constellations' sky, so Astropy's, 25 mas from the Hipparcos matrix
-    they had. The Gaia octree builder takes the same rotation from Astropy
+    the Milky Way map and the constellations' sky, so Astropy's, 25 mas from the Hipparcos
+    matrix they had. The Gaia octree builder takes the same rotation from Astropy
     (`icrs_to_galactic` in `gaia_octree.py`), so the field and the map's own stars agree.
     Octrees built before 2026-12-04 used the Hipparcos matrix; their index's `frame` doesn't
     name Astropy's.
@@ -740,8 +740,8 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
        its error, and the larger side counts. Only from the compilation: the Exoplanet
        Archive's composite values mix papers, and its hosts publish radii anyway.
   - **An object's distance from the Sun** (`distance` in `derived`, `distanceFromSun` in
-    `derived.ts`, 2026-12-17, on the user's request that the Gaia viewer place Betelgeuse
-    where its page does), at most one:
+    `derived.ts`, 2026-12-17, on the user's request that the Milky Way map place
+    Betelgeuse where its page does), at most one:
     1. the distance the derived radius was computed at, when it came from an angular
        diameter;
     2. else `radiusDistance`'s choice: the literature compilation's first usable parallax or
@@ -754,8 +754,8 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
     one measurement used as its input. None where only a parallax under 5 sigma is known.
     - **The apps read it rather than a rule of their own,** so every app places an object
       alike: the lookup's summary (`distanceMeasurementOf`), the size comparison's article,
-      the scale lab's gulf, and through `GET /stars/bright` the Gaia viewer, the H–R
-      diagram and `/brightest-stars`. The key facts still show the published parallax
+      the scale lab's gulf, and through `GET /stars/bright` the Milky Way map, the
+      H–R diagram and `/brightest-stars`. The key facts still show the published parallax
       (`factFor` takes only a derived radius).
     - ESA's unreliable-astrometry flag and DR4's zero-point aren't applied, as for the
       radius: Aludra (Hipparcos 1.64 ± 0.40 mas) is placed by Gaia DR4's 1.556 ± 0.211.
@@ -1911,7 +1911,7 @@ the shared component allows null wherever it is used.
   - locally, from `frontend/.dev.vars`;
   - when deployed, set with `wrangler secret put ARCOSMOS_API_KEY`.
 - With each call, `api(app)` also sends the visitor's `cf-connecting-ip`, and the app label
-  (`lookup`, `system`, `resolve`, `neighborhood`, `gaia`, `sizes`, `hr`, `habitable-zone`,
+  (`lookup`, `system`, `resolve`, `neighborhood`, `milky-way`, `sizes`, `hr`, `habitable-zone`,
   `constellations`, `labs`, `api-keys`, `account`, `lists` for the star lists, `sitemap` for
   the sitemap's object pages, and `scale` for the scale-of-the-universe prototype).
 - Requests travel over the `API` service binding (`apiFetch` in `server/api.ts`), never a
@@ -2020,7 +2020,8 @@ meant to bring visitors from search, so every public page is built to be found:
   `public/share/`): a large card, 1200 × 630, with alt text.
   - An app's pages, results included, take the app's (`appImage`, through `appHead`), and a
     lab's take its instrument's. The star lists have their own; every other page takes the
-    site's, the home page's hero. Gaia takes the site's until its field is in production.
+    site's, the home page's hero. The Milky Way map has none yet, so it takes the
+    site's.
   - `node frontend/scripts/build-share-images.mjs` renders them from the running dev site in
     headless Chrome. Each is the app's own visual, centered where the page draws it, with the
     app's name where the hidden card was.
@@ -2052,7 +2053,7 @@ meant to bring visitors from search, so every public page is built to be found:
   result by its canonical name (`?q=Betelgeuse` for `?q=alf Ori`), keeps only what changes
   the page (the radius), and leaves out what is only a view (picks, filters). An app's
   default result is the bare path, except the size comparison's (below). The H–R diagram,
-  the Gaia viewer and the batch resolver are always their bare path.
+  the Milky Way map and the batch resolver are always their bare path.
 - **Every object has a page at a path** (decided by the user on 2026-12-05): the lookup app
   on that object, `/stars/betelgeuse`, `/planets/trappist-1-e`, `/objects/andromeda-galaxy`
   (`lib/object-paths.ts`; the routes `routes/{stars,planets,objects}/$slug.tsx` share
@@ -2081,10 +2082,10 @@ meant to bring visitors from search, so every public page is built to be found:
     in light-years, its radius beside the Sun's or Earth's, a star's temperature, a planet's
     period. Each number names the value it came from and keeps its uncertainty: published
     values as published, a distance from a parallax and a ratio of radii rounded to theirs.
-    The distance is the API's derived one (Objects, above), so the Gaia viewer and the H–R
-    diagram place the star there too. A star or planet with a
-    radius links to its size comparison beside the Sun or Earth, at that comparison's
-    canonical address, built from the page's own key (`canonicalPairKey`), so no redirect.
+    The distance is the API's derived one (Objects, above), so the Milky Way map and the
+    H–R diagram place the star there too. A star or planet with a radius links to its size
+    comparison beside the Sun or Earth, at that comparison's canonical address, built from the
+    page's own key (`canonicalPairKey`), so no redirect.
   - Canonical names are mostly SIMBAD's, so some slugs are designations or SIMBAD's
     spellings. The curated names (above) rename the best known: `/stars/koi-351` became
     `/stars/kepler-90` and `/objects/ori-nebula` `/objects/orion-nebula` on 2026-12-17.
@@ -2183,9 +2184,11 @@ meant to bring visitors from search, so every public page is built to be found:
 - **Crawlable links:** the header's menus render their links only when opened, so the footer
   (`SiteFooter.tsx`) and the hubs `/apps` and `/sources` link every app, star list and source
   in the server's HTML. All of them, the home page and the sitemap read the list of apps from
-  `components/apps/app-list.ts`, and the footer and the sitemap the star lists from
-  `components/lists/lists.ts`. Add an app or a list there. Every list links an app with
-  `appLink`, which leads to the page it opens on (`opensAt`) where it has no page of its own.
+  `components/apps/app-list.ts`, in its order (the Milky Way map, the size comparison and the
+  object lookup first, the user's choice of 2026-12-19), and the footer and the sitemap the
+  star lists from `components/lists/lists.ts`. Add an app or a list there. Every list links an
+  app with `appLink`, which leads to the page it opens on (`opensAt`) where it has no page of its
+  own.
 - **Structured data** (`lib/structured-data.ts`), as one JSON-LD graph per indexed page: the
   site and its publisher on the home page, each app's own page as a free `WebApplication`
   (`appHead`; for an app with no page of its own, the page it opens on), breadcrumbs
@@ -2362,7 +2365,7 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     word in a `ButtonWord`; they are portaled into the dock.
   - While it fills the screen, menus, tooltips and sheets portal into it
     (`components/ui/portal-container.tsx`): nothing outside a full-screen element shows.
-- **Every app shares one interface, the Gaia viewer's** (decided by the user on 2026-12-18:
+- **Every app shares one interface, the Milky Way map's** (decided by the user on 2026-12-18:
   "the same text and button styles", reusable, with options for the apps that need them).
   `Interface` (`viewport/Interface.tsx`) places its pieces over the visual, and nothing else
   floats over it but labels drawn on it:
@@ -2398,8 +2401,9 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
   `exampleLinks`. An app that acts
   on a query in place, as the neighborhood flies its map there, passes `onSearch`. The box
   then navigates only before the page hydrates. Requests that aren't API calls can join the
-  calls in a tab of their own (`ApiCall.content`), as the Gaia app shows its octree files.
-- **An app that needs another card composes the same parts.** The Gaia viewer does
+  calls in a tab of their own (`ApiCall.content`), as the Milky Way map shows its octree
+  files.
+- **An app that needs another card composes the same parts.** The Milky Way map does
   (`gaia/GaiaInterface.tsx`, `gaia/StarCard.tsx`): its card is the picked star's alone, with the
   star's portrait across the top, and a caption on the sky says what the map holds while nothing
   is picked. Such a card is measured for the insets with `setCard`.
@@ -2419,12 +2423,13 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
   tables) and code. A `Tile` is an icon over its word, `main` (purple) for the one thing most
   worth doing. One alone is a row across the card.
 - **A picked star reads the same in every app** (`components/apps/pick/`): each kind of pick gives
-  a `StarInfo` (`nearbyStarInfo`, `brightStarInfo`, and the Gaia viewer's own), which `StarPick`
-  draws, with the app's own tiles and facts added. `MeasureBox` is the measuring the
-  neighborhood and Gaia share.
+  a `StarInfo` (`nearbyStarInfo`, `brightStarInfo`, and the Milky Way map's own), which
+  `StarPick` draws, with the app's own tiles and facts added. `MeasureBox` is the measuring the
+  neighborhood and the Milky Way map share. `useStarObject` asks for a pick's object and
+  classifications, with the app's own server function, for its portrait or its size.
 - **A scroll inside the frame never moves the page** (`viewport/wheel.ts`, decided by the
   user on 2026-12-05: the pointer in an app means the app).
-  - A visual that zooms (the size comparison, the neighborhood, Gaia, the H–R diagram) takes
+  - A visual that zooms (the size comparison, the two star maps, the H–R diagram) takes
     every wheel over it, Ctrl or not, and zooms at once. It also takes the focus
     (`focusVisual`), so its keys work from then on, unless the person is typing in a field.
   - Over the interface, a scroll scrolls the card, or whatever inside it still can, and
@@ -2449,7 +2454,7 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
   The frame stays mounted across searches, so a new search stays full screen.
 - **Hiding the interface.** A `hideable` Viewport hides all of it on H
   (`useViewport().bare`), fading it out and making it `inert`, and the visual draws itself
-  alone. H or Escape brings it back. The neighborhood's and the Gaia app's maps opt in.
+  alone. H or Escape brings it back. The neighborhood and the Milky Way map opt in.
 - **Scripts that draw an app without its interface** hide `[data-interface]`, and center the
   drawing beside `[aria-label="Details"]`, the card (`build-share-images.mjs`, the private repo's
   `build-lab-cards.mjs`). Keep both names.
@@ -2521,7 +2526,7 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     in `format.ts`), as for a star known only to Gaia; the caption says "model temperature".
   - **A star with no published type gets an estimated one** (`portrait/estimate.ts`,
     2026-12-18, on the user's request), always marked as one: "Likely a red giant", with an
-    "Estimate" badge that says on hover what it's from. It's on the Gaia app's card, on the
+    "Estimate" badge that says on hover what it's from. It's on the Milky Way map's card, on the
     star's own page, in the size comparison, and in the summaries they share ("The type is
     Arcosmos's estimate"). All three take it from `portraitWithEstimate`, so they agree.
     - **When:** only where the portrait says no more than "a star" (`typed` in
@@ -2554,8 +2559,8 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       - Against 863 stars past 125 pc with a spectral type in SIMBAD: giant or dwarf right for
         366 of the 376 it calls one that SIMBAD gives a class V, III or II; class within one
         letter for 739 of 747; no label for 116.
-      - On 540 stars sampled as clicks in the Gaia app: 250 had no type, and 238 of those get
-        a label. Gaia's own letter from the spectrum (`spectral_type_estimated`) agrees
+      - On 540 stars sampled as clicks in the Milky Way map: 250 had no type, and 238 of
+        those get a label. Gaia's own letter from the spectrum (`spectral_type_estimated`) agrees
         within one class for 234 of the 236 that have one.
     - **In the size comparison** (`outcomeOf` in `sizes/outcome.ts`) it sets only the star's
       look. Its radius is found as any star's is. The label is in the card, under the zoom
@@ -2598,8 +2603,8 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     - `uv run frontend/scripts/build-star-colors.py <download dir>` rebuilds the table (about
       230 spectra, 6 MB each, kept in that directory), then `npx vp fmt` it in `frontend/`.
     - A star known only to Gaia has no luminosity class, so it's colored as a dwarf at its
-      model temperature. The neighborhood's and the Gaia app's stars still take
-      `blackbodyColor` from BP − RP.
+      model temperature. The neighborhood's and the Milky Way map's stars still
+      take `blackbodyColor` from BP − RP.
     - **Below about 3,600 K giants and supergiants are colored from real M giants**
       (`M_GIANTS`, `mGiantDeepening`, 2026-12-14, on the user's report that Stephenson
       2-18, at 3,200 K, looked like Arcturus). The models turn back toward yellow there (a
@@ -2733,8 +2738,8 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       nor in a hidden tab.
     - **A removed portrait frees its WebGL context at once** (`freeRemoved` in
       `lib/canvas.ts`, 2026-12-18), as the size comparison's drawing does. A browser holds only so many (Chrome about 16), then
-      drops the oldest. The Gaia viewer draws a portrait for each pick, so the one dropped
-      would be its map's. 26 picks in a row lost none.
+      drops the oldest. The Milky Way map draws a portrait for each pick, so the one
+      dropped would be the map's own. 26 picks in a row lost none.
     - **A canvas is sized as it's laid out** (`layoutSize` in `lib/canvas.ts`), not by
       `getBoundingClientRect`: in a dialog still growing from nothing, that gives no size, and
       no ResizeObserver tells of the growth.
@@ -2743,7 +2748,7 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       what's under the star flashed through.
   - **A star can be turned by hand** (`turning.ts`, `Grip` in `renderer.ts`, 2026-12-18, on
     the user's request): dragging anywhere on the portrait turns it, in the lookup, on the
-    Gaia app's star card and in its close-up alike, since all draw `PortraitCanvas`.
+    Milky Way map's star card and in its close-up alike, since all draw `PortraitCanvas`.
     - **Held, its spin stops.** Let go, it glides on if it was flicked, and the spin eases
       back in over 1.5 s about the star's own axis, at whatever tilt the drag left it. At the
       middle of the disk the surface follows the pointer; a star under 80 px in radius turns
@@ -2758,7 +2763,7 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     - It draws at 60 frames a second while held or gliding (`GRIP_FPS`), 30 otherwise. With
       reduced motion it doesn't glide or spin, and each move of a drag draws a frame.
     - On a phone a sideways swipe turns it, and one up or down scrolls the page, but in full
-      screen and the Gaia dialog every way turns it (`overPage`).
+      screen and the map's dialog every way turns it (`overPage`).
     - The corona, the flames and a flare are drawn around the disk as seen, so they don't
       turn with the surface.
     - **Not built yet:** portraits of planets in the lookup, to be turned the same way (the
@@ -3139,12 +3144,29 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       implicit-derivative sample. The whole galaxy march then ran at every pixel even where
       `uModel` was 0, costing 25 ms per frame at 1440p instead of 0.1.
     - Without WebGL2 (or on a software renderer) the map stays on black.
-- **Gaia** (`/apps/gaia`, "Preview" in the Apps menu) is to become a 3D viewer of the whole
-  Gaia catalog, streamed in level-of-detail nodes. It began on 2026-11-25 as an exact copy of
-  the stellar neighborhood (`components/apps/gaia/`, `server/gaia.ts`,
-  `routes/apps/gaia.tsx`, with its own `stars.arrow` relay and app label `gaia`).
+- **Milky Way map** (`/apps/milky-way`, "Preview" in the Apps menu) is to become a 3D viewer of
+  the whole Gaia catalog, streamed in level-of-detail nodes. It began on 2026-11-25 as an exact
+  copy of the stellar neighborhood.
+  - **It was called Gaia until 2026-12-19,** at `/apps/gaia`, which moves here with a 301 and
+    keeps its search (`routes/apps/gaia.ts`). The user renamed it because it isn't Gaia alone:
+    the bright stars are placed from Hipparcos and papers, the nearest come from CNS5 and GCNS,
+    and Bailer-Jones's DR4 distances may replace today's once they're out.
+    - Readers see "Milky Way map" wherever the app is named, and "Gaia" where the catalog is:
+      the caption's star count ("Gaia DR4, out to 65,000 light-years"), the notes, the credits.
+    - **The code keeps the old name:** `components/apps/gaia/`, `server/gaia.ts`, its comments
+      ("the Gaia viewer") and the octree's address. Its route is `routes/apps/milky-way.tsx`,
+      with its own `stars.arrow` relay.
+    - **Its app label is `milky-way`**, and was `gaia` before: the requests dataset has both
+      until the old rows age out (three months).
+    - **A star's page links it wherever the map has the star** (`isOnMap` in `gaia/onMap.ts`,
+      2026-12-19, on the user's request): a star or star system with a Gaia DR3 or DR4 id, one
+      of the sky's brightest from Hipparcos, or a nearby star with a Hipparcos record. Before,
+      only a Gaia id counted, so Betelgeuse and Vega had no link. Mizar still has none: its
+      Hipparcos record is Mizar A's too, so it is linked to neither.
+    - Its title gives the octree's star count (`STARS` in the route), which a new build
+      changes.
   - **The two apps' engines share no code** (map, camera, star layer, movie). Change one
-    without touching the other; the neighborhood must not turn into a Gaia viewer. Their
+    without touching the other; the neighborhood must not turn into this one. Their
     interfaces are made of the same parts (`viewport/`, `pick/`, above), as every app's is. Where
     the notes below don't say otherwise, the neighborhood's notes above describe it too (camera,
     Milky Way).
@@ -3179,11 +3201,11 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       - the taps zoomed by 2.
   - **Always around the Sun.** No radius, "All" or planet filter, and no grid, lines to the
     plane or bracket around the center. The map's own stars are the nearby-stars catalogs'
-    within 20 ly (`OWN_RADIUS` in `routes/apps/gaia.tsx`), for their names and planets, and
+    within 20 ly (`OWN_RADIUS` in `routes/apps/milky-way.tsx`), for their names and planets, and
     the sky's brightest stars from Hipparcos (below). The Gaia field draws every other star.
     - `?q=` and the search box only fly to a star and pick it (`find` in `GaiaView.tsx`).
     - **No examples menu** (decided by the user on 2026-12-06). The examples (`EXAMPLES` in
-      `routes/apps/gaia.tsx`) show only on the page that says why the map can't be drawn.
+      `routes/apps/milky-way.tsx`) show only on the page that says why the map can't be drawn.
     - A searched star beyond the 20 ly gets its own row: `GET /sky/nearby` with a 0.001 pc
       sphere at its place. It's then drawn as one of the map's own, so a star Gaia lacks
       (Vega) shows too.
@@ -3264,8 +3286,8 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     - its name, what it is (the portrait's title, or an estimate, below), its designation,
       and its distance in light-years;
     - **its buttons, each an icon over a word** (`Actions`): Up close, Measure, its planets
-      (the system viewer), Beside the Sun (for the brightest stars) and Full page. Only those
-      that apply show. Up close and Beside the Sun open in a dialog over the map (below);
+      (the system viewer), Beside the Sun (for a star with a radius, below) and Full page. Only
+      those that apply show. Up close and Beside the Sun open in a dialog over the map (below);
     - **its inside keeps the card's width, scrollbar or not** (`CardScroll` in
       `viewport/card.tsx`, 2026-12-18): the scrollbar lies over its margin. "All values" needs
       one where "Key values" doesn't, and narrowing for it resized the portrait, so the star
@@ -3325,8 +3347,14 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       on the left, with its zoom bar. "Full comparison" leads to the pair's page.
     - Drawn from what the pick has asked for: for a star with the button, `useCloseUp` asks for
       the Sun's object and classifications too, once a visit.
-    - A star with no radius gets the size comparison's reason, in the middle of the dialog,
-      without the link: that page could only say the same.
+    - **Only a star the comparison can draw has the button,** here and on the H–R diagram
+      (2026-12-19, on the user's report that it led to "No radius is known").
+      - `besideSunOf` (`pick/starObject.ts`) runs `outcomeOf` on the picked star's object
+        and gives the star the dialog draws, so the two can't disagree. Never offer it by
+        which list a star came from, as it was: to the brightest stars alone, 16 of whose 165
+        have no radius, and never to the stars within 20 ly, 77 of whose 116 do.
+      - Until the object is in, the button holds its place, dimmed (`BesideSunPending`), so
+        the ones beside it don't move under the pointer.
   - **The dialog opens out of the middle of the screen into its corners and closes back into
     it** (`opens-from-center` in `styles.css`, 2026-12-18, the user's design, after a Mac's
     window going to the Dock): 540 ms open, 400 ms closed. With reduced motion it fades.
@@ -3718,7 +3746,9 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       designation, color, absolute G, distance, parallax over error and planet count, as the
       stream holds them. A float32 is written with the fewest digits that give it back.
   - **A picked star's card links to the other apps:** the lookup, the neighborhood, the size
-    comparison beside the Sun, and the system viewer when it has planets.
+    comparison beside the Sun when it has a radius, and the system viewer when it has
+    planets. For the radius, each pick asks for the star's object and classifications
+    (`starObject` in `server/hr.ts`), which join the API calls.
   - **It runs a lab's activity when a page hands it one** (`HrView`'s `lab` prop, `HrLab`):
     the panel then shows the activity's step in place of the filters. Its own page,
     `/apps/hr`, hands it none, and only points to the lab. See Classroom, below.
@@ -4123,11 +4153,11 @@ the instructor's keys.
       their uncertainty and source (its summary). Coming back to the scene, or with reduced
       motion, they show at once.
   - **The finale** (scenes 9 to 11, 2026-12-15, `scale/finale.ts`, `GaiaFinale.tsx`): the
-    Gaia viewer's own pieces in a set sequence over two scenes, then the viewer itself.
-    Nothing under `components/apps/gaia/` changed for it (the user's call: the viewer's
+    Milky Way map's own pieces in a set sequence over two scenes, then the map itself.
+    Nothing under `components/apps/gaia/` changed for it (the user's call: the map's
     engine stays as it is). It was two scenes at first; the user split the sequence in two
     the same day, and asked for the lines over the Galaxy.
-    - **The sequence** (scenes 9 and 10, `SequenceDrawing`) draws with the viewer's camera,
+    - **The sequence** (scenes 9 and 10, `SequenceDrawing`) draws with the map's camera,
       Milky Way, field loader and star layer, used as they are, but no input moves its
       camera. It is one timeline (`SEQUENCE`, `stageAt`): scene 9 holds at `hold`, and
       scene 10 carries on from there. Opened directly, scene 10 plays the whole of it.
@@ -4204,8 +4234,8 @@ the instructor's keys.
     - **The map's own stars are the viewer's** (`finaleStars`): the nearby-stars catalogs'
       within 20 ly and Hipparcos's brightest. `viewNeighbors` (`server/scale.ts`) asks for
       them with the chain.
-    - **Scene 11, "Explore the galaxy",** is the Gaia viewer's map (`StarMap`), unchanged, in
-      the frame.
+    - **Scene 11, "Explore the galaxy",** is the Milky Way map itself (`StarMap`), unchanged,
+      in the frame.
       - The sequence's camera flies home to where the viewer opens (5 s). The viewer mounts
         under it, and the sequence's drawing fades away.
       - The card says what to do and holds the viewer's buttons. A picked star is named
