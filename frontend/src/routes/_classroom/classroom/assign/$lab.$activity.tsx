@@ -1,7 +1,6 @@
 import { useId, useState } from "react";
 import { Link, createFileRoute, redirect } from "@tanstack/react-router";
 import { CheckIcon, EyeIcon, LoaderCircleIcon } from "lucide-react";
-import { cn } from "cn";
 import { useCopy } from "#/components/apps/CopyButton";
 import { ClassFields, classInput, NO_CLASS } from "#/components/classroom/ClassFields";
 import { BackLink, useClasses } from "#/components/classroom/ClassroomPage";
@@ -11,9 +10,9 @@ import { questionsOf } from "#/components/classroom/insight";
 import { useAction } from "#/components/classroom/useAction";
 import { PageAnchor } from "#/components/labs/LabStep";
 import { Button } from "#/components/ui/button";
-import { FINE_PRINT } from "#/components/ui/facts";
-import { Field, Input } from "#/components/ui/input";
-import { FIELD } from "#/components/ui/looks";
+import { Field, Input, Select } from "#/components/ui/input";
+import { Problem } from "#/components/ui/message";
+import { List } from "#/components/ui/prose";
 import { studentLink } from "#/lib/assignment-codes";
 import { activityOf, labOf, stepLink, type Lab, type LabActivity } from "#/lib/labs";
 import { pageHead } from "#/lib/site";
@@ -116,12 +115,16 @@ function AssignForm({
         facts={`${lab.short}, about ${activity.minutes} minutes, ${count(questionsOf(activity).length, "question")}`}
       />
       {classes.length > 0 && (
-        <Field id={`${id}-class`} label="Assign to">
-          <select
+        <Field
+          id={`${id}-class`}
+          label="Assign to"
+          note="Each class gets a link of its own, so its results stay apart."
+        >
+          <Select
             id={`${id}-class`}
             value={chosen}
+            aria-describedby={`${id}-class-note`}
             onChange={(event) => setChosen(event.target.value)}
-            className={cn(FIELD, "h-11 cursor-pointer bg-control")}
           >
             {classes.map((c) => (
               <option key={c.id} value={c.id}>
@@ -129,23 +132,22 @@ function AssignForm({
               </option>
             ))}
             <option value={NEW}>A new class…</option>
-          </select>
-          <p className={FINE_PRINT}>
-            Each class gets a link of its own, so its results stay apart.
-          </p>
+          </Select>
         </Field>
       )}
       {chosen === NEW && <ClassFields value={text} onChange={setText} />}
-      <Field id={`${id}-due`} label="Due date (optional)">
+      <Field
+        id={`${id}-due`}
+        label="Due date (optional)"
+        note="Students see it when they open the lab. Late answers still count."
+      >
         <Input
           id={`${id}-due`}
           type="date"
           value={dueOn}
+          aria-describedby={`${id}-due-note`}
           onChange={(event) => setDueOn(event.target.value)}
         />
-        <p className={FINE_PRINT}>
-          Students see it when they open the lab. Late answers still count.
-        </p>
       </Field>
       <div className="flex flex-col gap-2.5">
         <Button
@@ -163,11 +165,7 @@ function AssignForm({
             Preview as a student
           </PageAnchor>
         </Button>
-        {problem && (
-          <p role="alert" className="text-sm text-destructive">
-            {problem}
-          </p>
-        )}
+        {problem && <Problem>{problem}</Problem>}
       </div>
     </form>
   );
@@ -181,12 +179,17 @@ function LinkReady({ made, activity }: { made: Made; activity: LabActivity }) {
     <>
       <BackLink to="/classroom" label="Classes" />
       <CoverHeading title="Your link is ready" facts={`${activity.title}, for ${made.for}`} />
-      <Field id={`${id}-link`} label="Student link">
+      <Field
+        id={`${id}-link`}
+        label="Student link"
+        note="Paste it into Canvas, Blackboard, an email or your syllabus."
+      >
         <div className="flex gap-2">
           <Input
             id={`${id}-link`}
             readOnly
             value={link.replace(/^https?:\/\//, "")}
+            aria-describedby={`${id}-link-note`}
             onFocus={(event) => event.target.select()}
           />
           <Button variant="main" size="lg" onClick={() => void copy(link)}>
@@ -194,14 +197,13 @@ function LinkReady({ made, activity }: { made: Made; activity: LabActivity }) {
             {copied ? "Copied" : "Copy"}
           </Button>
         </div>
-        <p className={FINE_PRINT}>Paste it into Canvas, Blackboard, an email or your syllabus.</p>
       </Field>
-      <div className="border-t pt-5">
-        <ul className="flex list-disc flex-col gap-2 pl-4.5 text-sm marker:text-muted-foreground">
+      <div className="border-t pt-5 leading-relaxed text-foreground/85">
+        <List>
           <li>Students open it and start. They need no account.</li>
           <li>Their answers show up in your results as they go, without names.</li>
           <li>At the end they print a report, which they can hand in for a grade.</li>
-        </ul>
+        </List>
       </div>
       <Button asChild size="lg">
         <Link to="/classroom">Back to your classes</Link>

@@ -1,14 +1,15 @@
 // The professors' dashboard (/classroom): the frame its pages share. A header of its own, for
-// the two places a professor goes, and the page under it. Nothing of the site's menus.
+// the two places a professor goes, and the page under it: its PageHeading, then its cards.
+// Nothing of the site's menus.
 import { useEffect } from "react";
 import { Link, getRouteApi, useRouter } from "@tanstack/react-router";
 import { ArrowLeftIcon, PlusIcon } from "lucide-react";
 import { cn } from "cn";
-import { Wordmark } from "#/components/brand/Wordmark";
+import { HomeLink } from "#/components/brand/HomeLink";
 import { AccountMenu } from "#/components/layout/AccountMenu";
 import { Button } from "#/components/ui/button";
 import { SEGMENTS, segment } from "#/components/ui/controls";
-import { FOCUS } from "#/components/ui/looks";
+import { LINK_BUTTON } from "#/components/ui/looks";
 
 /** The signed-in professor's classes, which the layout loads (routes/_classroom.tsx). */
 export function useClasses() {
@@ -55,10 +56,8 @@ export function ClassroomPage({
   return (
     <div className="gutter min-h-dvh pb-20">
       <div className="mx-auto flex max-w-7xl flex-col">
-        <header className="flex h-19 items-center gap-4 sm:gap-7">
-          <Link to="/" aria-label="Arcosmos home" className={cn(FOCUS, "shrink-0 rounded-sm py-2")}>
-            <Wordmark />
-          </Link>
+        <header className="flex h-(--header-height) items-center gap-4 sm:gap-7">
+          <HomeLink />
           <nav aria-label="Classroom" className={SEGMENTS}>
             {PLACES.map(({ to, label }) => (
               <Link
@@ -83,58 +82,16 @@ export function ClassroomPage({
             <AccountMenu onPhone />
           </div>
         </header>
-        <main className="flex flex-col gap-5 pt-4">{children}</main>
+        <main className="flex flex-col gap-5 pt-6">{children}</main>
       </div>
     </div>
   );
 }
 
-/**
- * A page's title, what's under it, and its buttons at the right: level with the way back, where
- * there is one, so a long title has the whole width. On a phone they come after the title.
- */
-export function ClassroomHeading({
-  back,
-  title,
-  text,
-  actions,
-}: {
-  /** The page this one was opened from. */
-  back?: { to: "/classroom" | "/classroom/labs"; label: string };
-  title: string;
-  text?: React.ReactNode;
-  actions?: React.ReactNode;
-}) {
-  return (
-    <div
-      className={cn(
-        back
-          ? "grid gap-x-6 gap-y-3 md:grid-cols-[1fr_auto] md:items-center"
-          : "flex flex-wrap items-end justify-between gap-x-6 gap-y-4",
-      )}
-    >
-      {back && <BackLink {...back} />}
-      <header className={cn("flex min-w-0 flex-col gap-2", back && "md:col-span-2 md:row-start-2")}>
-        <h1 className="heading text-4xl wrap-break-word">{title}</h1>
-        {text && <div className="max-w-[64ch] text-md text-muted-foreground">{text}</div>}
-      </header>
-      {/* Tighter on a phone, where three buttons share a row. */}
-      {actions && (
-        <div className="flex flex-wrap items-center gap-2 max-sm:[&_button]:px-3">{actions}</div>
-      )}
-    </div>
-  );
-}
-
+/** The way back to the page this one was opened from: its heading's eyebrow, or over a card's. */
 export function BackLink({ to, label }: { to: "/classroom" | "/classroom/labs"; label: string }) {
   return (
-    <Link
-      to={to}
-      className={cn(
-        FOCUS,
-        "flex w-fit items-center gap-2 rounded-sm text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground",
-      )}
-    >
+    <Link to={to} className={cn(LINK_BUTTON, "flex w-fit items-center gap-1.5 text-sm")}>
       <ArrowLeftIcon className="size-4" />
       {label}
     </Link>

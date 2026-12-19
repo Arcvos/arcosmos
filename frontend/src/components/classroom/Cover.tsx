@@ -3,7 +3,7 @@
 // phone the card is under the drawing.
 import { cn } from "cn";
 import type { LabImage } from "#/components/labs/LabCard";
-import { PANEL } from "#/components/ui/looks";
+import { Card } from "#/components/ui/card";
 
 export function Cover({
   image,
@@ -27,14 +27,9 @@ export function Cover({
           className="mx-auto max-h-[34svh] w-auto max-w-full object-contain mask-intersect mask-x-from-96% mask-x-to-100% mask-y-from-95% mask-y-to-100% lg:max-h-[84svh] lg:w-full"
         />
       </div>
-      <div
-        className={cn(
-          PANEL,
-          "flex w-full max-w-lg shrink-0 flex-col gap-5 p-5 sm:p-6.5 lg:w-107 lg:max-w-none",
-        )}
-      >
+      <Card size="lg" className="w-full max-w-lg shrink-0 lg:w-110 lg:max-w-none">
         {children}
-      </div>
+      </Card>
     </main>
   );
 }
@@ -52,8 +47,8 @@ export function CoverHeading({
   return (
     <header className="flex flex-col gap-2">
       {over && <div className="text-sm text-muted-foreground">{over}</div>}
-      <h1 className="heading text-2xl">{title}</h1>
-      {facts && <p className="text-sm text-muted-foreground">{facts}</p>}
+      <h1 className="heading text-3xl wrap-break-word">{title}</h1>
+      {facts && <p className="text-sm text-pretty text-muted-foreground">{facts}</p>}
     </header>
   );
 }

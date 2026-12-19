@@ -4,7 +4,8 @@ import type { AssignmentResults, StepSummary } from "api/rpc";
 import { cn } from "cn";
 import { rounded } from "#/components/labs/engine";
 import { Facts, FINE_PRINT } from "#/components/ui/facts";
-import { PANEL, ROW_BUTTON } from "#/components/ui/looks";
+import { Card, CardBody } from "#/components/ui/card";
+import { ROW_BUTTON } from "#/components/ui/looks";
 import type { LabActivity } from "#/lib/labs";
 import { count, percent, timeText, withUnit } from "./format";
 import { questionsOf } from "./insight";
@@ -60,21 +61,22 @@ export function QuestionList({
   const { assignment } = results;
   const { opened, finished, typical_seconds } = assignment;
   return (
-    <div className={cn(PANEL, "flex flex-col p-2.5")}>
-      <Facts
-        columns={3}
-        className="px-3 pt-2.5 pb-5"
-        facts={[
-          { label: "Opened", value: opened, source: "Students who have started the lab" },
-          { label: "Finished", value: finished, source: "Students who answered every question" },
-          {
-            label: "Typical time",
-            value: typical_seconds === null ? "—" : timeText(typical_seconds),
-            source: "Half of those who finished took less, from opening it to the last answer",
-          },
-        ]}
-      />
-      <nav aria-label="Questions" className="border-y py-3">
+    <Card flush>
+      <CardBody>
+        <Facts
+          columns={3}
+          facts={[
+            { label: "Opened", value: opened, source: "Students who have started the lab" },
+            { label: "Finished", value: finished, source: "Students who answered every question" },
+            {
+              label: "Typical time",
+              value: typical_seconds === null ? "—" : timeText(typical_seconds),
+              source: "Half of those who finished took less, from opening it to the last answer",
+            },
+          ]}
+        />
+      </CardBody>
+      <nav aria-label="Questions" className="border-y p-2">
         <ol className="flex flex-col gap-0.5">
           {questionsOf(activity).map(({ step, number }) => {
             const summary = assignment.steps.find((s) => s.step === step.id);
@@ -106,9 +108,9 @@ export function QuestionList({
           })}
         </ol>
       </nav>
-      <p className={cn(FINE_PRINT, "px-3 pt-3 pb-1.5")}>
+      <p className={cn(FINE_PRINT, "px-5 py-4")}>
         Answers carry no names. For a grade, students hand in the report they print at the end.
       </p>
-    </div>
+    </Card>
   );
 }

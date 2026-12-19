@@ -1,8 +1,6 @@
 import { CheckIcon, LinkIcon } from "lucide-react";
-import { cn } from "cn";
 import { useCopy } from "#/components/apps/CopyButton";
 import { Button } from "#/components/ui/button";
-import { ICON_BUTTON } from "#/components/ui/looks";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
 import { studentLink } from "#/lib/assignment-codes";
 
@@ -21,14 +19,9 @@ export function CopyLink({ code, words = false }: { code: string; words?: boolea
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button
-          type="button"
-          aria-label="Copy student link"
-          onClick={onClick}
-          className={cn(ICON_BUTTON, "size-9 [&_svg]:size-4")}
-        >
+        <Button size="icon-sm" aria-label="Copy student link" onClick={onClick}>
           {copied ? <CheckIcon className="text-nebula-soft" /> : <LinkIcon />}
-        </button>
+        </Button>
       </TooltipTrigger>
       <TooltipContent>{copied ? "Copied" : "Copy student link"}</TooltipContent>
     </Tooltip>

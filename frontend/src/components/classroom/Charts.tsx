@@ -118,7 +118,7 @@ export function Guesses({
           <Line at={at} />
         </div>
       )}
-      <div className={cn("relative flex items-stretch gap-0.5 border-b border-white/25", BARS)}>
+      <div className={cn("relative flex items-stretch gap-0.5 border-b border-input", BARS)}>
         {counts.map((n, i) => (
           <Tooltip key={edges[i]}>
             <TooltipTrigger asChild>
@@ -135,14 +135,14 @@ export function Guesses({
                   </span>
                 )}
                 <span
-                  className="w-full rounded-t-sm bg-nebula transition-[filter] group-hover:brightness-125 group-focus-visible:brightness-125"
+                  className="w-full rounded-t-sm bg-nebula transition-colors group-hover:bg-nebula-soft group-focus-visible:bg-nebula-soft"
                   style={{ height: `${(84 * n) / Math.max(1, tallest)}%` }}
                 />
               </div>
             </TooltipTrigger>
             <TooltipContent>
               <span>
-                <b>{count(n, "guess", "guesses")}</b>, {between(i)}
+                <span className="font-semibold">{count(n, "guess", "guesses")}</span>, {between(i)}
                 {unit === "%" ? "%" : ` ${unit}`}
               </span>
             </TooltipContent>
@@ -150,7 +150,7 @@ export function Guesses({
         ))}
         {actual && <Line at={at} />}
       </div>
-      <div aria-hidden="true" className="relative h-7 text-xs text-muted-foreground tabular-nums">
+      <div aria-hidden="true" className="relative h-7 text-2xs text-muted-foreground tabular-nums">
         {edges.map((edge, i) => (
           <span
             key={edge}

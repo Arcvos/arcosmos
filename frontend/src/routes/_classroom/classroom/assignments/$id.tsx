@@ -6,17 +6,14 @@ import {
   AssignmentPanel,
   type AssignmentChange,
 } from "#/components/classroom/AssignmentMenu";
-import {
-  ClassroomHeading,
-  ClassroomPage,
-  useFreshResults,
-} from "#/components/classroom/ClassroomPage";
+import { BackLink, ClassroomPage, useFreshResults } from "#/components/classroom/ClassroomPage";
 import { CopyLink } from "#/components/classroom/CopyLink";
 import { classLine, dayText } from "#/components/classroom/format";
 import { assignedActivity, mostMissed, questionsOf } from "#/components/classroom/insight";
 import { QuestionCard } from "#/components/classroom/QuestionCard";
 import { QuestionList } from "#/components/classroom/QuestionList";
 import { useKey } from "#/components/classroom/useKey";
+import { ContentPage, PageHeading } from "#/components/layout/ContentPage";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Message } from "#/components/ui/message";
@@ -53,15 +50,16 @@ export const Route = createFileRoute("/_classroom/classroom/assignments/$id")({
   notFoundComponent: NoAssignment,
 });
 
+const BACK = <BackLink to="/classroom" label="Classes" />;
+
 function NoAssignment() {
   return (
-    <ClassroomPage current="Classes">
-      <ClassroomHeading
-        back={{ to: "/classroom", label: "Classes" }}
-        title="There's no such assignment"
-        text="It may have been deleted, or it belongs to another account."
-      />
-    </ClassroomPage>
+    // A page that isn't there keeps the site's header, so it has none of the dashboard's.
+    <ContentPage>
+      <PageHeading eyebrow={BACK} title="There's no such assignment">
+        <p>It may have been deleted, or it belongs to another account.</p>
+      </PageHeading>
+    </ContentPage>
   );
 }
 
@@ -70,6 +68,7 @@ function ResultsPage() {
   if (!results) {
     return (
       <ClassroomPage current="Classes">
+        <PageHeading eyebrow={BACK} title="Results" />
         <Message tone="error" title="The results didn't load">
           <p>{error} Reload the page to try again.</p>
         </Message>
@@ -101,18 +100,12 @@ function ResultsOf({ results }: { results: Results }) {
 
   return (
     <ClassroomPage current="Classes" assign>
-      <ClassroomHeading
-        back={{ to: "/classroom", label: "Classes" }}
+      <PageHeading
+        eyebrow={BACK}
         title={found?.activity.title ?? assignment.activity}
-        text={
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            {classLine(results.class)}.{" "}
-            {assignment.due_on ? `Due ${dayText(assignment.due_on)}.` : "No due date."}
-            {assignment.closed_at && <Badge variant="outline">Closed</Badge>}
-          </span>
-        }
-        actions={
-          <>
+        action={
+          // Tighter on a phone, where the three share a row.
+          <div className="flex flex-wrap items-center gap-2 max-sm:[&_button]:px-3">
             <CopyLink code={assignment.code} words />
             {found && (
               <Button
@@ -125,13 +118,19 @@ function ResultsOf({ results }: { results: Results }) {
               </Button>
             )}
             <AssignmentMenu closed={assignment.closed_at !== null} onChoose={setChange} />
-          </>
+          </div>
         }
-      />
-      {key.problem && (
-        <p role="alert" className="text-sm text-destructive">
-          {key.problem.message}
+      >
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          {classLine(results.class)}.{" "}
+          {assignment.due_on ? `Due ${dayText(assignment.due_on)}.` : "No due date."}
+          {assignment.closed_at && <Badge variant="outline">Closed</Badge>}
         </p>
+      </PageHeading>
+      {key.problem && (
+        <Message tone="error" title="The key didn't open">
+          <p>{key.problem.message}</p>
+        </Message>
       )}
       {change && (
         <AssignmentPanel

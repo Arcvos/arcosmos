@@ -16,6 +16,18 @@ export function Table({ className, ...props }: React.ComponentProps<"table">) {
   );
 }
 
+/**
+ * Rows too full for a <Table> on a phone, such as a picture, a name and its buttons: a list that
+ * lines up as a table does on a wide screen, and stacks on a narrow one. The head and the rows
+ * take one set of columns, the page's own, from the width they fit (`md:grid md:grid-cols-…`).
+ * The head is hidden below it: give it `hidden` too, and `aria-hidden`, since it heads no table.
+ */
+export const LIST_HEAD =
+  "h-11 items-center border-b px-5 text-xs font-semibold whitespace-nowrap text-muted-foreground";
+
+/** One row of it, an <li> under LIST_HEAD, in a list with `divide-y`. */
+export const LIST_ROW = "px-5 py-3.5 transition-colors hover:bg-white/4";
+
 export function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   return <thead data-slot="table-header" className={cn("[&_tr]:border-b", className)} {...props} />;
 }

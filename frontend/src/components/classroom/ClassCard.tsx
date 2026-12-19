@@ -7,7 +7,10 @@ import type { Assignment, LabClass } from "api/rpc";
 import { cn } from "cn";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
-import { FOCUS, PANEL, WELL } from "#/components/ui/looks";
+import { Card, CardBody, CardTitle } from "#/components/ui/card";
+import { FINE_PRINT } from "#/components/ui/facts";
+import { FOCUS, WELL } from "#/components/ui/looks";
+import { LIST_HEAD, LIST_ROW } from "#/components/ui/table";
 import { createClass, deleteClass, updateClass } from "#/server/classroom";
 import { ClassFields, classInput, NO_CLASS } from "./ClassFields";
 import { ConfirmDelete, FormButtons } from "./forms";
@@ -25,82 +28,68 @@ export function ClassCard({ of }: { of: LabClass }) {
   const [doing, setDoing] = useState<"rename" | "delete" | null>(null);
   const done = () => setDoing(null);
   return (
-    <section aria-label={classLine(of)} className={cn(PANEL, "flex flex-col gap-4 p-3 pt-5")}>
-      <header className="flex flex-wrap items-center justify-between gap-3 px-3">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <h2 className="heading text-xl wrap-break-word">{of.name}</h2>
-          {of.section && <p className="text-sm text-muted-foreground">{of.section}</p>}
-        </div>
-        <div className="flex items-center gap-1.5">
-          <Button asChild size="sm">
-            <Link to="/classroom/labs" search={{ class: of.id }}>
-              <PlusIcon />
-              Assign a lab
-            </Link>
-          </Button>
-          <MoreMenu
-            trigger={{
-              variant: "quiet",
-              size: "icon-sm",
-              "aria-label": `More for ${classLine(of)}`,
-            }}
-            choices={[
-              {
-                icon: <PencilIcon />,
-                label: "Rename the class",
-                onChoose: () => setDoing("rename"),
-              },
-              {
-                icon: <TrashIcon />,
-                label: "Delete the class",
-                onChoose: () => setDoing("delete"),
-              },
-            ]}
-          />
-        </div>
-      </header>
+    <Card asChild flush>
+      <section aria-label={classLine(of)}>
+        <CardBody className={cn(of.assignments.length > 0 && "md:pb-2")}>
+          <header className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 flex-col gap-1">
+              <CardTitle size="lg">{of.name}</CardTitle>
+              {of.section && <p className="text-muted-foreground">{of.section}</p>}
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Button asChild size="sm">
+                <Link to="/classroom/labs" search={{ class: of.id }}>
+                  <PlusIcon />
+                  Assign a lab
+                </Link>
+              </Button>
+              <MoreMenu
+                trigger={{
+                  variant: "quiet",
+                  size: "icon-sm",
+                  "aria-label": `More for ${classLine(of)}`,
+                }}
+                choices={[
+                  {
+                    icon: <PencilIcon />,
+                    label: "Rename the class",
+                    onChoose: () => setDoing("rename"),
+                  },
+                  {
+                    icon: <TrashIcon />,
+                    label: "Delete the class",
+                    onChoose: () => setDoing("delete"),
+                  },
+                ]}
+              />
+            </div>
+          </header>
 
-      {doing === "rename" && (
-        <div className="px-3">
-          <RenameClass of={of} onDone={done} />
-        </div>
-      )}
-      {doing === "delete" && (
-        <div className="px-3">
-          <DeleteClass of={of} onDone={done} />
-        </div>
-      )}
+          {doing === "rename" && <RenameClass of={of} onDone={done} />}
+          {doing === "delete" && <DeleteClass of={of} onDone={done} />}
+        </CardBody>
 
-      {of.assignments.length === 0 ? (
-        <p className="border-t px-3 pt-4 pb-2 text-sm text-muted-foreground">
-          Nothing assigned yet.
-        </p>
-      ) : (
-        <div>
-          <div
-            aria-hidden="true"
-            className={cn(
-              "hidden border-b px-3 pb-2.5 text-xs font-semibold text-muted-foreground",
-              COLUMNS,
-            )}
-          >
-            <span>Activity</span>
-            <span>Due</span>
-            <span>Students</span>
-            <span>Most missed question</span>
+        {of.assignments.length === 0 ? (
+          <p className="border-t px-5 py-4 text-muted-foreground">Nothing assigned yet.</p>
+        ) : (
+          <div>
+            <div aria-hidden="true" className={cn(LIST_HEAD, "hidden", COLUMNS)}>
+              <span>Activity</span>
+              <span>Due</span>
+              <span>Students</span>
+              <span>Most missed question</span>
+            </div>
+            <ul className="divide-y max-md:border-t">
+              {of.assignments.map((assignment) => (
+                <AssignmentRow key={assignment.id} assignment={assignment} />
+              ))}
+            </ul>
           </div>
-          <ul className="divide-y max-md:border-t">
-            {of.assignments.map((assignment) => (
-              <AssignmentRow key={assignment.id} assignment={assignment} />
-            ))}
-          </ul>
-        </div>
-      )}
-    </section>
+        )}
+      </section>
+    </Card>
   );
 }
-
-const SMALL = "text-xs text-muted-foreground";
 
 function AssignmentRow({ assignment }: { assignment: Assignment }) {
   const found = assignedActivity(assignment);
@@ -108,7 +97,7 @@ function AssignmentRow({ assignment }: { assignment: Assignment }) {
   const missed = mostMissed(assignment);
   const answered = assignment.steps.some((s) => s.answered > 0);
   return (
-    <li className={cn("grid grid-cols-2 gap-x-4 gap-y-3 px-3 py-3.5", COLUMNS)}>
+    <li className={cn(LIST_ROW, "grid grid-cols-2 gap-x-4 gap-y-3", COLUMNS)}>
       <div className="col-span-2 flex min-w-0 items-center gap-3.5 md:col-span-1">
         {found && (
           <img
@@ -131,7 +120,7 @@ function AssignmentRow({ assignment }: { assignment: Assignment }) {
             </Link>
             {assignment.closed_at && <Badge variant="outline">Closed</Badge>}
           </h3>
-          <p className={SMALL}>
+          <p className={FINE_PRINT}>
             {found
               ? `${found.lab.short}, ${count(questionsOf(found.activity).length, "question")}`
               : "This activity is no longer offered"}
@@ -152,7 +141,7 @@ function AssignmentRow({ assignment }: { assignment: Assignment }) {
         <p className="text-sm font-semibold">
           {finished > 0 ? `${finished} finished` : "None yet"}
         </p>
-        <p className={SMALL}>{opened > 0 ? `${opened} opened it` : "Nobody has opened it"}</p>
+        <p className={FINE_PRINT}>{opened > 0 ? `${opened} opened it` : "Nobody has opened it"}</p>
       </div>
 
       <div className="col-span-2 flex min-w-0 flex-col md:col-span-1">
@@ -162,14 +151,14 @@ function AssignmentRow({ assignment }: { assignment: Assignment }) {
               <span className="text-muted-foreground md:hidden">Most missed: </span>
               {missed.title}
             </p>
-            <p className={cn(SMALL, missed.wrong * 2 > missed.summary.marked && "text-warm")}>
+            <p className={cn(FINE_PRINT, missed.wrong * 2 > missed.summary.marked && "text-warm")}>
               {percent(missed.summary.right_first, missed.summary.marked)} right first try
             </p>
           </>
         ) : (
           <>
             <p className="text-sm">{answered ? "None missed so far" : "Nothing to show yet"}</p>
-            {!answered && <p className={SMALL}>Results appear as students answer</p>}
+            {!answered && <p className={FINE_PRINT}>Results appear as students answer</p>}
           </>
         )}
       </div>
@@ -216,6 +205,7 @@ function DeleteClass({ of, onDone }: { of: LabClass; onDone: () => void }) {
   const held = of.assignments.length;
   return (
     <ConfirmDelete
+      inset
       title={`Delete ${classLine(of)}?`}
       label="Delete the class"
       busy={busy}
@@ -249,24 +239,25 @@ export function NewClass() {
     );
   }
   return (
-    <form
-      className={cn(PANEL, "flex flex-col gap-4 p-5")}
-      onSubmit={async (event) => {
-        event.preventDefault();
-        if (await run(() => createClass({ data: classInput(text) }))) close();
-      }}
-    >
-      <h2 className="heading text-xl">A new class</h2>
-      <div className="grid gap-4 md:grid-cols-2">
-        <ClassFields value={text} onChange={setText} autoFocus />
-      </div>
-      <FormButtons
-        label="Add the class"
-        busy={busy}
-        disabled={!text.name.trim()}
-        problem={problem}
-        onCancel={close}
-      />
-    </form>
+    <Card asChild>
+      <form
+        onSubmit={async (event) => {
+          event.preventDefault();
+          if (await run(() => createClass({ data: classInput(text) }))) close();
+        }}
+      >
+        <CardTitle>A new class</CardTitle>
+        <div className="grid gap-4 md:grid-cols-2">
+          <ClassFields value={text} onChange={setText} autoFocus />
+        </div>
+        <FormButtons
+          label="Add the class"
+          busy={busy}
+          disabled={!text.name.trim()}
+          problem={problem}
+          onCancel={close}
+        />
+      </form>
+    </Card>
   );
 }

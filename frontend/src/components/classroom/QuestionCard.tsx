@@ -8,7 +8,8 @@ import { rounded } from "#/components/labs/engine";
 import { PageAnchor } from "#/components/labs/LabStep";
 import { Button } from "#/components/ui/button";
 import { Facts, FINE_PRINT, GroupLabel, type Fact } from "#/components/ui/facts";
-import { PANEL, ROW_BUTTON } from "#/components/ui/looks";
+import { Card, CardBody, CardTitle } from "#/components/ui/card";
+import { ROW_BUTTON } from "#/components/ui/looks";
 import { stepLink, type Lab, type LabActivity } from "#/lib/labs";
 import { boxLooks } from "./boxes";
 import { BoxPlot, type Drawing } from "./BoxPlot";
@@ -67,53 +68,58 @@ export function QuestionCard({
   const written = question.kind === "text";
 
   return (
-    <article className={cn(PANEL, "min-w-0 overflow-hidden")}>
-      {drawing && <BoxPlot drawing={drawing} rows={rows} active={active} />}
-      <div className="flex flex-col gap-5 p-5 sm:p-7">
-        <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-          <div className="flex max-w-[68ch] min-w-0 flex-1 basis-80 flex-col gap-1.5">
-            <h2 className="heading text-xl">{step.title}</h2>
-            <p className="text-md text-foreground/85">{question.kind !== "look" && question.ask}</p>
-          </div>
-          <Button asChild size="sm">
-            <PageAnchor link={stepLink(lab, activity, number - 1)} target="_blank">
-              <ExternalLinkIcon />
-              Open this step
-            </PageAnchor>
-          </Button>
-        </header>
-        {!summary || summary.answered === 0 ? (
-          <p className="border-t pt-5 text-sm text-muted-foreground">Nobody has answered it yet.</p>
-        ) : (
-          <>
-            {!written && <Facts columns={3} facts={figures(question, summary, answers)} />}
-            <section className="flex flex-col gap-4 border-t pt-5">
-              <Answers
-                question={question}
-                summary={summary}
-                answers={answers}
-                rows={rows}
-                boxed={drawing !== null}
-                active={active}
-                onActive={setActive}
-              />
+    <Card asChild flush>
+      <article>
+        {drawing && <BoxPlot drawing={drawing} rows={rows} active={active} />}
+        <CardBody size="lg">
+          <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+            <CardTitle
+              size="lg"
+              className="max-w-[68ch] flex-1 basis-80"
+              text={question.kind !== "look" && question.ask}
+            >
+              {step.title}
+            </CardTitle>
+            <Button asChild size="sm">
+              <PageAnchor link={stepLink(lab, activity, number - 1)} target="_blank">
+                <ExternalLinkIcon />
+                Open this step
+              </PageAnchor>
+            </Button>
+          </header>
+          {!summary || summary.answered === 0 ? (
+            <p className="border-t pt-5 text-muted-foreground">Nobody has answered it yet.</p>
+          ) : (
+            <>
+              {!written && <Facts columns={3} facts={figures(question, summary, answers)} />}
+              <section className="flex flex-col gap-4 border-t pt-5">
+                <Answers
+                  question={question}
+                  summary={summary}
+                  answers={answers}
+                  rows={rows}
+                  boxed={drawing !== null}
+                  active={active}
+                  onActive={setActive}
+                />
+              </section>
+            </>
+          )}
+          {explain && (
+            <section className="flex flex-col gap-2 border-t pt-5">
+              <GroupLabel>What the answer shows</GroupLabel>
+              <p className="max-w-[68ch] text-md leading-relaxed">{explain}</p>
             </section>
-          </>
-        )}
-        {explain && (
-          <section className="flex flex-col gap-2 border-t pt-5">
-            <GroupLabel>What the answer shows</GroupLabel>
-            <p className="max-w-[68ch] text-md leading-relaxed">{explain}</p>
-          </section>
-        )}
-        {written && answerKey && (
-          <section className="flex flex-col gap-2 border-t pt-5">
-            <GroupLabel>What a full answer says</GroupLabel>
-            <p className="max-w-[68ch] text-md leading-relaxed">{answerKey}</p>
-          </section>
-        )}
-      </div>
-    </article>
+          )}
+          {written && answerKey && (
+            <section className="flex flex-col gap-2 border-t pt-5">
+              <GroupLabel>What a full answer says</GroupLabel>
+              <p className="max-w-[68ch] text-md leading-relaxed">{answerKey}</p>
+            </section>
+          )}
+        </CardBody>
+      </article>
+    </Card>
   );
 }
 

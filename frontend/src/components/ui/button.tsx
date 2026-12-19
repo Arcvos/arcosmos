@@ -2,10 +2,13 @@ import { Slot } from "radix-ui";
 import { cn } from "cn";
 import { BUTTON, SIZE, WEIGHT } from "./looks";
 
+/** A button of one icon: each as tall as the button of words of its name, so they share a row. */
 const ICON_SIZE = {
-  /** In a row or beside a heading: refresh, dismiss. */
-  "icon-sm": "size-8 rounded-md p-0",
+  /** In a row or a card's corner: copy, dismiss. */
+  "icon-sm": "size-9 p-0",
   icon: "size-10 p-0 text-sm [&_svg]:size-5",
+  /** Among a page's own buttons. */
+  "icon-lg": "size-11 p-0 text-sm [&_svg]:size-5",
 } as const;
 
 export interface ButtonLook {

@@ -1,6 +1,7 @@
 import { Link, Outlet, createFileRoute, redirect } from "@tanstack/react-router";
-import { ClassroomHeading, ClassroomPage } from "#/components/classroom/ClassroomPage";
+import { ClassroomPage } from "#/components/classroom/ClassroomPage";
 import { today } from "#/components/classroom/format";
+import { PageHeading } from "#/components/layout/ContentPage";
 import { Button } from "#/components/ui/button";
 import { Message } from "#/components/ui/message";
 import { getClassroom } from "#/server/classroom";
@@ -31,6 +32,7 @@ function ClassroomLayout() {
   if (!classroom) {
     return (
       <ClassroomPage current={null}>
+        <PageHeading title="Your classes" />
         <Message tone="error" title="Your classes didn't load">
           <p>{error} Reload the page to try again.</p>
         </Message>
@@ -40,7 +42,7 @@ function ClassroomLayout() {
   if (!classroom.instructor) {
     return (
       <ClassroomPage current={null}>
-        <ClassroomHeading title="Your classes" />
+        <PageHeading title="Your classes" />
         <Message title="This account isn't an instructor's yet">
           <p>
             Classes, results and answer keys are for instructors, and each account is set up by

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { LoaderCircleIcon } from "lucide-react";
 import { GitHubMark } from "#/components/brand/GitHubMark";
 import { Button } from "#/components/ui/button";
+import { Problem } from "#/components/ui/message";
 import { authClient, type Provider } from "#/lib/auth-client";
 import { withRequest } from "#/lib/oauth-request";
 
@@ -73,11 +74,7 @@ export function SignInButtons({
           {label}
         </Button>
       ))}
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      {error && <Problem>{error}</Problem>}
     </div>
   );
 }

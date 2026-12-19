@@ -2312,7 +2312,7 @@ apps' interface grew into the whole site's. Read DESIGN.md before making or rest
 - **`pnpm check:design` holds it, in CI** (`scripts/check-design.mjs`). It fails on:
   - a page with none of the shared layouts;
   - a button, a `<select>`, or a link drawn as a button or a card, with none of the shared looks;
-  - a slider, a checkbox or glass of a page's own;
+  - a slider, a checkbox, a card or glass of a page's own;
   - a text size, corner, color or weight that `styles.css` doesn't name, or capitals and spaced
     letters.
 
@@ -4057,7 +4057,12 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
     - The H–R diagram behind the boxes is a picture, `public/classroom/hr-stars.webp`
       (`scripts/build-star-picture.mjs`): the stars themselves are a 12 MB download. Draw it
       again when the diagram's opening view or the nearby-stars release changes.
-    - Their layout is `ClassroomPage`, with a header of its own (`siteChrome: false`).
+    - Their layout is `ClassroomPage`, with a header of its own (`siteChrome: false`), and
+      `Cover` for one thing to do beside a lab's drawing (the assign form, a student's link). All
+      of it is made of the design system's parts, and what the dashboard needed first (`Select`,
+      `LIST_ROW`, a card's `lg` size) was added there.
+    - A 404 keeps the site's header, so an assignment that isn't there is a `ContentPage`, not a
+      `ClassroomPage`, which would draw a second header.
   - **A student's link is `/a/<code>`** (`routes/a/$code.tsx`, `lib/assignment-codes.ts`), eight
     letters and digits written `k7qm-r2xd`. The dash also keeps it text in a query, where the
     router would read `23e45678` as a number.

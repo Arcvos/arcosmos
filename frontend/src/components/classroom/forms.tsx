@@ -2,7 +2,7 @@
 // something is deleted.
 import { LoaderCircleIcon } from "lucide-react";
 import { Button } from "#/components/ui/button";
-import { Message } from "#/components/ui/message";
+import { Message, Problem } from "#/components/ui/message";
 
 export function FormButtons({
   label,
@@ -24,23 +24,26 @@ export function FormButtons({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button type="submit" variant="main" autoFocus={autoFocus} disabled={busy || disabled}>
+      <Button
+        type="submit"
+        variant="main"
+        size="lg"
+        autoFocus={autoFocus}
+        disabled={busy || disabled}
+      >
         {busy && <LoaderCircleIcon className="animate-spin" />}
         {label}
       </Button>
-      <Button variant="quiet" type="button" disabled={busy} onClick={onCancel}>
+      <Button variant="quiet" size="lg" type="button" disabled={busy} onClick={onCancel}>
         Cancel
       </Button>
-      {problem && (
-        <p role="alert" className="text-sm text-destructive">
-          {problem}
-        </p>
-      )}
+      {problem && <Problem>{problem}</Problem>}
     </div>
   );
 }
 
 export function ConfirmDelete({
+  inset = false,
   title,
   label,
   busy,
@@ -49,6 +52,8 @@ export function ConfirmDelete({
   onCancel,
   children,
 }: {
+  /** Inside a card. */
+  inset?: boolean;
   title: string;
   /** The button that deletes it: "Delete the class". */
   label: string;
@@ -60,15 +65,15 @@ export function ConfirmDelete({
   children: React.ReactNode;
 }) {
   return (
-    <Message inset tone="error" title={title}>
+    <Message inset={inset} tone="error" title={title}>
       <p>{children}</p>
-      {problem && <p className="text-destructive">{problem}</p>}
-      <div className="flex gap-2 pt-1">
-        <Button variant="danger" size="sm" disabled={busy} onClick={onDelete}>
+      {problem && <Problem>{problem}</Problem>}
+      <div className="flex flex-wrap gap-2 pt-1">
+        <Button variant="danger" disabled={busy} onClick={onDelete}>
           {busy && <LoaderCircleIcon className="animate-spin" />}
           {label}
         </Button>
-        <Button variant="quiet" size="sm" autoFocus disabled={busy} onClick={onCancel}>
+        <Button variant="quiet" autoFocus disabled={busy} onClick={onCancel}>
           Keep it
         </Button>
       </div>

@@ -3,6 +3,7 @@
 //
 // - The layout: each page is one of the shared ones (LAYOUTS). An app that draws is a Viewport
 //   with the shared panel, and the list of apps (app-list.ts) and the apps' pages are the same.
+// - Cards: each is a <Card>, so its corners, its space and its title are the shared ones.
 // - Buttons: each is a <Button>, or takes its look from ui/looks.ts or ui/controls.tsx, and so
 //   does a link drawn as one. Sliders and checkboxes are the shared ones.
 // - The glass behind a card or a label is the shared one.
@@ -41,6 +42,7 @@ const LAYOUTS = {
   Viewport: 'apps/viewport/Viewport.tsx',
   LabFrame: 'labs/shell/LabFrame.tsx',
   ClassroomPage: 'classroom/ClassroomPage.tsx',
+  Cover: 'classroom/Cover.tsx',
 }
 
 /** Pages with none of them, and why. */
@@ -68,6 +70,7 @@ const EXCEPTIONS = [
   { file: 'frontend/src/components/apps/neighborhood/NeighborhoodView.tsx', rule: 'color', count: 4, why: 'the legend\'s marks, in the colors the map draws them' },
   { file: 'frontend/src/components/docs/highlight.tsx', rule: 'color', count: 1, why: 'the plain text of VS Code\'s Dark+, the colors code is shown in' },
   { file: 'frontend/src/components/home/Hero.tsx', rule: 'size', count: 1, why: 'the logo across the home page' },
+  { file: 'frontend/src/components/labs/LabCard.tsx', rule: 'card', count: 1, why: 'a picture whose drawer opens over it, under a title outside it' },
   { file: 'frontend/src/components/labs/LabCard.tsx', rule: 'color', count: 3, why: 'the shadows a lab\'s card lifts on, and the sheen over its picture' },
 ]
 
@@ -280,8 +283,7 @@ for (const file of held) {
     if (/<(?:Button|Tile)\b[^<]*\basChild\b[^<]*>\s*$/.test(text.slice(0, match.index))) continue
     let use
     if (element === 'select') {
-      if (/\bFIELD\b/.test(className)) continue
-      use = "a <select> with a look of its own; give it ui/controls.tsx's SELECT, or ui/looks.ts's FIELD in a form"
+      use = "a <select> with a look of its own; make it ui/input.tsx's <Select> in a form, or give it ui/controls.tsx's SELECT"
     }
     else if (element === 'button') {
       use = "a <button> with a look of its own; make it a <Button> (ui/button.tsx), or give it one of ui/looks.ts's (PLAIN_BUTTON, CHIP, ICON_BUTTON, ROUND_BUTTON, ROW_BUTTON, LINK_BUTTON) or ui/controls.tsx's segment or toggle"
@@ -293,6 +295,10 @@ for (const file of held) {
   for (const match of text.matchAll(/<input(?=[\s>])/g)) {
     const type = /\btype="(range|checkbox|radio)"/.exec(openingTag(text, match.index))?.[1]
     if (type) report(file, 'control', `its own ${type} input; use ui/controls.tsx's ${CONTROLS[type]}`, match.index)
+  }
+  // Where it's used, not where it's imported.
+  for (const match of text.matchAll(/(?<=\bcn\(\s*|className=\{)PANEL\b|(?<=["\s])rounded-2xl border bg-card\b/g)) {
+    report(file, 'card', 'a card of its own; make it a <Card> (ui/card.tsx), `asChild` around a form or a section', match.index)
   }
   for (const match of text.matchAll(/\bbackdrop-blur(?!-none)/g)) {
     report(file, 'glass', "glass of its own; use ui/looks.ts's GLASS, MENU, or LABEL_GLASS for a label on a drawing", match.index)

@@ -8,7 +8,7 @@ import { settled } from "#/components/labs/engine";
 import { EMPTY, readSaved, runKey, writeSaved, type Saved } from "#/components/labs/saved";
 import { ContentPage, PageHeading } from "#/components/layout/ContentPage";
 import { Button } from "#/components/ui/button";
-import { GroupLabel } from "#/components/ui/facts";
+import { FINE_PRINT, GroupLabel } from "#/components/ui/facts";
 import { LINK } from "#/components/ui/looks";
 import { Message } from "#/components/ui/message";
 import { codeOf, writtenCode } from "#/lib/assignment-codes";
@@ -62,11 +62,11 @@ function StartPage() {
   const { link, error } = Route.useLoaderData();
   if (!link) {
     return (
-      <main className="gutter flex min-h-dvh items-center justify-center bg-black">
-        <Message tone="error" title="The lab didn't load">
+      <ContentPage width="text">
+        <PageHeading title="The lab didn't load">
           <p>{error} Reload the page to try again.</p>
-        </Message>
-      </main>
+        </PageHeading>
+      </ContentPage>
     );
   }
   return <Start link={link} />;
@@ -140,7 +140,7 @@ function Start({ link }: { link: Loaded }) {
           </>
         }
       />
-      <p className="text-base">{activity.summary}</p>
+      <p className="text-md leading-relaxed text-foreground/85">{activity.summary}</p>
 
       {link.closed && !under ? (
         <Message inset title="This lab is closed">
@@ -158,7 +158,7 @@ function Start({ link }: { link: Loaded }) {
             {finished ? "Open your report" : "Continue the lab"}
             <ArrowRightIcon />
           </Button>
-          <p className="text-xs text-muted-foreground">
+          <p className={FINE_PRINT}>
             {finished
               ? "You've answered every question. Print the report and hand it in."
               : `You've answered ${answered} of ${questions.length} in this tab.`}
@@ -197,7 +197,7 @@ function Start({ link }: { link: Loaded }) {
       {(under || !link.closed) && (
         <div className="flex flex-col gap-1 border-t pt-5">
           <GroupLabel>What your professor sees</GroupLabel>
-          <p className="text-sm text-muted-foreground">
+          <p className="leading-relaxed text-muted-foreground">
             Your answers join the class's results without your name. To get credit, print the report
             at the end and hand it in.
           </p>

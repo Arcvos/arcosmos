@@ -7,7 +7,7 @@ import { Button } from "#/components/ui/button";
 import { Card, IconTile } from "#/components/ui/card";
 import { FINE_PRINT } from "#/components/ui/facts";
 import { LINK, WELL } from "#/components/ui/looks";
-import { Message } from "#/components/ui/message";
+import { Message, Problem } from "#/components/ui/message";
 import { authClient } from "#/lib/auth-client";
 import {
   clientHost,
@@ -258,11 +258,7 @@ function Consent({ request }: { request: ConnectRequest }) {
               Allow
             </Button>
           </div>
-          {answer.state === "error" && (
-            <p role="alert" className="text-destructive">
-              {answer.message}
-            </p>
-          )}
+          {answer.state === "error" && <Problem>{answer.message}</Problem>}
         </div>
       )}
     </Card>

@@ -4,6 +4,7 @@ import { ArrowRightIcon, DatabaseIcon, MenuIcon, type LucideIcon } from "lucide-
 import { cn } from "cn";
 import { APPS as APP_LIST, appLink } from "#/components/apps/app-list";
 import { GitHubMark } from "#/components/brand/GitHubMark";
+import { HomeLink } from "#/components/brand/HomeLink";
 import { Wordmark } from "#/components/brand/Wordmark";
 import { AccountMenu, MobileAccountButton } from "#/components/layout/AccountMenu";
 import { DATA_SOURCES } from "#/components/sources/sources";
@@ -84,7 +85,7 @@ export function SiteHeader() {
       className="fixed inset-x-0 top-0 z-50 h-(--header-height) border-b border-transparent transition-[background-color,border-color,backdrop-filter] duration-300 data-[scrolled=true]:border-border data-[scrolled=true]:bg-glass/88 data-[scrolled=true]:backdrop-blur-lg"
     >
       <div className="gutter mx-auto flex h-full max-w-7xl items-center gap-8">
-        <Logo />
+        <HomeLink />
 
         <NavigationMenu className="hidden lg:flex">
           <NavigationMenuList className="gap-1">
@@ -170,15 +171,6 @@ export function SiteHeader() {
         </div>
       </div>
     </header>
-  );
-}
-
-/** The wordmark from the hero, at nav size. The starfield fill is skipped this small. */
-function Logo() {
-  return (
-    <Link to="/" aria-label="Arcosmos home" className="shrink-0 rounded-sm py-2">
-      <Wordmark />
-    </Link>
   );
 }
 

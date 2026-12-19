@@ -45,7 +45,8 @@ export function ContentPage({
 
 /**
  * A page's heading: the section of the site it's in (if it says), its title, and a paragraph or
- * two under it saying what the page is.
+ * two under it saying what the page is. Its buttons are at the right of the title, or of the
+ * section where it says one, which leaves a long title the whole width.
  */
 export function PageHeading({
   eyebrow,
@@ -59,27 +60,42 @@ export function PageHeading({
   title: React.ReactNode;
   /** `center` for a page that is one card or one box to type in. */
   align?: "start" | "center";
-  /** A button at the right of the title: the page's own, such as "Manage keys". */
+  /** The page's own buttons, such as "Manage keys". */
   action?: React.ReactNode;
   children?: React.ReactNode;
 }) {
+  // Level with the section's name on a wide screen, and after all of it on a phone.
+  const level = Boolean(eyebrow && action);
   return (
-    <header className={cn("flex flex-col gap-4", align === "center" && "items-center text-center")}>
+    <header
+      className={cn(
+        "flex flex-col gap-4",
+        align === "center" && "items-center text-center",
+        level && "md:grid md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-x-6",
+      )}
+    >
       {eyebrow && <div className="text-sm font-semibold text-nebula-soft">{eyebrow}</div>}
       <div
         className={cn(
           "flex min-w-0 flex-wrap items-end gap-4",
           align === "center" ? "justify-center" : "justify-between",
+          level && "md:col-span-2 md:row-start-2",
         )}
       >
         <h1 className="heading min-w-0 text-4xl wrap-break-word">{title}</h1>
-        {action}
+        {!level && action}
       </div>
       {children && (
-        <div className="flex max-w-[64ch] flex-col gap-3 text-lg leading-relaxed text-foreground/85">
+        <div
+          className={cn(
+            "flex max-w-[64ch] flex-col gap-3 text-lg leading-relaxed text-foreground/85",
+            level && "md:col-span-2 md:row-start-3",
+          )}
+        >
           {children}
         </div>
       )}
+      {level && <div className="md:col-start-2 md:row-start-1">{action}</div>}
     </header>
   );
 }

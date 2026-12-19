@@ -10,6 +10,17 @@ const TONES = {
   error: { icon: CircleAlertIcon, color: "text-destructive", title: "text-destructive" },
 } as const;
 
+/** Why a form or a button didn't do what it was asked, in a line beside it. */
+export function Problem({ className, ...props }: React.ComponentProps<"p">) {
+  return (
+    <p
+      role="alert"
+      className={cn("text-sm leading-relaxed text-destructive", className)}
+      {...props}
+    />
+  );
+}
+
 /**
  * Something the page has to say: why there's nothing to show and what to do about it, what
  * failed, what was done. `inset` for one inside a card.

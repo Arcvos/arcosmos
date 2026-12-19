@@ -28,7 +28,7 @@ import {
 } from "#/components/ui/accordion";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
-import { Card, CardTitle, IconTile, LinkCard } from "#/components/ui/card";
+import { Card, CardBody, CardTitle, IconTile, LinkCard } from "#/components/ui/card";
 import { segment, SEGMENTS, SELECT, Slider, ToggleButton } from "#/components/ui/controls";
 import {
   DropdownMenu,
@@ -38,7 +38,7 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
 import { Facts, FINE_PRINT, GroupLabel } from "#/components/ui/facts";
-import { Field, Input } from "#/components/ui/input";
+import { Field, Input, Select } from "#/components/ui/input";
 import {
   CHIP,
   GLASS,
@@ -48,12 +48,11 @@ import {
   LINK_BUTTON,
   LINK_PANEL,
   ON_THE_SKY,
-  PANEL,
   ROUND_BUTTON,
   ROW_BUTTON,
   WELL,
 } from "#/components/ui/looks";
-import { Message } from "#/components/ui/message";
+import { Message, Problem } from "#/components/ui/message";
 import { Code, ExternalLink, List, Note } from "#/components/ui/prose";
 import {
   Sheet,
@@ -64,6 +63,8 @@ import {
   SheetTrigger,
 } from "#/components/ui/sheet";
 import {
+  LIST_HEAD,
+  LIST_ROW,
   Table,
   TableBody,
   TableCell,
@@ -183,12 +184,24 @@ const LAYOUTS = [
     for: "A lab's activity, which takes the whole window.",
     example: <Link to="/labs">The labs</Link>,
   },
+  {
+    name: "ClassroomPage",
+    file: "components/classroom/ClassroomPage.tsx",
+    for: "A page of the professors' dashboard, under a header of its own.",
+    example: <Link to="/classroom">Your classes</Link>,
+  },
+  {
+    name: "Cover",
+    file: "components/classroom/Cover.tsx",
+    for: "One thing to do with a lab, in a card beside its drawing.",
+    example: <Link to="/classroom/labs">A lab to assign</Link>,
+  },
 ];
 
 function Layouts() {
   return (
     <PageSection id="layouts" title="Layouts">
-      <p>Every page is one of four. Start from the one that fits, not from a blank page.</p>
+      <p>Every page is one of these. Start from the one that fits, not from a blank page.</p>
       <Card flush>
         <Table>
           <TableHeader>
@@ -275,7 +288,7 @@ const SIZES = [
 ] as const;
 
 const HEADINGS = [
-  ["heading text-xl", "A sheet's title"],
+  ["heading text-xl", "A sheet, or a card that is most of its page"],
   ["heading text-2xl", "A section"],
   ["heading text-3xl", "An app's card"],
   ["heading text-4xl", "A page's title"],
@@ -354,6 +367,21 @@ function Surfaces() {
           </LinkCard>
         </Link>
       </div>
+      <Card flush>
+        <CardBody>
+          <CardTitle
+            as="h3"
+            size="lg"
+            text="Its table, its list or its picture reaches the card's edges. The rest is in a CardBody, which keeps its space."
+          >
+            A flush card, with the larger title
+          </CardTitle>
+        </CardBody>
+        <ul className="divide-y border-t">
+          <li className={LIST_ROW}>A row</li>
+          <li className={LIST_ROW}>Another</li>
+        </ul>
+      </Card>
       <ul className="grid grid-cols-3 gap-3 sm:grid-cols-5">
         {CORNERS.map(([name, use]) => (
           <Corner key={name} name={name} use={use} />
@@ -383,15 +411,18 @@ function Buttons() {
       <Group name="Sizes">
         <Row>
           <Button size="sm">sm</Button>
+          <Button size="icon-sm" aria-label="icon-sm">
+            <EllipsisIcon />
+          </Button>
           <Button>md</Button>
+          <Button size="icon" aria-label="icon">
+            <EllipsisIcon />
+          </Button>
           <Button size="lg">lg</Button>
+          <Button size="icon-lg" aria-label="icon-lg">
+            <EllipsisIcon />
+          </Button>
           <Button size="xl">xl</Button>
-          <Button size="icon-sm" aria-label="More">
-            <EllipsisIcon />
-          </Button>
-          <Button size="icon" aria-label="More">
-            <EllipsisIcon />
-          </Button>
         </Row>
       </Group>
       <Group name="Looks for an element of its own">
@@ -474,9 +505,25 @@ function Fields() {
           <Field id="design-bad" label="With a problem" problem="What's wrong, and what to do.">
             <Input id="design-bad" aria-invalid defaultValue="Not right" />
           </Field>
+          <Field
+            id="design-select"
+            label="One of a list"
+            note="A note: what it's for, or what leaving it empty does."
+          >
+            <Select id="design-select" aria-describedby="design-select-note">
+              <option>Select</option>
+              <option>Another choice</option>
+            </Select>
+          </Field>
           <Field id="design-message" label="More than a line">
             <Textarea id="design-message" placeholder="Textarea" />
           </Field>
+          <Row>
+            <Button variant="main" size="lg">
+              Save
+            </Button>
+            <Problem>A Problem: why it didn't go.</Problem>
+          </Row>
         </Card>
         <Card>
           <div className={SEGMENTS} role="group" aria-label="Scale">
@@ -531,6 +578,9 @@ function Fields() {
 
 // --- Values ---------------------------------------------------------------------------------
 
+/** The columns the list's head and its rows share, from the width they fit. */
+const LIST_COLUMNS = "sm:grid sm:grid-cols-[minmax(0,1fr)_9rem_8rem] sm:items-center sm:gap-4";
+
 function Values() {
   return (
     <PageSection id="values" title="Values">
@@ -573,6 +623,38 @@ function Values() {
             </TableRow>
           </TableBody>
         </Table>
+      </Card>
+      <p>
+        Rows with more in them than a table's cells, such as a picture and buttons, are a list that
+        lines up as a table does, and stacks on a phone.
+      </p>
+      <Card flush>
+        <div aria-hidden="true" className={cn(LIST_HEAD, "hidden", LIST_COLUMNS)}>
+          <span>LIST_HEAD</span>
+          <span>Distance</span>
+        </div>
+        <ul className="divide-y">
+          {[
+            ["Sirius", "8.6 light-years"],
+            ["Vega", "25 light-years"],
+          ].map(([name, distance]) => (
+            <li key={name} className={cn(LIST_ROW, "flex flex-col gap-2", LIST_COLUMNS)}>
+              <span className="flex items-center gap-3">
+                <IconTile>
+                  <SparklesIcon />
+                </IconTile>
+                <span className="text-md font-semibold">{name}</span>
+              </span>
+              <span>{distance}</span>
+              <span className="flex gap-2 sm:justify-end">
+                <Button size="icon-sm" aria-label={`Copy ${name}`}>
+                  <CopyIcon />
+                </Button>
+                <Button size="sm">Open</Button>
+              </span>
+            </li>
+          ))}
+        </ul>
       </Card>
       <Row>
         <Badge variant="main">main</Badge>
@@ -654,8 +736,9 @@ function OverADrawing() {
         The same parts on glass. An app gets its search box, card and dock from the Viewport and its
         panel, so it writes only what goes in the card.
       </p>
-      <div
-        className={cn(PANEL, "relative flex min-h-96 overflow-hidden p-4")}
+      <Card
+        flush
+        className="relative min-h-96 flex-row p-4"
         // Its right side, past the title the picture has at its left.
         style={{ background: "url(/share/neighborhood.jpg) right 40% / 215%" }}
       >
@@ -685,7 +768,7 @@ function OverADrawing() {
           <span className={cn(LABEL_GLASS, "px-2 py-1 text-xs font-semibold")}>LABEL_GLASS</span>
         </div>
         <p className={cn(ON_THE_SKY, "absolute top-4 right-4 text-sm font-semibold")}>ON_THE_SKY</p>
-      </div>
+      </Card>
     </PageSection>
   );
 }
