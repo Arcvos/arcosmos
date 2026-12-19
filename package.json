@@ -14,6 +14,7 @@
     "test": "pnpm -r --if-present run test",
     "check:packages": "node scripts/check-packages.mjs",
     "check:apps": "node scripts/check-apps.mjs",
+    "check:models": "node formal/check.mjs",
     "version-packages": "node scripts/version-packages.mjs"
   },
   "devDependencies": {

@@ -8,6 +8,9 @@ data/
 # The dev registry `pnpm dev` shares between the API and the frontend
 .wrangler/
 
+# The models' controls, written while pnpm check:models runs
+/formal/.controls/
+
 # Python
 .venv/
 __pycache__/

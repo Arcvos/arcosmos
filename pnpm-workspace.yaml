@@ -2,6 +2,8 @@ packages:
   - api
   - frontend
   - monitor
+  # The models TLA-ts checks (pnpm check:models).
+  - formal
   # The npm packages (@arcosmos/*). Their plan is linked from AGENTS.md (Repo layout).
   - packages/*
 

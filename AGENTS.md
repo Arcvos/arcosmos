@@ -247,6 +247,7 @@ projects (uv): ingestion and the Python SDK.
 | `packages/` | The npm packages: `@arcosmos/sdk` (the API client), `arcosmos` (the same, under its plain name), `@arcosmos/astronomy` (units, quantities, angles, frames, time) and `@arcosmos/erfa` (ERFA in TypeScript); and `python-sdk`, the API client for Python (uv). See below |
 | `ingest/`   | Python (uv): catalog loads, SIMBAD harvest, identity sync, Gaia tile builds. See `ingest/README.md` |
 | `db/`       | PostgreSQL migrations, applied by `pnpm ingest migrate`               |
+| `formal/`   | Models of behaviour that depends on timing, checked exhaustively with TLA-ts (`pnpm check:models`). See Formal models |
 | `brand/`    | Logo master (`arcosmos-logo.png`). Favicons in `frontend/public/` are rendered from it by `uv run frontend/scripts/render-favicons.py` |
 | `frontend/private/` | The private repo's checkout: the labs' content and the business docs. See below |
 
@@ -3113,9 +3114,9 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       (`reachable`); there a notice says so.
     - Stars already drawn aren't added twice. Past 50,000 explored stars the oldest go first.
       A new search starts over.
-    - Explored stars are drawn and picked like the search's own, and their calls join the API
     - A sphere counts as loaded only once every page of it came, and while all its stars are
       kept (`intact`). Otherwise settling there loads it again.
+    - Explored stars are drawn and picked like the search's own, and their calls join the API
       calls. The table lists only the search's own. A picked explored star shows no distance
       from the map's center, since `distance` in its response is from the explored point.
   - Each star's line to the plane and its foot (`stems` in the scene) start off, always: with
@@ -4372,6 +4373,7 @@ pnpm deploy         # the API, the frontend and the monitor
 pnpm test           # the API's suite, the monitor's and the npm packages' (pnpm --filter api test:watch to rerun on change)
 pnpm check:packages # the rules between the npm packages, and that the API and apps use them
 pnpm check:apps     # that every app shares one interface: its frame, buttons and glass
+pnpm check:models   # the formal models, in under a minute (`pnpm check:models map` for some)
 pnpm changeset      # describe a change to an npm package, for its version and changelog
 pnpm version-packages   # a release's versions: the changesets', then the Python SDK takes the SDK's
 uv --directory packages/python-sdk run pytest   # the Python SDK's tests (and `run mypy`)
@@ -4601,6 +4603,26 @@ home page; the footer links it on every page, and the sign-in page too.
 
   The policy promises an answer within 30 days.
 - **No terms of service yet** (the user's call): only the privacy policy is linked.
+
+## Formal models
+
+`formal/` (2026-12-19) holds small models of what tests rarely catch: requests that answer
+out of order, two people acting at once, a process killed halfway. TLA-ts (npm `tla`, pinned)
+runs every order of events in a model and checks its rules in each. `pnpm check:models` runs
+them all; `formal/README.md` says how to write one.
+
+- **They came from a review on 2026-12-19 that found 16 problems,** most of them races. Each
+  model is of one behaviour as it is now, and where that was wrong before, says how.
+- **A pass is about the model, not the code.** Four models run the real code (`BudgetGovernor`,
+  `ResolutionGovernor`, the monitor's `advance` and `withUnsent`). The rest are written by hand
+  beside it: a change to the code changes nothing in them until someone updates them.
+- **So each names its code** (`// @models <file> <name>`), and the check fails when a name is
+  gone. After changing code a model names, read the model and update it.
+- **Each has a control** (`// @control NAME=false breaks rule`): with that protection off, or a
+  stricter claim, the rule must fail. Never weaken a rule to get a pass.
+- **Write one** for new code whose result depends on the order things happen in, before or with
+  the code.
+- Not in CI so far.
 
 ## Testing the API
 

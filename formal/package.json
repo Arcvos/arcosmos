@@ -1,0 +1,12 @@
+{
+  "name": "formal",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "check": "node check.mjs"
+  },
+  "devDependencies": {
+    "tla": "0.0.22"
+  }
+}
