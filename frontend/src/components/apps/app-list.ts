@@ -51,7 +51,6 @@ export const APPS: AppEntry[] = [
     summary:
       "A 3D map of our galaxy: fly from the stars around the Sun out across the Milky Way, and pick any star to see what it is. Nearly a billion stars from ESA's Gaia mission, with the brightest placed from Hipparcos and published papers.",
     icon: SparklesIcon,
-    badge: "Preview",
   },
   {
     title: "Star size comparison",

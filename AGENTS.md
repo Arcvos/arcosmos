@@ -3144,7 +3144,7 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       implicit-derivative sample. The whole galaxy march then ran at every pixel even where
       `uModel` was 0, costing 25 ms per frame at 1440p instead of 0.1.
     - Without WebGL2 (or on a software renderer) the map stays on black.
-- **Milky Way map** (`/apps/milky-way`, "Preview" in the Apps menu) is to become a 3D viewer of
+- **Milky Way map** (`/apps/milky-way`) is a 3D viewer of
   the whole Gaia catalog, streamed in level-of-detail nodes. It began on 2026-11-25 as an exact
   copy of the stellar neighborhood.
   - **It was called Gaia until 2026-12-19,** at `/apps/gaia`, which moves here with a 301 and
