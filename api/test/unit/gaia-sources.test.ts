@@ -3,8 +3,8 @@
 // nothing kept by one test reaches another.
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../src/v1/envelope.ts'
-import { gaiaLookup, remember } from '../../src/v1/gaia-sources.ts'
-import { PROXIMA_SOURCE, UNNAMED_SOURCE, fixtureBucket } from '../gaia-fixture.ts'
+import { DR4_CLASS_COLUMNS, GAIA_PREFIXES, type GaiaLookup, gaiaLookup, remember } from '../../src/v1/gaia-sources.ts'
+import { PROXIMA_DR4, PROXIMA_SOURCE, RENUMBERED_DR3, RENUMBERED_DR4, UNNAMED_SOURCE, fixtureBucket } from '../gaia-fixture.ts'
 
 /** The fixture bucket, recording each ranged read, and failing the first `failures` of them. */
 function countingBucket(failures = 0) {
@@ -71,6 +71,58 @@ describe('the Gaia lookup', () => {
     await expect(gaiaLookup(bucket).dr3(PROXIMA_SOURCE)).rejects.toSatisfy(
       (e: unknown) => e instanceof ApiError && e.status === 503)
     expect(await gaiaLookup(bucket).dr3(PROXIMA_SOURCE)).toMatchObject({ source_id: String(PROXIMA_SOURCE) })
+  })
+})
+
+/** The fixture bucket with DR4, whose build at `prefix` is missing or can't be read until `state` says it's there. */
+function bucketWithout(prefix: string, how: 'missing' | 'failing') {
+  const inner = fixtureBucket({ dr4: true })
+  const state = { there: false }
+  const bucket = {
+    async get(key: string, options?: R2GetOptions) {
+      if (!state.there && key.startsWith(`${prefix}/`)) {
+        if (how === 'missing') return null
+        throw new Error('R2 is unavailable')
+      }
+      return inner.get(key, options)
+    },
+  } as unknown as R2Bucket
+  return { bucket, state }
+}
+
+describe('a Gaia build that can\'t be read', () => {
+  const questions: [string, keyof typeof GAIA_PREFIXES, (g: GaiaLookup) => Promise<unknown>][] = [
+    ['a DR3 source\'s row, without DR3', 'dr3', (g) => g.dr3(PROXIMA_SOURCE)],
+    ['a DR3 source\'s DR4 one, without DR4', 'dr4', (g) => g.dr4Of(PROXIMA_SOURCE)],
+    ['a renumbered source\'s DR4 one, without the links', 'dr4Links', (g) => g.dr4Of(RENUMBERED_DR3)],
+    ['a DR4 source\'s row, without its companion', 'dr4Companion', (g) => g.dr4(PROXIMA_DR4)],
+    ['a DR4 source\'s classes, without its companion', 'dr4Companion', (g) => g.dr4Class(PROXIMA_DR4)],
+  ]
+
+  it.each(questions)('is a 503, and nothing concluded from it is kept: %s', async (_, build, ask) => {
+    const { bucket, state } = bucketWithout(GAIA_PREFIXES[build], 'failing')
+    await expect(ask(gaiaLookup(bucket))).rejects.toSatisfy((e: unknown) => e instanceof ApiError && e.status === 503)
+    state.there = true
+    const answer = await ask(gaiaLookup(bucket))
+    expect(answer).not.toBeNull()
+    expect(answer).toEqual(await ask(gaiaLookup(fixtureBucket({ dr4: true }))))
+  })
+
+  it('isn\'t one that\'s missing: nothing is found, until it is published', async () => {
+    const dr4 = bucketWithout(GAIA_PREFIXES.dr4, 'missing')
+    expect(await gaiaLookup(dr4.bucket).dr4Of(PROXIMA_SOURCE)).toBeNull()
+    dr4.state.there = true
+    expect(await gaiaLookup(dr4.bucket).dr4Of(PROXIMA_SOURCE)).toEqual({ source: PROXIMA_DR4, by: 'dr3_neighbourhood' })
+    expect(await gaiaLookup(dr4.bucket).dr4Of(RENUMBERED_DR3)).toEqual({ source: RENUMBERED_DR4, by: 'dr3_neighbourhood' })
+
+    const companion = bucketWithout(GAIA_PREFIXES.dr4Companion, 'missing')
+    expect(await gaiaLookup(companion.bucket).dr4(PROXIMA_DR4)).not.toHaveProperty(DR4_CLASS_COLUMNS[0])
+    expect(await gaiaLookup(companion.bucket).dr4Class(PROXIMA_DR4)).toEqual(
+      Object.fromEntries(DR4_CLASS_COLUMNS.map((c) => [c, null])))
+    expect(await gaiaLookup(companion.bucket).dr4Class(PROXIMA_DR4 + 1n)).toBeNull()
+    companion.state.there = true
+    expect(await gaiaLookup(companion.bucket).dr4(PROXIMA_DR4)).toHaveProperty(DR4_CLASS_COLUMNS[0])
+    expect((await gaiaLookup(companion.bucket).dr4Class(PROXIMA_DR4))?.[DR4_CLASS_COLUMNS[0]!]).toBeGreaterThan(0.5)
   })
 })
 

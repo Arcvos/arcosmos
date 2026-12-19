@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { lookupHead } from '../../frontend/src/components/apps/head-text.ts'
 import {
   APP_LABEL, ERROR_WINDOW_MINUTES, MAX_AGE_DAYS, SDK_LAG_HOURS, checkApi, checkErrors, checkFreshness, checkSdkVersions,
   checkSite, compareVersions, type AnalyticsSql, type Fetch,
@@ -46,14 +47,15 @@ describe('checkApi', () => {
 })
 
 describe('checkSite', () => {
+  // The title as the site writes it, so rewording it can't leave the check failing every run.
   it('passes when the lookup page names Sirius', async () => {
-    const { fetcher, calls } = answering(() => new Response('<html><title>Sirius | Object lookup | Arcosmos</title>'))
+    const { fetcher, calls } = answering(() => new Response(`<html><title>${lookupHead('Sirius', 'star').title} | Arcosmos</title>`))
     expect(await checkSite(SITE, fetcher)).toMatchObject({ check: 'site', ok: true })
     expect(calls[0].url).toBe(`${SITE}/apps/lookup?q=Sirius`)
   })
 
   it('fails when the page renders without the object', async () => {
-    const { fetcher } = answering(() => new Response('<html><title>Object lookup | Arcosmos</title>'))
+    const { fetcher } = answering(() => new Response('<html><title>Star lookup: find any star, exoplanet or galaxy | Arcosmos</title>'))
     expect(await checkSite(SITE, fetcher)).toMatchObject({ ok: false, detail: 'the lookup page shows no object' })
   })
 })

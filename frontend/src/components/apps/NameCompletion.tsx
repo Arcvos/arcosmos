@@ -14,7 +14,10 @@ import { objectTypeLabel } from "./format";
 /** How long typing must pause before names are asked for, in ms. */
 const DEBOUNCE_MS = 150;
 
-/** Names already fetched, by app and query, so backspacing asks for nothing again. */
+/**
+ * Names already fetched, by app and query, so backspacing asks for nothing again. A request
+ * that failed isn't kept: typing the same again asks again.
+ */
 const cache = new Map<string, NameCompletion[]>();
 
 /** The names completing `value`, fetched once typing pauses; the last answer stays until the next. */
@@ -34,12 +37,13 @@ function useCompletions(value: string, app: AppLabel, active: boolean) {
     }
     let stale = false;
     const timer = setTimeout(() => {
-      completeNames({ data: { q, app } })
+      void completeNames({ data: { q, app } })
+        .catch(() => null)
         .then((found) => {
-          cache.set(key, found);
-          if (!stale) setCompletions(found);
-        })
-        .catch(() => {});
+          if (found) cache.set(key, found);
+          // Without an answer, the list closes: the one open is for what was typed before.
+          if (!stale) setCompletions(found ?? []);
+        });
     }, DEBOUNCE_MS);
     return () => {
       stale = true;
@@ -104,6 +108,9 @@ export function NameCompletionBox({
     value,
     onChange: (event) => {
       setDismissed(false);
+      // The list is still the last text's until the new one's arrives, so nothing in it stays
+      // chosen: Enter submits what's typed now.
+      setActive(-1);
       onValueChange(event.target.value);
     },
     onKeyDown: (event) => {
@@ -163,7 +170,9 @@ export function NameCompletionBox({
                 aria-selected={i === active}
                 // Keeps the input focused, so the pick lands before the list closes.
                 onMouseDown={(event) => event.preventDefault()}
-                onMouseEnter={() => setActive(i)}
+                // Not mouseenter, which also fires when the list opens under a resting pointer:
+                // Enter would then pick a name nobody chose.
+                onMouseMove={() => setActive(i)}
                 onClick={() => pick(c)}
                 className={cn(
                   "flex cursor-pointer items-baseline justify-between gap-3 rounded-md px-2.5 py-1.5 text-sm",

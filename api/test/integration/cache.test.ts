@@ -23,7 +23,7 @@ afterAll(async () => {
 async function settled(): Promise<boolean> {
   const [{ changed_at }] = await database()<{ changed_at: number | null }[]>`
     select extract(epoch from greatest(
-      (select max(finished_at) from ingestion_runs where status in ('succeeded', 'failed')),
+      (select max(finished_at) from ingestion_runs where status <> 'skipped'),
       (select max(applied_at) from schema_migrations)
     ))::float8 * 1000 as changed_at`
   return Date.now() - (changed_at ?? 0) >= SETTLE_MS

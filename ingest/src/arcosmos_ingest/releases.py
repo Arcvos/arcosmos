@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -101,6 +103,23 @@ def start_job_run(conn: psycopg.Connection, job: str, ingest_version: str,
         (job, ingest_version, Jsonb(details)),
     ).fetchone()
     return run_id
+
+
+@contextmanager
+def publishing(conn: psycopg.Connection, run_id: int) -> Iterator[None]:
+    """A transaction that changes what the API serves, noted on its run as it commits.
+
+    The API's response cache keeps answers until the newest run's finished_at moves
+    (api/src/v1/cache.ts). Were that set only by finish_run, a process killed between
+    publishing and finishing would leave the API serving its old answers for days. So a
+    run still 'running' has finished_at too, once it has published something: when it last
+    did.
+    """
+    with conn.transaction():
+        yield
+        # Not now(), which is when the transaction began.
+        conn.execute("update ingestion_runs set finished_at = clock_timestamp() where id = %s",
+                     (run_id,))
 
 
 def finish_run(conn: psycopg.Connection, run_id: int, status: str, *,

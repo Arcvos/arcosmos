@@ -227,7 +227,7 @@ def run(cfg: Config, job: Job, *, release: str | None = None, refresh: bool = Fa
                 if table_details:
                     releases.add_release_metadata(conn, release_id, {"tables": table_details})
 
-            _publish(conn, job, release_id, tables)
+            _publish(conn, job, run_id, release_id, tables)
             if after_publish := getattr(job, "after_publish", None):
                 try:
                     after_publish(cfg, conn, release_id, snap)
@@ -267,10 +267,10 @@ def _check_shrinkage(tables: list[LoadedTable], previous_counts: dict[str, int],
     return problems
 
 
-def _publish(conn: psycopg.Connection, job: Job, release_id: int,
+def _publish(conn: psycopg.Connection, job: Job, run_id: int, release_id: int,
              tables: list[LoadedTable]) -> None:
     """Point the public views at the new tables and flip release status in one transaction."""
-    with conn.transaction():
+    with releases.publishing(conn, run_id):
         conn.execute(
             "update catalog_releases set status = 'superseded'"
             " where catalog_id = %s and status = 'active'",

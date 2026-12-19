@@ -9,8 +9,10 @@ export interface CheckState {
   failures: number
   /** When the current run of failures began. */
   since?: string
-  /** Whether this run of failures has been emailed. */
+  /** Whether this run of failures has been emailed, or is waiting in `unsent`. */
   alerted?: boolean
+  /** Changes whose email couldn't be sent, for the next run's. */
+  unsent?: Transition[]
 }
 
 export type States = Record<string, CheckState>
@@ -28,12 +30,17 @@ export interface Transition {
 }
 
 /**
- * The states after this run's results, and what changed enough to email. A check that didn't
- * run this time (the freshness checks run hourly) keeps its state.
+ * The states after this run's results, and what to email: what an earlier run couldn't send,
+ * then what changed enough now. A check that didn't run this time (the freshness checks run
+ * hourly) keeps its state.
  */
 export function advance(previous: States, results: CheckResult[], now: Date): { states: States; transitions: Transition[] } {
-  const states: States = { ...previous }
+  const states: States = {}
   const transitions: Transition[] = []
+  for (const [check, { unsent, ...state }] of Object.entries(previous)) {
+    states[check] = state
+    if (unsent) transitions.push(...unsent)
+  }
   for (const result of results) {
     const before = previous[result.check] ?? { failures: 0 }
     if (result.ok) {
@@ -55,6 +62,16 @@ export function advance(previous: States, results: CheckResult[], now: Date): { 
     states[result.check] = state
   }
   return { states, transitions }
+}
+
+/** The states to save when the email of `transitions` couldn't be sent: each waits on its check. */
+export function withUnsent(states: States, transitions: Transition[]): States {
+  const next = { ...states }
+  for (const t of transitions) {
+    const state = next[t.check] ?? { failures: 0 }
+    next[t.check] = { ...state, unsent: [...(state.unsent ?? []), t] }
+  }
+  return next
 }
 
 /** What each check looks at, for the email. */

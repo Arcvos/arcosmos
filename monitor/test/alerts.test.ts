@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FAILURES_BEFORE_ALERT, advance, alertEmail, type States } from '../src/alerts.ts'
+import { FAILURES_BEFORE_ALERT, advance, alertEmail, withUnsent, type States } from '../src/alerts.ts'
 import type { CheckResult } from '../src/checks.ts'
 
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 1, 12, minute))
@@ -42,6 +42,29 @@ describe('advance', () => {
   it('keeps the state of a check that didn\'t run this time', () => {
     const { states } = run([fail('fresh:simbad'), pass('api')], [pass('api')])
     expect(states['fresh:simbad']).toMatchObject({ failures: 1 })
+  })
+})
+
+describe('withUnsent', () => {
+  it('gives a change whose email failed to the next run, once, whatever the check does since', () => {
+    const { states, transitions } = run([fail('api')], [fail('api')])
+    const saved = withUnsent(states, transitions[1]!)
+    const recovered = advance(saved, [pass('api')], at(10))
+    expect(recovered.transitions.map((t) => t.kind)).toEqual(['failing', 'recovered'])
+    expect(recovered.states.api).toEqual({ failures: 0 })
+    // Still down: the outage's one email, late.
+    const still = advance(saved, [fail('api')], at(10))
+    expect(still.transitions).toEqual(transitions[1])
+    expect(advance(still.states, [fail('api')], at(15)).transitions).toEqual([])
+  })
+
+  it('keeps every change while emails go on failing, in order, for a check that didn\'t run too', () => {
+    const { states, transitions } = run([fail('fresh:simbad')], [fail('fresh:simbad')])
+    let saved = withUnsent(states, transitions[1]!)
+    const next = advance(saved, [fail('api')], at(10))
+    saved = withUnsent(next.states, next.transitions)
+    const last = advance(saved, [pass('fresh:simbad')], at(15))
+    expect(last.transitions.map((t) => `${t.check} ${t.kind}`)).toEqual(['fresh:simbad failing', 'fresh:simbad recovered'])
   })
 })
 

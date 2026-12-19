@@ -116,8 +116,9 @@ export type RecordState =
 
 /**
  * The full record of the plotted star at `index` (null for none), from GET /sky/nearby for a
- * tiny sphere at its place, picked out by its key. Each is fetched once and kept. Also the
- * latest such call, for the page's list of API calls.
+ * tiny sphere at its place, picked out by its key. Each is fetched once and kept; one that
+ * failed is asked for again when the star is next picked. Also the latest such call, for the
+ * page's list of API calls.
  */
 export function useRecord(plotted: Plotted | null, index: number | null) {
   const [records, setRecords] = useState<ReadonlyMap<number, RecordState>>(new Map());
@@ -138,6 +139,7 @@ export function useRecord(plotted: Plotted | null, index: number | null) {
       const params = new URLSearchParams(result.query).toString().replaceAll("+", "%20");
       setCall({ label: "Picked star", path: `/sky/nearby?${params}`, body: result.body });
       if ("error" in result.body) {
+        asked.current.delete(i);
         set({ status: "error", message: result.body.error.message });
         return;
       }

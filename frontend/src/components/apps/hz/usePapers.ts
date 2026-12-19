@@ -11,13 +11,13 @@ export type PapersState =
   | { status: "done"; answer: PapersAnswer }
   | { status: "error"; message: string };
 
-/** Answers already had, by planet and host, for the page's life. */
+/** Answers already had, by planet and host, for the page's life: whole ones, not errors. */
 const kept = new Map<string, PapersAnswer>();
 
 /**
  * A picked planet's papers, asked for once it's picked: the planet's and its star's
  * records, which name the paper behind each of the archive's values. Picking one again
- * asks for nothing.
+ * asks for nothing, unless the API answered with an error.
  */
 export function usePapers(planet: string | null, host: string | null) {
   const key = planet ? `${planet}:${host ?? ""}` : null;
@@ -34,7 +34,8 @@ export function usePapers(planet: string | null, host: string | null) {
     setState({ key, state: { status: "pending" } });
     fetchPapers({ data: { planet, host } })
       .then((answer) => {
-        kept.set(key, answer);
+        const failed = "error" in answer.planet || (answer.host && "error" in answer.host);
+        if (!failed) kept.set(key, answer);
         if (!cancelled) setState({ key, state: { status: "done", answer } });
       })
       .catch((err: unknown) => {

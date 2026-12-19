@@ -217,10 +217,20 @@ function ResolvePage() {
   const [text, setText] = useState("");
   const [run, setRun] = useState<Run | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const [choosing, setChoosing] = useState<Choosing | null>(null);
+  const [choosing, setChoosing] = useState<ReadonlyMap<number, Choosing>>(new Map());
   // Each run's number. A run's late results are dropped once a newer one has started.
   const current = useRef(0);
   const busy = progress !== null;
+
+  /** Notes a line's choice being made or failed, or (null) done. */
+  function setChoice(line: number, choice: Choosing | null) {
+    setChoosing((prev) => {
+      const next = new Map(prev);
+      if (choice) next.set(line, choice);
+      else next.delete(line);
+      return next;
+    });
+  }
 
   /** Sends `lines` in batches, adding each batch's rows as it returns. */
   async function sendAll(lines: ListLine[], labelOf: (i: number) => string, start: Run) {
@@ -244,7 +254,7 @@ function ResolvePage() {
     if (lines.length === 0 || lines.length > MAX_LINES) return;
     current.current++;
     setRun(null);
-    setChoosing(null);
+    setChoosing(new Map());
     const batches = Math.ceil(lines.length / BATCH_SIZE);
     void sendAll(lines, (i) => (batches === 1 ? "Resolve" : `Batch ${i + 1}`), {
       rows: [],
@@ -256,7 +266,8 @@ function ResolvePage() {
   }
 
   function retry() {
-    if (!run || busy) return;
+    // A choice on its way waits first: retrying starts a new run, which would drop its answer.
+    if (!run || busy || [...choosing.values()].some((c) => c.error === undefined)) return;
     const failed = run.rows.filter((r) => r.error).map(({ line, query }) => ({ line, query }));
     if (failed.length === 0) return;
     current.current++;
@@ -266,8 +277,11 @@ function ResolvePage() {
   async function choose(row: Row, candidate: Candidate) {
     if (!run || busy || row.entry?.status !== "ambiguous") return;
     const from = row.entry;
+    // One choice a line at a time, so an earlier one's answer can't land over a later one's.
+    const last = choosing.get(row.line);
+    if (last && last.error === undefined) return;
     const id = current.current;
-    setChoosing({ line: row.line, candidate: candidate.id });
+    setChoice(row.line, { candidate: candidate.id });
     const outcome = await sendBatch(
       [{ line: row.line, query: candidate.id }],
       `Line ${row.line} choice`,
@@ -280,10 +294,10 @@ function ResolvePage() {
         (next.entry && "message" in next.entry
           ? next.entry.message
           : "That object didn't resolve.");
-      setChoosing({ line: row.line, candidate: candidate.id, error: message });
+      setChoice(row.line, { candidate: candidate.id, error: message });
       return;
     }
-    setChoosing(null);
+    setChoice(row.line, null);
     setRun((prev) =>
       prev
         ? withOutcome(prev, outcome, (rows) =>

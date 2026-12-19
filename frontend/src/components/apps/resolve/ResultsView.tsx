@@ -62,7 +62,6 @@ const COLUMN_COUNT = 8;
 
 /** A choice being made for an ambiguous line, or one that failed (`error`). */
 export interface Choosing {
-  line: number;
   candidate: string;
   error?: string;
 }
@@ -87,7 +86,8 @@ export function ResultsView({
   generatedAt: string;
   /** True while lines are still being resolved: choices and exports wait. */
   busy: boolean;
-  choosing: Choosing | null;
+  /** Each line whose choice is being made or failed. */
+  choosing: ReadonlyMap<number, Choosing>;
   onChoose: (row: Row, candidate: Candidate) => void;
   onUndoChoice: (row: Row) => void;
   onRetry: () => void;
@@ -102,6 +102,7 @@ export function ResultsView({
   const active = filter !== "all" && counts[filter] === 0 ? "all" : filter;
   const shown = active === "all" ? rows : rows.filter((row) => rowStatus(row) === active);
   const failed = rows.find((row) => row.error)?.error;
+  const choicePending = [...choosing.values()].some((c) => c.error === undefined);
 
   return (
     <div className="flex flex-col gap-6">
@@ -140,7 +141,7 @@ export function ResultsView({
           title={`${counts.error === 1 ? "A line wasn't" : `${counts.error} lines weren't`} resolved`}
         >
           <p>{failed.message}</p>
-          <button type="button" onClick={onRetry} className={CHIP}>
+          <button type="button" onClick={onRetry} disabled={choicePending} className={CHIP}>
             <RotateCwIcon />
             Try {counts.error === 1 ? "it" : "them"} again
           </button>
@@ -184,7 +185,7 @@ export function ResultsView({
                 row={row}
                 catalogs={catalogs}
                 busy={busy}
-                choosing={choosing?.line === row.line ? choosing : null}
+                choosing={choosing.get(row.line) ?? null}
                 onChoose={onChoose}
                 onUndoChoice={onUndoChoice}
               />

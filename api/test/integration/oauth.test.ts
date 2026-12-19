@@ -327,6 +327,15 @@ describeWithDatabase('OAuth for /mcp', () => {
     const next = claimsOf(reconnected.body.access_token).arcosmos_connection
     expect(next).not.toBe(connection)
     expect((await mcpWith(reconnected.body.access_token, 'tools/list')).response.status).toBe(200)
+
+    // Revoking the first again, as a stale page or a retry might, leaves the new one alone.
+    const twice = await keysRoute(session, `/${connection}`, { method: 'DELETE' })
+    expect(twice.response.status).toBe(200)
+    expect(twice.body.data).toEqual(revoked.body.data)
+    const still = await token({ grant_type: 'refresh_token', refresh_token: reconnected.body.refresh_token })
+    expect(still.status, JSON.stringify(still.body)).toBe(200)
+    expect(claimsOf(still.body.access_token).arcosmos_connection).toBe(next)
+    expect((await connect(session)).asked).toBe(false)
   })
 
   it('refuses a token whose claims were changed', async () => {

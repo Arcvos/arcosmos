@@ -38,7 +38,9 @@ export function checkApi(apiUrl: string, apiKey: string, fetcher: Fetch, random 
 export function checkSite(siteUrl: string, fetcher: Fetch): Promise<CheckResult> {
   return probe('site', fetcher, `${siteUrl}/apps/lookup?q=Sirius`, {}, async (response) => {
     const page = await response.text()
-    return page.includes('<title>Sirius |') ? null : 'the lookup page shows no object'
+    // Only a page that found the object starts its title with the name. What follows it is
+    // written for search engines, and changes.
+    return /<title>Sirius\b/.test(page) ? null : 'the lookup page shows no object'
   })
 }
 

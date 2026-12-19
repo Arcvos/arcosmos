@@ -105,7 +105,10 @@ export function useBulkRecords({
     setError(null);
   }, [resetKey]);
 
-  /** The record of the bulk star with `key`, fetched once; null if it isn't one, or fails. */
+  /**
+   * The record of the bulk star with `key`, fetched once; null if it isn't one, or fails, and
+   * then it's asked for again next time.
+   */
   const fetchRecord = useCallback((key: string): Promise<NearbyStar | null> => {
     const pending = asked.current.get(key);
     if (pending) return pending;
@@ -123,6 +126,7 @@ export function useBulkRecords({
         const params = new URLSearchParams(result.query).toString().replaceAll("+", "%20");
         setCall({ label: "Picked star", path: `/sky/nearby?${params}`, body: result.body });
         if ("error" in result.body) {
+          asked.current.delete(key);
           setError(result.body.error.message);
           return null;
         }

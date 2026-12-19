@@ -94,6 +94,14 @@ export interface ConeScanQuery {
   filter?: { columns: string[]; keep: (values: Record<string, DecodedArray>, index: number) => boolean }
 }
 
+/** There is no build at a prefix, as against one that's there but couldn't be read. */
+export class NoGaiaBuildError extends Error {
+  constructor(prefix: string) {
+    super(`No Gaia tile build at ${prefix}`)
+    this.name = 'NoGaiaBuildError'
+  }
+}
+
 /** A position no page of this cone could have given: its tile isn't one the cone covers. */
 export class ConeCursorError extends Error {
   constructor(tile: string) {
@@ -168,7 +176,7 @@ export class GaiaCatalog {
       store.getText(`${prefix}/metadata.json`),
       store.getText(`${prefix}/partition_info.csv`),
     ])
-    if (!metadataText || !partitionText) throw new Error(`No Gaia tile build at ${prefix}`)
+    if (!metadataText || !partitionText) throw new NoGaiaBuildError(prefix)
     const partitions = new Set<string>()
     let maxOrder = 0
     for (const line of partitionText.trim().split(/\r?\n/).slice(1)) {

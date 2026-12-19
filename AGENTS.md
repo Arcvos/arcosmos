@@ -796,7 +796,9 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
     measurements, a cone's center and the catalog record.
   - **An isolate keeps what it read** (`gaia-sources.ts`): up to 4,096 locations and 512
     rows, the least recently used going first. A build never changes, so nothing goes stale.
-    Concurrent requests share a read, and a failed read is a 503 that isn't kept.
+    Concurrent requests share a read, and a failed read is a 503 that isn't kept. So is a
+    build that can't be opened: only one that isn't there counts as missing
+    (`NoGaiaBuildError`), and an answer reached without it isn't kept either.
     - The lookup page asks for the object, then its parents, members and classifications.
       Each of those used to re-read the row group. Measured in production on 2026-12-01:
       0.9 to 1.3 s each, so 2 to 4 s for the page.
@@ -1649,9 +1651,15 @@ runs it in its data center nearest that region, beside PlanetScale and the Gaia 
 - Only the body and its Content-Type are stored. CORS and the quota headers are set per request,
   hit or not. `X-Cache` says `HIT` or `MISS`; `generated_at` on a hit is when it was cached.
 - The key is the path and the query, parameters sorted, under a version: the deployed Worker's
-  (`CF_VERSION_METADATA`), and when served data last changed. That is the newest finished
-  `ingestion_runs` row (not `skipped`) or `schema_migrations` row, read through `c.var.db()`
-  at most once a minute per isolate.
+  (`CF_VERSION_METADATA`), and when served data last changed. That is the newest `finished_at`
+  of `ingestion_runs` (not `skipped`) or `applied_at` of `schema_migrations`, read through
+  `c.var.db()` at most once a minute per isolate.
+- **An ingest that changes what the API serves does it inside `releases.publishing(conn, run_id)`,**
+  which writes the run's `finished_at` in the same transaction. So a process killed after
+  publishing still retires the old answers. A run still `running` may therefore have a
+  `finished_at`: when it last published. Both times are `clock_timestamp()`, the end of the
+  change; `now()` is when its transaction began, which for a slow one is already past the 5
+  minutes below.
 - So a deploy, an ingest, an identity sync or a migration retires every entry by itself. For 5
   minutes after a change nothing is cached, while Hyperdrive's cache may still answer from
   before it. `pnpm ingest sky-index` alone records no run, so it isn't noticed until the next.
@@ -1776,7 +1784,9 @@ Claude Desktop, other agents) at `https://api.arcosmos.space/mcp`.
   - **Connections in the API** (additions, so v1-compatible): `connection` (`{ client_id }` or
     null) on `ApiKey` and on the account's usage by key. They don't count toward
     `max_active_keys` or `active_keys`. Revoking one (`DELETE /api-keys/{id}`) also deletes its
-    tokens and the consent, so connecting again asks again.
+    tokens and the consent, so connecting again asks again. Those name the person and the app,
+    not the connection, so it is one transaction, and revoking one already revoked deletes
+    nothing: they'd be the next connection's.
   - **Locked down:** the provider's endpoints for managing clients, consents and resources, and
     userinfo and end-session, are off (`OAUTH_DISABLED_PATHS`, 404), and `clientPrivileges` and
     `resourcePrivileges` refuse everyone. By default any signed-in person could create and edit
@@ -2327,10 +2337,12 @@ the panel's box (lookup, system, neighborhood, Gaia, H–R) and both of the size
 - Names are asked for once typing pauses for 150 ms, from two letters or digits, with the
   app's label, and kept per app and query for the page's life.
 - Arrow keys move through the list, Enter picks a name (or submits the text as typed when
-  none is chosen), Escape closes it.
+  none is chosen), Escape closes it. Typing clears the choice, and the pointer makes one only
+  by moving (`onMouseMove`): a list that opens under a resting pointer chooses nothing.
 - A pick requests the object by the completion's `query`: the panel searches at once; the
   size comparison fills the field, and compares when the other field is filled.
-- The server function returns an empty list on any error: completion is a convenience.
+- The server function returns null on any error, which shows as no list and isn't kept, so
+  the next keystroke asks again. The same goes for every answer a page keeps: never an error.
 - Checked in headless Chrome on 2026-12-01: "Betel" offered Betelgeuse, Down and Enter
   opened `?q=Betelgeuse`; "Steph" in the size comparison offered Stephan's Quintet,
   Stephenson 2-18 and Steph 545.
@@ -2932,7 +2944,9 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
   - It sends a pasted list of up to 500 lines as batches of 100, one `POST /objects/resolve`
     call each, and shows rows as each batch returns.
   - Blank lines are skipped, and each row keeps its line number.
-  - An ambiguous line lists its candidates. Choosing one resolves that candidate's id.
+  - An ambiguous line lists its candidates. Choosing one resolves that candidate's id. Each
+    line takes one choice at a time, lines don't wait for each other, and retrying failed
+    lines waits for every choice, since a retry drops what's still on its way.
   - Its exports (CSV, JSON, a table to paste) hold every line. Number cells are written in full,
     and text cells that a spreadsheet would read as a formula start with an apostrophe.
   - Its object links open in a new tab, so the results survive.
@@ -3100,6 +3114,8 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     - Stars already drawn aren't added twice. Past 50,000 explored stars the oldest go first.
       A new search starts over.
     - Explored stars are drawn and picked like the search's own, and their calls join the API
+    - A sphere counts as loaded only once every page of it came, and while all its stars are
+      kept (`intact`). Otherwise settling there loads it again.
       calls. The table lists only the search's own. A picked explored star shows no distance
       from the map's center, since `distance` in its response is from the explored point.
   - Each star's line to the plane and its foot (`stems` in the scene) start off, always: with
@@ -3493,7 +3509,12 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     - the GPU holds at most 1.5 times the budget, least recently drawn evicted first (1.5
       times the most it has been, on a touch screen);
     - uploads take at most 6 MB a frame;
-    - moving fast, the faintest magnitude drawn rises, up to 4 magnitudes.
+    - moving fast, the faintest magnitude drawn rises, up to 4 magnitudes;
+    - a prefetched node is asked for only if it fits beside what's loaded and on its way, and
+      is dropped if it arrives to a full pool. Kept waiting, it had the map draw every frame
+      with the camera still;
+    - a failed node is asked for again after 5 s, doubling to 2 minutes. Its timer asks for
+      the frame, since with the camera still nothing else does.
   - **Each field star is a point of light** (`starlayer/psf.ts`), not a map star's disc.
     - Its light follows its apparent magnitude: 1 at `FIELD_FULL` (8, the exposure), more
       for a brighter star. Fainter, it falls at 0.65 of the true rate (`FIELD_FAINT_SLOPE`,
@@ -4501,7 +4522,8 @@ outside, as a client would:
 | `sdk-versions` | Hourly: whether npm's latest `@arcosmos/sdk` and `arcosmos` and PyPI's latest `arcosmos` are one version. A release reaches npm first and PyPI after an approval, so they may differ for 24 hours (`SDK_LAG_HOURS`), counted from the newest's publication |
 
 - **Alerts:** a check that fails two runs in a row is emailed once, and once more when it passes
-  again (`monitor/src/alerts.ts`). The state lives in KV.
+  again (`monitor/src/alerts.ts`). The state lives in KV. An email that can't be sent waits
+  there too (`withUnsent`), and the next run sends it, whatever it finds by then.
 - **History:** every result is also a data point in `arcosmos_probes`: index1 and blob1 the check,
   blob2 its detail, double1 1 when it passed, double2 the request's milliseconds.
 - **Email:** sent with Email Service's `send_email` binding. That is free to a verified

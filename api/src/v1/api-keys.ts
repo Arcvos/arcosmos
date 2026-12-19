@@ -11,6 +11,7 @@
 // (usage.ts). A first-party key's requests aren't counted there, so its usage here is none.
 import { z } from '@hono/zod-openapi'
 import type { Context } from 'hono'
+import type { TransactionSql } from 'postgres'
 import {
   ApiKeyResponseSchema, ApiKeysResponseSchema, KeyLimitReachedSchema,
   NewApiKeyResponseSchema, RevokedApiKeyResponseSchema,
@@ -178,15 +179,17 @@ function apiKey({ oauth_client_id, ...row }: KeyRow): ApiKey {
  * Forgets what a revoked connection's app was given: its refresh tokens, so it can't get
  * another access token, and the person's consent, so connecting it again asks again.
  * Access tokens already issued are refused at /mcp once the connection is revoked.
+ *
+ * Tokens and consent name the person and the app, not the connection, so this runs in the
+ * transaction that revokes it. Connecting again waits for that transaction
+ * (api_keys_one_connection), so what it deletes is never the next connection's.
  */
-async function forgetConnection(sql: ReturnType<V1Env['Variables']['dbFresh']>, keyId: string, clientId: string) {
-  const owner = sql`
+async function forgetConnection(tx: TransactionSql, keyId: string, clientId: string) {
+  const owner = tx`
     select a.personal_user_id from api_keys k join accounts a on a.id = k.account_id where k.id = ${keyId}`
-  await Promise.all([
-    sql`delete from auth_oauth_refresh_token where client_id = ${clientId} and user_id = (${owner})`,
-    sql`delete from auth_oauth_access_token where client_id = ${clientId} and user_id = (${owner})`,
-    sql`delete from auth_oauth_consent where client_id = ${clientId} and user_id = (${owner})`,
-  ])
+  await tx`delete from auth_oauth_refresh_token where client_id = ${clientId} and user_id = (${owner})`
+  await tx`delete from auth_oauth_access_token where client_id = ${clientId} and user_id = (${owner})`
+  await tx`delete from auth_oauth_consent where client_id = ${clientId} and user_id = (${owner})`
 }
 
 function metadata() {
@@ -350,11 +353,18 @@ export const apiKeys = createRouter()
   })
   .openapi(revokeApiKeyRoute, async (c) => {
     const id = await managedKey(c, c.req.valid('param').id)
-    const sql = c.var.dbFresh()
-    const [row] = await sql<KeyRow[]>`
-      update api_keys set revoked_at = coalesce(revoked_at, now())
-      where id = ${id}
-      returning ${sql(KEY_COLUMNS)}`
-    if (row.oauth_client_id !== null) await forgetConnection(sql, id, row.oauth_client_id)
+    const row = await c.var.dbFresh().begin(async (tx) => {
+      const [revoked] = await tx<KeyRow[]>`
+        update api_keys set revoked_at = now()
+        where id = ${id} and revoked_at is null
+        returning ${tx(KEY_COLUMNS)}`
+      if (!revoked) {
+        // Revoked before: nothing to do. The app may have been connected again since.
+        const [already] = await tx<KeyRow[]>`select ${tx(KEY_COLUMNS)} from api_keys where id = ${id}`
+        return already
+      }
+      if (revoked.oauth_client_id !== null) await forgetConnection(tx, id, revoked.oauth_client_id)
+      return revoked
+    })
     return c.json({ data: apiKey(row), metadata: metadata() }, 200)
   })

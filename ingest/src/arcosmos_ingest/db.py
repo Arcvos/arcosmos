@@ -78,8 +78,11 @@ def migrate(conn: psycopg.Connection, migrations_dir: Path) -> list[str]:
         log.info("applying migration %s", name)
         with conn.transaction():
             conn.execute(body)
+            # When it ends, not now(), which is when its transaction began: the API caches
+            # nothing for five minutes after this (SETTLE_MS in api/src/v1/cache.ts).
             conn.execute(
-                "insert into schema_migrations (version, sha256) values (%s, %s)", (name, digest)
+                "insert into schema_migrations (version, sha256, applied_at)"
+                " values (%s, %s, clock_timestamp())", (name, digest)
             )
         newly_applied.append(name)
     return newly_applied

@@ -10,6 +10,11 @@ export interface Sphere {
   radius: number;
 }
 
+/** A sphere whose stars have all loaded, with their keys. */
+export interface LoadedSphere extends Sphere {
+  stars: readonly string[];
+}
+
 /** The nearby-stars table holds stars to about this far from the Sun (GET /sky/nearby). */
 export const VOLUME_RADIUS_PC = 100;
 
@@ -40,6 +45,17 @@ export function insideSearch(focus: Vec3, searchRadius: number) {
  */
 export function covered(focus: Vec3, radius: number, spheres: readonly Sphere[]) {
   return spheres.some((s) => distance(focus, s.center) + radius / 2 <= s.radius);
+}
+
+/**
+ * The loaded spheres that still have all their stars: one that lost any to make room no
+ * longer counts as loaded, so settling there again loads it again.
+ */
+export function intact(
+  spheres: readonly LoadedSphere[],
+  kept: { has(key: string): boolean },
+): LoadedSphere[] {
+  return spheres.filter((s) => s.stars.every((key) => kept.has(key)));
 }
 
 /** Whether any of a sphere of `radius` around `focus` lies within the nearby-stars table. */

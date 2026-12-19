@@ -2,7 +2,7 @@
 // from outside, as a client would, records each result in the probes dataset, and emails
 // when a check starts failing and when it recovers. AGENTS.md (Monitoring) says how to set
 // it up.
-import { advance, alertEmail, type States } from './alerts.ts'
+import { advance, alertEmail, withUnsent, type States } from './alerts.ts'
 import { FRESH_CATALOGS, checkApi, checkErrors, checkFreshness, checkSdkVersions, checkSite } from './checks.ts'
 
 /** Secrets, set with `wrangler secret put`; wrangler's generated Env doesn't know them. */
@@ -42,16 +42,17 @@ export default {
 
     const previous = (await env.STATE.get<States>(STATE_KEY, 'json')) ?? {}
     const { states, transitions } = advance(previous, results, now)
+    let next = states
     if (transitions.length) {
       const { subject, text } = alertEmail(transitions, now)
       try {
         await env.EMAIL.send({ from: { email: env.ALERT_FROM, name: 'Arcosmos monitor' }, to: env.ALERT_TO, subject, text })
       } catch (err) {
-        // The state isn't saved, so the next run finds the same change and tries again.
+        // Kept with the states, so the next run sends it, whatever it finds by then.
         console.error('monitor: could not send the alert', err)
-        return
+        next = withUnsent(states, transitions)
       }
     }
-    if (JSON.stringify(states) !== JSON.stringify(previous)) await env.STATE.put(STATE_KEY, JSON.stringify(states))
+    if (JSON.stringify(next) !== JSON.stringify(previous)) await env.STATE.put(STATE_KEY, JSON.stringify(next))
   },
 } satisfies ExportedHandler<Env & Secrets>

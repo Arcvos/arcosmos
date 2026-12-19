@@ -132,7 +132,7 @@ def sync(cfg: Config) -> dict[str, Any]:
         releases.lock_catalog(conn, "identity")
         run_id = releases.start_job_run(conn, JOB_NAME, ingest_version(), {})
         try:
-            with conn.transaction():
+            with releases.publishing(conn, run_id):
                 inputs = _inputs(conn)
                 _create_work_tables(conn, inputs)
                 stats: dict[str, Any] = {}
@@ -162,16 +162,22 @@ def sync(cfg: Config) -> dict[str, Any]:
                          "object_identifiers, object_relations")
             # Which object each nearby star stands for, read by the API's 3D searches
             # (db/migrations/0007). It follows the links just synced, so it's rebuilt here.
-            (stats["nearby_star_links"],) = conn.execute("select refresh_star_objects()").fetchone()
+            with releases.publishing(conn, run_id):
+                (stats["nearby_star_links"],) = conn.execute(
+                    "select refresh_star_objects()").fetchone()
             log.info("nearby-stars links: %s", stats["nearby_star_links"])
             # Cone-search pixels for positions SIMBAD's own index misses (sky_index.py).
-            stats["sky_index_fallback"] = sky_index.refresh(conn)
+            with releases.publishing(conn, run_id):
+                stats["sky_index_fallback"] = sky_index.refresh(conn)
             # The SIMBAD objects too fast for cross-match's widened search (db/migrations/0021).
-            (stats["sky_fast_movers"],) = conn.execute("select refresh_sky_fast_movers()").fetchone()
+            with releases.publishing(conn, run_id):
+                (stats["sky_fast_movers"],) = conn.execute(
+                    "select refresh_sky_fast_movers()").fetchone()
             log.info("fast movers: %s", stats["sky_fast_movers"])
             # Name-like identifiers by loose key, for resolution's loose match
             # (db/migrations/0017). They follow the identifiers just synced.
-            (stats["name_lookup"],) = conn.execute("select refresh_name_lookup()").fetchone()
+            with releases.publishing(conn, run_id):
+                (stats["name_lookup"],) = conn.execute("select refresh_name_lookup()").fetchone()
             log.info("name lookup: %s names", stats["name_lookup"])
             releases.finish_run(conn, run_id, "succeeded", details={
                 "inputs": {k: v["release_id"] for k, v in inputs.items()}, **stats})

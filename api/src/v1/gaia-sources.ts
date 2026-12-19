@@ -15,7 +15,7 @@
 // the ids (0.12 MB).
 import { AsyncLocalStorage } from 'node:async_hooks'
 import {
-  ConeCursorError, GaiaCatalog, type ConeScanQuery, type ConeScanResult, type Row, type SourceLocation,
+  ConeCursorError, GaiaCatalog, NoGaiaBuildError, type ConeScanQuery, type ConeScanResult, type Row, type SourceLocation,
 } from '../gaia/catalog.ts'
 import { r2Store } from '../gaia/store.ts'
 import { ApiError } from './envelope.ts'
@@ -57,14 +57,15 @@ export interface Dr4Link {
   dr3: bigint | null
 }
 
+/** What can be read of the builds. One that is there but can't be read throws a 503. */
 export interface GaiaLookup {
-  /** The source's row, or null when Gaia DR3 has no such source, or no build can be read. */
+  /** The source's row, or null when Gaia DR3 has no such source, or there is no build. */
   dr3(sourceId: bigint): Promise<Row | null>
   /** Whether Gaia DR3 has the source, without reading its row unless it was read already. */
   exists(sourceId: bigint): Promise<boolean>
   /**
    * The DR4 source's row: its core columns and its companion's, or null when Gaia DR4 has
-   * no such source, or no build can be read. Without a companion build, the core alone.
+   * no such source, or there is no build. Without a companion build, the core alone.
    */
   dr4(sourceId: bigint): Promise<Row | null>
   /** Whether Gaia DR4 has the source, and its DR3 counterpart, from its ids' row group alone. */
@@ -84,13 +85,13 @@ export interface GaiaLookup {
    * The Gaia DR4 source a DR3 source probably is: the same number when that DR4 source's
    * dr3_source_id names it (97% of them), else the links build's, confirmed the same way,
    * else the same number when DR4 gives that source no DR3 counterpart and it is this one by
-   * position (sameNumberDr3). Null when there is none, or no build can be read.
+   * position (sameNumberDr3). Null when there is none, or no build.
    */
   dr4Of(dr3SourceId: bigint): Promise<GaiaMatch | null>
   /**
    * The Gaia DR3 source a DR4 source probably is: its dr3_source_id (ESA's cross-match),
    * else the DR3 source of its number where sameNumberDr3 finds it. Null when there is none,
-   * Gaia DR4 has no such source, or no build can be read.
+   * Gaia DR4 has no such source, or there is no build.
    */
   dr3Of(dr4SourceId: bigint): Promise<GaiaMatch | null>
   /**
@@ -99,11 +100,11 @@ export interface GaiaLookup {
    * links give that DR3 source to no other DR4 source, and the two are one source by position
    * and brightness (sameSourceByPosition). Reads the DR3 source's location with its position
    * (about 0.3 MB), the links, and the DR4 source's position unless its row was read. Null
-   * otherwise, or when a build can't be read.
+   * otherwise, or when there is no build.
    */
   sameNumberDr3(dr4SourceId: bigint): Promise<bigint | null>
   /**
-   * A page of a cone over Gaia DR3 (GaiaCatalog.coneScan), or null when no build can be read.
+   * A page of a cone over Gaia DR3 (GaiaCatalog.coneScan), or null when there is no build.
    * A cursor naming a tile the cone doesn't cover throws ConeCursorError.
    */
   dr3Cone(query: ConeScanQuery): Promise<ConeScanResult | null>
@@ -166,29 +167,40 @@ export function remember<T>(map: Map<bigint, Promise<T>>, key: bigint, limit: nu
   return answer
 }
 
-/** A read of the tiles. One that fails is a 503: saying "no such object" would be a guess. */
+/** A failed read of the tiles, as a 503: saying "no such object" would be a guess. */
+function unreadable(error: unknown): ApiError {
+  console.error(error)
+  return new ApiError(503, 'unavailable', 'The Gaia catalog cannot be read right now. Try again shortly.')
+}
+
+/** A read of the tiles. One that fails is a 503. */
 async function tiles<T>(read: () => Promise<T>): Promise<T> {
   try {
     return await read()
   } catch (error) {
-    console.error(error)
-    throw new ApiError(503, 'unavailable', 'The Gaia catalog cannot be read right now. Try again shortly.')
+    throw unreadable(error)
   }
 }
 
 /** Each build, opened once per isolate and bucket: two small files, then footers as tiles are read. */
 const builds = new WeakMap<object, Map<string, Promise<GaiaCatalog | null>>>()
 
+/**
+ * The build at `prefix`, or null when the bucket has none. One that's there but can't be
+ * read is a 503, not null: what was concluded without it (no DR4 counterpart, no
+ * astrophysical parameters) would be wrong, and kept.
+ */
 function build(bucket: R2Bucket, prefix: string): Promise<GaiaCatalog | null> {
   let byPrefix = builds.get(bucket)
   if (!byPrefix) builds.set(bucket, byPrefix = new Map())
   let opened = byPrefix.get(prefix)
   if (!opened) {
     opened = GaiaCatalog.open(r2Store(bucket), prefix).catch((error: unknown) => {
-      // No build in this bucket, as in local development with an empty simulated bucket.
-      // Not kept, so a build published later is found.
-      console.warn(`Gaia tiles at ${prefix} can't be read (${String(error)}); its sources won't resolve.`)
+      // Neither is kept, so a build published later is found, and a failed read tried again.
       byPrefix.delete(prefix)
+      if (!(error instanceof NoGaiaBuildError)) throw unreadable(error)
+      // No build in this bucket, as in local development with an empty simulated bucket.
+      console.warn(`${error.message}; its sources won't resolve.`)
       return null
     })
     byPrefix.set(prefix, opened)
@@ -202,7 +214,9 @@ const sourceIdOf = (value: unknown): bigint | null =>
 /**
  * A lookup for one request, sharing what the isolate has read from the bucket. Without a
  * bucket, as in tests that bind none, nothing is found. Without a build in it, nothing is
- * found and nothing is kept, so a build published later is found.
+ * found and nothing is kept, so a build published later is found (but an answer reached
+ * without the links, with a DR4 build there, is kept). A build that can't be read is a 503,
+ * and nothing is kept of that either.
  *
  * `admit` runs before every read of the tiles, and may throw to refuse it: the request's
  * limit on Gaia reads (gaiaAdmission in rate-limit.ts). What the isolate has kept is
@@ -243,10 +257,10 @@ export function gaiaLookup(bucket: R2Bucket | undefined, admit: () => Promise<vo
     }
     return read
   }
-  const sameNumberDr3 = (sourceId: bigint): Promise<bigint | null> =>
-    remember(sameNumber, sourceId, LOCATIONS_KEPT, async () => {
-      const [dr4, dr3] = await Promise.all([build(bucket, GAIA_PREFIXES.dr4), build(bucket, GAIA_PREFIXES.dr3)])
-      if (!dr4 || !dr3) return null
+  const sameNumberDr3 = async (sourceId: bigint): Promise<bigint | null> => {
+    const [dr4, dr3] = await Promise.all([build(bucket, GAIA_PREFIXES.dr4), build(bucket, GAIA_PREFIXES.dr3)])
+    if (!dr4 || !dr3) return null
+    return remember(sameNumber, sourceId, LOCATIONS_KEPT, async () => {
       const location = await locateDr4(dr4, sourceId)
       if (!location || sourceIdOf(location.values?.dr3_source_id) !== null) return null
       const [old, renumbered] = await Promise.all([
@@ -260,6 +274,7 @@ export function gaiaLookup(bucket: R2Bucket | undefined, admit: () => Promise<vo
           { path: location.path, group: location.group, index: location.index }, SAME_SOURCE_DR4_COLUMNS))
       return sameSourceByPosition(place, old.values) ? sourceId : null
     })
+  }
   return {
     async dr3(sourceId) {
       const catalog = await build(bucket, GAIA_PREFIXES.dr3)
@@ -279,12 +294,12 @@ export function gaiaLookup(bucket: R2Bucket | undefined, admit: () => Promise<vo
     async dr4(sourceId) {
       const catalog = await build(bucket, GAIA_PREFIXES.dr4)
       if (!catalog) return null
-      return remember(dr4Rows, sourceId, ROWS_KEPT, async () => {
+      const companion = await build(bucket, GAIA_PREFIXES.dr4Companion)
+      const read = async () => {
         const location = await locateDr4(catalog, sourceId)
         if (!location) return null
         const where: SourceLocation = { path: location.path, group: location.group, index: location.index }
         // The companion holds the same rows in the same order and row groups.
-        const companion = await build(bucket, GAIA_PREFIXES.dr4Companion)
         const [core, parameters] = await Promise.all([
           readTiles(() => catalog.rowAt(where)),
           companion ? readTiles(() => companion.rowAt(where)) : Promise.resolve(null),
@@ -294,7 +309,9 @@ export function gaiaLookup(bucket: R2Bucket | undefined, admit: () => Promise<vo
           return core
         }
         return { ...parameters, ...core }
-      })
+      }
+      // The core alone isn't kept, so a companion published later is found.
+      return companion ? remember(dr4Rows, sourceId, ROWS_KEPT, read) : read()
     },
     dr4Link: link,
     async dr4Class(sourceId) {
@@ -305,11 +322,13 @@ export function gaiaLookup(bucket: R2Bucket | undefined, admit: () => Promise<vo
       }
       const catalog = await build(bucket, GAIA_PREFIXES.dr4)
       if (!catalog) return null
+      const companion = await build(bucket, GAIA_PREFIXES.dr4Companion)
+      if (!companion) {
+        return await locateDr4(catalog, sourceId) && Object.fromEntries(DR4_CLASS_COLUMNS.map((c) => [c, null]))
+      }
       return remember(dr4Classes, sourceId, LOCATIONS_KEPT, async () => {
         const location = await locateDr4(catalog, sourceId)
         if (!location) return null
-        const companion = await build(bucket, GAIA_PREFIXES.dr4Companion)
-        if (!companion) return Object.fromEntries(DR4_CLASS_COLUMNS.map((c) => [c, null]))
         const where: SourceLocation = { path: location.path, group: location.group, index: location.index }
         return readTiles(() => companion.columnsAt(where, DR4_CLASS_COLUMNS))
       })
@@ -329,7 +348,8 @@ export function gaiaLookup(bucket: R2Bucket | undefined, admit: () => Promise<vo
         return readTiles(() => catalog.columnsAt(where, DR4_PARALLAX_COLUMNS))
       })
     },
-    dr4Of(dr3SourceId) {
+    async dr4Of(dr3SourceId) {
+      if (!await build(bucket, GAIA_PREFIXES.dr4)) return null
       return remember(dr4Of, dr3SourceId, LOCATIONS_KEPT, async (): Promise<GaiaMatch | null> => {
         // The same number, when DR4 says that source is this one.
         const same = await link(dr3SourceId)
@@ -361,9 +381,7 @@ export function gaiaLookup(bucket: R2Bucket | undefined, admit: () => Promise<vo
       try {
         return await catalog.coneScan(query)
       } catch (error) {
-        if (error instanceof ConeCursorError) throw error
-        console.error(error)
-        throw new ApiError(503, 'unavailable', 'The Gaia catalog cannot be read right now. Try again shortly.')
+        throw error instanceof ConeCursorError ? error : unreadable(error)
       }
     },
   }

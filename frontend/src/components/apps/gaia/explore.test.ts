@@ -3,6 +3,7 @@ import {
   covered,
   exploreRadius,
   insideSearch,
+  intact,
   reachable,
   sphereQuery,
   VOLUME_RADIUS_PC,
@@ -34,6 +35,19 @@ describe("icrsOf", () => {
 });
 
 describe("exploration", () => {
+  it("counts a sphere as loaded only while all its stars are kept", () => {
+    const sphere = (x: number, stars: string[]) => ({
+      center: [x, 0, 0] as Vec3,
+      radius: 5,
+      stars,
+    });
+    // Two small spheres' stars went to make room for the third's.
+    const spheres = [sphere(0, ["a"]), sphere(50, ["b", "c"]), sphere(90, ["c", "d"])];
+    expect(intact(spheres, new Set(["c", "d"]))).toEqual([spheres[2]]);
+    // One with no stars has none to lose.
+    expect(intact([sphere(0, [])], new Set())).toHaveLength(1);
+  });
+
   it("loads about the camera's distance, within 4 and 25 pc", () => {
     expect(exploreRadius(10)).toBeCloseTo(9, 9);
     expect(exploreRadius(1)).toBe(4);

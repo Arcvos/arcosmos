@@ -14,8 +14,9 @@
 //   version: the Worker's deployed version (CF_VERSION_METADATA) and when served data last
 //   changed. It holds nothing about the caller.
 // - **Freshness.** Entries live TTL_SECONDS, but a new version moves every request to new
-//   keys: each deploy, and each ingest run, identity sync or migration that finishes. The
-//   Cache API has no global purge, so the version is what retires entries.
+//   keys: each deploy, migration, and change an ingest run or identity sync publishes, even
+//   one that then stops before finishing. The Cache API has no global purge, so the version
+//   is what retires entries.
 //
 // The cache is per Cloudflare location, and works only for a Worker on a Custom Domain
 // (api.arcosmos.space), not on workers.dev. X-Cache says HIT or MISS when it was consulted.
@@ -69,10 +70,12 @@ async function changedAt(c: Context<V1Env>, now: number): Promise<number> {
   if (!latest || now - latest.checkedAt >= RECHECK_MS) {
     // The newest ingest run that may have changed something (a catalog release, the SIMBAD
     // delta, identity sync with the nearby-star links and sky index) or migration. A
-    // skipped run found nothing new. Through the cached client, so Hyperdrive answers it.
+    // skipped run found nothing new. One still running has finished_at once it has published
+    // something (releases.publishing), so a run killed after that still counts. Through the
+    // cached client, so Hyperdrive answers it.
     const [row] = await c.var.db()<{ changed_at: number | null }[]>`
       select floor(extract(epoch from greatest(
-        (select max(finished_at) from ingestion_runs where status in ('succeeded', 'failed')),
+        (select max(finished_at) from ingestion_runs where status <> 'skipped'),
         (select max(applied_at) from schema_migrations)
       )) * 1000)::float8 as changed_at`
     latest = { changedAt: row?.changed_at ?? 0, checkedAt: now }

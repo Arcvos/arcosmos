@@ -161,8 +161,12 @@ const PREFETCH_MARGIN = 1;
 const PREFETCH_SHARE = 0.5;
 /** Choose the nodes again at least this often while the camera moves, ms. */
 const RESELECT_MS = 100;
-/** A failed node is asked for again after this long, ms. */
+/**
+ * A failed node is asked for again after this long, ms, doubling each time it fails again up
+ * to RETRY_MAX_MS.
+ */
 const RETRY_MS = 5_000;
+const RETRY_MAX_MS = 120_000;
 /**
  * Moving faster than this many of its own distances from its focus a second, the camera
  * draws less: per doubling of speed beyond it, the faintest star drawn rises SPEED_MAG, up to
@@ -223,7 +227,11 @@ export class FieldLoader {
   private readonly loaded = new Map<number, Loaded>();
   private readonly pending = new Map<number, Pending>();
   private readonly arrived: { id: number; bytes: ArrayBuffer; count: number }[] = [];
-  private readonly failedUntil = new Map<number, number>();
+  /** Nodes that failed to load: how many times running, and the wait before asking again. */
+  private readonly failed = new Map<
+    number,
+    { times: number; waiting: ReturnType<typeof setTimeout> | null }
+  >();
   private poolStars = 0;
   private selection: Selection | null = null;
   private wantedSet = new Set<number>();
@@ -290,6 +298,8 @@ export class FieldLoader {
     this.indexSettle(null);
     for (const p of this.pending.values()) p.controller.abort();
     this.pending.clear();
+    for (const f of this.failed.values()) if (f.waiting) clearTimeout(f.waiting);
+    this.failed.clear();
   }
 
   /** Which stars the octree holds, once its index has loaded; null when there's no field. */
@@ -419,7 +429,8 @@ export class FieldLoader {
   /**
    * Stars drawn elsewhere, to hide. The nodes a sphere added or dropped touches are loaded
    * again, with them marked; with the same spheres but other ids, every node they touch is;
-   * and so are those that may hold a star on a sightline added or dropped.
+   * and so are those that may hold a star on a sightline added or dropped. That goes for nodes
+   * loaded, loading, and arrived but not yet uploaded, which were marked as they arrived.
    */
   setHidden(hidden: FieldHidden | null) {
     const before = this.hidden;
@@ -438,13 +449,18 @@ export class FieldLoader {
       ...[...linesWere].filter(([k]) => !linesAre.has(k)).map(([, s]) => s),
       ...[...linesAre].filter(([k]) => !linesWere.has(k)).map(([, s]) => s),
     ];
+    const stale = (id: number) => {
+      const node = this.index!.nodes[id];
+      return touches(node.center, node.half, changed) || sightlinesThrough(node, lines).length > 0;
+    };
     for (const id of [...this.loaded.keys(), ...this.pending.keys()]) {
-      const node = this.index.nodes[id];
-      if (touches(node.center, node.half, changed) || sightlinesThrough(node, lines).length) {
-        this.evict(id);
-        this.pending.get(id)?.controller.abort();
-        this.pending.delete(id);
-      }
+      if (!stale(id)) continue;
+      this.evict(id);
+      this.pending.get(id)?.controller.abort();
+      this.pending.delete(id);
+    }
+    for (let i = this.arrived.length - 1; i >= 0; i--) {
+      if (stale(this.arrived[i].id)) this.arrived.splice(i, 1);
     }
     this.dirty = true;
   }
@@ -480,7 +496,7 @@ export class FieldLoader {
     const selection = this.selection!;
 
     const uploading = this.upload(now, eye.eye);
-    if (this.pending.size < this.o.maxInFlight) this.schedule(now);
+    if (this.pending.size < this.o.maxInFlight) this.schedule();
 
     // The cutoff eases toward the selection's.
     const target = selection.cut;
@@ -559,14 +575,18 @@ export class FieldLoader {
   }
 
   /** Starts fetching what's wanted, then what's prefetched, brightest first, up to the cap. */
-  private schedule(now: number) {
+  private schedule() {
     const s = this.selection!;
+    // What's on its way takes its room already: a prefetched node asked for beyond it would
+    // arrive to a full pool.
     let room = this.o.pool - this.poolStars;
+    for (const id of this.pending.keys()) room -= this.index!.nodes[id].count;
+    for (const a of this.arrived) room -= a.count;
     for (const id of [...s.wanted, ...s.prefetch]) {
       if (this.pending.size >= this.o.maxInFlight) break;
       if (this.loaded.has(id) || this.pending.has(id) || this.arrived.some((a) => a.id === id))
         continue;
-      if ((this.failedUntil.get(id) ?? 0) > now) continue;
+      if (this.failed.get(id)?.waiting) continue;
       const count = this.index!.nodes[id].count;
       // Prefetching never evicts: it only fills free room.
       if (!this.wantedSet.has(id) && count > room) continue;
@@ -603,6 +623,7 @@ export class FieldLoader {
           // Kept, so naming one of its stars needs no second fetch.
           if (hideBy === "ids" && !this.ids.has(id)) this.keepIds(id, Promise.resolve(all));
         }
+        this.failed.delete(id);
         this.arrived.push({ id, bytes, count: node.count });
         this.o.onChange();
       })
@@ -610,13 +631,30 @@ export class FieldLoader {
         if (controller.signal.aborted || this.stopped) return;
         if (this.pending.get(id)?.controller === controller) this.pending.delete(id);
         console.warn("A Gaia field node failed to load:", error);
-        this.failedUntil.set(id, performance.now() + RETRY_MS);
+        this.retryLater(id);
         this.dirty = true;
         this.o.onChange();
       });
   }
 
-  /** Uploads arrived nodes still wanted, brightest first, within the frame's byte budget. */
+  /**
+   * Holds a failed node back for a while, then draws a frame, which asks for it again if it's
+   * still wanted: with the camera still, nothing else would draw one.
+   */
+  private retryLater(id: number) {
+    const times = (this.failed.get(id)?.times ?? 0) + 1;
+    const wait = Math.min(RETRY_MS * 2 ** (times - 1), RETRY_MAX_MS);
+    const waiting = setTimeout(() => {
+      this.failed.set(id, { times, waiting: null });
+      this.o.onChange();
+    }, wait);
+    this.failed.set(id, { times, waiting });
+  }
+
+  /**
+   * Uploads arrived nodes still wanted, brightest first, within the frame's byte budget.
+   * Returns whether some are left for the next frame.
+   */
   private upload(now: number, eye: Vec3) {
     this.uploadedBytes = 0;
     if (!this.arrived.length) return false;
@@ -635,7 +673,13 @@ export class FieldLoader {
       const fits = this.wantedSet.has(next.id)
         ? this.makeRoom(next.count, eye)
         : this.poolStars + next.count <= this.o.pool;
-      if (!fits) break;
+      if (!fits) {
+        if (this.wantedSet.has(next.id)) break;
+        // Dropped rather than kept waiting for room that may never come, with the map drawing
+        // every frame meanwhile. It's asked for again if room comes.
+        this.arrived.shift();
+        continue;
+      }
       this.arrived.shift();
       this.o.gpu.upload(next.id, next.bytes, next.count);
       // Just before now: recently used, but not drawn this frame unless it shows.

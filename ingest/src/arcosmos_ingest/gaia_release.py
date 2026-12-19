@@ -173,7 +173,7 @@ def register(cfg: Config, *, build: str, release: str = "dr3",
         run_id = releases.start_run(conn, spec.catalog.id, ingest_version(),
                                     {"build": build, "links": links})
         try:
-            with conn.transaction():
+            with releases.publishing(conn, run_id):
                 if existing:
                     releases.delete_release(conn, existing["id"])
                 source = core.get("source", {})

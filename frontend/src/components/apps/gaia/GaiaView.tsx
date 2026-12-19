@@ -546,8 +546,9 @@ export function GaiaView({
       }
       return;
     }
-    setMeasuring(false);
-    setMeasurement(null);
+    // Ends the measurement, and drops its answer if it's still on its way: it would be drawn
+    // from the star picked now.
+    toggleMeasuring(false);
     if (fieldPick) {
       void pickField(fieldPick);
       return;

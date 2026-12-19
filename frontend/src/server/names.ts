@@ -22,8 +22,8 @@ export function completable(q: string) {
 
 /**
  * Names that complete what someone is typing in an app's search box (GET /names), with the
- * app's label. Empty on any error: completion is a convenience, and searching works without
- * it. The body's data is relayed as the API returns it.
+ * app's label. Null on any error: completion is a convenience, and searching works without
+ * it, but a failure isn't an answer to keep. The body's data is relayed as the API returns it.
  */
 export const completeNames = createServerFn({ method: "GET" })
   .validator((input: { q: string; app: AppLabel }) => ({
@@ -36,10 +36,10 @@ export const completeNames = createServerFn({ method: "GET" })
     if (!completable(q)) return [];
     try {
       const body = await (await api(app).names.$get({ query: { q, limit: LIMIT } })).json();
-      return "data" in body ? body.data : [];
+      return "data" in body ? body.data : null;
     } catch {
-      return [];
+      return null;
     }
   });
 
-export type NameCompletion = Awaited<ReturnType<typeof completeNames>>[number];
+export type NameCompletion = NonNullable<Awaited<ReturnType<typeof completeNames>>>[number];

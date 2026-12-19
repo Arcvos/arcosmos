@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Vec3 } from "../stars";
 import {
   FieldLoader,
@@ -45,6 +45,10 @@ function fakeServer() {
   return {
     fetch: fakeFetch,
     keyOf,
+    /** Answers the request open longest. */
+    answerOne() {
+      open.shift()?.resolve();
+    },
     /** Answers every request open now. */
     answer() {
       for (const o of open.splice(0)) o.resolve();
@@ -214,6 +218,37 @@ describe("the field loader", () => {
     },
   );
 
+  it("comes to rest when not everything prefetched fits", { timeout: 30_000 }, async () => {
+    // Answers come one at a time, so nodes are asked for while others are on their way.
+    for (const pool of [41_000, 45_000, 60_000]) {
+      const server = fakeServer();
+      const gpu = fakeGpu();
+      const loader = new FieldLoader({
+        base: "/octree",
+        gpu: gpu.gpu,
+        onChange: () => {},
+        fetch: server.fetch,
+        budget: 40_000,
+        pool,
+      });
+      await loader.start();
+      let now = 1000;
+      let busy = true;
+      for (let i = 0; i < 400; i++) {
+        busy = loader.frame(eyeAt([100, 0, 0]), 50, (now += 16)).busy;
+        server.answerOne();
+        await flush();
+      }
+      const { wanted, prefetch } = loader.debug.selection!;
+      const count = (wanted.length + prefetch.length) * CAPACITY;
+      if (pool < 60_000) expect(count).toBeGreaterThan(pool);
+      expect(server.open).toBe(0);
+      expect(busy).toBe(false);
+      for (const id of wanted) expect(loader.debug.loaded).toContain(id);
+      expect(gpu.max).toBeLessThanOrEqual(pool);
+    }
+  });
+
   it("draws only nodes in view, and fades a new one in", async () => {
     const server = fakeServer();
     const gpu = fakeGpu();
@@ -252,6 +287,56 @@ describe("the field loader", () => {
     await loader.start();
     expect(loader.status().state).toBe("unavailable");
     expect(loader.frame(eyeAt([0, 0, 0]), 1, 1).draws).toEqual([]);
+  });
+});
+
+describe("a node that fails to load", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("is asked for again with the camera still, less and less often, until it loads", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    let up = false;
+    let asked = 0;
+    const fetch = ((input: RequestInfo | URL) => {
+      const url = input instanceof URL ? input.href : typeof input === "string" ? input : input.url;
+      if (url.endsWith("index.json")) return Promise.resolve(Response.json(testIndex(1, 3)));
+      asked++;
+      return Promise.resolve(
+        up ? new Response(new ArrayBuffer(3 * RECORD_BYTES)) : new Response("", { status: 503 }),
+      );
+    }) as typeof globalThis.fetch;
+    // As the map does: a frame only when one is asked for, or the last says it's busy.
+    let wanted = false;
+    const loader = new FieldLoader({
+      base: "/o",
+      gpu: fakeGpu().gpu,
+      onChange: () => (wanted = true),
+      fetch,
+    });
+    await loader.start();
+    const pass = async (ms: number) => {
+      for (let t = 0; t < ms; t += 100) {
+        if (wanted) wanted = loader.frame(eyeAt([0, 0, 0]), 50, performance.now()).busy;
+        await vi.advanceTimersByTimeAsync(100);
+      }
+    };
+    await pass(1000);
+    expect(asked).toBe(1);
+    await pass(5000);
+    expect(asked).toBe(2);
+    // Ten seconds before the next, not five.
+    await pass(7000);
+    expect(asked).toBe(2);
+    up = true;
+    await pass(5000);
+    expect(asked).toBe(3);
+    expect(loader.debug.loaded).toEqual([0]);
+    expect(wanted).toBe(false);
+    loader.stop();
   });
 });
 
@@ -358,6 +443,41 @@ describe("hiding stars drawn elsewhere", () => {
     await settle();
     expect(asked.filter((u) => u.endsWith("nodes/r.bin"))).toHaveLength(2);
     expect(hiddenOf(uploads.at(-1)!)).toEqual([true, false, false]);
+  });
+});
+
+describe("hiding a star whose node is on its way", () => {
+  it("hides it too when the node has arrived but isn't uploaded yet", async () => {
+    const json = testIndex(1, 3);
+    const fetch = ((input: RequestInfo | URL) => {
+      const url = input instanceof URL ? input.href : typeof input === "string" ? input : input.url;
+      if (url.endsWith("index.json")) return Promise.resolve(Response.json(json));
+      return Promise.resolve(
+        new Response(
+          url.includes("/ids/")
+            ? new BigInt64Array([5n, 6n, 7n]).buffer
+            : records([along(10, 0, 8), along(20, 0, 8), along(30, 0, 8)]),
+        ),
+      );
+    }) as typeof globalThis.fetch;
+    const uploads: Uint8Array[] = [];
+    const loader = new FieldLoader({
+      base: "/o",
+      gpu: { upload: (_id, bytes) => void uploads.push(new Uint8Array(bytes)), free: () => {} },
+      onChange: () => {},
+      fetch,
+    });
+    await loader.start();
+    loader.frame(eyeAt([0, 0, 0]), 50, 1000);
+    await flush();
+    // The node is here, marked with nothing hidden, and the map now draws star 7 itself.
+    loader.setHidden({ spheres: [{ center: [0, 0, 0], radius: 50 }], ids: new Set([7n]) });
+    for (let i = 1; i < 4; i++) {
+      loader.frame(eyeAt([0, 0, 0]), 50, 1000 + i * 16);
+      await flush();
+    }
+    expect(uploads).toHaveLength(1);
+    expect(hiddenOf(uploads[0])).toEqual([false, false, true]);
   });
 });
 

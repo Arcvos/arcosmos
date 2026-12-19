@@ -1,7 +1,8 @@
 // Loads stars around wherever the map's camera settles (StarMap's onSettle), so flying away
 // from the search's sphere finds the stars there: a sphere about as wide as the camera's
 // distance (explore.ts), from GET /sky/nearby a page at a time. Stars already loaded, by the
-// search or before, aren't loaded again; past MAX_EXPLORED, the oldest go first.
+// search or before, aren't loaded again; past MAX_EXPLORED, the oldest go first. A sphere
+// counts as loaded only once every page of it came, and while its stars are kept.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ApiCall } from "#/components/apps/ApiCallsSheet";
 import { starsAround } from "#/server/gaia";
@@ -9,8 +10,10 @@ import {
   covered,
   exploreRadius,
   insideSearch,
+  intact,
   reachable,
   sphereQuery,
+  type LoadedSphere,
   type Sphere,
 } from "./explore";
 import { starKey, type Vec3 } from "./stars";
@@ -51,7 +54,7 @@ export function useExploration({
   const [calls, setCalls] = useState<ApiCall[]>([]);
   const [status, setStatus] = useState<ExploreStatus>("idle");
 
-  const loaded = useRef<Sphere[]>([]);
+  const loaded = useRef<LoadedSphere[]>([]);
   const loading = useRef<Sphere | null>(null);
   /** Each run's number: a newer one stops an older one between pages. */
   const run = useRef(0);
@@ -96,12 +99,15 @@ export function useExploration({
     const point = sphereQuery(sphere, sun);
     void (async () => {
       let cursor: string | undefined;
+      let failed = false;
+      const keys: string[] = [];
       for (let page = 0; page < MAX_PAGES_PER_SPHERE; page++) {
         let result: Awaited<ReturnType<typeof starsAround>>;
         try {
           result = await starsAround({ data: { point, planets, cursor } });
         } catch (error) {
           console.error(error);
+          failed = true;
           break;
         }
         if (run.current !== id) return;
@@ -113,26 +119,30 @@ export function useExploration({
             { label: `Around the view ${n}`, path: `/sky/nearby?${params}`, body: result.body },
           ].slice(-MAX_CALLS),
         );
-        if ("error" in result.body) break;
+        if ("error" in result.body) {
+          failed = true;
+          break;
+        }
         for (const star of result.body.data) {
           const key = starKey(star);
           if (searchedKeys.has(key)) continue;
           stars.current.delete(key);
           stars.current.set(key, star);
+          keys.push(key);
         }
-        let evicted = 0;
-        while (stars.current.size > MAX_EXPLORED) {
-          stars.current.delete(stars.current.keys().next().value as string);
-          evicted++;
+        if (stars.current.size > MAX_EXPLORED) {
+          while (stars.current.size > MAX_EXPLORED) {
+            stars.current.delete(stars.current.keys().next().value as string);
+          }
+          loaded.current = intact(loaded.current, stars.current);
         }
-        // The oldest sphere's stars are going: it no longer counts as loaded.
-        if (evicted > 0) loaded.current.shift();
         setExplored([...stars.current.values()]);
         cursor = result.body.metadata.page.next_cursor ?? undefined;
         if (!cursor) break;
       }
       if (run.current !== id) return;
-      loaded.current.push(sphere);
+      // One that failed isn't loaded: the next time the camera settles there asks again.
+      if (!failed) loaded.current.push({ ...sphere, stars: keys });
       loading.current = null;
       setStatus("idle");
     })();

@@ -471,14 +471,24 @@ export function NeighborhoodView({
     setFound((f) => f && { ...f, notice: null });
     if (measuring && picked && key && key !== selected) {
       const to = byKey.get(key) ?? bulkRecords.records.get(key);
-      if (to) void measure(picked, to);
-      else void fetchRecord(key).then((star) => star && measure(picked, star));
+      if (to) {
+        void measure(picked, to);
+        return;
+      }
+      // One of the bulk set, whose object its record names: measured to once that's here,
+      // unless another star was clicked or the measurement ended meanwhile.
+      const run = ++measureRun.current;
+      setMeasurement(null);
+      void fetchRecord(key).then((star) => {
+        if (star && run === measureRun.current) void measure(picked, star);
+      });
       return;
     }
     if (measuring && !key) return; // a click on empty space doesn't end a measurement
     setSelected(key);
-    setMeasuring(false);
-    setMeasurement(null);
+    // Ends the measurement, and drops its answer if it's still on its way: it would be drawn
+    // from the star picked now.
+    toggleMeasuring(false);
     if (from === "table") mapRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }
 
