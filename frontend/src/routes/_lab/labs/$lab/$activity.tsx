@@ -11,6 +11,9 @@ import { HrView } from "#/components/apps/hr/HrView";
 import { parseSearch as parseDiagramSearch } from "#/components/apps/hr/search";
 import { HzView } from "#/components/apps/hz/HzView";
 import { parseLabSearch as parseZoneSearch } from "#/components/apps/hz/lab";
+import { parseLabSearch as parseScaleSearch } from "#/components/apps/scale/lab";
+import { PROTOTYPE_CHAIN, PROTOTYPE_SCENES, sceneIndexOf } from "#/components/apps/scale/prototype";
+import { ScaleView } from "#/components/apps/scale/ScaleView";
 import { withZoneView } from "#/components/apps/system/search";
 import { SystemView } from "#/components/apps/system/SystemView";
 import { AppPage, PageBody } from "#/components/apps/viewport/Viewport";
@@ -36,6 +39,7 @@ import { SITE_ORIGIN, pageHead, siteUrl } from "#/lib/site";
 import { CLASSROOM_CRUMB, breadcrumbs, learningResource } from "#/lib/structured-data";
 import { viewChart } from "#/server/habitable-zone";
 import { viewDiagram } from "#/server/hr";
+import { viewChain, viewNeighbors } from "#/server/scale";
 import { viewSystem } from "#/server/system";
 
 type SearchValue = string | number | boolean;
@@ -43,7 +47,7 @@ type SearchValue = string | number | boolean;
 /**
  * The instrument's state, as its own parser reads it once the lab is known, and which step
  * of the activity is shown. The route can't see its params when it reads its search, so it
- * keeps every key either instrument uses, as plain values, and each instrument parses its own
+ * keeps every key any instrument uses, as plain values, and each instrument parses its own
  * (the H–R diagram's `sel` and the chart's are different boxes).
  */
 interface LabSearch {
@@ -52,9 +56,9 @@ interface LabSearch {
   [key: string]: SearchValue | undefined;
 }
 
-/** The keys of each instrument's state: the H–R diagram's, the habitable zone's. */
+/** The keys of each instrument's state: the H–R diagram's, the habitable zone's, the scale's. */
 const SEARCH_KEYS = [
-  // Both: what is searched, and the selected box.
+  // The H–R diagram and the habitable zone: what is searched, and the selected box.
   "q",
   "sel",
   // The H–R diagram.
@@ -77,6 +81,8 @@ const SEARCH_KEYS = [
   "zone",
   "sun",
   "star",
+  // The scale of the universe: its scene's id.
+  "scene",
 ];
 
 function stepOf(raw: unknown) {
@@ -97,7 +103,7 @@ const SYSTEM_DEFAULT = "Sun";
  * header or footer. The H–R lab's still run in its diagram's card, on the site's page:
  * its route gives no `labShell`, so the layout and the root leave it as it was.
  */
-const IN_FRAME: ReadonlySet<Lab["instrument"]> = new Set(["habitable-zone"]);
+const IN_FRAME: ReadonlySet<Lab["instrument"]> = new Set(["habitable-zone", "scale"]);
 
 /** What the frame shows of an activity: its name, and the way back to its lab's page. */
 function shellOf(lab: Lab, activity: LabActivity): LabShellInfo {
@@ -107,11 +113,12 @@ function shellOf(lab: Lab, activity: LabActivity): LabShellInfo {
 // An activity of a lab, run on the lab's instrument, which this page hands it to. The
 // address is the lab, the activity, its step, and the instrument as the step set it or the
 // student has since changed it. The lab's `instrument` chooses the loader and the view: the
-// H–R diagram (components/apps/hr/), or the habitable zone's chart (components/apps/hz/) and,
-// for a step whose state says `view: "system"`, the system viewer on one system. An unknown
-// lab goes to /labs, an unknown activity to its lab.
+// H–R diagram (components/apps/hr/), the habitable zone's chart (components/apps/hz/) and,
+// for a step whose state says `view: "system"`, the system viewer on one system, or the scale
+// of the universe (components/apps/scale/). An unknown lab goes to /labs, an unknown activity
+// to its lab.
 //
-// The page is in the labs' layout (routes/_lab.tsx). The habitable zone's activities run in
+// The page is in the labs' layout (routes/_lab.tsx). The other labs' activities run in
 // its frame, the whole window, with the steps and the step's card over the instrument
 // (components/labs/LabActivity.tsx); the H–R lab's aren't moved yet (IN_FRAME).
 export const Route = createFileRoute("/_lab/labs/$lab/$activity")({
@@ -162,6 +169,13 @@ export const Route = createFileRoute("/_lab/labs/$lab/$activity")({
         kind: "chart" as const,
         result: await viewChart({ data: { q: deps.q && identifierOf(deps.q) } }),
       };
+    }
+    if (lab?.instrument === "scale") {
+      const [chain, neighbors] = await Promise.all([
+        viewChain({ data: PROTOTYPE_CHAIN }),
+        viewNeighbors(),
+      ]);
+      return { kind: "scale" as const, chain, neighbors };
     }
     return {
       kind: "diagram" as const,
@@ -295,6 +309,28 @@ function ActivityPage() {
         />
       );
     }
+  }
+
+  if (lab.instrument === "scale" && data.kind === "scale") {
+    const own = lab.activities.find((a) => a.id === activity.id);
+    if (!own) return null;
+    return (
+      <ScaleView
+        chain={data.chain}
+        neighbors={data.neighbors}
+        scenes={PROTOTYPE_SCENES}
+        scene={sceneIndexOf(parseScaleSearch(search).scene)}
+        link={shared.link}
+        onScene={(at) =>
+          void navigate({
+            to: "/labs/$lab/$activity",
+            params: { lab: lab.id, activity: activity.id },
+            search: shared.link(at).search as LabSearch,
+          })
+        }
+        lab={{ ...shared, activity: own }}
+      />
+    );
   }
   return null;
 }

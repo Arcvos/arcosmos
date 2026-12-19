@@ -3875,8 +3875,8 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
 **Classroom** (`/labs`, linked in the header only under `vp dev`, for building labs, and left
 out of the footer; the H–R diagram and the sitemap still link it) is the section for teaching: labs built on the apps' instruments. The
 apps under `/apps` stay free and public; the labs are what is to be sold. So far there are two
-labs, on the H–R diagram and on the habitable zone, and nothing is charged for or gated but
-the instructor's keys.
+labs, on the H–R diagram and on the habitable zone, and a third, the scale of the universe, as
+a draft that only development offers. Nothing is charged for or gated but the instructor's keys.
 
 - **Three layers, kept apart:**
   - **The engine** (`components/labs/`) knows no instrument. `engine.ts` has the types
@@ -3885,8 +3885,8 @@ the instructor's keys.
     runs a step in the labs' frame (below); `report.ts` makes the printed report and key;
     `useAnswers.ts` keeps a student's answers; `LabPages.tsx` has the section's page pieces.
   - **An instrument's lab interface** (`components/apps/hr/lab.ts`,
-    `components/apps/hz/lab.ts`) says what its situation `S` and state `D` are, and adds
-    its own tasks.
+    `components/apps/hz/lab.ts`, `components/apps/scale/lab.ts`) says what its situation
+    `S` and state `D` are, and adds its own tasks.
   - **Lab content** (`frontend/private/labs/<id>/`, in the private repo; see Repo layout).
     Each lab's folder holds:
     - `lab.ts`, exporting `LAB`: the lab, its activities, and its page's and reports' words;
@@ -3898,9 +3898,13 @@ the instructor's keys.
   imports lab content:
   - **The registry** (`src/lib/labs.ts`) finds each lab by glob (`private/labs/*/lab.ts`), so a
     clone without the private repo builds with no labs. Its `Lab` type is what a `lab.ts`
-    gives: a union by `instrument` (`hr` or `habitable-zone`), each with its own
+    gives: a union by `instrument` (`hr`, `habitable-zone` or `scale`), each with its own
     activities' type (`LabInstrument`). The pages and links take any lab's activity
     (`LabActivity`).
+  - **A `draft: true` lab is offered only in development** (2026-12-19). Elsewhere its pages
+    go to `/labs`, its key isn't given, and it stays under Coming soon, where its id
+    (`upcoming.ts`) keeps its card. Opened, it leaves that list by itself. Its questions are
+    still in the browser's bundle, as every lab's are.
   - It also makes a lab's links (`labPage`, `stepLink`, `stepUrl`) and a report's
     `reportSource`.
   - A lab's id is its folder's name, which `lib/labs.test.ts` holds.
@@ -3925,7 +3929,8 @@ the instructor's keys.
     says students and instructors get. An unknown lab goes to `/labs`.
   - `/labs/<lab>/<activity>?step=…` (`routes/_lab/labs/$lab/$activity.tsx`) runs an
     activity on its lab's instrument.
-    - **In the labs' frame for the habitable zone** (`IN_FRAME`, moved 2026-12-13): its
+    - **In the labs' frame for the habitable zone** (`IN_FRAME`, moved 2026-12-13) and the
+      scale of the universe: its
       `beforeLoad` gives the frame its `labShell`, the activity's title and the way back to
       its lab's page. The H–R lab gives none, so it keeps the site's page and runs in the
       diagram's card, as before.
@@ -3936,7 +3941,8 @@ the instructor's keys.
       `sel` boxes differ.
     - **`lab.instrument` chooses the loader and the view:** the H–R diagram, or the
       habitable zone's chart (`HzView`) and, for a step whose state says `view: "system"`,
-      the system viewer (`SystemView`) on the system `q` names, the Sun's by default. A
+      the system viewer (`SystemView`) on the system `q` names, the Sun's by default; or
+      the scale of the universe (`ScaleView`), at the step's `scene`. A
       system that can't be drawn says why, with the way back to the step
       (`LabSystemProblem`), not the viewer's suggestions, which lead out of the activity.
     - **An address with none of the instrument's state** (typed or trimmed) moves to the
@@ -3949,6 +3955,14 @@ the instructor's keys.
   marked), a number worked out from the page (right within a tolerance), a `task` the
   instrument checks (a box drawn, a star picked), and writing (kept, not marked). A task can
   name one of the instrument's tools to offer beside it (`LabTool`, such as "Draw a box").
+  - **A step may ask nothing** (`look`, 2026-12-19): something to see before the next
+    question. It counts in the steps, not in the report or the key.
+  - **A prediction the next step answers** sets `later`, which says so in place of the data's
+    number.
+  - **A prompt can be a function of the situation** (`promptOf`), for text that gives the
+    page's numbers. A key has no situation, so there it says that the page gives the text.
+  - A typed number may be in words or powers of ten: "27 million", "2.7 x 10^7"
+    (`parseNumber`).
 - **Every checked answer is checked against the instrument's situation**, and every number an
   explanation gives is worked out there too. An activity holds no counts, so a catalog release
   can't make a step wrong. Where a key's prose says roughly what to expect ("about 140"), it
@@ -3982,7 +3996,7 @@ the instructor's keys.
   - A lab on a new instrument also needs its branch in the activity's route, and its search
     keys in `SEARCH_KEYS`.
 - **Numbers in feedback and explanations** are printed by the engine's `rounded`: three
-  significant digits, whole above a hundred. Until 2026-12-13 it cut what was below 1 to
+  significant digits, whole above a hundred, in words from a million. Until 2026-12-13 it cut what was below 1 to
   three decimal places, so TRAPPIST-1's 0.000553 L☉ printed as 0.001.
 - **The labs' frame** (built 2026-12-13 on the user's choice of layout D on the Claude Design
   canvas [Scale of the universe: panel layouts](https://claude.ai/artifact/F3mpVcaLpu5kxtXTpznndK);
@@ -4036,10 +4050,10 @@ the instructor's keys.
     window snapped to half a laptop's screen, the cards covered most of the drawing.
   - **Not moved yet:** the H–R lab still runs in the diagram's card
     (`/labs/<lab>/<activity>`; `IN_FRAME` leaves it out).
-- **The scale of the universe** is the next lab, designed in the Claude Doc
+- **The scale of the universe** is the third lab, a draft, designed in the Claude Doc
   [Scale of the universe lab: design](https://claude.ai/artifact/WppMPQagUbaNiNuvrbSJg6). Its
   zoom from Earth to Betelgeuse, Betelgeuse in the Sun's place, the planets out to Neptune,
-  the gulf to Proxima Centauri and the finale in the Galaxy run as a prototype at `/dev/scale`
+  the gulf to Proxima Centauri and the finale in the Galaxy run as a tour at `/dev/scale`
   (`routes/_lab/dev/scale.tsx`, 2026-12-13), in the labs' frame, a 404 outside development
   (`import.meta.env.DEV` in `beforeLoad`). Its scenes are `PROTOTYPE_SCENES` in
   `scale/prototype.ts`: the row's (`PROTOTYPE_CHAIN_SCENES`, 1 to 8), then the finale's.
@@ -4061,9 +4075,32 @@ the instructor's keys.
       spans its body.
     - It never hides a body it could cover whole, where there's another place, and prefers
       open sky to another body's disk. It keeps clear of the frame's cards (`chrome`).
-  - **The card shows the scene's sentence** (`sentenceOf`) until the lab has activities;
-    their questions belong in the private repo. Only the row's scenes (1 to 5) have it.
-    Scenes 6 to 8 say what they show on the drawing, by what it's about (decided by the
+  - **It has two modes** (the user's decisions, 2026-12-19): the tour, which asks nothing, and
+    the lab, which does. Both are `ScaleView`; handed a `lab` (`ScaleLab`) it runs an
+    activity in `LabActivity`, the question in the card at the right.
+    - **The tour stays at `/dev/scale`**, not a public app, until it's all fleshed out.
+    - **The lab is a draft** (`/labs/scale`, the private repo's `labs/scale/`), for intro
+      college astronomy: "How big?" over the row and Betelgeuse in the Sun's place, and "How
+      far?" from the planets to the Galaxy, seven steps each. The user approved its questions
+      as a first version.
+    - **A step names its scene** by id (`SCENE_IDS` in `prototype.ts`), its only state. Two
+      steps may share one. The arrow keys and Next move between steps, not scenes.
+    - **The situation** (`situationOf` in `scale/lab.ts`) is the bodies, orbits, gulf and
+      picked star as they're drawn, and `lab.ts` has the sums the questions ask for (the dip
+      of a transit, a density ratio, which orbits are swallowed). Its one task,
+      `pickSeenBefore`, wants a star whose light left it before a year.
+    - **The card says what the tour says on the drawing** beside Neptune's ruler and, on a
+      phone, under Betelgeuse's orbits and over the finale, where there's no room for both. On a
+      phone the gulf keeps one fact, the years light takes.
+    - **The drawing centers in what the card leaves.** The chain takes the insets. The Milky
+      Way map's camera always looks at the middle of its canvas, so `GaiaFinale` reaches
+      past the frame's other side, unseen: the left on a wide screen, the top on a phone.
+      Lowering the camera's focus instead took it through the disk's plane on a phone.
+    - The drawer opens from the left, so it doesn't cover the question.
+    - Both activities were walked in headless Chrome on 2026-12-19, start to report, at
+      1440 × 900 and as a 390 × 844 phone.
+  - **In the tour, the card shows the scene's sentence** (`sentenceOf`), for the row's scenes
+    only (1 to 5). Scenes 6 to 8 say what they show on the drawing, by what it's about (decided by the
     user on 2026-12-15: in the bottom left corner it was easy to miss): in a body's note,
     or as words on the drawing (`words` on ChainCanvas, `wordsIn` in `ScaleView.tsx`),
     white text that comes in a line at a time as the gulf's facts do.
@@ -4232,7 +4269,8 @@ the instructor's keys.
         near half looks larger, so the disk sat low. The pull-back ends with its focus
         moved along the galactic pole under the center until the disk's outline (at
         `DISK_RADIUS`) is centered, at the viewer's distance unless the disk would then
-        pass 0.92 of the area's height (`GALAXY_FIT`). The focus stays on the pole
+        pass 0.92 of the area's height or 0.96 of its width (`GALAXY_FIT`; the width since
+        2026-12-19, so the ends of the line across show on a phone). The focus stays on the pole
         through the center, so the slow turn keeps the disk where it is.
       - **The line across stays level as it turns** (`acrossEnds`, from the camera's yaw):
         the model's disk is round, so it's a diameter whatever the turn, and a line fixed to
@@ -4264,7 +4302,7 @@ the instructor's keys.
       1440 × 900, 1366 × 680, 2560 × 1300 and a phone's 390 × 844.
   - Its code is still in the client's main chunk, and its server functions (`viewChain`,
     `viewNeighbors`) answer in production, as the size comparison's does.
-- **The habitable zone** is the lab after that, planned in the Claude Doc
+- **The habitable zone** is the second lab, planned in the Claude Doc
   [Arcosmos habitable zone lab: the plan](https://claude.ai/artifact/DHuWodswiMGhRBjEJo9mPU):
   a chart of every archive planet's starlight against its star's temperature, with the zone
   as a slanted band, and the zone as rings in the system viewer. Phase 1 (data and model) was

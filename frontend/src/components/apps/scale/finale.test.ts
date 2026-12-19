@@ -408,23 +408,34 @@ describe("the whole Galaxy's view", () => {
     const area = { x: 0, y: 0, ...view };
     const camera = galaxyEnd({ ...opening, yaw: opening.yaw + yaw }, view, area);
     const project = projector(camera, view);
-    const ys = Array.from({ length: 96 }, (_, i) => {
+    const edge = Array.from({ length: 96 }, (_, i) => {
       const a = (2 * Math.PI * i) / 96;
       const r = DISK_RADIUS * 1000;
       return project([
         CENTER_AT[0] + r * Math.cos(a),
         CENTER_AT[1] + r * Math.sin(a),
         CENTER_AT[2],
-      ])!.y;
+      ])!;
     });
-    return { y0: Math.min(...ys), y1: Math.max(...ys), center: project(CENTER_AT)! };
+    const xs = edge.map((p) => p.x);
+    const ys = edge.map((p) => p.y);
+    return {
+      x0: Math.min(...xs),
+      x1: Math.max(...xs),
+      y0: Math.min(...ys),
+      y1: Math.max(...ys),
+      center: project(CENTER_AT)!,
+    };
   };
 
   it("puts the disk, not its center, in the middle of the frame, and fits it", () => {
     for (const view of frames) {
-      const { y0, y1, center } = diskBox(view);
+      const { x0, x1, y0, y1, center } = diskBox(view);
       expect((y0 + y1) / 2).toBeCloseTo(view.height / 2, 0);
       expect(y1 - y0).toBeLessThanOrEqual(0.92 * view.height + 1);
+      // The line across it ends inside the frame, on a phone too.
+      expect(x0).toBeGreaterThan(0);
+      expect(x1).toBeLessThan(view.width);
       expect(center.x).toBeCloseTo(view.width / 2, 6);
       // The near side is drawn larger, so the center sits above the middle.
       expect(center.y).toBeLessThan(view.height / 2);

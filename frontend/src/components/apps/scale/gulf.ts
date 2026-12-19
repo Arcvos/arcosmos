@@ -28,6 +28,8 @@ export interface Gulf {
   /** How many years light takes to cross it (its distance in light-years), and as printed. */
   years: number;
   yearsText: string;
+  /** Its one-sigma error, light-years; null without one. */
+  yearsError: number | null;
   /** In light-years with its uncertainty: "4.24646 ± 0.00028". */
   lightYears: string;
   /** Where it comes from: "SIMBAD's parallax of 768.0665 ± 0.0499 mas". */
@@ -109,6 +111,7 @@ export function gulfOf(object: ObjectData, catalogs: CatalogInfo[]): Gulf | null
     kmWords: largeInWords(km.value),
     years: ly.value,
     yearsText: inLy.value,
+    yearsError: ly.sigma || null,
     lightYears: inLy.text,
     source: distanceSource(m, catalogs),
   };

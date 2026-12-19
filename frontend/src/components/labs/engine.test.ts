@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
+  asks,
   check,
   infoOf,
   parseNumber,
+  promptOf,
   rounded,
   settled,
   stepAt,
@@ -70,6 +72,17 @@ describe("reading an answer", () => {
     expect(parseNumber("about 90")).toBeNaN();
     expect(parseNumber("0x10")).toBeNaN();
   });
+
+  it("reads a large number in words and in powers of ten", () => {
+    expect(parseNumber("27 million")).toBe(27e6);
+    expect(parseNumber("2.5 Billion")).toBe(2.5e9);
+    expect(parseNumber("29,000 thousand")).toBe(29e6);
+    expect(parseNumber("2.7 x 10^7")).toBe(2.7e7);
+    expect(parseNumber("2.7×10^7")).toBe(2.7e7);
+    expect(parseNumber("1.5 * 10^-2")).toBe(0.015);
+    expect(parseNumber("million")).toBeNaN();
+    expect(parseNumber("27 zillion")).toBeNaN();
+  });
 });
 
 describe("printing a number", () => {
@@ -79,6 +92,8 @@ describe("printing a number", () => {
     // Not cut to three decimal places, as toLocaleString alone would.
     expect(rounded(0.00055)).toBe("0.00055");
     expect(rounded(1234.6)).toBe("1,235");
+    expect(rounded(27_184_163)).toBe("27.2 million");
+    expect(rounded(4.0175e13)).toBe("40.2 trillion");
     expect(rounded(Number.NaN)).toBe("—");
   });
 });
@@ -104,6 +119,10 @@ describe("checking an answer", () => {
     expect(result.answer).toBe("50 %");
     expect(result.feedback).toContain("8 stars");
     expect(problem(question, "lots")).toMatch(/number/);
+    // One the next step answers on the drawing keeps the data's number back.
+    const held = answer({ ...question, later: "Press Next to see." }, "50");
+    expect(held.verdict).toBe("revealed");
+    expect(held.feedback).toBe("You predicted 50 %. Press Next to see.");
   });
 
   it("marks a number within its tolerance of what the page gives", () => {
@@ -194,6 +213,63 @@ describe("an activity's steps", () => {
   });
 });
 
+describe("a step to watch, and one with the page's numbers", () => {
+  const watched: Activity<Shown, object> = {
+    ...ACTIVITY,
+    steps: [
+      {
+        id: "watch",
+        title: "Watch",
+        prompt: ["Just look."],
+        state: {},
+        question: { kind: "look" },
+        explain: "",
+      },
+      {
+        id: "counted",
+        title: "Counted",
+        prompt: (s) => [`The page shows ${s.count}.`],
+        state: {},
+        question: { kind: "text", ask: "Why?" },
+        explain: "Because.",
+      },
+    ],
+  };
+  const source: ReportSource = { lab: "", about: "", data: "", stepUrl: () => "" };
+
+  it("asks nothing of the first, and waits for the second's numbers", () => {
+    const [watch, counted] = watched.steps;
+    expect(asks(watch)).toBe(false);
+    expect(asks(counted)).toBe(true);
+    expect(problem(watch.question, null)).toMatch(/no question/);
+    expect(promptOf(watch, null)).toEqual(["Just look."]);
+    expect(promptOf(counted, null)).toEqual([]);
+    expect(promptOf(counted, SHOWN)).toEqual(["The page shows 8."]);
+  });
+
+  it("leaves the first out of the report, and prints the second as the page gave it", () => {
+    const html = reportHtml({
+      activity: watched,
+      situation: SHOWN,
+      source,
+      outcomes: {},
+      date: "December 19, 2026",
+    });
+    expect(html).not.toContain("Just look.");
+    expect(html).toContain("2. Counted");
+    expect(html).toContain("The page shows 8.");
+    expect(html).toContain("0 of 1 questions answered");
+    const key = reportHtml({
+      activity: watched,
+      source,
+      keys: { counted: "Eight." },
+      date: "December 19, 2026",
+    });
+    expect(key).toContain("The page gives this step's text");
+    expect(key.match(/Full answer/g)).toHaveLength(1);
+  });
+});
+
 describe("the report", () => {
   const source: ReportSource = {
     lab: "Sample lab",
@@ -223,7 +299,7 @@ describe("the report", () => {
     expect(html).not.toContain("<b>Left</b>");
     expect(html).toContain("Left &amp; only left.");
     expect(html).toContain("2 tries");
-    expect(html).toContain("1 of 2 steps answered");
+    expect(html).toContain("1 of 2 questions answered");
     expect(html.match(/Not answered\./g)).toHaveLength(1);
     expect(html).not.toContain("Full answer");
     expect(html).toContain("step=2&amp;a=&lt;b&gt;");

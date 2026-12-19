@@ -63,7 +63,7 @@ export function finaleWords(): string[] {
   return [
     "And this is only the closest one.",
     "Our galaxy holds hundreds of billions of stars.",
-    `The Sun is about ${lightYears(R0, 1000)} light-years from its center.`,
+    `The Sun is about ${GALAXY_LY.toCenter.toLocaleString("en-US")} light-years from its center.`,
   ];
 }
 
@@ -356,7 +356,7 @@ export function turnTo(from: Camera, to: Camera, k: number): Camera {
  * down on it at a slant, its near side is drawn larger, so centered on its center the disk ran
  * off the bottom of the screen and left a wide gap above. Its focus is lowered under the center
  * (galaxyFit), so the slow turn about it keeps the center still on the screen; and it's drawn
- * smaller where the disk wouldn't fit the area's height.
+ * smaller where the disk wouldn't fit the area.
  */
 export function galaxyEnd(opening: Camera, view: View, area: Area): Camera {
   const camera = galaxyCamera(opening, SUN_AT);
@@ -368,8 +368,11 @@ export function galaxyEnd(opening: Camera, view: View, area: Area): Camera {
   };
 }
 
-/** How much of the free area's height the disk may span at most, to its edge (DISK_RADIUS). */
-const GALAXY_FIT = 0.92;
+/**
+ * How much of the free area's height and width the disk may span at most, to its edge
+ * (DISK_RADIUS), where the line across it ends.
+ */
+const GALAXY_FIT = { height: 0.92, width: 0.96 };
 
 /**
  * How far the camera that shows the whole Galaxy is from its focus, and how far that focus is
@@ -391,15 +394,16 @@ function galaxyFit(view: View, area: Area) {
   const boxAt = (distance: number, lift: number) => {
     const focus: Vec3 = [CENTER_AT[0], CENTER_AT[1], CENTER_AT[2] + lift];
     const project = projector({ ...own, focus, distance }, view);
-    let y0 = Infinity;
-    let y1 = -Infinity;
+    const box = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
     for (const p of disk) {
       const q = project(p);
       if (!q) return null;
-      y0 = Math.min(y0, q.y);
-      y1 = Math.max(y1, q.y);
+      box.x0 = Math.min(box.x0, q.x);
+      box.x1 = Math.max(box.x1, q.x);
+      box.y0 = Math.min(box.y0, q.y);
+      box.y1 = Math.max(box.y1, q.y);
     }
-    return { y0, y1 };
+    return box;
   };
   // Lifting the focus lifts the eye with it, which moves the disk down the screen by about
   // the lift's share of the view square to it; a few steps take up what that misses.
@@ -415,8 +419,12 @@ function galaxyFit(view: View, area: Area) {
     return box ? { box, lift } : null;
   };
   const fits = (distance: number) => {
-    const at = centered(distance);
-    return at !== null && at.box.y1 - at.box.y0 <= GALAXY_FIT * area.height;
+    const box = centered(distance)?.box;
+    return (
+      box !== undefined &&
+      box.y1 - box.y0 <= GALAXY_FIT.height * area.height &&
+      box.x1 - box.x0 <= GALAXY_FIT.width * area.width
+    );
   };
   // The viewer's own distance where the disk fits; else the nearest at which it does.
   let distance = own.distance;
@@ -564,20 +572,25 @@ export function acrossEnds(yaw: number): [Vec3, Vec3] {
   return [end(-1), end(1)];
 }
 
-/** Light-years, rounded to `step`, written out: "27,000". */
+/** Kiloparsecs in light-years, rounded to `step`. */
 function lightYears(kpc: number, step: number) {
-  return (Math.round((kpc * 1000 * LY_PER_PC) / step) * step).toLocaleString("en-US");
+  return Math.round((kpc * 1000 * LY_PER_PC) / step) * step;
 }
 
 /**
- * What the two lines over the whole Galaxy say: the Sun's distance from the center the
- * Galaxy is drawn with (R0), to the thousand light-years, and the disk's width, to the ten
- * thousand.
+ * The Galaxy's measures, in light-years: the Sun's distance from the center the Galaxy is
+ * drawn with (R0), to the thousand, and the disk's width, to the ten thousand.
  */
+export const GALAXY_LY = {
+  toCenter: lightYears(R0, 1000),
+  across: lightYears(2 * DISK_RADIUS, 10_000),
+};
+
+/** What the two lines over the whole Galaxy say: its measures, written out. */
 export function measureWords() {
   return {
-    toCenter: `${lightYears(R0, 1000)} light-years`,
-    across: `About ${lightYears(2 * DISK_RADIUS, 10_000)} light-years across`,
+    toCenter: `${GALAXY_LY.toCenter.toLocaleString("en-US")} light-years`,
+    across: `About ${GALAXY_LY.across.toLocaleString("en-US")} light-years across`,
   };
 }
 

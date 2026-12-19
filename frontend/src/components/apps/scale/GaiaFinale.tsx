@@ -26,6 +26,7 @@ import { OWN_NODE, startStarLayer } from "#/components/apps/gaia/starlayer/rende
 import { LY_PER_PC, type MapStar, type Vec3 } from "#/components/apps/gaia/stars";
 import { useViewport, ViewportScope } from "#/components/apps/viewport/Viewport";
 import type { Insets } from "#/components/apps/viewport/insets";
+import { useWide } from "#/components/labs/shell/LabFrame";
 import type { Area } from "./chain";
 import {
   acrossEnds,
@@ -198,6 +199,12 @@ function areaOf(view: View, insets: Insets): Area {
  * sequence's drawing fading away. Going back, the sequence's drawing returns and flies out to
  * the whole Galaxy again, its words and lines shown. `leaving` fades it all away, back to the
  * chain's scenes.
+ *
+ * In a `lab`, the step's card has the row for the Gaia viewer's buttons, and takes a column off
+ * one side, or the lower half of a phone's screen. The viewer's camera looks at the middle of
+ * what it's drawn on, so the finale reaches as far past the frame's other side, unseen, and
+ * that middle is the middle of what the card leaves. On a phone the card says what the words
+ * over the drawing would, where there's no room for both.
  */
 export function GaiaFinale({
   stage,
@@ -205,6 +212,7 @@ export function GaiaFinale({
   stars,
   distance,
   words,
+  lab = false,
   controls,
   onStep,
   onPick,
@@ -216,7 +224,8 @@ export function GaiaFinale({
   distance: string;
   /** What the sequence says, a line at a time (finale.ts, finaleWords). */
   words: string[];
-  /** The explore scene's row for the Gaia viewer's buttons (ViewportControls). */
+  lab?: boolean;
+  /** The explore scene's row for the Gaia viewer's buttons (ViewportControls), but in a lab. */
   controls: HTMLElement | null;
   /** Steps through the scenes, from the drawing's keys. */
   onStep: (by: number) => void;
@@ -224,6 +233,13 @@ export function GaiaFinale({
   onPick: (picked: FinalePick | null) => void;
 }) {
   const outer = useViewport();
+  const wide = useWide();
+  const { top, bottom, left, right } = outer.insets;
+  const beyond = {
+    left: lab ? Math.max(0, right - left) : 0,
+    top: lab ? Math.max(0, bottom - top) : 0,
+  };
+  const insets = { top: top + beyond.top, bottom, left: left + beyond.left, right };
   // The Gaia viewer, once the sequence's camera is home (or at once, opening on it); the
   // sequence's own drawing, unless it has handed over; and whether it's fading over the viewer.
   const [map, setMap] = useState(stage === "explore");
@@ -263,33 +279,33 @@ export function GaiaFinale({
         leaving ? "opacity-0" : "opacity-100",
         (leaving || !map) && "pointer-events-none",
       )}
+      style={{ left: -beyond.left, top: -beyond.top }}
     >
-      {map && (
-        <ViewportScope
-          value={{
-            fullscreen: outer.fullscreen,
-            toggleFullscreen: outer.toggleFullscreen,
-            exitFullscreen: outer.exitFullscreen,
-            insets: outer.insets,
-            controls,
-          }}
-        >
-          <ExploreMap stars={stars} onPick={onPick} />
-        </ViewportScope>
-      )}
-      {own && (
-        <SequenceDrawing
-          stage={stage}
-          revisit={own.revisit}
-          stars={stars}
-          distance={distance}
-          words={words}
-          faded={handing}
-          under={map}
-          onHome={() => setMap(true)}
-          onStep={onStep}
-        />
-      )}
+      <ViewportScope
+        value={{
+          fullscreen: outer.fullscreen,
+          toggleFullscreen: outer.toggleFullscreen,
+          exitFullscreen: outer.exitFullscreen,
+          insets,
+          controls: lab ? outer.controls : controls,
+        }}
+      >
+        {map && <ExploreMap stars={stars} onPick={onPick} />}
+        {own && (
+          <SequenceDrawing
+            stage={stage}
+            revisit={own.revisit}
+            stars={stars}
+            distance={distance}
+            words={words}
+            quiet={lab && !wide}
+            faded={handing}
+            under={map}
+            onHome={() => setMap(true)}
+            onStep={onStep}
+          />
+        )}
+      </ViewportScope>
     </div>
   );
 }
@@ -376,6 +392,7 @@ function SequenceDrawing({
   stars,
   distance,
   words,
+  quiet,
   faded,
   under,
   onHome,
@@ -387,6 +404,8 @@ function SequenceDrawing({
   stars: FinaleStars;
   distance: string;
   words: string[];
+  /** Leave the words out: a lab's card says them. */
+  quiet: boolean;
   faded: boolean;
   under: boolean;
   onHome: () => void;
@@ -1108,6 +1127,7 @@ function SequenceDrawing({
         </div>
         <div
           className="pointer-events-none absolute flex w-max max-w-[min(30rem,calc(100%-2rem))] -translate-x-1/2 flex-col items-center gap-2 text-center text-balance [text-shadow:0_1px_4px_rgb(0_0_0/0.9)]"
+          hidden={quiet}
           style={{
             left: `calc((100% + ${insets.left - insets.right}px) / 2)`,
             bottom: `calc(${insets.bottom}px + 9%)`,

@@ -12,7 +12,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useViewport, ViewportScope } from "#/components/apps/viewport/Viewport";
 import type { Insets } from "#/components/apps/viewport/insets";
-import { settled, type Activity } from "./engine";
+import { asks, settled, type Activity } from "./engine";
 import { LabStepBody, type LabTool, type PageLink } from "./LabStep";
 import type { ReportSource } from "./report";
 import { LabCard } from "./shell/LabCard";
@@ -38,7 +38,8 @@ const GUESS = { top: 72 + GAP, right: 72 + 400 + GAP };
 
 /**
  * An activity's steps along the frame's top, at its right over the instrument, each answered
- * one full; Finish on the last leads to the report.
+ * one full, and each one with no question once it's passed; Finish on the last leads to the
+ * report.
  */
 export function ActivitySteps<S, D>({
   activity,
@@ -55,7 +56,10 @@ export function ActivitySteps<S, D>({
   const { steps } = activity;
   return (
     <LabSteps
-      steps={steps.map((s) => ({ title: s.title, done: settled(answers.outcomes[s.id]) }))}
+      steps={steps.map((s, i) => ({
+        title: s.title,
+        done: asks(s) ? settled(answers.outcomes[s.id]) : i < index,
+      }))}
       index={index}
       link={link}
       place="right"

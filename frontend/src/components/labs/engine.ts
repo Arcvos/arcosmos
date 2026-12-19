@@ -1,6 +1,6 @@
 // The lab engine: what an activity is made of, and how an answer is checked. An activity is
 // a list of steps; each sets its instrument (the H-R diagram, say), says what to look at, and
-// asks one question. It knows no instrument: `S` is what an instrument shows when a question
+// asks one question, or none (`look`). It knows no instrument: `S` is what an instrument shows when a question
 // is answered (its "situation"), and `D` the state a step puts it in. An instrument says
 // what those are, and adds its own kinds of task (components/apps/hr/lab.ts).
 //
@@ -20,7 +20,8 @@ export interface Problem {
   problem: string;
 }
 
-export type Question<S> =
+/** A question with something to answer. */
+export type Asked<S> =
   | { kind: "choice"; ask: string; options: string[]; answer: number }
   /** A guess made before looking, then shown beside the data's own number. Not marked. */
   | {
@@ -28,6 +29,11 @@ export type Question<S> =
       ask: string;
       unit: string;
       actual: (s: S) => { value: number; text: string };
+      /**
+       * What to say in place of the data's number, for a prediction the next step answers on
+       * the drawing: "Press Next to fly there." That step's text should give the number.
+       */
+      later?: string;
     }
   /** A number worked out from the instrument, right within `tolerance` (a fraction of it). */
   | {
@@ -53,12 +59,18 @@ export type Question<S> =
   /** A few sentences, kept for the report and not marked. */
   | { kind: "text"; ask: string };
 
+/** What a step asks, or nothing: `look` is a step to watch, left out of the answers and the report. */
+export type Question<S> = Asked<S> | { kind: "look" };
+
 export interface Step<S, D> {
   /** Its name in the saved answers: unique in its activity, and never reused for another. */
   id: string;
   title: string;
-  /** What to look at, a paragraph each. */
-  prompt: string[];
+  /**
+   * What to look at, a paragraph each. As a function of what the instrument shows, for a
+   * question worked out from the page's own numbers.
+   */
+  prompt: string[] | ((s: S) => string[]);
   /** The instrument as the step opens it. */
   state: D;
   /**
@@ -69,7 +81,7 @@ export interface Step<S, D> {
   /** Shows the instrument's controls, for a step that asks the student to change them. */
   controls?: boolean;
   question: Question<S>;
-  /** What the answer shows, given once the step is answered. */
+  /** What the answer shows, given once the step is answered. Empty for a `look`, which has none. */
   explain: string | ((s: S) => string);
   /** Another page that shows the same thing another way, opened in a new tab. */
   link?: { label: string; href: string };
@@ -109,6 +121,17 @@ export interface Outcome extends Checked {
   attempts: number;
 }
 
+/** A step's paragraphs; none while a step that needs the instrument's numbers lacks them. */
+export function promptOf<S, D>(step: Step<S, D>, s: S | null): string[] {
+  if (typeof step.prompt !== "function") return step.prompt;
+  return s === null ? [] : step.prompt(s);
+}
+
+/** Whether a step asks something, rather than only showing it. */
+export function asks(step: Step<never, unknown>) {
+  return step.question.kind !== "look";
+}
+
 /** Whether a step's answer is final: right, or of a kind that isn't marked. */
 export function settled(outcome: Outcome | undefined) {
   return outcome !== undefined && outcome.verdict !== "incorrect";
@@ -131,15 +154,38 @@ export function stepAt<S, D>(activity: Activity<S, D>, index: number) {
   };
 }
 
-/** A typed number: "93", "93 %", "1,234", "2.5e3". NaN for anything else. */
+/** The words a large number is typed and printed with, largest first. */
+const LARGE: [word: string, size: number][] = [
+  ["trillion", 1e12],
+  ["billion", 1e9],
+  ["million", 1e6],
+  ["thousand", 1e3],
+];
+
+/**
+ * A typed number: "93", "93 %", "1,234", "2.5e3", "2.5 × 10^3", "27 million". NaN for anything
+ * else.
+ */
 export function parseNumber(input: string) {
-  const text = input.replaceAll(",", "").replace(/%|\s/g, "");
-  return /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(text) ? Number(text) : NaN;
+  let text = input.toLowerCase().replaceAll(",", "").replace(/%|\s/g, "");
+  const word = LARGE.find(([name]) => text.endsWith(name));
+  if (word) text = text.slice(0, -word[0].length);
+  text = text.replace(/[x×*]10\^?(?=[+-]?\d+$)/, "e");
+  if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/.test(text)) return NaN;
+  return Number(text) * (word?.[1] ?? 1);
 }
 
-/** A number as feedback prints it: three significant digits, whole above a hundred. */
-export function rounded(value: number) {
+/**
+ * A number as feedback prints it: three significant digits, whole above a hundred, in words
+ * from a million ("27.2 million").
+ */
+export function rounded(value: number): string {
   if (!Number.isFinite(value)) return "—";
+  const large = LARGE.find(([, size]) => size >= 1e6 && Math.abs(value) >= size);
+  if (large) {
+    const [word, size] = large;
+    return `${(value / size).toLocaleString("en-US", { maximumSignificantDigits: 3 })} ${word}`;
+  }
   // Below a hundred, the digits as written: toLocaleString alone keeps three decimal places,
   // so 0.000550 would print as 0.001.
   return Math.abs(value) >= 100
@@ -171,11 +217,11 @@ export function check<S>(
     case "predict": {
       const guess = parseNumber(String(input ?? ""));
       if (Number.isNaN(guess)) return { problem: "Type your prediction as a number first." };
-      const actual = question.actual(s);
+      const told = question.later ?? `The data gives ${question.actual(s).text}.`;
       return {
         answer: `${rounded(guess)} ${question.unit}`,
         verdict: "revealed",
-        feedback: `You predicted ${rounded(guess)} ${question.unit}. The data gives ${actual.text}.`,
+        feedback: `You predicted ${rounded(guess)} ${question.unit}. ${told}`,
       };
     }
     case "number": {
@@ -199,5 +245,7 @@ export function check<S>(
       if (!text) return { problem: "Write your answer first." };
       return { answer: text, verdict: "recorded", feedback: "Saved for your report." };
     }
+    case "look":
+      return { problem: "This step has no question." };
   }
 }

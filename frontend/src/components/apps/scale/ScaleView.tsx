@@ -16,18 +16,22 @@ import {
 import { outcomeOf, radiusLine, type Outcome } from "#/components/apps/sizes/outcome";
 import { ratioAbout } from "#/components/apps/sizes/radius";
 import { diagramPlanet } from "#/components/apps/system/orbits";
+import { stepAt } from "#/components/labs/engine";
+import { LabActivity } from "#/components/labs/LabActivity";
 import type { PageLink } from "#/components/labs/LabStep";
 import { LabCard } from "#/components/labs/shell/LabCard";
 import { LabDrawer } from "#/components/labs/shell/LabDrawer";
 import { useLabShell, useWide } from "#/components/labs/shell/LabFrame";
 import { NoteCard, NoteChip, NoteTitle, NoteValues } from "#/components/labs/shell/LabNote";
 import { LabSteps } from "#/components/labs/shell/LabSteps";
+import { useAnswers } from "#/components/labs/useAnswers";
 import type { viewChain, viewNeighbors } from "#/server/scale";
 import { bodiesOf, type Far, type Orbit } from "./chain";
 import { ChainCanvas, type ChainBody, type Fact, type GulfFacts } from "./ChainCanvas";
 import { finaleStars, finaleWords, type FinaleStars } from "./finale";
 import { GaiaFinale, type FinalePick } from "./GaiaFinale";
 import { auInKm, gulfOf, inAu, largeInWords, lightTimeText, type Gulf } from "./gulf";
+import { lightYearsInWords, situationOf, type ScaleLab } from "./lab";
 import { isFinale, type ScaleScene } from "./prototype";
 
 /**
@@ -97,6 +101,10 @@ interface Body {
  * The finale's scenes follow (GaiaFinale, finale.ts): the same two stars drawn by the Gaia
  * viewer's renderer among the stars around them (`neighbors`), out to the whole Galaxy, then
  * the Gaia viewer itself to explore. The chain's canvas stays on the gulf under them.
+ *
+ * It has two modes. On its own it plays its scenes and asks nothing. Handed a `lab`, it runs
+ * an activity's steps: each opens its scene and asks its question on the step's card at the
+ * right (LabActivity), so the cards at the corner go, and a body's details open at the left.
  */
 export function ScaleView({
   chain,
@@ -106,6 +114,7 @@ export function ScaleView({
   link,
   finish,
   onScene,
+  lab,
 }: {
   chain: Chain;
   /** The stars around the Sun, for the finale's scenes. */
@@ -117,8 +126,10 @@ export function ScaleView({
   link: (index: number) => PageLink;
   /** Where the last scene leads, and what its button says. */
   finish?: { link: PageLink; label: string };
-  /** Goes to the scene at an index, from the drawing's keys. */
+  /** Goes to the scene at an index, or in a lab to the activity's step, from the drawing's keys. */
   onScene: (index: number) => void;
+  /** An activity to run, its step's scene given as `scene`: on a lab's page. */
+  lab?: ScaleLab;
 }) {
   const { chrome } = useLabShell();
   const wide = useWide();
@@ -177,7 +188,17 @@ export function ScaleView({
       ),
     [gulfs],
   );
-  const gulfFacts = useGulfFacts(scenes, gulfs, planetOrbits);
+  const allGulfFacts = useGulfFacts(scenes, gulfs, planetOrbits);
+  // On a phone a lab's card leaves the gulf a band, with room under the ruler for one fact: how
+  // long light takes, which the pulse running it shows.
+  const brief = lab !== undefined && !wide;
+  const gulfFacts = useMemo(
+    () =>
+      allGulfFacts && brief
+        ? { ...allGulfFacts, facts: [], light: allGulfFacts.light.slice(0, 1) }
+        : allGulfFacts,
+    [allGulfFacts, brief],
+  );
 
   // The chain's own scenes, which its canvas draws; the finale's come after them.
   const chainScenes = useMemo(
@@ -202,6 +223,27 @@ export function ScaleView({
   }, [finaleScene]);
   const [exploreControls, setExploreControls] = useState<HTMLElement | null>(null);
   const [picked, setPicked] = useState<FinalePick | null>(null);
+
+  // A lab's step, or its report one past the last, and what it's checked against.
+  const answers = useAnswers(lab ? `${lab.id}/${lab.activity.id}` : null);
+  const stepIndex = lab ? stepAt(lab.activity, lab.index).index : 0;
+  const asking = lab !== undefined;
+  const situation = useMemo(
+    () =>
+      asking && bodies.length === chain.sides.length
+        ? situationOf({
+            sides: bodies.map(({ side }, i) => ({
+              query: chain.sides[i].query,
+              side,
+              gulf: gulfOf(side.object, side.catalogs),
+            })),
+            orbits: planetOrbits,
+            picked,
+            year: new Date().getFullYear(),
+          })
+        : null,
+    [asking, bodies, chain, planetOrbits, picked],
+  );
 
   // The body whose details are open, kept while the drawer slides away.
   const [details, setDetails] = useState<{ index: number; open: boolean } | null>(null);
@@ -245,8 +287,9 @@ export function ScaleView({
   // Under the finale's scenes, the chain's canvas stays on its last: the gulf.
   const chainIndex = Math.min(index, chainScenes.length - 1);
   const step = (by: number) => {
-    const next = index + by;
-    if (next >= 0 && next < scenes.length) onScene(next);
+    const next = (lab ? stepIndex : index) + by;
+    const last = lab ? lab.activity.steps.length : scenes.length - 1;
+    if (next >= 0 && next <= last) onScene(next);
   };
   const current = chainScenes[chainIndex];
   const shown = details ? bodies[details.index] : null;
@@ -280,7 +323,8 @@ export function ScaleView({
    */
   const wordsIn = (s: number): Fact[] | null => {
     const sc = chainScenes[s];
-    if (sc.kind !== "orbits" || planetOrbits.length === 0) return null;
+    // In a lab the step's card says it: beside that card there's no room for it but on the orbits.
+    if (lab || sc.kind !== "orbits" || planetOrbits.length === 0) return null;
     if (sc.mark) return markFacts(bodies[sc.sun].drawn, planetOrbits, sc.mark);
     return wide ? null : placeFacts(bodies[sc.body].drawn, planetOrbits);
   };
@@ -292,7 +336,7 @@ export function ScaleView({
         : "The API gave no planets' orbits."
       : null;
 
-  return (
+  const drawn = (
     <>
       <ChainCanvas
         bodies={drawing}
@@ -314,11 +358,76 @@ export function ScaleView({
           stars={finale.stars}
           distance={finale.distance}
           words={FINALE_WORDS}
+          lab={lab !== undefined}
           controls={exploreControls}
           onStep={step}
           onPick={setPicked}
         />
       )}
+    </>
+  );
+  const drawer = (
+    <LabDrawer
+      open={details?.open ?? false}
+      title={shown?.name ?? ""}
+      side={lab ? "left" : "right"}
+      onClose={close}
+    >
+      {shown && (
+        <>
+          {shown.summary.map((sentence) => (
+            <p key={sentence} className="text-sm leading-relaxed text-foreground/85">
+              {sentence}
+            </p>
+          ))}
+          <RadiusBlock
+            object={shown.side.object}
+            catalogs={shown.side.catalogs}
+            whiteDwarf={false}
+          />
+        </>
+      )}
+    </LabDrawer>
+  );
+  const exploring =
+    finaleScene?.stage === "explore" && !(lab && stepIndex === lab.activity.steps.length);
+  const pickedStar = exploring && picked && (
+    <p className="text-sm leading-snug">
+      <span className="font-semibold text-foreground">{picked.name}</span>
+      {picked.lightYears !== null && (
+        <span className="text-muted-foreground">
+          , about {lightYearsInWords(picked.lightYears)} light-years from the Sun
+        </span>
+      )}
+    </p>
+  );
+  const starsProblem = finaleScene && finale && "problem" in finale ? finale.problem : null;
+
+  if (lab) {
+    const trouble =
+      starsProblem ?? (orbitsMissing && `The planets' orbits couldn't be drawn: ${orbitsMissing}`);
+    return (
+      <>
+        <LabActivity
+          activity={lab.activity}
+          index={stepIndex}
+          situation={situation}
+          answers={answers}
+          link={lab.link}
+          source={lab.source}
+          drawing={drawn}
+          picked={pickedStar}
+        >
+          {trouble && <p className="text-sm leading-relaxed text-muted-foreground">{trouble}</p>}
+        </LabActivity>
+        {drawer}
+      </>
+    );
+  }
+
+  return (
+    <>
+      {drawn}
       <LabSteps
         steps={scenes.map((s, i) => ({ title: s.title, done: i < index }))}
         index={index}
@@ -345,21 +454,12 @@ export function ScaleView({
             aria-label="The map's view"
             className="flex flex-wrap items-center gap-1 empty:hidden"
           />
-          {picked && (
-            <p className="text-sm leading-snug">
-              <span className="font-semibold text-foreground">{picked.name}</span>
-              {picked.lightYears !== null && (
-                <span className="text-muted-foreground">
-                  , {lightYearsText(picked.lightYears)} from the Sun
-                </span>
-              )}
-            </p>
-          )}
+          {pickedStar}
         </LabCard>
       )}
-      {finaleScene && finale && "problem" in finale && (
+      {starsProblem && (
         <LabCard label="Why the stars can't be drawn" eyebrow="Can't draw the stars">
-          <p className="text-sm leading-relaxed text-foreground/85">{finale.problem}</p>
+          <p className="text-sm leading-relaxed text-foreground/85">{starsProblem}</p>
         </LabCard>
       )}
       {orbitsMissing && (
@@ -369,22 +469,7 @@ export function ScaleView({
           </p>
         </LabCard>
       )}
-      <LabDrawer open={details?.open ?? false} title={shown?.name ?? ""} onClose={close}>
-        {shown && (
-          <>
-            {shown.summary.map((sentence) => (
-              <p key={sentence} className="text-sm leading-relaxed text-foreground/85">
-                {sentence}
-              </p>
-            ))}
-            <RadiusBlock
-              object={shown.side.object}
-              catalogs={shown.side.catalogs}
-              whiteDwarf={false}
-            />
-          </>
-        )}
-      </LabDrawer>
+      {drawer}
     </>
   );
 }
@@ -488,11 +573,6 @@ function useFinale(
     }
     return { stars, distance: `${roundToSignificant(gulf.years, 3)} light-years` };
   }, [scenes, bodies, gulfs, neighbors]);
-}
-
-/** A star's distance from the Sun on the explore scene's card: "about 8.6 light-years". */
-function lightYearsText(ly: number) {
-  return `about ${Number(roundToSignificant(ly, 3)).toLocaleString("en-US")} light-years`;
 }
 
 /**

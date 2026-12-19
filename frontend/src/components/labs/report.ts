@@ -1,7 +1,7 @@
 // An activity as a page to print or save as a PDF: a student's answers to hand in, or the
 // instructor's key. A document of its own, black on white, printed from a hidden frame, so
 // it doesn't depend on how the site prints.
-import type { Activity, Outcome } from "./engine";
+import { asks, promptOf, type Activity, type Outcome } from "./engine";
 
 function escape(text: string) {
   return text
@@ -54,10 +54,11 @@ export interface ReportSource {
 /**
  * The report as an HTML document. With `outcomes`, a student's: each step's question, their
  * answer and how it came out. With `keys` (each step's full answer, by step id), the
- * instructor's key.
+ * instructor's key. A step that asks nothing is left out, the others keeping their numbers.
  */
 export function reportHtml<S, D>({
   activity,
+  situation = null,
   source,
   outcomes,
   keys,
@@ -65,6 +66,8 @@ export function reportHtml<S, D>({
   date,
 }: {
   activity: Activity<S, D>;
+  /** What the instrument shows, for the steps whose text takes its numbers from it; a key has none. */
+  situation?: S | null;
   source: ReportSource;
   outcomes?: Record<string, Outcome>;
   keys?: Record<string, string>;
@@ -74,6 +77,12 @@ export function reportHtml<S, D>({
 }) {
   const steps = activity.steps.map((step, i) => {
     const { question } = step;
+    if (question.kind === "look") return "";
+    const paragraphs = promptOf(step, situation);
+    const prompt =
+      paragraphs.length > 0
+        ? paragraphs.map((p) => `<p>${escape(p)}</p>`).join("")
+        : `<p class="none">The page gives this step's text, with its own numbers.</p>`;
     const outcome = outcomes?.[step.id];
     const options =
       question.kind === "choice"
@@ -92,7 +101,7 @@ export function reportHtml<S, D>({
     const url = escape(source.stepUrl(i));
     return `<section>
       <h2>${i + 1}. ${escape(step.title)}</h2>
-      ${step.prompt.map((p) => `<p>${escape(p)}</p>`).join("")}
+      ${prompt}
       <p><strong>${escape(question.ask)}</strong></p>
       ${options}
       ${body}
@@ -100,12 +109,13 @@ export function reportHtml<S, D>({
       <p><a href="${url}">${url}</a></p>
     </section>`;
   });
-  const answered = activity.steps.filter((s) => outcomes?.[s.id] !== undefined).length;
+  const asking = activity.steps.filter(asks);
+  const answered = asking.filter((s) => outcomes?.[s.id] !== undefined).length;
   const meta = keys
     ? `<span>Instructor's key</span><span>${escape(date)}</span>`
     : `<span>Name: ${student?.trim() ? escape(student.trim()) : "____________________"}</span>
        <span>${escape(date)}</span>
-       <span>${answered} of ${activity.steps.length} steps answered</span>`;
+       <span>${answered} of ${asking.length} questions answered</span>`;
   return `<!doctype html>
 <html lang="en">
 <head>

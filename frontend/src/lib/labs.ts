@@ -12,6 +12,7 @@
 // Labs still being built are listed in upcoming/upcoming.ts there, as a card each (UPCOMING).
 import type { HrActivity } from "#/components/apps/hr/lab";
 import type { HzActivity } from "#/components/apps/hz/lab";
+import type { ScaleActivity } from "#/components/apps/scale/lab";
 import { stepAt, type Activity } from "#/components/labs/engine";
 import type { LabImage } from "#/components/labs/LabCard";
 import type { PageLink } from "#/components/labs/LabStep";
@@ -28,15 +29,22 @@ export type LabActivity = Activity<never, object>;
 
 /**
  * The instrument a lab's activities run on, with its activities: the H–R diagram
- * (components/apps/hr/lab.ts), or the habitable zone's chart and system view
- * (components/apps/hz/lab.ts). Each has a lab interface, and a branch in the activity's route.
+ * (components/apps/hr/lab.ts), the habitable zone's chart and system view
+ * (components/apps/hz/lab.ts), or the scale of the universe (components/apps/scale/lab.ts).
+ * Each has a lab interface, and a branch in the activity's route.
  */
 export type LabInstrument =
   | { instrument: "hr"; activities: HrActivity[] }
-  | { instrument: "habitable-zone"; activities: HzActivity[] };
+  | { instrument: "habitable-zone"; activities: HzActivity[] }
+  | { instrument: "scale"; activities: ScaleActivity[] };
 
 /** A lab, as its lab.ts gives it. */
 export type Lab = LabInstrument & {
+  /**
+   * Still being built: offered only under `vp dev` (and in tests), where it takes its
+   * upcoming card's place. The deployed site shows that card, and has no page for the lab.
+   */
+  draft?: boolean;
   /** Its folder's name: its pages' path segment, and with an activity's id its saved answers' name. */
   id: string;
   title: string;
@@ -60,9 +68,10 @@ export type Lab = LabInstrument & {
 
 const found = import.meta.glob<{ LAB: Lab }>("../../private/labs/*/lab.ts", { eager: true });
 
-/** Every lab this copy has, by id. */
+/** Every lab this copy offers, by id: the drafts only in development. */
 export const LABS: Lab[] = Object.values(found)
   .map(({ LAB }) => LAB)
+  .filter((lab) => !lab.draft || import.meta.env.DEV)
   .sort((a, b) => a.id.localeCompare(b.id));
 
 /** The folder each lab was found in, by its lab.ts's path: a lab's id must be its folder's name. */
@@ -84,8 +93,10 @@ const upcoming = import.meta.glob<{ UPCOMING: UpcomingLab[] }>(
   { eager: true },
 );
 
-/** The labs this copy is building, in the order its list gives. */
-export const UPCOMING: UpcomingLab[] = Object.values(upcoming).flatMap((file) => file.UPCOMING);
+/** The labs this copy is building, in the order its list gives, less any it offers already. */
+export const UPCOMING: UpcomingLab[] = Object.values(upcoming)
+  .flatMap((file) => file.UPCOMING)
+  .filter(({ id }) => !LABS.some((lab) => lab.id === id));
 
 export function labOf(id: string | undefined) {
   return LABS.find((lab) => lab.id === id) ?? null;

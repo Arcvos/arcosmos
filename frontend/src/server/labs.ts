@@ -2,6 +2,7 @@
 // instruments' own server functions; what is here is what a student mustn't be handed: the
 // instructor's keys, which never enter the browser's bundle.
 import { createServerFn } from "@tanstack/react-start";
+import { labOf } from "#/lib/labs";
 import { api } from "./api";
 import { sessionCookie } from "./session";
 
@@ -50,7 +51,7 @@ export const labKey = createServerFn({ method: "GET" })
         ? { error: { code: body.error.code, message: body.error.message } }
         : { error: { code: "unavailable", message: "Your account couldn't be checked." } };
     }
-    const keys = keyTo(lab, activity);
+    const keys = labOf(lab) && keyTo(lab, activity);
     if (!keys) return { error: { code: "not_found", message: "There is no such activity." } };
     return { data: { keys } };
   });

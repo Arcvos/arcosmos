@@ -16,7 +16,16 @@ import { CHIP, MAIN, PLAIN_BUTTON, QUIET } from "#/components/apps/viewport/surf
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Textarea } from "#/components/ui/textarea";
-import { check, settled, type Activity, type Outcome, type Step } from "./engine";
+import {
+  asks,
+  check,
+  promptOf,
+  settled,
+  type Activity,
+  type Asked,
+  type Outcome,
+  type Step,
+} from "./engine";
 import { printHtml, reportDate, reportHtml, type ReportSource } from "./report";
 import type { useAnswers } from "./useAnswers";
 
@@ -148,7 +157,7 @@ export function LabStep<S, D>({
           {step && (
             <PageAnchor
               link={link(index + 1)}
-              className={cn(CHIP, settled(answers.outcomes[step.id]) && MAIN)}
+              className={cn(CHIP, (!asks(step) || settled(answers.outcomes[step.id])) && MAIN)}
             >
               {index === steps.length - 1 ? "Finish" : "Next"}
               <ArrowRightIcon />
@@ -183,35 +192,63 @@ export function LabStepBody<S, D>({
   source: ReportSource;
 }) {
   const step = activity.steps[index] as Step<S, D> | undefined;
-  return step ? (
+  if (!step) {
+    return (
+      <Report
+        activity={activity}
+        situation={situation}
+        answers={answers}
+        link={link}
+        source={source}
+      />
+    );
+  }
+  const { question } = step;
+  if (question.kind === "look") {
+    return (
+      <div className={BODY}>
+        <Prompt step={step} situation={situation} />
+      </div>
+    );
+  }
+  return (
     <StepBody
       // A step's own inputs start empty.
       key={step.id}
       step={step}
+      question={question}
       situation={situation}
       outcome={answers.outcomes[step.id]}
       onRecord={(outcome) => answers.record(step.id, outcome)}
       tools={tools}
     />
-  ) : (
-    <Report activity={activity} answers={answers} link={link} source={source} />
   );
+}
+
+/** A step's paragraphs. */
+function Prompt<S, D>({ step, situation }: { step: Step<S, D>; situation: S | null }) {
+  return promptOf(step, situation).map((paragraph, i) => (
+    <p key={i} className="text-sm leading-relaxed text-foreground/85">
+      {paragraph}
+    </p>
+  ));
 }
 
 function StepBody<S, D>({
   step,
+  question,
   situation,
   outcome,
   onRecord,
   tools,
 }: {
   step: Step<S, D>;
+  question: Asked<S>;
   situation: S | null;
   outcome: Outcome | undefined;
   onRecord: (outcome: Omit<Outcome, "attempts">) => void;
   tools?: Record<string, LabTool>;
 }) {
-  const { question } = step;
   const done = settled(outcome);
   const [choice, setChoice] = useState<number | null>(null);
   // Writing can be changed and saved again; it starts from what was saved.
@@ -251,7 +288,9 @@ function StepBody<S, D>({
 
   const submitLabel =
     question.kind === "predict"
-      ? "Reveal"
+      ? question.later
+        ? "Save my prediction"
+        : "Reveal"
       : question.kind === "text"
         ? outcome
           ? "Save again"
@@ -263,11 +302,7 @@ function StepBody<S, D>({
 
   return (
     <div className={BODY}>
-      {step.prompt.map((paragraph, i) => (
-        <p key={i} className="text-sm leading-relaxed text-foreground/85">
-          {paragraph}
-        </p>
-      ))}
+      <Prompt step={step} situation={situation} />
 
       <form onSubmit={submit} className="flex flex-col gap-2">
         <p className="text-sm leading-relaxed font-medium">{question.ask}</p>
@@ -405,26 +440,30 @@ const VERDICT_WORDS: Record<Outcome["verdict"], string> = {
 /** The end of an activity: what was answered, a name, and the report to print. */
 function Report<S, D>({
   activity,
+  situation,
   answers,
   link,
   source,
 }: {
   activity: Activity<S, D>;
+  situation: S | null;
   answers: Answers;
   link: (index: number) => PageLink;
   source: ReportSource;
 }) {
   const { steps } = activity;
-  const answered = steps.filter((s) => answers.outcomes[s.id]).length;
+  const asking = steps.filter(asks);
+  const answered = asking.filter((s) => answers.outcomes[s.id]).length;
   return (
     <div className={BODY}>
       <p className="text-sm leading-relaxed text-foreground/85">
-        You answered {answered} of {steps.length} steps. Print your report, or save it as a PDF from
-        the print dialog, to hand in. Your answers aren't sent anywhere: they stay in this tab until
-        you close it.
+        You answered {answered} of {asking.length} questions. Print your report, or save it as a PDF
+        from the print dialog, to hand in. Your answers aren't sent anywhere: they stay in this tab
+        until you close it.
       </p>
       <ol className="flex flex-col gap-0.5">
         {steps.map((s, i) => {
+          if (!asks(s)) return null;
           const outcome = answers.outcomes[s.id];
           return (
             <li key={s.id}>
@@ -470,6 +509,7 @@ function Report<S, D>({
             printHtml(
               reportHtml({
                 activity,
+                situation,
                 source,
                 outcomes: answers.outcomes,
                 student: answers.student,
