@@ -14,7 +14,7 @@ import { labShellOf } from "#/components/labs/shell/route";
 // the H–R lab's activities, which share their route with the habitable zone's
 // (routes/_lab/labs/$lab/$activity.tsx) and aren't moved into the frame yet.
 export const Route = createFileRoute("/_lab")({
-  staticData: { siteChrome: false },
+  staticData: { siteChrome: "outside-labs" },
   component: LabLayout,
 });
 

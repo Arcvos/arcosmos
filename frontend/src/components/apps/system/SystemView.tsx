@@ -290,7 +290,7 @@ export function SystemView({
     if (!activity) return null;
     const zone = zoneState.zone;
     if (!host || !zoneStar || !zone)
-      return { view: "system", census: null, picks: [], system: null };
+      return { view: "system", census: null, box: null, picks: [], system: null };
     const places = drawn
       .map((p) => ({ planet: p, place: planetPlace(zoneStar, p.a, p.e) }))
       .sort((x, y) => x.planet.a - y.planet.a);
@@ -314,6 +314,7 @@ export function SystemView({
     return {
       view: "system",
       census: null,
+      box: null,
       picks,
       system: {
         host: host.object.canonical_name,

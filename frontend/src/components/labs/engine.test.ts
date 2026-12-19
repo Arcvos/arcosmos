@@ -3,6 +3,7 @@ import {
   asks,
   check,
   infoOf,
+  nextOutcome,
   parseNumber,
   promptOf,
   rounded,
@@ -118,6 +119,8 @@ describe("checking an answer", () => {
     expect(result.verdict).toBe("revealed");
     expect(result.answer).toBe("50 %");
     expect(result.feedback).toContain("8 stars");
+    // What a class's results draw the guess with.
+    expect(result.data).toEqual({ value: 50, actual: 8 });
     expect(problem(question, "lots")).toMatch(/number/);
     // One the next step answers on the drawing keeps the data's number back.
     const held = answer({ ...question, later: "Press Next to see." }, "50");
@@ -138,6 +141,7 @@ describe("checking an answer", () => {
     expect(answer(question, "125").verdict).toBe("correct");
     expect(answer(question, "128").verdict).toBe("correct");
     expect(answer(question, "0.125").verdict).toBe("incorrect");
+    expect(answer(question, "0.125").data).toEqual({ value: 0.125, actual: 125 });
     expect(problem(question, "")).toMatch(/number/);
   });
 
@@ -171,12 +175,35 @@ describe("checking an answer", () => {
       feedback: "",
       explain: "",
       attempts: 1,
+      first: { answer: "", verdict },
     });
     expect(settled(undefined)).toBe(false);
     expect(settled(outcome("incorrect"))).toBe(false);
     expect(settled(outcome("correct"))).toBe(true);
     expect(settled(outcome("revealed"))).toBe(true);
     expect(settled(outcome("recorded"))).toBe(true);
+  });
+});
+
+describe("a step answered again", () => {
+  const checked = (text: string, verdict: Outcome["verdict"], value: number) => ({
+    answer: text,
+    verdict,
+    feedback: "",
+    explain: "",
+    data: { value },
+  });
+
+  it("counts each try, and keeps the first answer beside the latest", () => {
+    const first = nextOutcome(undefined, checked("8 mas", "incorrect", 8));
+    expect(first).toMatchObject({ answer: "8 mas", attempts: 1 });
+    expect(first.first).toEqual({ answer: "8 mas", verdict: "incorrect", data: { value: 8 } });
+    const third = nextOutcome(
+      nextOutcome(first, checked("80 mas", "incorrect", 80)),
+      checked("125 mas", "correct", 125),
+    );
+    expect(third).toMatchObject({ answer: "125 mas", verdict: "correct", attempts: 3 });
+    expect(third.first).toEqual(first.first);
   });
 });
 
@@ -289,6 +316,7 @@ describe("the report", () => {
           feedback: "That's right.",
           explain: "Left & only left.",
           attempts: 2,
+          first: { answer: "Right", verdict: "incorrect" },
         },
       },
       student: "Ada <Lovelace>",

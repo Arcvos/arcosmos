@@ -113,9 +113,14 @@ export const CHART_COUNTS = counts({
 export function chartSituation({
   selected = null,
   picks = [],
-}: { selected?: Counts | null; picks?: PickedPlanet[] } = {}): Situation {
+  box = null,
+}: {
+  selected?: Counts | null;
+  picks?: PickedPlanet[];
+  box?: Situation["box"];
+} = {}): Situation {
   const census: Census = { ...CHART_COUNTS, clamped: 40, selected };
-  return { view: "chart", census, picks, system: null };
+  return { view: "chart", census, box, picks, system: null };
 }
 
 /** The system view's situation, with the planets marked. */
@@ -123,6 +128,7 @@ export function systemSituation(system: SystemSituation, marked: string[] = []):
   return {
     view: "system",
     census: null,
+    box: null,
     picks: marked.map((name) => markedIn(system, name)),
     system,
   };

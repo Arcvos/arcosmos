@@ -65,6 +65,7 @@ function SignInPage() {
   // An app is connecting: signing in carries on to asking whether to allow it.
   const connect = connectRequestOf(oauth);
   const next = connect ? authorizeAgain(connect) : redirect;
+  const teaching = /^\/(classroom|labs)(\/|\?|$)/.test(redirect);
 
   return (
     <ContentPage width="narrow">
@@ -73,7 +74,9 @@ function SignInPage() {
           <p>
             {connect
               ? "Sign in to connect an app to your Arcosmos account. You'll see what it asks for next, and choose whether to allow it. The first time, this makes your account."
-              : "Sign in to create API keys and see what each one has been used for. The first time, this makes your account."}
+              : teaching
+                ? "Sign in to open your classes, their results and the labs' answer keys. The first time, this makes your account."
+                : "Sign in to create API keys and see what each one has been used for. The first time, this makes your account."}
           </p>
         </PageHeading>
 

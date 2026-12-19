@@ -66,6 +66,8 @@ export interface Situation {
   census: Census;
   /** The shown stars inside the selection, or null without one. */
   selected: Tally | null;
+  /** The selection itself. */
+  box: Box | null;
   pick: Place | null;
   /** How many plotted stars lie within this many parsecs of the Sun, whatever the filters. */
   within: (pc: number) => number;
@@ -85,6 +87,28 @@ export function shownOf(census: Census, region: Region) {
 const count = (n: number) => n.toLocaleString("en-US");
 const percent = (part: number, whole: number) =>
   whole > 0 ? `${Math.round((100 * part) / whole)}%` : "0%";
+
+/** A box whose middle is redder than this, around the main sequence, is around its red dwarfs. */
+const RED_DWARFS_FROM = 1.8;
+
+/** What a box was drawn around, for a class's results: the same words for every box like it. */
+function boxGroup(region: Region, right: boolean, all: number, tally: Tally, box: Box | null) {
+  const { many } = REGION_NAMES[region];
+  if (right) return `Boxed the ${many}`;
+  const { total } = tally;
+  if (total === 0) return "Boxed an empty part of the diagram";
+  const held = tally[region];
+  if (held >= SELECT_HELD * all) return `Boxed the ${many} and too much else`;
+  // Mostly some other group's stars, and not many of the group asked for.
+  if (held < 0.5 * total && held < 0.5 * all) {
+    const other = (Object.keys(REGION_NAMES) as Region[])
+      .filter((r) => r !== region)
+      .reduce((a, b) => (tally[b] > tally[a] ? b : a));
+    const red = box !== null && (box.x0 + box.x1) / 2 > RED_DWARFS_FROM;
+    return `Boxed the ${other === "mainSequence" && red ? "red dwarfs" : REGION_NAMES[other].many} instead`;
+  }
+  return `Boxed only some of the ${many}`;
+}
 
 /** A box must hold this share of its group, as a rectangle around a slanted group can. */
 export const SELECT_HELD = 0.7;
@@ -123,6 +147,10 @@ export function selectRegion(region: Region, ask: string): Question<Situation> {
                 ? `It misses too many of the ${many}: draw it again, wider.`
                 : "It takes in too many other stars: draw it again, tighter."
             }`,
+        data: {
+          group: boxGroup(region, right, all, s.selected, s.box),
+          ...(s.box && { box: s.box }),
+        },
       };
     },
   };
@@ -145,6 +173,7 @@ export function pickRegion(region: Region, ask: string): Question<Situation> {
         feedback: right
           ? `${place}, ${REGION_NAMES[at].where}.`
           : `${place}, which is ${REGION_NAMES[at].where}. Pick another.`,
+        data: { group: `Picked a star ${REGION_NAMES[at].where}` },
       };
     },
   };

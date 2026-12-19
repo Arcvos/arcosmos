@@ -300,8 +300,14 @@ export function HrView({
                 distancePc: pickedBright.distancePc,
               }
             : null;
-    return { census, selected, pick: place, within: (pc) => countWithin(plotted, pc) };
-  }, [plotted, census, selected, pick, pickedBright]);
+    return {
+      census,
+      selected,
+      box: selection,
+      pick: place,
+      within: (pc) => countWithin(plotted, pc),
+    };
+  }, [plotted, census, selected, selection, pick, pickedBright]);
 
   /** The diagram's tools a task can offer beside its question. */
   const tools: Record<string, LabTool> = {

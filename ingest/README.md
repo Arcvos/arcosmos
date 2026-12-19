@@ -35,6 +35,7 @@ pnpm ingest resolve "Proxima Centauri b"
 pnpm ingest status         # releases and recent runs
 pnpm ingest client-key arcosmos-web   # API key of a first-party client (see below)
 pnpm ingest plan ada@example.org starter   # move an account to a plan (see below)
+pnpm ingest instructor ada@example.org     # approve a professor for the dashboard (see below)
 ```
 
 ## Production
@@ -76,6 +77,22 @@ pnpm ingest plan 0b5e6c1e-… pilot          # or name the account by its id
 - The API reads the plan with the key on every request, so a move applies to the account's
   next request.
 - `pnpm ingest plan` changes the local database. Use `pnpm ingest:prod plan` for production.
+
+## Instructors
+
+The professors' dashboard (`/classroom` on the site) gives the labs' answer keys, so each
+account is approved by hand (`db/migrations/0026`), once you know who it belongs to.
+
+```sh
+pnpm ingest instructor                      # who is approved
+pnpm ingest instructor ada@example.org --name "Professor Lovelace" --school "Example University"
+pnpm ingest instructor ada@example.org --revoke
+```
+
+- They must have signed in on the site once, which makes their account.
+- `--name` is what students see beside the class. Without it, they see the account's name.
+- Revoking keeps their classes and answers, which come back if they're approved again.
+- For production, use `pnpm ingest:prod instructor`.
 
 ## First-party client keys
 

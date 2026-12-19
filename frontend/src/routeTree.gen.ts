@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ClassroomRouteImport } from './routes/_classroom'
 import { Route as LabRouteImport } from './routes/_lab'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AccountRouteImport } from './routes/account'
@@ -24,6 +25,7 @@ import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as ACodeRouteImport } from './routes/a/$code'
 import { Route as AppsIndexRouteImport } from './routes/apps/index'
 import { Route as AppsConstellationsRouteImport } from './routes/apps/constellations'
 import { Route as AppsGaiaRouteImport } from './routes/apps/gaia'
@@ -56,6 +58,8 @@ import { Route as SourcesVizierRouteImport } from './routes/sources/vizier'
 import { Route as StarsSlugRouteImport } from './routes/stars/$slug'
 import { Route as SystemsSlugRouteImport } from './routes/systems/$slug'
 import { Route as DotwellKnownOauthAuthorizationServerAuthRouteImport } from './routes/[.]well-known/oauth-authorization-server/auth'
+import { Route as ClassroomClassroomIndexRouteImport } from './routes/_classroom/classroom/index'
+import { Route as ClassroomClassroomLabsRouteImport } from './routes/_classroom/classroom/labs'
 import { Route as LabDevScaleRouteImport } from './routes/_lab/dev/scale'
 import { Route as AppsHabitableZonePlanetsDotarrowRouteImport } from './routes/apps/habitable-zone/planets[.]arrow'
 import { Route as AppsHrStarsDotarrowRouteImport } from './routes/apps/hr/stars[.]arrow'
@@ -76,11 +80,17 @@ import { Route as DocsGuidesPythonRouteImport } from './routes/docs/guides/pytho
 import { Route as DocsGuidesResolveNamesRouteImport } from './routes/docs/guides/resolve-names'
 import { Route as DocsGuidesTypescriptRouteImport } from './routes/docs/guides/typescript'
 import { Route as LabsLabIndexRouteImport } from './routes/labs/$lab/index'
+import { Route as ClassroomClassroomAssignmentsIdRouteImport } from './routes/_classroom/classroom/assignments/$id'
 import { Route as LabLabsLabActivityRouteImport } from './routes/_lab/labs/$lab/$activity'
+import { Route as ClassroomClassroomAssignLabActivityRouteImport } from './routes/_classroom/classroom/assign/$lab.$activity'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClassroomRoute = ClassroomRouteImport.update({
+  id: '/_classroom',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LabRoute = LabRouteImport.update({
@@ -150,6 +160,11 @@ const SignInRoute = SignInRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ACodeRoute = ACodeRouteImport.update({
+  id: '/a/$code',
+  path: '/a/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppsIndexRoute = AppsIndexRouteImport.update({
@@ -314,6 +329,16 @@ const DotwellKnownOauthAuthorizationServerAuthRoute =
     path: '/.well-known/oauth-authorization-server/auth',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ClassroomClassroomIndexRoute = ClassroomClassroomIndexRouteImport.update({
+  id: '/classroom/',
+  path: '/classroom/',
+  getParentRoute: () => ClassroomRoute,
+} as any)
+const ClassroomClassroomLabsRoute = ClassroomClassroomLabsRouteImport.update({
+  id: '/classroom/labs',
+  path: '/classroom/labs',
+  getParentRoute: () => ClassroomRoute,
+} as any)
 const LabDevScaleRoute = LabDevScaleRouteImport.update({
   id: '/dev/scale',
   path: '/dev/scale',
@@ -418,11 +443,23 @@ const LabsLabIndexRoute = LabsLabIndexRouteImport.update({
   path: '/labs/$lab/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ClassroomClassroomAssignmentsIdRoute =
+  ClassroomClassroomAssignmentsIdRouteImport.update({
+    id: '/classroom/assignments/$id',
+    path: '/classroom/assignments/$id',
+    getParentRoute: () => ClassroomRoute,
+  } as any)
 const LabLabsLabActivityRoute = LabLabsLabActivityRouteImport.update({
   id: '/labs/$lab/$activity',
   path: '/labs/$lab/$activity',
   getParentRoute: () => LabRoute,
 } as any)
+const ClassroomClassroomAssignLabActivityRoute =
+  ClassroomClassroomAssignLabActivityRouteImport.update({
+    id: '/classroom/assign/$lab/$activity',
+    path: '/classroom/assign/$lab/$activity',
+    getParentRoute: () => ClassroomRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -439,6 +476,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/a/$code': typeof ACodeRoute
   '/apps/constellations': typeof AppsConstellationsRoute
   '/apps/gaia': typeof AppsGaiaRoute
   '/apps/habitable-zone': typeof AppsHabitableZoneRouteWithChildren
@@ -471,6 +509,7 @@ export interface FileRoutesByFullPath {
   '/labs/': typeof LabsIndexRoute
   '/sources/': typeof SourcesIndexRoute
   '/.well-known/oauth-authorization-server/auth': typeof DotwellKnownOauthAuthorizationServerAuthRoute
+  '/classroom/labs': typeof ClassroomClassroomLabsRoute
   '/dev/scale': typeof LabDevScaleRoute
   '/apps/habitable-zone/planets.arrow': typeof AppsHabitableZonePlanetsDotarrowRoute
   '/apps/hr/stars.arrow': typeof AppsHrStarsDotarrowRoute
@@ -488,10 +527,13 @@ export interface FileRoutesByFullPath {
   '/docs/guides/python': typeof DocsGuidesPythonRoute
   '/docs/guides/resolve-names': typeof DocsGuidesResolveNamesRoute
   '/docs/guides/typescript': typeof DocsGuidesTypescriptRoute
+  '/classroom/': typeof ClassroomClassroomIndexRoute
   '/docs/api/': typeof DocsApiIndexRoute
   '/docs/guides/': typeof DocsGuidesIndexRoute
   '/labs/$lab/': typeof LabsLabIndexRoute
+  '/classroom/assignments/$id': typeof ClassroomClassroomAssignmentsIdRoute
   '/labs/$lab/$activity': typeof LabLabsLabActivityRoute
+  '/classroom/assign/$lab/$activity': typeof ClassroomClassroomAssignLabActivityRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -508,6 +550,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/a/$code': typeof ACodeRoute
   '/apps/constellations': typeof AppsConstellationsRoute
   '/apps/gaia': typeof AppsGaiaRoute
   '/apps/habitable-zone': typeof AppsHabitableZoneRouteWithChildren
@@ -540,6 +583,7 @@ export interface FileRoutesByTo {
   '/labs': typeof LabsIndexRoute
   '/sources': typeof SourcesIndexRoute
   '/.well-known/oauth-authorization-server/auth': typeof DotwellKnownOauthAuthorizationServerAuthRoute
+  '/classroom/labs': typeof ClassroomClassroomLabsRoute
   '/dev/scale': typeof LabDevScaleRoute
   '/apps/habitable-zone/planets.arrow': typeof AppsHabitableZonePlanetsDotarrowRoute
   '/apps/hr/stars.arrow': typeof AppsHrStarsDotarrowRoute
@@ -557,14 +601,18 @@ export interface FileRoutesByTo {
   '/docs/guides/python': typeof DocsGuidesPythonRoute
   '/docs/guides/resolve-names': typeof DocsGuidesResolveNamesRoute
   '/docs/guides/typescript': typeof DocsGuidesTypescriptRoute
+  '/classroom': typeof ClassroomClassroomIndexRoute
   '/docs/api': typeof DocsApiIndexRoute
   '/docs/guides': typeof DocsGuidesIndexRoute
   '/labs/$lab': typeof LabsLabIndexRoute
+  '/classroom/assignments/$id': typeof ClassroomClassroomAssignmentsIdRoute
   '/labs/$lab/$activity': typeof LabLabsLabActivityRoute
+  '/classroom/assign/$lab/$activity': typeof ClassroomClassroomAssignLabActivityRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_classroom': typeof ClassroomRouteWithChildren
   '/_lab': typeof LabRouteWithChildren
   '/about': typeof AboutRoute
   '/account': typeof AccountRoute
@@ -579,6 +627,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/a/$code': typeof ACodeRoute
   '/apps/constellations': typeof AppsConstellationsRoute
   '/apps/gaia': typeof AppsGaiaRoute
   '/apps/habitable-zone': typeof AppsHabitableZoneRouteWithChildren
@@ -611,6 +660,7 @@ export interface FileRoutesById {
   '/labs/': typeof LabsIndexRoute
   '/sources/': typeof SourcesIndexRoute
   '/.well-known/oauth-authorization-server/auth': typeof DotwellKnownOauthAuthorizationServerAuthRoute
+  '/_classroom/classroom/labs': typeof ClassroomClassroomLabsRoute
   '/_lab/dev/scale': typeof LabDevScaleRoute
   '/apps/habitable-zone/planets.arrow': typeof AppsHabitableZonePlanetsDotarrowRoute
   '/apps/hr/stars.arrow': typeof AppsHrStarsDotarrowRoute
@@ -628,10 +678,13 @@ export interface FileRoutesById {
   '/docs/guides/python': typeof DocsGuidesPythonRoute
   '/docs/guides/resolve-names': typeof DocsGuidesResolveNamesRoute
   '/docs/guides/typescript': typeof DocsGuidesTypescriptRoute
+  '/_classroom/classroom/': typeof ClassroomClassroomIndexRoute
   '/docs/api/': typeof DocsApiIndexRoute
   '/docs/guides/': typeof DocsGuidesIndexRoute
   '/labs/$lab/': typeof LabsLabIndexRoute
+  '/_classroom/classroom/assignments/$id': typeof ClassroomClassroomAssignmentsIdRoute
   '/_lab/labs/$lab/$activity': typeof LabLabsLabActivityRoute
+  '/_classroom/classroom/assign/$lab/$activity': typeof ClassroomClassroomAssignLabActivityRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -650,6 +703,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/sign-in'
     | '/sitemap.xml'
+    | '/a/$code'
     | '/apps/constellations'
     | '/apps/gaia'
     | '/apps/habitable-zone'
@@ -682,6 +736,7 @@ export interface FileRouteTypes {
     | '/labs/'
     | '/sources/'
     | '/.well-known/oauth-authorization-server/auth'
+    | '/classroom/labs'
     | '/dev/scale'
     | '/apps/habitable-zone/planets.arrow'
     | '/apps/hr/stars.arrow'
@@ -699,10 +754,13 @@ export interface FileRouteTypes {
     | '/docs/guides/python'
     | '/docs/guides/resolve-names'
     | '/docs/guides/typescript'
+    | '/classroom/'
     | '/docs/api/'
     | '/docs/guides/'
     | '/labs/$lab/'
+    | '/classroom/assignments/$id'
     | '/labs/$lab/$activity'
+    | '/classroom/assign/$lab/$activity'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -719,6 +777,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/sign-in'
     | '/sitemap.xml'
+    | '/a/$code'
     | '/apps/constellations'
     | '/apps/gaia'
     | '/apps/habitable-zone'
@@ -751,6 +810,7 @@ export interface FileRouteTypes {
     | '/labs'
     | '/sources'
     | '/.well-known/oauth-authorization-server/auth'
+    | '/classroom/labs'
     | '/dev/scale'
     | '/apps/habitable-zone/planets.arrow'
     | '/apps/hr/stars.arrow'
@@ -768,13 +828,17 @@ export interface FileRouteTypes {
     | '/docs/guides/python'
     | '/docs/guides/resolve-names'
     | '/docs/guides/typescript'
+    | '/classroom'
     | '/docs/api'
     | '/docs/guides'
     | '/labs/$lab'
+    | '/classroom/assignments/$id'
     | '/labs/$lab/$activity'
+    | '/classroom/assign/$lab/$activity'
   id:
     | '__root__'
     | '/'
+    | '/_classroom'
     | '/_lab'
     | '/about'
     | '/account'
@@ -789,6 +853,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/sign-in'
     | '/sitemap.xml'
+    | '/a/$code'
     | '/apps/constellations'
     | '/apps/gaia'
     | '/apps/habitable-zone'
@@ -821,6 +886,7 @@ export interface FileRouteTypes {
     | '/labs/'
     | '/sources/'
     | '/.well-known/oauth-authorization-server/auth'
+    | '/_classroom/classroom/labs'
     | '/_lab/dev/scale'
     | '/apps/habitable-zone/planets.arrow'
     | '/apps/hr/stars.arrow'
@@ -838,14 +904,18 @@ export interface FileRouteTypes {
     | '/docs/guides/python'
     | '/docs/guides/resolve-names'
     | '/docs/guides/typescript'
+    | '/_classroom/classroom/'
     | '/docs/api/'
     | '/docs/guides/'
     | '/labs/$lab/'
+    | '/_classroom/classroom/assignments/$id'
     | '/_lab/labs/$lab/$activity'
+    | '/_classroom/classroom/assign/$lab/$activity'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ClassroomRoute: typeof ClassroomRouteWithChildren
   LabRoute: typeof LabRouteWithChildren
   AboutRoute: typeof AboutRoute
   AccountRoute: typeof AccountRoute
@@ -860,6 +930,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   SignInRoute: typeof SignInRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  ACodeRoute: typeof ACodeRoute
   AppsConstellationsRoute: typeof AppsConstellationsRoute
   AppsGaiaRoute: typeof AppsGaiaRoute
   AppsHabitableZoneRoute: typeof AppsHabitableZoneRouteWithChildren
@@ -916,6 +987,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_classroom': {
+      id: '/_classroom'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof ClassroomRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_lab': {
@@ -1014,6 +1092,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/a/$code': {
+      id: '/a/$code'
+      path: '/a/$code'
+      fullPath: '/a/$code'
+      preLoaderRoute: typeof ACodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/apps/': {
@@ -1240,6 +1325,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DotwellKnownOauthAuthorizationServerAuthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_classroom/classroom/': {
+      id: '/_classroom/classroom/'
+      path: '/classroom'
+      fullPath: '/classroom/'
+      preLoaderRoute: typeof ClassroomClassroomIndexRouteImport
+      parentRoute: typeof ClassroomRoute
+    }
+    '/_classroom/classroom/labs': {
+      id: '/_classroom/classroom/labs'
+      path: '/classroom/labs'
+      fullPath: '/classroom/labs'
+      preLoaderRoute: typeof ClassroomClassroomLabsRouteImport
+      parentRoute: typeof ClassroomRoute
+    }
     '/_lab/dev/scale': {
       id: '/_lab/dev/scale'
       path: '/dev/scale'
@@ -1380,6 +1479,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LabsLabIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_classroom/classroom/assignments/$id': {
+      id: '/_classroom/classroom/assignments/$id'
+      path: '/classroom/assignments/$id'
+      fullPath: '/classroom/assignments/$id'
+      preLoaderRoute: typeof ClassroomClassroomAssignmentsIdRouteImport
+      parentRoute: typeof ClassroomRoute
+    }
     '/_lab/labs/$lab/$activity': {
       id: '/_lab/labs/$lab/$activity'
       path: '/labs/$lab/$activity'
@@ -1387,8 +1493,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LabLabsLabActivityRouteImport
       parentRoute: typeof LabRoute
     }
+    '/_classroom/classroom/assign/$lab/$activity': {
+      id: '/_classroom/classroom/assign/$lab/$activity'
+      path: '/classroom/assign/$lab/$activity'
+      fullPath: '/classroom/assign/$lab/$activity'
+      preLoaderRoute: typeof ClassroomClassroomAssignLabActivityRouteImport
+      parentRoute: typeof ClassroomRoute
+    }
   }
 }
+
+interface ClassroomRouteChildren {
+  ClassroomClassroomLabsRoute: typeof ClassroomClassroomLabsRoute
+  ClassroomClassroomIndexRoute: typeof ClassroomClassroomIndexRoute
+  ClassroomClassroomAssignmentsIdRoute: typeof ClassroomClassroomAssignmentsIdRoute
+  ClassroomClassroomAssignLabActivityRoute: typeof ClassroomClassroomAssignLabActivityRoute
+}
+
+const ClassroomRouteChildren: ClassroomRouteChildren = {
+  ClassroomClassroomLabsRoute: ClassroomClassroomLabsRoute,
+  ClassroomClassroomIndexRoute: ClassroomClassroomIndexRoute,
+  ClassroomClassroomAssignmentsIdRoute: ClassroomClassroomAssignmentsIdRoute,
+  ClassroomClassroomAssignLabActivityRoute:
+    ClassroomClassroomAssignLabActivityRoute,
+}
+
+const ClassroomRouteWithChildren = ClassroomRoute._addFileChildren(
+  ClassroomRouteChildren,
+)
 
 interface LabRouteChildren {
   LabDevScaleRoute: typeof LabDevScaleRoute
@@ -1449,6 +1581,7 @@ const AppsNeighborhoodRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ClassroomRoute: ClassroomRouteWithChildren,
   LabRoute: LabRouteWithChildren,
   AboutRoute: AboutRoute,
   AccountRoute: AccountRoute,
@@ -1463,6 +1596,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   SignInRoute: SignInRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  ACodeRoute: ACodeRoute,
   AppsConstellationsRoute: AppsConstellationsRoute,
   AppsGaiaRoute: AppsGaiaRoute,
   AppsHabitableZoneRoute: AppsHabitableZoneRouteWithChildren,

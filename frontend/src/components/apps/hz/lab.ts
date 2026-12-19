@@ -167,6 +167,8 @@ export interface Situation {
   view: "chart" | "system";
   /** The chart's counts of the planets shown, the box's among them; null in the system view. */
   census: Census | null;
+  /** The box drawn on the chart: log10 of the starlight across, and the star's temperature. */
+  box: { x0: number; x1: number; y0: number; y1: number } | null;
   /** The planets picked, in order: the chart keeps one, the system view every one marked. */
   picks: PickedPlanet[];
   /** The system shown; null on the chart, or where no zone can be drawn. */
@@ -229,6 +231,15 @@ const PLACE_WORDS: Record<HabitableZonePlace, string> = {
   exterior: "beyond the zone's outer edge, with too little starlight",
 };
 
+/** Where a place lies, as a class's results name it. */
+const PLACE_GROUPS: Record<HabitableZonePlace, string> = {
+  interior: "too close to its star",
+  optimisticInner: "in the optimistic zone only, on the hot side",
+  conservative: "in the conservative zone",
+  optimisticOuter: "in the optimistic zone only, on the cold side",
+  exterior: "too far from its star",
+};
+
 const pickFirst = (s: Situation): Problem => ({
   problem:
     s.view === "chart"
@@ -259,6 +270,7 @@ export function pickInZone(model: ZoneModel, ask: string): Question<Situation> {
         answer: p.name,
         verdict: right ? "correct" : "incorrect",
         feedback: right ? `${where}.` : `${where}. Pick another.`,
+        data: { group: `Picked a planet ${PLACE_GROUPS[p.place]}` },
       };
     },
   };
@@ -302,6 +314,8 @@ export function pickAllInZone(model: ZoneModel, ask: string): Question<Situation
         feedback: right
           ? `${listed(wanted)}: ${wanted.length === 1 ? "it lies" : "each lies"} in ${name}, ${edges}.`
           : `${wrong} ${name.charAt(0).toUpperCase()}${name.slice(1)} runs ${edges}. Click a planet again to unmark it.`,
+        // Marked in any order, the same planets are the same answer.
+        data: { group: `Marked ${listed([...marked].sort((a, b) => a.localeCompare(b)))}` },
       };
     },
   };
@@ -357,6 +371,18 @@ export function selectZone(
                 ? `It misses too many of the ${group}: draw it again, wider.`
                 : "It takes in too many other planets: draw it again, tighter."
             }`,
+        data: {
+          group: right
+            ? `Boxed the ${group}`
+            : total === 0
+              ? "Boxed an empty part of the chart"
+              : held >= SELECT_HELD * all
+                ? `Boxed the ${group} and too much else`
+                : held < 0.1 * all
+                  ? `Boxed somewhere else: hardly any ${group}`
+                  : `Boxed only some of the ${group}`,
+          ...(s.box && { box: s.box }),
+        },
       };
     },
   };
@@ -422,6 +448,9 @@ export function pickByRules(rules: Rule[], ask: string): Question<Situation> {
             ? `It has all of these: ${listed(met)}.`
             : `It lacks ${listed(unmet)}${met.length > 0 ? `, though it has ${listed(met)}` : ""}. Pick another.`
         }`,
+        data: {
+          group: right ? "Picked one that fits every rule" : `Picked one without ${listed(unmet)}`,
+        },
       };
     },
   };

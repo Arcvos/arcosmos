@@ -1,6 +1,6 @@
-import { useState } from "react";
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { Link, createFileRoute, redirect } from "@tanstack/react-router";
 import { ArrowRightIcon } from "lucide-react";
+import { useKey } from "#/components/classroom/useKey";
 import { infoOf } from "#/components/labs/engine";
 import {
   ActivityCards,
@@ -10,15 +10,14 @@ import {
   Point,
 } from "#/components/labs/LabPages";
 import { PageAnchor } from "#/components/labs/LabStep";
-import { printHtml, reportDate, reportHtml } from "#/components/labs/report";
 import { Button } from "#/components/ui/button";
-import { Message } from "#/components/ui/message";
 import { authClient } from "#/lib/auth-client";
-import { activityOf, labOf, reportSource, stepLink, type Lab } from "#/lib/labs";
+import { activityOf, labOf, stepLink, type Lab } from "#/lib/labs";
 import { appImage } from "#/lib/share-images";
 import { pageHead, siteUrl } from "#/lib/site";
 import { CLASSROOM_CRUMB, breadcrumbs } from "#/lib/structured-data";
-import { labKey } from "#/server/labs";
+import { LINK } from "#/components/ui/looks";
+import { Message } from "#/components/ui/message";
 
 // A lab's own page: what it is, its activities, each to start as a student or to open the
 // key to, and what its lab.ts says of it (lib/labs.ts). An unknown lab goes to /labs.
@@ -49,42 +48,8 @@ function LabRoute() {
 }
 
 function LabPage({ lab }: { lab: Lab }) {
-  const navigate = useNavigate();
   const { data: session, isPending } = authClient.useSession();
-  const [keyBusy, setKeyBusy] = useState<string | null>(null);
-  const [keyError, setKeyError] = useState<string | null>(null);
-
-  /** Prints an activity's key, or sends someone not signed in to sign in and come back. */
-  async function openKey(id: string) {
-    const activity = activityOf(lab, id);
-    if (!activity) return;
-    setKeyBusy(id);
-    setKeyError(null);
-    try {
-      const result = await labKey({ data: { lab: lab.id, activity: id } });
-      if (result.error) {
-        if (result.error.code === "sign_in_required") {
-          void navigate({ to: "/sign-in", search: { redirect: `/labs/${lab.id}` } });
-        } else {
-          setKeyError(result.error.message);
-        }
-        return;
-      }
-      printHtml(
-        reportHtml({
-          activity,
-          source: reportSource(lab, activity),
-          keys: result.data.keys,
-          date: reportDate(),
-        }),
-      );
-    } catch (err) {
-      console.error(err);
-      setKeyError("The key couldn't be loaded. Try again in a moment.");
-    } finally {
-      setKeyBusy(null);
-    }
-  }
+  const key = useKey(`/labs/${lab.id}`);
 
   const last = lab.sections.length - 1;
   return (
@@ -100,14 +65,26 @@ function LabPage({ lab }: { lab: Lab }) {
         <ActivityCards
           activities={lab.activities.map(infoOf)}
           start={(id) => stepLink(lab, activityOf(lab, id) ?? lab.activities[0], 0)}
-          onKey={(id) => void openKey(id)}
-          keyBusy={keyBusy}
+          onKey={(id) => void key.open(lab, id)}
+          keyBusy={key.busy}
           signedIn={isPending ? null : Boolean(session)}
         />
-        {keyError && (
-          <Message tone="error" title="The key didn't open">
-            <p>{keyError}</p>
+        {key.problem?.code === "instructor_required" ? (
+          <Message title="The keys are for instructors">
+            <p>
+              This account isn't set up as an instructor's yet, which we do by hand.{" "}
+              <Link to="/contact" className={LINK}>
+                Write to us
+              </Link>{" "}
+              with your name, where you teach and what.
+            </p>
           </Message>
+        ) : (
+          key.problem && (
+            <Message tone="error" title="The key didn't open">
+              <p>{key.problem.message}</p>
+            </Message>
+          )
         )}
       </LabsSection>
 
@@ -126,14 +103,22 @@ function LabPage({ lab }: { lab: Lab }) {
               </Point>
             ))}
           </div>
-          {/* The instrument on its own closes the page. */}
+          {/* Assigning it, and the instrument on its own, close the page. */}
           {i === last && (
-            <Button asChild size="sm" className="self-start">
-              <PageAnchor link={{ to: lab.alone.to }}>
-                {lab.alone.label}
-                <ArrowRightIcon />
-              </PageAnchor>
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild size="sm">
+                <Link to="/classroom/labs">
+                  Assign it to a class
+                  <ArrowRightIcon />
+                </Link>
+              </Button>
+              <Button asChild variant="quiet" size="sm">
+                <PageAnchor link={{ to: lab.alone.to }}>
+                  {lab.alone.label}
+                  <ArrowRightIcon />
+                </PageAnchor>
+              </Button>
+            </div>
           )}
         </LabsSection>
       ))}

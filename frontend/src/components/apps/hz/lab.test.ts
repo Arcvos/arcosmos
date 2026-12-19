@@ -29,6 +29,8 @@ function run(question: Question<Situation>, s: Situation): Checked | Problem {
 }
 
 const verdict = (result: Checked | Problem) => ("verdict" in result ? result.verdict : null);
+/** The kind of answer it was, as a class's results count it. */
+const group = (result: Checked | Problem) => ("verdict" in result ? result.data?.group : null);
 
 describe("the habitable zone lab's state", () => {
   it("reads the chart's search and the system view's", () => {
@@ -109,6 +111,7 @@ describe("a pick in the zone", () => {
     const result = run(question, chartSituation({ picks: [hot] }));
     expect(verdict(result)).toBe("incorrect");
     expect("feedback" in result && result.feedback).toContain("too much starlight");
+    expect(group(result)).toBe("Picked a planet too close to its star");
   });
 
   it("checks the last pick", () => {
@@ -129,6 +132,10 @@ describe("every planet in the zone, marked", () => {
     expect(verdict(run(question, systemSituation(SOLAR_SYSTEM, ["Mars", "Earth"])))).toBe(
       "correct",
     );
+    // Whichever was marked first, it's the same answer.
+    const marks = (names: string[]) => group(run(question, systemSituation(SOLAR_SYSTEM, names)));
+    expect(marks(["Mars", "Earth"])).toBe("Marked Earth and Mars");
+    expect(marks(["Earth", "Mars"])).toBe(marks(["Mars", "Earth"]));
     const trappist = ["TRAPPIST-1 e", "TRAPPIST-1 f", "TRAPPIST-1 g"];
     expect(verdict(run(question, systemSituation(TRAPPIST_1, trappist)))).toBe("correct");
   });
@@ -175,6 +182,21 @@ describe("a box around a group", () => {
     // 13 of 22 is under 60%.
     expect(verdict(run(question, chartSituation({ selected: box(13, 9) })))).toBe("incorrect");
   });
+
+  it("names the kind of mistake it was, and keeps the box to draw", () => {
+    const planets = "rocky planets in the optimistic zone";
+    const boxed = (rocky: number, others: number) =>
+      group(run(question, chartSituation({ selected: box(rocky, others) })));
+    expect(boxed(18, 0)).toBe(`Boxed the ${planets}`);
+    expect(boxed(18, 200)).toBe(`Boxed the ${planets} and too much else`);
+    expect(boxed(9, 4)).toBe(`Boxed only some of the ${planets}`);
+    expect(boxed(1, 40)).toBe(`Boxed somewhere else: hardly any ${planets}`);
+    expect(boxed(0, 0)).toBe("Boxed an empty part of the chart");
+    const drawn = { x0: -0.5, x1: 0.3, y0: 2600, y1: 7200 };
+    expect(run(question, chartSituation({ selected: box(18, 0), box: drawn }))).toMatchObject({
+      data: { box: drawn },
+    });
+  });
 });
 
 describe("a pick by rules", () => {
@@ -191,6 +213,9 @@ describe("a pick by rules", () => {
   it("is right when every rule is met", () => {
     const twin = picked({ starlight: 0.8, temperature: 4000, radius: 1.1 });
     expect(verdict(run(question, chartSituation({ picks: [twin] })))).toBe("correct");
+    expect(group(run(question, chartSituation({ picks: [twin] })))).toBe(
+      "Picked one that fits every rule",
+    );
   });
 
   it("names each rule a pick breaks", () => {
@@ -203,6 +228,7 @@ describe("a pick by rules", () => {
     const result = run(question, chartSituation({ picks: [calculated] }));
     expect(verdict(result)).toBe("incorrect");
     expect("feedback" in result && result.feedback).toContain("a measured radius");
+    expect(group(result)).toMatch(/^Picked one without a measured radius/);
     const earth = markedIn(SOLAR_SYSTEM, "Earth");
     const solar = run(question, chartSituation({ picks: [earth] }));
     expect("feedback" in solar && solar.feedback).toContain("a planet of another star");

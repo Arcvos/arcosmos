@@ -63,13 +63,37 @@ describe("the diagram's tasks", () => {
     expect(answer(question, boxed({ x0: 4, x1: 5, y0: 0, y1: 1 })).verdict).toBe("incorrect");
   });
 
+  it("names the kind of mistake a box was, for a class's results", () => {
+    const question = selectRegion("whiteDwarfs", "?");
+    const p = stars();
+    const mask = new Uint8Array(p.count).fill(1);
+    const data = (box: typeof WHITE_DWARF_BOX) =>
+      answer(question, situation({ selected: tally(p, mask, box), box })).data;
+    expect(data(WHITE_DWARF_BOX)).toEqual({
+      group: "Boxed the white dwarfs",
+      box: WHITE_DWARF_BOX,
+    });
+    const group = (x0: number, x1: number, y0: number, y1: number) =>
+      data({ x0, x1, y0, y1 })?.group;
+    expect(group(-0.5, 0.2, 11, 16)).toBe("Boxed only some of the white dwarfs");
+    expect(group(-1, 5, -5, 20)).toBe("Boxed the white dwarfs and too much else");
+    expect(group(4, 5, 0, 1)).toBe("Boxed an empty part of the diagram");
+    expect(group(1.2, 1.4, 0, 1)).toBe("Boxed the giants instead");
+    expect(group(-0.5, 1.6, 1, 8)).toBe("Boxed the main-sequence stars instead");
+    expect(group(2.2, 3.5, 10, 14)).toBe("Boxed the red dwarfs instead");
+  });
+
   it("takes a picked star of the group asked for", () => {
     const question = pickRegion("giants", "?");
     expect(problem(question)).toMatch(/Click a star/);
     const giant = situation({
       pick: { label: "Arcturus", bpRp: 1.4, absoluteG: -0.6, distancePc: 11.3 },
     });
-    expect(answer(question, giant)).toMatchObject({ answer: "Arcturus", verdict: "correct" });
+    expect(answer(question, giant)).toMatchObject({
+      answer: "Arcturus",
+      verdict: "correct",
+      data: { group: "Picked a star among the giants" },
+    });
     const sun = situation({
       pick: { label: "The Sun", bpRp: SUN.bpRp, absoluteG: SUN.absoluteG, distancePc: null },
     });

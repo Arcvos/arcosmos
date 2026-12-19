@@ -1923,7 +1923,7 @@ the shared component allows null wherever it is used.
   - when deployed, set with `wrangler secret put ARCOSMOS_API_KEY`.
 - With each call, `api(app)` also sends the visitor's `cf-connecting-ip`, and the app label
   (`lookup`, `system`, `resolve`, `neighborhood`, `milky-way`, `sizes`, `hr`, `habitable-zone`,
-  `constellations`, `labs`, `api-keys`, `account`, `lists` for the star lists, `sitemap` for
+  `constellations`, `classroom`, `api-keys`, `account`, `lists` for the star lists, `sitemap` for
   the sitemap's object pages, and `scale` for the scale-of-the-universe prototype).
 - Requests travel over the `API` service binding (`apiFetch` in `server/api.ts`), never a
   plain `fetch` to the API's URL. A Worker can't fetch another Worker on the same
@@ -3918,14 +3918,16 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
 out of the footer; the H–R diagram and the sitemap still link it) is the section for teaching: labs built on the apps' instruments. The
 apps under `/apps` stay free and public; the labs are what is to be sold. So far there are two
 labs, on the H–R diagram and on the habitable zone, and a third, the scale of the universe, as
-a draft that only development offers. Nothing is charged for or gated but the instructor's keys.
+a draft that only development offers. Professors assign them from a dashboard (`/classroom`,
+below). Nothing is charged for; the keys and the dashboard are for approved instructors.
 
 - **Three layers, kept apart:**
   - **The engine** (`components/labs/`) knows no instrument. `engine.ts` has the types
     (`Activity<S, D>`, `Step`, `Question`), `check`, and `stepAt`; `LabStep.tsx` shows a step
     in an instrument's card (`LabStepBody`, the step alone, in a lab's); `LabActivity.tsx`
     runs a step in the labs' frame (below); `report.ts` makes the printed report and key;
-    `useAnswers.ts` keeps a student's answers; `LabPages.tsx` has the section's page pieces.
+    `useAnswers.ts` keeps a student's answers (stored by `saved.ts`) and sends them where the
+    activity runs for a class (`assignment.tsx`); `LabPages.tsx` has the section's page pieces.
   - **An instrument's lab interface** (`components/apps/hr/lab.ts`,
     `components/apps/hz/lab.ts`, `components/apps/scale/lab.ts`) says what its situation
     `S` and state `D` are, and adds its own tasks.
@@ -4009,28 +4011,88 @@ a draft that only development offers. Nothing is charged for or gated but the in
   explanation gives is worked out there too. An activity holds no counts, so a catalog release
   can't make a step wrong. Where a key's prose says roughly what to expect ("about 140"), it
   was read off the page on 2026-11-30.
-- **Answers stay in the browser** (`useAnswers.ts`): in the page, and in the tab's
-  sessionStorage under `arcosmos.lab.<lab>/<activity>`, so a reload keeps them and a shared
-  lab computer forgets them with the tab. Nothing is sent, and students have no accounts. Each
-  answer is kept as the text the student saw, so the report prints what was on screen.
+- **A lab on its own keeps its answers in the browser** (`useAnswers.ts`, `saved.ts`): in the
+  page, and in the tab's sessionStorage under `arcosmos.lab.<lab>/<activity>`, so a reload
+  keeps them and a shared lab computer forgets them with the tab. It sends nothing: only an
+  activity opened from a professor's link does (The classroom, below). Students have no
+  accounts. Each answer is kept as the text the student saw, so the report prints what was on
+  screen.
+- **An answer also carries `data`** (`AnswerData` in `engine.ts`), for a class's results: the
+  number typed beside the instrument's, the box drawn, and for a task its `group`, the kind of
+  answer it was ("Boxed the red dwarfs instead"). A group's wording names one kind of mistake,
+  is always right or always wrong, and is what students are counted by, so a reworded group
+  splits a class's count in two.
 - **The report** is a document of its own, black on white, printed from a hidden iframe, so
   the student prints it or saves it as a PDF. It lists each step's question, answer, result
   and a link to its page.
-- **The instructor's key is the same document with each step's full answer**, and only for
-  someone signed in.
-  - The keys are in each lab's `keys.ts`, which only `server/labs.ts` reaches. It finds them by
-    a glob inside the function its server function calls, so the browser's build drops them
-    with the handler.
-  - Check after changing that: `vp build`, then search `dist/client` for a key's text. Checked
-    on 2026-12-05, and on 2026-12-13 with the habitable zone lab's: none there, the server's
-    build has them, and the questions are in the browser's `lab-*.js`, as before.
-  - `labKey` (`server/labs.ts`) checks the session by calling `GET /account` with it (app
-    label `labs`), and returns the keys. Signed out, the lab's page sends the visitor to
-    `/sign-in?redirect=/labs/<lab>`.
-  - **Any signed-in person gets a key so far.** Nothing yet tells an instructor from a student
-    who signs in. An explanation shown after a right answer, and which choice is right, are
-    in the browser's bundle: only the written keys are kept back.
-- A step's `id` names its saved answer: don't reuse one for a different question.
+- **The instructor's key is the same document with each step's full answer**, and only for an
+  approved instructor (The classroom, below).
+  - The keys are in each lab's `keys.ts`, which only `server/lab-keys.ts` reaches. It is
+    server-only, and only server functions' handlers call it, so the browser's build drops the
+    keys with them.
+  - Check after changing that: `vp build`, then search `dist/client` for a key's text. Last
+    checked on 2026-12-19: none there, the server's build has them, and the questions are in
+    the browser's `lab-*.js`.
+  - `labKey` (`server/labs.ts`) asks `GET /classroom` whether the session is an instructor's
+    (`useKey` prints what it gives). Signed out, the page sends the visitor to
+    `/sign-in?redirect=…`; someone who isn't an instructor is told how to become one.
+  - An explanation shown after a right answer, and which choice is right, are in the browser's
+    bundle: only the written keys are kept back.
+- **The classroom** (`/classroom`, 2026-12-19, on the user's decision that professors need one
+  place to assign labs and see what students answer, and that the results are anonymous). Its
+  screens were mocked up first:
+  [Claude Design canvas](https://claude.ai/artifact/26748G8WQs7iid3bLKog1S).
+  - **The labs stay stateless. An assignment holds the state:** a link a professor makes for one
+    class and one activity. Only work done through that link is sent and kept.
+  - **The pages** (`routes/_classroom/`, `components/classroom/`, app label `classroom`):
+    - `/classroom`: the classes, each assignment's figures (students who started, finished, the
+      question missed most), and the one question worth going over in class (`insight.ts`: from
+      5 answers, a third of them wrong, due within 14 days);
+    - `/classroom/labs`: every lab's activities, to preview, assign, or print the key;
+    - `/classroom/assign/<lab>/<activity>`: the form, then the link to copy;
+    - `/classroom/assignments/<id>`: one assignment's results, question by question, each
+      student's **first** answer (what they thought before the lab told them anything), and how
+      many got there in the end. A choice is bars, a number a histogram, a drawn box is drawn
+      over the diagram, a task's mistakes are counted by `group`, and writing is listed whole.
+    - The H–R diagram behind the boxes is a picture, `public/classroom/hr-stars.webp`
+      (`scripts/build-star-picture.mjs`): the stars themselves are a 12 MB download. Draw it
+      again when the diagram's opening view or the nearby-stars release changes.
+    - Their layout is `ClassroomPage`, with a header of its own (`siteChrome: false`).
+  - **A student's link is `/a/<code>`** (`routes/a/$code.tsx`, `lib/assignment-codes.ts`), eight
+    letters and digits written `k7qm-r2xd`. The dash also keeps it text in a query, where the
+    router would read `23e45678` as a number.
+    - The page names the class, the professor and the due date, and says what the professor will
+      see. Starting makes a **sitting**: a random id only that tab holds, and nothing else about
+      the student.
+    - The activity then runs at its usual address with `?a=<code>`, kept through every step. Its
+      answers are kept apart, under `…@<code>`. Without a sitting the address goes back to the
+      link's page.
+    - **The report is still how a student gets credit:** the name typed on it never leaves the
+      browser, and the results can't say who answered what.
+    - A student who opens the link in two tabs, or on two computers, counts twice.
+  - **Sending an answer** (`useAnswers.ts`): one at a time, the first answer and the latest
+    together with the number of tries, so it's safe to send twice or out of order: the API keeps
+    the first once, and the latest only gives way to one with more tries. A failure is tried
+    again, and a reload picks up what wasn't sent. `formal/models/class-answers.tla.ts` checks
+    it. Once told the assignment is closed, the page sends nothing more until it's reloaded.
+  - **Its API is `/classroom`, beside `/api/v1`** (`api/src/classroom/`), not in it: v1 is the
+    public astronomy API, fixed until a v2, and this is one website's back end.
+    - It takes the website's key only, is in no OpenAPI document or SDK, isn't cached, and its
+      requests aren't recorded. It shares v1's sessions, limits per visitor and error shape. Its
+      types reach the site through `api/rpc` (`classroomApi()` in `server/api.ts`).
+    - Results are counted from the answers on each request. They come in no order that says who
+      gave which, or when, and at most 500 different answers a question and verdict.
+    - `LIMITS` (`schemas.ts`) bounds what one account can store.
+  - **The database knows labs, activities and steps only by id** (migration 0026), since their
+    questions are in the private repo. The site checks an id against the labs it has. So
+    renaming a lab's, an activity's or a step's id orphans its answers: don't, once assigned.
+  - **Instructors are approved by hand:** `pnpm ingest instructor <account> [--name "Dr. …"]
+    [--school "…"]`, the account named by its id or its owner's email, once they have signed in.
+    With no account it lists them; `--revoke` takes the dashboard away and keeps the classes.
+  - **A closed assignment** takes no new students and no more answers, and can be opened again.
+    The due date is shown, never enforced.
+- A step's `id` names its saved answer, in the browser and in classes' results: don't reuse one
+  for a different question.
 - The step's text has no scroll box of its own: the card scrolls as a whole, under the search.
 - **A new lab** is a folder under `frontend/private/labs/`, with its `lab.ts`, activities,
   `keys.ts` and card picture (a shot added to `build-lab-cards.mjs`). No route or list changes.
@@ -4046,9 +4108,9 @@ a draft that only development offers. Nothing is charged for or gated but the in
   site header or footer, and floats its interface over the instrument's drawing.
   - **A layout route,** `routes/_lab.tsx` (pathless, id `/_lab`): every page under
     `routes/_lab/` renders in it.
-    - Its `staticData.siteChrome: false` makes the root (`__root.tsx`) leave out the site's
-      header and footer (`StaticDataRouteOption` in `router.tsx` types it), for a page that
-      gives a `labShell` (below).
+    - Its `staticData.siteChrome: "outside-labs"` makes the root (`__root.tsx`) leave out the
+      site's header and footer (`StaticDataRouteOption` in `router.tsx` types it) for a page
+      that gives a `labShell` (below). `false`, the classroom's, leaves them out always.
     - A page here that gives none renders as an ordinary page, outside the frame
       (`LabLayout`), header and footer included: the H–R lab's activities, which share
       their route with the habitable zone's.
@@ -4373,9 +4435,9 @@ a draft that only development offers. Nothing is charged for or gated but the in
     again in the frame the same day, on a desktop and a phone's screen: marking Earth and
     Mars, the box tool, Kepler-186 f found by the card's search and checked, the report,
     and a system that can't be drawn.
-- **Not built yet:** instructor accounts, classes with join codes, saved responses, a
-  gradebook, LMS integration, and billing. The sign-in page's wording still speaks only of
-  API keys.
+- **Not built yet:** a gradebook or anything else with students' names (the results are
+  anonymous by the user's decision, 2026-12-19), questions a professor writes, results to
+  download, two professors sharing a class, LMS integration, and billing.
 
 `frontend/AGENTS.md` has Vite+ toolchain instructions. Read it before working in `frontend/`.
 
@@ -4617,7 +4679,8 @@ home page; the footer links it on every page, and the sign-in page too.
   neither `api_keys.account_id` nor `accounts.personal_user_id` cascades:
   1. the account's `api_keys`, connections included (their `api_usage_daily` rows go with
      them);
-  2. its `accounts` row (`account_members` and `account_usage` go with it);
+  2. its `accounts` row (`account_members`, `account_usage`, and an instructor's classes with
+     their assignments and students' answers go with it);
   3. the `auth_user` row (its sessions, `auth_account` rows, and apps' OAuth tokens and
      consents go with it).
 

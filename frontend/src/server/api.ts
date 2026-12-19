@@ -38,7 +38,7 @@ export type AppLabel =
   | "habitable-zone"
   | "constellations"
   | "lists"
-  | "labs"
+  | "classroom"
   | "sitemap"
   | "api-keys"
   | "account";
@@ -84,14 +84,8 @@ function siteKey(): string {
   return key;
 }
 
-/**
- * The client for /api/v1, calling with the site's key for the visitor of the current
- * request. Call it inside a server function, where that request is known.
- *
- * `session` is the signed-in visitor's session cookie (server/session.ts), for the routes
- * that manage their account's keys. The API checks it; it is sent as it came.
- */
-export function api(app: AppLabel, { session }: { session?: string } = {}) {
+/** A client for the API's routes, with the headers api() and classroomApi() send. */
+function client(app: AppLabel, session: string | undefined) {
   const headers: Record<string, string> = {
     authorization: `Bearer ${siteKey()}`,
     "x-arcosmos-app": app,
@@ -101,5 +95,30 @@ export function api(app: AppLabel, { session }: { session?: string } = {}) {
   const visitor = getRequestHeader("cf-connecting-ip");
   if (visitor) headers["x-arcosmos-visitor"] = visitor;
   if (session) headers["x-arcosmos-session"] = session;
-  return hc<AppType>(apiOrigin(), { headers, fetch: apiFetch }).api.v1;
+  return hc<AppType>(apiOrigin(), { headers, fetch: apiFetch });
 }
+
+/**
+ * The client for /api/v1, calling with the site's key for the visitor of the current
+ * request. Call it inside a server function, where that request is known.
+ *
+ * `session` is the signed-in visitor's session cookie (server/session.ts), for the routes
+ * that manage their account's keys. The API checks it; it is sent as it came.
+ */
+export function api(app: AppLabel, { session }: { session?: string } = {}) {
+  return client(app, session).api.v1;
+}
+
+/**
+ * The client for /classroom: classes, assignments and what students answer
+ * (api/src/classroom/). These routes are this site's alone, and no part of the public API.
+ */
+export function classroomApi({ session }: { session?: string } = {}) {
+  return client("classroom", session).classroom;
+}
+
+/**
+ * What classroomApi() gives. Named here, not where it's used: a type derived from the function
+ * there would keep this module in the browser's build (AGENTS.md, under `vp build`).
+ */
+export type ClassroomApi = ReturnType<typeof classroomApi>;

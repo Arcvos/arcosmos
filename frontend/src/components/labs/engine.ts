@@ -7,12 +7,32 @@
 // Every answer that can be checked is checked against the situation, never against a number
 // written in an activity, so new data can't make a step wrong.
 
+/**
+ * What an answer is beyond its words, so a professor's results can count it with the answers
+ * like it and draw it (components/classroom/). A lab on its own does nothing with it.
+ */
+export interface AnswerData {
+  /** A number typed. */
+  value?: number;
+  /** The instrument's own number, which it was compared with. */
+  actual?: number;
+  /**
+   * The kind of answer it is, as the results list it: "Boxed the giants". For a task, where
+   * hardly two students give the same answer but many make the same mistake. One kind is
+   * always right or always wrong.
+   */
+  group?: string;
+  /** A box drawn, in the units of the drawing's axes. */
+  box?: { x0: number; x1: number; y0: number; y1: number };
+}
+
 /** An answer, as given and as it came out. */
 export interface Checked {
   answer: string;
   /** `revealed` is a prediction shown beside the data; `recorded` is writing, not marked. */
   verdict: "correct" | "incorrect" | "revealed" | "recorded";
   feedback: string;
+  data?: AnswerData;
 }
 
 /** Why there is nothing to check yet: no box drawn, nothing typed. */
@@ -119,6 +139,21 @@ export interface Outcome extends Checked {
   explain: string;
   /** How many answers were checked, this one included. */
   attempts: number;
+  /** The first answer checked: what a student thought before the lab told them anything. */
+  first: Pick<Checked, "answer" | "verdict" | "data">;
+}
+
+/** A step's outcome with one more answer checked. */
+export function nextOutcome(
+  before: Outcome | undefined,
+  checked: Omit<Outcome, "attempts" | "first">,
+): Outcome {
+  const { answer, verdict, data } = checked;
+  return {
+    ...checked,
+    attempts: (before?.attempts ?? 0) + 1,
+    first: before?.first ?? { answer, verdict, data },
+  };
 }
 
 /** A step's paragraphs; none while a step that needs the instrument's numbers lacks them. */
@@ -217,11 +252,13 @@ export function check<S>(
     case "predict": {
       const guess = parseNumber(String(input ?? ""));
       if (Number.isNaN(guess)) return { problem: "Type your prediction as a number first." };
-      const told = question.later ?? `The data gives ${question.actual(s).text}.`;
+      const actual = question.actual(s);
+      const told = question.later ?? `The data gives ${actual.text}.`;
       return {
         answer: `${rounded(guess)} ${question.unit}`,
         verdict: "revealed",
         feedback: `You predicted ${rounded(guess)} ${question.unit}. ${told}`,
+        data: { value: guess, actual: actual.value },
       };
     }
     case "number": {
@@ -236,6 +273,7 @@ export function check<S>(
         feedback: right
           ? `That's right: the values on the page give ${rounded(expected)} ${question.unit}.`
           : `Not within ${Math.round(question.tolerance * 100)}% of what the values on the page give. Check the arithmetic, and try again.`,
+        data: { value, actual: expected },
       };
     }
     case "task":

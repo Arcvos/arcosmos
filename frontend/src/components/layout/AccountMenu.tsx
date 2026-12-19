@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
 import { SheetClose } from "#/components/ui/sheet";
+import { cn } from "cn";
 import { authClient } from "#/lib/auth-client";
 
 // Who is signed in, for the header. The session is read in the browser after the page
@@ -36,15 +37,22 @@ function useSignOut() {
   };
 }
 
-/** The header's account control: "Sign in", or the signed-in person's menu. */
-export function AccountMenu() {
+/**
+ * The header's account control: "Sign in", or the signed-in person's menu. Not on a phone, whose
+ * menu has it (MobileAccountButton), unless `onPhone`: for a header with no such menu.
+ */
+export function AccountMenu({ onPhone = false }: { onPhone?: boolean }) {
+  const shown = onPhone ? "inline-flex" : "hidden sm:inline-flex";
   const { data: session, isPending } = authClient.useSession();
   const signOut = useSignOut();
 
-  if (isPending) return <span aria-hidden="true" className="hidden h-10 w-16 sm:inline-block" />;
+  // That header is a signed-in person's, so the place kept is their picture's.
+  if (isPending) {
+    return <span aria-hidden="true" className={cn(shown, "h-10", onPhone ? "w-10" : "w-16")} />;
+  }
   if (!session) {
     return (
-      <Button asChild variant="quiet" className="hidden px-3 sm:inline-flex">
+      <Button asChild variant="quiet" className={cn(shown, "px-3")}>
         <Link to="/sign-in">Sign in</Link>
       </Button>
     );
@@ -57,7 +65,7 @@ export function AccountMenu() {
         <Button
           variant="quiet"
           size="icon"
-          className="hidden rounded-full sm:inline-flex"
+          className={cn(shown, "rounded-full")}
           aria-label={`Account: ${user.name || user.email}`}
         >
           <Avatar>

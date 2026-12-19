@@ -1,3 +1,4 @@
+import { useEffect, useMemo } from "react";
 import {
   createFileRoute,
   redirect,
@@ -18,13 +19,15 @@ import { ScaleView } from "#/components/apps/scale/ScaleView";
 import { withZoneView } from "#/components/apps/system/search";
 import { SystemView } from "#/components/apps/system/SystemView";
 import { AppPage, PageBody } from "#/components/apps/viewport/Viewport";
+import { AssignmentProvider, type AssignedRun } from "#/components/labs/assignment";
 import { stepAt } from "#/components/labs/engine";
 import { ActivitySteps } from "#/components/labs/LabActivity";
-import { PageAnchor } from "#/components/labs/LabStep";
+import { PageAnchor, type PageLink } from "#/components/labs/LabStep";
+import { readSaved, runKey } from "#/components/labs/saved";
 import { LabCard } from "#/components/labs/shell/LabCard";
 import { labShellOf, type LabShellInfo } from "#/components/labs/shell/route";
 import { useAnswers } from "#/components/labs/useAnswers";
-import { LINK } from "#/components/ui/looks";
+import { codeOf, writtenCode } from "#/lib/assignment-codes";
 import { identifierOf } from "#/lib/identifiers";
 import {
   activityOf,
@@ -39,10 +42,12 @@ import {
 import { appImage } from "#/lib/share-images";
 import { SITE_ORIGIN, pageHead, siteUrl } from "#/lib/site";
 import { CLASSROOM_CRUMB, breadcrumbs, learningResource } from "#/lib/structured-data";
+import { saveAnswer } from "#/server/classroom";
 import { viewChart } from "#/server/habitable-zone";
 import { viewDiagram } from "#/server/hr";
 import { viewChain, viewNeighbors } from "#/server/scale";
 import { viewSystem } from "#/server/system";
+import { LINK } from "#/components/ui/looks";
 
 type SearchValue = string | number | boolean;
 
@@ -55,6 +60,11 @@ type SearchValue = string | number | boolean;
 interface LabSearch {
   /** The step, from 1; left out for the first. One past the last is the report. */
   step?: number;
+  /**
+   * The assignment it's being done for: its link's code, as written there (/a/<code>). Every
+   * link within the activity keeps it. Without one, the lab is done alone and sends nothing.
+   */
+  a?: string;
   [key: string]: SearchValue | undefined;
 }
 
@@ -107,9 +117,20 @@ const SYSTEM_DEFAULT = "Sun";
  */
 const IN_FRAME: ReadonlySet<Lab["instrument"]> = new Set(["habitable-zone", "scale"]);
 
-/** What the frame shows of an activity: its name, and the way back to its lab's page. */
-function shellOf(lab: Lab, activity: LabActivity): LabShellInfo {
-  return { title: activity.title, exit: { link: labPage(lab), label: lab.title } };
+/** Where leaving an activity goes: its lab's page, or the link it was assigned by. */
+function exitOf(lab: Lab, code: string | null): PageLink {
+  return code ? { to: "/a/$code", params: { code } } : labPage(lab);
+}
+
+/** What the frame shows of an activity: its name, and the way out. */
+function shellOf(lab: Lab, activity: LabActivity, code: string | null): LabShellInfo {
+  return { title: activity.title, exit: { link: exitOf(lab, code), label: lab.title } };
+}
+
+/** A step's page, with the assignment it's being done for. */
+function assignedStep(lab: Lab, activity: LabActivity, index: number, code: string | null) {
+  const link = stepLink(lab, activity, index);
+  return code ? { ...link, search: { ...link.search, a: code } } : link;
 }
 
 // An activity of a lab, run on the lab's instrument, which this page hands it to. The
@@ -134,6 +155,8 @@ export const Route = createFileRoute("/_lab/labs/$lab/$activity")({
     }
     const step = stepOf(search.step);
     if (step !== undefined) kept.step = step;
+    const code = codeOf(text(search.a));
+    if (code) kept.a = writtenCode(code);
     return kept;
   },
   beforeLoad: ({ params, search }) => {
@@ -149,11 +172,13 @@ export const Route = createFileRoute("/_lab/labs/$lab/$activity")({
       throw redirect({
         to: "/labs/$lab/$activity",
         params: { lab: lab.id, activity: activity.id },
-        search: stepLink(lab, activity, index).search as LabSearch,
+        search: assignedStep(lab, activity, index, search.a ?? null).search as LabSearch,
         replace: true,
       });
     }
-    return IN_FRAME.has(lab.instrument) ? { labShell: shellOf(lab, activity) } : {};
+    return IN_FRAME.has(lab.instrument)
+      ? { labShell: shellOf(lab, activity, search.a ?? null) }
+      : {};
   },
   // As on the instruments' own pages, only what is searched is loaded on the server, and for
   // the habitable zone which of its views shows.
@@ -218,9 +243,41 @@ export const Route = createFileRoute("/_lab/labs/$lab/$activity")({
   errorComponent: ActivityError,
 });
 
+/** The activity, done for a class when its address carries an assignment's code. */
 function ActivityPage() {
   const params = Route.useParams();
-  const { step, ...search } = Route.useSearch();
+  const code = Route.useSearch({ select: (search) => search.a ?? null });
+  const navigate = useNavigate();
+  const { lab, activity } = params;
+  const run = useMemo(
+    (): AssignedRun | null =>
+      code
+        ? {
+            code,
+            save: (sitting, step, outcome) =>
+              saveAnswer({ data: { sitting, lab, activity, step, outcome } }),
+          }
+        : null,
+    [code, lab, activity],
+  );
+  // An address copied from someone else's tab, or opened after this one was closed: the
+  // student starts from the link, which says what is sent.
+  useEffect(() => {
+    if (code && !readSaved(runKey(`${lab}/${activity}`, code)).sitting) {
+      void navigate({ to: "/a/$code", params: { code }, replace: true });
+    }
+  }, [code, lab, activity, navigate]);
+  return (
+    <AssignmentProvider value={run}>
+      <ActivityView />
+    </AssignmentProvider>
+  );
+}
+
+function ActivityView() {
+  const params = Route.useParams();
+  const { step, a, ...search } = Route.useSearch();
+  const code = a ?? null;
   const data = Route.useLoaderData();
   const navigate = useNavigate();
   const pending = useRouterState({ select: (s) => s.status === "pending" });
@@ -240,8 +297,8 @@ function ActivityPage() {
   const shared = {
     id: lab.id,
     index,
-    link: (at: number) => stepLink(lab, activity, at),
-    exit: labPage(lab),
+    link: (at: number) => assignedStep(lab, activity, at, code),
+    exit: exitOf(lab, code),
     source: reportSource(lab, activity),
   };
 
@@ -288,6 +345,7 @@ function ActivityPage() {
             lab={lab}
             activity={activity}
             index={index}
+            link={shared.link}
           />
         );
       }
@@ -348,15 +406,16 @@ function LabSystemProblem({
   lab,
   activity,
   index,
+  link,
 }: {
   query: string;
   message: string;
   lab: Lab;
   activity: LabActivity;
   index: number;
+  link: (index: number) => PageLink;
 }) {
   const answers = useAnswers(`${lab.id}/${activity.id}`);
-  const link = (at: number) => stepLink(lab, activity, at);
   return (
     <>
       <ActivitySteps activity={activity} index={index} answers={answers} link={link} />

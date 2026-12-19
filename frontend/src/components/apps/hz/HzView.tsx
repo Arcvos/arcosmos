@@ -206,8 +206,14 @@ export function HzView({
   const situation = useMemo<Situation | null>(() => {
     if (!plotted || !census) return null;
     const picked = pick && chartPick(pick, plotted, solar);
-    return { view: "chart", census, picks: picked ? [picked] : [], system: null };
-  }, [plotted, census, pick, solar]);
+    const box = selection && {
+      x0: selection.xLo,
+      x1: selection.xHi,
+      y0: selection.yLo,
+      y1: selection.yHi,
+    };
+    return { view: "chart", census, box, picks: picked ? [picked] : [], system: null };
+  }, [plotted, census, selection, pick, solar]);
 
   /** The chart's tools a task can offer beside its question. */
   const tools: Record<string, LabTool> = {

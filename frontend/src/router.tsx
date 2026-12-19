@@ -21,9 +21,11 @@ declare module '@tanstack/react-router' {
   }
   interface StaticDataRouteOption {
     /**
-     * False for a page that takes the whole window, as a lab does (routes/_lab.tsx): the
-     * root leaves out the site header and footer.
+     * A page that goes without the site header and footer, which the root draws: `false` for
+     * one that takes the whole window or has a header of its own, as the professors' dashboard
+     * does (routes/_classroom.tsx); `"outside-labs"` for the labs' layout (routes/_lab.tsx),
+     * which goes without them only under a page that gives its frame a `labShell`.
      */
-    siteChrome?: boolean
+    siteChrome?: false | 'outside-labs'
   }
 }

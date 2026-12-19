@@ -15,7 +15,7 @@ import { breadcrumbs } from "#/lib/structured-data";
 // - a table or log holding something about a person;
 // - another sign-in provider, or more scopes from one;
 // - billing.
-const EFFECTIVE = "December 11, 2026";
+const EFFECTIVE = "December 19, 2026";
 const PRIVACY_EMAIL = "privacy@arcosmos.space";
 
 export const Route = createFileRoute("/privacy")({
@@ -42,7 +42,6 @@ function PrivacyPage() {
           or use tracking services.
         </p>
       </PageHeading>
-
       <PageSection id="who" title="Who we are">
         <p>
           Arcvos LLC ("we") runs Arcosmos: this website, arcosmos.space, and the API at
@@ -73,8 +72,13 @@ function PrivacyPage() {
           </li>
           <li>
             <Term>Storage in your browser.</Term> The guides remember which programming language you
-            chose for their examples, and a lab keeps your answers in the browser tab until you
-            close it. Neither is sent to us.
+            chose for their examples, and a lab keeps your answers, and the name you type for its
+            report, in the browser tab until you close it. None of it is sent to us, except the
+            answers of a lab you opened from a professor's link (see{" "}
+            <a href="#labs" className={LINK}>
+              Labs assigned to a class
+            </a>
+            ).
           </li>
           <li>
             <Term>Fonts.</Term> The site's fonts come from Google Fonts, so your browser fetches
@@ -87,10 +91,40 @@ function PrivacyPage() {
         </List>
       </PageSection>
 
+      <PageSection id="labs" title="Labs assigned to a class">
+        <p>
+          A professor can assign a lab by sending their class a link (arcosmos.space/a/ and a code).
+          Students need no account, and we don't ask who they are. When you start a lab from such a
+          link, we keep:
+        </p>
+        <List>
+          <li>
+            <Term>Your answers:</Term> for each question, your first answer and your latest, whether
+            each was right, how many times you tried, and when you started, answered and finished.
+          </li>
+          <li>
+            <Term>A random number</Term> that tells your answers from another student's. Your
+            browser tab holds it, and nothing connects it to you: we don't keep your name, your IP
+            address or your device with it. The name you type for the report stays in your browser.
+          </li>
+        </List>
+        <p>
+          Your professor sees the class's answers together, never whose each one is. Written answers
+          are shown to them as you wrote them, so leave out anything that says who you are. We use
+          the answers only to show those results. Since nothing says which answers are yours, we
+          can't find them for you later, but your professor can delete them all.
+        </p>
+        <p>
+          From a professor we keep the name their students see, the school they teach at, their
+          classes' names, and what they've assigned and when it's due. Anyone with a student link
+          sees the professor's name, the class's name and the due date.
+        </p>
+      </PageSection>
+
       <PageSection id="signing-in" title="Signing in">
         <p>
-          You need an account only to create API keys or connect an app. You sign in with Google or
-          GitHub, so we hold no passwords. When you sign in:
+          You need an account only to create API keys, connect an app or assign labs to a class. You
+          sign in with Google or GitHub, so we hold no passwords. When you sign in:
         </p>
         <List>
           <li>
@@ -254,6 +288,10 @@ function PrivacyPage() {
             tokens expire as described above.
           </li>
           <li>
+            <Term>Classes, and what their students answered:</Term> until the professor deletes the
+            class or the assignment, or their account is deleted.
+          </li>
+          <li>
             <Term>Sessions:</Term> signing out deletes a session. One that expires stops working at
             once, and its record is deleted with your account.
           </li>
@@ -278,16 +316,17 @@ function PrivacyPage() {
           <li>correct anything that's wrong;</li>
           <li>
             or delete your account, with its keys and connected apps (which stop working at once),
-            sessions, sign-in records and usage counts. The request record can't be edited, and what
-            it holds about your key is gone within three months.
+            sessions, sign-in records and usage counts, and a professor's classes with their
+            results. The request record can't be edited, and what it holds about your key is gone
+            within three months.
           </li>
         </List>
         <p>
           Depending on where you live, you may have further rights, such as to object to how your
           data is used, or to complain to your data protection authority. Under the EU's and UK's
-          GDPR, we rely on providing the service you asked for (your account and keys) and on our
-          legitimate interest in keeping Arcosmos secure and working (the request record, logs and
-          rate limits).
+          GDPR, we rely on providing the service you asked for (your account, keys and classes) and
+          on our legitimate interest in keeping Arcosmos secure and working (the request record,
+          logs and rate limits).
         </p>
       </PageSection>
 
@@ -311,7 +350,7 @@ function PrivacyPage() {
       <PageSection id="children" title="Children">
         <p>
           Arcosmos isn't meant for children under 13, and they shouldn't make an account. Students
-          can use the apps and labs without one, and a lab sends nothing about the student.
+          can use the apps and labs without one, and a lab never sends us their name.
         </p>
       </PageSection>
 

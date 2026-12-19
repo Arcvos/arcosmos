@@ -1,0 +1,272 @@
+// A class: what's assigned to it, how far its students are with each, and the question they
+// missed most. Its menu renames it or deletes it.
+import { useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { PencilIcon, PlusIcon, TrashIcon } from "lucide-react";
+import type { Assignment, LabClass } from "api/rpc";
+import { cn } from "cn";
+import { Badge } from "#/components/ui/badge";
+import { Button } from "#/components/ui/button";
+import { FOCUS, PANEL, WELL } from "#/components/ui/looks";
+import { createClass, deleteClass, updateClass } from "#/server/classroom";
+import { ClassFields, classInput, NO_CLASS } from "./ClassFields";
+import { ConfirmDelete, FormButtons } from "./forms";
+import { CopyLink } from "./CopyLink";
+import { classLine, count, dayText, percent } from "./format";
+import { assignedActivity, mostMissed, questionsOf } from "./insight";
+import { MoreMenu } from "./MoreMenu";
+import { useAction } from "./useAction";
+
+/** The rows' columns on a wide screen: the activity, due, students, most missed, its buttons. */
+const COLUMNS =
+  "md:grid md:grid-cols-[minmax(0,1fr)_5rem_7rem_minmax(0,10rem)_7.5rem] md:items-center md:gap-x-5 lg:grid-cols-[minmax(0,1fr)_7rem_8.5rem_minmax(0,15rem)_7.5rem] lg:gap-x-6";
+
+export function ClassCard({ of }: { of: LabClass }) {
+  const [doing, setDoing] = useState<"rename" | "delete" | null>(null);
+  const done = () => setDoing(null);
+  return (
+    <section aria-label={classLine(of)} className={cn(PANEL, "flex flex-col gap-4 p-3 pt-5")}>
+      <header className="flex flex-wrap items-center justify-between gap-3 px-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2 className="heading text-xl wrap-break-word">{of.name}</h2>
+          {of.section && <p className="text-sm text-muted-foreground">{of.section}</p>}
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Button asChild size="sm">
+            <Link to="/classroom/labs" search={{ class: of.id }}>
+              <PlusIcon />
+              Assign a lab
+            </Link>
+          </Button>
+          <MoreMenu
+            trigger={{
+              variant: "quiet",
+              size: "icon-sm",
+              "aria-label": `More for ${classLine(of)}`,
+            }}
+            choices={[
+              {
+                icon: <PencilIcon />,
+                label: "Rename the class",
+                onChoose: () => setDoing("rename"),
+              },
+              {
+                icon: <TrashIcon />,
+                label: "Delete the class",
+                onChoose: () => setDoing("delete"),
+              },
+            ]}
+          />
+        </div>
+      </header>
+
+      {doing === "rename" && (
+        <div className="px-3">
+          <RenameClass of={of} onDone={done} />
+        </div>
+      )}
+      {doing === "delete" && (
+        <div className="px-3">
+          <DeleteClass of={of} onDone={done} />
+        </div>
+      )}
+
+      {of.assignments.length === 0 ? (
+        <p className="border-t px-3 pt-4 pb-2 text-sm text-muted-foreground">
+          Nothing assigned yet.
+        </p>
+      ) : (
+        <div>
+          <div
+            aria-hidden="true"
+            className={cn(
+              "hidden border-b px-3 pb-2.5 text-xs font-semibold text-muted-foreground",
+              COLUMNS,
+            )}
+          >
+            <span>Activity</span>
+            <span>Due</span>
+            <span>Students</span>
+            <span>Most missed question</span>
+          </div>
+          <ul className="divide-y max-md:border-t">
+            {of.assignments.map((assignment) => (
+              <AssignmentRow key={assignment.id} assignment={assignment} />
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
+const SMALL = "text-xs text-muted-foreground";
+
+function AssignmentRow({ assignment }: { assignment: Assignment }) {
+  const found = assignedActivity(assignment);
+  const { opened, finished, due_on } = assignment;
+  const missed = mostMissed(assignment);
+  const answered = assignment.steps.some((s) => s.answered > 0);
+  return (
+    <li className={cn("grid grid-cols-2 gap-x-4 gap-y-3 px-3 py-3.5", COLUMNS)}>
+      <div className="col-span-2 flex min-w-0 items-center gap-3.5 md:col-span-1">
+        {found && (
+          <img
+            src={found.lab.image.src}
+            alt=""
+            width={90}
+            height={56}
+            loading="lazy"
+            className="h-14 w-22.5 shrink-0 rounded-lg border object-cover"
+          />
+        )}
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h3 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-md font-semibold">
+            <Link
+              to="/classroom/assignments/$id"
+              params={{ id: assignment.id }}
+              className={cn(FOCUS, "rounded-sm transition-colors hover:text-nebula-soft")}
+            >
+              {found?.activity.title ?? assignment.activity}
+            </Link>
+            {assignment.closed_at && <Badge variant="outline">Closed</Badge>}
+          </h3>
+          <p className={SMALL}>
+            {found
+              ? `${found.lab.short}, ${count(questionsOf(found.activity).length, "question")}`
+              : "This activity is no longer offered"}
+          </p>
+        </div>
+      </div>
+
+      <p className="text-sm">
+        <span className="text-muted-foreground md:hidden">Due: </span>
+        {due_on ? (
+          dayText(due_on, "short")
+        ) : (
+          <span className="text-muted-foreground">Any time</span>
+        )}
+      </p>
+
+      <div className="flex flex-col">
+        <p className="text-sm font-semibold">
+          {finished > 0 ? `${finished} finished` : "None yet"}
+        </p>
+        <p className={SMALL}>{opened > 0 ? `${opened} opened it` : "Nobody has opened it"}</p>
+      </div>
+
+      <div className="col-span-2 flex min-w-0 flex-col md:col-span-1">
+        {missed ? (
+          <>
+            <p className="text-sm">
+              <span className="text-muted-foreground md:hidden">Most missed: </span>
+              {missed.title}
+            </p>
+            <p className={cn(SMALL, missed.wrong * 2 > missed.summary.marked && "text-warm")}>
+              {percent(missed.summary.right_first, missed.summary.marked)} right first try
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="text-sm">{answered ? "None missed so far" : "Nothing to show yet"}</p>
+            {!answered && <p className={SMALL}>Results appear as students answer</p>}
+          </>
+        )}
+      </div>
+
+      <div className="col-span-2 flex items-center gap-2 md:col-span-1 md:justify-end">
+        <CopyLink code={assignment.code} />
+        <Button asChild size="sm">
+          <Link to="/classroom/assignments/$id" params={{ id: assignment.id }}>
+            Results
+          </Link>
+        </Button>
+      </div>
+    </li>
+  );
+}
+
+function RenameClass({ of, onDone }: { of: LabClass; onDone: () => void }) {
+  const [text, setText] = useState({ name: of.name, section: of.section ?? "" });
+  const { busy, problem, run } = useAction();
+  return (
+    <form
+      className={cn(WELL, "flex flex-col gap-4 p-4")}
+      onSubmit={async (event) => {
+        event.preventDefault();
+        if (await run(() => updateClass({ data: { id: of.id, ...classInput(text) } }))) onDone();
+      }}
+    >
+      <div className="grid gap-4 md:grid-cols-2">
+        <ClassFields value={text} onChange={setText} autoFocus />
+      </div>
+      <FormButtons
+        label="Save"
+        busy={busy}
+        disabled={!text.name.trim()}
+        problem={problem}
+        onCancel={onDone}
+      />
+    </form>
+  );
+}
+
+function DeleteClass({ of, onDone }: { of: LabClass; onDone: () => void }) {
+  const { busy, problem, run } = useAction();
+  const held = of.assignments.length;
+  return (
+    <ConfirmDelete
+      title={`Delete ${classLine(of)}?`}
+      label="Delete the class"
+      busy={busy}
+      problem={problem}
+      onDelete={() => void run(() => deleteClass({ data: { id: of.id } }))}
+      onCancel={onDone}
+    >
+      {held > 0
+        ? `Its ${count(held, "assignment")} and everything its students answered go with it, and their links stop working. This can't be undone.`
+        : "It has nothing assigned. This can't be undone."}
+    </ConfirmDelete>
+  );
+}
+
+/** The button that opens the form for a new class, and the form. */
+export function NewClass() {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState(NO_CLASS);
+  const { busy, problem, run, forget } = useAction();
+  function close() {
+    setOpen(false);
+    setText(NO_CLASS);
+    forget();
+  }
+  if (!open) {
+    return (
+      <Button className="self-start" onClick={() => setOpen(true)}>
+        <PlusIcon />
+        Add a class
+      </Button>
+    );
+  }
+  return (
+    <form
+      className={cn(PANEL, "flex flex-col gap-4 p-5")}
+      onSubmit={async (event) => {
+        event.preventDefault();
+        if (await run(() => createClass({ data: classInput(text) }))) close();
+      }}
+    >
+      <h2 className="heading text-xl">A new class</h2>
+      <div className="grid gap-4 md:grid-cols-2">
+        <ClassFields value={text} onChange={setText} autoFocus />
+      </div>
+      <FormButtons
+        label="Add the class"
+        busy={busy}
+        disabled={!text.name.trim()}
+        problem={problem}
+        onCancel={close}
+      />
+    </form>
+  );
+}

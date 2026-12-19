@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 import { toggle } from "#/components/ui/controls";
-import { GroupLabel } from "#/components/ui/facts";
+import { FINE_PRINT, GroupLabel } from "#/components/ui/facts";
 import { CHIP, MAIN, PLAIN_BUTTON, QUIET, LINK } from "#/components/ui/looks";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
@@ -28,7 +28,7 @@ import {
   type Step,
 } from "./engine";
 import { printHtml, reportDate, reportHtml, type ReportSource } from "./report";
-import type { useAnswers } from "./useAnswers";
+import type { Sending, useAnswers } from "./useAnswers";
 
 type Answers = ReturnType<typeof useAnswers>;
 
@@ -247,7 +247,7 @@ function StepBody<S, D>({
   question: Asked<S>;
   situation: S | null;
   outcome: Outcome | undefined;
-  onRecord: (outcome: Omit<Outcome, "attempts">) => void;
+  onRecord: (outcome: Omit<Outcome, "attempts" | "first">) => void;
   tools?: Record<string, LabTool>;
 }) {
   const done = settled(outcome);
@@ -438,6 +438,16 @@ const VERDICT_WORDS: Record<Outcome["verdict"], string> = {
   recorded: "Written",
 };
 
+/** What the report says of where a class's answers go, by whether they've arrived. */
+const SENDING_WORDS: Record<Sending, string> = {
+  sent: "Your class's results have your answers, without your name.",
+  sending: "Your answers are on their way to your class's results, without your name.",
+  failing:
+    "Some of your answers haven't reached your class's results yet. Keep this page open: it keeps trying.",
+  stopped:
+    "This assignment has stopped taking answers, so your class's results may not have all of yours. Your report does.",
+};
+
 /** The end of an activity: what was answered, a name, and the report to print. */
 function Report<S, D>({
   activity,
@@ -459,8 +469,20 @@ function Report<S, D>({
     <div className={BODY}>
       <p className="text-sm leading-relaxed text-foreground/85">
         You answered {answered} of {asking.length} questions. Print your report, or save it as a PDF
-        from the print dialog, to hand in. Your answers aren't sent anywhere: they stay in this tab
-        until you close it.
+        from the print dialog, to hand in.
+      </p>
+      <p
+        role="status"
+        className={cn(
+          "text-sm leading-relaxed",
+          answers.sending === "failing" || answers.sending === "stopped"
+            ? "text-warm"
+            : "text-foreground/85",
+        )}
+      >
+        {answers.sending
+          ? SENDING_WORDS[answers.sending]
+          : "Your answers aren't sent anywhere: they stay in this tab until you close it."}
       </p>
       <ol className="flex flex-col gap-0.5">
         {steps.map((s, i) => {
@@ -501,6 +523,9 @@ function Report<S, D>({
           maxLength={120}
           className="h-10"
         />
+        {answers.sending && (
+          <span className={FINE_PRINT}>It goes on the report, and nowhere else.</span>
+        )}
       </label>
       <div className="flex flex-wrap items-center gap-2">
         <button
@@ -522,14 +547,17 @@ function Report<S, D>({
           <PrinterIcon />
           Print or save as PDF
         </button>
-        <PageAnchor
-          link={link(0)}
-          onClick={() => answers.clear()}
-          className={cn(PLAIN_BUTTON, QUIET)}
-        >
-          <RotateCcwIcon />
-          Start over
-        </PageAnchor>
+        {/* For a class, starting over is done from its link, as a new student. */}
+        {!answers.sending && (
+          <PageAnchor
+            link={link(0)}
+            onClick={() => answers.clear()}
+            className={cn(PLAIN_BUTTON, QUIET)}
+          >
+            <RotateCcwIcon />
+            Start over
+          </PageAnchor>
+        )}
       </div>
     </div>
   );

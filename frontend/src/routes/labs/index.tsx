@@ -1,10 +1,12 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { LINK } from "#/components/ui/looks";
+import { ArrowRightIcon } from "lucide-react";
 import { LabCard } from "#/components/labs/LabCard";
 import { LabsHeading, LabsPage, LabsSection, Point } from "#/components/labs/LabPages";
 import { LABS, UPCOMING, labPage } from "#/lib/labs";
 import { pageHead, siteUrl } from "#/lib/site";
 import { CLASSROOM_CRUMB, breadcrumbs } from "#/lib/structured-data";
+import { Button } from "#/components/ui/button";
+import { LINK } from "#/components/ui/looks";
 
 export const Route = createFileRoute("/labs/")({
   head: () =>
@@ -81,17 +83,22 @@ function Classroom() {
             in, and each explanation gives the figures from the student's own page.
           </Point>
           <Point title="Nothing to install, no student accounts">
-            A lab opens from a link, and any step can be linked from a syllabus. Answers stay in the
-            student's browser tab, and leave it as a report they print or save as a PDF.
+            A lab opens from a link, and ends in a report the student prints or saves as a PDF.
+            Answers stay in their browser tab. From a link made for a class, they join its results
+            too, without a name.
           </Point>
         </div>
       </LabsSection>
 
       <LabsSection title="For instructors">
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-3">
+          <Point title="Your classes in one place">
+            Assign an activity to a class and send its students the link. You see what they answered
+            as they work: how many got each question right, and which wrong answers came up most.
+          </Point>
           <Point title="A key for every activity">
             Each activity has an instructor's key: every step's full answer, and how the page checks
-            it. Sign in to open one.
+            it.
           </Point>
           <Point title="Built on free instruments">
             The instruments themselves stay free for anyone, under{" "}
@@ -100,6 +107,17 @@ function Classroom() {
             </Link>
             . A lab adds the activities, the checking and the report.
           </Point>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="main">
+            <Link to="/classroom">
+              Open your classes
+              <ArrowRightIcon />
+            </Link>
+          </Button>
+          <Button asChild>
+            <Link to="/contact">Ask for an instructor account</Link>
+          </Button>
         </div>
       </LabsSection>
     </LabsPage>

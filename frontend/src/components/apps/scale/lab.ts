@@ -202,6 +202,7 @@ export function pickSeenBefore(year: number, ask: string): Question<Situation> {
         answer: `${name}, about ${lightYearsInWords(lightYears)} light-years away`,
         verdict: right ? "correct" : "incorrect",
         feedback: right ? `${told}.` : `${told}, after ${year}. Pick one farther away.`,
+        data: { group: right ? "Picked a star far enough away" : "Picked a star too close" },
       };
     },
   };

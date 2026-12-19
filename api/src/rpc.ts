@@ -3,6 +3,9 @@
 // file (dist/types/rpc.d.ts). `pnpm dev` keeps them current; `pnpm --filter api
 // build:types` builds them once.
 export type { AppType } from './index.ts'
+export type {
+  AnswerData, Assignment, AssignmentResults, Classroom, CountedAnswer, Instructor, LabClass, StepSummary, StudentLink, Verdict,
+} from './classroom/schemas.ts'
 export type { Account, AccountUsage } from './v1/account-schemas.ts'
 export type { ApiKey, ApiKeyUsage, NewApiKey } from './v1/api-keys-schemas.ts'
 export type {

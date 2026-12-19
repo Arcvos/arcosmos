@@ -61,6 +61,7 @@ export function situation(overrides: Partial<Situation> = {}): Situation {
   return {
     census: census(p, mask, null),
     selected: null,
+    box: null,
     pick: null,
     within: (pc) => countWithin(p, pc),
     ...overrides,

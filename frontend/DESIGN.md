@@ -34,6 +34,7 @@ Start from its layout:
 | An app with nothing to draw: a list, a form | `AppShell` (`components/apps/AppLayout.tsx`)                    |
 | Anything else: text, cards, tables, a form  | `ContentPage` (`components/layout/ContentPage.tsx`)             |
 | A step of a lab                             | `LabFrame` (`components/labs/shell/`)                           |
+| An instructor's dashboard                   | `ClassroomPage` (`components/classroom/`)                       |
 
 A `ContentPage` is `narrow` for one form or one decision, `text` for reading, and `wide` (its
 default) for cards, tables and charts. It holds a `PageHeading`, then `PageSection`s:

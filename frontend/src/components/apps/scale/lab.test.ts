@@ -80,11 +80,13 @@ describe("a star picked by when its light left it", () => {
   it("is right for a star far enough away, and says when its light left", () => {
     const right = pick(863) as Checked;
     expect(right.verdict).toBe("correct");
+    expect(right.data).toEqual({ group: "Picked a star far enough away" });
     expect(right.feedback).toBe(
       "Rigel is about 863 light-years away, so the light you see left it around the year 1163.",
     );
     const near = pick(8.6) as Checked;
     expect(near.verdict).toBe("incorrect");
+    expect(near.data).toEqual({ group: "Picked a star too close" });
     expect(near.feedback).toMatch(/around the year 2017, after 1609\. Pick one farther away\./);
   });
 });

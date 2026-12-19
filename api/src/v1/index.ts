@@ -7,8 +7,6 @@
 // chain that builds `routes` below (directly, or as a router mounted with .route), or
 // clients won't see them.
 import { Scalar } from '@scalar/hono-api-reference'
-import { HTTPException } from 'hono/http-exception'
-import { connectionString, databaseUnavailable, freshConnectionString, openDatabase, type Sql } from '../db.ts'
 import { account } from './account.ts'
 import { apiKeys } from './api-keys.ts'
 import { responseCache } from './cache.ts'
@@ -18,7 +16,8 @@ import { catalogCone } from './catalog-cone.ts'
 import { catalogs } from './catalogs.ts'
 import { classifications } from './classifications.ts'
 import { objectConeRoute, searchObjectCone, searchSkyCone, skyConeRoute } from './cone.ts'
-import { ApiError } from './envelope.ts'
+import { requestDatabases } from './databases.ts'
+import { answerError } from './errors.ts'
 import { candidates } from './candidates.ts'
 import { exoplanets } from './exoplanets.ts'
 import { allExoplanetsRouter } from './exoplanets-all.ts'
@@ -66,26 +65,16 @@ function documentedRoutes(): Set<string> {
 const PUBLIC_PATHS = new Set([`${V1_BASE}/docs`, `${V1_BASE}/openapi.json`])
 
 // Two database clients per request, each opened only if the request needs it (the docs
-// need neither): `db` for catalog reads, which Hyperdrive may cache, and `dbFresh` for
+// need neither, databases.ts): `db` for catalog reads, which Hyperdrive may cache, and `dbFresh` for
 // keys and usage, which it must not (db.ts). Both are closed after the response. The
 // request is recorded after the response too (usage.ts): its detail in Analytics Engine,
 // and a customer's request in the database as well, counted by day and route and toward
 // its account's monthly quota (quota.ts) in one statement.
 v1.use('*', async (c, next) => {
   const started = Date.now()
-  const opened: Sql[] = []
-  const client = (url: string | undefined) => {
-    let sql: Sql | undefined
-    return () => {
-      if (!url) throw new ApiError(503, 'unavailable', 'The database is not configured.')
-      if (!sql) opened.push(sql = openDatabase(url))
-      return sql
-    }
-  }
-  const fresh = freshConnectionString(c.env)
-  const dbFresh = client(fresh)
-  c.set('db', client(connectionString(c.env)))
-  c.set('dbFresh', dbFresh)
+  const databases = requestDatabases(c.env)
+  c.set('db', databases.db)
+  c.set('dbFresh', databases.dbFresh)
   c.set('apiKey', null)
   try {
     await next()
@@ -96,11 +85,11 @@ v1.use('*', async (c, next) => {
       ? { account_id: account.id, period: periodOf(new Date(started)), requests: requestCost(c) }
       : null
     // A first-party request is only a data point: it leaves the database alone (usage.ts).
-    const saved = record ? recordRequest(c, record, usage, fresh ? dbFresh : null) : null
-    if (saved || opened.length) {
+    const saved = record ? recordRequest(c, record, usage, databases.hasFresh ? databases.dbFresh : null) : null
+    if (saved || databases.opened()) {
       c.executionCtx.waitUntil((async () => {
         await saved
-        await Promise.all(opened.map((sql) => sql.end()))
+        await databases.close()
       })())
     }
   }
@@ -125,32 +114,7 @@ v1.use('*', responseCache((c) => meteredRoute(c, V1_BASE, documentedRoutes()) !=
 // send only so many such requests a minute (rate-limit.ts).
 v1.use('*', uncachedAdmission((c) => meteredRoute(c, V1_BASE, documentedRoutes()) !== null))
 
-v1.onError((err, c) => {
-  // A 401 names the scheme a client should authenticate with (RFC 9110). A missing
-  // session isn't the key's fault, and has no scheme to name.
-  if (err instanceof ApiError && err.status === 401 && err.code !== 'sign_in_required') {
-    c.header('WWW-Authenticate', 'Bearer')
-  }
-  if (err instanceof ApiError) {
-    for (const [name, value] of Object.entries(err.headers ?? {})) c.header(name, value)
-    return c.json(err.body(), err.status)
-  }
-  // Hono's validators throw these for a body they can't read: 400 for malformed JSON,
-  // 415 for a body that isn't JSON at all.
-  if (err instanceof HTTPException && err.status === 415) {
-    return c.json({ error: { code: 'unsupported_media_type', message: 'Send the body as JSON, with Content-Type: application/json.' } }, 415)
-  }
-  if (err instanceof HTTPException && err.status >= 400 && err.status < 500) {
-    const message = err.message || 'The request body could not be read.'
-    return c.json({ error: { code: 'invalid_request', message, details: { target: 'body', issues: [{ path: '', message }] } } }, 400)
-  }
-  if (databaseUnavailable(err)) {
-    console.error(err)
-    return c.json({ error: { code: 'unavailable', message: 'The database cannot be reached. Try again shortly.' } }, 503)
-  }
-  console.error(err)
-  return c.json({ error: { code: 'internal_error', message: 'The request failed on our side.' } }, 500)
-})
+v1.onError(answerError)
 
 /** The documented routes. Their types are what RPC clients (AppType) see. */
 export const routes = v1

@@ -40,6 +40,7 @@ const LAYOUTS = {
   AppShell: 'apps/AppLayout.tsx',
   Viewport: 'apps/viewport/Viewport.tsx',
   LabFrame: 'labs/shell/LabFrame.tsx',
+  ClassroomPage: 'classroom/ClassroomPage.tsx',
 }
 
 /** Pages with none of them, and why. */

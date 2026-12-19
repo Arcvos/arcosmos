@@ -75,15 +75,17 @@ function NotFound() {
 }
 
 function RootDocument({ children }: { children: React.ReactNode }) {
-  // A page that takes the whole window (a lab, routes/_lab.tsx) has no site header or
-  // footer: one in the labs' layout that gives its frame a `labShell` (the H–R lab's
-  // activities don't yet). A page that wasn't found has them, wherever its address was: the
-  // router marks the route showing the 404 as `notFound`, or the root, which shows most, as
-  // `_notFound`.
+  // A page that takes the whole window, or has a header of its own, has no site header or
+  // footer (`siteChrome` in router.tsx). In the labs' layout (routes/_lab.tsx) that is one
+  // that gives its frame a `labShell` (the H–R lab's activities don't yet). A page that
+  // wasn't found has them, wherever its address was: the router marks the route showing the
+  // 404 as `notFound`, or the root, which shows most, as `_notFound`.
   const siteChrome = useMatches({
     select: (matches) =>
-      !(matches.some((m) => m.staticData.siteChrome === false) && labShellOf(matches) !== null) ||
-      matches.some((m) => m.status === "notFound" || m._notFound === true),
+      !matches.some(
+        ({ staticData: { siteChrome } }) =>
+          siteChrome === false || (siteChrome === "outside-labs" && labShellOf(matches) !== null),
+      ) || matches.some((m) => m.status === "notFound" || m._notFound === true),
   });
   return (
     <html lang="en" className="dark">

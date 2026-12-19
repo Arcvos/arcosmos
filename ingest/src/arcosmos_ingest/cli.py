@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from psycopg.rows import dict_row
 
 from . import (client_keys, gaia_dr4, gaia_octree, gaia_octree_upload, gaia_release,
-               gaia_slice, gaia_tiles, identity, pipeline, plans, sky_index)
+               gaia_slice, gaia_tiles, identity, instructors, pipeline, plans, sky_index)
 from .client_keys import ClientKeyError
 from .plans import PlanError
 from .config import ConfigError, load_config
@@ -121,6 +121,26 @@ def _plan(database_url: str, account: str, plan: str | None) -> None:
           f"up to {current.max_active_keys} keys.")
 
 
+def _instructor(database_url: str, account: str | None, *, name: str | None,
+                school: str | None, revoke: bool) -> None:
+    with connect(database_url) as conn:
+        if account is None:
+            everyone = instructors.listed(conn)
+        elif revoke:
+            owner, had = instructors.revoke(conn, account)
+            print(f"{owner} no longer has the dashboard." if had
+                  else f"{owner} wasn't an instructor.")
+            return
+        else:
+            everyone = [instructors.approve(conn, account, name=name, school=school)]
+    for person in everyone:
+        print(f"{person.name}{f', {person.school}' if person.school else ''} "
+              f"({person.account_id}): approved {person.approved_at:%Y-%m-%d}, "
+              f"{person.classes} {'class' if person.classes == 1 else 'classes'}.")
+    if not everyone:
+        print("No instructors yet.")
+
+
 def _oid_range(text: str) -> tuple[int, int]:
     lo, sep, hi = text.partition("-")
     if not sep or not lo.isdigit() or not hi.isdigit():
@@ -156,6 +176,17 @@ def main(argv: list[str] | None = None) -> int:
     plan.add_argument("account", help="the account's id, or the email address its owner "
                                       "signed in with")
     plan.add_argument("plan", nargs="?", help="the plan to move it to, e.g. starter or pilot")
+    instructor = commands.add_parser(
+        "instructor", help="approve an account to use the professors' dashboard and read the "
+                           "labs' answer keys, or list who is approved")
+    instructor.add_argument("account", nargs="?",
+                            help="the account's id, or the email address its owner signed in "
+                                 "with. They must have signed in once. Leave it out for a list")
+    instructor.add_argument("--name", help="the name students see, e.g. 'Professor Marsh' "
+                                           "(default: the account's name)")
+    instructor.add_argument("--school", help="where they teach")
+    instructor.add_argument("--revoke", action="store_true",
+                            help="take the dashboard away, keeping their classes")
     gaia = commands.add_parser(
         "gaia-tiles", help="build the Gaia DR3 subset on R2: every source, 33 columns, as "
                            "HATS Parquet tiles (about 300 GB downloaded, 205 GB written)")
@@ -308,6 +339,9 @@ def main(argv: list[str] | None = None) -> int:
             _client_key(cfg.database_url, args.name)
         elif args.command == "plan":
             _plan(cfg.database_url, args.account, args.plan)
+        elif args.command == "instructor":
+            _instructor(cfg.database_url, args.account, name=args.name, school=args.school,
+                        revoke=args.revoke)
         elif args.command == "gaia-tiles":
             tiles = ([gaia_tiles.Tile(*map(int, t.split(":"))) for t in args.tile]
                      if args.tile else None)
