@@ -30,7 +30,7 @@ import {
   ValueTabs,
   type FullValue,
 } from "#/components/apps/viewport/card";
-import { FADE_TO_GLASS, FOCUS, ROUND_BUTTON } from "#/components/apps/viewport/surface";
+import { FADE_TO_GLASS, FOCUS, ROUND_BUTTON } from "#/components/ui/looks";
 import { useViewport, ViewportScope } from "#/components/apps/viewport/Viewport";
 import { idPath } from "#/lib/object-paths";
 import { objectLink } from "#/lib/object-routes";

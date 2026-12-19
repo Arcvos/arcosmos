@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { cn } from "cn";
+import { WELL } from "#/components/ui/looks";
 import { formatCount, formatDay, formatDayLong } from "./format";
 
 interface Day {
@@ -57,7 +58,7 @@ export function DailyRequestsChart({ days }: { days: Day[] }) {
           {ticks.map((tick) => (
             <span
               key={tick}
-              className="absolute right-0 -translate-y-1/2 text-[11px] text-muted-foreground tabular-nums"
+              className="absolute right-0 -translate-y-1/2 text-2xs text-muted-foreground tabular-nums"
               style={{ top: `${(1 - tick / top) * 100}%` }}
             >
               {formatCount(tick)}
@@ -94,7 +95,7 @@ export function DailyRequestsChart({ days }: { days: Day[] }) {
                 {day.requests > 0 && (
                   <div
                     className={cn(
-                      "w-full max-w-6 rounded-t-[4px] transition-colors",
+                      "w-full max-w-6 rounded-t-sm transition-colors",
                       i === active ? "bg-nebula-soft" : "bg-nebula",
                     )}
                     // At least 2px, so a day with a few requests among many still shows.
@@ -109,7 +110,7 @@ export function DailyRequestsChart({ days }: { days: Day[] }) {
             <div
               aria-hidden="true"
               className={cn(
-                "pointer-events-none absolute -top-2 z-10 -translate-y-full rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs whitespace-nowrap shadow-lg",
+                "pointer-events-none absolute -top-2 z-10 -translate-y-full rounded-lg border bg-popover px-2.5 py-1.5 text-xs whitespace-nowrap shadow-lg",
                 edgeShift(active, days.length),
               )}
               style={{ left: center(active, days.length) }}
@@ -133,7 +134,7 @@ export function DailyRequestsChart({ days }: { days: Day[] }) {
             <span
               key={i}
               className={cn(
-                "absolute top-1.5 text-[11px] text-muted-foreground",
+                "absolute top-1.5 text-2xs whitespace-nowrap text-muted-foreground",
                 edgeShift(i, days.length),
               )}
               style={{ left: center(i, days.length) }}
@@ -148,19 +149,21 @@ export function DailyRequestsChart({ days }: { days: Day[] }) {
         <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
           Show as a table
         </summary>
-        <div className="mt-2 max-h-64 overflow-y-auto rounded-lg border border-border">
+        <div className={cn(WELL, "mt-2 max-h-64 overflow-y-auto")}>
           <table className="w-full text-xs">
             <thead className="sticky top-0 bg-card">
               <tr className="text-left text-muted-foreground">
-                <th className="px-3 py-1.5 font-medium">Day (UTC)</th>
-                <th className="px-3 py-1.5 text-right font-medium">Requests</th>
+                <th className="px-4 py-2 font-semibold">Day (UTC)</th>
+                <th className="px-4 py-2 text-right font-semibold">Requests</th>
               </tr>
             </thead>
             <tbody>
               {[...days].reverse().map((day) => (
-                <tr key={day.date} className="border-t border-border/50">
-                  <td className="px-3 py-1">{formatDayLong(day.date)}</td>
-                  <td className="px-3 py-1 text-right tabular-nums">{formatCount(day.requests)}</td>
+                <tr key={day.date} className="border-t">
+                  <td className="px-4 py-1.5">{formatDayLong(day.date)}</td>
+                  <td className="px-4 py-1.5 text-right tabular-nums">
+                    {formatCount(day.requests)}
+                  </td>
                 </tr>
               ))}
             </tbody>

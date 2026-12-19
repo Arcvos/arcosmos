@@ -6,6 +6,7 @@ import {
   useRouterState,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
+import { cn } from "cn";
 import { AppUnreachable } from "#/components/apps/AppLayout";
 import { HrView } from "#/components/apps/hr/HrView";
 import { parseSearch as parseDiagramSearch } from "#/components/apps/hr/search";
@@ -23,6 +24,7 @@ import { PageAnchor } from "#/components/labs/LabStep";
 import { LabCard } from "#/components/labs/shell/LabCard";
 import { labShellOf, type LabShellInfo } from "#/components/labs/shell/route";
 import { useAnswers } from "#/components/labs/useAnswers";
+import { LINK } from "#/components/ui/looks";
 import { identifierOf } from "#/lib/identifiers";
 import {
   activityOf,
@@ -363,12 +365,9 @@ function LabSystemProblem({
         eyebrow={activity.title}
         place="top-right"
       >
-        <h2 className="text-[17px] leading-snug font-semibold">No system to draw for “{query}”</h2>
+        <h2 className="text-lg leading-snug font-semibold">No system to draw for “{query}”</h2>
         <p className="text-sm leading-relaxed text-muted-foreground">{message}</p>
-        <PageAnchor
-          link={link(index)}
-          className="text-sm font-semibold text-nebula-soft underline-offset-3 hover:underline"
-        >
+        <PageAnchor link={link(index)} className={cn(LINK, "text-sm font-semibold")}>
           Back to step {index + 1} of “{activity.title}”
         </PageAnchor>
       </LabCard>

@@ -1,9 +1,11 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { ArrowRightIcon, ArrowUpRightIcon } from "lucide-react";
 import { GUIDES, GUIDES_CRUMB } from "#/components/docs/guides/guides";
-import { LINK_CLASS } from "#/components/docs/guides/GuidePage";
 import { pageHead, siteUrl } from "#/lib/site";
 import { breadcrumbs } from "#/lib/structured-data";
+import { LINK, LINK_PANEL } from "#/components/ui/looks";
+import { ContentPage, PageHeading, PageSection } from "#/components/layout/ContentPage";
+import { LinkCard } from "#/components/ui/card";
+import { Code, ExternalLink, List } from "#/components/ui/prose";
 
 export const Route = createFileRoute("/docs/guides/")({
   head: () =>
@@ -19,102 +21,76 @@ export const Route = createFileRoute("/docs/guides/")({
 
 function GuidesIndex() {
   return (
-    <main className="pt-(--header-height) pb-24">
-      <div className="gutter mx-auto flex max-w-4xl flex-col gap-12 pt-[clamp(2rem,6svh,4rem)]">
-        <header className="flex flex-col gap-5">
-          <h1 className="font-display text-[clamp(1.9rem,4.5vw,3.25rem)] leading-[0.98] font-black text-balance uppercase font-stretch-125%">
-            Guides
-          </h1>
-          <p className="max-w-[65ch] text-lg leading-relaxed text-foreground/85">
-            How to do each thing the API does, with examples you can run in curl, TypeScript and
-            Python. Every example's answer is real: it came from the API when the guide was written.
-            The{" "}
-            <Link to="/docs/api" className={LINK_CLASS}>
-              API reference
-            </Link>{" "}
-            documents every route, parameter and field.
-          </p>
-        </header>
+    <ContentPage>
+      <PageHeading title="Guides">
+        <p>
+          How to do each thing the API does, with examples you can run in curl, TypeScript and
+          Python. Every example's answer is real: it came from the API when the guide was written.
+          The{" "}
+          <Link to="/docs/api" className={LINK}>
+            API reference
+          </Link>{" "}
+          documents every route, parameter and field.
+        </p>
+      </PageHeading>
 
-        <ol className="grid gap-3 sm:grid-cols-2">
-          {GUIDES.map((guide, i) => (
-            <li key={guide.to} className="flex">
-              <Link
-                to={guide.to}
-                className="group flex w-full flex-col gap-1.5 rounded-lg border border-border p-5 transition-colors hover:bg-muted/50"
-              >
-                <span className="flex items-center justify-between gap-2 font-medium">
-                  <span>
-                    <span className="mr-2 font-mono text-xs text-muted-foreground">{i + 1}</span>
+      <ol className="grid gap-3 sm:grid-cols-2">
+        {GUIDES.map((guide, i) => (
+          <li key={guide.to} className="flex">
+            <Link to={guide.to} className={LINK_PANEL}>
+              <LinkCard
+                as="h2"
+                title={
+                  <>
+                    <span className="mr-2 text-muted-foreground tabular-nums">{i + 1}</span>
                     {guide.title}
-                  </span>
-                  <ArrowRightIcon className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                </span>
-                <span className="text-sm leading-snug text-muted-foreground">{guide.summary}</span>
-              </Link>
-            </li>
-          ))}
-        </ol>
+                  </>
+                }
+              >
+                {guide.summary}
+              </LinkCard>
+            </Link>
+          </li>
+        ))}
+      </ol>
 
-        <section aria-labelledby="clients" className="flex flex-col gap-3">
-          <h2
-            id="clients"
-            className="font-display text-xl font-black tracking-wide uppercase font-stretch-125%"
-          >
-            Clients
-          </h2>
-          <ul className="flex flex-col gap-2 text-foreground/85">
-            <li>
-              <Link to="/docs/guides/typescript" className={LINK_CLASS}>
-                The TypeScript SDK
-              </Link>
-              , <code className="font-mono text-[0.9em]">@arcosmos/sdk</code>, for TypeScript and
-              JavaScript in Node, browsers, Workers, Deno and Bun (
-              <a
-                href="https://www.npmjs.com/package/@arcosmos/sdk"
-                target="_blank"
-                rel="noreferrer"
-                className={`inline-flex items-center gap-1 ${LINK_CLASS}`}
-              >
-                npm
-                <ArrowUpRightIcon className="size-3.5" />
-              </a>
-              ).
-            </li>
-            <li>
-              <Link to="/docs/guides/python" className={LINK_CLASS}>
-                The Python SDK
-              </Link>
-              , <code className="font-mono text-[0.9em]">arcosmos</code>, sync and async, with
-              Astropy quantities and coordinates if you want them (
-              <a
-                href="https://github.com/Arcvos/arcosmos/tree/master/packages/python-sdk#readme"
-                target="_blank"
-                rel="noreferrer"
-                className={`inline-flex items-center gap-1 ${LINK_CLASS}`}
-              >
-                source
-                <ArrowUpRightIcon className="size-3.5" />
-              </a>
-              ).
-            </li>
-            <li>
-              <Link to="/docs/guides/mcp" className={LINK_CLASS}>
-                The MCP server
-              </Link>
-              , for Claude, VS Code and other AI assistants, at{" "}
-              <code className="font-mono text-[0.9em]">api.arcosmos.space/mcp</code>.
-            </li>
-            <li>
-              Anything that speaks HTTP: the{" "}
-              <a href="/docs/api/openapi.json" className={LINK_CLASS}>
-                OpenAPI document
-              </a>{" "}
-              describes every route.
-            </li>
-          </ul>
-        </section>
-      </div>
-    </main>
+      <PageSection id="clients" title="Clients">
+        <List>
+          <li>
+            <Link to="/docs/guides/typescript" className={LINK}>
+              The TypeScript SDK
+            </Link>
+            , <Code>@arcosmos/sdk</Code>, for TypeScript and JavaScript in Node, browsers, Workers,
+            Deno and Bun (
+            <ExternalLink href="https://www.npmjs.com/package/@arcosmos/sdk">npm</ExternalLink>
+            ).
+          </li>
+          <li>
+            <Link to="/docs/guides/python" className={LINK}>
+              The Python SDK
+            </Link>
+            , <Code>arcosmos</Code>, sync and async, with Astropy quantities and coordinates if you
+            want them (
+            <ExternalLink href="https://github.com/Arcvos/arcosmos/tree/master/packages/python-sdk#readme">
+              source
+            </ExternalLink>
+            ).
+          </li>
+          <li>
+            <Link to="/docs/guides/mcp" className={LINK}>
+              The MCP server
+            </Link>
+            , for Claude, VS Code and other AI assistants, at <Code>api.arcosmos.space/mcp</Code>.
+          </li>
+          <li>
+            Anything that speaks HTTP: the{" "}
+            <a href="/docs/api/openapi.json" className={LINK}>
+              OpenAPI document
+            </a>{" "}
+            describes every route.
+          </li>
+        </List>
+      </PageSection>
+    </ContentPage>
   );
 }

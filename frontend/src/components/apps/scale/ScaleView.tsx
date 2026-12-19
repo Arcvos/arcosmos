@@ -1,5 +1,6 @@
 import { roundToSignificant } from "@arcosmos/astronomy";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { cn } from "cn";
 import { groupThousands } from "#/components/apps/format";
 import { inProse, listInProse } from "#/components/apps/head-text";
 import { RadiusBlock } from "#/components/apps/lookup/RadiusBlock";
@@ -26,6 +27,7 @@ import { NoteCard, NoteChip, NoteTitle, NoteValues } from "#/components/labs/she
 import { LabSteps } from "#/components/labs/shell/LabSteps";
 import { useAnswers } from "#/components/labs/useAnswers";
 import type { viewChain, viewNeighbors } from "#/server/scale";
+import { LINK_BUTTON } from "#/components/ui/looks";
 import { bodiesOf, type Far, type Orbit } from "./chain";
 import { ChainCanvas, type ChainBody, type Fact, type GulfFacts } from "./ChainCanvas";
 import { finaleStars, finaleWords, type FinaleStars } from "./finale";
@@ -508,18 +510,14 @@ function BodyNote({
           <div className="flex flex-col gap-1.5">
             <NoteTitle lead>{body.name}</NoteTitle>
             {sentences.map((sentence) => (
-              <p key={sentence} className="text-[13px] leading-normal text-foreground/80">
+              <p key={sentence} className="text-xs leading-normal text-foreground/85">
                 {sentence}
               </p>
             ))}
           </div>
           <div className="h-px bg-foreground/10" />
           <NoteValues rows={values} />
-          <button
-            type="button"
-            onClick={onOpen}
-            className="self-start text-xs text-nebula-soft underline-offset-3 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-          >
+          <button type="button" onClick={onOpen} className={cn(LINK_BUTTON, "self-start text-xs")}>
             How this was measured
           </button>
         </NoteCard>

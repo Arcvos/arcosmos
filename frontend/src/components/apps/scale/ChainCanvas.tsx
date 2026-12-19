@@ -1046,7 +1046,7 @@ export function ChainCanvas({
           <div
             ref={counterEl}
             aria-hidden
-            className="pointer-events-none absolute top-0 left-0 -translate-x-1/2 text-xs whitespace-nowrap text-foreground/80 tabular-nums opacity-0 transition-opacity duration-300"
+            className="pointer-events-none absolute top-0 left-0 -translate-x-1/2 text-xs whitespace-nowrap text-foreground/85 tabular-nums opacity-0 transition-opacity duration-300"
           />
           {gulf.title && (
             <div
@@ -1076,7 +1076,7 @@ export function ChainCanvas({
                 <span className="text-xl leading-tight font-semibold text-foreground tabular-nums">
                   {fact.figure}
                 </span>
-                <span className="text-sm leading-snug text-foreground/75">{fact.words}</span>
+                <span className="text-sm leading-snug text-foreground/85">{fact.words}</span>
               </div>
             ))}
           </div>
@@ -1097,7 +1097,7 @@ export function ChainCanvas({
             <span className="text-xl leading-tight font-semibold text-foreground tabular-nums">
               {fact.figure}
             </span>
-            <span className="text-sm leading-snug text-foreground/80">{fact.words}</span>
+            <span className="text-sm leading-snug text-foreground/85">{fact.words}</span>
           </div>
         ))}
       </div>
@@ -1108,7 +1108,7 @@ export function ChainCanvas({
             orbitNames.current[i] = el;
           }}
           aria-hidden
-          className="pointer-events-none absolute top-0 left-0 rounded-full bg-[rgb(9_8_22/0.72)] px-1.5 py-px text-[11px] leading-4 font-medium whitespace-nowrap text-foreground/90 opacity-0"
+          className="pointer-events-none absolute top-0 left-0 rounded-full bg-[rgb(9_8_22/0.72)] px-1.5 py-px text-2xs leading-4 font-semibold whitespace-nowrap text-foreground/85 opacity-0"
         >
           {orbit.name}
         </div>

@@ -3,8 +3,8 @@ import { LoaderCircleIcon } from "lucide-react";
 import { cn } from "cn";
 import { roundToUncertainty } from "#/components/apps/format";
 import type { DistanceBody } from "#/components/apps/neighborhood/types";
-import { Sourced } from "#/components/apps/viewport/overlay";
-import { PLAIN_BUTTON } from "#/components/apps/viewport/surface";
+import { Sourced } from "#/components/ui/facts";
+import { PLAIN_BUTTON } from "#/components/ui/looks";
 import { inLightYears } from "./starInfo";
 
 /** A star measured to: one of the map's own, or the Sun. */
@@ -50,10 +50,10 @@ export function MeasureBox({ from, measuring }: { from: string; measuring: Measu
               <span className="pointer-coarse:hidden">Click</span>
               <span className="hidden pointer-coarse:inline">Tap</span> another star
             </p>
-            <p className="text-[13px] leading-snug text-muted-foreground">{missed ?? hint}</p>
+            <p className="text-xs leading-snug text-muted-foreground">{missed ?? hint}</p>
           </>
         ) : (
-          <p className="text-[13px] font-medium text-muted-foreground">
+          <p className="text-xs font-semibold text-muted-foreground">
             {from} to {measurement.to.name}
           </p>
         )}
@@ -72,7 +72,7 @@ export function MeasureBox({ from, measuring }: { from: string; measuring: Measu
               {ly.value}
               {ly.error && ` ± ${ly.error}`} <span className="text-base">light-years</span>
             </p>
-            <p className="text-[13px] leading-snug text-muted-foreground">
+            <p className="text-xs leading-snug text-muted-foreground">
               <Sourced
                 source={`Each star is placed at 1000 / parallax, and the uncertainty comes from both parallaxes' errors. As computed: ${distance.value}${distance.uncertainty ? ` ± ${distance.uncertainty.value}` : ""} pc.`}
               >

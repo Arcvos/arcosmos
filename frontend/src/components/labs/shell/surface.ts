@@ -2,14 +2,13 @@
 // it here, not in a lab.
 
 /**
- * The glass a lab's cards sit on: darker than an app's inspector (viewport/overlay.tsx), so
+ * The glass a lab's cards sit on: darker than an app's card (GLASS in ui/looks.ts), so
  * a card reads over a bright star or a crowd of them.
  */
-export const LAB_SURFACE = "border border-border bg-[rgb(9_8_22/0.88)] backdrop-blur-[14px]";
+export const LAB_SURFACE = "border bg-[rgb(9_8_22/0.88)] backdrop-blur-[14px]";
 
 /** Small mono capitals over a card's title: what the card is, such as "Question". */
-export const LAB_EYEBROW =
-  "font-mono text-[11px] tracking-[0.12em] text-muted-foreground uppercase";
+export const LAB_EYEBROW = "font-mono text-2xs tracking-[0.12em] text-muted-foreground uppercase";
 
 /** A round button on the glass, 44 px across: the steps' Back, the way out on a phone. */
 export const LAB_ROUND =

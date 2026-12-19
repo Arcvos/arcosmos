@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { ArrowRightIcon, DatabaseIcon, MenuIcon, type LucideIcon } from "lucide-react";
+import { cn } from "cn";
 import { APPS as APP_LIST, appLink } from "#/components/apps/app-list";
 import { GitHubMark } from "#/components/brand/GitHubMark";
 import { Wordmark } from "#/components/brand/Wordmark";
@@ -23,7 +24,6 @@ import {
   NavigationMenuTrigger,
   navigationMenuTriggerStyle,
 } from "#/components/ui/navigation-menu";
-import { Separator } from "#/components/ui/separator";
 import {
   Sheet,
   SheetClose,
@@ -35,6 +35,9 @@ import {
   SheetTrigger,
 } from "#/components/ui/sheet";
 import { SOURCE_REPO } from "#/lib/site";
+import { IconTile } from "#/components/ui/card";
+import { FINE_PRINT } from "#/components/ui/facts";
+import { MENU_ROW } from "#/components/ui/looks";
 
 /** A page that exists goes through the router (`to`); a placeholder is a plain `href`. */
 type Destination = { to: LinkProps["to"]; params?: LinkProps["params"] } | { href: string };
@@ -78,7 +81,7 @@ export function SiteHeader() {
   return (
     <header
       data-scrolled={scrolled}
-      className="fixed inset-x-0 top-0 z-50 h-(--header-height) border-b border-transparent transition-[background-color,border-color,backdrop-filter] duration-300 after:pointer-events-none after:absolute after:inset-x-0 after:-bottom-px after:h-px after:bg-linear-to-r after:from-transparent after:via-nebula/60 after:to-transparent after:opacity-0 after:transition-opacity after:duration-300 data-[scrolled=true]:border-border/60 data-[scrolled=true]:bg-background/70 data-[scrolled=true]:backdrop-blur-xl data-[scrolled=true]:after:opacity-100"
+      className="fixed inset-x-0 top-0 z-50 h-(--header-height) border-b border-transparent transition-[background-color,border-color,backdrop-filter] duration-300 data-[scrolled=true]:border-border data-[scrolled=true]:bg-glass/88 data-[scrolled=true]:backdrop-blur-lg"
     >
       <div className="gutter mx-auto flex h-full max-w-7xl items-center gap-8">
         <Logo />
@@ -86,9 +89,7 @@ export function SiteHeader() {
         <NavigationMenu className="hidden lg:flex">
           <NavigationMenuList className="gap-1">
             <NavigationMenuItem>
-              <NavigationMenuTrigger className="bg-transparent text-foreground/80 hover:text-foreground data-open:text-foreground">
-                Apps
-              </NavigationMenuTrigger>
+              <NavigationMenuTrigger>Apps</NavigationMenuTrigger>
               <NavigationMenuContent>
                 <div className="w-140">
                   <ul className="grid grid-cols-2 gap-1">
@@ -98,7 +99,7 @@ export function SiteHeader() {
                       </li>
                     ))}
                   </ul>
-                  <Separator className="my-1" />
+                  <div aria-hidden="true" className="my-1.5 h-px bg-border" />
                   <NavigationMenuLink asChild>
                     <Link to="/docs/api" className="justify-between px-3 text-muted-foreground">
                       <span>
@@ -113,9 +114,7 @@ export function SiteHeader() {
             </NavigationMenuItem>
 
             <NavigationMenuItem>
-              <NavigationMenuTrigger className="bg-transparent text-foreground/80 hover:text-foreground data-open:text-foreground">
-                Data sources
-              </NavigationMenuTrigger>
+              <NavigationMenuTrigger>Data sources</NavigationMenuTrigger>
               <NavigationMenuContent>
                 <div className="w-140">
                   <ul className="grid grid-cols-2 gap-1">
@@ -125,7 +124,7 @@ export function SiteHeader() {
                       </li>
                     ))}
                   </ul>
-                  <Separator className="my-1" />
+                  <div aria-hidden="true" className="my-1.5 h-px bg-border" />
                   <NavigationMenuLink asChild>
                     <Link
                       to="/sources/gaia"
@@ -145,10 +144,7 @@ export function SiteHeader() {
 
             {LINKS.map((link) => (
               <NavigationMenuItem key={link.title}>
-                <NavigationMenuLink
-                  asChild
-                  className={`${navigationMenuTriggerStyle()} bg-transparent text-foreground/80 hover:text-foreground aria-[current=page]:text-foreground`}
-                >
+                <NavigationMenuLink asChild className={navigationMenuTriggerStyle()}>
                   <HeaderAnchor link={link} />
                 </NavigationMenuLink>
               </NavigationMenuItem>
@@ -157,22 +153,17 @@ export function SiteHeader() {
         </NavigationMenu>
 
         <div className="ml-auto flex items-center gap-2">
-          <Button
-            asChild
-            variant="ghost"
-            size="icon-lg"
-            className="text-foreground/80 hover:text-foreground"
-          >
+          <Button asChild variant="quiet" size="icon">
             <a href={SOURCE_REPO} aria-label="Arcosmos on GitHub" title="Arcosmos on GitHub">
               <GitHubMark className="size-5" />
             </a>
           </Button>
           <AccountMenu />
           {/* On phones both actions live in the menu, which leaves the header room for it. */}
-          <Button asChild size="lg" className="hidden px-3.5 sm:inline-flex">
+          <Button variant="main" asChild className="hidden sm:inline-flex">
             <Link to="/api-keys">
               Get API key
-              <ArrowRightIcon data-icon="inline-end" />
+              <ArrowRightIcon />
             </Link>
           </Button>
           <MobileNav />
@@ -186,7 +177,7 @@ export function SiteHeader() {
 function Logo() {
   return (
     <Link to="/" aria-label="Arcosmos home" className="shrink-0 rounded-sm py-2">
-      <Wordmark className="text-[0.95rem]" />
+      <Wordmark />
     </Link>
   );
 }
@@ -197,22 +188,16 @@ function MenuEntry({ entry }: { entry: NavEntry }) {
     <NavigationMenuLink asChild>
       <NavAnchor dest={entry} className="items-start gap-3 p-2.5">
         {Icon && (
-          <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-secondary/60 text-nebula-soft">
+          <IconTile className="mt-0.5 size-9 [&_svg]:size-4.5">
             <Icon />
-          </span>
+          </IconTile>
         )}
         <span className="flex flex-col gap-0.5">
-          <span className="flex items-center gap-2 font-medium text-foreground">
+          <span className="flex items-center gap-2 font-semibold text-foreground">
             {entry.title}
-            {entry.badge && (
-              <Badge variant="secondary" className="h-4 px-1.5 text-[10px] text-nebula-soft">
-                {entry.badge}
-              </Badge>
-            )}
+            {entry.badge && <Badge variant="main">{entry.badge}</Badge>}
           </span>
-          <span className="text-[13px] leading-snug text-muted-foreground">
-            {entry.description}
-          </span>
+          <span className={FINE_PRINT}>{entry.description}</span>
         </span>
       </NavAnchor>
     </NavigationMenuLink>
@@ -251,14 +236,14 @@ function MobileNav() {
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="icon-lg" className="lg:hidden" aria-label="Open menu">
+        <Button variant="quiet" size="icon" className="lg:hidden" aria-label="Open menu">
           <MenuIcon className="size-5" />
         </Button>
       </SheetTrigger>
-      <SheetContent side="right" className="w-full gap-0 border-border/60 sm:max-w-sm">
-        <SheetHeader className="h-(--header-height) justify-center border-b border-border/60 px-5">
+      <SheetContent side="right" className="w-full gap-0 sm:max-w-sm">
+        <SheetHeader className="h-(--header-height) justify-center">
           <SheetTitle className="sr-only">Arcosmos</SheetTitle>
-          <Wordmark className="text-[0.95rem]" />
+          <Wordmark />
           <SheetDescription className="sr-only">Site navigation</SheetDescription>
         </SheetHeader>
 
@@ -267,13 +252,13 @@ function MobileNav() {
             <MobileGroup value="apps" title="Apps" entries={APPS} />
             <MobileGroup value="sources" title="Data sources" entries={SOURCES} />
           </Accordion>
-          <ul className="flex flex-col border-t border-border/60 py-2">
+          <ul className="flex flex-col border-t py-2">
             {LINKS.map((link) => (
               <li key={link.title}>
                 <SheetClose asChild>
                   <HeaderAnchor
                     link={link}
-                    className="flex h-11 items-center text-base font-medium text-foreground/90 hover:text-foreground"
+                    className="flex h-11 items-center text-md font-semibold transition-colors hover:text-nebula-soft"
                   />
                 </SheetClose>
               </li>
@@ -281,12 +266,12 @@ function MobileNav() {
           </ul>
         </nav>
 
-        <SheetFooter className="border-t border-border/60 px-5 py-4">
+        <SheetFooter>
           <SheetClose asChild>
-            <Button asChild size="lg" className="h-11">
+            <Button variant="main" asChild size="lg">
               <Link to="/api-keys">
                 Get API key
-                <ArrowRightIcon data-icon="inline-end" />
+                <ArrowRightIcon />
               </Link>
             </Button>
           </SheetClose>
@@ -307,31 +292,19 @@ function MobileGroup({
   entries: NavEntry[];
 }) {
   return (
-    <AccordionItem value={value} className="border-border/60">
-      <AccordionTrigger className="py-3 text-base hover:no-underline">{title}</AccordionTrigger>
-      <AccordionContent className="[&_a]:no-underline">
+    <AccordionItem value={value}>
+      <AccordionTrigger className="py-3">{title}</AccordionTrigger>
+      <AccordionContent>
         <ul className="flex flex-col gap-1">
           {entries.map((entry) => (
             <li key={entry.title}>
               <SheetClose asChild>
-                <NavAnchor
-                  dest={entry}
-                  className="flex flex-col gap-0.5 rounded-md px-3 py-2 hover:bg-muted"
-                >
-                  <span className="flex items-center gap-2 font-medium text-foreground">
+                <NavAnchor dest={entry} className={cn(MENU_ROW, "flex flex-col gap-0.5")}>
+                  <span className="flex items-center gap-2 font-semibold text-foreground">
                     {entry.title}
-                    {entry.badge && (
-                      <Badge
-                        variant="secondary"
-                        className="h-4 px-1.5 text-[10px] text-nebula-soft"
-                      >
-                        {entry.badge}
-                      </Badge>
-                    )}
+                    {entry.badge && <Badge variant="main">{entry.badge}</Badge>}
                   </span>
-                  <span className="text-[13px] leading-snug text-muted-foreground">
-                    {entry.description}
-                  </span>
+                  <span className={FINE_PRINT}>{entry.description}</span>
                 </NavAnchor>
               </SheetClose>
             </li>

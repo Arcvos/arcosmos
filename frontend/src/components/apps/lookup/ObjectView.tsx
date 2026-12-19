@@ -12,7 +12,7 @@ import { isSun, isWhiteDwarf } from "#/components/apps/portrait/portrait";
 import type { Example } from "#/components/apps/SearchForm";
 import { AppPage, PageBody, PanelPage, Viewport } from "#/components/apps/viewport/Viewport";
 import { CardPart } from "#/components/apps/viewport/card";
-import { Sourced } from "#/components/apps/viewport/overlay";
+import { Sourced } from "#/components/ui/facts";
 import {
   ViewportPanel,
   type HelpItem,
@@ -21,6 +21,8 @@ import {
 import { Card } from "#/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { HIERARCHY_PAGE } from "#/server/objects";
+import { catalogShortName, formatDec, formatRa } from "#/components/apps/format";
+import { Hint, ReferenceLink, ResolutionNote, SourceLabel, Stat } from "#/components/apps/parts";
 import { ClassificationsPanel } from "./ClassificationsPanel";
 import { keyFacts } from "./facts";
 import { IdentifiersPanel } from "./IdentifiersPanel";
@@ -30,8 +32,6 @@ import { RadiusBlock } from "./RadiusBlock";
 import { RelationsPanel } from "./RelationsPanel";
 import { SourcesPanel } from "./SourcesPanel";
 import { derivedDistanceNote, summaryOf } from "./summary";
-import { catalogShortName, formatDec, formatRa } from "#/components/apps/format";
-import { Hint, ReferenceLink, ResolutionNote, SourceLabel, Stat } from "#/components/apps/parts";
 import type { ObjectBody, ObjectData, Related } from "./types";
 
 /**
@@ -177,16 +177,16 @@ export function ObjectView({
     <>
       {summary.length > 0 && (
         <div className="flex max-w-[72ch] flex-col gap-2">
-          <p className="text-base leading-relaxed text-foreground/90">{summary.join(" ")}</p>
+          <p className="text-base leading-relaxed text-foreground/85">{summary.join(" ")}</p>
           <CompareLink object={object} whiteDwarf={whiteDwarf} objectKey={objectKey} />
         </div>
       )}
       <ResolutionNote resolution={body.metadata.resolution} catalogs={catalogs} />
 
-      <Card className="gap-5 px-5 py-5 sm:px-6">
-        <p className="flex items-center gap-1 font-mono text-xs text-muted-foreground">
-          <span className="text-muted-foreground/80">Object id</span>
-          <span className="truncate text-foreground/85">{object.id}</span>
+      <Card className="gap-5">
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          Object id
+          <span className="truncate font-mono text-foreground/85">{object.id}</span>
           <CopyButton text={object.id} label="Copy object id" />
         </p>
         <div className="grid gap-6 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
@@ -207,20 +207,23 @@ export function ObjectView({
         </div>
       </Card>
 
-      <Tabs defaultValue="measurements" className="gap-6">
-        <TabsList
-          variant="line"
-          className="w-full justify-start overflow-x-auto border-b border-border/70 pb-px"
-        >
-          <Tab value="measurements" label="Measurements" count={object.measurements.length} />
-          <Tab value="identifiers" label="Identifiers" count={object.identifiers.length} />
-          <Tab
-            value="relations"
-            label="Relations"
-            count={object.relations.length + hierarchyTotal}
-          />
-          <Tab value="classifications" label="Classifications" count={classifications} />
-          <Tab value="sources" label="Sources" count={catalogs.length} />
+      <Tabs defaultValue="measurements">
+        <TabsList>
+          <TabsTrigger value="measurements" count={object.measurements.length}>
+            Measurements
+          </TabsTrigger>
+          <TabsTrigger value="identifiers" count={object.identifiers.length}>
+            Identifiers
+          </TabsTrigger>
+          <TabsTrigger value="relations" count={object.relations.length + hierarchyTotal}>
+            Relations
+          </TabsTrigger>
+          <TabsTrigger value="classifications" count={classifications}>
+            Classifications
+          </TabsTrigger>
+          <TabsTrigger value="sources" count={catalogs.length}>
+            Sources
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="measurements">
           <MeasurementsPanel measurements={object.measurements} catalogs={catalogs} />
@@ -263,23 +266,12 @@ function portraitHelp(): HelpItem[] {
   return [{ keys: "Drag", does: "Spin the star around" }];
 }
 
-function Tab({ value, label, count }: { value: string; label: string; count: number }) {
-  return (
-    <TabsTrigger value={value} className="flex-none px-3">
-      {label}
-      <span className="font-mono text-[11px] text-muted-foreground">
-        {count.toLocaleString("en-US")}
-      </span>
-    </TabsTrigger>
-  );
-}
-
 function PositionBlock({ object, catalogs }: { object: ObjectData; catalogs: CatalogInfo[] }) {
   const position = object.position;
   if (!position) {
     return (
       <div className="flex flex-col gap-1">
-        <span className="text-[13px] text-muted-foreground">Position</span>
+        <span className="text-xs text-muted-foreground">Position</span>
         <span className="text-sm text-muted-foreground">
           No catalog gives this object a position.
         </span>
@@ -293,27 +285,27 @@ function PositionBlock({ object, catalogs }: { object: ObjectData; catalogs: Cat
 
   return (
     <div className="flex flex-col gap-2">
-      <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
         Position{frame && ` (${frame})`}
         <Hint label="About the position">
           As published, with no proper motion applied. The sexagesimal form is converted from the
           decimal degrees below it, which are the published values.
         </Hint>
       </span>
-      <div className="flex flex-wrap gap-x-6 gap-y-1 text-[17px] font-semibold tabular-nums">
+      <div className="flex flex-wrap gap-x-6 gap-y-1 text-lg font-semibold tabular-nums">
         <span>
-          <span className="mr-1.5 text-[13px] font-normal text-muted-foreground">RA</span>
+          <span className="mr-1.5 text-xs font-normal text-muted-foreground">RA</span>
           {formatRa(position.ra)}
         </span>
         <span>
-          <span className="mr-1.5 text-[13px] font-normal text-muted-foreground">Dec</span>
+          <span className="mr-1.5 text-xs font-normal text-muted-foreground">Dec</span>
           {formatDec(position.dec)}
         </span>
       </div>
-      <p className="text-[13px] break-all text-muted-foreground tabular-nums">
+      <p className="text-xs break-all text-muted-foreground tabular-nums">
         {position.ra}°, {position.dec}°
       </p>
-      <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
+      <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs text-muted-foreground">
         {position.source && <SourceLabel source={position.source} catalogs={catalogs} />}
         {ellipse && (
           <span className="tabular-nums">

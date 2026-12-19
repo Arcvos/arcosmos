@@ -41,15 +41,10 @@ export function AccountMenu() {
   const { data: session, isPending } = authClient.useSession();
   const signOut = useSignOut();
 
-  if (isPending) return <span aria-hidden="true" className="hidden h-9 w-16 sm:inline-block" />;
+  if (isPending) return <span aria-hidden="true" className="hidden h-10 w-16 sm:inline-block" />;
   if (!session) {
     return (
-      <Button
-        asChild
-        variant="ghost"
-        size="lg"
-        className="hidden px-3 text-foreground/80 hover:text-foreground sm:inline-flex"
-      >
+      <Button asChild variant="quiet" className="hidden px-3 sm:inline-flex">
         <Link to="/sign-in">Sign in</Link>
       </Button>
     );
@@ -60,8 +55,8 @@ export function AccountMenu() {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
-          variant="ghost"
-          size="icon-lg"
+          variant="quiet"
+          size="icon"
           className="hidden rounded-full sm:inline-flex"
           aria-label={`Account: ${user.name || user.email}`}
         >
@@ -73,7 +68,7 @@ export function AccountMenu() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
         <DropdownMenuLabel className="flex flex-col gap-0.5 font-normal">
-          <span className="truncate font-medium text-foreground">{user.name}</span>
+          <span className="truncate font-semibold text-foreground">{user.name}</span>
           <span className="truncate text-xs text-muted-foreground">{user.email}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
@@ -108,7 +103,7 @@ export function MobileAccountButton() {
   if (!session) {
     return (
       <SheetClose asChild>
-        <Button asChild variant="outline" size="lg" className="h-11">
+        <Button asChild variant="plain" size="lg">
           <Link to="/sign-in">Sign in</Link>
         </Button>
       </SheetClose>
@@ -117,16 +112,16 @@ export function MobileAccountButton() {
   return (
     <>
       <SheetClose asChild>
-        <Button asChild variant="outline" size="lg" className="h-11">
+        <Button asChild variant="plain" size="lg">
           <Link to="/account">
-            <ChartColumnIcon data-icon="inline-start" />
+            <ChartColumnIcon />
             Account and usage
           </Link>
         </Button>
       </SheetClose>
       <SheetClose asChild>
-        <Button variant="ghost" size="lg" className="h-11" onClick={() => void signOut()}>
-          <LogOutIcon data-icon="inline-start" />
+        <Button variant="quiet" size="lg" onClick={() => void signOut()}>
+          <LogOutIcon />
           <span className="truncate">Sign out of {session.user.name || session.user.email}</span>
         </Button>
       </SheetClose>

@@ -122,7 +122,7 @@ function boxIn(frame: HTMLElement, el: HTMLElement): Box {
  * width, and the height below the header less 4.5rem, where the page below begins to show.
  */
 const FRAME =
-  "h-[calc(100dvh-var(--header-height))] sm:h-[calc(100dvh-var(--header-height)-4.5rem)] sm:min-h-[520px] sm:border-b sm:border-border/60";
+  "h-[calc(100dvh-var(--header-height))] sm:h-[calc(100dvh-var(--header-height)-4.5rem)] sm:min-h-[520px] sm:border-b sm:border-border";
 
 /** The page of a visual app: under the fixed site header. */
 export function AppPage({ children }: { children: React.ReactNode }) {
@@ -193,7 +193,7 @@ export function Viewport({
    * The app's ViewportPanel. Or an interface put together from the same parts, as the Gaia
    * viewer's is (gaia/GaiaInterface.tsx), which then gives full screen a button, the visual's
    * buttons a row, and the box to measure for the insets. Required: no app is drawn without
-   * the shared interface (scripts/check-apps.mjs).
+   * the shared interface (scripts/check-design.mjs).
    */
   panel: React.ReactNode;
   /**
@@ -424,10 +424,10 @@ export function ViewportButton({
 }: React.ComponentProps<typeof Button>) {
   return (
     <Button
-      variant="ghost"
+      variant="quiet"
       size={size}
       title={title ?? props["aria-label"]}
-      className={cn("text-foreground/85 hover:bg-muted/70 disabled:opacity-35", className)}
+      className={cn("text-foreground/85 hover:bg-muted disabled:opacity-35", className)}
       {...props}
     />
   );

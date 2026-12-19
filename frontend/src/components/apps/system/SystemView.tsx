@@ -26,13 +26,8 @@ import {
 } from "#/components/apps/parts";
 import type { Example } from "#/components/apps/SearchForm";
 import { BesideIcon, CardPart, PickSection, Tile, Tiles } from "#/components/apps/viewport/card";
-import {
-  Facts,
-  FINE_PRINT,
-  segment,
-  SEGMENTS,
-  type Fact as KeyFact,
-} from "#/components/apps/viewport/overlay";
+import { segment, SEGMENTS } from "#/components/ui/controls";
+import { Facts, FINE_PRINT, type Fact as KeyFact } from "#/components/ui/facts";
 import { AppPage, PageBody, PanelPage, Stage, Viewport } from "#/components/apps/viewport/Viewport";
 import {
   Notices,
@@ -47,8 +42,10 @@ import { LabFind } from "#/components/labs/LabFind";
 import { useAnswers } from "#/components/labs/useAnswers";
 import type { HzLab, PickedPlanet, Situation } from "#/components/apps/hz/lab";
 import { planetRadius } from "#/components/apps/sizes/radius";
-import { PLAIN_BUTTON } from "#/components/apps/viewport/surface";
+import { PLAIN_BUTTON } from "#/components/ui/looks";
 import { Card } from "#/components/ui/card";
+import { idPath } from "#/lib/object-paths";
+import { objectLink } from "#/lib/object-routes";
 import { PlanetZone, ZoneControls, ZoneNotes, type PlacedPlanet } from "./HabitableZone";
 import { OrbitControls, OrbitDiagram, canPlay, scaleFor } from "./OrbitDiagram";
 import { PlanetTable } from "./PlanetTable";
@@ -69,8 +66,6 @@ import {
   type PlanetPlace,
   type ZoneStar,
 } from "./zone";
-import { idPath } from "#/lib/object-paths";
-import { objectLink } from "#/lib/object-routes";
 
 const ARCHIVE = "nasa-exoplanet-archive";
 
@@ -554,7 +549,7 @@ export function SystemView({
       <ResolutionNote resolution={body.metadata.resolution} catalogs={catalogs} to="/apps/system" />
 
       {hosts.length === 0 ? (
-        <Card className="px-5 py-5 sm:px-6">
+        <Card>
           <PanelNote>
             No planets are known around {name.canonical_name}
             {stars.length > 1 ? "'s stars" : ""}. Planets come from the NASA Exoplanet Archive,
@@ -973,14 +968,14 @@ function HostCard({
   const oneCatalog = factCatalogs.size === 1 ? [...factCatalogs][0] : null;
 
   return (
-    <Card className="gap-0 py-0">
+    <Card flush>
       <div className="flex flex-col gap-5 px-5 py-5 sm:px-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex flex-col gap-1">
             <span className={FINE_PRINT}>
               {host.kind === "system" ? "Orbiting the system" : "Host star"}
             </span>
-            <h3 className="font-display text-xl leading-tight font-black font-stretch-125%">
+            <h3 className="heading text-xl">
               <ObjectLink object={host.object} />
             </h3>
             {host.kind === "system" && (
@@ -1004,18 +999,18 @@ function HostCard({
                 const uncertainty = formatUncertainty(m.uncertainty);
                 return (
                   <div key={quantity} className="flex min-w-0 flex-col gap-0.5">
-                    <dt className="text-[13px] text-muted-foreground">{FACT_LABELS[quantity]}</dt>
+                    <dt className="text-xs text-muted-foreground">{FACT_LABELS[quantity]}</dt>
                     <dd className="flex flex-col">
-                      <span className="text-[15px] font-semibold wrap-break-word tabular-nums">
+                      <span className="text-md font-semibold wrap-break-word tabular-nums">
                         {formatMeasurement(m)}
                       </span>
                       {uncertainty && (
-                        <span className="text-[13px] wrap-break-word text-muted-foreground tabular-nums">
+                        <span className="text-xs wrap-break-word text-muted-foreground tabular-nums">
                           {uncertainty}
                         </span>
                       )}
                       {!oneCatalog && (
-                        <span className="text-[13px] text-muted-foreground">
+                        <span className="text-xs text-muted-foreground">
                           {catalogShortName(m.source.catalog, catalogs)}
                         </span>
                       )}
@@ -1025,7 +1020,7 @@ function HostCard({
               })}
             </dl>
             {oneCatalog && (
-              <p className="text-[13px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 As the {catalogShortName(oneCatalog, catalogs)} publishes them.
               </p>
             )}
@@ -1033,7 +1028,7 @@ function HostCard({
         )}
       </div>
 
-      <div className="border-t border-border/70">
+      <div className="border-t">
         <PlanetTable
           planets={host.planets}
           setCounts={setCounts}
@@ -1042,7 +1037,7 @@ function HostCard({
           onHover={onHover}
           onCompare={onCompare}
         />
-        <p className="px-4 py-3 text-[13px] text-muted-foreground">
+        <p className="px-4 py-3 text-xs text-muted-foreground">
           {fromArchive
             ? "The NASA Exoplanet Archive's composite values, exactly as published."
             : `Values exactly as published, from the ${[...planetCatalogs].map((c) => catalogShortName(c, catalogs)).join(" and ")}.`}{" "}
@@ -1056,7 +1051,7 @@ function HostCard({
 /** What the diagram's marks mean, and what in it is published and what isn't. */
 function Legend() {
   return (
-    <section className="flex flex-col gap-3 text-[13px] leading-relaxed text-muted-foreground">
+    <section className="flex flex-col gap-3 text-xs leading-relaxed text-muted-foreground">
       <PanelHeading>Reading the diagram</PanelHeading>
       <ul className="flex flex-col gap-1.5">
         <li className="flex items-center gap-2.5">
@@ -1111,12 +1106,12 @@ function StarsSection({
           const distance = hostValue(star.measurements, "distance");
           return (
             <li key={star.object.id} className="flex">
-              <Card size="sm" className="w-full gap-2 px-4">
+              <Card size="sm" className="w-full">
                 <div className="flex items-start justify-between gap-2">
                   <ObjectLink object={star.object} className="text-base" />
                   <TypeBadge type={star.object.object_type} />
                 </div>
-                <dl className="flex flex-col gap-1 text-[13px] text-muted-foreground">
+                <dl className="flex flex-col gap-1 text-xs text-muted-foreground">
                   {type && (
                     <div className="flex gap-1.5">
                       <dt>Spectral type</dt>

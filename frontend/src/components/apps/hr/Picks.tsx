@@ -11,8 +11,8 @@ import { bareStarInfo, minus, type StarInfo } from "#/components/apps/pick/starI
 import type { BesideSun } from "#/components/apps/pick/starObject";
 import { StarPick } from "#/components/apps/pick/StarPick";
 import { PickSection, Tile } from "#/components/apps/viewport/card";
-import { Facts, GroupLabel } from "#/components/apps/viewport/overlay";
-import { PLAIN_BUTTON } from "#/components/apps/viewport/surface";
+import { Facts, GroupLabel } from "#/components/ui/facts";
+import { PLAIN_BUTTON } from "#/components/ui/looks";
 import type { Luminary } from "./bright";
 import { saveFile, selectionCsv } from "./export";
 import type { Box, Census, Plotted } from "./plot";

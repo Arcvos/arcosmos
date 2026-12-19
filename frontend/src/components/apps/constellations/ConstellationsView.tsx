@@ -5,10 +5,9 @@ import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react
 import { cn } from "cn";
 import type { ApiCall } from "#/components/apps/ApiCallsSheet";
 import { catalogShortName, formatDec, formatRa } from "#/components/apps/format";
-import { Problem } from "#/components/apps/PageCards";
 import { Hint, ObjectLink, PanelHeading, TypeBadge } from "#/components/apps/parts";
-import { FINE_PRINT } from "#/components/apps/viewport/overlay";
-import { CHIP, GLASS, MENU, ROUND_BUTTON, ROW_BUTTON } from "#/components/apps/viewport/surface";
+import { FINE_PRINT } from "#/components/ui/facts";
+import { CHIP, GLASS, MENU, ROUND_BUTTON, ROW_BUTTON } from "#/components/ui/looks";
 import { AppPage, PageBody, PanelPage, Viewport } from "#/components/apps/viewport/Viewport";
 import {
   ViewportPanel,
@@ -31,6 +30,7 @@ import {
   TableRow,
 } from "#/components/ui/table";
 import { constellationStar } from "#/server/constellations";
+import { Message } from "#/components/ui/message";
 import { skyCenter, skyExtent } from "./chart";
 import { Carousel, type CarouselItem } from "./Carousel";
 import {
@@ -212,9 +212,9 @@ export function ConstellationsView({
         pending={pending}
         panel={<ViewportPanel inline search={picker} pending={pending} header={null} />}
       >
-        <Problem tone="error" title={`${figure.name}'s stars couldn't be looked up`}>
+        <Message tone="error" title={`${figure.name}'s stars couldn't be looked up`}>
           <p>{message}</p>
-        </Problem>
+        </Message>
       </PanelPage>
     );
   }
@@ -359,7 +359,7 @@ export function ConstellationsView({
               frame.current?.scrollIntoView({ behavior: "smooth", block: "start" });
             }}
           />
-          <p className="max-w-[80ch] text-[13px] leading-relaxed text-muted-foreground">
+          <p className="max-w-[80ch] text-xs leading-relaxed text-muted-foreground">
             Names, types and positions are the Arcosmos API's, printed as published, with no proper
             motion applied. Magnitudes are SIMBAD's (read {MAGNITUDES_RETRIEVED}), V unless marked
             G: the API doesn't hold them yet, so they come with the figure and only size the stars.
@@ -375,7 +375,7 @@ export function ConstellationsView({
 export function Picker({ index }: { index: number }) {
   const previous = neighbor(index, -1);
   const next = neighbor(index, 1);
-  const step = cn(ROUND_BUTTON, "rounded-lg text-foreground/85 hover:bg-white/10");
+  const step = cn(ROUND_BUTTON, "rounded-lg text-foreground/85 hover:bg-secondary");
   return (
     <nav
       aria-label="Constellations"
@@ -394,10 +394,10 @@ export function Picker({ index }: { index: number }) {
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className={cn(ROW_BUTTON, "h-10 w-auto flex-1 px-2.5 text-[15px] font-semibold")}
+            className={cn(ROW_BUTTON, "h-10 w-auto flex-1 px-2.5 text-md font-semibold")}
           >
             <span className="truncate">{FIGURES[index].name}</span>
-            <span className="flex shrink-0 items-center gap-1.5 text-[13px] font-normal text-muted-foreground tabular-nums">
+            <span className="flex shrink-0 items-center gap-1.5 text-xs font-normal text-muted-foreground tabular-nums">
               <span className="max-sm:hidden">
                 {index + 1} of {FIGURES.length}
               </span>
@@ -417,10 +417,10 @@ export function Picker({ index }: { index: number }) {
                 to="/constellations/$key"
                 params={{ key: f.key }}
                 aria-current={i === index ? "page" : undefined}
-                className="flex items-baseline justify-between gap-3 rounded-[10px] px-3 py-2 focus:bg-white/10 aria-[current]:bg-white/10"
+                className="flex items-baseline justify-between gap-3 rounded-lg px-3 py-2 focus:bg-secondary aria-[current]:bg-secondary"
               >
                 <span className="text-sm font-semibold text-foreground">{f.name}</span>
-                <span className="text-[13px] text-muted-foreground">{f.meaning}</span>
+                <span className="text-xs text-muted-foreground">{f.meaning}</span>
               </Link>
             </DropdownMenuItem>
           ))}
@@ -456,7 +456,7 @@ function StarTable({
   onPick: (index: number) => void;
 }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-border/60">
+    <div className="overflow-x-auto rounded-xl border">
       <Table>
         <TableHeader>
           <TableRow>
@@ -466,7 +466,7 @@ function StarTable({
             <TableHead>Right ascension</TableHead>
             <TableHead>Declination</TableHead>
             <TableHead>Position from</TableHead>
-            <TableHead className="text-right">Magnitude</TableHead>
+            <TableHead numeric>Magnitude</TableHead>
             <TableHead />
           </TableRow>
         </TableHeader>
@@ -487,30 +487,30 @@ function StarTable({
                 </TableCell>
                 <TableCell className="whitespace-nowrap">{designationLabel(spec.id)}</TableCell>
                 <TableCell>{entry && <TypeBadge type={entry.object.object_type} />}</TableCell>
-                <TableCell className="font-mono text-[13px] whitespace-nowrap tabular-nums">
+                <TableCell className="font-mono text-xs whitespace-nowrap tabular-nums">
                   {position ? (
                     <span title={formatRa(position.ra)}>{position.ra}°</span>
                   ) : (
-                    <span className="text-muted-foreground/60">—</span>
+                    <span className="text-muted-foreground">—</span>
                   )}
                 </TableCell>
-                <TableCell className="font-mono text-[13px] whitespace-nowrap tabular-nums">
+                <TableCell className="font-mono text-xs whitespace-nowrap tabular-nums">
                   {position ? (
                     <span title={formatDec(position.dec)}>{position.dec}°</span>
                   ) : (
-                    <span className="text-muted-foreground/60">—</span>
+                    <span className="text-muted-foreground">—</span>
                   )}
                 </TableCell>
-                <TableCell className="text-[13px] whitespace-nowrap text-muted-foreground">
+                <TableCell className="text-xs whitespace-nowrap text-muted-foreground">
                   {position?.source
                     ? `${catalogShortName(position.source.catalog, catalogs)}${position.epoch !== null ? `, J${position.epoch}` : ""}`
                     : "—"}
                 </TableCell>
-                <TableCell className="text-right font-mono text-[13px] tabular-nums">
+                <TableCell numeric className="font-mono text-xs">
                   {spec.mag}
                   {spec.band === "G" && <span className="text-muted-foreground"> G</span>}
                 </TableCell>
-                <TableCell className="text-right">
+                <TableCell numeric>
                   {stars[i] && (
                     <button type="button" className={cn(CHIP, "h-8")} onClick={() => onPick(i)}>
                       Show

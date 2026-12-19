@@ -28,29 +28,29 @@ export function SourcesPanel({
           this page is read from one of them, in the release shown.
         </PanelNote>
         {sources.length > 0 && (
-          <Card className="py-0">
+          <Card flush>
             <Table>
               <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className="px-4 text-muted-foreground">Catalog</TableHead>
-                  <TableHead className="text-muted-foreground">Release</TableHead>
-                  <TableHead className="text-muted-foreground">Record</TableHead>
-                  <TableHead className="text-muted-foreground">Matched by</TableHead>
-                  <TableHead className="pr-4 text-muted-foreground">Confidence</TableHead>
+                <TableRow>
+                  <TableHead>Catalog</TableHead>
+                  <TableHead>Release</TableHead>
+                  <TableHead>Record</TableHead>
+                  <TableHead>Matched by</TableHead>
+                  <TableHead>Confidence</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {sources.map((s) => (
                   <TableRow key={`${s.catalog}:${s.record}`}>
-                    <TableCell className="px-4 font-medium">
+                    <TableCell className="font-semibold">
                       {catalogShortName(s.catalog, catalogs)}
                     </TableCell>
-                    <TableCell className="font-mono text-[13px] text-muted-foreground">
+                    <TableCell className="font-mono text-xs text-muted-foreground">
                       {s.release ?? "—"}
                     </TableCell>
-                    <TableCell className="font-mono text-[13px]">{s.record}</TableCell>
+                    <TableCell className="font-mono text-xs">{s.record}</TableCell>
                     <TableCell>{methodLabel(s.match.method)}</TableCell>
-                    <TableCell className="pr-4 font-mono text-[13px]">
+                    <TableCell className="font-mono text-xs">
                       {formatConfidence(s.match.confidence)}
                     </TableCell>
                   </TableRow>

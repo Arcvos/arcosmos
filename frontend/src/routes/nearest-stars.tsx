@@ -1,4 +1,5 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
+import { cn } from "cn";
 import {
   formatPublished,
   formatValue,
@@ -20,8 +21,10 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/compon
 import { SHARE_IMAGES } from "#/lib/share-images";
 import { pageHead, siteUrl } from "#/lib/site";
 import { nearestStars } from "#/server/lists";
+import { LINK } from "#/components/ui/looks";
+import { FINE_PRINT } from "#/components/ui/facts";
 
-const TITLE = "The Nearest Stars";
+const TITLE = "The nearest stars";
 
 type Data = Awaited<ReturnType<typeof nearestStars>>;
 type Row = Data["rows"][number];
@@ -76,7 +79,7 @@ function NearestStarsPage() {
         <p>
           Each distance is worked out from the star's parallax, its yearly shift against the distant
           sky, and rounded to its uncertainty. The{" "}
-          <Link to="/apps/neighborhood" className="text-nebula-soft hover:underline">
+          <Link to="/apps/neighborhood" className={LINK}>
             stellar neighborhood
           </Link>{" "}
           maps all {total.toLocaleString("en-US")} stars of the table these come from, out to about
@@ -88,18 +91,22 @@ function NearestStarsPage() {
         <ListTable>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-10 text-right">#</TableHead>
+              <TableHead numeric className="w-10">
+                #
+              </TableHead>
               <TableHead>Star</TableHead>
-              <TableHead className="text-right">Distance (light-years)</TableHead>
-              <TableHead className="text-right">Parallax (mas)</TableHead>
-              <TableHead className="text-right">G (mag)</TableHead>
-              <TableHead className="text-right">Planets</TableHead>
+              <TableHead numeric>Distance (light-years)</TableHead>
+              <TableHead numeric>Parallax (mas)</TableHead>
+              <TableHead numeric>G (mag)</TableHead>
+              <TableHead numeric>Planets</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.map((row, i) => (
               <TableRow key={row.key}>
-                <TableCell className="text-right text-muted-foreground">{i + 1}</TableCell>
+                <TableCell numeric className="text-muted-foreground">
+                  {i + 1}
+                </TableCell>
                 <TableCell>
                   <div className="flex flex-col">
                     {row.object ? <ObjectLink object={row.object} /> : <span>{nameOf(row)}</span>}
@@ -108,11 +115,11 @@ function NearestStarsPage() {
                     </span>
                   </div>
                 </TableCell>
-                <TableCell className="text-right">{lightYearsText(row.distance)}</TableCell>
-                <TableCell className="text-right text-muted-foreground">
+                <TableCell numeric>{lightYearsText(row.distance)}</TableCell>
+                <TableCell numeric className="text-muted-foreground">
                   {row.parallax ? formatPublished(row.parallax) : "—"}
                 </TableCell>
-                <TableCell className="text-right">
+                <TableCell numeric>
                   {row.g !== null ? (
                     formatValue(row.g)
                   ) : row.gFromHip !== null ? (
@@ -123,7 +130,7 @@ function NearestStarsPage() {
                     <span className="text-muted-foreground">—</span>
                   )}
                 </TableCell>
-                <TableCell className="text-right">
+                <TableCell numeric>
                   {row.planets > 0 && row.object ? (
                     <ObjectLink object={row.object} to="/apps/system">
                       {row.planets}
@@ -136,7 +143,7 @@ function NearestStarsPage() {
             ))}
           </TableBody>
         </ListTable>
-        <p className="max-w-3xl text-xs leading-relaxed text-muted-foreground">
+        <p className={cn(FINE_PRINT, "max-w-3xl")}>
           † G estimated from Hipparcos's measurements by the CNS5 catalog, for stars too bright for
           Gaia's own. A dash: no G of either kind, as for most brown dwarfs, too faint in Gaia's
           band.
@@ -162,7 +169,7 @@ function NearestStarsPage() {
           The same list from the Arcosmos API, as JSON: every value with its uncertainty, unit and
           catalog record. The table's first row is the Sun's own, at distance zero, which this page
           leaves out. Every request needs an API key (
-          <Link to="/api-keys" className="text-nebula-soft hover:underline">
+          <Link to="/api-keys" className={LINK}>
             get one free
           </Link>
           ).

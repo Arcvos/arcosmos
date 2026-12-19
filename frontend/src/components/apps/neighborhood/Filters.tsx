@@ -1,11 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import {
-  GroupLabel,
-  segment,
-  SEGMENTS,
-  toggle,
-  ToggleDot,
-} from "#/components/apps/viewport/overlay";
+import { segment, SEGMENTS, toggle, ToggleDot } from "#/components/ui/controls";
+import { GroupLabel } from "#/components/ui/facts";
 import { ALL_RADIUS } from "#/server/neighborhood";
 
 /** The search the map came from, so links can center it elsewhere and keep the rest. */

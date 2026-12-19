@@ -1,15 +1,9 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import {
-  Answer,
-  Code,
-  Example,
-  GuidePage,
-  LINK_CLASS,
-  List,
-  Note,
-  Section,
-} from "#/components/docs/guides/GuidePage";
+import { Answer, Example, GuidePage } from "#/components/docs/guides/GuidePage";
 import { guideHead } from "#/components/docs/guides/guides";
+import { PageSection } from "#/components/layout/ContentPage";
+import { Code, List, Note } from "#/components/ui/prose";
+import { LINK } from "#/components/ui/looks";
 
 const TO = "/docs/guides/exoplanets";
 
@@ -85,7 +79,7 @@ function Exoplanets() {
         </p>
       }
     >
-      <Section id="search" title="Search the planets">
+      <PageSection id="search" title="Search the planets">
         <Example name="exoplanets" />
         <p>
           Every filter is optional, and a planet must pass each one given. Each takes a value with a
@@ -130,9 +124,9 @@ function Exoplanets() {
           <Code>reference</Code>.
         </p>
         <Answer value={PLANET} caption="The first planet, trimmed to two of its measurements" />
-      </Section>
+      </PageSection>
 
-      <Section id="limits" title="Limits and calculated values">
+      <PageSection id="limits" title="Limits and calculated values">
         <p>
           A bound compares the published value; its uncertainty isn't considered. A value that is
           only a limit counts toward a bound it settles: an upper limit can meet a <Code>_max</Code>
@@ -149,18 +143,18 @@ function Exoplanets() {
           name="temperate"
           caption="Small planets that receive between a quarter of Earth's sunlight and twice it, with no calculated values, the least lit first."
         />
-      </Section>
+      </PageSection>
 
-      <Section id="planets" title="A star's planets">
+      <PageSection id="planets" title="A star's planets">
         <p>
           <Code>GET /objects/{"{identifier}"}/planets</Code> lists the planets that orbit an object,
           each with its measurements. A planet is an object too, so its name works anywhere a star's
           does: <Code>TRAPPIST-1 e</Code>, <Code>51 Peg b</Code>.
         </p>
         <Example name="planets" />
-      </Section>
+      </PageSection>
 
-      <Section id="solutions" title="Every published solution">
+      <PageSection id="solutions" title="Every published solution">
         <p>
           The composite values pick one paper's value for each parameter. To compare the papers
           themselves, <Code>GET /objects/{"{identifier}"}/solutions</Code> lists every parameter set
@@ -168,14 +162,14 @@ function Exoplanets() {
           archive takes as its default marked.
         </p>
         <Example name="solutions" />
-      </Section>
+      </PageSection>
 
-      <Section id="system" title="A whole system in one call">
+      <PageSection id="system" title="A whole system in one call">
         <p>
           <Code>GET /objects/{"{identifier}"}/system</Code> gives a star's system: its stars, each
           with its measurements and planets, and any planets that orbit the system as a whole. Name
           a planet and you get its star's system. It's what the{" "}
-          <Link to="/systems/$slug" params={{ slug: "trappist-1" }} className={LINK_CLASS}>
+          <Link to="/systems/$slug" params={{ slug: "trappist-1" }} className={LINK}>
             system viewer
           </Link>{" "}
           draws from.
@@ -185,12 +179,12 @@ function Exoplanets() {
           The archive and Arcosmos are refreshed once a month, so a planet announced this week may
           not be here yet. Each answer's <Code>metadata.catalogs</Code> gives the release it was
           read from, and the archive's acknowledgement to use when you publish.{" "}
-          <Link to="/sources/nasa-exoplanet-archive" className={LINK_CLASS}>
+          <Link to="/sources/nasa-exoplanet-archive" className={LINK}>
             About the archive
           </Link>
           .
         </Note>
-      </Section>
+      </PageSection>
     </GuidePage>
   );
 }

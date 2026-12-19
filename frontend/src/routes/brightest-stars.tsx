@@ -1,4 +1,5 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
+import { cn } from "cn";
 import { formatPublished, formatValue, lightYearsText } from "#/components/apps/format";
 import { ObjectLink } from "#/components/apps/parts";
 import { ContentPage, PageHeading, PageSection } from "#/components/layout/ContentPage";
@@ -15,8 +16,10 @@ import { listInProse } from "#/components/apps/head-text";
 import { SHARE_IMAGES } from "#/lib/share-images";
 import { pageHead, siteUrl } from "#/lib/site";
 import { brightestStars } from "#/server/lists";
+import { LINK } from "#/components/ui/looks";
+import { FINE_PRINT } from "#/components/ui/facts";
 
-const TITLE = "The Brightest Stars";
+const TITLE = "The brightest stars";
 
 type Data = Awaited<ReturnType<typeof brightestStars>>;
 type Row = Data["rows"][number];
@@ -59,7 +62,7 @@ function BrightestStarsPage() {
         <p>
           Bright isn't near. Sirius is bright because it is close, Rigel and Deneb because each
           gives out tens of thousands of times the Sun's light, or more. The{" "}
-          <Link to="/apps/hr" className="text-nebula-soft hover:underline">
+          <Link to="/apps/hr" className={LINK}>
             H–R diagram
           </Link>{" "}
           places them by how luminous they are.
@@ -70,40 +73,44 @@ function BrightestStarsPage() {
         <ListTable>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-10 text-right">#</TableHead>
+              <TableHead numeric className="w-10">
+                #
+              </TableHead>
               <TableHead>Star</TableHead>
-              <TableHead className="text-right">Hp (mag)</TableHead>
-              <TableHead className="text-right">B − V (mag)</TableHead>
-              <TableHead className="text-right">Distance (light-years)</TableHead>
-              <TableHead className="text-right">Hipparcos parallax (mas)</TableHead>
+              <TableHead numeric>Hp (mag)</TableHead>
+              <TableHead numeric>B − V (mag)</TableHead>
+              <TableHead numeric>Distance (light-years)</TableHead>
+              <TableHead numeric>Hipparcos parallax (mas)</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.map((row, i) => (
               <TableRow key={row.hip}>
-                <TableCell className="text-right text-muted-foreground">{i + 1}</TableCell>
+                <TableCell numeric className="text-muted-foreground">
+                  {i + 1}
+                </TableCell>
                 <TableCell>
                   <div className="flex flex-col">
                     {row.object ? <ObjectLink object={row.object} /> : <span>{nameOf(row)}</span>}
                     <span className="text-xs text-muted-foreground">HIP {row.hip}</span>
                   </div>
                 </TableCell>
-                <TableCell className="text-right">{formatValue(row.hp.value)}</TableCell>
-                <TableCell className="text-right">
+                <TableCell numeric>{formatValue(row.hp.value)}</TableCell>
+                <TableCell numeric>
                   {row.bv ? (
                     formatValue(row.bv.value)
                   ) : (
                     <span className="text-muted-foreground">—</span>
                   )}
                 </TableCell>
-                <TableCell className="text-right">
+                <TableCell numeric>
                   {row.distance ? (
                     lightYearsText(row.distance)
                   ) : (
                     <span className="text-muted-foreground">—</span>
                   )}
                 </TableCell>
-                <TableCell className="text-right text-muted-foreground">
+                <TableCell numeric className="text-muted-foreground">
                   {row.parallax ? formatPublished(row.parallax) : "—"}
                 </TableCell>
               </TableRow>
@@ -111,7 +118,7 @@ function BrightestStarsPage() {
           </TableBody>
         </ListTable>
         {unplaced > 0 && (
-          <p className="max-w-3xl text-xs leading-relaxed text-muted-foreground">
+          <p className={cn(FINE_PRINT, "max-w-3xl")}>
             A dash for a distance, {unplaced} of these stars: no catalog gives one, nor a parallax
             at least 5 times its error.
           </p>
@@ -143,7 +150,7 @@ function BrightestStarsPage() {
           The same list from the Arcosmos API, as JSON: every value with its uncertainty, and the G
           and BP − RP Gaia would have measured, estimated from Hipparcos's colors. Every request
           needs an API key (
-          <Link to="/api-keys" className="text-nebula-soft hover:underline">
+          <Link to="/api-keys" className={LINK}>
             get one free
           </Link>
           ).

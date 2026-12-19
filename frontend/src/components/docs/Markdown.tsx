@@ -3,6 +3,7 @@
 // (checked 2026-12-05); anything else prints as written. No HTML is passed through, so
 // nothing in a description can inject markup.
 import { Fragment, type ReactNode } from "react";
+import { LINK } from "#/components/ui/looks";
 
 /** A description's markdown as blocks: paragraphs and bullet lists. */
 export function Markdown({ text, className }: { text: string; className?: string }) {
@@ -10,7 +11,7 @@ export function Markdown({ text, className }: { text: string; className?: string
     <div className={className ? `markdown ${className}` : "markdown"}>
       {blocksOf(text).map((block, i) =>
         block.kind === "list" ? (
-          <ul key={i} className="flex list-disc flex-col gap-2 pl-5 marker:text-nebula-soft">
+          <ul key={i} className="flex list-disc flex-col gap-2 pl-5 marker:text-muted-foreground">
             {block.items.map((item, j) => (
               <li key={j}>{inline(item)}</li>
             ))}
@@ -76,17 +77,13 @@ export function inline(text: string): ReactNode {
       parts.push(<code key={key}>{code}</code>);
     } else if (label !== undefined && href !== undefined) {
       parts.push(
-        <a
-          key={key}
-          href={safeHref(href)}
-          className="text-nebula-soft underline decoration-nebula-soft/40 underline-offset-3 transition-colors hover:text-foreground hover:decoration-foreground/60"
-        >
+        <a key={key} href={safeHref(href)} className={LINK}>
           {inline(label)}
         </a>,
       );
     } else if (bold !== undefined) {
       parts.push(
-        <strong key={key} className="font-medium text-foreground">
+        <strong key={key} className="font-semibold text-foreground">
           {inline(bold)}
         </strong>,
       );

@@ -1,56 +1,117 @@
-// An ordinary page of the site, as the hubs (/apps, /sources) and the Classroom's pages are:
-// under the fixed header, with the site's glow behind its heading, then sections.
+// An ordinary page of the site: everything that isn't an app with a drawing (viewport/), an app
+// without one (AppLayout.tsx) or a lab (labs/shell/). Under the fixed header: its heading, then
+// its sections, then cards, tables and text in them. One column, as wide as what it holds reads
+// best, or two with a list of contents beside it.
+import { cn } from "cn";
+import { PROSE } from "#/components/ui/prose";
 
-/** A page under the fixed header, with the site's glow behind its heading. */
-export function ContentPage({ children }: { children: React.ReactNode }) {
+const WIDTHS = {
+  /** A form, or one thing to decide: signing in, connecting an app. */
+  narrow: "max-w-lg",
+  /** Text to read: a source, the privacy policy. */
+  text: "max-w-3xl",
+  /** Cards, tables and charts. */
+  wide: "max-w-5xl",
+} as const;
+
+/** A page under the fixed header: its PageHeading, then its PageSections. */
+export function ContentPage({
+  width = "wide",
+  aside,
+  children,
+}: {
+  width?: keyof typeof WIDTHS;
+  /** The contents of the page or of its section, beside it on a wide screen: the docs'. */
+  aside?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const column = "flex min-w-0 flex-col gap-14";
   return (
-    <main className="relative isolate pt-(--header-height) pb-24">
-      <div
-        aria-hidden="true"
-        className="absolute inset-x-0 top-0 -z-10 h-128 bg-[radial-gradient(60%_70%_at_50%_0%,color-mix(in_oklab,var(--color-nebula)_24%,transparent),transparent_70%)]"
-      />
-      <div className="gutter mx-auto flex max-w-5xl flex-col gap-12 pt-[clamp(2.5rem,8svh,5rem)]">
-        {children}
-      </div>
+    <main className="pt-[calc(var(--header-height)+clamp(2rem,7svh,4.5rem))] pb-24">
+      {aside ? (
+        // As wide as the site's header, so the contents start under its logo.
+        <div className="gutter mx-auto grid max-w-7xl gap-12 lg:grid-cols-[15rem_minmax(0,1fr)] xl:gap-16">
+          {aside}
+          <div className={cn(column, WIDTHS[width])}>{children}</div>
+        </div>
+      ) : (
+        <div className="gutter">
+          <div className={cn(column, "mx-auto", WIDTHS[width])}>{children}</div>
+        </div>
+      )}
     </main>
   );
 }
 
-/** A page's heading: what section it is in (if it says), its title, and a paragraph under it. */
+/**
+ * A page's heading: the section of the site it's in (if it says), its title, and a paragraph or
+ * two under it saying what the page is.
+ */
 export function PageHeading({
   eyebrow,
   title,
+  align = "start",
+  action,
   children,
 }: {
+  /** Words, or a link back to the section's own page. */
   eyebrow?: React.ReactNode;
-  title: string;
-  children: React.ReactNode;
+  title: React.ReactNode;
+  /** `center` for a page that is one card or one box to type in. */
+  align?: "start" | "center";
+  /** A button at the right of the title: the page's own, such as "Manage keys". */
+  action?: React.ReactNode;
+  children?: React.ReactNode;
 }) {
   return (
-    <header className="flex max-w-3xl flex-col gap-4">
-      {eyebrow && (
-        <p className="text-xs font-medium tracking-[0.16em] text-nebula-soft uppercase">
-          {eyebrow}
-        </p>
-      )}
-      <h1 className="font-display text-[clamp(1.9rem,4.5vw,3.25rem)] leading-[0.98] font-black text-balance font-stretch-125% uppercase">
-        {title}
-      </h1>
-      <div className="flex flex-col gap-3 text-base leading-relaxed text-muted-foreground">
-        {children}
+    <header className={cn("flex flex-col gap-4", align === "center" && "items-center text-center")}>
+      {eyebrow && <div className="text-sm font-semibold text-nebula-soft">{eyebrow}</div>}
+      <div
+        className={cn(
+          "flex min-w-0 flex-wrap items-end gap-4",
+          align === "center" ? "justify-center" : "justify-between",
+        )}
+      >
+        <h1 className="heading min-w-0 text-4xl wrap-break-word">{title}</h1>
+        {action}
       </div>
+      {children && (
+        <div className="flex max-w-[64ch] flex-col gap-3 text-lg leading-relaxed text-foreground/85">
+          {children}
+        </div>
+      )}
     </header>
   );
 }
 
-/** A section of a page, under a small heading. */
-export function PageSection({ title, children }: { title: string; children: React.ReactNode }) {
+/** A section of a page, under its heading, which is a link to it where the section has an `id`. */
+export function PageSection({
+  id,
+  title,
+  className,
+  children,
+}: {
+  id?: string;
+  title: React.ReactNode;
+  className?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <section className="flex flex-col gap-4">
-      <h2 className="text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">
-        {title}
+    <section
+      id={id}
+      aria-labelledby={id && `${id}-heading`}
+      className={cn("flex scroll-mt-[calc(var(--header-height)+1.5rem)] flex-col gap-5", className)}
+    >
+      <h2 id={id && `${id}-heading`} className="heading text-2xl">
+        {id ? (
+          <a href={`#${id}`} className="transition-colors hover:text-nebula-soft">
+            {title}
+          </a>
+        ) : (
+          title
+        )}
       </h2>
-      {children}
+      <div className={PROSE}>{children}</div>
     </section>
   );
 }

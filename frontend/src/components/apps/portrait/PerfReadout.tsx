@@ -15,7 +15,7 @@ export function PerfReadout({ insets }: { insets: Insets }) {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute z-10 mx-auto w-fit rounded-md bg-black/75 px-2 py-1 font-mono text-[10px] leading-snug text-white/90 sm:text-[11px]"
+      className="pointer-events-none absolute z-10 mx-auto w-fit rounded-md bg-black/75 px-2 py-1 font-mono text-2xs leading-snug text-white/90 sm:text-2xs"
       style={{ left: insets.left + 8, right: insets.right + 8, bottom: insets.bottom + 8 }}
     >
       {perfLines(reading).map((line) => (

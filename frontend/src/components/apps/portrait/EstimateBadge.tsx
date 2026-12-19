@@ -1,5 +1,5 @@
 // Marks a type as Arcosmos's estimate, wherever one shows, and says on hover what it's from.
-import { Sourced } from "#/components/apps/viewport/overlay";
+import { Sourced } from "#/components/ui/facts";
 import type { Estimate } from "./estimate";
 
 export function EstimateBadge({ estimate }: { estimate: Estimate }) {

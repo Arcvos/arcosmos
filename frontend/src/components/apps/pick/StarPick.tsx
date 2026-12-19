@@ -4,7 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { FileTextIcon, OrbitIcon } from "lucide-react";
 import { counted } from "#/components/apps/head-text";
 import { BesideIcon, PickSection, Tile, Tiles, ValueTabs } from "#/components/apps/viewport/card";
-import type { Fact } from "#/components/apps/viewport/overlay";
+import type { Fact } from "#/components/ui/facts";
 import { idPath } from "#/lib/object-paths";
 import { objectLink } from "#/lib/object-routes";
 import { MeasureBox, type Measuring } from "./MeasureBox";

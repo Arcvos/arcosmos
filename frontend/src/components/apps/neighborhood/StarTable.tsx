@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { cn } from "cn";
 import { Hint } from "#/components/apps/parts";
-import { CHIP, LINK_BUTTON } from "#/components/apps/viewport/surface";
+import { CHIP, LINK_BUTTON } from "#/components/ui/looks";
 import {
   Table,
   TableBody,
@@ -40,7 +40,7 @@ export function StarTable({
     <div className="flex flex-col gap-2">
       <Table className="min-w-[760px]">
         <TableHeader>
-          <TableRow className="hover:bg-transparent">
+          <TableRow>
             <TableHead>Star</TableHead>
             <TableHead>From {centerName}</TableHead>
             <TableHead>From the Sun</TableHead>
@@ -55,7 +55,7 @@ export function StarTable({
                 </Hint>
               </span>
             </TableHead>
-            <TableHead className="text-right">Planets</TableHead>
+            <TableHead numeric>Planets</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -82,12 +82,12 @@ export function StarTable({
                     {name}
                   </button>
                   {star.object && (
-                    <span className="block font-mono text-[11px] text-muted-foreground">
+                    <span className="block font-mono text-2xs text-muted-foreground">
                       {designation(star.designations)}
                     </span>
                   )}
                   {poor && (
-                    <span className="block text-[11px] text-warm">Parallax error over 20%</span>
+                    <span className="block text-2xs text-warm">Parallax error over 20%</span>
                   )}
                 </TableCell>
                 <TableCell>

@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { CHIP } from "./viewport/surface";
+import { CHIP } from "#/components/ui/looks";
 
 /** The app routes that take a `q` query. */
 export type AppRoute =

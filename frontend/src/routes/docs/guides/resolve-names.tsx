@@ -1,15 +1,9 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import {
-  Answer,
-  Code,
-  Example,
-  GuidePage,
-  LINK_CLASS,
-  List,
-  Note,
-  Section,
-} from "#/components/docs/guides/GuidePage";
+import { Answer, Example, GuidePage } from "#/components/docs/guides/GuidePage";
 import { guideHead } from "#/components/docs/guides/guides";
+import { PageSection } from "#/components/layout/ContentPage";
+import { Code, List, Note } from "#/components/ui/prose";
+import { LINK } from "#/components/ui/looks";
 
 const TO = "/docs/guides/resolve-names";
 
@@ -121,7 +115,7 @@ function ResolveNames() {
         </p>
       }
     >
-      <Section id="any-name" title="Any name or designation">
+      <PageSection id="any-name" title="Any name or designation">
         <Example name="names" caption="Five names, one star: the same object and the same id." />
         <p>
           Names are compared once case, spacing and punctuation are set aside, Greek letters and
@@ -146,9 +140,9 @@ function ResolveNames() {
             the one chosen.
           </li>
         </List>
-      </Section>
+      </PageSection>
 
-      <Section id="ids" title="Store the id, not the name">
+      <PageSection id="ids" title="Store the id, not the name">
         <p>
           Every object has an id, a UUID such as <Code>ef957432-56ce-418c-b315-f03357c83dac</Code>,
           that every route takes in place of a name. Ids are permanent. Names are not: catalogs
@@ -156,9 +150,9 @@ function ResolveNames() {
           out to be one, the id of the one merged away still answers, with the other, and{" "}
           <Code>resolution.merged_from</Code> says so. So resolve a name once and keep the id.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="ambiguous" title="When a name fits several objects">
+      <PageSection id="ambiguous" title="When a name fits several objects">
         <p>
           "tau CMa" is both a star and the cluster around it, NGC 2362, and SIMBAD cites them about
           equally. A name that fits several objects equally well is a 300{" "}
@@ -177,9 +171,9 @@ function ResolveNames() {
           variable star. Each answer lists the other in <Code>other_candidates</Code>.
         </Note>
         <Answer value={MU_CEP} caption="metadata.resolution for mu Cep" />
-      </Section>
+      </PageSection>
 
-      <Section id="typos" title="Misspelled names">
+      <PageSection id="typos" title="Misspelled names">
         <p>
           A name nothing matches is a 404 <Code>not_found</Code>, and its{" "}
           <Code>details.suggestions</Code> offer up to five names that look like it, the most alike
@@ -188,14 +182,14 @@ function ResolveNames() {
         <Answer value={TYPO} caption="GET /objects/Betelguese" />
         <p>
           The SDKs raise it as an error with its details typed, as{" "}
-          <Link to="/docs/guides/getting-started" hash="errors" className={LINK_CLASS}>
+          <Link to="/docs/guides/getting-started" hash="errors" className={LINK}>
             Getting started
           </Link>{" "}
           shows.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="batch" title="Many names at once">
+      <PageSection id="batch" title="Many names at once">
         <p>
           <Code>POST /objects/resolve</Code> takes up to 100 names and answers each with a status of
           its own: <Code>resolved</Code> (with the object and its position), <Code>ambiguous</Code>{" "}
@@ -204,9 +198,9 @@ function ResolveNames() {
         </p>
         <Example name="batch" />
         <Answer value={BATCH_ENTRIES} caption="Two of the five entries, in the order sent" />
-      </Section>
+      </PageSection>
 
-      <Section id="complete" title="Completing names as they're typed">
+      <PageSection id="complete" title="Completing names as they're typed">
         <p>
           For a search box, <Code>GET /names</Code> completes a name from two letters or digits,
           each object once by its best name, names that start with what was typed first, then the
@@ -214,7 +208,7 @@ function ResolveNames() {
           name where the name leads back to it, else its id.
         </p>
         <Example name="complete" />
-      </Section>
+      </PageSection>
     </GuidePage>
   );
 }

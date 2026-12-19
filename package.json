@@ -13,7 +13,7 @@
     "ingest:prod": "uv run --project ingest arcosmos-ingest --prod",
     "test": "pnpm -r --if-present run test",
     "check:packages": "node scripts/check-packages.mjs",
-    "check:apps": "node scripts/check-apps.mjs",
+    "check:design": "node scripts/check-design.mjs",
     "check:models": "node formal/check.mjs",
     "version-packages": "node scripts/version-packages.mjs"
   },

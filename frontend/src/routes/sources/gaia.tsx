@@ -1,17 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  Code,
-  Credit,
-  Endpoints,
-  LINK_CLASS,
-  List,
-  Section,
-  SourcePage,
-  type Endpoint,
-  type Fact,
-} from "#/components/sources/SourcePage";
+import { Endpoints, SourcePage, type Endpoint, type Fact } from "#/components/sources/SourcePage";
 import { pageHead, siteUrl } from "#/lib/site";
 import { sourceGraph } from "#/lib/structured-data";
+import { PageSection } from "#/components/layout/ContentPage";
+import { Code, List, Note } from "#/components/ui/prose";
+import { LINK } from "#/components/ui/looks";
 
 export const Route = createFileRoute("/sources/gaia")({
   head: () =>
@@ -82,7 +75,7 @@ function GaiaPage() {
       homepage={{ href: "https://www.cosmos.esa.int/gaia", label: "Gaia at ESA" }}
       facts={FACTS}
     >
-      <Section id="what" title="What it is">
+      <PageSection id="what" title="What it is">
         <p>
           Gaia is a space observatory that scanned the whole sky over and over from 2014 to 2025.
           For each source it measured a position, a parallax (which gives the distance), a proper
@@ -96,9 +89,9 @@ function GaiaPage() {
           the first 34 months of observations. DR4, published on December 2, 2026, covers 66, from
           July 2014 to January 2020.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="dr3" title="Every DR3 source">
+      <PageSection id="dr3" title="Every DR3 source">
         <p>
           Arcosmos hosts all 1,811,709,771 sources of Gaia DR3 on its own storage, as Parquet files
           split into HEALPix tiles across the sky, so a lookup never waits on ESA's archive. Each
@@ -140,9 +133,9 @@ function GaiaPage() {
             ESA's exactly.
           </li>
         </List>
-      </Section>
+      </PageSection>
 
-      <Section id="dr4" title="Every DR4 source">
+      <PageSection id="dr4" title="Every DR4 source">
         <p>
           Arcosmos hosts all 2,000,033,276 sources of <Code>gaia_source</Code>, DR4's main
           catalogue, read from ESA's bulk files on the day it was published and tiled as DR3 is.
@@ -192,9 +185,9 @@ function GaiaPage() {
           mostly faint and with a position only or none, and the per-observation data and spectra,
           which ESA's archive serves.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="usage" title="How Arcosmos uses it">
+      <PageSection id="usage" title="How Arcosmos uses it">
         <p>
           Every source of either release is an object in the API. A designation such as{" "}
           <Code>Gaia DR3 5853498713190525696</Code> or <Code>Gaia DR4 5255978086921291648</Code>{" "}
@@ -242,21 +235,21 @@ function GaiaPage() {
         </p>
         <p>
           For the stars around the Sun, two catalogs built on Gaia data, both loaded from{" "}
-          <Link to="/sources/vizier" hash="nearby-stars" className={LINK_CLASS}>
+          <Link to="/sources/vizier" hash="nearby-stars" className={LINK}>
             VizieR
           </Link>
           , make the 3D table that every nearby-star search runs on: the{" "}
-          <strong className="font-medium text-foreground">Gaia Catalogue of Nearby Stars</strong>{" "}
+          <strong className="font-semibold text-foreground">Gaia Catalogue of Nearby Stars</strong>{" "}
           (GCNS), out to about 100 parsecs, and the{" "}
-          <strong className="font-medium text-foreground">Fifth Catalogue of Nearby Stars</strong>{" "}
+          <strong className="font-semibold text-foreground">Fifth Catalogue of Nearby Stars</strong>{" "}
           (CNS5), every known star and brown dwarf within 25.
         </p>
         <p>
           DR3's sources can be searched by position, with bounds on G and parallax. DR4's can't yet.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="releases" title="Two releases, kept apart">
+      <PageSection id="releases" title="Two releases, kept apart">
         <List>
           <li>
             DR4 numbered its sources afresh, so the same <Code>source_id</Code> can name different
@@ -275,13 +268,13 @@ function GaiaPage() {
             DR3 IDs.
           </li>
         </List>
-      </Section>
+      </PageSection>
 
-      <Section id="api" title="In the API">
+      <PageSection id="api" title="In the API">
         <Endpoints items={ENDPOINTS} />
-      </Section>
+      </PageSection>
 
-      <Section id="credit" title="Credit">
+      <PageSection id="credit" title="Credit">
         <p>
           Cite the Gaia mission paper (Gaia Collaboration, Prusti et al. 2016, A&amp;A 595, A1) and
           the paper of the release you use: for DR3, Gaia Collaboration, Vallenari et al. 2023,
@@ -289,18 +282,18 @@ function GaiaPage() {
           Release 4: content and properties" (submitted). Gaia asks that work using its data also
           include this acknowledgement:
         </p>
-        <Credit>
+        <Note as="blockquote">
           This work has made use of data from the European Space Agency (ESA) mission Gaia
           (https://www.cosmos.esa.int/gaia), processed by the Gaia Data Processing and Analysis
           Consortium (DPAC, https://www.cosmos.esa.int/web/gaia/dpac/consortium). Funding for the
           DPAC has been provided by national institutions, in particular the institutions
           participating in the Gaia Multilateral Agreement.
-        </Credit>
+        </Note>
         <p>
           Every API response that draws on Gaia data lists the catalogs behind it in{" "}
           <Code>metadata.catalogs</Code>, each with its release and citation.
         </p>
-      </Section>
+      </PageSection>
     </SourcePage>
   );
 }

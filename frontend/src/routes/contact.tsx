@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, useHydrated } from "@tanstack/react-router";
-import { CircleAlertIcon, CircleCheckIcon, SendIcon } from "lucide-react";
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
+import { CircleCheckIcon, SendIcon } from "lucide-react";
+import { ContentPage, PageHeading } from "#/components/layout/ContentPage";
 import { Button } from "#/components/ui/button";
-import { Card, CardContent } from "#/components/ui/card";
-import { Input } from "#/components/ui/input";
+import { Card } from "#/components/ui/card";
+import { Field, Input } from "#/components/ui/input";
+import { Message } from "#/components/ui/message";
 import { Textarea } from "#/components/ui/textarea";
 import { authClient } from "#/lib/auth-client";
 import {
@@ -86,174 +87,126 @@ function ContactPage() {
   }
 
   return (
-    <main className="relative isolate pt-(--header-height) pb-24">
-      <div
-        aria-hidden="true"
-        className="absolute inset-x-0 top-0 -z-10 h-128 bg-[radial-gradient(60%_70%_at_50%_0%,color-mix(in_oklab,var(--color-nebula)_24%,transparent),transparent_70%)]"
-      />
-      <div className="gutter mx-auto flex w-full max-w-xl flex-col gap-8 pt-[clamp(3rem,10svh,6rem)]">
-        <div className="flex flex-col gap-3 text-center">
-          <h1 className="font-display text-[clamp(2rem,5vw,3rem)] leading-none font-black font-stretch-125% uppercase">
-            Contact
-          </h1>
-          <p className="text-lg leading-relaxed text-balance text-foreground/85">
+    <ContentPage width="narrow">
+      <div className="flex flex-col gap-8">
+        <PageHeading title="Contact" align="center">
+          <p>
             Questions, ideas, bug reports, or a value that looks wrong: write here. The reply comes
             to the address you give.
           </p>
-        </div>
+        </PageHeading>
 
         {status.state === "sent" ? (
-          <Card>
-            <CardContent className="flex flex-col items-center gap-4 py-6 text-center">
-              <CircleCheckIcon className="size-10 text-nebula-soft" aria-hidden="true" />
-              <div className="flex flex-col gap-1.5">
-                <h2 className="text-lg font-semibold">Message sent</h2>
-                <p className="text-muted-foreground">
-                  Thanks for writing. The reply will come to{" "}
-                  <span className="font-medium text-foreground">{status.email}</span>.
-                </p>
-              </div>
-              <Button variant="outline" onClick={() => setStatus({ state: "editing" })}>
-                Write another
-              </Button>
-            </CardContent>
+          <Card className="items-center py-10 text-center">
+            <CircleCheckIcon className="size-10 text-nebula-soft" aria-hidden="true" />
+            <div className="flex flex-col gap-1.5">
+              <h2 className="text-lg font-semibold">Message sent</h2>
+              <p className="text-muted-foreground">
+                Thanks for writing. The reply will come to{" "}
+                <span className="font-semibold text-foreground">{status.email}</span>.
+              </p>
+            </div>
+            <Button variant="plain" onClick={() => setStatus({ state: "editing" })}>
+              Write another
+            </Button>
           </Card>
         ) : (
           <Card>
-            <CardContent>
-              <form
-                method="post"
-                noValidate
-                onSubmit={submit}
-                className="relative flex flex-col gap-5"
+            <form
+              method="post"
+              noValidate
+              onSubmit={submit}
+              className="relative flex flex-col gap-5"
+            >
+              <Field
+                id="contact-email"
+                label="Your email"
+                hint="Only used to reply to you."
+                problem={problems.email}
               >
-                <Field
+                <Input
                   id="contact-email"
-                  label="Your email"
-                  hint="Only used to reply to you."
-                  problem={problems.email}
-                >
-                  <Input
-                    id="contact-email"
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    required
-                    maxLength={CONTACT_LIMITS.email}
-                    placeholder="you@example.com"
-                    value={form.email}
-                    onChange={(e) => set("email")(e.target.value)}
-                    aria-invalid={problems.email ? true : undefined}
-                    aria-describedby="contact-email-note"
-                    className="h-10"
-                  />
-                </Field>
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  maxLength={CONTACT_LIMITS.email}
+                  placeholder="you@example.com"
+                  value={form.email}
+                  onChange={(e) => set("email")(e.target.value)}
+                  aria-invalid={problems.email ? true : undefined}
+                  aria-describedby="contact-email-note"
+                />
+              </Field>
 
-                <Field id="contact-subject" label="Subject" problem={problems.subject}>
-                  <Input
-                    id="contact-subject"
-                    name="subject"
-                    required
-                    maxLength={CONTACT_LIMITS.subject}
-                    value={form.subject}
-                    onChange={(e) => set("subject")(e.target.value)}
-                    aria-invalid={problems.subject ? true : undefined}
-                    aria-describedby="contact-subject-note"
-                    className="h-10"
-                  />
-                </Field>
+              <Field id="contact-subject" label="Subject" problem={problems.subject}>
+                <Input
+                  id="contact-subject"
+                  name="subject"
+                  required
+                  maxLength={CONTACT_LIMITS.subject}
+                  value={form.subject}
+                  onChange={(e) => set("subject")(e.target.value)}
+                  aria-invalid={problems.subject ? true : undefined}
+                  aria-describedby="contact-subject-note"
+                />
+              </Field>
 
-                <Field
+              <Field
+                id="contact-message"
+                label="Message"
+                hint={`${form.message.length.toLocaleString("en-US")} / ${CONTACT_LIMITS.message.toLocaleString("en-US")}`}
+                problem={problems.message}
+              >
+                <Textarea
                   id="contact-message"
-                  label="Message"
-                  hint={`${form.message.length.toLocaleString("en-US")} / ${CONTACT_LIMITS.message.toLocaleString("en-US")}`}
-                  problem={problems.message}
-                >
-                  <Textarea
-                    id="contact-message"
-                    name="message"
-                    required
-                    maxLength={CONTACT_LIMITS.message}
-                    value={form.message}
-                    onChange={(e) => set("message")(e.target.value)}
-                    aria-invalid={problems.message ? true : undefined}
-                    aria-describedby="contact-message-note"
-                    className="max-h-[60svh] min-h-48"
-                  />
-                </Field>
+                  name="message"
+                  required
+                  maxLength={CONTACT_LIMITS.message}
+                  value={form.message}
+                  onChange={(e) => set("message")(e.target.value)}
+                  aria-invalid={problems.message ? true : undefined}
+                  aria-describedby="contact-message-note"
+                  className="max-h-[60svh] min-h-48"
+                />
+              </Field>
 
-                {/* The honeypot (ContactMessage.website): off screen, out of the tab order
+              {/* The honeypot (ContactMessage.website): off screen, out of the tab order
                     and hidden from screen readers, so only a bot fills it. */}
-                <div aria-hidden="true" className="absolute left-[-9999px] size-px overflow-hidden">
-                  <label>
-                    Website
-                    <input
-                      name="website"
-                      type="text"
-                      tabIndex={-1}
-                      autoComplete="off"
-                      value={form.website}
-                      onChange={(e) => set("website")(e.target.value)}
-                    />
-                  </label>
-                </div>
+              <div aria-hidden="true" className="absolute left-[-9999px] size-px overflow-hidden">
+                <label>
+                  Website
+                  <input
+                    name="website"
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={form.website}
+                    onChange={(e) => set("website")(e.target.value)}
+                  />
+                </label>
+              </div>
 
-                {status.state === "failed" && (
-                  <Alert variant="destructive">
-                    <CircleAlertIcon />
-                    <AlertTitle>Not sent</AlertTitle>
-                    <AlertDescription>{status.message}</AlertDescription>
-                  </Alert>
-                )}
+              {status.state === "failed" && (
+                <Message inset tone="error" title="Not sent">
+                  <p>{status.message}</p>
+                </Message>
+              )}
 
-                <Button
-                  type="submit"
-                  size="lg"
-                  className="h-11 self-end px-5"
-                  disabled={!hydrated || status.state === "sending"}
-                >
-                  {status.state === "sending" ? "Sending…" : "Send message"}
-                  <SendIcon data-icon="inline-end" />
-                </Button>
-              </form>
-            </CardContent>
+              <Button
+                variant="main"
+                type="submit"
+                size="lg"
+                className="self-end"
+                disabled={!hydrated || status.state === "sending"}
+              >
+                {status.state === "sending" ? "Sending…" : "Send message"}
+                <SendIcon />
+              </Button>
+            </form>
           </Card>
         )}
       </div>
-    </main>
-  );
-}
-
-/** A labelled field, with a hint on the right of its label and its problem under it. */
-function Field({
-  id,
-  label,
-  hint,
-  problem,
-  children,
-}: {
-  id: string;
-  label: string;
-  hint?: string;
-  problem?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={id} className="text-sm font-medium">
-          {label}
-        </label>
-        {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
-      </div>
-      {children}
-      <p
-        id={`${id}-note`}
-        role={problem ? "alert" : undefined}
-        className="text-sm text-destructive empty:hidden"
-      >
-        {problem}
-      </p>
-    </div>
+    </ContentPage>
   );
 }

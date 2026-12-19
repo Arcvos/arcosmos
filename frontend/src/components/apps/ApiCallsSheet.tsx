@@ -2,8 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRightIcon, BracesIcon } from "lucide-react";
 import { cn } from "cn";
 import { CopyButton } from "#/components/apps/CopyButton";
-import { CHIP, PLAIN_BUTTON, QUIET } from "#/components/apps/viewport/surface";
-import { Badge } from "#/components/ui/badge";
+import { CHIP, PLAIN_BUTTON, QUIET, WELL } from "#/components/ui/looks";
 import { identifierOf } from "#/lib/identifiers";
 import {
   Sheet,
@@ -14,6 +13,8 @@ import {
   SheetTrigger,
 } from "#/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
+import { CodeText } from "#/components/docs/CodeBox";
+import { Method } from "#/components/docs/http";
 
 /** Where the API mounts v1. */
 const V1_BASE = "/api/v1";
@@ -80,11 +81,8 @@ export function ApiCallsSheet({
           </button>
         )}
       </SheetTrigger>
-      <SheetContent
-        side="right"
-        className="w-full gap-0 border-border/60 data-[side=right]:sm:max-w-2xl"
-      >
-        <SheetHeader className="border-b border-border/60 px-5 py-4 pr-12">
+      <SheetContent side="right" className="w-full gap-0 data-[side=right]:sm:max-w-2xl">
+        <SheetHeader>
           <SheetTitle>The API calls behind this page</SheetTitle>
           <SheetDescription>
             This page is a client of the public Arcosmos API. These are the requests it made, ready
@@ -94,7 +92,7 @@ export function ApiCallsSheet({
 
         <Tabs defaultValue={calls[0]?.label} className="min-h-0 flex-1 gap-0">
           {calls.length > 1 && (
-            <TabsList variant="line" className="w-full justify-start overflow-x-auto px-4 pt-2">
+            <TabsList className="px-3">
               {calls.map((call) => (
                 <TabsTrigger key={call.label} value={call.label} className="flex-none px-2">
                   {call.label}
@@ -109,7 +107,7 @@ export function ApiCallsSheet({
           ))}
         </Tabs>
 
-        <div className="border-t border-border/60 px-5 py-3">
+        <div className="border-t px-5 py-3">
           <Link to="/docs/api" className={cn(CHIP, QUIET, "-ml-3 text-nebula-soft")}>
             Read the API reference
             <ArrowRightIcon />
@@ -138,9 +136,9 @@ function CallDetail({ origin, call }: { origin: string; call: ApiCall }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 px-5 py-4">
-      <div className="flex items-start gap-2 rounded-lg border border-border bg-background/50 p-2.5">
-        <Badge className="mt-px h-5 shrink-0 font-mono text-[10px]">{method}</Badge>
-        <code className="flex-1 font-mono text-xs leading-5 break-all text-foreground/90">
+      <div className={cn(WELL, "flex items-start gap-2.5 py-2 pr-2 pl-3")}>
+        <Method method={method} className="mt-0.5" />
+        <code className="flex-1 py-1 font-mono text-xs leading-5 break-all text-foreground/85">
           {V1_BASE}
           {call.path}
         </code>
@@ -149,13 +147,15 @@ function CallDetail({ origin, call }: { origin: string; call: ApiCall }) {
       {call.request !== undefined && (
         <div className="flex flex-col gap-1.5">
           <p className="text-xs text-muted-foreground">Request body</p>
-          <pre className="max-h-32 overflow-auto rounded-lg border border-border bg-void p-3 font-mono text-[11.5px] leading-relaxed break-all whitespace-pre-wrap text-foreground/85">
-            {JSON.stringify(call.request)}
-          </pre>
+          <CodeText
+            code={JSON.stringify(call.request)}
+            wrap
+            className={cn(WELL, "max-h-32 overflow-auto px-4 py-3")}
+          />
         </div>
       )}
       {call.binary ? (
-        <p className="rounded-lg border border-border bg-void p-3 text-xs leading-relaxed text-foreground/85">
+        <p className={cn(WELL, "px-4 py-3 text-xs leading-relaxed text-foreground/85")}>
           {call.binary.summary}
         </p>
       ) : (
@@ -163,9 +163,7 @@ function CallDetail({ origin, call }: { origin: string; call: ApiCall }) {
           <div className="absolute top-2 right-2 z-10">
             <CopyButton text={json} label="Copy JSON" />
           </div>
-          <pre className="h-full overflow-auto rounded-lg border border-border bg-void p-3 pr-10 font-mono text-[11.5px] leading-relaxed text-foreground/85">
-            {json}
-          </pre>
+          <CodeText code={json} className={cn(WELL, "h-full overflow-auto py-3 pr-14 pl-4")} />
         </div>
       )}
     </div>

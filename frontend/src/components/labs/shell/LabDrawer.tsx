@@ -64,7 +64,7 @@ export function LabDrawer({
           : cn("translate-y-full md:translate-y-0", SIDES[side].shut),
       )}
     >
-      <header className="flex items-center gap-3 border-b border-border/60 py-3 pr-3 pl-5">
+      <header className="flex items-center gap-3 border-b py-3 pr-3 pl-5">
         <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{title}</h2>
         <button
           ref={close}

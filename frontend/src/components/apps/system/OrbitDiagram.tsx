@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { PauseIcon, PlayIcon } from "lucide-react";
 import { cn } from "cn";
-import { segment, SEGMENTS, toggle } from "#/components/apps/viewport/overlay";
 import type { HabitableZone } from "@arcosmos/astronomy";
+import { segment, SEGMENTS, toggle } from "#/components/ui/controls";
 import {
   defaultScale,
   drawingReach,
@@ -285,7 +285,7 @@ export function OrbitDiagram({
                 x={size + 5}
                 y={4.5}
                 className={cn(
-                  "font-mono text-[13px] transition-[fill]",
+                  "font-mono text-xs transition-[fill]",
                   active ? "fill-foreground" : "fill-muted-foreground",
                 )}
                 style={{ paintOrder: "stroke" }}
@@ -361,7 +361,7 @@ function ScaleBar({ pxPerAu, reach }: { pxPerAu: number; reach: number }) {
         x={px / 2}
         y={-9}
         textAnchor="middle"
-        className="fill-muted-foreground font-mono text-[13px]"
+        className="fill-muted-foreground font-mono text-xs"
       >
         {roundLabel(au, decimals)} AU
       </text>
@@ -391,7 +391,7 @@ function LogRings({
             <text
               y={-r - 5}
               textAnchor="middle"
-              className="fill-muted-foreground/80 font-mono text-[12px]"
+              className="fill-muted-foreground/80 font-mono text-xs"
             >
               {roundLabel(10 ** n, Math.max(0, -n))} AU
             </text>
@@ -444,7 +444,7 @@ function ZoneBands({ zone, radiusOf }: { zone: HabitableZone; radiusOf: (au: num
           y={labelAt}
           dy={4}
           textAnchor="middle"
-          className="fill-habitable/90 font-mono text-[11px] tracking-[0.08em] uppercase"
+          className="fill-habitable/90 text-2xs font-semibold"
         >
           Habitable zone
         </text>
@@ -486,7 +486,7 @@ function OverlayOrbitMark({
         x={x}
         y={y - 5}
         textAnchor="middle"
-        className="fill-cool/85 font-mono text-[11px]"
+        className="fill-cool/85 font-mono text-2xs"
         style={{ paintOrder: "stroke" }}
         stroke="var(--color-card)"
         strokeWidth={3}

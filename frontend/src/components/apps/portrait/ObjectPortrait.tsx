@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "cn";
 import { Hint } from "#/components/apps/parts";
 import type { Insets } from "#/components/apps/viewport/insets";
-import { FINE_PRINT, GroupLabel } from "#/components/apps/viewport/overlay";
+import { FINE_PRINT, GroupLabel } from "#/components/ui/facts";
 import { useViewport } from "#/components/apps/viewport/Viewport";
 import { freeRemoved } from "#/lib/canvas";
 import type { Portrait } from "./portrait";
@@ -202,7 +202,7 @@ export function PortraitBasis({ portrait }: { portrait: Portrait }) {
             Drawn from{" "}
             {portrait.basis.map((b, i) => (
               <span key={b.label + b.value}>
-                {b.label} <span className="whitespace-nowrap text-foreground/90">{b.value}</span> (
+                {b.label} <span className="whitespace-nowrap text-foreground/85">{b.value}</span> (
                 {b.catalog}){i < portrait.basis.length - 1 ? ", " : "."}
               </span>
             ))}

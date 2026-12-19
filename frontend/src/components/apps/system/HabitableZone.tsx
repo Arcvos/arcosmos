@@ -6,15 +6,9 @@ import { cn } from "cn";
 import { catalogShortName, formatMeasurement, roundToSignificant } from "#/components/apps/format";
 import { inProse } from "#/components/apps/head-text";
 import { Hint, PanelHeading } from "#/components/apps/parts";
-import {
-  Facts,
-  FINE_PRINT,
-  GroupLabel,
-  Slider,
-  toggle,
-  type Fact,
-} from "#/components/apps/viewport/overlay";
-import { LINK_BUTTON } from "#/components/apps/viewport/surface";
+import { Slider, toggle } from "#/components/ui/controls";
+import { Facts, FINE_PRINT, GroupLabel, type Fact } from "#/components/ui/facts";
+import { LINK_BUTTON, LINK } from "#/components/ui/looks";
 import {
   MAIN_SEQUENCE,
   MAIN_SEQUENCE_SOURCE,
@@ -169,7 +163,7 @@ export function ZoneControls({
         <p className={FINE_PRINT}>Loading the Sun's planets</p>
       )}
       {view.sun && !isSun && solar.status === "error" && (
-        <p className="text-[13px] leading-snug text-destructive">
+        <p className="text-xs leading-snug text-destructive">
           The Sun's planets couldn't be loaded: {solar.message}
         </p>
       )}
@@ -194,9 +188,9 @@ export function ZoneControls({
                 ? `A ${spectralTypeLabel(row.type)} star`
                 : `${inProse(hostName, true)} as measured`
             }
-            className="accent-habitable"
+            className="text-habitable"
           />
-          <div className="flex items-center justify-between gap-2 text-[13px] text-muted-foreground">
+          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>Hotter</span>
             {row && (
               <button
@@ -220,7 +214,7 @@ export function ZoneControls({
           </dl>
           <p className={FINE_PRINT}>
             By{" "}
-            <a href={PAPER.url} className="text-nebula-soft underline-offset-4 hover:underline">
+            <a href={PAPER.url} className={LINK}>
               {PAPER.label}
             </a>
             , for an Earth-mass planet{star.kind === "whatIf" ? ", around " : ", from "}
@@ -352,7 +346,7 @@ export function ZoneNotes({
   const names = (list: PlacedPlanet[]) => list.map((p) => p.label).join(", ");
   const edges = zone && edgesText(zone);
   return (
-    <section className="flex flex-col gap-3 text-[13px] leading-relaxed text-muted-foreground">
+    <section className="flex flex-col gap-3 text-xs leading-relaxed text-muted-foreground">
       <PanelHeading>The habitable zone</PanelHeading>
       {star && zone && edges ? (
         <>
@@ -392,7 +386,7 @@ export function ZoneNotes({
       <p className="max-w-[80ch]">
         The zone is where a planet like Earth, with water and an atmosphere of nitrogen, carbon
         dioxide and water vapour, could keep liquid water on its surface. Its edges come from{" "}
-        <a href={PAPER.url} className="text-nebula-soft underline-offset-4 hover:underline">
+        <a href={PAPER.url} className={LINK}>
           {PAPER.label}
         </a>
         's one-dimensional, cloud-free climate models, as starlight for the star's temperature, then
@@ -403,10 +397,7 @@ export function ZoneNotes({
       </p>
       <p className="max-w-[80ch]">
         Another star in the host's place takes its temperature and luminosity from{" "}
-        <a
-          href={MAIN_SEQUENCE_SOURCE.url}
-          className="text-nebula-soft underline-offset-4 hover:underline"
-        >
+        <a href={MAIN_SEQUENCE_SOURCE.url} className={LINK}>
           {MAIN_SEQUENCE_SOURCE.label}
         </a>
         : averages for each type of main-sequence star, not any star's measurements.

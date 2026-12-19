@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { cn } from "cn";
-import { ROUND_BUTTON } from "#/components/apps/viewport/surface";
+import { ROUND_BUTTON } from "#/components/ui/looks";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
 
 /** Copies text to the clipboard. `copied` stays true for a moment after each copy. */

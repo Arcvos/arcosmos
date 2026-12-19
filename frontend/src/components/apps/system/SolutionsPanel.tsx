@@ -1,6 +1,5 @@
 import { useState } from "react";
 import type { CatalogInfo, Measurement, Uncertainty } from "api/rpc";
-import { CircleAlertIcon } from "lucide-react";
 import { cn } from "cn";
 import {
   formatMeasurement,
@@ -11,9 +10,8 @@ import {
   quantityRank,
 } from "#/components/apps/format";
 import { ObjectLink, PanelNote, ReferenceLink } from "#/components/apps/parts";
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { Badge } from "#/components/ui/badge";
-import { toggle } from "#/components/apps/viewport/overlay";
+import { toggle } from "#/components/ui/controls";
 import { Card } from "#/components/ui/card";
 import {
   Table,
@@ -23,6 +21,7 @@ import {
   TableHeader,
   TableRow,
 } from "#/components/ui/table";
+import { Message } from "#/components/ui/message";
 import { niceTicks, roundLabel } from "./orbits";
 import type { ObjectSummary, Solution, SolutionsEntry } from "./types";
 
@@ -121,11 +120,12 @@ function BodySolutions({ body }: { body: Body }) {
   if (!entry) return null;
   if ("error" in entry.body) {
     return (
-      <Alert variant="destructive">
-        <CircleAlertIcon />
-        <AlertTitle>The API couldn't list {body.object.canonical_name}'s parameter sets</AlertTitle>
-        <AlertDescription>{entry.body.error.message}</AlertDescription>
-      </Alert>
+      <Message
+        tone="error"
+        title="The API couldn't list {body.object.canonical_name}'s parameter sets"
+      >
+        <p>{entry.body.error.message}</p>
+      </Message>
     );
   }
   // Only this body's own sets: a host star's response can't hold a planet's, but the
@@ -164,7 +164,7 @@ function Comparison({ body, sets }: { body: Body; sets: Solution[] }) {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h3 className="text-lg font-medium">
+        <h3 className="text-lg font-semibold">
           <ObjectLink object={body.object} />
         </h3>
         <p className="text-sm text-muted-foreground">
@@ -174,7 +174,7 @@ function Comparison({ body, sets }: { body: Body; sets: Solution[] }) {
       </div>
 
       {quantity && (
-        <Card className="gap-4 px-4 py-4 sm:px-5">
+        <Card>
           <div role="group" aria-label="Quantity to compare" className="flex flex-wrap gap-1.5">
             {quantities.map((q) => (
               <button
@@ -263,7 +263,7 @@ function ForestPlot({ sets, quantity }: { sets: Solution[]; quantity: string }) 
               <span
                 key={t}
                 style={{ left: at(t) }}
-                className="absolute top-1.5 -translate-x-1/2 font-mono text-[11px] text-muted-foreground tabular-nums"
+                className="absolute top-1.5 -translate-x-1/2 font-mono text-2xs text-muted-foreground tabular-nums"
               >
                 {roundLabel(t, decimals)}
               </span>
@@ -271,7 +271,7 @@ function ForestPlot({ sets, quantity }: { sets: Solution[]; quantity: string }) 
           </div>
         </div>
       </div>
-      <figcaption className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-[13px] text-muted-foreground sm:pl-60">
+      <figcaption className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground sm:pl-60">
         <span>
           {info.label}
           {unit && ` (${unit})`}. Bars span each paper's published uncertainty.
@@ -292,11 +292,9 @@ function PlotRow({ row, at, ticks }: { row: Row; at: (x: number) => string; tick
   const uncertainty = formatUncertainty(m.uncertainty);
   const value = (
     <span className="flex min-w-0 flex-col">
-      <span className="font-mono text-[13px] wrap-break-word tabular-nums">
-        {formatMeasurement(m)}
-      </span>
+      <span className="font-mono text-xs wrap-break-word tabular-nums">{formatMeasurement(m)}</span>
       {uncertainty && (
-        <span className="font-mono text-[11px] wrap-break-word text-muted-foreground tabular-nums">
+        <span className="font-mono text-2xs wrap-break-word text-muted-foreground tabular-nums">
           {uncertainty}
         </span>
       )}
@@ -304,21 +302,18 @@ function PlotRow({ row, at, ticks }: { row: Row; at: (x: number) => string; tick
   );
 
   return (
-    <div className="col-span-full grid grid-cols-subgrid rounded-md transition-colors hover:bg-muted/40">
+    <div className="col-span-full grid grid-cols-subgrid rounded-md transition-colors hover:bg-muted">
       <div className="flex min-w-0 flex-col justify-center gap-1 py-2 pr-3 pl-2">
         <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
           <ReferenceLink reference={set.reference} />
           {isDefault && (
-            <Badge
-              variant="outline"
-              className="h-4 border-nebula/50 px-1.5 text-[10px] text-nebula-soft"
-            >
+            <Badge variant="outline" className="border-nebula/50 text-nebula-soft">
               Default
             </Badge>
           )}
         </span>
         {set.published && (
-          <span className="font-mono text-[11px] text-muted-foreground">{set.published}</span>
+          <span className="font-mono text-2xs text-muted-foreground">{set.published}</span>
         )}
         <span className="sm:hidden">{value}</span>
       </div>
@@ -376,7 +371,7 @@ function Mark({
             className={cn(
               "size-0 border-y-4 border-y-transparent",
               m.limit === "upper" ? "border-r-6 border-r-current" : "border-l-6 border-l-current",
-              highlight ? "text-nebula-soft" : "text-foreground/70",
+              highlight ? "text-nebula-soft" : "text-muted-foreground",
             )}
           />
           <span className={cn("h-0.5 w-5", color)} />
@@ -406,16 +401,16 @@ function SetsTable({ sets, quantities }: { sets: Solution[]; quantities: string[
   const columns = [...quantities, ...text.filter((q) => !quantities.includes(q))];
 
   return (
-    <Card className="gap-0 py-0">
+    <Card flush>
       <Table className="min-w-200">
         <TableHeader>
-          <TableRow className="hover:bg-transparent">
-            <TableHead className="min-w-44 px-4 text-muted-foreground">Paper</TableHead>
+          <TableRow>
+            <TableHead className="min-w-44">Paper</TableHead>
             {columns.map((q) => {
               const unit = sets.flatMap((s) => s.measurements).find((m) => m.quantity === q)?.unit;
               const typeset = unit ? formatUnit(unit)?.text : null;
               return (
-                <TableHead key={q} className="align-bottom text-muted-foreground">
+                <TableHead key={q} className="align-bottom">
                   {quantityInfo(q).label}
                   {typeset && <span className="block text-xs font-normal">{typeset}</span>}
                 </TableHead>
@@ -426,21 +421,18 @@ function SetsTable({ sets, quantities }: { sets: Solution[]; quantities: string[
         <TableBody>
           {sets.map((set, i) => (
             <TableRow key={i}>
-              <TableCell className="px-4 py-3 align-top whitespace-normal">
+              <TableCell className="align-top whitespace-normal">
                 <span className="flex flex-col gap-1">
                   <span className="flex flex-wrap items-center gap-2">
                     <ReferenceLink reference={set.reference} />
                     {set.default && (
-                      <Badge
-                        variant="outline"
-                        className="h-4 border-nebula/50 px-1.5 text-[10px] text-nebula-soft"
-                      >
+                      <Badge variant="outline" className="border-nebula/50 text-nebula-soft">
                         Default
                       </Badge>
                     )}
                   </span>
                   {set.published && (
-                    <span className="font-mono text-[11px] text-muted-foreground">
+                    <span className="font-mono text-2xs text-muted-foreground">
                       {set.published}
                     </span>
                   )}
@@ -450,24 +442,24 @@ function SetsTable({ sets, quantities }: { sets: Solution[]; quantities: string[
                 const m = set.measurements.find((x) => x.quantity === q);
                 const uncertainty = m && formatUncertainty(m.uncertainty);
                 return (
-                  <TableCell key={q} className="py-3 align-top whitespace-normal">
+                  <TableCell key={q} className="align-top whitespace-normal">
                     {m ? (
                       <span className="flex flex-col gap-0.5">
-                        <span className="font-mono text-[13px] whitespace-nowrap tabular-nums">
+                        <span className="font-mono text-xs whitespace-nowrap tabular-nums">
                           {m.limit === "upper" ? "< " : m.limit === "lower" ? "> " : ""}
                           {formatValue(m.value)}
                         </span>
                         {m.basis && m.quantity !== "minimum_mass" && m.quantity !== "mass" && (
-                          <span className="text-[11px] text-muted-foreground">{m.basis}</span>
+                          <span className="text-2xs text-muted-foreground">{m.basis}</span>
                         )}
                         {uncertainty && (
-                          <span className="font-mono text-[11px] whitespace-nowrap text-muted-foreground tabular-nums">
+                          <span className="font-mono text-2xs whitespace-nowrap text-muted-foreground tabular-nums">
                             {uncertainty}
                           </span>
                         )}
                       </span>
                     ) : (
-                      <span className="text-muted-foreground/50">—</span>
+                      <span className="text-muted-foreground">—</span>
                     )}
                   </TableCell>
                 );

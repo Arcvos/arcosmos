@@ -20,7 +20,7 @@ import {
   usableModelRadii,
   type StarKind,
 } from "#/components/apps/sizes/radius";
-import type { Fact } from "#/components/apps/viewport/overlay";
+import type { Fact } from "#/components/ui/facts";
 import type { ObjectData } from "./types";
 
 /** At most this many facts: one row across the panel. */

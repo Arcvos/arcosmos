@@ -18,9 +18,9 @@ import {
 } from "#/components/apps/sizes/outcome";
 import { SizeCanvas, type ComparedBody } from "#/components/apps/sizes/SizeCanvas";
 import { EstimatedType, ZoomBar } from "#/components/apps/sizes/ZoomBar";
+import { PLAIN_BUTTON } from "#/components/ui/looks";
 import type { CloseUp } from "./CloseUp";
 import { StageDialog } from "./StageDialog";
-import { PLAIN_BUTTON } from "#/components/apps/viewport/surface";
 
 /** The pair as it's drawn, the Sun on the left, or why the Sun didn't load. */
 type Pair =
@@ -126,11 +126,11 @@ function PairCaption({
   const smaller = star.radius.value < sun.radius.value ? star : sun;
   return (
     <>
-      <p className="text-sm font-medium">{comparisonSentence(star, sun)}</p>
+      <p className="text-sm font-semibold">{comparisonSentence(star, sun)}</p>
       {/* On a phone the sentence alone, so the caption leaves the two in view. */}
-      <p className="hidden text-[13px] leading-relaxed text-muted-foreground sm:block">
+      <p className="hidden text-xs leading-relaxed text-muted-foreground sm:block">
         Its radius is{" "}
-        <span className="whitespace-nowrap text-foreground/90">{radiusLine(star.radius)}</span>.{" "}
+        <span className="whitespace-nowrap text-foreground/85">{radiusLine(star.radius)}</span>.{" "}
         {radiusSource(star.radius, star.catalogs)}
       </p>
       <EstimatedType star={star} />

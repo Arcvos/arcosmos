@@ -57,9 +57,7 @@ export function NoteTitle({
   lead?: boolean;
   children: React.ReactNode;
 }) {
-  return (
-    <span className={cn("font-semibold", lead ? "text-base" : "text-[15px]")}>{children}</span>
-  );
+  return <span className={cn("font-semibold", lead ? "text-base" : "text-md")}>{children}</span>;
 }
 
 /** A note's values, a label beside each, the value in mono. */
@@ -69,7 +67,7 @@ export function NoteValues({ rows }: { rows: [label: string, value: React.ReactN
       {rows.map(([label, value]) => (
         <div key={label} className="contents">
           <dt className="text-xs text-muted-foreground">{label}</dt>
-          <dd className="font-mono text-[13px] font-medium whitespace-nowrap">{value}</dd>
+          <dd className="font-mono text-xs font-medium whitespace-nowrap">{value}</dd>
         </div>
       ))}
     </dl>
@@ -109,7 +107,7 @@ export function NoteChip({
         className,
       )}
     >
-      <span className="text-[13px] font-semibold whitespace-nowrap">{title}</span>
+      <span className="text-xs font-semibold whitespace-nowrap">{title}</span>
       <span
         className={cn(
           "font-mono text-xs font-medium whitespace-nowrap text-foreground/80",

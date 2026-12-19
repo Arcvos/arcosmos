@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { cn } from "cn";
-import { LABEL_GLASS } from "#/components/apps/viewport/surface";
+import { LABEL_GLASS } from "#/components/ui/looks";
 import { useViewport } from "#/components/apps/viewport/Viewport";
 import { carouselLayout, fit, marginsOf, project, skyCenter, type Size } from "./chart";
 import { CHART_STYLES, ConstellationChart } from "./ConstellationChart";
@@ -10,6 +10,7 @@ import type { ChartStar } from "./data";
 import type { Figure } from "./figures";
 import type { SkyView } from "./sky";
 import { SkyBackdrop } from "./SkyBackdrop";
+import { sentenceCase } from "../format";
 
 /** A figure on the carousel, and how many places it is from the one shown. */
 export interface CarouselItem {
@@ -203,7 +204,7 @@ export function Carousel({
               >
                 <span
                   className={cn(
-                    "font-display leading-none font-black whitespace-nowrap transition-colors duration-500 font-stretch-125%",
+                    "heading whitespace-nowrap transition-colors duration-500",
                     here ? "text-foreground" : "text-muted-foreground",
                   )}
                   style={{ fontSize: NAME_PX }}
@@ -212,11 +213,11 @@ export function Carousel({
                 </span>
                 <span
                   className={cn(
-                    "text-[10px] font-medium tracking-[0.22em] whitespace-nowrap text-muted-foreground uppercase transition-opacity duration-500",
+                    "text-sm whitespace-nowrap text-muted-foreground transition-opacity duration-500",
                     here ? "opacity-100" : "opacity-0",
                   )}
                 >
-                  {figure.meaning}
+                  {sentenceCase(figure.meaning)}
                 </span>
               </div>
             </div>
@@ -271,7 +272,7 @@ function SideLink({
       <span
         className={cn(
           LABEL_GLASS,
-          "absolute top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full border border-white/15 transition-colors group-hover:bg-white/14 [&_svg]:size-5",
+          "absolute top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full border border-input transition-colors group-hover:bg-accent [&_svg]:size-5",
           side === "left" ? "left-1 sm:left-3" : "right-1 sm:right-3",
         )}
       >

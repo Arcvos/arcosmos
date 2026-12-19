@@ -12,13 +12,14 @@ import {
   XIcon,
 } from "lucide-react";
 import { cn } from "cn";
-import { Facts, GroupLabel, segment, SEGMENTS, Sourced, type Fact } from "./overlay";
-import { FOCUS, GLASS, MAIN, ROUND_BUTTON } from "./surface";
+import { segment, SEGMENTS } from "#/components/ui/controls";
+import { Facts, GroupLabel, Sourced, type Fact } from "#/components/ui/facts";
+import { FOCUS, GLASS, MAIN, ROUND_BUTTON } from "#/components/ui/looks";
 
 /** The card over a visual: a column's on a wide screen, a sheet across the bottom on a phone. */
 export const CARD = cn(
   GLASS,
-  "pointer-events-auto flex min-h-0 flex-col overflow-hidden rounded-[18px] @container",
+  "pointer-events-auto flex min-h-0 flex-col overflow-hidden rounded-2xl @container",
   "animate-in duration-300 fade-in-0 motion-reduce:animate-none",
   "max-md:absolute max-md:inset-x-2 max-md:bottom-2 max-md:max-h-[46%] max-md:slide-in-from-bottom-6",
   "md:relative md:slide-in-from-left-6",
@@ -93,14 +94,14 @@ export function CardHeading({
     <div className={cn("flex min-w-0 flex-col gap-1", className)}>
       <Title
         className={cn(
-          "font-display leading-tight font-black font-stretch-125% wrap-anywhere",
+          "heading leading-tight wrap-anywhere",
           small
             ? "text-base md:text-lg"
             : title.length > 18
-              ? "text-[15px] md:text-xl"
+              ? "text-md md:text-xl"
               : title.length > 12
-                ? "text-[17px] md:text-2xl lg:text-[27px]"
-                : "text-xl md:text-[27px]",
+                ? "text-lg md:text-2xl lg:text-3xl"
+                : "text-xl md:text-3xl",
         )}
       >
         {lead && <span className="sr-only">{lead}</span>}
@@ -118,7 +119,7 @@ export function CardHeading({
             >
               {figure.value}
             </span>{" "}
-            <span className={cn("font-medium text-foreground", !small && "md:text-base")}>
+            <span className={cn("font-semibold text-foreground", !small && "md:text-base")}>
               {figure.unit}
             </span>
           </Sourced>
@@ -128,7 +129,7 @@ export function CardHeading({
       {status && (
         <p
           className={cn(
-            "flex items-start gap-1.5 text-[13px] leading-snug",
+            "flex items-start gap-1.5 text-xs leading-snug",
             status.tone === "error" ? "text-destructive" : "text-muted-foreground",
           )}
         >
@@ -179,7 +180,7 @@ export function PickSection({
       data-pick={pickKey ?? title}
       className={cn(
         "relative flex min-w-0 flex-col gap-3.5 md:gap-4",
-        "[section+&]:mt-3.5 [section+&]:before:absolute [section+&]:before:inset-x-0 [section+&]:before:-top-3.5 [section+&]:before:h-px [section+&]:before:bg-white/10 md:[section+&]:mt-4 md:[section+&]:before:-top-4",
+        "[section+&]:mt-3.5 [section+&]:before:absolute [section+&]:before:inset-x-0 [section+&]:before:-top-3.5 [section+&]:before:h-px [section+&]:before:bg-secondary md:[section+&]:mt-4 md:[section+&]:before:-top-4",
       )}
     >
       {onClear && (
@@ -219,12 +220,7 @@ export function CardPart({
   children: React.ReactNode;
 }) {
   return (
-    <div
-      className={cn(
-        "flex min-w-0 flex-col gap-3 border-t border-white/10 pt-3.5 md:pt-4",
-        className,
-      )}
-    >
+    <div className={cn("flex min-w-0 flex-col gap-3 border-t pt-3.5 md:pt-4", className)}>
       {label && (
         <GroupLabel>
           {label}
@@ -288,7 +284,7 @@ export function Tile({
       {...props}
       className={cn(
         FOCUS,
-        "flex min-w-0 items-center justify-center rounded-xl border text-center text-[13px] leading-tight font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-5.5 [&_svg]:shrink-0",
+        "flex min-w-0 items-center justify-center rounded-xl border text-center text-xs leading-tight font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-5.5 [&_svg]:shrink-0",
         // One alone is a row across the card, not a slab.
         "only:h-12 only:gap-2.5 only:text-sm not-only:md:h-18 not-only:md:flex-col not-only:md:gap-1.5 not-only:md:[@media(max-height:690px)]:h-15",
         few
@@ -296,7 +292,7 @@ export function Tile({
           : "max-md:h-15 max-md:flex-col max-md:gap-1",
         kind === "main" && MAIN,
         kind === "on" && "border-nebula bg-nebula/30 hover:bg-nebula/40",
-        kind === "plain" && "border-white/15 bg-white/7 hover:bg-white/14",
+        kind === "plain" && "border-input bg-muted hover:bg-accent",
       )}
     />
   );
@@ -404,7 +400,7 @@ function NoteCount({ notes }: { notes: CardNote[] }) {
   return (
     <span
       className={cn(
-        "flex size-4.5 items-center justify-center rounded-full text-[11px] leading-none font-bold tabular-nums",
+        "flex size-4.5 items-center justify-center rounded-full text-2xs leading-none font-semibold tabular-nums",
         warns ? "bg-warm text-black" : "bg-white/20 text-foreground",
       )}
     >
@@ -419,8 +415,8 @@ export function AllValues({ values }: { values: FullValue[] }) {
     <dl className="grid grid-cols-[5.75rem_minmax(0,1fr)] gap-x-3 gap-y-3">
       {values.map((v) => (
         <div key={v.label} className="contents">
-          <dt className="pt-px text-[13px] leading-snug text-muted-foreground">{v.label}</dt>
-          <dd className="flex min-w-0 flex-col gap-0.5 font-mono text-[13px] leading-snug tabular-nums wrap-anywhere">
+          <dt className="pt-px text-xs leading-snug text-muted-foreground">{v.label}</dt>
+          <dd className="flex min-w-0 flex-col gap-0.5 font-mono text-xs leading-snug tabular-nums wrap-anywhere">
             <Sourced source={v.source}>{v.value}</Sourced>
             {v.extra && <span className="text-muted-foreground">{v.extra}</span>}
           </dd>
@@ -437,11 +433,11 @@ export function AllValues({ values }: { values: FullValue[] }) {
 export function NotesFold({ notes }: { notes: CardNote[] }) {
   if (notes.length === 0) return null;
   return (
-    <details className="group border-t border-white/10 pt-2 md:pt-2.5">
+    <details className="group border-t pt-2 md:pt-2.5">
       <summary
         className={cn(
           FOCUS,
-          "-mx-2 flex h-9.5 cursor-pointer list-none items-center gap-2 rounded-[10px] px-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-white/7 hover:text-foreground [&::-webkit-details-marker]:hidden",
+          "-mx-2 flex h-9.5 cursor-pointer list-none items-center gap-2 rounded-lg px-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground [&::-webkit-details-marker]:hidden",
         )}
       >
         Notes
@@ -467,7 +463,7 @@ function Notes({ notes }: { notes: CardNote[] }) {
           )}
           <div className="flex min-w-0 flex-col gap-0.5">
             <p className="text-sm leading-snug font-semibold">{n.title}</p>
-            <p className="text-[13px] leading-snug text-muted-foreground">{n.text}</p>
+            <p className="text-xs leading-snug text-muted-foreground">{n.text}</p>
           </div>
         </li>
       ))}

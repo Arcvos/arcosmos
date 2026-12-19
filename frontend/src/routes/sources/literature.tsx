@@ -1,19 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { SIZES_HOME } from "#/components/apps/sizes/examples";
-import {
-  Code,
-  Endpoints,
-  ExternalLink,
-  LINK_CLASS,
-  List,
-  Section,
-  SourcePage,
-  type Endpoint,
-  type Fact,
-} from "#/components/sources/SourcePage";
+import { Endpoints, SourcePage, type Endpoint, type Fact } from "#/components/sources/SourcePage";
 import { pageHead, siteUrl } from "#/lib/site";
 import { sourceGraph } from "#/lib/structured-data";
 import { LITERATURE_STARS } from "#/components/sources/literature-stars";
+import { PageSection } from "#/components/layout/ContentPage";
+import { Code, List, ExternalLink } from "#/components/ui/prose";
+import { LINK } from "#/components/ui/looks";
 
 export const Route = createFileRoute("/sources/literature")({
   head: () =>
@@ -59,7 +52,7 @@ function LiteraturePage() {
       summary="Some of the stars people look up most are ones the catalogs can't place. Arcosmos keeps a small compilation of published values for them, each copied by hand from its paper, with the paper cited."
       facts={FACTS}
     >
-      <Section id="what" title="What it is">
+      <PageSection id="what" title="What it is">
         <p>
           The largest and most luminous stars are often the hardest to measure, and the hosted
           catalogs miss many of them. VY Canis Majoris's diameter was measured in a paper JMDC
@@ -85,15 +78,15 @@ function LiteraturePage() {
         <ul className="grid gap-x-6 gap-y-2 sm:grid-cols-3">
           {LITERATURE_STARS.map((star) => (
             <li key={star.q}>
-              <Link to="/apps/lookup" search={{ q: star.q }} className={LINK_CLASS}>
+              <Link to="/apps/lookup" search={{ q: star.q }} className={LINK}>
                 {star.name}
               </Link>
             </li>
           ))}
         </ul>
-      </Section>
+      </PageSection>
 
-      <Section id="rules" title="How values are chosen">
+      <PageSection id="rules" title="How values are chosen">
         <p>
           The compilation is a file in Arcosmos's code, reviewed like code, and its header sets the
           rules for every entry:
@@ -158,9 +151,9 @@ function LiteraturePage() {
           well-formed bibcode. Each change to the file is a new release, named for its date and
           checksum, so a result always says which version of the compilation it used.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="usage" title="How Arcosmos uses it">
+      <PageSection id="usage" title="How Arcosmos uses it">
         <p>
           Each star is linked to its object by its SIMBAD name, and its values appear among the
           object's measurements, each with its basis, note and paper. They also decide its radius:
@@ -211,22 +204,22 @@ function LiteraturePage() {
         </p>
         <p>
           The{" "}
-          <Link {...SIZES_HOME} className={LINK_CLASS}>
+          <Link {...SIZES_HOME} className={LINK}>
             Size comparison
           </Link>{" "}
           and the{" "}
-          <Link to="/apps/lookup" search={{ q: "Stephenson 2-18" }} className={LINK_CLASS}>
+          <Link to="/apps/lookup" search={{ q: "Stephenson 2-18" }} className={LINK}>
             Object lookup
           </Link>{" "}
           show these radii, and say how each was found.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="api" title="In the API">
+      <PageSection id="api" title="In the API">
         <Endpoints items={ENDPOINTS} />
-      </Section>
+      </PageSection>
 
-      <Section id="credit" title="Credit">
+      <PageSection id="credit" title="Credit">
         <p>
           Cite the paper given for each value. Its bibcode is in the value's reference, and leads to
           the paper on NASA ADS.
@@ -235,7 +228,7 @@ function LiteraturePage() {
           Every API response that draws on the compilation names it in{" "}
           <Code>metadata.catalogs</Code>, with its release.
         </p>
-      </Section>
+      </PageSection>
     </SourcePage>
   );
 }

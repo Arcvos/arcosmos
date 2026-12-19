@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { ArrowRightIcon, CircleAlertIcon } from "lucide-react";
+import { ArrowRightIcon } from "lucide-react";
 import { infoOf } from "#/components/labs/engine";
 import {
   ActivityCards,
@@ -11,8 +11,8 @@ import {
 } from "#/components/labs/LabPages";
 import { PageAnchor } from "#/components/labs/LabStep";
 import { printHtml, reportDate, reportHtml } from "#/components/labs/report";
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
+import { Message } from "#/components/ui/message";
 import { authClient } from "#/lib/auth-client";
 import { activityOf, labOf, reportSource, stepLink, type Lab } from "#/lib/labs";
 import { appImage } from "#/lib/share-images";
@@ -105,11 +105,9 @@ function LabPage({ lab }: { lab: Lab }) {
           signedIn={isPending ? null : Boolean(session)}
         />
         {keyError && (
-          <Alert variant="destructive">
-            <CircleAlertIcon />
-            <AlertTitle>The key didn't open</AlertTitle>
-            <AlertDescription>{keyError}</AlertDescription>
-          </Alert>
+          <Message tone="error" title="The key didn't open">
+            <p>{keyError}</p>
+          </Message>
         )}
       </LabsSection>
 
@@ -130,10 +128,10 @@ function LabPage({ lab }: { lab: Lab }) {
           </div>
           {/* The instrument on its own closes the page. */}
           {i === last && (
-            <Button asChild variant="outline" size="sm" className="self-start">
+            <Button asChild size="sm" className="self-start">
               <PageAnchor link={{ to: lab.alone.to }}>
                 {lab.alone.label}
-                <ArrowRightIcon data-icon="inline-end" />
+                <ArrowRightIcon />
               </PageAnchor>
             </Button>
           )}

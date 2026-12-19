@@ -2,22 +2,32 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/*
+ * The design system's values: every color, text size and corner the site uses is named here.
+ * DESIGN.md says what each is for and /dev/design (under `pnpm dev`) shows them. A page takes
+ * them by name and never writes a size or a color of its own, which `pnpm check:design` holds.
+ */
+
 /* The site is dark only. <html> carries the .dark class so shadcn's dark: variants apply. */
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-  /*
-   * The palette: one deep purple, black and white. Every shadcn token on :root is one of
-   * these or a mix of them, so changing a value here recolors the whole UI.
-   */
-  --color-nebula: #7c4dff; /* purple */
-  --color-void: #05060c; /* black */
-  /* White is Tailwind's built-in --color-white. */
-  /* Purple lightened with white, for icons and small text on dark surfaces. */
+  /* The palette: black, white, and one purple for what's most worth doing, links and "on". */
+  --color-nebula: #7c4dff;
+  /* The purple pressed or hovered. Opaque, so stars behind a button don't show through. */
+  --color-nebula-deep: #6a3cf0;
+  /* The purple lightened with white, for links and small icons: it reads on black. */
   --color-nebula-soft: color-mix(in oklab, var(--color-nebula) 55%, var(--color-white));
+  --color-void: #05060c; /* the page, and the sky */
 
-  /* Code colors in the Flythrough section, outside the palette. */
+  /* What's drawn over the sky, at the opacity its look gives it (GLASS in ui/looks.ts). */
+  --color-glass: rgb(10 11 16);
+  /* A control that has to be opaque: a <select>, whose list the browser draws. */
+  --color-control: rgb(28 29 36);
+
+  /* A caution: something to know of a value, an answer that isn't right yet. Not an error. */
   --color-warm: #ffb27a;
+  /* A second series beside the purple, and code. */
   --color-cool: #9cc0ff;
   /* The habitable zone, green as diagrams of it conventionally are: the palette's one green. */
   --color-habitable: #6fdc9c;
@@ -26,6 +36,37 @@
   --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
   --font-display: "Archivo", "Arial Black", Impact, sans-serif;
   --font-brand: "Michroma", "Eurostile", "Arial", sans-serif;
+
+  /*
+   * The type scale, which is all of it: Tailwind's own larger sizes are taken away. `xs` is
+   * the smallest size for anything read, and is 13px here, not Tailwind's 12.
+   */
+  --text-2xs: 0.6875rem; /* 11: a badge, a count, an axis */
+  --text-2xs--line-height: calc(16 / 11);
+  --text-xs: 0.8125rem; /* 13: labels, hints, a table's head */
+  --text-xs--line-height: calc(20 / 13);
+  --text-sm: 0.875rem; /* 14: controls, tables, text in a card */
+  --text-sm--line-height: calc(20 / 14);
+  --text-md: 0.9375rem; /* 15: a card's title, long text in the docs */
+  --text-md--line-height: calc(22 / 15);
+  --text-base: 1rem; /* 16: a page's text */
+  --text-base--line-height: calc(24 / 16);
+  --text-lg: 1.0625rem; /* 17: the paragraph under a page's title */
+  --text-lg--line-height: calc(28 / 17);
+  --text-xl: 1.25rem; /* 20: a panel's heading */
+  --text-xl--line-height: calc(26 / 20);
+  --text-2xl: 1.5rem; /* 24: a section's heading, a figure in a tile */
+  --text-2xl--line-height: calc(30 / 24);
+  --text-3xl: 1.6875rem; /* 27: what an app's card is about */
+  --text-3xl--line-height: calc(32 / 27);
+  --text-4xl: clamp(1.875rem, 4vw, 2.75rem); /* 30 to 44: a page's title */
+  --text-4xl--line-height: 1.08;
+  --text-5xl: clamp(2rem, 4.4vw, 4rem); /* 32 to 64: the home page's title */
+  --text-5xl--line-height: 1.04;
+  --text-6xl: initial;
+  --text-7xl: initial;
+  --text-8xl: initial;
+  --text-9xl: initial;
 }
 
 :root {
@@ -33,45 +74,40 @@
   --header-height: 4rem;
 
   /*
-   * shadcn tokens, built from the palette above. Text is white on black, primary is the
-   * purple (white text on it has 4.8:1 contrast), and surfaces are black with a little
-   * purple mixed in, deeper for each layer up.
+   * The roles, under shadcn's names, so its components take them as they come. Neutral: a
+   * surface is black and a little white, never purple. Fills and lines are white at a low
+   * opacity, so they read the same on the page, on a card and on the glass over a sky.
    */
   --background: var(--color-void);
   --foreground: var(--color-white);
-  --card: color-mix(in oklab, var(--color-nebula) 7%, var(--color-void));
+  /* A card on a page. */
+  --card: rgb(14 15 20);
   --card-foreground: var(--color-white);
-  --popover: color-mix(in oklab, var(--color-nebula) 9%, var(--color-void));
+  /* What opens over the page: a menu, a popover, a sheet. */
+  --popover: rgb(16 17 23);
   --popover-foreground: var(--color-white);
   --primary: var(--color-nebula);
   --primary-foreground: var(--color-white);
-  --secondary: color-mix(in oklab, var(--color-nebula) 16%, var(--color-void));
+  /* A control's fill at rest (muted), while on or behind a badge (secondary), hovered (accent). */
+  --muted: rgb(255 255 255 / 0.07);
+  --secondary: rgb(255 255 255 / 0.1);
   --secondary-foreground: var(--color-white);
-  --muted: color-mix(in oklab, var(--color-nebula) 12%, var(--color-void));
+  --accent: rgb(255 255 255 / 0.14);
+  --accent-foreground: var(--color-white);
   /* White mixed into black: a grey with 7.6:1 contrast on the background. */
   --muted-foreground: color-mix(in oklab, var(--color-white) 66%, var(--color-void));
-  --accent: color-mix(in oklab, var(--color-nebula) 20%, var(--color-void));
-  --accent-foreground: var(--color-white);
-  /* The one color outside the palette, so errors still read as errors. */
+  /* An error, and what can't be undone. The one red. */
   --destructive: oklch(0.704 0.191 22.216);
-  --border: color-mix(in oklab, var(--color-nebula) 22%, transparent);
-  --input: color-mix(in oklab, var(--color-nebula) 30%, transparent);
+  /* A hairline between things (border), the edge of a control (input). */
+  --border: rgb(255 255 255 / 0.1);
+  --input: rgb(255 255 255 / 0.15);
   --ring: var(--color-nebula-soft);
-  /* Light to dark. */
+  /* One measure, light to dark. A single series is chart-3, the purple itself. */
   --chart-1: color-mix(in oklab, var(--color-nebula) 35%, var(--color-white));
   --chart-2: color-mix(in oklab, var(--color-nebula) 65%, var(--color-white));
   --chart-3: var(--color-nebula);
   --chart-4: color-mix(in oklab, var(--color-nebula) 80%, var(--color-void));
   --chart-5: color-mix(in oklab, var(--color-nebula) 62%, var(--color-void));
-  --radius: 0.375rem;
-  --sidebar: var(--card);
-  --sidebar-foreground: var(--foreground);
-  --sidebar-primary: var(--primary);
-  --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: var(--accent);
-  --sidebar-accent-foreground: var(--accent-foreground);
-  --sidebar-border: var(--border);
-  --sidebar-ring: var(--ring);
 }
 
 * {
@@ -103,12 +139,67 @@ body {
 }
 
 /*
+ * The site's headings: Archivo, wide and black, in sentence case. Every title from a panel's up
+ * is one, at a size from the scale: `heading text-2xl`.
+ */
+@utility heading {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-stretch: 125%;
+  text-wrap: balance;
+}
+
+/* A name, a path or a value in a line of text, set apart as code. */
+@utility code {
+  @apply rounded-sm bg-muted px-1 py-px font-mono text-[0.85em] wrap-anywhere text-foreground;
+}
+
+/*
+ * A range input: a thin track, filled up to the thumb in the text's own color. A browser draws
+ * its own in white beside the purple. <Slider> gives `--at`, how far along it is, 0 to 1.
+ */
+@utility slider {
+  --track: linear-gradient(
+    to right,
+    currentColor calc(0.5rem + (100% - 1rem) * var(--at)),
+    rgb(255 255 255 / 0.18) 0
+  );
+  appearance: none;
+  background: none;
+  &::-webkit-slider-runnable-track {
+    height: 0.25rem;
+    border-radius: 999px;
+    background: var(--track);
+  }
+  &::-moz-range-track {
+    height: 0.25rem;
+    border-radius: 999px;
+    background: var(--track);
+  }
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 1rem;
+    height: 1rem;
+    margin-top: -0.375rem;
+    border-radius: 999px;
+    background: currentColor;
+  }
+  &::-moz-range-thumb {
+    width: 1rem;
+    height: 1rem;
+    border: 0;
+    border-radius: 999px;
+    background: currentColor;
+  }
+}
+
+/*
  * Text rendered from markdown (components/docs/Markdown.tsx). Its code spans are styled
  * here once, rather than each carrying the classes: the API reference has hundreds.
  */
 @utility markdown {
   & code {
-    @apply rounded bg-nebula/10 px-1 py-px font-mono text-[0.85em] text-nebula-soft;
+    @apply code;
   }
 }
 
@@ -176,15 +267,6 @@ body {
 
 /* Maps the shadcn tokens on :root to Tailwind utilities (bg-background, text-muted-foreground...). */
 @theme inline {
-  --font-heading: var(--font-sans);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
@@ -208,13 +290,15 @@ body {
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  /* Corners: the larger the thing, the rounder. */
+  --radius-xs: 2px;
+  --radius-sm: 4px; /* code, a focused word */
+  --radius-md: 8px; /* a label on a picture, an icon's tile */
+  --radius-lg: 10px; /* buttons and fields */
+  --radius-xl: 12px; /* segments, a card's tiles, the search box, menus, code blocks */
+  --radius-2xl: 18px; /* cards */
+  --radius-3xl: initial;
+  --radius-4xl: initial;
 }
 
 @layer base {

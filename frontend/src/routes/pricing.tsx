@@ -9,14 +9,7 @@ import {
 } from "#/components/ui/accordion";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "#/components/ui/card";
+import { Card, CardTitle } from "#/components/ui/card";
 import {
   Table,
   TableBody,
@@ -26,6 +19,9 @@ import {
   TableRow,
 } from "#/components/ui/table";
 import { pageHead, siteUrl } from "#/lib/site";
+import { ContentPage, PageHeading, PageSection } from "#/components/layout/ContentPage";
+import { WELL } from "#/components/ui/looks";
+import { Code } from "#/components/ui/prose";
 
 export const Route = createFileRoute("/pricing")({
   head: () =>
@@ -122,8 +118,7 @@ const COUNTING: { what: React.ReactNode; counts: React.ReactNode }[] = [
   {
     what: (
       <>
-        <code className="font-mono text-[0.8rem] text-nebula-soft">POST /objects/resolve</code>, up
-        to 100 identifiers
+        <Code>POST /objects/resolve</Code>, up to 100 identifiers
       </>
     ),
     counts: "1 request per 10 identifiers",
@@ -132,7 +127,7 @@ const COUNTING: { what: React.ReactNode; counts: React.ReactNode }[] = [
     what: (
       <>
         Background jobs: bulk queries, exports, cross-matches{" "}
-        <Badge variant="secondary" className="ml-1 h-4 px-1.5 text-[10px] text-nebula-soft">
+        <Badge variant="main" className="ml-1">
           Soon
         </Badge>
       </>
@@ -155,11 +150,9 @@ const FAQ: { question: string; answer: React.ReactNode }[] = [
     question: "What happens when I reach my quota?",
     answer: (
       <>
-        Requests return 429 with the error code{" "}
-        <code className="font-mono text-[0.8rem] text-nebula-soft">quota_exceeded</code> until the
-        next month starts (UTC). We never bill overage automatically, so a quota is also a spending
-        cap. Every response says how many requests you have left, and your account page shows where
-        they went.
+        Requests return 429 with the error code <Code>quota_exceeded</Code> until the next month
+        starts (UTC). We never bill overage automatically, so a quota is also a spending cap. Every
+        response says how many requests you have left, and your account page shows where they went.
       </>
     ),
   },
@@ -172,23 +165,15 @@ const FAQ: { question: string; answer: React.ReactNode }[] = [
 
 function Pricing() {
   return (
-    <main className="relative isolate pt-(--header-height) pb-24">
-      <div
-        aria-hidden="true"
-        className="absolute inset-x-0 top-0 -z-10 h-144 bg-[radial-gradient(60%_70%_at_50%_0%,color-mix(in_oklab,var(--color-nebula)_28%,transparent),transparent_70%)]"
-      />
-
-      <section className="gutter mx-auto flex max-w-3xl flex-col items-center gap-5 pt-[clamp(3rem,10svh,6rem)] pb-14 text-center">
-        <h1 className="font-display text-[clamp(2rem,5vw,3.75rem)] leading-[0.95] font-black text-balance font-stretch-125% uppercase">
-          Pay for Scale, Not for Data
-        </h1>
-        <p className="max-w-[56ch] text-lg leading-relaxed text-foreground/85">
+    <ContentPage>
+      <PageHeading title="Pay for scale, not for data" align="center">
+        <p>
           Every plan gets every endpoint, every uncertainty and every citation. Plans differ only in
           how much you query, how fast, and the help you get.
         </p>
-      </section>
+      </PageHeading>
 
-      <section aria-label="Plans" className="gutter mx-auto max-w-6xl">
+      <section aria-label="Plans" className="flex flex-col gap-4">
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {PLANS.map((plan) => (
             <li key={plan.name} className="flex">
@@ -196,29 +181,29 @@ function Pricing() {
             </li>
           ))}
         </ul>
-        <p className="mt-4 text-center text-sm text-muted-foreground">
+        <p className="text-center text-sm text-muted-foreground">
           Prices in US dollars, before tax.
         </p>
       </section>
 
-      <section aria-labelledby="counting" className="gutter mx-auto mt-24 max-w-4xl">
-        <SectionHeading id="counting" title="What counts as a request">
+      <PageSection id="counting" title="What counts as a request">
+        <p>
           Every call has a capped cost: cones are at most 1° across, pages hold a fixed number of
           rows, and cursors fetch the rest. So one call is one request, with these exceptions.
-        </SectionHeading>
-        <Card className="py-0">
+        </p>
+        <Card flush>
           <Table>
             <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="px-4">Request</TableHead>
-                <TableHead className="px-4">Counts as</TableHead>
+              <TableRow>
+                <TableHead>Request</TableHead>
+                <TableHead>Counts as</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {COUNTING.map((row, i) => (
                 <TableRow key={i}>
-                  <TableCell className="px-4 py-3 whitespace-normal">{row.what}</TableCell>
-                  <TableCell className="px-4 py-3 whitespace-normal text-muted-foreground">
+                  <TableCell className="whitespace-normal">{row.what}</TableCell>
+                  <TableCell className="whitespace-normal text-muted-foreground">
                     {row.counts}
                   </TableCell>
                 </TableRow>
@@ -226,130 +211,76 @@ function Pricing() {
             </TableBody>
           </Table>
         </Card>
-      </section>
+      </PageSection>
 
-      <section aria-labelledby="faq" className="gutter mx-auto mt-24 max-w-3xl">
-        <SectionHeading id="faq" title="Questions" />
+      <PageSection id="faq" title="Questions">
         <Accordion type="single" collapsible>
           {FAQ.map((item) => (
-            <AccordionItem key={item.question} value={item.question} className="border-border/60">
-              <AccordionTrigger className="py-4 text-base hover:no-underline">
-                {item.question}
-              </AccordionTrigger>
-              <AccordionContent className="leading-relaxed text-muted-foreground">
-                {item.answer}
-              </AccordionContent>
+            <AccordionItem key={item.question} value={item.question}>
+              <AccordionTrigger>{item.question}</AccordionTrigger>
+              <AccordionContent>{item.answer}</AccordionContent>
             </AccordionItem>
           ))}
         </Accordion>
-      </section>
-    </main>
+      </PageSection>
+    </ContentPage>
   );
 }
 
 function PlanCard({ plan }: { plan: Plan }) {
   return (
-    <Card
-      className={cn(
-        "relative isolate w-full gap-6",
-        plan.featured &&
-          "ring-2 ring-nebula bg-[radial-gradient(90%_60%_at_100%_0%,color-mix(in_oklab,var(--color-nebula)_22%,transparent),transparent_70%)]",
-      )}
-    >
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg">
-          {plan.name}
-          {plan.featured && (
-            <Badge variant="secondary" className="text-nebula-soft">
-              Best for research
-            </Badge>
-          )}
-        </CardTitle>
-        {/* Two lines tall on wide screens, so prices line up across the row of cards. */}
-        <CardDescription className="lg:min-h-10">{plan.blurb}</CardDescription>
-      </CardHeader>
+    <Card className={cn("w-full gap-6", plan.featured && "border-nebula ring-1 ring-nebula")}>
+      {/* Two lines tall on wide screens, so prices line up across the row of cards. */}
+      <CardTitle text={plan.blurb} className="lg:min-h-19">
+        {plan.name}
+        {plan.featured && <Badge variant="main">Best for research</Badge>}
+      </CardTitle>
 
-      <CardContent className="flex flex-1 flex-col gap-6">
-        <div className="flex flex-col gap-1">
-          <p className="flex flex-wrap items-baseline gap-x-1.5">
-            {plan.pricePrefix && <span className="text-muted-foreground">{plan.pricePrefix}</span>}
-            <span className="font-display text-[2rem] leading-none font-black font-stretch-125%">
-              {plan.price}
-            </span>
-            <span className="text-muted-foreground">{plan.period}</span>
-          </p>
-          <p className="text-xs text-muted-foreground">{plan.terms}</p>
+      <div className="flex flex-col gap-1">
+        <p className="flex flex-wrap items-baseline gap-x-1.5">
+          {plan.pricePrefix && <span className="text-muted-foreground">{plan.pricePrefix}</span>}
+          <span className="heading text-3xl">{plan.price}</span>
+          <span className="text-muted-foreground">{plan.period}</span>
+        </p>
+        <p className="text-xs text-muted-foreground">{plan.terms}</p>
+      </div>
+
+      <dl className={cn(WELL, "grid gap-2 px-4 py-3")}>
+        <div className="flex justify-between gap-3">
+          <dt className="text-muted-foreground">Requests</dt>
+          <dd className="font-semibold tabular-nums">{plan.requests}</dd>
         </div>
+        <div className="flex justify-between gap-3">
+          <dt className="text-muted-foreground">Rate limit</dt>
+          <dd className="font-semibold tabular-nums">{plan.rate}</dd>
+        </div>
+      </dl>
 
-        <dl className="grid gap-2 rounded-lg border border-border bg-background/40 p-3 text-[13px]">
-          <div className="flex justify-between gap-3">
-            <dt className="text-muted-foreground">Requests</dt>
-            <dd className="font-mono font-medium">{plan.requests}</dd>
-          </div>
-          <div className="flex justify-between gap-3">
-            <dt className="text-muted-foreground">Rate limit</dt>
-            <dd className="font-mono font-medium">{plan.rate}</dd>
-          </div>
-        </dl>
+      <ul className="flex flex-1 flex-col gap-2.5">
+        {plan.features.map((feature) => (
+          <li key={feature.label} className="flex items-start gap-2">
+            <CheckIcon className="mt-0.5 size-4 shrink-0 text-nebula-soft" />
+            <span>
+              {feature.label}
+              {feature.soon && (
+                <Badge variant="main" className="ml-1.5 align-middle">
+                  Soon
+                </Badge>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
 
-        <ul className="flex flex-col gap-2.5">
-          {plan.features.map((feature) => (
-            <li key={feature.label} className="flex items-start gap-2">
-              <CheckIcon className="mt-0.5 size-4 shrink-0 text-nebula-soft" />
-              <span>
-                {feature.label}
-                {feature.soon && (
-                  <Badge
-                    variant="secondary"
-                    className="ml-1.5 h-4 px-1.5 align-middle text-[10px] text-nebula-soft"
-                  >
-                    Soon
-                  </Badge>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </CardContent>
-
-      <CardFooter>
-        {plan.href ? (
-          <Button
-            asChild
-            size="lg"
-            variant={plan.featured ? "default" : "outline"}
-            className="w-full"
-          >
-            <a href={plan.href}>{plan.cta}</a>
-          </Button>
-        ) : (
-          <Button size="lg" variant="outline" className="w-full" disabled>
-            Coming soon
-          </Button>
-        )}
-      </CardFooter>
+      {plan.href ? (
+        <Button asChild size="lg" variant={plan.featured ? "main" : "plain"} className="w-full">
+          <a href={plan.href}>{plan.cta}</a>
+        </Button>
+      ) : (
+        <Button size="lg" variant="plain" className="w-full" disabled>
+          Coming soon
+        </Button>
+      )}
     </Card>
-  );
-}
-
-function SectionHeading({
-  id,
-  title,
-  children,
-}: {
-  id: string;
-  title: string;
-  children?: React.ReactNode;
-}) {
-  return (
-    <div className="mb-6 flex flex-col gap-2">
-      <h2
-        id={id}
-        className="font-display text-[clamp(1.5rem,3vw,2.25rem)] leading-none font-black font-stretch-125% uppercase"
-      >
-        {title}
-      </h2>
-      {children && <p className="leading-relaxed text-muted-foreground">{children}</p>}
-    </div>
   );
 }

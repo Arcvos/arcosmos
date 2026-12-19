@@ -1,16 +1,10 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import {
-  Answer,
-  Code,
-  Example,
-  GuidePage,
-  LINK_CLASS,
-  List,
-  Note,
-  Section,
-  Snippet,
-} from "#/components/docs/guides/GuidePage";
+import { CodeBox } from "#/components/docs/CodeBox";
+import { Answer, Example, GuidePage } from "#/components/docs/guides/GuidePage";
 import { GUIDES, guideHead } from "#/components/docs/guides/guides";
+import { PageSection } from "#/components/layout/ContentPage";
+import { Code, List, Note } from "#/components/ui/prose";
+import { LINK } from "#/components/ui/looks";
 
 const TO = "/docs/guides/getting-started";
 
@@ -117,9 +111,9 @@ function GettingStarted() {
         </p>
       }
     >
-      <Section id="key" title="Get a key">
+      <PageSection id="key" title="Get a key">
         <p>
-          <Link to="/api-keys" className={LINK_CLASS}>
+          <Link to="/api-keys" className={LINK}>
             Sign in
           </Link>{" "}
           with Google or GitHub and create a key. It starts with <Code>arc_</Code> and is shown
@@ -130,7 +124,7 @@ function GettingStarted() {
         <p>
           The free plan allows 10,000 requests a month, at most 10 in any 10 seconds, and two keys.
           The{" "}
-          <Link to="/pricing" className={LINK_CLASS}>
+          <Link to="/pricing" className={LINK}>
             paid plans
           </Link>{" "}
           allow more.
@@ -138,9 +132,9 @@ function GettingStarted() {
         <Note>
           Keep your key on a server. A key in code that a browser downloads is anyone's to use.
         </Note>
-      </Section>
+      </PageSection>
 
-      <Section id="install" title="Install a client">
+      <PageSection id="install" title="Install a client">
         <p>
           curl needs nothing. Every route is under <Code>https://api.arcosmos.space/api/v1</Code>.
         </p>
@@ -148,31 +142,31 @@ function GettingStarted() {
           For TypeScript and JavaScript, in Node, browsers, Workers, Deno or Bun, install the SDK
           (also published under the plain name <Code>arcosmos</Code>):
         </p>
-        <Snippet code="npm install @arcosmos/sdk" lang="bash" label="Copy the install command" />
-        <Snippet code={TS_SETUP} lang="ts" label="Copy the setup" />
+        <CodeBox code="npm install @arcosmos/sdk" lang="bash" label="Copy the install command" />
+        <CodeBox code={TS_SETUP} lang="ts" label="Copy the setup" />
         <p>
-          For Python 3.11 or later, install the SDK from PyPI. The{" "}
-          <Code>astropy</Code> extra is optional: it adds Astropy quantities and coordinates.
+          For Python 3.11 or later, install the SDK from PyPI. The <Code>astropy</Code> extra is
+          optional: it adds Astropy quantities and coordinates.
         </p>
-        <Snippet code={PYTHON_INSTALL} lang="bash" label="Copy the install command" />
-        <Snippet code={PYTHON_SETUP} lang="python" label="Copy the setup" />
+        <CodeBox code={PYTHON_INSTALL} lang="bash" label="Copy the install command" />
+        <CodeBox code={PYTHON_SETUP} lang="python" label="Copy the setup" />
         <p>
           Both clients mirror the API: one method per route, named as its path is (
           <Code>objects.nearby</Code> is <Code>GET /objects/{"{identifier}"}/nearby</Code>), with
           the API's own parameter names. They return the API's JSON as it was sent, and Python's{" "}
           <Code>AsyncArcosmos</Code> does the same with <Code>await</Code>. The{" "}
-          <Link to="/docs/guides/typescript" className={LINK_CLASS}>
+          <Link to="/docs/guides/typescript" className={LINK}>
             TypeScript SDK
           </Link>{" "}
           and{" "}
-          <Link to="/docs/guides/python" className={LINK_CLASS}>
+          <Link to="/docs/guides/python" className={LINK}>
             Python SDK
           </Link>{" "}
           guides show each client in full, with every method it has.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="first-request" title="Your first request">
+      <PageSection id="first-request" title="Your first request">
         <p>Look up a star by name:</p>
         <Example name="first" />
         <p>
@@ -186,16 +180,16 @@ function GettingStarted() {
           value={FIRST_ANSWER}
           caption="The answer, trimmed to one of its 25 measurements and one of its 4 catalogs"
         />
-      </Section>
+      </PageSection>
 
-      <Section id="values" title="Values and units">
+      <PageSection id="values" title="Values and units">
         <p>
           Each value is given as its catalog published it: never rounded, converted or averaged, and
           with its uncertainty in the form the catalog gives. Two catalogs' parallaxes are two
           measurements, each naming its source. Values the API computes, such as a star's radius
           from its angular diameter and parallax, are kept apart in <Code>derived</Code>, with their
           method and inputs.{" "}
-          <Link to="/docs/guides/measurements" className={LINK_CLASS}>
+          <Link to="/docs/guides/measurements" className={LINK}>
             Measurements and units
           </Link>{" "}
           has the details.
@@ -206,9 +200,9 @@ function GettingStarted() {
           so a radius is never read in the wrong unit. Coordinates (<Code>ra</Code>,{" "}
           <Code>dec</Code>) are ICRS decimal degrees.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="pages" title="Lists come in pages">
+      <PageSection id="pages" title="Lists come in pages">
         <p>
           A route that lists things takes <Code>limit</Code> and gives <Code>metadata.page</Code>:
           its <Code>limit</Code>, the <Code>total</Code>, and a <Code>next_cursor</Code> to send as{" "}
@@ -216,9 +210,9 @@ function GettingStarted() {
           you when you iterate:
         </p>
         <Example name="pages" />
-      </Section>
+      </PageSection>
 
-      <Section id="errors" title="Errors">
+      <PageSection id="errors" title="Errors">
         <p>
           An error is <Code>{"{ error: { code, message, details } }"}</Code>, and each code has
           details of its own:
@@ -252,33 +246,33 @@ function GettingStarted() {
           502, 503 or 504, up to twice.
         </p>
         <Example name="errors" />
-      </Section>
+      </PageSection>
 
-      <Section id="quota" title="Your quota">
+      <PageSection id="quota" title="Your quota">
         <p>
           Each response that counts toward your month carries <Code>X-Quota-Limit</Code>,{" "}
           <Code>X-Quota-Remaining</Code> and <Code>X-Quota-Reset</Code>. A batch of up to 100 names
           or positions costs one request for every 10. Answers with a 429 or a 5xx status don't
           count. Your{" "}
-          <Link to="/account" className={LINK_CLASS}>
+          <Link to="/account" className={LINK}>
             account
           </Link>{" "}
           shows the month's usage by day, route and key.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="next" title="Next">
+      <PageSection id="next" title="Next">
         <List>
           {GUIDES.slice(1).map((guide) => (
             <li key={guide.to}>
-              <Link to={guide.to} className={LINK_CLASS}>
+              <Link to={guide.to} className={LINK}>
                 {guide.title}
               </Link>
               : {guide.summary.charAt(0).toLowerCase() + guide.summary.slice(1)}
             </li>
           ))}
         </List>
-      </Section>
+      </PageSection>
     </GuidePage>
   );
 }

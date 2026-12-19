@@ -348,7 +348,7 @@ export function Flythrough() {
       <span
         ref={labelRef}
         aria-hidden="true"
-        className="absolute top-0 left-0 font-mono text-[13px] leading-[1.2] font-medium whitespace-nowrap opacity-0 text-shadow-[0_0_8px_var(--color-void)]"
+        className="absolute top-0 left-0 font-mono text-xs leading-[1.2] font-medium whitespace-nowrap opacity-0 text-shadow-[0_0_8px_var(--color-void)]"
       />
       <div className="gutter absolute inset-0 flex flex-col justify-end gap-5 pt-20 pb-8">
         {/* Sized against the section, which is a size container. */}

@@ -29,9 +29,8 @@ import {
   SourceLabel,
   TypeBadge,
 } from "#/components/apps/parts";
-import { Problem } from "#/components/apps/PageCards";
-import { toggle } from "#/components/apps/viewport/overlay";
-import { CHIP, LINK_BUTTON } from "#/components/apps/viewport/surface";
+import { toggle } from "#/components/ui/controls";
+import { CHIP, LINK_BUTTON, WELL } from "#/components/ui/looks";
 import { Card } from "#/components/ui/card";
 import {
   Table,
@@ -41,6 +40,7 @@ import {
   TableHeader,
   TableRow,
 } from "#/components/ui/table";
+import { Message } from "#/components/ui/message";
 import { toCsv, toJson, toTsv } from "./list";
 import {
   rowStatus,
@@ -136,7 +136,7 @@ export function ResultsView({
       </div>
 
       {failed && !busy && (
-        <Problem
+        <Message
           tone="error"
           title={`${counts.error === 1 ? "A line wasn't" : `${counts.error} lines weren't`} resolved`}
         >
@@ -145,20 +145,22 @@ export function ResultsView({
             <RotateCwIcon />
             Try {counts.error === 1 ? "it" : "them"} again
           </button>
-        </Problem>
+        </Message>
       )}
 
-      <Card className="gap-0 py-0">
+      <Card flush>
         <Table>
           <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead className="w-12 px-4 text-right text-muted-foreground">Line</TableHead>
-              <TableHead className="text-muted-foreground">Status</TableHead>
-              <TableHead className="text-muted-foreground">Query</TableHead>
-              <TableHead className="text-muted-foreground">Object</TableHead>
-              <TableHead className="text-muted-foreground">RA (°)</TableHead>
-              <TableHead className="text-muted-foreground">Dec (°)</TableHead>
-              <TableHead className="text-muted-foreground">
+            <TableRow>
+              <TableHead numeric className="w-12">
+                Line
+              </TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Query</TableHead>
+              <TableHead>Object</TableHead>
+              <TableHead>RA (°)</TableHead>
+              <TableHead>Dec (°)</TableHead>
+              <TableHead>
                 <span className="inline-flex items-center gap-1">
                   Position from
                   <Hint label="About positions">
@@ -167,7 +169,7 @@ export function ResultsView({
                   </Hint>
                 </span>
               </TableHead>
-              <TableHead className="pr-4 text-muted-foreground">
+              <TableHead>
                 <span className="inline-flex items-center gap-1">
                   Matched
                   <Hint label="About matches">
@@ -308,7 +310,7 @@ function Exports({
 function StatusLabel({ status }: { status: RowStatus }) {
   const s = STATUSES.find((x) => x.status === status)!;
   return (
-    <span className="inline-flex items-center gap-1.5 text-[13px] text-foreground/85">
+    <span className="inline-flex items-center gap-1.5 text-xs text-foreground/85">
       <span aria-hidden="true" className={cn("size-1.5 rounded-full", s.dot)} />
       {s.label}
     </span>
@@ -337,14 +339,14 @@ function ResultRow({
   return (
     <Fragment>
       <TableRow className="align-top">
-        <TableCell className="px-4 pt-3 text-right font-mono text-xs text-muted-foreground">
+        <TableCell numeric className="pt-3 font-mono text-xs text-muted-foreground">
           {row.line}
         </TableCell>
         <TableCell className="pt-3">
           <StatusLabel status={status} />
         </TableCell>
         <TableCell className="max-w-56 pt-3">
-          <span title={row.query} className="block truncate font-mono text-[13px]">
+          <span title={row.query} className="block truncate font-mono text-xs">
             {row.query}
           </span>
         </TableCell>
@@ -357,7 +359,7 @@ function ResultRow({
             onUndoChoice={onUndoChoice}
           />
         ) : (
-          <TableCell colSpan={COLUMN_COUNT - 3} className="pt-3 pr-4 text-muted-foreground">
+          <TableCell colSpan={COLUMN_COUNT - 3} className="pt-3 text-muted-foreground">
             {entry?.status === "ambiguous" ? (
               <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
                 Fits {entry.candidates.length} objects equally well.
@@ -428,28 +430,28 @@ function ResolvedCells({
       <TableCell className="pt-3">
         <div className="flex flex-col items-start gap-1">
           <ObjectLink object={entry.object} newTab />
-          <TypeBadge type={entry.object.object_type} className="h-5 text-[11px]" />
+          <TypeBadge type={entry.object.object_type} className="h-5 text-2xs" />
         </div>
       </TableCell>
       {p ? (
         <>
           <TableCell className="pt-3">
-            <div className="font-mono text-[13px]">{p.ra}</div>
-            <div className="font-mono text-[11px] text-muted-foreground">{formatRa(p.ra)}</div>
+            <div className="font-mono text-xs">{p.ra}</div>
+            <div className="font-mono text-2xs text-muted-foreground">{formatRa(p.ra)}</div>
           </TableCell>
           <TableCell className="pt-3">
-            <div className="font-mono text-[13px]">{p.dec}</div>
-            <div className="font-mono text-[11px] text-muted-foreground">{formatDec(p.dec)}</div>
+            <div className="font-mono text-xs">{p.dec}</div>
+            <div className="font-mono text-2xs text-muted-foreground">{formatDec(p.dec)}</div>
           </TableCell>
-          <TableCell className="pt-3 text-[13px]">
+          <TableCell className="pt-3 text-xs">
             {p.source ? (
               <SourceLabel source={p.source} catalogs={catalogs} />
             ) : (
               <span className="text-muted-foreground">Source not recorded</span>
             )}
-            {context && <div className="text-[11px] text-muted-foreground">{context}</div>}
+            {context && <div className="text-2xs text-muted-foreground">{context}</div>}
             {uncertainty && (
-              <div className="font-mono text-[11px] text-muted-foreground">{uncertainty}</div>
+              <div className="font-mono text-2xs text-muted-foreground">{uncertainty}</div>
             )}
           </TableCell>
         </>
@@ -458,11 +460,11 @@ function ResolvedCells({
           No hosted catalog gives a position.
         </TableCell>
       )}
-      <TableCell className="pt-3 pr-4">
+      <TableCell className="pt-3">
         {row.chosen ? (
           <div className="flex flex-col items-start gap-1">
-            <code className="font-mono text-[13px]">{row.chosen.candidate.matched_identifier}</code>
-            <span className="inline-flex items-center gap-2 text-[11px] text-muted-foreground">
+            <code className="font-mono text-xs">{row.chosen.candidate.matched_identifier}</code>
+            <span className="inline-flex items-center gap-2 text-2xs text-muted-foreground">
               Chosen from {row.chosen.from.candidates.length}
               <button
                 type="button"
@@ -477,14 +479,14 @@ function ResolvedCells({
           </div>
         ) : r.method === "identifier" ? (
           <div className="flex flex-col items-start gap-1">
-            <code className="font-mono text-[13px]">{r.matched_identifier}</code>
-            <span className="text-[11px] text-muted-foreground">
+            <code className="font-mono text-xs">{r.matched_identifier}</code>
+            <span className="text-2xs text-muted-foreground">
               {MATCH_LABELS[r.match]} · {formatConfidence(r.confidence)} ·{" "}
               {catalogShortName(r.source_catalog, catalogs)}
             </span>
           </div>
         ) : (
-          <span className="text-[13px] text-muted-foreground">Object id</span>
+          <span className="text-xs text-muted-foreground">Object id</span>
         )}
       </TableCell>
     </>
@@ -514,8 +516,8 @@ function CandidatesRow({
 }) {
   const pending = choosing !== null && choosing.error === undefined ? choosing.candidate : null;
   return (
-    <TableRow className="bg-muted/30 hover:bg-muted/30">
-      <TableCell colSpan={COLUMN_COUNT} className="px-4 py-3 whitespace-normal">
+    <TableRow className="bg-muted/30">
+      <TableCell colSpan={COLUMN_COUNT} className="whitespace-normal">
         <div className="flex flex-col gap-3">
           <p className="text-sm text-muted-foreground">
             Choose the object line {row.line} means. The API lists the candidates rather than guess.
@@ -523,13 +525,10 @@ function CandidatesRow({
           {choosing?.error && <p className="text-sm text-destructive">{choosing.error}</p>}
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {entry.candidates.map((c) => (
-              <li
-                key={c.id}
-                className="flex flex-col gap-2 rounded-lg border border-border bg-card px-3 py-2.5"
-              >
+              <li key={c.id} className={cn(WELL, "flex flex-col gap-2 px-3 py-2.5")}>
                 <div className="flex items-start justify-between gap-2">
                   <ObjectLink object={c} newTab />
-                  <TypeBadge type={c.object_type} className="h-5 shrink-0 text-[11px]" />
+                  <TypeBadge type={c.object_type} className="h-5 shrink-0 text-2xs" />
                 </div>
                 <p className="text-xs text-muted-foreground">
                   Matched{" "}

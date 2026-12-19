@@ -1,20 +1,14 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import {
-  CableIcon,
-  CircleAlertIcon,
-  KeyRoundIcon,
-  RotateCwIcon,
-  TrashIcon,
-  UnplugIcon,
-} from "lucide-react";
+import { CableIcon, KeyRoundIcon, RotateCwIcon, TrashIcon, UnplugIcon } from "lucide-react";
 import type { ApiKey, ApiKeyUsage } from "api/rpc";
 import { cn } from "cn";
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
-import { Card } from "#/components/ui/card";
+import { Card, IconTile } from "#/components/ui/card";
 import { clientHost } from "#/lib/oauth-request";
 import { getApiKey, revokeApiKey } from "#/server/api-keys";
+import { WELL } from "#/components/ui/looks";
+import { Message } from "#/components/ui/message";
 
 type Usage =
   | { state: "loading" }
@@ -69,28 +63,19 @@ export function KeyCard({
 
   return (
     <Card
-      className={cn(
-        "gap-5 px-5 py-5",
-        revoked && "opacity-75",
-        fresh &&
-          "ring-2 ring-nebula bg-[radial-gradient(90%_60%_at_100%_0%,color-mix(in_oklab,var(--color-nebula)_18%,transparent),transparent_70%)]",
-      )}
+      className={cn("gap-5", revoked && "opacity-75", fresh && "border-nebula ring-1 ring-nebula")}
     >
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-secondary/60 text-nebula-soft">
-            <Icon className="size-4.5" />
-          </span>
+          <IconTile>
+            <Icon />
+          </IconTile>
           <div className="flex min-w-0 flex-col gap-0.5">
-            <h3 className="flex flex-wrap items-center gap-2 text-base font-medium">
+            <h3 className="flex flex-wrap items-center gap-2 text-md font-semibold">
               <span className="truncate">
                 {apiKey.name ?? (connection ? "Unnamed app" : "Unnamed key")}
               </span>
-              {fresh && (
-                <Badge variant="secondary" className="text-nebula-soft">
-                  New
-                </Badge>
-              )}
+              {fresh && <Badge variant="main">New</Badge>}
               {revoked && (
                 <Badge variant="outline">{connection ? "Disconnected" : "Revoked"}</Badge>
               )}
@@ -116,11 +101,8 @@ export function KeyCard({
           </div>
         </div>
         <div className="flex items-center gap-1">
-          <Button variant="ghost" size="sm" onClick={refresh} disabled={usage.state === "loading"}>
-            <RotateCwIcon
-              data-icon="inline-start"
-              className={cn(usage.state === "loading" && "animate-spin")}
-            />
+          <Button variant="quiet" size="sm" onClick={refresh} disabled={usage.state === "loading"}>
+            <RotateCwIcon className={cn(usage.state === "loading" && "animate-spin")} />
             Refresh
           </Button>
           {!revoked && (
@@ -130,11 +112,9 @@ export function KeyCard({
       </header>
 
       {usage.state === "error" ? (
-        <Alert variant="destructive">
-          <CircleAlertIcon />
-          <AlertTitle>Usage couldn't be loaded</AlertTitle>
-          <AlertDescription>{usage.message}</AlertDescription>
-        </Alert>
+        <Message inset tone="error" title="Usage couldn't be loaded">
+          <p>{usage.message}</p>
+        </Message>
       ) : (
         <UsageView usage={usage.state === "ready" ? usage.usage : null} />
       )}
@@ -144,8 +124,8 @@ export function KeyCard({
 
 function UsageView({ usage }: { usage: ApiKeyUsage | null }) {
   return (
-    <dl className="grid grid-cols-3 gap-2 rounded-lg border border-border bg-background/40 p-3 text-[13px]">
-      <Stat label="Requests" value={usage ? usage.requests.toLocaleString() : "…"} mono />
+    <dl className={cn(WELL, "grid grid-cols-3 gap-3 px-4 py-3")}>
+      <Stat label="Requests" value={usage ? usage.requests.toLocaleString() : "…"} />
       <Stat
         label="Last request"
         value={usage ? (usage.last_request_at ? formatAgo(usage.last_request_at) : "Never") : "…"}
@@ -162,21 +142,11 @@ function UsageView({ usage }: { usage: ApiKeyUsage | null }) {
   );
 }
 
-function Stat({
-  label,
-  value,
-  title,
-  mono,
-}: {
-  label: string;
-  value: string;
-  title?: string;
-  mono?: boolean;
-}) {
+function Stat({ label, value, title }: { label: string; value: string; title?: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className={cn("truncate font-medium", mono && "font-mono")} title={title}>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="truncate text-md font-semibold tabular-nums" title={title}>
         {value}
       </dd>
     </div>
@@ -217,16 +187,12 @@ function RevokeButton({
       <span className="flex items-center gap-2">
         {error && <span className="text-xs text-destructive">{error}</span>}
         <Button
-          variant="ghost"
+          variant="quiet"
           size="sm"
-          className="text-muted-foreground hover:text-destructive"
+          className="hover:text-destructive"
           onClick={() => setStep("confirm")}
         >
-          {connection ? (
-            <UnplugIcon data-icon="inline-start" />
-          ) : (
-            <TrashIcon data-icon="inline-start" />
-          )}
+          {connection ? <UnplugIcon /> : <TrashIcon />}
           {connection ? "Disconnect" : "Revoke"}
         </Button>
       </span>
@@ -235,14 +201,14 @@ function RevokeButton({
   return (
     <span className="flex items-center gap-1">
       <Button
-        variant="ghost"
+        variant="quiet"
         size="sm"
         onClick={() => setStep("idle")}
         disabled={step === "revoking"}
       >
         Cancel
       </Button>
-      <Button variant="destructive" size="sm" onClick={revoke} disabled={step === "revoking"}>
+      <Button variant="danger" size="sm" onClick={revoke} disabled={step === "revoking"}>
         {connection
           ? step === "revoking"
             ? "Disconnecting…"

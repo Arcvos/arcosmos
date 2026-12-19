@@ -1,16 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  Code,
-  Credit,
-  Endpoints,
-  List,
-  Section,
-  SourcePage,
-  type Endpoint,
-  type Fact,
-} from "#/components/sources/SourcePage";
+import { Endpoints, SourcePage, type Endpoint, type Fact } from "#/components/sources/SourcePage";
 import { pageHead, siteUrl } from "#/lib/site";
 import { sourceGraph } from "#/lib/structured-data";
+import { PageSection } from "#/components/layout/ContentPage";
+import { Code, List, Note } from "#/components/ui/prose";
 
 export const Route = createFileRoute("/sources/simbad")({
   head: () =>
@@ -75,7 +68,7 @@ function SimbadPage() {
       homepage={{ href: "https://simbad.cds.unistra.fr/simbad/", label: "SIMBAD at CDS" }}
       facts={FACTS}
     >
-      <Section id="what" title="What it is">
+      <PageSection id="what" title="What it is">
         <p>
           SIMBAD, the Set of Identifications, Measurements and Bibliography for Astronomical Data,
           is maintained by astronomers at CDS who read the literature and cross-identify objects
@@ -88,9 +81,9 @@ function SimbadPage() {
           type, such as a star, a brown dwarf or a galaxy. Objects are linked into a hierarchy, so a
           planet points to its star and a star to its cluster.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="usage" title="How Arcosmos uses it">
+      <PageSection id="usage" title="How Arcosmos uses it">
         <p>
           SIMBAD offers no bulk download, so Arcosmos harvests its TAP service: once in full, then
           only what has changed. Each update fetches the objects SIMBAD has modified since the last
@@ -143,26 +136,26 @@ function SimbadPage() {
           SIMBAD's measurement tables and bibliography aren't hosted. They're planned as on-demand
           fetches, as are names added to SIMBAD since the last update.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="api" title="In the API">
+      <PageSection id="api" title="In the API">
         <Endpoints items={ENDPOINTS} />
-      </Section>
+      </PageSection>
 
-      <Section id="credit" title="Credit">
+      <PageSection id="credit" title="Credit">
         <p>
           SIMBAD is published under the Open Database License (ODbL 1.0), which allows reuse with
           attribution. CDS asks that work using it include this acknowledgement:
         </p>
-        <Credit>
+        <Note as="blockquote">
           This research has made use of the SIMBAD database, operated at CDS, Strasbourg, France
           (Wenger et al. 2000, A&amp;AS 143, 9).
-        </Credit>
+        </Note>
         <p>
           Every API response that draws on SIMBAD names it in <Code>metadata.catalogs</Code>, with
           its release, license and citation.
         </p>
-      </Section>
+      </PageSection>
     </SourcePage>
   );
 }

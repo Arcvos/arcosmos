@@ -19,7 +19,7 @@ export function QuantityValue({
   inline?: boolean;
   className?: string;
 }) {
-  if (!q) return <span className="text-muted-foreground/60">—</span>;
+  if (!q) return <span className="text-muted-foreground">—</span>;
   const unit = q.unit === "mag" ? "" : ` ${q.unit}`;
   return (
     // Values are printed in full, up to 17 digits, so they may wrap anywhere in a narrow column.
@@ -35,7 +35,7 @@ export function QuantityValue({
         {unit}
       </span>
       {q.uncertainty && (
-        <span className="text-[11px] text-muted-foreground">
+        <span className="text-2xs text-muted-foreground">
           {inline && " "}± {q.uncertainty.value}
         </span>
       )}

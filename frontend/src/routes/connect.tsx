@@ -1,9 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { CableIcon, CircleAlertIcon, LoaderCircleIcon, ShieldCheckIcon } from "lucide-react";
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
+import { CableIcon, LoaderCircleIcon, ShieldCheckIcon } from "lucide-react";
+import { cn } from "cn";
+import { ContentPage, PageHeading } from "#/components/layout/ContentPage";
 import { Button } from "#/components/ui/button";
-import { Card } from "#/components/ui/card";
+import { Card, IconTile } from "#/components/ui/card";
+import { FINE_PRINT } from "#/components/ui/facts";
+import { LINK, WELL } from "#/components/ui/looks";
+import { Message } from "#/components/ui/message";
 import { authClient } from "#/lib/auth-client";
 import {
   clientHost,
@@ -55,34 +59,24 @@ function ConnectPage() {
   const request = connectRequestOf(oauth);
 
   return (
-    <main className="relative isolate flex min-h-svh items-center pt-(--header-height) pb-24">
-      <div
-        aria-hidden="true"
-        className="absolute inset-x-0 top-0 -z-10 h-128 bg-[radial-gradient(60%_70%_at_50%_0%,color-mix(in_oklab,var(--color-nebula)_24%,transparent),transparent_70%)]"
-      />
-      <div className="gutter mx-auto flex w-full max-w-md flex-col gap-6 pt-12">
-        <div className="flex flex-col gap-2 text-center">
-          <h1 className="font-display text-[clamp(1.75rem,4vw,2.5rem)] leading-none font-black font-stretch-125% uppercase">
-            Connect an app
-          </h1>
-        </div>
+    <ContentPage width="narrow">
+      <div className="flex flex-col gap-6">
+        <PageHeading title="Connect an app" align="center" />
         {request ? (
           <Consent request={request} />
         ) : (
-          <Alert>
-            <CircleAlertIcon />
-            <AlertTitle>No app is asking to connect</AlertTitle>
-            <AlertDescription>
+          <Message title="No app is asking to connect">
+            <p>
               This page opens when an app, such as an AI assistant using the{" "}
-              <Link to="/docs/guides/mcp" className="underline underline-offset-4">
+              <Link to="/docs/guides/mcp" className={LINK}>
                 MCP server
               </Link>
               , asks to use Arcosmos with your account. Start connecting from the app.
-            </AlertDescription>
-          </Alert>
+            </p>
+          </Message>
         )}
       </div>
-    </main>
+    </ContentPage>
   );
 }
 
@@ -153,16 +147,16 @@ function Consent({ request }: { request: ConnectRequest }) {
 
   if (isPending) {
     return (
-      <Card className="items-center px-5 py-10">
+      <Card className="items-center">
         <LoaderCircleIcon className="size-5 animate-spin text-muted-foreground" />
       </Card>
     );
   }
   if (!session) {
     return (
-      <Card className="gap-4 px-5 py-5 text-sm">
+      <Card>
         <p>Sign in first. You'll come back here to choose whether to allow the app.</p>
-        <Button asChild size="lg">
+        <Button variant="main" asChild size="lg">
           {/* The signed request, which a typed link would encode as the router writes it. */}
           <a href={withRequest("/sign-in", request.query)}>Sign in</a>
         </Button>
@@ -177,13 +171,13 @@ function Consent({ request }: { request: ConnectRequest }) {
   const sending = answer.state === "sending";
 
   return (
-    <Card className="gap-5 px-5 py-5 text-sm">
+    <Card className="gap-5">
       <header className="flex items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-secondary/60 text-nebula-soft">
-          <CableIcon className="size-5" />
-        </span>
+        <IconTile>
+          <CableIcon />
+        </IconTile>
         <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="text-base font-medium break-words">
+          <h2 className="text-md font-semibold break-words">
             {client.state === "loading"
               ? "Loading the app…"
               : `${name ?? "An app"} wants to use Arcosmos as you`}
@@ -196,14 +190,12 @@ function Consent({ request }: { request: ConnectRequest }) {
       </header>
 
       {client.state === "error" && (
-        <Alert variant="destructive">
-          <CircleAlertIcon />
-          <AlertTitle>Something's wrong with this request</AlertTitle>
-          <AlertDescription>{client.message}</AlertDescription>
-        </Alert>
+        <Message inset tone="error" title="Something's wrong with this request">
+          <p>{client.message}</p>
+        </Message>
       )}
 
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-lg border border-border bg-background/40 p-3">
+      <dl className={cn(WELL, "grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 p-4")}>
         <dt className="text-muted-foreground">Published by</dt>
         <dd className="min-w-0 break-words">
           {publisher ?? (
@@ -220,7 +212,7 @@ function Consent({ request }: { request: ConnectRequest }) {
       </dl>
 
       <div className="flex flex-col gap-2">
-        <h3 className="font-medium">If you allow it, it may</h3>
+        <h3 className="font-semibold">If you allow it, it may</h3>
         <ul className="flex flex-col gap-2">
           {request.scopes.map((scope) => (
             <li key={scope} className="flex gap-2">
@@ -231,26 +223,24 @@ function Consent({ request }: { request: ConnectRequest }) {
         </ul>
       </div>
 
-      <p className="text-xs leading-relaxed text-muted-foreground">
+      <p className={FINE_PRINT}>
         Allow it only if you just started connecting it. It never sees your GitHub or Google
         account, nor your API keys. You can disconnect it at any time under{" "}
-        <Link to="/api-keys" className="underline underline-offset-4 hover:text-foreground">
+        <Link to="/api-keys" className={LINK}>
           API keys
         </Link>
         .
       </p>
 
       {expired ? (
-        <Alert variant="destructive">
-          <CircleAlertIcon />
-          <AlertTitle>This request has expired</AlertTitle>
-          <AlertDescription>Start connecting again from the app.</AlertDescription>
-        </Alert>
+        <Message inset tone="error" title="This request has expired">
+          <p>Start connecting again from the app.</p>
+        </Message>
       ) : (
         <div className="flex flex-col gap-2">
           <div className="grid grid-cols-2 gap-2">
             <Button
-              variant="outline"
+              variant="plain"
               size="lg"
               disabled={sending}
               onClick={() => void respond(false)}
@@ -259,6 +249,7 @@ function Consent({ request }: { request: ConnectRequest }) {
               Don't allow
             </Button>
             <Button
+              variant="main"
               size="lg"
               disabled={sending || client.state !== "ready"}
               onClick={() => void respond(true)}

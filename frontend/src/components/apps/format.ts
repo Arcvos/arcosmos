@@ -490,7 +490,8 @@ export function objectTypeLabel(type: string | null) {
   return type === null ? "Unclassified" : type.replaceAll("_", " ");
 }
 
-function sentenceCase(text: string) {
+/** "brown dwarf" as a label of its own: "Brown dwarf". */
+export function sentenceCase(text: string) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 

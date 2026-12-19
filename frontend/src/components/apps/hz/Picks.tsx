@@ -17,8 +17,8 @@ import {
   Tiles,
   type FullValue,
 } from "#/components/apps/viewport/card";
-import { Facts, FINE_PRINT, GroupLabel, type Fact } from "#/components/apps/viewport/overlay";
-import { PLAIN_BUTTON, ROW_BUTTON } from "#/components/apps/viewport/surface";
+import { Facts, FINE_PRINT, GroupLabel, type Fact } from "#/components/ui/facts";
+import { PLAIN_BUTTON, ROW_BUTTON, LINK } from "#/components/ui/looks";
 import { idPath } from "#/lib/object-paths";
 import { objectLink } from "#/lib/object-routes";
 import {
@@ -230,10 +230,7 @@ export function PlanetPick({
             <>
               . It orbits{" "}
               {hostId ? (
-                <Link
-                  {...objectLink(idPath({ id: hostId, object_type: "star" }))}
-                  className="text-foreground underline-offset-3 hover:text-nebula-soft hover:underline"
-                >
+                <Link {...objectLink(idPath({ id: hostId, object_type: "star" }))} className={LINK}>
                   {hostName}
                 </Link>
               ) : (
@@ -377,7 +374,7 @@ export function SystemPick({
                   <span className="min-w-0 font-semibold wrap-anywhere">
                     {planets.name[plotted.rows[i]]}
                   </span>
-                  <span className="shrink-0 text-[13px] text-muted-foreground">
+                  <span className="shrink-0 text-xs text-muted-foreground">
                     {isConservative(place)
                       ? "Conservative zone"
                       : isOptimistic(place)
@@ -403,7 +400,7 @@ export function SystemPick({
 
 function CountRows({ counts }: { counts: Counts }) {
   return (
-    <table className="w-full text-[13px] tabular-nums">
+    <table className="w-full text-xs tabular-nums">
       <thead className="text-muted-foreground">
         <tr>
           <th className="py-1 text-left font-normal">Size</th>
@@ -424,7 +421,7 @@ function CountRows({ counts }: { counts: Counts }) {
             </tr>
           );
         })}
-        <tr className="border-t border-white/10">
+        <tr className="border-t">
           <td className="py-1 font-normal">Every size</td>
           <td className="py-1 text-right">{counts.total}</td>
           <td className="py-1 text-right">{counts.optimistic}</td>

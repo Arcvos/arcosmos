@@ -14,7 +14,7 @@ import type { Estimate } from "#/components/apps/portrait/estimate";
 import { LY_PER_PC, type Rgb } from "#/components/apps/neighborhood/stars";
 import type { Quantity } from "#/components/apps/neighborhood/values";
 import type { CardNote, CardStatus, Figure, FullValue } from "#/components/apps/viewport/card";
-import type { Fact } from "#/components/apps/viewport/overlay";
+import type { Fact } from "#/components/ui/facts";
 
 /** A value at a glance, large, with its error beneath it. */
 export interface KeyValue {

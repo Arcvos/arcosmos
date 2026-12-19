@@ -4,7 +4,8 @@ import { paintStarfill } from "./starfill";
 
 /**
  * The Arcosmos wordmark in the logo's style: wide, tracked-out violet letters with a
- * crossbar-less A and a soft glow. Size it with a text-* class. With `starfill`, the letters
+ * crossbar-less A and a soft glow. As tall as the header has it, or size it with a text-*
+ * class. With `starfill`, the letters
  * are filled with a painted starfield, which is only worth it at hero size; otherwise, and
  * until the starfield is painted, they use a plain violet gradient. It is decorative, so the
  * surrounding element supplies the accessible name.
@@ -66,7 +67,7 @@ export function Wordmark({
         // --wordmark-fill is the painted starfield once --starfill is set, else a gradient.
         "[--wordmark-fill:var(--starfill,linear-gradient(180deg,#b8a0ff,#8460ff_50%,#6038ec))]",
         "block bg-(image:--wordmark-fill) bg-size-[100%_100%] bg-clip-text text-transparent",
-        "font-brand font-normal tracking-[0.2em] whitespace-nowrap",
+        "font-brand text-md font-normal tracking-[0.2em] whitespace-nowrap",
         // The negative margin cancels the tracking after the last letter, which would push
         // the word off-center.
         "-mr-[0.2em]",

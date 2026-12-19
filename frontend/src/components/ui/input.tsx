@@ -1,18 +1,40 @@
-import * as React from "react";
 import { cn } from "cn";
+import { FIELD } from "./looks";
 
-function Input({ className, type, ...props }: React.ComponentProps<"input">) {
+/** A field of one line. Its label goes over it: <Field> has the two, a hint and its problem. */
+export function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   return (
-    <input
-      type={type}
-      data-slot="input"
-      className={cn(
-        "h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
-        className,
-      )}
-      {...props}
-    />
+    <input type={type} data-slot="input" className={cn(FIELD, "h-11", className)} {...props} />
   );
 }
 
-export { Input };
+/** A labelled field, with a hint at the right of its label and its problem under it. */
+export function Field({
+  id,
+  label,
+  hint,
+  problem,
+  children,
+}: {
+  /** The field's id. Point its `aria-describedby` at `<id>-note`, which the hint and the problem share. */
+  id: string;
+  label: string;
+  hint?: string;
+  problem?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-baseline justify-between gap-3">
+        <label htmlFor={id} className="text-sm font-semibold">
+          {label}
+        </label>
+        {hint && <span className="text-xs text-muted-foreground tabular-nums">{hint}</span>}
+      </div>
+      {children}
+      <p id={`${id}-note`} role="status" className="text-xs text-destructive empty:hidden">
+        {problem}
+      </p>
+    </div>
+  );
+}

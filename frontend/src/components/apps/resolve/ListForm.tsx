@@ -1,6 +1,6 @@
 import { LoaderCircleIcon } from "lucide-react";
 import { cn } from "cn";
-import { CHIP, MAIN, PLAIN_BUTTON, QUIET } from "#/components/apps/viewport/surface";
+import { CHIP, MAIN, PLAIN_BUTTON, QUIET } from "#/components/ui/looks";
 import { Textarea } from "#/components/ui/textarea";
 import { MAX_LINES, parseList } from "./list";
 

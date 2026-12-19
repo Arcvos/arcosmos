@@ -1,13 +1,14 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { ArrowRightIcon } from "lucide-react";
 import { FIGURES, type Figure } from "#/components/apps/constellations/figures";
 import { designationLabel } from "#/components/apps/constellations/names";
-import { ContentPage, PageHeading, PageSection } from "#/components/layout/ContentPage";
+import { ContentPage, PageHeading } from "#/components/layout/ContentPage";
 import { ListNotes } from "#/components/lists/ListParts";
 import { listGraph } from "#/components/lists/lists";
 import { listInProse } from "#/components/apps/head-text";
 import { SHARE_IMAGES } from "#/lib/share-images";
 import { pageHead, siteUrl } from "#/lib/site";
+import { LinkCard } from "#/components/ui/card";
+import { LINK_PANEL } from "#/components/ui/looks";
 
 // Every constellation the viewer draws, each linking to its page (/constellations/orion).
 // Written from the figures alone (figures.ts), so it asks the API for nothing.
@@ -42,33 +43,28 @@ function ConstellationsIndex() {
         </p>
       </PageHeading>
 
-      <PageSection title="The constellations">
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {FIGURES.map((figure) => (
-            <li key={figure.key} className="flex">
-              <Link
-                to="/constellations/$key"
-                params={{ key: figure.key }}
-                className="group flex w-full flex-col gap-1.5 rounded-xl border border-border bg-background/40 p-5 transition-colors hover:border-nebula/50 hover:bg-secondary/40"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-medium text-foreground">
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {FIGURES.map((figure) => (
+          <li key={figure.key} className="flex">
+            <Link to="/constellations/$key" params={{ key: figure.key }} className={LINK_PANEL}>
+              <LinkCard
+                as="h2"
+                title={
+                  <>
                     {figure.name}{" "}
-                    <span className="font-mono text-xs text-muted-foreground">{figure.abbr}</span>
-                  </h3>
-                  <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  {figure.meaning.charAt(0).toUpperCase() + figure.meaning.slice(1)}.
-                </p>
-                <p className="text-xs text-muted-foreground">
+                    <span className="text-sm font-normal text-muted-foreground">{figure.abbr}</span>
+                  </>
+                }
+              >
+                {figure.meaning.charAt(0).toUpperCase() + figure.meaning.slice(1)}.
+                <span className="mt-1 block text-xs">
                   {figure.stars.length} stars, brightest {brightest(figure).join(", ")}
-                </p>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </PageSection>
+                </span>
+              </LinkCard>
+            </Link>
+          </li>
+        ))}
+      </ul>
 
       <ListNotes title="About the figures">
         <p>

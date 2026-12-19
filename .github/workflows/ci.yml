@@ -50,9 +50,9 @@ jobs:
         run: pnpm --filter frontend exec vp lint
       - name: Frontend tests
         run: pnpm --filter frontend exec vp test run
-      # That every app shares one interface: its frame, buttons and glass.
-      - name: The apps' shared interface
-        run: pnpm check:apps
+      # That every page is made of the one design system (frontend/DESIGN.md).
+      - name: The design system
+        run: pnpm check:design
 
       - name: Monitor types and tests
         run: |

@@ -1,16 +1,10 @@
 import { NOMINAL_SOLAR_IRRADIANCE } from "@arcosmos/astronomy";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import {
-  Answer,
-  Code,
-  Example,
-  GuidePage,
-  LINK_CLASS,
-  List,
-  Note,
-  Section,
-} from "#/components/docs/guides/GuidePage";
+import { Answer, Example, GuidePage } from "#/components/docs/guides/GuidePage";
 import { guideHead } from "#/components/docs/guides/guides";
+import { PageSection } from "#/components/layout/ContentPage";
+import { Code, List, Note } from "#/components/ui/prose";
+import { LINK } from "#/components/ui/looks";
 
 const TO = "/docs/guides/measurements";
 
@@ -72,7 +66,7 @@ function Measurements() {
         </p>
       }
     >
-      <Section id="measurement" title="A measurement">
+      <PageSection id="measurement" title="A measurement">
         <p>
           An object's <Code>measurements</Code> list every value each catalog publishes for it. Each
           has:
@@ -105,9 +99,9 @@ function Measurements() {
           two measurements, even when they agree, and a value a catalog leaves empty is left out,
           never given as zero.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="uncertainties" title="Uncertainties, as published">
+      <PageSection id="uncertainties" title="Uncertainties, as published">
         <p>
           An uncertainty keeps the form its catalog gives it, in the value's unit, and is never
           rounded or dropped. Its <Code>kind</Code> says which form:
@@ -136,9 +130,9 @@ function Measurements() {
           <Code>upper</Code> or <Code>lower</Code> is a bound, not a measurement: the true value is
           at most, or at least, that.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="units" title="Units">
+      <PageSection id="units" title="Units">
         <p>Each unit is written one way, whichever catalog the value came from:</p>
         <p className="flex flex-wrap gap-x-3 gap-y-1">
           {UNITS.map((unit) => (
@@ -146,25 +140,25 @@ function Measurements() {
           ))}
         </p>
         <p>
-          <Code>S_earth</Code> is the flux Earth receives from the Sun,{" "}
-          {NOMINAL_SOLAR_IRRADIANCE} W/m², and{" "}
-          <Code>log10(…)</Code> the logarithm of a value in that unit, as catalogs give luminosities
-          and surface gravities. A quantity you send takes the units its parameter lists in the{" "}
-          <Link to="/docs/api" className={LINK_CLASS}>
+          <Code>S_earth</Code> is the flux Earth receives from the Sun, {NOMINAL_SOLAR_IRRADIANCE}{" "}
+          W/m², and <Code>log10(…)</Code> the logarithm of a value in that unit, as catalogs give
+          luminosities and surface gravities. A quantity you send takes the units its parameter
+          lists in the{" "}
+          <Link to="/docs/api" className={LINK}>
             API reference
           </Link>
           , such as <Code>ly</Code> beside <Code>pc</Code> for a distance.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="derived" title="Derived values">
+      <PageSection id="derived" title="Derived values">
         <p>
           A value the API computes from measurements is in <Code>derived</Code>, not among them,
           with the <Code>method</Code> used and the <Code>inputs</Code> it used, each as listed in
           the measurements. So far that is a star's radius, from the best evidence it has: a
           measured angular diameter and a parallax or distance first, then an estimated diameter,
           then a luminosity and a temperature from one paper. For the famous stars in Arcosmos's{" "}
-          <Link to="/sources/literature" className={LINK_CLASS}>
+          <Link to="/sources/literature" className={LINK}>
             literature compilation
           </Link>
           , as Betelgeuse is, its values come first, in the order its rules set where papers
@@ -175,9 +169,9 @@ function Measurements() {
           The uncertainty is carried through from the inputs to first order, and the value is given
           in full: round it to its uncertainty when you show it.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="sdks" title="Quantities in the SDKs">
+      <PageSection id="sdks" title="Quantities in the SDKs">
         <p>
           The SDKs return the JSON as it was sent, and turn a value into a quantity on request.{" "}
           <Code>quantity(m)</Code> keeps the uncertainty in its published form, and{" "}
@@ -191,19 +185,19 @@ function Measurements() {
           becomes an asymmetric one, exactly. 5.25 ± 0.1 in <Code>log10(L_sun)</Code> is 177,828
           +46,044 −36,574 <Code>L_sun</Code>.
         </Note>
-      </Section>
+      </PageSection>
 
-      <Section id="sources" title="Sources and citations">
+      <PageSection id="sources" title="Sources and citations">
         <p>
           Each value names its catalog and release, and each answer's <Code>metadata.catalogs</Code>{" "}
           lists every catalog it drew on: name, provider, release, license, citation and home page.
           Cite them when you publish. The{" "}
-          <Link to="/sources" className={LINK_CLASS}>
+          <Link to="/sources" className={LINK}>
             data sources
           </Link>{" "}
           say what Arcosmos holds of each and how it's kept.
         </p>
-      </Section>
+      </PageSection>
     </GuidePage>
   );
 }

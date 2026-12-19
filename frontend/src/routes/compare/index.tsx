@@ -1,4 +1,5 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
+import { cn } from "cn";
 import { pairOfPath } from "#/components/apps/sizes/related";
 import { ContentPage, PageHeading, PageSection } from "#/components/layout/ContentPage";
 import { ListNotes, ListUnreachable } from "#/components/lists/ListParts";
@@ -6,6 +7,7 @@ import { listGraph } from "#/components/lists/lists";
 import { SHARE_IMAGES } from "#/lib/share-images";
 import { pageHead, siteUrl } from "#/lib/site";
 import { notableComparisons } from "#/server/comparisons";
+import { LINK } from "#/components/ui/looks";
 
 const TITLE = "Star size comparisons";
 
@@ -40,13 +42,13 @@ function ComparisonsIndex() {
 
       {groups.map((group) => (
         <PageSection key={group.title} title={group.title}>
-          <ul className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid gap-x-6 gap-y-2 text-md sm:grid-cols-2 lg:grid-cols-3">
             {group.pages.map((page) => (
               <li key={page.path}>
                 <Link
                   to="/compare/$pair"
                   params={{ pair: pairOfPath(page.path) }}
-                  className="text-sm text-foreground/85 underline-offset-3 hover:text-foreground hover:underline"
+                  className={cn(LINK, "text-foreground/85")}
                 >
                   {page.objects[0].name} vs {page.objects[1].name}
                 </Link>

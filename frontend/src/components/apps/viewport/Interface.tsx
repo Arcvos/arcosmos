@@ -4,7 +4,7 @@
 // bottom, and the tools are at the right. Nothing else floats over the visual but its labels.
 import { useCallback, useRef } from "react";
 import { cn } from "cn";
-import { GLASS, ON_THE_SKY } from "./surface";
+import { GLASS, ON_THE_SKY } from "#/components/ui/looks";
 import { FullscreenButton } from "./Viewport";
 import { containWheel } from "./wheel";
 
@@ -22,7 +22,7 @@ function Credit({ className, children }: { className: string; children: React.Re
     <p
       className={cn(
         ON_THE_SKY,
-        "pointer-events-none text-right text-xs leading-snug text-foreground/70 max-md:hidden",
+        "pointer-events-none text-right text-xs leading-snug text-muted-foreground max-md:hidden",
         className,
       )}
     >
@@ -82,7 +82,7 @@ export function Interface({
           "pointer-events-auto absolute top-3 right-3 overflow-hidden rounded-xl",
         )}
       >
-        <FullscreenButton className="size-11.5 rounded-none [&_svg]:size-5" />
+        <FullscreenButton className="size-11.5 rounded-none [&_svg]:size-4" />
       </div>
 
       {beside ? (

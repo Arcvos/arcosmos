@@ -1,6 +1,6 @@
 import { CircleAlertIcon, LoaderCircleIcon } from "lucide-react";
 import { cn } from "cn";
-import { GLASS } from "./surface";
+import { GLASS } from "#/components/ui/looks";
 import { Stage } from "./Viewport";
 
 /**
@@ -36,7 +36,7 @@ export function StageStatus({
             <LoaderCircleIcon className="size-5 shrink-0 animate-spin text-nebula-soft" />
             <span className="flex flex-col gap-0.5">
               <span className="font-semibold">{loading}</span>
-              {detail && <span className="text-[13px] text-muted-foreground">{detail}</span>}
+              {detail && <span className="text-xs text-muted-foreground">{detail}</span>}
             </span>
           </>
         )}

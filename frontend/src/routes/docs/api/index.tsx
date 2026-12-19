@@ -1,13 +1,7 @@
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
-import {
-  ArrowUpRightIcon,
-  ChevronRightIcon,
-  CircleAlertIcon,
-  PlayIcon,
-  RotateCwIcon,
-} from "lucide-react";
+import { ArrowUpRightIcon, ChevronRightIcon, PlayIcon, RotateCwIcon } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { CopyButton } from "#/components/apps/CopyButton";
+import { cn } from "cn";
 import {
   CONTENTS_HEADING,
   CONTENTS_LINK,
@@ -16,21 +10,25 @@ import {
 } from "#/components/docs/Contents";
 import { Markdown, inline } from "#/components/docs/Markdown";
 import { curlOf } from "#/components/docs/curl";
-import { CODE_TEXT, Highlighted } from "#/components/docs/highlight";
 import { outline, slugOf, type Topic } from "#/components/docs/topics";
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { pageHead, siteUrl } from "#/lib/site";
 import { apiNode, breadcrumbs } from "#/lib/structured-data";
 import { apiReference } from "#/server/docs";
+import { LINK, CHIP, QUIET, WELL } from "#/components/ui/looks";
+import { ContentPage, PageHeading } from "#/components/layout/ContentPage";
+import { Card } from "#/components/ui/card";
+import { GroupLabel } from "#/components/ui/facts";
+import { Message } from "#/components/ui/message";
+import { Code, PROSE } from "#/components/ui/prose";
+import { CodeBox } from "#/components/docs/CodeBox";
+import { Method, Status } from "#/components/docs/http";
 
 /** Body text: descriptions of parameters, responses and the parts folded under a route. */
-const PROSE = "flex flex-col gap-3 text-[0.9375rem] leading-7 text-foreground/70";
+const DETAIL = "flex flex-col gap-3 text-md leading-relaxed text-foreground/85";
 /** A route's first paragraph, which says what it does. */
-const LEAD = "flex flex-col gap-3 text-base leading-7 text-foreground/85";
-/** A small heading in the site's purple: a route's parts, the quick start's fields. */
-const EYEBROW = "text-xs font-semibold tracking-[0.16em] text-nebula-soft uppercase";
+const LEAD = PROSE;
 
 // The API reference, written out on the server from the API's OpenAPI document: every
 // route, its parameters and its responses, in the page's HTML for search engines and for
@@ -127,40 +125,34 @@ function ReferencePage() {
   const contents = useMemo(() => contentsOf(reference, overview), [reference, overview]);
   const commonStatuses = reference.common.map((r) => r.status);
   return (
-    <main className="pt-(--header-height) pb-32">
-      <div className="gutter mx-auto grid max-w-7xl gap-16 pt-[clamp(2rem,6svh,4rem)] lg:grid-cols-[15rem_minmax(0,1fr)] xl:gap-20">
-        <ContentsNav contents={contents} />
-        <div className="flex min-w-0 max-w-[50rem] flex-col gap-28">
-          <Introduction reference={reference} overview={overview} />
-          {reference.groups.map((group) => (
-            <section
-              key={group.name}
-              id={tagSlug(group.name)}
-              aria-labelledby={`${tagSlug(group.name)}-title`}
-              className="flex scroll-mt-24 flex-col gap-16"
-            >
-              <header className="flex flex-col gap-3 border-t-2 border-nebula/60 pt-10">
-                <h2
-                  id={`${tagSlug(group.name)}-title`}
-                  className="font-display text-[clamp(1.6rem,3vw,2.25rem)] leading-none font-black tracking-wide uppercase font-stretch-125%"
-                >
-                  {group.name}
-                </h2>
-                {group.description && (
-                  <Markdown
-                    text={group.description}
-                    className="text-lg leading-relaxed text-foreground/70"
-                  />
-                )}
-              </header>
-              {group.operations.map((op) => (
-                <OperationEntry key={op.id} op={op} commonStatuses={commonStatuses} />
-              ))}
-            </section>
-          ))}
-        </div>
+    <ContentPage width="text" aside={<ContentsNav contents={contents} />}>
+      <div className="flex flex-col gap-24">
+        <Introduction reference={reference} overview={overview} />
+        {reference.groups.map((group) => (
+          <section
+            key={group.name}
+            id={tagSlug(group.name)}
+            aria-labelledby={`${tagSlug(group.name)}-title`}
+            className="flex scroll-mt-24 flex-col gap-16"
+          >
+            <header className="flex flex-col gap-3 border-t pt-10">
+              <h2 id={`${tagSlug(group.name)}-title`} className="heading text-3xl">
+                {group.name}
+              </h2>
+              {group.description && (
+                <Markdown
+                  text={group.description}
+                  className="text-lg leading-relaxed text-foreground/85"
+                />
+              )}
+            </header>
+            {group.operations.map((op) => (
+              <OperationEntry key={op.id} op={op} commonStatuses={commonStatuses} />
+            ))}
+          </section>
+        ))}
       </div>
-    </main>
+    </ContentPage>
   );
 }
 
@@ -268,93 +260,69 @@ function Introduction({ reference, overview }: { reference: Reference; overview:
   return (
     <div className="flex flex-col gap-14">
       <header id="introduction" className="flex scroll-mt-24 flex-col gap-7">
-        <div className="flex flex-col gap-4">
-          <h1 className="font-display text-[clamp(1.9rem,4.5vw,3.25rem)] leading-[0.98] font-black text-balance uppercase font-stretch-125%">
-            API reference
-          </h1>
-          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+        <PageHeading title="API reference">
+          <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <span>{reference.title}</span>
-            <Badge variant="secondary" className="font-mono text-[11px]">
-              {reference.version}
-            </Badge>
-          </div>
-        </div>
-        {overview.lead && (
-          <Markdown
-            text={overview.lead}
-            className="flex max-w-[62ch] flex-col gap-3 text-lg leading-relaxed text-foreground/85"
-          />
-        )}
-        <div className="flex flex-wrap gap-2">
-          <Button asChild>
+            <Badge className="font-mono">{reference.version}</Badge>
+          </p>
+          {overview.lead && <Markdown text={overview.lead} className="flex flex-col gap-3" />}
+        </PageHeading>
+        <div className="flex flex-wrap gap-2.5">
+          <Button variant="main" asChild>
             <a href="/docs/api/interactive">
-              <PlayIcon data-icon="inline-start" />
+              <PlayIcon />
               Try requests
             </a>
           </Button>
-          <Button asChild variant="outline">
+          <Button asChild variant="plain">
             <Link to="/api-keys">Get an API key</Link>
           </Button>
-          <Button asChild variant="outline">
+          <Button asChild variant="plain">
             <Link to="/docs/guides">Guides</Link>
           </Button>
-          <Button asChild variant="ghost">
+          <Button asChild variant="quiet">
             <a href="/docs/api/openapi.json">
               OpenAPI document
-              <ArrowUpRightIcon data-icon="inline-end" />
+              <ArrowUpRightIcon />
             </a>
           </Button>
         </div>
-        <div className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-          <div className="flex flex-col gap-2 px-5 py-4">
-            <p className={EYEBROW}>Base URL</p>
-            <div className="flex items-center gap-2">
-              <code className="flex-1 font-mono text-sm break-all text-foreground/90">
-                {reference.server}
-              </code>
-              <CopyButton text={reference.server} label="Copy the base URL" />
-            </div>
+        <Card className="gap-5">
+          <div className="flex flex-col gap-2">
+            <GroupLabel>Base URL</GroupLabel>
+            <CodeBox code={reference.server} wrap label="Copy the base URL" />
           </div>
-          <div className="flex flex-col gap-2 px-5 py-4">
-            <p className="flex flex-wrap items-baseline gap-x-2">
-              <span className={EYEBROW}>A first request</span>
-              <span className="text-xs text-muted-foreground">
-                with your key in <code className="font-mono">ARCOSMOS_API_KEY</code>
+          <div className="flex flex-col gap-2">
+            <GroupLabel className="flex-wrap">
+              A first request
+              <span className="font-normal text-muted-foreground">
+                with your key in <Code>ARCOSMOS_API_KEY</Code>
               </span>
-            </p>
-            <div className="flex items-start gap-2">
-              <code className={`flex-1 font-mono text-[13px] leading-6 break-all ${CODE_TEXT}`}>
-                <Highlighted code={curl} lang="bash" />
-              </code>
-              <CopyButton text={curl} label="Copy as curl" />
-            </div>
+            </GroupLabel>
+            <CodeBox code={curl} lang="bash" wrap label="Copy as curl" />
           </div>
-        </div>
+        </Card>
       </header>
 
       <div className="flex flex-col">
         {overview.sections.map((section) => (
           <OverviewRow key={section.id} id={section.id} title={section.title}>
-            <Markdown text={section.text} className={PROSE} />
+            <Markdown text={section.text} className={DETAIL} />
             {section.parts.map((part) => (
               <div key={part.title} className="flex flex-col gap-2 pt-2">
-                <h3 className="text-[0.9375rem] font-semibold text-foreground">
-                  {inline(part.title)}
-                </h3>
-                <Markdown text={part.text} className={PROSE} />
+                <h3 className="text-md font-semibold text-foreground">{inline(part.title)}</h3>
+                <Markdown text={part.text} className={DETAIL} />
               </div>
             ))}
           </OverviewRow>
         ))}
         {reference.common.length > 0 && (
           <OverviewRow id="errors" title="Errors">
-            <p className="text-[0.9375rem] leading-7 text-foreground/70">
-              An error is{" "}
-              <code className="rounded bg-nebula/10 px-1 py-px font-mono text-[0.85em] text-nebula-soft">
-                {"{ error: { code, message, details? } }"}
-              </code>
-              , and each code declares its exact details. Every route can give these; each route
-              lists its others.
+            <p className={DETAIL}>
+              <span>
+                An error is <Code>{"{ error: { code, message, details? } }"}</Code>, and each code
+                declares its exact details. Every route can give these; each route lists its others.
+              </span>
             </p>
             <Responses responses={reference.common} />
           </OverviewRow>
@@ -378,10 +346,10 @@ function OverviewRow({
     <section
       id={id}
       aria-labelledby={`${id}-title`}
-      className="grid scroll-mt-24 gap-x-10 gap-y-3 border-t border-border/60 py-8 md:grid-cols-[10rem_minmax(0,1fr)]"
+      className="grid scroll-mt-24 gap-x-10 gap-y-3 border-t py-8 md:grid-cols-[10rem_minmax(0,1fr)]"
     >
-      <h2 id={`${id}-title`} className="text-base leading-7 font-semibold text-nebula-soft">
-        <a href={`#${id}`} className="transition-colors hover:text-foreground">
+      <h2 id={`${id}-title`} className="text-md leading-relaxed font-semibold">
+        <a href={`#${id}`} className="transition-colors hover:text-nebula-soft">
           {inline(title)}
         </a>
       </h2>
@@ -401,10 +369,10 @@ function OperationEntry({ op, commonStatuses }: { op: Operation; commonStatuses:
     <article
       id={op.id}
       aria-labelledby={`${op.id}-title`}
-      className="flex scroll-mt-24 flex-col gap-10 border-t border-border/60 pt-12"
+      className="flex scroll-mt-24 flex-col gap-10 border-t pt-12"
     >
       <header className="flex flex-col gap-5">
-        <h3 id={`${op.id}-title`} className="text-2xl font-semibold tracking-tight text-balance">
+        <h3 id={`${op.id}-title`} className="text-2xl font-semibold text-balance">
           <a href={`#${op.id}`} className="transition-colors hover:text-nebula-soft">
             {op.summary}
           </a>
@@ -421,22 +389,20 @@ function OperationEntry({ op, commonStatuses }: { op: Operation; commonStatuses:
 
       {op.parameters.length > 0 && (
         <Part title="Parameters">
-          <ul className="flex flex-col divide-y divide-border/60 border-y border-border/60">
+          <ul className="flex flex-col divide-y border-y">
             {op.parameters.map((p) => (
               <li key={`${p.in}:${p.name}`} className="flex flex-col gap-2 py-4">
                 <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                  <code className="font-mono text-[0.9375rem] font-semibold text-foreground">
-                    {p.name}
-                  </code>
+                  <code className="font-mono text-md font-semibold text-foreground">{p.name}</code>
                   <span className="font-mono text-xs text-muted-foreground">{p.type}</span>
                   <span className="text-xs text-muted-foreground">
                     {p.in === "path" ? "path" : "query"}
                   </span>
-                  {p.required && <span className="text-xs font-medium text-warm">required</span>}
+                  {p.required && <span className="text-xs font-semibold text-warm">required</span>}
                 </div>
-                {p.description && <Markdown text={p.description} className={PROSE} />}
+                {p.description && <Markdown text={p.description} className={DETAIL} />}
                 {(p.example !== null || p.default !== null) && (
-                  <p className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-muted-foreground">
+                  <p className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
                     {p.example !== null && (
                       <span>
                         Example <code className="font-mono text-foreground/85">{p.example}</code>
@@ -458,16 +424,16 @@ function OperationEntry({ op, commonStatuses }: { op: Operation; commonStatuses:
       {op.body && (
         <Part title="Request body">
           <div className="flex flex-col gap-2">
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               JSON
               {op.body.schema && (
                 <>
                   , <code className="font-mono text-foreground/85">{op.body.schema}</code>
                 </>
               )}
-              {op.body.required && <span className="font-medium text-warm">, required</span>}
+              {op.body.required && <span className="font-semibold text-warm">, required</span>}
             </p>
-            {op.body.description && <Markdown text={op.body.description} className={PROSE} />}
+            {op.body.description && <Markdown text={op.body.description} className={DETAIL} />}
           </div>
         </Part>
       )}
@@ -475,9 +441,9 @@ function OperationEntry({ op, commonStatuses }: { op: Operation; commonStatuses:
       <Part title="Responses">
         {op.responses.length > 0 && <Responses responses={op.responses} />}
         {op.sharesCommon && (
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Plus{" "}
-            <a href="#errors" className="text-nebula-soft underline-offset-3 hover:underline">
+            <a href="#errors" className={LINK}>
               the errors every route can give
             </a>
             : {commonStatuses.join(", ")}.
@@ -488,23 +454,13 @@ function OperationEntry({ op, commonStatuses }: { op: Operation; commonStatuses:
   );
 }
 
-const METHOD_TONES: Record<string, string> = {
-  GET: "bg-nebula/20 text-nebula-soft",
-  POST: "bg-cool/15 text-cool",
-  DELETE: "bg-destructive/15 text-destructive",
-};
-
 /** A route's method and address, with its path parameters marked, and a link to try it. */
 function Endpoint({ op }: { op: Operation }) {
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-border bg-card py-2 pr-2 pl-2.5">
-      <span
-        className={`w-14 shrink-0 rounded-md py-0.5 text-center font-mono text-[11px] leading-5 font-semibold tracking-wide ${METHOD_TONES[op.method] ?? "bg-muted text-foreground"}`}
-      >
-        {op.method}
-      </span>
+    <div className={cn(WELL, "flex items-center gap-3 py-2 pr-2 pl-3")}>
+      <Method method={op.method} />
       {/* On a narrow screen the path wraps only before a slash, never inside a word. */}
-      <code className="min-w-0 flex-1 font-mono text-sm wrap-break-word text-foreground/90">
+      <code className="min-w-0 flex-1 font-mono text-sm wrap-break-word">
         <span className="text-muted-foreground">/api/v1</span>
         {op.path.split(/(?=\/)/).map((segment, i) => (
           <Fragment key={i}>
@@ -521,11 +477,8 @@ function Endpoint({ op }: { op: Operation }) {
           </Fragment>
         ))}
       </code>
-      <a
-        href={interactiveHref(op)}
-        className="flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium text-nebula-soft transition-colors hover:bg-nebula/15 hover:text-foreground"
-      >
-        <PlayIcon className="size-3" />
+      <a href={interactiveHref(op)} className={cn(CHIP, QUIET, "shrink-0 text-nebula-soft")}>
+        <PlayIcon />
         Try it
       </a>
     </div>
@@ -535,41 +488,29 @@ function Endpoint({ op }: { op: Operation }) {
 /** The rest of a route's description, each part closed under its title. */
 function Disclosures({ topics }: { topics: Topic[] }) {
   return (
-    <div className="flex flex-col divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60">
+    <Card flush className="divide-y">
       {topics.map((topic) => (
         <details key={topic.title} className="group">
-          <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 text-[0.9375rem] font-medium text-foreground/90 transition-colors select-none hover:bg-muted/40 [&::-webkit-details-marker]:hidden">
-            <ChevronRightIcon className="size-4 shrink-0 text-nebula-soft transition-transform group-open:rotate-90" />
+          <summary className="flex cursor-pointer list-none items-center gap-3 px-5 py-3.5 text-md font-semibold transition-colors select-none hover:bg-muted [&::-webkit-details-marker]:hidden">
+            <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" />
             {inline(topic.title)}
           </summary>
-          <Markdown text={topic.text} className={`${PROSE} pr-5 pb-5 pl-11`} />
+          <Markdown text={topic.text} className={cn(DETAIL, "pr-5 pb-5 pl-12")} />
         </details>
       ))}
-    </div>
+    </Card>
   );
-}
-
-function statusTone(status: string) {
-  if (status.startsWith("2")) return "bg-nebula/15 text-nebula-soft";
-  if (status.startsWith("3")) return "bg-cool/10 text-cool";
-  if (status.startsWith("4")) return "bg-warm/10 text-warm";
-  if (status.startsWith("5")) return "bg-destructive/10 text-destructive";
-  return "bg-muted text-foreground";
 }
 
 /** Responses by status, each with what it means and the schema of its body. */
 function Responses({ responses }: { responses: Response[] }) {
   return (
-    <ul className="flex flex-col divide-y divide-border/60 border-y border-border/60">
+    <ul className="flex flex-col divide-y border-y">
       {responses.map((r) => (
         <li key={r.status} className="flex items-start gap-4 py-3.5">
-          <span
-            className={`mt-1 w-12 shrink-0 rounded-md py-0.5 text-center font-mono text-xs font-semibold ${statusTone(r.status)}`}
-          >
-            {r.status}
-          </span>
+          <Status status={r.status} className="mt-0.5" />
           <div className="flex min-w-0 flex-col gap-1">
-            {r.description && <Markdown text={r.description} className={PROSE} />}
+            {r.description && <Markdown text={r.description} className={DETAIL} />}
             {r.schema && (
               <p className="font-mono text-xs break-all text-muted-foreground">{r.schema}</p>
             )}
@@ -583,7 +524,7 @@ function Responses({ responses }: { responses: Response[] }) {
 function Part({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-4">
-      <h4 className={EYEBROW}>{title}</h4>
+      <h4 className="text-lg font-semibold">{title}</h4>
       {children}
     </div>
   );
@@ -592,21 +533,15 @@ function Part({ title, children }: { title: string; children: React.ReactNode })
 function ReferenceUnreachable() {
   const router = useRouter();
   return (
-    <main className="gutter mx-auto flex max-w-3xl flex-col gap-6 pt-[calc(var(--header-height)+3rem)] pb-24">
-      <h1 className="font-display text-3xl font-black uppercase font-stretch-125%">
-        API reference
-      </h1>
-      <Alert variant="destructive">
-        <CircleAlertIcon />
-        <AlertTitle>The reference couldn't be read from the API</AlertTitle>
-        <AlertDescription>
-          <p>It may be restarting. Try again in a moment.</p>
-          <Button variant="outline" size="sm" onClick={() => router.invalidate()}>
-            <RotateCwIcon data-icon="inline-start" />
-            Try again
-          </Button>
-        </AlertDescription>
-      </Alert>
-    </main>
+    <ContentPage width="text">
+      <PageHeading title="API reference" />
+      <Message tone="error" title="The reference couldn't be read from the API">
+        <p>It may be restarting. Try again in a moment.</p>
+        <Button size="sm" onClick={() => router.invalidate()}>
+          <RotateCwIcon />
+          Try again
+        </Button>
+      </Message>
+    </ContentPage>
   );
 }

@@ -4,7 +4,7 @@ import { cn } from "cn";
 import { formatUncertainty, formatUnit, formatValue, isCalculated } from "#/components/apps/format";
 import { Hint, ObjectLink } from "#/components/apps/parts";
 import { Badge } from "#/components/ui/badge";
-import { CHIP } from "#/components/apps/viewport/surface";
+import { CHIP } from "#/components/ui/looks";
 import {
   Table,
   TableBody,
@@ -72,10 +72,10 @@ export function PlanetTable({
   return (
     <Table className="min-w-200">
       <TableHeader>
-        <TableRow className="hover:bg-transparent">
-          <TableHead className="px-4 text-muted-foreground">Planet</TableHead>
+        <TableRow>
+          <TableHead>Planet</TableHead>
           {columns.map((c) => (
-            <TableHead key={c.label} className="align-bottom text-muted-foreground">
+            <TableHead key={c.label} className="align-bottom">
               <span className="flex items-center gap-1.5">
                 {c.label}
                 {c.hint && <Hint label={`About ${c.label}`}>{c.hint}</Hint>}
@@ -83,7 +83,7 @@ export function PlanetTable({
               {c.unit && <span className="block text-xs font-normal">{c.unit}</span>}
             </TableHead>
           ))}
-          <TableHead className="pr-4 text-right text-muted-foreground">
+          <TableHead numeric>
             <span className="sr-only">Published parameter sets</span>
           </TableHead>
         </TableRow>
@@ -102,7 +102,7 @@ export function PlanetTable({
                 planet.id === hoveredId && "bg-muted/50",
               )}
             >
-              <TableCell className="px-4 py-3 align-top">
+              <TableCell className="align-top">
                 <span className="flex items-baseline gap-2">
                   <span className="w-5 shrink-0 font-mono text-xs text-muted-foreground">
                     {shortName(planet.canonical_name) === planet.canonical_name
@@ -113,7 +113,7 @@ export function PlanetTable({
                 </span>
               </TableCell>
               {columns.map((c) => (
-                <TableCell key={c.label} className="py-3 align-top whitespace-normal">
+                <TableCell key={c.label} className="align-top whitespace-normal">
                   <ValueCell
                     measurement={c.quantities
                       .map((q) => valueOf(planet.measurements, q))
@@ -122,7 +122,7 @@ export function PlanetTable({
                   />
                 </TableCell>
               ))}
-              <TableCell className="py-3 pr-4 text-right align-top">
+              <TableCell numeric className="align-top">
                 {sets > 0 && (
                   <button
                     type="button"
@@ -150,7 +150,7 @@ function ValueCell({
   measurement: Measurement | undefined;
   unit: string | null;
 }) {
-  if (!m) return <span className="text-muted-foreground/60">—</span>;
+  if (!m) return <span className="text-muted-foreground">—</span>;
   const sign = m.limit === "upper" ? "< " : m.limit === "lower" ? "> " : "";
   // The header gives the column's unit; a value in another unit says so.
   const ownUnit = formatUnit(m.unit)?.text ?? null;
@@ -164,7 +164,7 @@ function ValueCell({
           <TooltipTrigger asChild>
             <span
               tabIndex={0}
-              className="cursor-default font-mono text-[13px] wrap-break-word tabular-nums"
+              className="cursor-default font-mono text-xs wrap-break-word tabular-nums"
             >
               {sign}
               {formatValue(m.value)}
@@ -178,18 +178,14 @@ function ValueCell({
           </TooltipContent>
         </Tooltip>
         {m.quantity === "minimum_mass" && (
-          <Badge variant="outline" className="h-4 px-1 font-mono text-[10px]">
+          <Badge variant="outline" className="font-mono">
             M sin i
           </Badge>
         )}
-        {calculated && (
-          <Badge variant="secondary" className="h-4 px-1 text-[10px]">
-            calculated
-          </Badge>
-        )}
+        {calculated && <Badge>calculated</Badge>}
       </span>
       {uncertainty && (
-        <span className="font-mono text-[11px] whitespace-nowrap text-muted-foreground tabular-nums">
+        <span className="font-mono text-2xs whitespace-nowrap text-muted-foreground tabular-nums">
           {uncertainty}
         </span>
       )}

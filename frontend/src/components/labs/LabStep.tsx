@@ -11,8 +11,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "cn";
-import { GroupLabel, toggle } from "#/components/apps/viewport/overlay";
-import { CHIP, MAIN, PLAIN_BUTTON, QUIET } from "#/components/apps/viewport/surface";
+import { toggle } from "#/components/ui/controls";
+import { GroupLabel } from "#/components/ui/facts";
+import { CHIP, MAIN, PLAIN_BUTTON, QUIET, LINK } from "#/components/ui/looks";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Textarea } from "#/components/ui/textarea";
@@ -107,9 +108,9 @@ export function LabStep<S, D>({
         source={source}
       />
 
-      <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2.5">
+      <div className="flex items-center justify-between gap-2 border-t pt-2.5">
         <div className="flex items-center gap-1.5">
-          <Button asChild variant="ghost" size="icon-xs" className="text-muted-foreground">
+          <Button asChild variant="quiet" size="icon-sm" className="text-muted-foreground">
             <PageAnchor
               link={exit}
               aria-label="Leave the activity"
@@ -305,7 +306,7 @@ function StepBody<S, D>({
       <Prompt step={step} situation={situation} />
 
       <form onSubmit={submit} className="flex flex-col gap-2">
-        <p className="text-sm leading-relaxed font-medium">{question.ask}</p>
+        <p className="text-sm leading-relaxed font-semibold">{question.ask}</p>
 
         {question.kind === "choice" && (
           <div role="radiogroup" aria-label={question.ask} className="flex flex-col gap-1.5">
@@ -385,7 +386,7 @@ function StepBody<S, D>({
           </button>
         )}
 
-        {problem && <p className="text-[13px] leading-relaxed text-warm">{problem}</p>}
+        {problem && <p className="text-xs leading-relaxed text-warm">{problem}</p>}
 
         {outcome && (
           <div
@@ -393,7 +394,7 @@ function StepBody<S, D>({
             ref={result}
             role="status"
             className={cn(
-              "flex flex-col gap-1.5 rounded-xl border px-3 py-2.5 text-[13px] leading-relaxed",
+              "flex flex-col gap-1.5 rounded-xl border px-3 py-2.5 text-xs leading-relaxed",
               outcome.verdict === "incorrect"
                 ? "border-warm/50 bg-warm/10"
                 : "border-nebula/50 bg-nebula/15",
@@ -411,7 +412,7 @@ function StepBody<S, D>({
                 href={step.link.href}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 self-start text-nebula-soft underline-offset-3 hover:underline"
+                className={cn(LINK, "inline-flex items-center gap-1 self-start")}
               >
                 {step.link.label}
                 <ExternalLinkIcon className="size-3" />
@@ -469,7 +470,7 @@ function Report<S, D>({
             <li key={s.id}>
               <PageAnchor
                 link={link(i)}
-                className="flex items-baseline justify-between gap-3 rounded-md px-1.5 py-1.5 text-[13px] hover:bg-white/7"
+                className="flex items-baseline justify-between gap-3 rounded-md px-1.5 py-1.5 text-xs hover:bg-muted"
               >
                 <span className="min-w-0 truncate">
                   {i + 1}. {s.title}

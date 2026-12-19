@@ -19,7 +19,7 @@ export function Hero() {
         {/*
          * The wordmark stays outside the heading: search engines read its letters ("RCOSMOS",
          * the A being drawn) whatever aria-hidden says, so the heading names Arcosmos in text.
-         * It reads "Arcosmos: One API for Astronomical Data", what the site always calls it
+         * It reads "Arcosmos: One API for astronomical data", what the site always calls it
          * (SITE_SUMMARY in lib/site.ts), so the name is learned with what it names.
          */}
         <div className="flex flex-col items-center gap-[clamp(0.75rem,1.6vw,1.5rem)]">
@@ -27,8 +27,8 @@ export function Hero() {
           <h1>
             <span className="sr-only">Arcosmos: </span>
             {/* Capped at 15.5em so the title balances onto two lines on wide screens. */}
-            <span className="block max-w-[15.5em] font-display text-[clamp(1.75rem,3.6vw,3.75rem)] leading-[0.95] font-black text-balance font-stretch-125% text-white uppercase text-shadow-[0_0_30px_rgb(5_6_12/0.9),0_0_8px_rgb(5_6_12/0.8)]">
-              One API for Astronomical Data
+            <span className="heading block max-w-[15.5em] text-shadow-void text-5xl text-white">
+              One API for astronomical data
             </span>
           </h1>
         </div>
@@ -36,10 +36,10 @@ export function Hero() {
           ESA's Gaia, SIMBAD, VizieR and the NASA Exoplanet Archive in one schema. Ask for any star
           or exoplanet by name: uncertainties kept, every value traced to its catalog release.
         </p>
-        <Button asChild size="lg" className="h-12 px-5.5 text-[15px] font-semibold">
+        <Button variant="main" asChild size="xl">
           <a href="#api">
             See the API
-            <ArrowDownIcon data-icon="inline-end" />
+            <ArrowDownIcon />
           </a>
         </Button>
       </div>

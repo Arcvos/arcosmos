@@ -1,13 +1,9 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import {
-  Code,
-  GuidePage,
-  LINK_CLASS,
-  List,
-  Note,
-  Section,
-  Snippet,
-} from "#/components/docs/guides/GuidePage";
+import { CodeBox } from "#/components/docs/CodeBox";
+import { PageSection } from "#/components/layout/ContentPage";
+import { Code, List, Note } from "#/components/ui/prose";
+import { LINK } from "#/components/ui/looks";
+import { GuidePage } from "#/components/docs/guides/GuidePage";
 import { ErrorTable, MethodReference } from "#/components/docs/guides/SdkReference";
 import { guideHead } from "#/components/docs/guides/guides";
 
@@ -133,8 +129,8 @@ function TypeScriptGuide() {
         </p>
       }
     >
-      <Section id="install" title="Install">
-        <Snippet code={INSTALL} lang="bash" label="Copy the install command" />
+      <PageSection id="install" title="Install">
+        <CodeBox code={INSTALL} lang="bash" label="Copy the install command" />
         <p>
           Or <Code>pnpm add</Code>, <Code>yarn add</Code>, <Code>bun add</Code>, or{" "}
           <Code>deno add npm:@arcosmos/sdk</Code>. It runs anywhere with <Code>fetch</Code>: Node
@@ -146,76 +142,76 @@ function TypeScriptGuide() {
           changelog are in{" "}
           <a
             href="https://github.com/Arcvos/arcosmos/tree/master/packages/sdk#readme"
-            className={LINK_CLASS}
+            className={LINK}
           >
             the repository
           </a>
           , under the Apache 2.0 license.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="client" title="Make a client">
+      <PageSection id="client" title="Make a client">
         <p>
           The client needs an API key, which you{" "}
-          <Link to="/api-keys" className={LINK_CLASS}>
+          <Link to="/api-keys" className={LINK}>
             create on your account
           </Link>
           . Given none, it reads <Code>ARCOSMOS_API_KEY</Code> from the environment:
         </p>
-        <Snippet code={CLIENT} lang="ts" label="Copy the setup" />
+        <CodeBox code={CLIENT} lang="ts" label="Copy the setup" />
         <p>
           Where there is no <Code>process.env</Code>, as in a Worker, pass the key yourself. With no
           key at all, the constructor throws at once rather than at the first request.
         </p>
-        <Snippet code={CLIENT_WORKER} lang="ts" label="Copy the setup" />
+        <CodeBox code={CLIENT_WORKER} lang="ts" label="Copy the setup" />
         <Note>
           Keep your key on a server. A key in code that a browser downloads is anyone's to use.
         </Note>
-      </Section>
+      </PageSection>
 
-      <Section id="first-request" title="Fetch an object">
+      <PageSection id="first-request" title="Fetch an object">
         <p>
           <Code>objects.get</Code> takes any name, designation or object id, and returns the object
           with every identifier it goes by and every value each catalog publishes for it:
         </p>
-        <Snippet code={FIRST} lang="ts" label="Copy the example" />
+        <CodeBox code={FIRST} lang="ts" label="Copy the example" />
         <p>
           Every answer is <Code>{"{ data, metadata }"}</Code>, typed from the API's OpenAPI
           document, with each field's description as its doc comment, so your editor completes and
           explains every field. <Code>Schemas</Code> names each shape, for your own functions:
         </p>
-        <Snippet code={TYPES} lang="ts" label="Copy the example" />
+        <CodeBox code={TYPES} lang="ts" label="Copy the example" />
         <p>
           Nothing is parsed or converted for you: values come as published, with their units,
           uncertainties and sources.{" "}
-          <Link to="/docs/guides/measurements" className={LINK_CLASS}>
+          <Link to="/docs/guides/measurements" className={LINK}>
             Measurements and units
           </Link>{" "}
           says how to read them.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="calls" title="How a method is called">
+      <PageSection id="calls" title="How a method is called">
         <p>
           Methods are grouped and named as the API's paths are: <Code>objects.nearby</Code> is{" "}
           <Code>GET /objects/{"{identifier}"}/nearby</Code>. A method takes the path's parameters
           first, then the query or body as one object, with the API's own parameter names in
           snake_case, then options for the request.
         </p>
-        <Snippet code={CALLS} lang="ts" label="Copy the example" />
+        <CodeBox code={CALLS} lang="ts" label="Copy the example" />
         <p>
           Your editor knows each method's parameters, and which values each takes. An unknown
           parameter is a type error, and the client refuses it before sending anything.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="pages" title="Lists in pages">
+      <PageSection id="pages" title="Lists in pages">
         <p>
           A route that lists things returns a <Code>Paged</Code>. Await it for the first page, or
           iterate it with <Code>for await</Code> for every result: it follows each page's{" "}
           <Code>next_cursor</Code> with the same query until the last.
         </p>
-        <Snippet code={PAGES} lang="ts" label="Copy the example" />
+        <CodeBox code={PAGES} lang="ts" label="Copy the example" />
         <List>
           <li>
             Nothing is sent until it is awaited or iterated, and the first page is asked for once.
@@ -229,9 +225,9 @@ function TypeScriptGuide() {
             your quota.
           </li>
         </List>
-      </Section>
+      </PageSection>
 
-      <Section id="values" title="Quantities and positions">
+      <PageSection id="values" title="Quantities and positions">
         <p>
           A quantity you send is text with a unit, as the API takes it (<Code>"10 ly"</Code>,{" "}
           <Code>"30 arcsec"</Code>), or a <Code>Quantity</Code> from{" "}
@@ -243,7 +239,7 @@ function TypeScriptGuide() {
           Two helpers turn values in an answer into that package's types, to convert units,
           propagate errors or change frames:
         </p>
-        <Snippet code={VALUES} lang="ts" label="Copy the example" />
+        <CodeBox code={VALUES} lang="ts" label="Copy the example" />
         <List>
           <li>
             <Code>quantity(measurement, kind?)</Code> keeps the measurement's limit and its
@@ -257,9 +253,9 @@ function TypeScriptGuide() {
             it can be moved to another epoch with <Code>applySpaceMotion</Code>.
           </li>
         </List>
-      </Section>
+      </PageSection>
 
-      <Section id="errors" title="Errors and retries">
+      <PageSection id="errors" title="Errors and retries">
         <p>
           An answer the API gives instead of data throws an <Code>ArcosmosError</Code>, with the
           HTTP <Code>status</Code>, the API's <Code>code</Code> and <Code>message</Code>, and the{" "}
@@ -267,11 +263,11 @@ function TypeScriptGuide() {
           that code's. A request that gets no answer at all throws a <Code>ConnectionError</Code>,
           with <Code>timedOut</Code> set when it ran past its timeout.
         </p>
-        <Snippet code={ERRORS} lang="ts" label="Copy the example" />
+        <CodeBox code={ERRORS} lang="ts" label="Copy the example" />
         <ErrorTable lang="ts" />
         <List>
           <li>
-            <strong className="font-medium text-foreground">Retries:</strong> a{" "}
+            <strong className="font-semibold text-foreground">Retries:</strong> a{" "}
             <Code>rate_limited</Code> answer is retried after its <Code>Retry-After</Code>, and a
             502, 503, 504 or failed connection after a backoff, up to <Code>maxRetries</Code> times
             (2 by default).
@@ -286,36 +282,36 @@ function TypeScriptGuide() {
             <Code>resetsAt</Code>, from the last response that carried them, or null before one has.
           </li>
         </List>
-      </Section>
+      </PageSection>
 
-      <Section id="options" title="Options">
-        <Snippet code={OPTIONS} lang="ts" label="Copy the example" />
+      <PageSection id="options" title="Options">
+        <CodeBox code={OPTIONS} lang="ts" label="Copy the example" />
         <p>
           A request's options override the client's for that request alone. Its <Code>signal</Code>{" "}
           abandons it, and the retries waiting after it.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="any-operation" title="Any operation by its id">
+      <PageSection id="any-operation" title="Any operation by its id">
         <p>
           <Code>astro.request</Code> sends any operation by its operationId, typed as the methods
           are. The ids are the anchors of the routes in the{" "}
-          <Link to="/docs/api" className={LINK_CLASS}>
+          <Link to="/docs/api" className={LINK}>
             API reference
           </Link>
           :
         </p>
-        <Snippet code={REQUEST} lang="ts" label="Copy the example" />
-      </Section>
+        <CodeBox code={REQUEST} lang="ts" label="Copy the example" />
+      </PageSection>
 
-      <Section id="methods" title="Every method">
+      <PageSection id="methods" title="Every method">
         <p>
           Every method of the client, by group. Each is one route of the API and links to it in the
           reference, which documents every parameter and field. Each also takes the request's
           options last, and a paged one returns a <Code>Paged</Code>.
         </p>
         <MethodReference lang="ts" />
-      </Section>
+      </PageSection>
     </GuidePage>
   );
 }

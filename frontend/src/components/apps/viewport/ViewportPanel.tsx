@@ -13,12 +13,12 @@ import { cn } from "cn";
 import { ApiCallsSheet, type ApiCall } from "#/components/apps/ApiCallsSheet";
 import { headingLead } from "#/components/apps/head-text";
 import type { AppRoute, Example } from "#/components/apps/SearchForm";
+import { Facts, FINE_PRINT, type Fact } from "#/components/ui/facts";
+import { FOCUS, GLASS, PLAIN_BUTTON, ROUND_BUTTON } from "#/components/ui/looks";
 import { CARD, CardHeading, CardScroll, NotesFold, type CardNote, type Figure } from "./card";
 import { Dock, ExamplesMenu, type ExampleLink, type HelpItem } from "./Dock";
 import { Interface } from "./Interface";
-import { Facts, FINE_PRINT, type Fact } from "./overlay";
 import { PanelSearch, type KeptSearch } from "./SearchBox";
-import { FOCUS, GLASS, PLAIN_BUTTON, ROUND_BUTTON } from "./surface";
 import { useViewport } from "./Viewport";
 
 export type { ExampleLink, HelpItem } from "./Dock";
@@ -100,7 +100,7 @@ interface OwnSearch {
 /** A section of the card. */
 const SECTION = "relative flex min-w-0 flex-col gap-3.5 px-3.5 py-3.5 md:gap-4 md:px-5 md:py-5";
 /** The hairline between two of them. */
-const RULE = "border-t border-white/10";
+const RULE = "border-t";
 
 /**
  * A visual app's interface (Interface): its search, its card and its tools. The card says
@@ -190,7 +190,7 @@ export function ViewportPanel(
     <div className="flex w-full flex-col gap-3">
       <div className="w-full md:max-w-102">{search}</div>
       {(header || notices.length > 0 || children || examples.length > 0) && (
-        <div className={cn(GLASS, "flex flex-col rounded-[18px]")}>
+        <div className={cn(GLASS, "flex flex-col rounded-2xl")}>
           <section aria-label="Result" className={SECTION}>
             {header && <Result header={header} notices={notices} columns={4} />}
             {!header && <Notices notices={notices} />}
@@ -411,7 +411,7 @@ function OverVisual({
         className={cn(
           GLASS,
           FOCUS,
-          "pointer-events-auto flex h-11 min-w-0 items-center gap-2.5 rounded-xl px-3.5 text-sm transition-colors hover:bg-[rgb(28_29_36/0.92)]",
+          "pointer-events-auto flex h-11 min-w-0 items-center gap-2.5 rounded-xl px-3.5 text-sm transition-colors hover:bg-control/92",
           "max-md:absolute max-md:bottom-2 max-md:left-2 max-md:max-w-[calc(100%-1rem)] md:max-w-full md:shrink-0 md:self-start",
           open && "hidden",
         )}
@@ -492,7 +492,7 @@ export function Notices({ notices }: { notices: Notice[] }) {
         <p
           key={i}
           className={cn(
-            "flex items-start gap-2 text-[13px] leading-snug",
+            "flex items-start gap-2 text-xs leading-snug",
             n.tone === "error" ? "text-destructive" : "text-muted-foreground",
           )}
         >

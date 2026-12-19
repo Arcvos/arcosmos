@@ -13,8 +13,8 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
 import { usePortalContainer } from "#/components/ui/portal-container";
+import { GLASS, MENU } from "#/components/ui/looks";
 import type { KeptSearch } from "./SearchBox";
-import { GLASS, MENU } from "./surface";
 import { ButtonWord, useViewport } from "./Viewport";
 
 /** One line of the ? popover: a key or gesture, and what it does. */
@@ -76,7 +76,7 @@ export function Dock({
         "max-lg:absolute max-lg:flex-col max-lg:rounded-xl max-lg:p-0.5",
         menu ? "max-lg:top-3 max-lg:right-17 max-lg:z-10" : "max-lg:top-18 max-lg:right-3",
         "lg:items-center",
-        "[&_button]:size-10.5 [&_button]:rounded-[10px] [&_button]:text-foreground/90 [&_button]:hover:bg-white/10 [&_button]:hover:text-foreground [&_button]:aria-expanded:bg-white/12 [&_button]:aria-pressed:bg-nebula/40 lg:[&_button]:size-11 [&_button_svg]:size-5",
+        "[&_button]:size-10.5 [&_button]:rounded-lg [&_button]:text-foreground/85 [&_button]:hover:bg-secondary [&_button]:hover:text-foreground [&_button]:aria-expanded:bg-white/12 [&_button]:aria-pressed:bg-nebula/40 lg:[&_button]:size-11 [&_button]:text-sm [&_button_svg]:size-4",
         // Pinching and scrolling zoom a small screen.
         "max-lg:[&_[data-control=zoom]]:hidden",
         !more && "max-lg:[&_[data-control=hide]]:hidden",
@@ -102,7 +102,7 @@ export function Dock({
           calls={calls}
           trigger={
             <Button
-              variant="ghost"
+              variant="quiet"
               size="icon"
               aria-label="API calls"
               title="The API calls behind this page"
@@ -114,7 +114,7 @@ export function Dock({
         />
       </div>
       <Button
-        variant="ghost"
+        variant="quiet"
         size="icon"
         aria-label={more ? "Fewer tools" : "More tools"}
         aria-expanded={more}
@@ -135,7 +135,7 @@ export function HelpButton({ items }: { items: HelpItem[] }) {
     <PopoverPrimitive.Root>
       <PopoverPrimitive.Trigger asChild>
         <Button
-          variant="ghost"
+          variant="quiet"
           size="icon"
           aria-label="Keys and gestures"
           title="Keys and gestures"
@@ -152,10 +152,10 @@ export function HelpButton({ items }: { items: HelpItem[] }) {
           className={cn(MENU, "w-80 max-w-[calc(100vw-1rem)] p-4")}
         >
           <p className="text-sm font-semibold">Keys and gestures</p>
-          <dl className="mt-2.5 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[13px] leading-snug">
+          <dl className="mt-2.5 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-xs leading-snug">
             {items.map((item) => (
               <Fragment key={`${item.keys}|${item.does}`}>
-                <dt className="font-semibold text-foreground/90">{item.keys}</dt>
+                <dt className="font-semibold text-foreground/85">{item.keys}</dt>
                 <dd className="text-muted-foreground">{item.does}</dd>
               </Fragment>
             ))}
@@ -182,7 +182,7 @@ export function ExamplesMenu({
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         {trigger ?? (
-          <Button variant="ghost" size="icon" aria-label="Examples" title="Examples to try">
+          <Button variant="quiet" size="icon" aria-label="Examples" title="Examples to try">
             <SparklesIcon />
             {word && <ButtonWord>Examples</ButtonWord>}
           </Button>
@@ -200,10 +200,10 @@ export function ExamplesMenu({
               to={e.to}
               // Each app's search type differs; `search` holds only keys its own route declares.
               search={e.search as { q: string }}
-              className="flex flex-col items-start gap-0.5 rounded-[10px] px-3 py-2 leading-snug focus:bg-white/10"
+              className="flex flex-col items-start gap-0.5 rounded-lg px-3 py-2 leading-snug focus:bg-secondary"
             >
               <span className="text-sm font-semibold text-foreground">{e.label}</span>
-              <span className="text-[13px] text-muted-foreground">{e.shows}</span>
+              <span className="text-xs text-muted-foreground">{e.shows}</span>
             </Link>
           </DropdownMenuItem>
         ))}

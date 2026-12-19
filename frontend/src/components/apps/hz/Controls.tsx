@@ -1,11 +1,6 @@
 import { Hint } from "#/components/apps/parts";
-import {
-  GroupLabel,
-  SELECT,
-  Slider,
-  toggle,
-  ToggleButton,
-} from "#/components/apps/viewport/overlay";
+import { SELECT, Slider, toggle, ToggleButton } from "#/components/ui/controls";
+import { GroupLabel } from "#/components/ui/facts";
 import { SIZE_CLASSES, SIZE_LABELS, type SizeClass } from "./chart";
 import { SIZE_LOOKS } from "./draw";
 import { DISTANCES, METHODS, sizesOf, type HzSearch } from "./search";

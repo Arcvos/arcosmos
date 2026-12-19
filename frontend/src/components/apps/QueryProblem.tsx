@@ -3,13 +3,14 @@ import { OrbitIcon, SearchXIcon, SplitIcon, TelescopeIcon } from "lucide-react";
 import type { Candidate, Suggestion } from "api/rpc";
 import { cn } from "cn";
 import { Card } from "#/components/ui/card";
+import { GroupLabel } from "#/components/ui/facts";
+import { Message } from "#/components/ui/message";
+import { LINK } from "#/components/ui/looks";
 import type { ObjectError } from "./lookup/types";
 import { ApiCallsSheet, type ApiCall } from "./ApiCallsSheet";
 import { formatConfidence, nameMatchLabel } from "./format";
-import { Problem } from "./PageCards";
 import { ObjectLink, TypeBadge } from "./parts";
 import { Examples, type AppRoute, type Example } from "./SearchForm";
-import { GroupLabel } from "./viewport/overlay";
 
 /** The errors an app's first call can return: any object route's, and /system's and /nearby's own. */
 export type QueryError =
@@ -37,11 +38,7 @@ export function QueryProblem({
   examples: Example[];
 }) {
   const lookup = (
-    <Link
-      to="/apps/lookup"
-      search={{ q: query }}
-      className="font-semibold text-nebula-soft underline-offset-3 hover:underline"
-    >
+    <Link to="/apps/lookup" search={{ q: query }} className={cn(LINK, "font-semibold")}>
       Open it in the object lookup
     </Link>
   );
@@ -51,13 +48,13 @@ export function QueryProblem({
         <Candidates message={error.message} candidates={error.details.candidates} to={to} />
       ) : error.code === "not_found" ? (
         <>
-          <Problem icon={SearchXIcon} title={<>No object is known by “{query}”</>}>
+          <Message icon={SearchXIcon} title={<>No object is known by “{query}”</>}>
             <p>
               Names are matched ignoring case, spacing, punctuation and common spelling variants.
               Designations need their catalog prefix, such as <code>HD 10700</code>,{" "}
               <code>HIP 8102</code> or <code>Gaia DR3 …</code>.
             </p>
-          </Problem>
+          </Message>
           {error.details?.suggestions && error.details.suggestions.length > 0 && (
             <Suggestions suggestions={error.details.suggestions} to={to} />
           )}
@@ -65,15 +62,15 @@ export function QueryProblem({
         </>
       ) : error.code === "not_a_system" ? (
         <>
-          <Problem icon={OrbitIcon} title={<>“{query}” isn't a star system</>}>
+          <Message icon={OrbitIcon} title={<>“{query}” isn't a star system</>}>
             <p>{error.message}</p>
             {lookup}
-          </Problem>
+          </Message>
           <Tries label="Or try one of these systems" to={to} examples={examples} />
         </>
       ) : error.code === "outside_coverage" ? (
         <>
-          <Problem icon={TelescopeIcon} title={<>“{query}” is beyond the nearby-stars catalog</>}>
+          <Message icon={TelescopeIcon} title={<>“{query}” is beyond the nearby-stars catalog</>}>
             <p>{error.message}</p>
             <p>
               The map draws stars from CNS5 and the Gaia Catalogue of Nearby Stars, which reach
@@ -81,17 +78,17 @@ export function QueryProblem({
               orbits.
             </p>
             {lookup}
-          </Problem>
+          </Message>
           <Tries label="Or try one of these" to={to} examples={examples} />
         </>
       ) : error.code === "invalid_request" ? (
-        <Problem tone="error" title="That query can't be looked up">
+        <Message tone="error" title="That query can't be looked up">
           <p>{error.details.issues.map((issue) => issue.message).join(" ")}</p>
-        </Problem>
+        </Message>
       ) : (
-        <Problem tone="error" title="The API couldn't answer">
+        <Message tone="error" title="The API couldn't answer">
           <p>{error.message}</p>
-        </Problem>
+        </Message>
       )}
       <ApiCallsSheet origin={origin} calls={calls} />
     </div>
@@ -127,10 +124,10 @@ export function Suggestions({
       <ul className="flex flex-wrap gap-2">
         {suggestions.map((s) => (
           <li key={s.id}>
-            <Card size="sm" className="flex-row items-baseline gap-2 px-3 py-2">
+            <Card size="sm" className="flex-row items-baseline">
               <ObjectLink object={s} to={to} />
               {s.name !== s.canonical_name && (
-                <span className="text-[13px] text-muted-foreground">as {s.name}</span>
+                <span className="text-xs text-muted-foreground">as {s.name}</span>
               )}
               <TypeBadge type={s.object_type} />
             </Card>
@@ -152,18 +149,18 @@ function Candidates({
 }) {
   return (
     <div className="flex w-full flex-col gap-4">
-      <Problem icon={SplitIcon} title="Which one did you mean?">
+      <Message icon={SplitIcon} title="Which one did you mean?">
         <p>{message} The API answers 300 and lists them, rather than guess.</p>
-      </Problem>
+      </Message>
       <ul className="grid gap-3 sm:grid-cols-2">
         {candidates.map((c) => (
           <li key={c.id} className="flex">
-            <Card size="sm" className="w-full gap-2 px-4 transition-colors hover:ring-nebula/50">
+            <Card size="sm" className="w-full transition-colors hover:ring-nebula/50">
               <div className="flex items-start justify-between gap-2">
                 <ObjectLink object={c} to={to} className="text-base" />
                 <TypeBadge type={c.object_type} />
               </div>
-              <p className="text-[13px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Matched <span className="font-mono text-foreground/85">{c.matched_identifier}</span>
                 , {nameMatchLabel(c.match)}. Confidence {formatConfidence(c.confidence)}.
               </p>

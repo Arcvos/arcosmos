@@ -63,9 +63,9 @@ export function SignInButtons({
         <Button
           key={id}
           type="button"
-          variant="outline"
+          variant="plain"
           size="lg"
-          className="h-11 justify-center gap-3"
+          className="gap-3"
           disabled={pending !== null}
           onClick={() => signIn(id)}
         >

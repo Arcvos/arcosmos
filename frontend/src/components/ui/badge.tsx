@@ -1,44 +1,34 @@
-import * as React from "react";
-import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "cn";
 import { Slot } from "radix-ui";
+import { cn } from "cn";
 
-const badgeVariants = cva(
-  "group/badge inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-4xl border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-all focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-3!",
-  {
-    variants: {
-      variant: {
-        default: "bg-primary text-primary-foreground [a]:hover:bg-primary/80",
-        secondary: "bg-secondary text-secondary-foreground [a]:hover:bg-secondary/80",
-        destructive:
-          "bg-destructive/10 text-destructive focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:focus-visible:ring-destructive/40 [a]:hover:bg-destructive/20",
-        outline: "border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground",
-        ghost: "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
-        link: "text-primary underline-offset-4 hover:underline",
-      },
-    },
-    defaultVariants: {
-      variant: "default",
-    },
-  },
-);
+const VARIANTS = {
+  /** What matters most of the thing it's on: new, current, yours. */
+  main: "border-transparent bg-nebula/25 text-nebula-soft",
+  /** A plain fact: a release, a version, a method. */
+  plain: "border-transparent bg-secondary text-foreground/85",
+  /** A kind or a state, quieter: a type, revoked. */
+  outline: "border-input text-foreground/85",
+  /** Something to know before trusting it. */
+  warn: "border-transparent bg-warm/15 text-warm",
+} as const;
 
-function Badge({
+/** A word or two on a name or a row, never a button. */
+export function Badge({
   className,
-  variant = "default",
+  variant = "plain",
   asChild = false,
   ...props
-}: React.ComponentProps<"span"> & VariantProps<typeof badgeVariants> & { asChild?: boolean }) {
-  const Comp = asChild ? Slot.Root : "span";
-
+}: React.ComponentProps<"span"> & { variant?: keyof typeof VARIANTS; asChild?: boolean }) {
+  const Element = asChild ? Slot.Root : "span";
   return (
-    <Comp
+    <Element
       data-slot="badge"
-      data-variant={variant}
-      className={cn(badgeVariants({ variant }), className)}
+      className={cn(
+        "inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 rounded-full border px-2 text-2xs font-semibold whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring [&>svg]:size-3 [&>svg]:shrink-0",
+        VARIANTS[variant],
+        className,
+      )}
       {...props}
     />
   );
 }
-
-export { Badge, badgeVariants };

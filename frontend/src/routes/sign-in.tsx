@@ -1,9 +1,13 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { ArrowRightIcon, CircleAlertIcon } from "lucide-react";
+import { ArrowRightIcon } from "lucide-react";
+import { cn } from "cn";
 import { SignInButtons } from "#/components/auth/SignInButtons";
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
+import { ContentPage, PageHeading } from "#/components/layout/ContentPage";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
+import { FINE_PRINT } from "#/components/ui/facts";
+import { LINK } from "#/components/ui/looks";
+import { Message } from "#/components/ui/message";
 import { authClient } from "#/lib/auth-client";
 import { authorizeAgain, connectRequestOf } from "#/lib/oauth-request";
 
@@ -63,46 +67,35 @@ function SignInPage() {
   const next = connect ? authorizeAgain(connect) : redirect;
 
   return (
-    <main className="relative isolate flex min-h-svh items-center pt-(--header-height) pb-24">
-      <div
-        aria-hidden="true"
-        className="absolute inset-x-0 top-0 -z-10 h-128 bg-[radial-gradient(60%_70%_at_50%_0%,color-mix(in_oklab,var(--color-nebula)_24%,transparent),transparent_70%)]"
-      />
-      <div className="gutter mx-auto flex w-full max-w-sm flex-col gap-6 pt-12">
-        <div className="flex flex-col gap-2 text-center">
-          <h1 className="font-display text-[clamp(1.75rem,4vw,2.5rem)] leading-none font-black font-stretch-125% uppercase">
-            Sign in
-          </h1>
-          <p className="text-sm text-muted-foreground">
+    <ContentPage width="narrow">
+      <div className="flex flex-col gap-6">
+        <PageHeading title="Sign in" align="center">
+          <p>
             {connect
               ? "Sign in to connect an app to your Arcosmos account. You'll see what it asks for next, and choose whether to allow it. The first time, this makes your account."
               : "Sign in to create API keys and see what each one has been used for. The first time, this makes your account."}
           </p>
-        </div>
+        </PageHeading>
 
         {error && (
-          <Alert variant="destructive">
-            <CircleAlertIcon />
-            <AlertTitle>You're not signed in</AlertTitle>
-            <AlertDescription>
-              {ERRORS[error] ?? `Signing in didn't finish (${error}). Try again.`}
-            </AlertDescription>
-          </Alert>
+          <Message tone="error" title="You're not signed in">
+            <p>{ERRORS[error] ?? `Signing in didn't finish (${error}). Try again.`}</p>
+          </Message>
         )}
 
-        <Card className="gap-4 px-5 py-5">
+        <Card>
           {/* An app that asks for a fresh sign-in gets one, even from someone signed in. */}
           {session && !connect?.signInAgain ? (
             <div className="flex flex-col gap-3 text-sm">
               <p>
-                You're signed in as <span className="font-medium">{session.user.name}</span>{" "}
+                You're signed in as <span className="font-semibold">{session.user.name}</span>{" "}
                 <span className="text-muted-foreground">({session.user.email})</span>.
               </p>
-              <Button asChild size="lg">
+              <Button variant="main" asChild size="lg">
                 {/* Any path on this site, so not a typed route link. */}
                 <a href={next}>
                   Continue
-                  <ArrowRightIcon data-icon="inline-end" />
+                  <ArrowRightIcon />
                 </a>
               </Button>
             </div>
@@ -111,14 +104,14 @@ function SignInPage() {
           )}
         </Card>
 
-        <p className="text-center text-xs leading-relaxed text-muted-foreground">
+        <p className={cn(FINE_PRINT, "text-center")}>
           Arcosmos asks GitHub or Google only for your name, email address and picture. The{" "}
-          <Link to="/privacy" className="underline underline-offset-4 hover:text-foreground">
+          <Link to="/privacy" className={LINK}>
             privacy policy
           </Link>{" "}
           says what's kept, and for how long.
         </p>
       </div>
-    </main>
+    </ContentPage>
   );
 }

@@ -11,11 +11,11 @@ import {
   TableRow,
 } from "#/components/ui/table";
 import { COMPARISON_IMAGE_LICENSE, type ShareImage } from "#/lib/share-images";
+import { LINK } from "#/components/ui/looks";
 import type { ComparisonArticle } from "./article";
 
-const HEADING =
-  "font-display text-[clamp(1.1rem,2vw,1.35rem)] leading-tight font-black text-foreground font-stretch-125%";
-const PROSE = "max-w-[72ch] text-base leading-relaxed text-foreground/90";
+const HEADING = "heading text-xl text-foreground";
+const PROSE = "max-w-[72ch] text-base leading-relaxed text-foreground/85";
 
 /**
  * A comparison's article (article.ts), under the drawing: the answer and its numbers, the
@@ -51,7 +51,7 @@ export function ArticleView({
           {article.question}
         </h2>
         <p className={PROSE}>{article.answer.join(" ")}</p>
-        <div className="max-w-3xl overflow-hidden rounded-xl border border-border/60">
+        <div className="max-w-3xl overflow-hidden rounded-xl border">
           <Table className="tabular-nums">
             <TableHeader>
               <TableRow>
@@ -59,7 +59,7 @@ export function ArticleView({
                   <span className="sr-only">Quantity</span>
                 </TableHead>
                 {names.map((name, i) => (
-                  <TableHead key={i} className="text-right">
+                  <TableHead key={i} numeric>
                     {inProse(name, true)}
                   </TableHead>
                 ))}
@@ -70,7 +70,7 @@ export function ArticleView({
                 <TableRow key={row.label}>
                   <TableCell className="text-muted-foreground">{row.label}</TableCell>
                   {row.values.map((value, i) => (
-                    <TableCell key={i} className="text-right font-mono text-[13px]">
+                    <TableCell key={i} numeric className="font-mono text-xs">
                       {value}
                     </TableCell>
                   ))}
@@ -79,7 +79,7 @@ export function ArticleView({
             </TableBody>
           </Table>
         </div>
-        <p className="max-w-[72ch] text-[13px] text-muted-foreground">
+        <p className="max-w-[72ch] text-xs text-muted-foreground">
           Radii as their sources give them, or as Arcosmos computes them from published
           measurements, rounded to their uncertainty. Diameters, volumes and ratios are worked out
           from the radii, with their uncertainty carried through.
@@ -92,15 +92,15 @@ export function ArticleView({
               width={1200}
               height={630}
               loading="lazy"
-              className="h-auto w-full rounded-xl border border-border/60"
+              className="h-auto w-full rounded-xl border"
             />
-            <figcaption className="text-[13px] leading-relaxed text-muted-foreground">
+            <figcaption className="text-xs leading-relaxed text-muted-foreground">
               {sentence} Drawn to scale from the radii above. Free to reuse under{" "}
               <a
                 href={COMPARISON_IMAGE_LICENSE.url}
                 rel="license noopener"
                 target="_blank"
-                className="text-foreground/80 underline underline-offset-2 hover:text-foreground"
+                className={LINK}
               >
                 {COMPARISON_IMAGE_LICENSE.name}
               </a>

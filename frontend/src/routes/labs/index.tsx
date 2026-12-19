@@ -1,4 +1,5 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
+import { LINK } from "#/components/ui/looks";
 import { LabCard } from "#/components/labs/LabCard";
 import { LabsHeading, LabsPage, LabsSection, Point } from "#/components/labs/LabPages";
 import { LABS, UPCOMING, labPage } from "#/lib/labs";
@@ -20,7 +21,7 @@ export const Route = createFileRoute("/labs/")({
 function Classroom() {
   return (
     <LabsPage>
-      <LabsHeading title="Labs on Real Data">
+      <LabsHeading title="Labs on real data">
         <p>
           Labs for introductory astronomy, built on the same instruments as the apps on this site.
           Students work on real catalog data, a step at a time, and every answer is checked against
@@ -94,7 +95,7 @@ function Classroom() {
           </Point>
           <Point title="Built on free instruments">
             The instruments themselves stay free for anyone, under{" "}
-            <Link to="/apps" className="text-nebula-soft underline-offset-3 hover:underline">
+            <Link to="/apps" className={LINK}>
               Apps
             </Link>
             . A lab adds the activities, the checking and the report.

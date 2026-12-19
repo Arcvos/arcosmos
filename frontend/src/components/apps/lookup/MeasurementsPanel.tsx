@@ -72,7 +72,7 @@ export function MeasurementsPanel({
         <section key={group} className="flex flex-col gap-3">
           <PanelHeading>{group}</PanelHeading>
           {GROUP_NOTES[group] && <PanelNote>{GROUP_NOTES[group]}</PanelNote>}
-          <Card className="py-0">
+          <Card flush>
             <Table className="table-fixed min-w-180">
               <colgroup>
                 <col className="w-[19%]" />
@@ -82,12 +82,12 @@ export function MeasurementsPanel({
                 <col className="w-[18%]" />
               </colgroup>
               <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className="px-4 text-muted-foreground">Quantity</TableHead>
-                  <TableHead className="text-muted-foreground">Value</TableHead>
-                  <TableHead className="text-muted-foreground">Uncertainty</TableHead>
-                  <TableHead className="text-muted-foreground">Source</TableHead>
-                  <TableHead className="pr-4 text-muted-foreground">Reference</TableHead>
+                <TableRow>
+                  <TableHead>Quantity</TableHead>
+                  <TableHead>Value</TableHead>
+                  <TableHead>Uncertainty</TableHead>
+                  <TableHead>Source</TableHead>
+                  <TableHead>Reference</TableHead>
                 </TableRow>
               </TableHeader>
               {quantities.map((rows) => (
@@ -105,29 +105,30 @@ export function MeasurementsPanel({
 function QuantityBody({ rows, catalogs }: { rows: QuantityRows; catalogs: CatalogInfo[] }) {
   const info = quantityInfo(rows.quantity);
   return (
-    <tbody className="border-b border-border/70 last:border-0">
+    <tbody className="border-b last:border-0">
       {rows.measurements.map((m, i) => (
         // TableCell centers its content; these rows align to the top, so each value lines
         // up with its source and reference however the cells wrap.
-        <TableRow key={i} className="border-0 hover:bg-muted/30">
+        <TableRow key={i} className="border-0">
           {i === 0 && (
-            <TableCell rowSpan={rows.measurements.length} className="px-4 py-3 align-top">
-              <span className="flex items-center gap-1.5 font-medium whitespace-normal">
+            <TableCell rowSpan={rows.measurements.length} className="align-top">
+              <span className="flex items-center gap-1.5 font-semibold whitespace-normal">
                 {info.label}
                 {info.hint && <Hint label={`About ${info.label}`}>{info.hint}</Hint>}
               </span>
             </TableCell>
           )}
-          <TableCell className="py-3 align-top whitespace-normal">
+          {/* First in its row from the second on, but never the table's first column. */}
+          <TableCell className="align-top whitespace-normal first:pl-3">
             <ValueCell measurement={m} />
           </TableCell>
-          <TableCell className="py-3 align-top whitespace-normal">
+          <TableCell className="align-top whitespace-normal">
             <UncertaintyCell measurement={m} />
           </TableCell>
-          <TableCell className="py-3 align-top whitespace-normal">
+          <TableCell className="align-top whitespace-normal">
             <SourceLabel source={m.source} catalogs={catalogs} />
           </TableCell>
-          <TableCell className="py-3 pr-4 align-top whitespace-normal">
+          <TableCell className="align-top whitespace-normal">
             <ReferenceLink reference={m.reference} />
           </TableCell>
         </TableRow>
@@ -140,7 +141,7 @@ function ValueCell({ measurement: m }: { measurement: Measurement }) {
   const text = formatMeasurement(m);
   return (
     <span className="flex flex-col gap-0.5">
-      <span className="font-mono text-[13px] wrap-break-word tabular-nums">
+      <span className="font-mono text-xs wrap-break-word tabular-nums">
         {m.limit ? (
           <Tooltip>
             <TooltipTrigger asChild>
@@ -160,7 +161,7 @@ function ValueCell({ measurement: m }: { measurement: Measurement }) {
         )}
       </span>
       {m.basis && <span className="text-xs text-muted-foreground">{m.basis}</span>}
-      {m.note && <span className="text-xs text-muted-foreground/80 italic">{m.note}</span>}
+      {m.note && <span className="text-xs text-muted-foreground italic">{m.note}</span>}
     </span>
   );
 }
@@ -170,20 +171,16 @@ function UncertaintyCell({ measurement: m }: { measurement: Measurement }) {
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
       {text ? (
-        <span className="font-mono text-[13px] wrap-break-word text-foreground/80 tabular-nums">
+        <span className="font-mono text-xs wrap-break-word text-foreground/85 tabular-nums">
           {text}
         </span>
       ) : (
-        <span className="text-xs text-muted-foreground/70">None published</span>
+        <span className="text-xs text-muted-foreground">None published</span>
       )}
       {m.quality && (
         <Tooltip>
           <TooltipTrigger asChild>
-            <Badge
-              variant="secondary"
-              tabIndex={0}
-              className="h-4 cursor-help px-1.5 font-mono text-[10px]"
-            >
+            <Badge tabIndex={0} className="cursor-help font-mono">
               {m.quality}
             </Badge>
           </TooltipTrigger>

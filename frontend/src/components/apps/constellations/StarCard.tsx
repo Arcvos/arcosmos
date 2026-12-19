@@ -14,13 +14,13 @@ import {
   Tiles,
   type CardStatus,
 } from "#/components/apps/viewport/card";
-import { Facts, FINE_PRINT, type Fact } from "#/components/apps/viewport/overlay";
+import { Facts, FINE_PRINT, type Fact } from "#/components/ui/facts";
 import type { constellationStar } from "#/server/constellations";
+import { idPath } from "#/lib/object-paths";
+import { objectLink } from "#/lib/object-routes";
 import type { ResolvedEntry } from "./data";
 import { MAGNITUDES_RETRIEVED, type Figure, type FigureStar } from "./figures";
 import { designationLabel } from "./names";
-import { idPath } from "#/lib/object-paths";
-import { objectLink } from "#/lib/object-routes";
 
 type StarBody = Awaited<ReturnType<typeof constellationStar>>;
 

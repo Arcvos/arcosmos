@@ -1,15 +1,9 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import {
-  Answer,
-  Code,
-  Example,
-  GuidePage,
-  LINK_CLASS,
-  List,
-  Note,
-  Section,
-} from "#/components/docs/guides/GuidePage";
+import { Answer, Example, GuidePage } from "#/components/docs/guides/GuidePage";
 import { guideHead } from "#/components/docs/guides/guides";
+import { PageSection } from "#/components/layout/ContentPage";
+import { Code, List, Note } from "#/components/ui/prose";
+import { LINK } from "#/components/ui/looks";
 
 const TO = "/docs/guides/cone-search";
 
@@ -84,7 +78,7 @@ function ConeSearch() {
         </p>
       }
     >
-      <Section id="cone" title="Every object around a position">
+      <PageSection id="cone" title="Every object around a position">
         <p>
           Give <Code>ra</Code> and <Code>dec</Code> in ICRS decimal degrees and a{" "}
           <Code>radius</Code> in <Code>arcsec</Code>, <Code>arcmin</Code> or <Code>deg</Code>, up to
@@ -102,9 +96,9 @@ function ConeSearch() {
           fast-moving star may be found where it was in 2000, not where it is now. To match against
           positions observed at another time, use the cross-match below.
         </Note>
-      </Section>
+      </PageSection>
 
-      <Section id="around-an-object" title="Around an object">
+      <PageSection id="around-an-object" title="Around an object">
         <p>
           <Code>GET /objects/{"{identifier}"}/cone</Code> draws the cone on an object's own
           position, and leaves the object itself out. Around the globular cluster M 13:
@@ -114,9 +108,9 @@ function ConeSearch() {
           A crowded field holds hundreds or thousands of objects. They come in pages, nearest first,
           with a cursor to the next, and the SDKs follow it when you iterate.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="cross-match" title="Cross-match a list of positions">
+      <PageSection id="cross-match" title="Cross-match a list of positions">
         <p>
           <Code>POST /sky/match</Code> takes up to 100 positions and a radius, and finds the objects
           within the radius of each:
@@ -152,19 +146,19 @@ function ConeSearch() {
           over the years moved.
         </p>
         <Answer value={BARNARD} caption="Barnard's star, among the first position's matches" />
-      </Section>
+      </PageSection>
 
-      <Section id="gaia" title="Gaia's sources">
+      <PageSection id="gaia" title="Gaia's sources">
         <p>
           The cone search and the cross-match search the objects Arcosmos stores: SIMBAD's and the
           hosted catalogs'. Gaia's 1.8 billion sources have a cone search of their own,{" "}
           <Code>GET /catalogs/gaia-dr3/cone</Code>, with bounds on magnitude and parallax:{" "}
-          <Link to="/docs/guides/gaia" hash="cone" className={LINK_CLASS}>
+          <Link to="/docs/guides/gaia" hash="cone" className={LINK}>
             the Gaia guide
           </Link>{" "}
           shows it.
         </p>
-      </Section>
+      </PageSection>
     </GuidePage>
   );
 }

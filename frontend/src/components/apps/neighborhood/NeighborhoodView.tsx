@@ -22,7 +22,7 @@ import { inLightYears } from "#/components/apps/pick/starInfo";
 import { StarPick } from "#/components/apps/pick/StarPick";
 import { CardPart, Tile } from "#/components/apps/viewport/card";
 import { MILKY_WAY_CREDIT } from "#/components/apps/viewport/Interface";
-import type { Fact } from "#/components/apps/viewport/overlay";
+import type { Fact } from "#/components/ui/facts";
 import { AppPage, PageBody, Viewport } from "#/components/apps/viewport/Viewport";
 import {
   ViewportPanel,
@@ -30,6 +30,7 @@ import {
   type Notice,
   type PanelHeader,
 } from "#/components/apps/viewport/ViewportPanel";
+import { LINK } from "#/components/ui/looks";
 import { CenterDetails } from "./CenterDetails";
 import { Filters, type MapSearch } from "./Filters";
 import type { Scene } from "./map";
@@ -77,7 +78,7 @@ export function nearbyQuery(query: NeighborhoodResult["query"], cursor?: string)
 function Legend({ centerName }: { centerName: string }) {
   const item = "flex items-center gap-2.5";
   return (
-    <section className="flex flex-col gap-3 text-[13px] leading-relaxed text-muted-foreground">
+    <section className="flex flex-col gap-3 text-xs leading-relaxed text-muted-foreground">
       <PanelHeading>Reading the map</PanelHeading>
       <ul className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
         <li className={item}>
@@ -109,15 +110,12 @@ function Legend({ centerName }: { centerName: string }) {
         Behind the stars is the real sky, in the direction each part of it lies:{" "}
         <a
           href="https://sci.esa.int/web/gaia/-/the-colour-of-the-sky-from-gaia-s-early-data-release-3-equirectangular-projection"
-          className="underline underline-offset-2 hover:text-foreground"
+          className={LINK}
         >
           Gaia&rsquo;s map of the sky
         </a>{" "}
         (ESA/Gaia/DPAC,{" "}
-        <a
-          href="https://creativecommons.org/licenses/by-sa/3.0/igo/"
-          className="underline underline-offset-2 hover:text-foreground"
-        >
+        <a href="https://creativecommons.org/licenses/by-sa/3.0/igo/" className={LINK}>
           CC BY-SA 3.0 IGO
         </a>
         ; acknowledgement A. Moitinho). Zoomed out, the Milky Way is a model, since no picture of it
@@ -819,7 +817,7 @@ export function NeighborhoodView({
       <PageBody>
         <section className="flex flex-col gap-3">
           <ResolutionNote resolution={resolution} catalogs={catalogs} to="/apps/neighborhood" />
-          <Card className="px-5 py-5 sm:px-6">
+          <Card>
             <CenterDetails center={center} catalogs={catalogs} />
           </Card>
         </section>
@@ -838,7 +836,7 @@ export function NeighborhoodView({
               derived by the API from parallaxes. Magnitudes are Gaia's, as each star's catalog
               publishes them, and absolute G is derived from G and the parallax.
             </p>
-            <Card className="py-0">
+            <Card flush>
               <StarTable
                 stars={stars}
                 centerName={center.object.canonical_name}

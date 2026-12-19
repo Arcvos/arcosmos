@@ -335,7 +335,7 @@ function ResolvePage() {
 
   return (
     <AppShell
-      title="Batch Name Resolver"
+      title="Batch name resolver"
       intro={`Paste a target list, one name or designation per line. Arcosmos resolves each line to one object and gives back its canonical name, id and position, with how it matched. Up to ${MAX_LINES} lines at a time.`}
       compact={compact}
       pending={false}

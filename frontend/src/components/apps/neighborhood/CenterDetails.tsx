@@ -1,7 +1,7 @@
 import type { CatalogInfo } from "api/rpc";
 import { formatDec, formatRa } from "#/components/apps/format";
 import { ObjectLink, SourceLabel, TypeBadge } from "#/components/apps/parts";
-import { Facts, FINE_PRINT } from "#/components/apps/viewport/overlay";
+import { Facts, FINE_PRINT } from "#/components/ui/facts";
 import type { NearbyCenter } from "./types";
 import { QuantityValue } from "./values";
 
@@ -18,7 +18,7 @@ export function CenterDetails({
     <div className="grid gap-x-10 gap-y-5 lg:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]">
       <div className="flex flex-col gap-1.5">
         <span className={FINE_PRINT}>The map's center</span>
-        <h3 className="font-display text-xl leading-tight font-black font-stretch-125%">
+        <h3 className="heading text-xl">
           <ObjectLink object={center.object} />
         </h3>
         <TypeBadge type={center.object.object_type} className="self-start" />

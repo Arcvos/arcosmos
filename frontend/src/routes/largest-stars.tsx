@@ -1,4 +1,5 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
+import { cn } from "cn";
 import { ObjectLink, ReferenceLink } from "#/components/apps/parts";
 import { SIZES_HOME } from "#/components/apps/sizes/examples";
 import { ContentPage, PageHeading, PageSection } from "#/components/layout/ContentPage";
@@ -16,8 +17,10 @@ import { listInProse } from "#/components/apps/head-text";
 import { SHARE_IMAGES } from "#/lib/share-images";
 import { pageHead, siteUrl } from "#/lib/site";
 import { largestStars } from "#/server/lists";
+import { LINK } from "#/components/ui/looks";
+import { Code } from "#/components/ui/prose";
 
-const TITLE = "The Largest Stars";
+const TITLE = "The largest stars";
 
 type Data = Awaited<ReturnType<typeof largestStars>>;
 type Row = Data["rows"][number];
@@ -82,7 +85,7 @@ function LargestStarsPage() {
         </p>
         <p>
           Each star links to a{" "}
-          <Link {...SIZES_HOME} className="text-nebula-soft hover:underline">
+          <Link {...SIZES_HOME} className={LINK}>
             size comparison
           </Link>{" "}
           that draws it beside the Sun, to scale.
@@ -93,9 +96,11 @@ function LargestStarsPage() {
         <ListTable>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-10 text-right">#</TableHead>
+              <TableHead numeric className="w-10">
+                #
+              </TableHead>
               <TableHead>Star</TableHead>
-              <TableHead className="text-right">Radius (R☉)</TableHead>
+              <TableHead numeric>Radius (R☉)</TableHead>
               <TableHead>How it's known</TableHead>
               <TableHead />
             </TableRow>
@@ -103,7 +108,9 @@ function LargestStarsPage() {
           <TableBody>
             {rows.map((row, i) => (
               <TableRow key={row.object.id}>
-                <TableCell className="text-right text-muted-foreground">{i + 1}</TableCell>
+                <TableCell numeric className="text-muted-foreground">
+                  {i + 1}
+                </TableCell>
                 <TableCell>
                   <div className="flex flex-col">
                     <ObjectLink object={row.object} />
@@ -112,12 +119,12 @@ function LargestStarsPage() {
                     )}
                   </div>
                 </TableCell>
-                <TableCell className="text-right whitespace-nowrap">{radiusOf(row)}</TableCell>
+                <TableCell numeric className="whitespace-nowrap">
+                  {radiusOf(row)}
+                </TableCell>
                 <TableCell>
                   <div className="flex flex-col items-start gap-1">
-                    <Badge variant="secondary" className="text-[11px]">
-                      {EVIDENCE[row.evidence]}
-                    </Badge>
+                    <Badge>{EVIDENCE[row.evidence]}</Badge>
                     <span className="text-xs text-muted-foreground">
                       {row.how}
                       {row.reference && (
@@ -134,7 +141,7 @@ function LargestStarsPage() {
                     <Link
                       to="/compare/$pair"
                       params={{ pair: row.compare }}
-                      className="text-xs whitespace-nowrap text-nebula-soft hover:underline"
+                      className={cn(LINK, "text-sm")}
                     >
                       Beside the Sun
                     </Link>
@@ -142,7 +149,7 @@ function LargestStarsPage() {
                     <Link
                       to="/apps/sizes"
                       search={{ a: "Sun", b: row.object.id }}
-                      className="text-xs whitespace-nowrap text-nebula-soft hover:underline"
+                      className={cn(LINK, "text-sm")}
                     >
                       Beside the Sun
                     </Link>
@@ -157,14 +164,14 @@ function LargestStarsPage() {
       <ListNotes>
         <p>
           Each star's radius is the one its page leads with, by the best evidence it has.{" "}
-          <strong className="font-medium text-foreground">Measured</strong>: from an angular
+          <strong className="font-semibold text-foreground">Measured</strong>: from an angular
           diameter measured by interferometry or lunar occultation, and the star's parallax or
-          distance. <strong className="font-medium text-foreground">Published</strong>: a paper's
+          distance. <strong className="font-semibold text-foreground">Published</strong>: a paper's
           own radius, as the literature compilation or the NASA Exoplanet Archive gives it.{" "}
-          <strong className="font-medium text-foreground">Estimated</strong>: from an angular
+          <strong className="font-semibold text-foreground">Estimated</strong>: from an angular
           diameter the JSDC catalog estimates from the star's magnitudes and spectral type.{" "}
-          <strong className="font-medium text-foreground">Inferred</strong>: from a luminosity and a
-          temperature one paper gives together, by the Stefan–Boltzmann law.
+          <strong className="font-semibold text-foreground">Inferred</strong>: from a luminosity and
+          a temperature one paper gives together, by the Stefan–Boltzmann law.
         </p>
         <p>
           Read the ranking loosely. Many of these radii overlap within their uncertainties, and a
@@ -181,11 +188,10 @@ function LargestStarsPage() {
 
       <ListRequest origin={origin} path="/objects/Betelgeuse">
         <p>
-          Each star's radius is part of its object in the Arcosmos API. Its{" "}
-          <code className="font-mono text-xs text-foreground/90">derived</code> field gives the
-          radius the API works out, with the method and the measurements it used, and every
-          published radius is among its measurements. Every request needs an API key (
-          <Link to="/api-keys" className="text-nebula-soft hover:underline">
+          Each star's radius is part of its object in the Arcosmos API. Its <Code>derived</Code>{" "}
+          field gives the radius the API works out, with the method and the measurements it used,
+          and every published radius is among its measurements. Every request needs an API key (
+          <Link to="/api-keys" className={LINK}>
             get one free
           </Link>
           ).

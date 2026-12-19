@@ -10,10 +10,9 @@ import { RadiusBlock } from "#/components/apps/lookup/RadiusBlock";
 import { EstimateBadge } from "#/components/apps/portrait/EstimateBadge";
 import { seedOf } from "#/components/apps/portrait/ObjectPortrait";
 import { ObjectLink, PanelHeading, TypeBadge } from "#/components/apps/parts";
-import { Problem } from "#/components/apps/PageCards";
 import { CardPart } from "#/components/apps/viewport/card";
 import { SubmitButton } from "#/components/apps/viewport/SearchBox";
-import { CHIP, SEARCH_BOX, SEARCH_SUBMIT } from "#/components/apps/viewport/surface";
+import { CHIP, SEARCH_BOX, SEARCH_SUBMIT, LINK } from "#/components/ui/looks";
 import { AppPage, PageBody, PanelPage, Viewport } from "#/components/apps/viewport/Viewport";
 import {
   ViewportPanel,
@@ -32,6 +31,7 @@ import type { ShareImage } from "#/lib/share-images";
 import type { ComparisonGroup } from "#/server/comparisons";
 import type { ComparisonPage } from "#/server/object-pages";
 import type { compareSizes } from "#/server/sizes";
+import { Message } from "#/components/ui/message";
 import { comparisonArticle, type ArticleSide, type ComparisonArticle } from "./article";
 import { ArticleView } from "./ArticleView";
 import { canZoom, magnification, zoomBy } from "./layout";
@@ -329,7 +329,7 @@ function RelatedComparisons({ pages }: { pages: ComparisonPage[] }) {
       </ul>
       <Link
         to="/compare"
-        className="inline-flex items-center gap-1 self-start text-sm font-medium text-nebula-soft underline-offset-3 hover:underline"
+        className={cn(LINK, "inline-flex items-center gap-1 self-start text-sm font-semibold")}
       >
         Every size comparison
         <ArrowRightIcon className="size-3.5" />
@@ -379,7 +379,7 @@ const EXAMPLES_ON_PROBLEM: PairExample[] = [
 function ExampleLinks({ examples }: { examples: PairExample[] }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="mr-1 text-[13px] text-muted-foreground">Try</span>
+      <span className="mr-1 text-xs text-muted-foreground">Try</span>
       {examples.map((e) => (
         <Link
           key={`${e.a}|${e.b}`}
@@ -447,7 +447,6 @@ function SizesSearch({ a, b, pending }: { a: string; b: string; pending: boolean
           )}
         </NameCompletionBox>
         <InputGroupButton
-          size="icon-xs"
           aria-label="Swap the two"
           title="Swap"
           onClick={() => {
@@ -482,7 +481,7 @@ function SizesSearch({ a, b, pending }: { a: string; b: string; pending: boolean
               spellCheck={false}
               maxLength={200}
               required
-              className={`${field} max-sm:border-l max-sm:border-white/15 max-sm:pl-2.5!`}
+              className={`${field} max-sm:border-l max-sm:border-input max-sm:pl-2.5!`}
             />
           )}
         </NameCompletionBox>
@@ -511,16 +510,16 @@ function sizesHelp(): HelpItem[] {
 function SourceCard({ star }: { star: Drawn }) {
   const { object, catalogs, radius, look, estimate } = star;
   return (
-    <Card className="gap-4 px-5 py-5">
+    <Card>
       <div className="flex items-center justify-between gap-3">
         <ObjectLink object={object} className="text-base" />
         <TypeBadge type={object.object_type} />
       </div>
       {radius.kind === "sun" ? (
         <div className="flex flex-col gap-2">
-          <span className="text-[13px] text-muted-foreground">Radius</span>
-          <span className="text-[17px] font-semibold">1 R☉</span>
-          <p className="text-[13px] text-muted-foreground">
+          <span className="text-xs text-muted-foreground">Radius</span>
+          <span className="text-lg font-semibold">1 R☉</span>
+          <p className="text-xs text-muted-foreground">
             The unit stars' radii are given in: the IAU's nominal solar radius,{" "}
             {SOLAR_RADIUS_KM.toLocaleString("en-US")} km (IAU 2015 Resolution B3).
           </p>
@@ -534,11 +533,11 @@ function SourceCard({ star }: { star: Drawn }) {
       )}
       {estimate && (
         <div className="flex flex-col gap-1.5">
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-foreground/90">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-foreground/85">
             {estimate.title}
             <EstimateBadge estimate={estimate} />
           </p>
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             {estimate.source} It's drawn as one, at the radius above, which doesn't depend on the
             type.
           </p>
@@ -546,7 +545,7 @@ function SourceCard({ star }: { star: Drawn }) {
       )}
       {look.kind === "planet" && look.planet.solar && <SolarFace planet={look.planet} />}
       {look.kind === "planet" && !look.planet.solar && (
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Drawn as {WORLD_LABEL[look.planet.world]}, from its radius alone: planets smaller than
           about 1.6 R⊕ are mostly rock, and from about 6 R⊕ mostly gas. Its colors and surface are
           made up. One Earth radius is {EARTH_RADIUS_KM.toLocaleString("en-US")} km, the IAU's
@@ -562,16 +561,11 @@ function SolarFace({ planet }: { planet: PlanetSpec }) {
   const shape = "Drawn at its equatorial radius across and its polar radius from pole to pole";
   const { map } = planet;
   return (
-    <p className="text-[13px] text-muted-foreground">
+    <p className="text-xs text-muted-foreground">
       {map ? (
         <>
           {shape}, in NASA's global map of it: {map.title}. Credit:{" "}
-          <a
-            href={map.page}
-            target="_blank"
-            rel="noreferrer"
-            className="text-nebula-soft underline-offset-3 hover:underline"
-          >
+          <a href={map.page} target="_blank" rel="noreferrer" className={LINK}>
             {map.credit}
           </a>
           . Until the map loads, a stand-in in its colors.
@@ -598,7 +592,7 @@ function SideProblem({
   b: string;
 }) {
   return (
-    <Problem title={problem.title}>
+    <Message title={problem.title}>
       {problem.text && <p>{problem.text}</p>}
       {problem.suggestions && problem.suggestions.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
@@ -637,14 +631,10 @@ function SideProblem({
         </ul>
       )}
       {!problem.candidates && (
-        <Link
-          to="/apps/lookup"
-          search={{ q: problem.query }}
-          className="font-semibold text-nebula-soft underline-offset-3 hover:underline"
-        >
+        <Link to="/apps/lookup" search={{ q: problem.query }} className={cn(LINK, "font-semibold")}>
           Open “{problem.query}” in the object lookup
         </Link>
       )}
-    </Problem>
+    </Message>
   );
 }

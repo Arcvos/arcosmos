@@ -2,8 +2,7 @@ import { useState } from "react";
 import { LoaderCircleIcon } from "lucide-react";
 import type { CatalogInfo } from "api/rpc";
 import { listHierarchy } from "#/server/objects";
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
-import { CHIP } from "#/components/apps/viewport/surface";
+import { CHIP } from "#/components/ui/looks";
 import { Card } from "#/components/ui/card";
 import {
   Table,
@@ -23,6 +22,7 @@ import {
   SourceLabel,
   TypeBadge,
 } from "#/components/apps/parts";
+import { Message } from "#/components/ui/message";
 import type {
   HierarchyBody,
   HierarchyDirection,
@@ -97,9 +97,9 @@ function RelationList({
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {relations.map((r) => (
           <li key={r.object.id}>
-            <Card size="sm" className="h-full gap-2 px-3 transition-colors hover:ring-nebula/50">
+            <Card size="sm" className="h-full">
               <div className="flex items-start justify-between gap-2">
-                <ObjectLink object={r.object} className="text-base" />
+                <ObjectLink object={r.object} className="text-md" />
                 <TypeBadge type={r.object.object_type} />
               </div>
               <p className="flex flex-wrap items-baseline gap-x-1.5 text-xs text-muted-foreground">
@@ -152,10 +152,9 @@ function HierarchySection({
     return (
       <section className="flex flex-col gap-3">
         <PanelHeading>{copy.title}</PanelHeading>
-        <Alert variant="destructive">
-          <AlertTitle>SIMBAD's hierarchy couldn't be read</AlertTitle>
-          <AlertDescription>{initial.error.message}</AlertDescription>
-        </Alert>
+        <Message tone="error" title="SIMBAD's hierarchy couldn't be read">
+          <p>{initial.error.message}</p>
+        </Message>
       </section>
     );
   }
@@ -188,29 +187,29 @@ function HierarchySection({
         <PanelHeading count={page?.total}>{copy.title}</PanelHeading>
         <Hint label={`About ${copy.title}`}>{copy.hint}</Hint>
       </div>
-      <Card className="py-0">
+      <Card flush>
         <Table>
           <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead className="px-4 text-muted-foreground">Object</TableHead>
-              <TableHead className="text-muted-foreground">Type</TableHead>
-              <TableHead className="text-muted-foreground">Membership</TableHead>
-              <TableHead className="text-muted-foreground">Reference</TableHead>
-              <TableHead className="pr-4 text-muted-foreground">Source</TableHead>
+            <TableRow>
+              <TableHead>Object</TableHead>
+              <TableHead>Type</TableHead>
+              <TableHead>Membership</TableHead>
+              <TableHead>Reference</TableHead>
+              <TableHead>Source</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {links.map((link, i) => (
               <TableRow key={i}>
-                <TableCell className="px-4">
+                <TableCell>
                   <ObjectLink object={link.object} />
                 </TableCell>
                 <TableCell>
                   <TypeBadge type={link.object.object_type} />
                 </TableCell>
-                <TableCell className="font-mono text-[13px]">
+                <TableCell className="font-mono text-xs">
                   {link.membership === null ? (
-                    <span className="font-sans text-xs text-muted-foreground/70">Not given</span>
+                    <span className="font-sans text-xs text-muted-foreground">Not given</span>
                   ) : (
                     `${link.membership}%`
                   )}
@@ -218,7 +217,7 @@ function HierarchySection({
                 <TableCell>
                   <ReferenceLink reference={link.reference} />
                 </TableCell>
-                <TableCell className="pr-4">
+                <TableCell>
                   <SourceLabel source={link.source} catalogs={catalogs} />
                 </TableCell>
               </TableRow>

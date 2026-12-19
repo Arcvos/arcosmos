@@ -11,7 +11,7 @@ import {
   InputGroupInput,
 } from "#/components/ui/input-group";
 import type { AppLabel } from "#/server/api";
-import { SEARCH_BOX, SEARCH_SUBMIT } from "./surface";
+import { SEARCH_BOX, SEARCH_SUBMIT } from "#/components/ui/looks";
 
 /** Search values a new query keeps, such as the neighborhood's radius. */
 export type KeptSearch = Record<string, string | boolean | undefined>;
@@ -123,8 +123,6 @@ export function SubmitButton({
   return (
     <InputGroupButton
       type="submit"
-      variant="ghost"
-      size="icon-xs"
       disabled={pending}
       aria-label={label}
       title={label}

@@ -3,6 +3,7 @@
 // flight re-renders it alone, not the app.
 import { useSyncExternalStore } from "react";
 import { cn } from "cn";
+import { WELL } from "#/components/ui/looks";
 import type { FieldRequest, FieldRequestLog } from "./field/requests";
 
 function useLog(log: FieldRequestLog) {
@@ -20,7 +21,7 @@ function bytes(n: number) {
 const STATUS: Record<FieldRequest["status"], string> = {
   pending: "text-nebula-soft",
   done: "text-muted-foreground",
-  aborted: "text-muted-foreground/60 line-through",
+  aborted: "text-muted-foreground line-through",
   failed: "text-destructive",
 };
 
@@ -57,7 +58,7 @@ export function FieldRequestsView({ log, base }: { log: FieldRequestLog; base: s
       <dl className="grid grid-cols-4 gap-x-4 gap-y-2 sm:grid-cols-7">
         {facts.map(([label, value]) => (
           <div key={label} className="flex min-w-0 flex-col">
-            <dt className="text-[11px] text-muted-foreground">{label}</dt>
+            <dt className="text-2xs text-muted-foreground">{label}</dt>
             <dd className="font-mono text-sm tabular-nums">{value}</dd>
           </div>
         ))}
@@ -65,7 +66,7 @@ export function FieldRequestsView({ log, base }: { log: FieldRequestLog; base: s
       <p className="text-xs text-muted-foreground">
         The latest {recent.length.toLocaleString("en-US")}, newest first
       </p>
-      <ol className="min-h-0 flex-1 overflow-auto rounded-lg border border-border bg-void p-2 font-mono text-[11px] leading-5">
+      <ol className={cn(WELL, "min-h-0 flex-1 overflow-auto p-2 font-mono text-2xs leading-5")}>
         {[...recent].reverse().map((r) => (
           <li
             key={`${r.path}:${r.started}`}

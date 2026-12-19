@@ -4,14 +4,15 @@
 import { q, roundToSignificant } from "@arcosmos/astronomy";
 import { useRouter } from "@tanstack/react-router";
 import type { CatalogInfo } from "api/rpc";
-import { CircleAlertIcon, RotateCwIcon } from "lucide-react";
-import { CopyButton } from "#/components/apps/CopyButton";
+import { RotateCwIcon } from "lucide-react";
 import { curlOf } from "#/components/docs/curl";
 import { CatalogCard } from "#/components/apps/parts";
 import { ContentPage, PageHeading, PageSection } from "#/components/layout/ContentPage";
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
 import { Table } from "#/components/ui/table";
+import { CodeBox } from "#/components/docs/CodeBox";
+import { Card } from "#/components/ui/card";
+import { Message } from "#/components/ui/message";
 
 /**
  * A distance in light-years to three significant digits, for a sentence that only places a
@@ -24,9 +25,9 @@ export function lightYearsAbout(distance: { value: number; unit: string }) {
 /** A list's table, framed as the apps' tables are, scrolling sideways on a narrow screen. */
 export function ListTable({ children }: { children: React.ReactNode }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-border/60">
+    <Card flush>
       <Table className="tabular-nums">{children}</Table>
-    </div>
+    </Card>
   );
 }
 
@@ -43,15 +44,8 @@ export function ListRequest({
   const curl = curlOf(origin, path);
   return (
     <PageSection title="From the API">
-      <div className="flex max-w-3xl flex-col gap-3 text-sm leading-relaxed text-muted-foreground">
-        {children}
-      </div>
-      <div className="flex max-w-3xl items-start gap-2 rounded-lg border border-border bg-void p-3">
-        <code className="flex-1 font-mono text-xs leading-5 break-all text-foreground/90">
-          {curl}
-        </code>
-        <CopyButton text={curl} label="Copy as curl" />
-      </div>
+      <div className="flex max-w-3xl flex-col gap-4">{children}</div>
+      <CodeBox code={curl} lang="bash" wrap label="Copy as curl" className="max-w-3xl" />
     </PageSection>
   );
 }
@@ -80,9 +74,7 @@ export function ListNotes({
 }) {
   return (
     <PageSection title={title}>
-      <div className="flex max-w-3xl flex-col gap-3 text-sm leading-relaxed text-muted-foreground">
-        {children}
-      </div>
+      <div className="flex max-w-3xl flex-col gap-4">{children}</div>
     </PageSection>
   );
 }
@@ -95,17 +87,13 @@ export function ListUnreachable({ title }: { title: string }) {
       <PageHeading eyebrow="Star lists" title={title}>
         <p>This list is read from the Arcosmos API.</p>
       </PageHeading>
-      <Alert variant="destructive" className="max-w-3xl">
-        <CircleAlertIcon />
-        <AlertTitle>The list couldn't reach the Arcosmos API</AlertTitle>
-        <AlertDescription>
-          <p>It may be restarting. Try again in a moment.</p>
-          <Button variant="outline" size="sm" onClick={() => router.invalidate()}>
-            <RotateCwIcon data-icon="inline-start" />
-            Try again
-          </Button>
-        </AlertDescription>
-      </Alert>
+      <Message tone="error" title="The list couldn't reach the Arcosmos API">
+        <p>It may be restarting. Try again in a moment.</p>
+        <Button size="sm" onClick={() => router.invalidate()}>
+          <RotateCwIcon />
+          Try again
+        </Button>
+      </Message>
     </ContentPage>
   );
 }

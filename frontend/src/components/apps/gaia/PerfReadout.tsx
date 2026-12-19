@@ -112,7 +112,7 @@ export function PerfReadout({ store }: { store: PerfStore }) {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute top-38 right-18 left-2 w-fit rounded-md bg-black/75 md:top-2 md:right-0 md:left-0 md:mx-auto px-2 py-1 font-mono text-[10px] leading-snug text-white/90 sm:text-[11px]"
+      className="pointer-events-none absolute top-38 right-18 left-2 w-fit rounded-md bg-black/75 md:top-2 md:right-0 md:left-0 md:mx-auto px-2 py-1 font-mono text-2xs leading-snug text-white/90 sm:text-2xs"
     >
       {perfLines(reading).map((line) => (
         <div key={line}>{line}</div>

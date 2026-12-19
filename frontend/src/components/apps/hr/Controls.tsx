@@ -1,6 +1,6 @@
 import { Hint } from "#/components/apps/parts";
 import { LY_PER_PC } from "#/components/apps/neighborhood/stars";
-import { Slider, ToggleButton } from "#/components/apps/viewport/overlay";
+import { Slider, ToggleButton } from "#/components/ui/controls";
 import { NAKED_EYE_G } from "./plot";
 import { DISTANCES, QUALITIES, type HrSearch } from "./search";
 

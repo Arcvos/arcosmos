@@ -1369,7 +1369,7 @@ export function StarMap({
       {perf && <PerfReadout store={perfReadings} />}
       {/* The sky's credit stays on the frame: here, or in the interface (`credit`). */}
       {credit && !viewport.bare && (
-        <p className="pointer-events-none absolute right-4 bottom-3 hidden text-right text-[11px] text-muted-foreground/80 sm:block">
+        <p className="pointer-events-none absolute right-4 bottom-3 hidden text-right text-2xs text-muted-foreground sm:block">
           Sky: ESA/Gaia/DPAC, CC BY-SA 3.0 IGO · The Galaxy from outside is a model
         </p>
       )}

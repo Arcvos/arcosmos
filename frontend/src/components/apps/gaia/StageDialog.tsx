@@ -8,7 +8,7 @@ import { cn } from "cn";
 import { insetsOf, NO_INSETS, type Insets } from "#/components/apps/viewport/insets";
 import { ViewportScope } from "#/components/apps/viewport/Viewport";
 import { PortalContainer, usePortalContainer } from "#/components/ui/portal-container";
-import { FOCUS, GLASS } from "#/components/apps/viewport/surface";
+import { FOCUS, GLASS } from "#/components/ui/looks";
 
 /**
  * The dialog starts to grow by this long after it opens, ms, though its drawing may not have
@@ -84,7 +84,7 @@ export function StageDialog({
           ref={content}
           aria-describedby={undefined}
           className={cn(
-            "opens-from-center fixed inset-2 z-50 overflow-hidden rounded-[18px] border border-white/10 bg-black text-foreground shadow-2xl shadow-black/60 outline-none sm:inset-6",
+            "opens-from-center fixed inset-2 z-50 overflow-hidden rounded-2xl border bg-black text-foreground shadow-2xl shadow-black/60 outline-none sm:inset-6",
             // Drawn before it's seen, so the drawing doesn't fade in as the dialog grows.
             held && "[&_canvas]:transition-none",
           )}
@@ -176,7 +176,7 @@ function StageView({
             className={cn(
               GLASS,
               FOCUS,
-              "absolute top-3 right-3 z-10 flex size-11 items-center justify-center rounded-full transition-colors hover:bg-white/14",
+              "absolute top-3 right-3 z-10 flex size-11 items-center justify-center rounded-full transition-colors hover:bg-accent",
             )}
           >
             <XIcon className="size-5" />
@@ -194,7 +194,7 @@ function StageView({
             ref={setCaption}
             className={cn(
               GLASS,
-              "absolute flex flex-col gap-2.5 rounded-[18px] p-4 sm:p-5",
+              "absolute flex flex-col gap-2.5 rounded-2xl p-4 sm:p-5",
               // With nothing drawn or on its way, it's all there is to see: in the middle.
               blank && !waiting
                 ? "inset-x-2 top-1/2 mx-auto max-w-96 -translate-y-1/2"
@@ -202,7 +202,7 @@ function StageView({
             )}
           >
             <div className="flex flex-wrap items-center gap-2">
-              <DialogPrimitive.Title className="font-display text-2xl leading-tight font-black font-stretch-125% wrap-anywhere">
+              <DialogPrimitive.Title className="heading text-2xl wrap-anywhere">
                 {title}
               </DialogPrimitive.Title>
               {badge}

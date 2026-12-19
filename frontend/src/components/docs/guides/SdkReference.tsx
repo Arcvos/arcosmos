@@ -1,8 +1,21 @@
 // The SDK guides' reference parts: every method, group by group, and the errors, each as its
 // language writes it. The data is sdk-methods.ts, which its test holds to both SDKs.
 import { Link } from "@tanstack/react-router";
+import { cn } from "cn";
+import { Badge } from "#/components/ui/badge";
+import { Card } from "#/components/ui/card";
+import { CHIP, WELL } from "#/components/ui/looks";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "#/components/ui/table";
+import { CodeText } from "../CodeBox";
 import { inline } from "../Markdown";
-import { CODE_TEXT, Highlighted } from "../highlight";
+import { Method } from "../http";
 import { SDK_ERRORS, SDK_GROUPS, type SdkGroup } from "./sdk-methods";
 
 type SdkLang = "ts" | "python";
@@ -11,12 +24,6 @@ type SdkLang = "ts" | "python";
 function groupId(group: SdkGroup) {
   return `methods-${group.ts.toLowerCase()}`;
 }
-
-const VERB_TONES: Record<string, string> = {
-  GET: "text-nebula-soft",
-  POST: "text-cool",
-  DELETE: "text-destructive",
-};
 
 /** Every method of the SDK, by group, each with its route in the API reference. */
 export function MethodReference({ lang }: { lang: SdkLang }) {
@@ -27,7 +34,7 @@ export function MethodReference({ lang }: { lang: SdkLang }) {
           <a
             key={group.ts}
             href={`#${groupId(group)}`}
-            className="rounded-md border border-border px-2.5 py-1 font-mono text-xs text-foreground/85 hover:bg-muted/60 hover:text-foreground"
+            className={cn(CHIP, "font-mono font-semibold")}
           >
             {group[lang]}
           </a>
@@ -48,22 +55,20 @@ export function MethodReference({ lang }: { lang: SdkLang }) {
             </h3>
             <p className="text-sm text-muted-foreground">{group.summary}</p>
           </div>
-          <ul className="flex flex-col divide-y divide-border/60 overflow-hidden rounded-lg border border-border bg-void">
+          <ul className={cn(WELL, "flex flex-col divide-y overflow-hidden")}>
             {group.methods.map((method) => {
               const [verb, path] = method.route.split(" ");
               return (
                 <li key={method.operation} className="flex flex-col gap-2 px-4 py-3.5">
-                  <code className={`font-mono text-[13px] leading-6 break-words ${CODE_TEXT}`}>
-                    <Highlighted code={`astro.${method[lang]}`} lang={lang} />
-                  </code>
-                  <p className="text-sm leading-relaxed text-foreground/80">{method.summary}</p>
+                  <CodeText code={`astro.${method[lang]}`} lang={lang} wrap />
+                  <p className="text-sm leading-relaxed text-foreground/85">{method.summary}</p>
                   {method.optional && (
                     <p className="text-xs leading-relaxed text-muted-foreground">
                       Optional:{" "}
                       {method.optional.map((name, i) => (
                         <span key={name}>
                           {i > 0 && ", "}
-                          <code className="font-mono text-foreground/80">{name}</code>
+                          <code className="font-mono text-foreground/85">{name}</code>
                         </span>
                       ))}
                     </p>
@@ -77,16 +82,12 @@ export function MethodReference({ lang }: { lang: SdkLang }) {
                     <Link
                       to="/docs/api"
                       hash={method.operation}
-                      className="font-mono text-muted-foreground hover:text-foreground"
+                      className="flex items-center gap-2 font-mono text-muted-foreground transition-colors hover:text-foreground"
                     >
-                      <span className={`font-semibold ${VERB_TONES[verb!] ?? ""}`}>{verb}</span>{" "}
+                      <Method method={verb!} className="w-12" />
                       {path}
                     </Link>
-                    {method.paged && (
-                      <span className="rounded border border-border px-1.5 py-px text-[11px] text-muted-foreground">
-                        Paged
-                      </span>
-                    )}
+                    {method.paged && <Badge variant="outline">Paged</Badge>}
                   </div>
                 </li>
               );
@@ -101,35 +102,31 @@ export function MethodReference({ lang }: { lang: SdkLang }) {
 /** The errors a request can meet: their codes and statuses, and in Python, their classes. */
 export function ErrorTable({ lang }: { lang: SdkLang }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
-      <table className="w-full text-left text-sm">
-        <thead className="border-b border-border bg-muted/40 text-xs text-muted-foreground">
-          <tr>
-            <th scope="col" className="px-3 py-2 font-medium">
-              {lang === "python" ? "Class" : "Code"}
-            </th>
-            <th scope="col" className="px-3 py-2 font-medium">
-              Status
-            </th>
-            <th scope="col" className="px-3 py-2 font-medium">
-              When
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border/60">
+    <Card flush>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{lang === "python" ? "Class" : "Code"}</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead>When</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {SDK_ERRORS.map((error) => (
-            <tr key={error.code} className="align-top">
-              <td className="px-3 py-2.5 font-mono text-xs whitespace-nowrap text-nebula-soft">
+            <TableRow key={error.code}>
+              <TableCell className="align-top font-mono text-xs leading-5">
                 {lang === "python" ? error.python : error.code}
-              </td>
-              <td className="px-3 py-2.5 font-mono text-xs text-muted-foreground">
+              </TableCell>
+              <TableCell className="align-top font-mono text-xs leading-5 text-muted-foreground">
                 {error.status}
-              </td>
-              <td className="markdown px-3 py-2.5 text-foreground/80">{inline(error.meaning)}</td>
-            </tr>
+              </TableCell>
+              <TableCell className="markdown whitespace-normal text-foreground/85">
+                {inline(error.meaning)}
+              </TableCell>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
-    </div>
+        </TableBody>
+      </Table>
+    </Card>
   );
 }

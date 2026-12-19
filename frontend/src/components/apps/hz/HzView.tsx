@@ -10,7 +10,7 @@ import type { LabTool } from "#/components/labs/LabStep";
 import { useAnswers } from "#/components/labs/useAnswers";
 import { LAB_IDS } from "#/lib/lab-ids";
 import type { CardNote } from "#/components/apps/viewport/card";
-import { Facts } from "#/components/apps/viewport/overlay";
+import { Facts } from "#/components/ui/facts";
 import { StageStatus } from "#/components/apps/viewport/StageStatus";
 import { AppPage, PageBody, Viewport } from "#/components/apps/viewport/Viewport";
 import {

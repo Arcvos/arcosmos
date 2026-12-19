@@ -99,10 +99,10 @@ export function LabSteps({
 
       <div className="flex min-w-0 flex-1 flex-col gap-1 md:gap-1.5">
         <div className="flex min-w-0 flex-col md:flex-row md:items-baseline md:gap-2.5">
-          <span className="shrink-0 font-mono text-[10px] tracking-[0.12em] text-nebula-soft uppercase md:text-[11px]">
+          <span className="shrink-0 font-mono text-2xs tracking-[0.12em] text-nebula-soft uppercase md:text-2xs">
             {step ? `${noun} ${index + 1} of ${steps.length}` : after?.eyebrow}
           </span>
-          <h1 className="truncate text-[13px] leading-tight font-semibold md:text-sm">
+          <h1 className="truncate text-xs leading-tight font-semibold md:text-sm">
             {step ? step.title : after?.title}
           </h1>
         </div>
@@ -138,7 +138,7 @@ export function LabSteps({
           aria-label={nextLabel}
           className={cn(
             LAB_ROUND,
-            "bg-nebula font-semibold text-white transition-colors hover:bg-nebula/85 md:w-auto md:gap-2 md:px-[1.125rem] md:text-[15px]",
+            "bg-nebula font-semibold text-white transition-colors hover:bg-nebula/85 md:w-auto md:gap-2 md:px-[1.125rem] md:text-md",
           )}
         >
           <span className="hidden md:inline">{next.label}</span>

@@ -8,6 +8,7 @@
 import { useId } from "react";
 import { ArrowRightIcon } from "lucide-react";
 import { cn } from "cn";
+import { GLASS, LABEL_GLASS } from "#/components/ui/looks";
 import { PageAnchor, type PageLink } from "./LabStep";
 
 /** A picture of the lab's instrument, as the lab's folder holds it: 1200 × 750 (16:10). */
@@ -53,9 +54,9 @@ export function LabCard({
       <Heading
         id={titleId}
         className={cn(
-          "font-display text-[1.05rem] leading-tight font-extrabold tracking-wide uppercase transition-colors font-stretch-125%",
+          "heading text-lg transition-colors",
           soon
-            ? "text-foreground/70 group-hover:text-foreground"
+            ? "text-muted-foreground group-hover:text-foreground"
             : "text-foreground group-hover:text-nebula-soft",
         )}
       >
@@ -64,7 +65,7 @@ export function LabCard({
 
       <div
         className={cn(
-          "relative isolate overflow-hidden rounded-2xl border border-border bg-card shadow-[0_18px_50px_-28px_rgb(0_0_0/0.9)] transition-[border-color,box-shadow] duration-500",
+          "relative isolate overflow-hidden rounded-2xl border bg-card shadow-[0_18px_50px_-28px_rgb(0_0_0/0.9)] transition-[border-color,box-shadow] duration-500",
           soon
             ? "group-hover:border-white/20 group-focus-visible:border-white/30"
             : "group-hover:border-nebula/55 group-hover:shadow-[0_24px_70px_-26px_color-mix(in_oklab,var(--color-nebula)_70%,transparent)] group-focus-visible:border-nebula-soft",
@@ -95,10 +96,11 @@ export function LabCard({
           {badge && (
             <span
               className={cn(
-                "absolute top-3 left-3 rounded-full border px-2.5 py-1 text-[11px] font-medium tracking-wide backdrop-blur-md",
+                LABEL_GLASS,
+                "absolute top-3 left-3 rounded-full border px-2.5 py-1 text-2xs font-semibold",
                 soon
-                  ? "border-nebula/45 bg-[color-mix(in_oklab,var(--color-nebula)_30%,transparent)] text-nebula-soft"
-                  : "border-white/15 bg-void/70 text-foreground/90",
+                  ? "border-nebula/45 bg-nebula/30 text-nebula-soft"
+                  : "border-input bg-void/70 text-foreground/85",
               )}
             >
               {badge}
@@ -110,7 +112,8 @@ export function LabCard({
             where there's no hover. */}
         <div
           className={cn(
-            "z-10 flex flex-col gap-2.5 border-t border-nebula/30 bg-[color-mix(in_oklab,var(--color-void)_80%,transparent)] px-5 pt-3.5 pb-4 backdrop-blur-xl transition-transform duration-500",
+            GLASS,
+            "z-10 flex flex-col gap-2.5 border-x-0 border-b-0 px-5 pt-3.5 pb-4 shadow-none transition-transform duration-500",
             "[@media(hover:hover)]:absolute [@media(hover:hover)]:inset-x-0 [@media(hover:hover)]:bottom-0 [@media(hover:hover)]:translate-y-full [@media(hover:hover)]:group-hover:translate-y-0 [@media(hover:hover)]:group-focus-visible:translate-y-0",
             EASE,
           )}
@@ -123,14 +126,14 @@ export function LabCard({
               {facts.map((fact) => (
                 <li
                   key={fact}
-                  className="rounded-full border border-border bg-secondary/50 px-2.5 py-0.5 text-xs text-muted-foreground"
+                  className="rounded-full border bg-secondary/50 px-2.5 py-0.5 text-xs text-muted-foreground"
                 >
                   {fact}
                 </li>
               ))}
             </ul>
             {!soon && (
-              <span className="ml-auto flex items-center gap-1.5 text-sm font-medium text-nebula-soft">
+              <span className="ml-auto flex items-center gap-1.5 text-sm font-semibold text-nebula-soft">
                 Open the lab
                 <ArrowRightIcon className="size-4 transition-transform duration-300 group-hover:translate-x-0.5" />
               </span>

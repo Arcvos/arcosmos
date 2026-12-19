@@ -12,7 +12,7 @@ import {
   namespaceLabel,
 } from "#/components/apps/format";
 import { PanelHeading, PanelNote } from "#/components/apps/parts";
-import { CHIP } from "#/components/apps/viewport/surface";
+import { CHIP } from "#/components/ui/looks";
 import type { ObjectData } from "./types";
 
 type Identifier = ObjectData["identifiers"][number];

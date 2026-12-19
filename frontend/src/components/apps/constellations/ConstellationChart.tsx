@@ -219,7 +219,7 @@ export function ConstellationChart({
                   paintOrder="stroke"
                   className={
                     isPicked
-                      ? "fill-foreground font-medium"
+                      ? "fill-foreground font-semibold"
                       : "fill-foreground/70 transition-[fill] group-hover:fill-foreground group-focus-visible:fill-foreground"
                   }
                 >

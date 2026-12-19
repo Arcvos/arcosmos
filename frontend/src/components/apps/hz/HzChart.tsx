@@ -13,7 +13,7 @@ import {
   ViewportButton,
   ViewportControls,
 } from "#/components/apps/viewport/Viewport";
-import { LABEL_GLASS } from "#/components/apps/viewport/surface";
+import { LABEL_GLASS } from "#/components/ui/looks";
 import { focusVisual, wheelPixels } from "#/components/apps/viewport/wheel";
 import {
   bandEdges,
@@ -578,7 +578,7 @@ export function HzChart({
         <p
           className={cn(
             LABEL_GLASS,
-            "pointer-events-none absolute px-2 py-1 text-right text-[13px] text-muted-foreground",
+            "pointer-events-none absolute px-2 py-1 text-right text-xs text-muted-foreground",
           )}
           style={{
             right: size.width - rect.left - rect.width + 8,

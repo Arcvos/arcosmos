@@ -1,58 +1,58 @@
-import { HeadContent, Link, Scripts, createRootRoute, useMatches } from '@tanstack/react-router'
-import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
-import { TanStackDevtools } from '@tanstack/react-devtools'
-import { AppCards } from '#/components/apps/AppCards'
-import { ContentPage, PageHeading, PageSection } from '#/components/layout/ContentPage'
-import { SiteFooter } from '#/components/layout/SiteFooter'
-import { SiteHeader } from '#/components/layout/SiteHeader'
-import { labShellOf } from '#/components/labs/shell/route'
-import { TooltipProvider } from '#/components/ui/tooltip'
-import { HOME_DESCRIPTION, HOME_TITLE } from '#/lib/site'
-
-import appCss from '../styles.css?url'
+import { HeadContent, Link, Scripts, createRootRoute, useMatches } from "@tanstack/react-router";
+import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
+import { TanStackDevtools } from "@tanstack/react-devtools";
+import { AppCards } from "#/components/apps/AppCards";
+import { ContentPage, PageHeading, PageSection } from "#/components/layout/ContentPage";
+import { SiteFooter } from "#/components/layout/SiteFooter";
+import { SiteHeader } from "#/components/layout/SiteHeader";
+import { labShellOf } from "#/components/labs/shell/route";
+import { TooltipProvider } from "#/components/ui/tooltip";
+import { HOME_DESCRIPTION, HOME_TITLE } from "#/lib/site";
+import { LINK } from "#/components/ui/looks";
+import appCss from "../styles.css?url";
 
 export const Route = createRootRoute({
   head: () => ({
     meta: [
       {
-        charSet: 'utf-8',
+        charSet: "utf-8",
       },
       {
-        name: 'viewport',
-        content: 'width=device-width, initial-scale=1, viewport-fit=cover',
+        name: "viewport",
+        content: "width=device-width, initial-scale=1, viewport-fit=cover",
       },
       {
         title: HOME_TITLE,
       },
       {
-        name: 'description',
+        name: "description",
         content: HOME_DESCRIPTION,
       },
       {
-        name: 'theme-color',
-        content: '#05060c',
+        name: "theme-color",
+        content: "#05060c",
       },
     ],
     links: [
       // Rendered from brand/arcosmos-logo.png by scripts/render-favicons.py.
-      { rel: 'icon', href: '/favicon.ico', sizes: '16x16 32x32 48x48' },
-      { rel: 'icon', type: 'image/png', href: '/favicon-192.png', sizes: '192x192' },
-      { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
-      { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
-      { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossOrigin: 'anonymous' },
+      { rel: "icon", href: "/favicon.ico", sizes: "16x16 32x32 48x48" },
+      { rel: "icon", type: "image/png", href: "/favicon-192.png", sizes: "192x192" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+      { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
-        rel: 'stylesheet',
-        href: 'https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,900&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500;800&family=Michroma&display=swap',
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,900&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400..800&family=Michroma&display=swap",
       },
       {
-        rel: 'stylesheet',
+        rel: "stylesheet",
         href: appCss,
       },
     ],
   }),
   shellComponent: RootDocument,
   notFoundComponent: NotFound,
-})
+});
 
 /** A page that doesn't exist (a 404): where to go instead, so a stale link still leads somewhere. */
 function NotFound() {
@@ -60,15 +60,18 @@ function NotFound() {
     <ContentPage>
       <PageHeading eyebrow="404" title="Page not found">
         <p>
-          There is no page at this address. The apps below are a good place to start, or go to
-          the <Link to="/" className="text-foreground underline underline-offset-4">home page</Link>.
+          There is no page at this address. The apps below are a good place to start, or go to the{" "}
+          <Link to="/" className={LINK}>
+            home page
+          </Link>
+          .
         </p>
       </PageHeading>
       <PageSection title="Apps">
         <AppCards />
       </PageSection>
     </ContentPage>
-  )
+  );
 }
 
 function RootDocument({ children }: { children: React.ReactNode }) {
@@ -80,8 +83,8 @@ function RootDocument({ children }: { children: React.ReactNode }) {
   const siteChrome = useMatches({
     select: (matches) =>
       !(matches.some((m) => m.staticData.siteChrome === false) && labShellOf(matches) !== null) ||
-      matches.some((m) => m.status === 'notFound' || m._notFound === true),
-  })
+      matches.some((m) => m.status === "notFound" || m._notFound === true),
+  });
   return (
     <html lang="en" className="dark">
       <head>
@@ -95,11 +98,11 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         </TooltipProvider>
         <TanStackDevtools
           config={{
-            position: 'bottom-right',
+            position: "bottom-right",
           }}
           plugins={[
             {
-              name: 'Tanstack Router',
+              name: "Tanstack Router",
               render: <TanStackRouterDevtoolsPanel />,
             },
           ]}
@@ -107,5 +110,5 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <Scripts />
       </body>
     </html>
-  )
+  );
 }

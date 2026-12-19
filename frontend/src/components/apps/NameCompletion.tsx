@@ -185,7 +185,7 @@ export function NameCompletionBox({
                     <span className="text-muted-foreground"> · {c.object.canonical_name}</span>
                   )}
                 </span>
-                <span className="shrink-0 text-[11px] text-muted-foreground">
+                <span className="shrink-0 text-2xs text-muted-foreground">
                   {objectTypeLabel(c.object.object_type)}
                 </span>
               </li>

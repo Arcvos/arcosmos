@@ -1,15 +1,9 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import {
-  Answer,
-  Code,
-  Example,
-  GuidePage,
-  LINK_CLASS,
-  List,
-  Note,
-  Section,
-} from "#/components/docs/guides/GuidePage";
+import { Answer, Example, GuidePage } from "#/components/docs/guides/GuidePage";
 import { guideHead } from "#/components/docs/guides/guides";
+import { PageSection } from "#/components/layout/ContentPage";
+import { Code, List, Note } from "#/components/ui/prose";
+import { LINK } from "#/components/ui/looks";
 
 const TO = "/docs/guides/gaia";
 
@@ -61,7 +55,7 @@ function Gaia() {
         </p>
       }
     >
-      <Section id="by-id" title="Any source by its id">
+      <PageSection id="by-id" title="Any source by its id">
         <p>
           <Code>Gaia DR3 {"<source_id>"}</Code> and <Code>Gaia DR4 {"<source_id>"}</Code> resolve
           wherever a name does. A source that SIMBAD or another hosted catalog names is that object:{" "}
@@ -75,9 +69,9 @@ function Gaia() {
           parameters and class probabilities. It has no relations, members or planets, so those
           routes answer with empty lists.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="dr3-and-dr4" title="DR3 and DR4 are different catalogs">
+      <PageSection id="dr3-and-dr4" title="DR3 and DR4 are different catalogs">
         <p>
           DR4 numbered its sources afresh, so the same number can name different sources in the two
           releases. Never join DR3 and DR4 on a bare <Code>source_id</Code>: use the designations,
@@ -99,9 +93,9 @@ function Gaia() {
             record and measurements beside DR3's.
           </li>
         </List>
-      </Section>
+      </PageSection>
 
-      <Section id="record" title="The full record">
+      <PageSection id="record" title="The full record">
         <p>
           <Code>GET /catalogs/gaia-dr4/records/{"{source_id}"}</Code> gives a source's row as Gaia
           published it: 98 columns of <Code>gaia_source</Code> and its astrophysical parameters,
@@ -109,9 +103,9 @@ function Gaia() {
           32 columns.
         </p>
         <Example name="gaiaRecord" />
-      </Section>
+      </PageSection>
 
-      <Section id="model-estimates" title="Model estimates">
+      <PageSection id="model-estimates" title="Model estimates">
         <p>
           DR4's temperatures, radii, masses, distances and ages are estimates from models fitted to
           each source's spectrum, parallax and photometry, not measurements. Each is named for that
@@ -125,9 +119,9 @@ function Gaia() {
           its parallax before computing a distance. Notes carry ESA's flags where it marks a
           source's astrometry or photometry as unreliable.
         </Note>
-      </Section>
+      </PageSection>
 
-      <Section id="cone" title="Search Gaia by position">
+      <PageSection id="cone" title="Search Gaia by position">
         <p>
           <Code>GET /catalogs/gaia-dr3/cone</Code> lists Gaia DR3's sources within a radius of up to
           1 deg, with optional bounds: <Code>g_mag_min</Code>, <Code>g_mag_max</Code>,{" "}
@@ -145,18 +139,18 @@ function Gaia() {
           it's null, as the SDKs do when you iterate. Positions are at Gaia DR3's epoch, J2016, so
           Proxima Centauri is a minute of arc from its J2000 place.
         </Note>
-      </Section>
+      </PageSection>
 
-      <Section id="license" title="License">
+      <PageSection id="license" title="License">
         <p>
           Gaia's data are under CC BY-NC 3.0 IGO. Credit them as each answer's{" "}
           <Code>metadata.catalogs</Code> says, and ask ESA before using them commercially.{" "}
-          <Link to="/sources/gaia" className={LINK_CLASS}>
+          <Link to="/sources/gaia" className={LINK}>
             About Gaia in Arcosmos
           </Link>
           .
         </p>
-      </Section>
+      </PageSection>
     </GuidePage>
   );
 }

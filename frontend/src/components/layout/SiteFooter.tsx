@@ -27,7 +27,7 @@ const ABOUT: FooterLink[] = [
   { title: "Source on GitHub", href: SOURCE_REPO },
 ];
 
-const LINK = "text-sm text-foreground/75 transition-colors hover:text-foreground";
+const FOOTER_LINK = "text-sm text-muted-foreground transition-colors hover:text-foreground";
 
 /**
  * Every public page, as plain links on every page. The header's menus put their links on
@@ -49,7 +49,7 @@ export function SiteFooter() {
   ];
 
   return (
-    <footer className="border-t border-border/60 bg-void">
+    <footer className="border-t bg-void">
       <div className="gutter mx-auto flex max-w-7xl flex-col gap-10 py-12">
         <nav
           aria-label="Site"
@@ -57,9 +57,9 @@ export function SiteFooter() {
         >
           {columns.map((column) => (
             <div key={column.title} className="flex flex-col gap-3">
-              <h2 className="text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">
+              <h2 className="text-sm font-semibold">
                 {column.to ? (
-                  <Link to={column.to} className="hover:text-foreground">
+                  <Link to={column.to} className="transition-colors hover:text-nebula-soft">
                     {column.title}
                   </Link>
                 ) : (
@@ -70,11 +70,11 @@ export function SiteFooter() {
                 {column.links.map((link) => (
                   <li key={link.title}>
                     {"to" in link ? (
-                      <Link to={link.to} params={link.params} className={LINK}>
+                      <Link to={link.to} params={link.params} className={FOOTER_LINK}>
                         {link.title}
                       </Link>
                     ) : (
-                      <a href={link.href} className={LINK}>
+                      <a href={link.href} className={FOOTER_LINK}>
                         {link.title}
                       </a>
                     )}
@@ -84,9 +84,9 @@ export function SiteFooter() {
             </div>
           ))}
         </nav>
-        <div className="flex flex-col gap-3 border-t border-border/60 pt-6 text-[13px] text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 border-t pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <Link to="/" aria-label="Arcosmos home" className="w-fit">
-            <Wordmark className="text-[0.8rem]" />
+            <Wordmark className="text-xs" />
           </Link>
           {/* Every page says what Arcosmos is, in the site's own words (SITE_SUMMARY). */}
           <p>

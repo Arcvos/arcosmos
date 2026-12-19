@@ -1,16 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  Code,
-  Credit,
-  Endpoints,
-  List,
-  Section,
-  SourcePage,
-  type Endpoint,
-  type Fact,
-} from "#/components/sources/SourcePage";
+import { Endpoints, SourcePage, type Endpoint, type Fact } from "#/components/sources/SourcePage";
 import { pageHead, siteUrl } from "#/lib/site";
 import { sourceGraph } from "#/lib/structured-data";
+import { LINK } from "#/components/ui/looks";
+import { PageSection } from "#/components/layout/ContentPage";
+import { Code, List, Note } from "#/components/ui/prose";
 
 export const Route = createFileRoute("/sources/nasa-exoplanet-archive")({
   head: () =>
@@ -64,7 +58,7 @@ function ExoplanetArchivePage() {
       }}
       facts={FACTS}
     >
-      <Section id="what" title="What it is">
+      <PageSection id="what" title="What it is">
         <p>
           The archive adds a planet once its discovery is published and confirmed, then records each
           paper's solution for it: orbital period, radius, mass, equilibrium temperature and more,
@@ -74,24 +68,25 @@ function ExoplanetArchivePage() {
         <p>Arcosmos hosts three of its tables:</p>
         <List>
           <li>
-            <strong className="font-medium text-foreground">Planetary Systems</strong>, one row per
-            planet per published solution. The archive flags one solution per planet as its default.
+            <strong className="font-semibold text-foreground">Planetary Systems</strong>, one row
+            per planet per published solution. The archive flags one solution per planet as its
+            default.
           </li>
           <li>
-            <strong className="font-medium text-foreground">
+            <strong className="font-semibold text-foreground">
               Planetary Systems Composite Parameters
             </strong>
             , one row per planet, each value taken from whichever paper had it. Values in one row
             can come from different papers.
           </li>
           <li>
-            <strong className="font-medium text-foreground">Stellar Hosts</strong>, one row per host
-            star per published stellar solution.
+            <strong className="font-semibold text-foreground">Stellar Hosts</strong>, one row per
+            host star per published stellar solution.
           </li>
         </List>
-      </Section>
+      </PageSection>
 
-      <Section id="usage" title="How Arcosmos uses it">
+      <PageSection id="usage" title="How Arcosmos uses it">
         <p>
           The archive updates continuously and has no numbered releases, so each load is a dated
           snapshot taken over its TAP service. Column names and types stay as the archive publishes
@@ -115,34 +110,30 @@ function ExoplanetArchivePage() {
         </p>
         <p>
           The{" "}
-          <Link
-            to="/apps/system"
-            search={{ q: "TRAPPIST-1" }}
-            className="text-nebula-soft underline-offset-4 hover:text-foreground hover:underline"
-          >
+          <Link to="/apps/system" search={{ q: "TRAPPIST-1" }} className={LINK}>
             System viewer
           </Link>{" "}
           shows this data at work: a star's planets drawn from the composite values, with every
           paper's parameters side by side.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="api" title="In the API">
+      <PageSection id="api" title="In the API">
         <Endpoints items={ENDPOINTS} />
-      </Section>
+      </PageSection>
 
-      <Section id="credit" title="Credit">
+      <PageSection id="credit" title="Credit">
         <p>The archive asks that work using its data include this acknowledgement:</p>
-        <Credit>
+        <Note as="blockquote">
           This research has made use of the NASA Exoplanet Archive, which is operated by the
           California Institute of Technology, under contract with the National Aeronautics and Space
           Administration under the Exoplanet Exploration Program.
-        </Credit>
+        </Note>
         <p>
           Every API response that draws on the archive names it in <Code>metadata.catalogs</Code>,
           with its snapshot date and citation.
         </p>
-      </Section>
+      </PageSection>
     </SourcePage>
   );
 }

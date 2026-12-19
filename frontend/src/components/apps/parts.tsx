@@ -4,10 +4,12 @@ import { ArrowUpRightIcon, InfoIcon } from "lucide-react";
 import type { CatalogInfo, Reference, Resolution, Source, Uncertainty } from "api/rpc";
 import { cn } from "cn";
 import { Badge } from "#/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "#/components/ui/card";
+import { Card, CardTitle } from "#/components/ui/card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
 import { idPath } from "#/lib/object-paths";
 import { objectLink } from "#/lib/object-routes";
+import { LINK, WELL } from "#/components/ui/looks";
+import { Code, ExternalLink } from "#/components/ui/prose";
 import { CopyButton } from "./CopyButton";
 import type { AppRoute } from "./SearchForm";
 import {
@@ -16,6 +18,7 @@ import {
   formatUncertainty,
   nameMatchLabel,
   objectTypeLabel,
+  sentenceCase,
 } from "./format";
 
 /** A catalog and release, with the record key on hover. */
@@ -24,9 +27,9 @@ export function SourceLabel({ source, catalogs }: { source: Source; catalogs: Ca
   const label = (
     // In a narrow column the release drops below the name, which wraps only where it's too long.
     <span className="inline-flex flex-wrap items-baseline gap-x-1.5">
-      <span className="text-foreground/90">{name}</span>
+      <span className="text-foreground/85">{name}</span>
       {source.release && (
-        <span className="font-mono text-[11px] text-muted-foreground">{source.release}</span>
+        <span className="font-mono text-2xs text-muted-foreground">{source.release}</span>
       )}
     </span>
   );
@@ -47,7 +50,7 @@ export function SourceLabel({ source, catalogs }: { source: Source; catalogs: Ca
 
 /** A publication: its label or bibcode, linked to ADS when the API gives a link. */
 export function ReferenceLink({ reference }: { reference: Reference | null | undefined }) {
-  if (!reference) return <span className="text-muted-foreground/60">—</span>;
+  if (!reference) return <span className="text-muted-foreground">—</span>;
   const text = reference.label ?? reference.bibcode ?? "Reference";
   if (!reference.url) return <span className="font-mono text-xs">{text}</span>;
   return (
@@ -56,10 +59,7 @@ export function ReferenceLink({ reference }: { reference: Reference | null | und
       target="_blank"
       rel="noreferrer"
       title={reference.bibcode}
-      className={cn(
-        "text-nebula-soft underline-offset-3 hover:text-foreground hover:underline",
-        !reference.label && "font-mono text-xs",
-      )}
+      className={cn(LINK, !reference.label && "font-mono text-xs whitespace-nowrap")}
     >
       {text}
       {/* Inline, so it stays after the last word when the text wraps. */}
@@ -117,13 +117,12 @@ export function TypeBadge({
       variant="outline"
       tabIndex={source ? 0 : undefined}
       className={cn(
-        "capitalize",
-        type === null ? "text-muted-foreground" : "border-nebula/50 text-nebula-soft",
+        type === null ? "text-muted-foreground" : "border-nebula/60 text-nebula-soft",
         source && "cursor-help",
         className,
       )}
     >
-      {objectTypeLabel(type)}
+      {sentenceCase(objectTypeLabel(type))}
     </Badge>
   );
   if (!source) return badge;
@@ -162,7 +161,7 @@ export function ObjectLink({
       {...target}
       {...(newTab && { target: "_blank", rel: "noreferrer" })}
       className={cn(
-        "font-medium text-foreground underline-offset-3 hover:text-nebula-soft hover:underline",
+        "rounded-sm font-semibold text-foreground underline-offset-4 transition-colors hover:text-nebula-soft hover:underline",
         className,
       )}
     >
@@ -180,10 +179,8 @@ export function PanelNote({ children }: { children: React.ReactNode }) {
 export function Stat({ label, value }: { label: string; value: number }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <dt className="text-[13px] text-muted-foreground">{label}</dt>
-      <dd className="font-display text-2xl leading-none font-black font-stretch-125%">
-        {value.toLocaleString("en-US")}
-      </dd>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="heading text-2xl">{value.toLocaleString("en-US")}</dd>
     </div>
   );
 }
@@ -207,8 +204,7 @@ export function ResolutionNote({
         Looked up by its Arcosmos object id
         {resolution.merged_from && (
           <>
-            , which was merged from{" "}
-            <code className="font-mono text-xs">{resolution.merged_from}</code>
+            , which was merged from <Code>{resolution.merged_from}</Code>
           </>
         )}
         .
@@ -220,10 +216,7 @@ export function ResolutionNote({
     <div className="flex flex-col gap-1.5 text-sm text-muted-foreground">
       <p>
         <span className="text-foreground">“{resolution.query}”</span> matched{" "}
-        <code className="rounded bg-secondary/60 px-1.5 py-0.5 font-mono text-[13px] text-foreground">
-          {resolution.matched_identifier}
-        </code>
-        , {nameMatchLabel(resolution.match)}, as{" "}
+        <Code>{resolution.matched_identifier}</Code>, {nameMatchLabel(resolution.match)}, as{" "}
         {catalogShortName(resolution.source_catalog, catalogs)} lists it. Confidence{" "}
         {formatConfidence(resolution.confidence)}.
       </p>
@@ -256,44 +249,29 @@ export function ResolutionNote({
 export function CatalogCard({ catalog }: { catalog: CatalogInfo }) {
   return (
     <Card className="w-full gap-3">
-      <CardHeader>
-        <CardTitle className="flex flex-wrap items-center gap-2">
-          {catalog.name}
-          {catalog.release && (
-            <Badge variant="secondary" className="font-mono text-[11px]">
-              {catalog.release}
-            </Badge>
-          )}
-        </CardTitle>
-        <CardDescription>{catalog.provider}</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        {catalog.license && (
-          <p className="text-[13px]">
-            <span className="text-muted-foreground">License </span>
-            {catalog.license}
+      <CardTitle as="h3" text={catalog.provider}>
+        {catalog.name}
+        {catalog.release && <Badge className="font-mono">{catalog.release}</Badge>}
+      </CardTitle>
+      {catalog.license && (
+        <p className="text-xs">
+          <span className="text-muted-foreground">License </span>
+          {catalog.license}
+        </p>
+      )}
+      {catalog.citation && (
+        <div className={cn(WELL, "flex items-start gap-2 py-2 pr-2 pl-4")}>
+          <p className="min-w-0 flex-1 py-1 text-xs leading-relaxed wrap-anywhere text-foreground/85">
+            {catalog.citation}
           </p>
-        )}
-        {catalog.citation && (
-          <div className="flex items-start gap-2 rounded-lg border border-border bg-background/40 p-3">
-            <p className="flex-1 text-[13px] leading-relaxed text-foreground/85">
-              {catalog.citation}
-            </p>
-            <CopyButton text={catalog.citation} label="Copy citation" />
-          </div>
-        )}
-        {catalog.homepage_url && (
-          <a
-            href={catalog.homepage_url}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex w-fit items-center gap-1 text-[13px] text-nebula-soft underline-offset-3 hover:text-foreground hover:underline"
-          >
-            Catalog homepage
-            <ArrowUpRightIcon className="size-3" />
-          </a>
-        )}
-      </CardContent>
+          <CopyButton text={catalog.citation} label="Copy citation" />
+        </div>
+      )}
+      {catalog.homepage_url && (
+        <ExternalLink href={catalog.homepage_url} className="w-fit text-xs">
+          Catalog homepage
+        </ExternalLink>
+      )}
     </Card>
   );
 }
@@ -301,7 +279,7 @@ export function CatalogCard({ catalog }: { catalog: CatalogInfo }) {
 /** A heading on an app's page, under its frame. */
 export function PanelHeading({ children, count }: { children: React.ReactNode; count?: number }) {
   return (
-    <h3 className="flex items-baseline gap-2.5 font-display text-lg leading-tight font-black font-stretch-125%">
+    <h3 className="heading flex items-baseline gap-2.5 text-lg">
       {children}
       {count !== undefined && (
         <span className="font-sans text-sm font-semibold text-muted-foreground tabular-nums font-stretch-normal">

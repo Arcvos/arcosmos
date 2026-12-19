@@ -45,7 +45,7 @@ export function LabCard({
       aria-label={label}
       className={cn(
         LAB_SURFACE,
-        "absolute inset-x-2 bottom-2 z-20 flex max-h-[55%] flex-col gap-3 overflow-y-auto rounded-xl p-4 scrollbar-thin md:inset-x-auto md:w-100 md:rounded-[10px]",
+        "absolute inset-x-2 bottom-2 z-20 flex max-h-[55%] flex-col gap-3 overflow-y-auto rounded-xl p-4 scrollbar-thin md:inset-x-auto md:w-100 md:rounded-lg",
         PLACES[place],
         className,
       )}

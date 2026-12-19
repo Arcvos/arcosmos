@@ -1,16 +1,12 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import {
-  Answer,
-  Code,
-  GuidePage,
-  LINK_CLASS,
-  List,
-  Note,
-  Section,
-  Snippet,
-} from "#/components/docs/guides/GuidePage";
+import { cn } from "cn";
+import { CodeBox } from "#/components/docs/CodeBox";
+import { Answer, GuidePage } from "#/components/docs/guides/GuidePage";
 import { guideHead } from "#/components/docs/guides/guides";
 import { MCP_TOOLS, MCP_URL } from "#/components/docs/guides/mcp-tools";
+import { PageSection } from "#/components/layout/ContentPage";
+import { Code, List, Note } from "#/components/ui/prose";
+import { LINK, WELL } from "#/components/ui/looks";
 
 const TO = "/docs/guides/mcp";
 
@@ -124,13 +120,13 @@ function McpGuide() {
         </p>
       }
     >
-      <Section id="sign-in" title="Sign in, or use a key">
+      <PageSection id="sign-in" title="Sign in, or use a key">
         <p>
           A client that signs in to MCP servers (Claude's connectors, Claude Code, VS Code) needs
           only the address. The first time, it opens arcosmos.space, where you sign in with GitHub
           or Google and see what the client asks for and where it will send you back. Allow it, and
           it stays connected until you disconnect it on your{" "}
-          <Link to="/api-keys" className={LINK_CLASS}>
+          <Link to="/api-keys" className={LINK}>
             API keys
           </Link>{" "}
           page, where it's listed under Connected apps. It never sees a key, and it doesn't take one
@@ -138,59 +134,59 @@ function McpGuide() {
         </p>
         <p>
           For a client that can't sign in, or a script, send a key instead.{" "}
-          <Link to="/api-keys" className={LINK_CLASS}>
+          <Link to="/api-keys" className={LINK}>
             Create one
           </Link>{" "}
           as{" "}
-          <Link to="/docs/guides/getting-started" hash="key" className={LINK_CLASS}>
+          <Link to="/docs/guides/getting-started" hash="key" className={LINK}>
             Getting started
           </Link>{" "}
           shows. The setups below read it from the environment variable{" "}
           <Code>ARCOSMOS_API_KEY</Code>, so it stays out of files you might share.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="claude-code" title="Claude Code">
+      <PageSection id="claude-code" title="Claude Code">
         <p>Add the server once, for every project, then sign in:</p>
-        <Snippet code={CLAUDE_CODE_SIGN_IN} lang="bash" label="Copy the command" />
+        <CodeBox code={CLAUDE_CODE_SIGN_IN} lang="bash" label="Copy the command" />
         <p>
           Inside Claude Code, <Code>/mcp</Code> lists it: choose it and Authenticate, and your
           browser opens to sign in. To send a key instead:
         </p>
-        <Snippet code={CLAUDE_CODE} lang="bash" label="Copy the command with a key" />
+        <CodeBox code={CLAUDE_CODE} lang="bash" label="Copy the command with a key" />
         <p>
           Your shell puts the key in when you run it, and Claude Code keeps it in its own settings.
           In PowerShell, write it on one line, with <Code>$env:ARCOSMOS_API_KEY</Code>. Leave out{" "}
           <Code>--scope user</Code> to add it to the current project only. <Code>/mcp</Code> shows
           whether it connected.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="project" title="A project's .mcp.json">
+      <PageSection id="project" title="A project's .mcp.json">
         <p>
           To share the server with everyone working on a project, put it in <Code>.mcp.json</Code>{" "}
           at the project's root. Claude Code reads it, and so does GitHub Copilot in VS Code. With
           only the address, each person signs in with their own account when the client first
           connects:
         </p>
-        <Snippet code={MCP_JSON_SIGN_IN} lang="json" label="Copy the configuration" />
+        <CodeBox code={MCP_JSON_SIGN_IN} lang="json" label="Copy the configuration" />
         <p>
           With a key instead, each client fills in <Code>{"${ARCOSMOS_API_KEY}"}</Code> from the
           environment, so the file can still be committed and each person uses their own key:
         </p>
-        <Snippet code={MCP_JSON} lang="json" label="Copy the configuration with a key" />
+        <CodeBox code={MCP_JSON} lang="json" label="Copy the configuration with a key" />
         <p>
           Each reads the variable when it starts. VS Code keeps running in the background after its
           windows close, so quit it fully after setting the key, then restart the server (MCP: List
           Servers). If it asks you to sign in although you gave a key, the key it sent wasn't valid,
           or wasn't set when it started.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="claude" title="Claude on the web and desktop">
+      <PageSection id="claude" title="Claude on the web and desktop">
         <p>
           Add Arcosmos as a{" "}
-          <a href={CONNECTORS_HELP} target="_blank" rel="noreferrer" className={LINK_CLASS}>
+          <a href={CONNECTORS_HELP} target="_blank" rel="noreferrer" className={LINK}>
             custom connector
           </a>
           with the address <Code>{MCP_URL}</Code>. Connecting it opens arcosmos.space to sign in and
@@ -198,9 +194,9 @@ function McpGuide() {
           as "Authorization: Bearer". Claude connects from Anthropic's servers, not from your
           computer, and keeps its sign-in or the key with the connector.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="other-clients" title="Other clients">
+      <PageSection id="other-clients" title="Other clients">
         <p>
           Any client that connects to a remote MCP server over Streamable HTTP works, if it signs in
           as MCP's authorization describes or can send a header: give it the address, and the header{" "}
@@ -208,9 +204,9 @@ function McpGuide() {
           speaks MCP's 2026-07-28 revision and the 2025 revisions before it. It answers no request
           from a web page, so a browser can't call it with your key.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="try-it" title="Things to ask">
+      <PageSection id="try-it" title="Things to ask">
         <List>
           <li>How big is Betelgeuse compared with the Sun, and how sure is that?</li>
           <li>Which stars are within 10 light-years of Proxima Centauri?</li>
@@ -222,16 +218,14 @@ function McpGuide() {
           An assistant finds the object first, then the values it needs, and should name the
           catalogs it read. Ask it to, if it doesn't.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="tools" title="The tools">
-        <ul className="flex flex-col divide-y divide-border/60 overflow-hidden rounded-lg border border-border bg-void">
+      <PageSection id="tools" title="The tools">
+        <ul className={cn(WELL, "flex flex-col divide-y overflow-hidden")}>
           {MCP_TOOLS.map((tool) => (
             <li key={tool.name} className="flex flex-col gap-1.5 px-4 py-3.5">
-              <code className="font-mono text-[13px] font-semibold text-foreground">
-                {tool.name}
-              </code>
-              <p className="text-sm leading-relaxed text-foreground/80">{tool.answers}</p>
+              <code className="font-mono text-xs font-semibold text-foreground">{tool.name}</code>
+              <p className="text-sm leading-relaxed text-foreground/85">{tool.answers}</p>
               <p className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-xs text-muted-foreground">
                 {tool.routes.map((route) => (
                   <span key={route}>{route}</span>
@@ -245,14 +239,14 @@ function McpGuide() {
           <Code>"10 ly"</Code>, <Code>"30 arcsec"</Code>, <Code>"1.6 R_earth"</Code>. Lists give 20
           rows unless asked for more, at most 100, and a <Code>next_cursor</Code> for the next page.
           The{" "}
-          <Link to="/docs/api" className={LINK_CLASS}>
+          <Link to="/docs/api" className={LINK}>
             API reference
           </Link>{" "}
           documents each route a tool calls.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="answers" title="What an answer holds">
+      <PageSection id="answers" title="What an answer holds">
         <p>
           A tool answers with a summary unless it's asked for <Code>detail: "full"</Code>, the
           route's whole answer. A model reads every word it's given, and the full answer for a
@@ -280,26 +274,26 @@ function McpGuide() {
           value={BETELGEUSE}
           caption="Part of get_object's answer for Betelgeuse: 4.3 KB in all, 18 KB in full"
         />
-      </Section>
+      </PageSection>
 
-      <Section id="errors" title="Errors">
+      <PageSection id="errors" title="Errors">
         <p>
           When the API refuses a call, the tool's answer says why, with the API's code, message and
           details, so the assistant can try again: a name several objects share lists the
           candidates, a misspelled name gets suggestions, and a rate limit says how many seconds to
           wait. The codes are those{" "}
-          <Link to="/docs/guides/getting-started" hash="errors" className={LINK_CLASS}>
+          <Link to="/docs/guides/getting-started" hash="errors" className={LINK}>
             Getting started
           </Link>{" "}
           lists. An answer over 150 KB is refused, with a suggestion to ask for fewer rows.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="usage" title="Usage and limits">
+      <PageSection id="usage" title="Usage and limits">
         <p>
           Each tool call is one request to the API with your key, or as the app you connected: it
           counts toward your month, is held to your plan's rate, and shows on your{" "}
-          <Link to="/account" className={LINK_CLASS}>
+          <Link to="/account" className={LINK}>
             account
           </Link>{" "}
           by route and by key, a connected app under its own name. <Code>resolve_names</Code> and{" "}
@@ -309,14 +303,14 @@ function McpGuide() {
         <Note>
           The free plan allows 10 requests in any 10 seconds, and an assistant that runs several
           tools at once can reach that. The{" "}
-          <Link to="/pricing" className={LINK_CLASS}>
+          <Link to="/pricing" className={LINK}>
             paid plans
           </Link>{" "}
           allow more.
         </Note>
-      </Section>
+      </PageSection>
 
-      <Section id="limits" title="What the tools can't do yet">
+      <PageSection id="limits" title="What the tools can't do yet">
         <List>
           <li>
             Gaia's sources are reached by id (<Code>get_object</Code> on <Code>Gaia DR3 …</Code> or{" "}
@@ -332,7 +326,7 @@ function McpGuide() {
             sets are in the API, not yet in a tool.
           </li>
         </List>
-      </Section>
+      </PageSection>
     </GuidePage>
   );
 }

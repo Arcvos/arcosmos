@@ -1,20 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { SIZES_HOME } from "#/components/apps/sizes/examples";
 import { Card } from "#/components/ui/card";
-import {
-  Code,
-  Credit,
-  Endpoints,
-  ExternalLink,
-  LINK_CLASS,
-  List,
-  Section,
-  SourcePage,
-  type Endpoint,
-  type Fact,
-} from "#/components/sources/SourcePage";
+import { Endpoints, SourcePage, type Endpoint, type Fact } from "#/components/sources/SourcePage";
 import { pageHead, siteUrl } from "#/lib/site";
 import { sourceGraph } from "#/lib/structured-data";
+import { PageSection } from "#/components/layout/ContentPage";
+import { Code, List, ExternalLink, Note } from "#/components/ui/prose";
+import { LINK } from "#/components/ui/looks";
 
 export const Route = createFileRoute("/sources/vizier")({
   head: () =>
@@ -122,7 +114,7 @@ function VizierPage() {
       homepage={{ href: "https://vizier.cds.unistra.fr/", label: "VizieR at CDS" }}
       facts={FACTS}
     >
-      <Section id="what" title="What it is">
+      <PageSection id="what" title="What it is">
         <p>
           When astronomers publish a catalog with a paper, the tables usually go to VizieR. Each
           catalog has an identifier built from the journal, volume and page, such as{" "}
@@ -133,9 +125,9 @@ function VizierPage() {
           VizieR holds everything from a single table in one paper to the full releases of large
           surveys such as Gaia and 2MASS.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="usage" title="How Arcosmos uses it">
+      <PageSection id="usage" title="How Arcosmos uses it">
         <p>
           Arcosmos hosts the most-used catalogs in full. For each one, it downloads the ReadMe and
           data files exactly as deposited at CDS, falling back to the NAOJ mirror in Tokyo when CDS
@@ -150,9 +142,9 @@ function VizierPage() {
         <ul className="grid gap-3 sm:grid-cols-2">
           {HOSTED.map((catalog) => (
             <li key={catalog.short} className="flex">
-              <Card className="w-full gap-2 px-4">
+              <Card size="sm" className="w-full">
                 <p className="flex items-baseline justify-between gap-2">
-                  <span className="font-medium text-foreground">{catalog.short}</span>
+                  <span className="text-md font-semibold text-foreground">{catalog.short}</span>
                   <ExternalLink
                     href={`https://cdsarc.cds.unistra.fr/viz-bin/cat/${catalog.vizierId}`}
                     className="font-mono text-xs"
@@ -160,7 +152,7 @@ function VizierPage() {
                     {catalog.vizierId}
                   </ExternalLink>
                 </p>
-                <p className="text-foreground/90">{catalog.name}</p>
+                <p className="text-foreground/85">{catalog.name}</p>
                 <p className="leading-relaxed text-muted-foreground">{catalog.covers}</p>
                 <p className="text-xs text-muted-foreground">{catalog.paper}</p>
               </Card>
@@ -171,9 +163,9 @@ function VizierPage() {
           More popular catalogs will follow. Catalogs outside that set are planned to be fetched
           from VizieR on demand, throttled and cached.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="nearby-stars" title="The nearby-stars table">
+      <PageSection id="nearby-stars" title="The nearby-stars table">
         <p>
           Together, CNS5 and GCNS make one 3D table of the stars around the Sun, which every
           nearby-star search runs on:
@@ -193,9 +185,9 @@ function VizierPage() {
           Each star's position is stored in parsecs with the Sun at the origin, and every row names
           the catalog, release and line it came from.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="bright-stars" title="The brightest stars">
+      <PageSection id="bright-stars" title="The brightest stars">
         <p>
           Gaia can't measure the brightest stars well, and most of the stars that look brightest are
           luminous and far away, beyond the nearby-stars table: Betelgeuse, Rigel, Antares, Deneb.
@@ -226,23 +218,23 @@ function VizierPage() {
           derived from Hp and the colors by Gaia EDR3's own relations (Riello et al. 2021) and
           marked as derived. No correction is made for interstellar dust, which matters at these
           distances. The{" "}
-          <Link to="/apps/hr" className={LINK_CLASS}>
+          <Link to="/apps/hr" className={LINK}>
             H–R diagram
           </Link>{" "}
           uses them to place the supergiants beside the nearby stars.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="star-sizes" title="Star sizes">
+      <PageSection id="star-sizes" title="Star sizes">
         <p>Two catalogs from JMMC give the angular sizes of stars, in different ways:</p>
         <List>
           <li>
-            <strong className="font-medium text-foreground">JMDC</strong> collects diameters
+            <strong className="font-semibold text-foreground">JMDC</strong> collects diameters
             measured directly, one row per published measurement, each with its method, band and
             paper. Arcosmos hosts the copy CDS holds, from 2021.
           </li>
           <li>
-            <strong className="font-medium text-foreground">JSDC</strong> estimates diameters from
+            <strong className="font-semibold text-foreground">JSDC</strong> estimates diameters from
             each star's magnitudes and spectral type, through surface-brightness relations
             calibrated on JMDC. The API keeps them apart as their own quantity, so an estimate is
             never taken for a measurement, and gives each with JSDC's chi-square, which says how far
@@ -263,7 +255,7 @@ function VizierPage() {
         <List>
           <li>
             A measured diameter comes first: one chosen for the{" "}
-            <Link to="/sources/literature" className={LINK_CLASS}>
+            <Link to="/sources/literature" className={LINK}>
               literature compilation
             </Link>
             , else JMDC's most precise with an error.
@@ -280,31 +272,31 @@ function VizierPage() {
         <p>
           With JSDC, about 83% of the Hipparcos stars brighter than Hp = 6 have a radius, against
           about 10% from measured diameters alone. The{" "}
-          <Link {...SIZES_HOME} className={LINK_CLASS}>
+          <Link {...SIZES_HOME} className={LINK}>
             Size comparison
           </Link>{" "}
           draws two of them side by side, and says which kind of radius each is.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="api" title="In the API">
+      <PageSection id="api" title="In the API">
         <Endpoints items={ENDPOINTS} />
-      </Section>
+      </PageSection>
 
-      <Section id="credit" title="Credit">
+      <PageSection id="credit" title="Credit">
         <p>
           Cite each catalog's paper, along with VizieR. <Code>GET /catalogs</Code> gives the full
           citation for every hosted catalog. VizieR asks for this acknowledgement:
         </p>
-        <Credit>
+        <Note as="blockquote">
           This research has made use of the VizieR catalogue access tool, CDS, Strasbourg, France
           (DOI: 10.26093/cds/vizier).
-        </Credit>
+        </Note>
         <p>
           Every API response that draws on a VizieR catalog names it in{" "}
           <Code>metadata.catalogs</Code>, with its release and citation.
         </p>
-      </Section>
+      </PageSection>
     </SourcePage>
   );
 }

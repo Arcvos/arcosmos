@@ -1082,7 +1082,7 @@ function SequenceDrawing({
             className="pointer-events-none absolute top-0 left-0 opacity-0"
             aria-hidden
           >
-            <div className="-translate-x-1/2 -translate-y-1/2 rounded-full bg-[rgb(9_8_22/0.72)] px-1.5 py-px text-xs leading-4 font-medium whitespace-nowrap text-foreground/90">
+            <div className="-translate-x-1/2 -translate-y-1/2 rounded-full bg-[rgb(9_8_22/0.72)] px-1.5 py-px text-xs leading-4 font-semibold whitespace-nowrap text-foreground/85">
               {name}
             </div>
           </div>
@@ -1111,7 +1111,7 @@ function SequenceDrawing({
             className="pointer-events-none absolute top-0 left-0 opacity-0"
             aria-hidden
           >
-            <div className="-translate-x-1/2 -translate-y-1/2 rounded-full bg-[rgb(9_8_22/0.72)] px-1.5 py-px text-xs leading-4 whitespace-nowrap text-foreground/75 tabular-nums">
+            <div className="-translate-x-1/2 -translate-y-1/2 rounded-full bg-[rgb(9_8_22/0.72)] px-1.5 py-px text-xs leading-4 whitespace-nowrap text-foreground/85 tabular-nums">
               {ly === 1 ? "1 light-year" : `${ly} light-years`}
             </div>
           </div>
@@ -1121,7 +1121,7 @@ function SequenceDrawing({
           className="pointer-events-none absolute top-0 left-0 opacity-0"
           aria-hidden
         >
-          <div className="-translate-x-1/2 -translate-y-1/2 rounded-full bg-[rgb(9_8_22/0.72)] px-1.5 py-px text-xs leading-4 font-medium whitespace-nowrap text-foreground/90">
+          <div className="-translate-x-1/2 -translate-y-1/2 rounded-full bg-[rgb(9_8_22/0.72)] px-1.5 py-px text-xs leading-4 font-semibold whitespace-nowrap text-foreground/85">
             {stars.sun.label}
           </div>
         </div>
@@ -1159,7 +1159,7 @@ function SequenceDrawing({
               ref={(el) => {
                 wordEls.current[i + 1] = el;
               }}
-              className="text-xl leading-tight font-medium text-foreground opacity-0"
+              className="text-xl leading-tight font-semibold text-foreground opacity-0"
             >
               {line}
             </p>
@@ -1167,7 +1167,7 @@ function SequenceDrawing({
         </div>
       </div>
       {/* The Gaia viewer's credit for the sky behind, where it puts it (StarMap.tsx). */}
-      <p className="pointer-events-none absolute right-4 bottom-3 hidden text-right text-[11px] text-muted-foreground/80 sm:block">
+      <p className="pointer-events-none absolute right-4 bottom-3 hidden text-right text-2xs text-muted-foreground sm:block">
         Sky: ESA/Gaia/DPAC, CC BY-SA 3.0 IGO · The Galaxy from outside is a model
       </p>
       <div

@@ -22,8 +22,8 @@ import type { Portrait } from "#/components/apps/portrait/portrait";
 import { idPath } from "#/lib/object-paths";
 import { objectLink } from "#/lib/object-routes";
 import { starCloseUp } from "#/server/gaia";
+import { PLAIN_BUTTON } from "#/components/ui/looks";
 import { StageDialog } from "./StageDialog";
-import { PLAIN_BUTTON } from "#/components/apps/viewport/surface";
 
 /** A picked star's portrait, and how asking for it is going. */
 export interface CloseUp {

@@ -11,7 +11,7 @@ import type { StarInfo } from "#/components/apps/pick/starInfo";
 import { Dock, type HelpItem } from "#/components/apps/viewport/Dock";
 import { Interface, MILKY_WAY_CREDIT } from "#/components/apps/viewport/Interface";
 import { PanelSearch } from "#/components/apps/viewport/SearchBox";
-import { GLASS, ON_THE_SKY } from "#/components/apps/viewport/surface";
+import { GLASS, ON_THE_SKY } from "#/components/ui/looks";
 import { useViewport } from "#/components/apps/viewport/Viewport";
 import { Notices, type Notice } from "#/components/apps/viewport/ViewportPanel";
 import type { CloseUp } from "./CloseUp";
@@ -154,7 +154,7 @@ function Caption({ title, children }: { title: string; children: React.ReactNode
     <div
       className={cn(
         ON_THE_SKY,
-        "pointer-events-none flex flex-col px-1 text-sm leading-snug font-medium tabular-nums md:px-4 md:pt-1 md:text-[15px]",
+        "pointer-events-none flex flex-col px-1 text-sm leading-snug font-semibold tabular-nums md:px-4 md:pt-1 md:text-md",
       )}
     >
       <p className="pb-0.5 text-lg leading-tight font-semibold md:text-xl">{title}</p>

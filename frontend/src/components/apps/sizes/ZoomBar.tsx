@@ -4,8 +4,8 @@
 import { MinusIcon, PlusIcon } from "lucide-react";
 import { Hint } from "#/components/apps/parts";
 import { EstimateBadge } from "#/components/apps/portrait/EstimateBadge";
-import { GroupLabel } from "#/components/apps/viewport/overlay";
-import { ICON_BUTTON } from "#/components/apps/viewport/surface";
+import { GroupLabel } from "#/components/ui/facts";
+import { ICON_BUTTON } from "#/components/ui/looks";
 import { ButtonWord, ViewportButton, ViewportControls } from "#/components/apps/viewport/Viewport";
 import type { Drawn } from "./outcome";
 
@@ -100,7 +100,7 @@ export function ZoomBar({
             own colors.
           </Hint>
         </GroupLabel>
-        <span className="text-[13px] font-semibold tabular-nums">×{formatTimes(times)}</span>
+        <span className="text-xs font-semibold tabular-nums">×{formatTimes(times)}</span>
       </div>
       <div className="flex items-center gap-2">
         {buttons && (
@@ -125,7 +125,8 @@ export function ZoomBar({
           disabled={!zoomable}
           aria-label={`Zoom, from both to ${smallerName} up close`}
           aria-valuetext={`${formatTimes(times)} times`}
-          className="h-6 min-w-0 flex-1 cursor-pointer accent-nebula disabled:cursor-default disabled:opacity-40"
+          style={{ "--at": zoom } as React.CSSProperties}
+          className="slider h-6 min-w-0 flex-1 cursor-pointer rounded-md text-nebula disabled:cursor-default disabled:opacity-40"
         />
         {buttons && (
           <button
@@ -140,7 +141,7 @@ export function ZoomBar({
           </button>
         )}
       </div>
-      <div className="flex justify-between gap-3 text-[13px] text-muted-foreground">
+      <div className="flex justify-between gap-3 text-xs text-muted-foreground">
         {zoomable ? (
           <>
             <span className="shrink-0">Both in view</span>
@@ -168,10 +169,10 @@ export function EstimatedType({ star }: { star: Drawn }) {
   const { object, estimate } = star;
   if (!estimate) return null;
   return (
-    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
       <span>
         {object.canonical_name}:{" "}
-        <span className="text-foreground/90">{estimate.title.replace("Likely", "likely")}</span>
+        <span className="text-foreground/85">{estimate.title.replace("Likely", "likely")}</span>
       </span>
       <EstimateBadge estimate={estimate} />
     </p>

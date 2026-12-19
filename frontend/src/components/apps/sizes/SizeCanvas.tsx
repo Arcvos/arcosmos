@@ -3,7 +3,7 @@ import { cn } from "cn";
 import { PerfReadout } from "#/components/apps/portrait/PerfReadout";
 import type { BodyLook, ComparisonRun } from "#/components/apps/portrait/renderer";
 import { displayColor } from "#/components/apps/portrait/spectral";
-import { LABEL_GLASS } from "#/components/apps/viewport/surface";
+import { LABEL_GLASS } from "#/components/ui/looks";
 import { useViewport } from "#/components/apps/viewport/Viewport";
 import { focusVisual, wheelPixels } from "#/components/apps/viewport/wheel";
 import { freeRemoved } from "#/lib/canvas";

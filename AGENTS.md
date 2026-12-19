@@ -2298,6 +2298,30 @@ meant to bring visitors from search, so every public page is built to be found:
   `__root.tsx`); `/docs` redirects to `/docs/api` (301). The workers.dev copy is off
   (`workers_dev: false`).
 
+**The design system** ([DESIGN.md](frontend/DESIGN.md), decided by the user on 2026-12-19): the
+apps' interface grew into the whole site's. Read DESIGN.md before making or restyling a page.
+
+- **Every page is made of it:** a shared layout (`ContentPage` for an ordinary page), the
+  components in `frontend/src/components/ui/`, and the colors, text sizes and corners that
+  `frontend/src/styles.css` names. What a page lacks is added there, for every page, never styled
+  on the page. `/dev/design` shows it all, in development only.
+- **What changed when it grew** (the older pages' look is gone, not an alternative): surfaces are
+  neutral, not tinted purple, and nothing glows; titles and labels are in sentence case, with no
+  capitals or spaced letters; 13 px is the smallest text to read, and 11 is for badges, counts and
+  axes.
+- **`pnpm check:design` holds it, in CI** (`scripts/check-design.mjs`). It fails on:
+  - a page with none of the shared layouts;
+  - a button, a `<select>`, or a link drawn as a button or a card, with none of the shared looks;
+  - a slider, a checkbox or glass of a page's own;
+  - a text size, corner, color or weight that `styles.css` doesn't name, or capitals and spaced
+    letters.
+
+  Each exception names its file, its rule, how many and why (`EXCEPTIONS`). A new look goes in
+  `ui/looks.ts` and the script's `BUTTON_STYLE`. It can't see whether the part chosen is the right
+  one, nor whether a picked star is a `StarPick`, so those need looking at.
+- **Not held to it yet:** the labs' frame (`labs/shell/`) and `apps/scale/`, whose look is still
+  being worked out (Classroom).
+
 **Demo apps** live under `/apps` (`frontend/src/routes/apps/`, components in
 `frontend/src/components/apps/`) and are listed in the header's Apps menu. Each is an ordinary
 API client:
@@ -2313,21 +2337,16 @@ API client:
   - an app that draws something is a `Viewport` with a `ViewportPanel` (below);
   - one that doesn't, such as a list or a form, is an `AppShell` (`AppLayout.tsx`), with the same
     buttons, small text and `PageCards.tsx`;
-  - its buttons, text sizes, cards and menus come from `viewport/surface.ts`, `overlay.tsx` and
-    `card.tsx`. What they lack is added there as an option for every app, never styled in one app;
+  - its buttons, text sizes, cards and menus come from the design system (above) and
+    `viewport/card.tsx`. What they lack is added there as an option for every app, never styled in
+    one app;
   - a picked star is a `StarPick`.
 
   Only a different design the user asks for is an exception. The labs' frame is one (Classroom).
 
-  **`pnpm check:apps` holds it, in CI** (`scripts/check-apps.mjs`, 2026-12-18). It fails on:
-  - a page under `routes/apps/` with no `Viewport` and shared panel, nor `AppShell`, or one
-    that `app-list.ts` doesn't list. It follows the page's imports through `components/apps/`;
-  - a button, a `<select>`, or a link drawn as a button, with none of the shared looks;
-  - a slider or checkbox of an app's own, and glass of its own.
-
-  Each exception names its file, its rule, how many and why (`EXCEPTIONS`). A new look goes in
-  `surface.ts` and the script's `BUTTON_STYLE`. It can't see text sizes, nor whether a picked
-  star is a `StarPick`, so those need looking at. The type checker requires a Viewport's `panel`.
+  `pnpm check:design` holds an app to more than other pages: one under `routes/apps/` must have a
+  `Viewport` and the shared panel, or `AppShell`, and be listed in `app-list.ts`. It follows the
+  page's imports through `components/apps/`. The type checker requires a Viewport's `panel`.
 
 **The search boxes complete names as they are typed** (`NameCompletionBox` in
 `components/apps/NameCompletion.tsx`, `completeNames` in `server/names.ts`, `GET /names`):
@@ -2420,15 +2439,15 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
   (`gaia/GaiaInterface.tsx`, `gaia/StarCard.tsx`): its card is the picked star's alone, with the
   star's portrait across the top, and a caption on the sky says what the map holds while nothing
   is picked. Such a card is measured for the insets with `setCard`.
-- **One look, in three files.** Style an app's interface with these, not its own classes, and
-  change the look there:
-  - `surface.ts`: the glass (`GLASS`, `MENU`, and `LABEL_GLASS` for a label on the visual), the
+- **One look.** Style an app's interface with these, not its own classes, and change the look
+  there. All but the last are the whole site's, in `components/ui/`:
+  - `looks.ts`: the glass (`GLASS`, `MENU`, and `LABEL_GLASS` for a label on the visual), the
     search box, text straight on the sky (`ON_THE_SKY`), and the buttons: `PLAIN_BUTTON` and the
     smaller `CHIP`, each made the main one with `MAIN` or a quiet one with `QUIET`;
     `ICON_BUTTON`, `ROUND_BUTTON`, `ROW_BUTTON` (a list's row) and `LINK_BUTTON` (one in text);
-  - `overlay.tsx`: the small pieces (`Facts`, `GroupLabel`, `FINE_PRINT`, `SEGMENTS` and
-    `segment` for a choice, `ToggleButton` for a switch, `Slider`, `SELECT`);
-  - `card.tsx`: the card's parts (`CardHeading`, `PickSection`, `CardPart`, `Tiles` and `Tile`,
+  - `controls.tsx`: `SEGMENTS` and `segment` for a choice, `ToggleButton` for a switch, `Slider`,
+    `SELECT`; and `facts.tsx`: `Facts`, `GroupLabel`, `FINE_PRINT`;
+  - `viewport/card.tsx`: the card's parts (`CardHeading`, `PickSection`, `CardPart`, `Tiles` and `Tile`,
     `ValueTabs`, `AllValues`, `NotesFold`, `CardScroll`).
 
   A card's text is 13 px or more, but for badges and the count beside Notes. A value is in the
@@ -2476,8 +2495,9 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
   ordinary page.
   - That covers a query that didn't resolve, an object with no portrait, and a system with no
     planets.
-  - `PageCards.tsx` has what those pages share: `Problem` (why there's nothing to show),
-    `Reading` (how to read the drawing) and `LabPointer`. Their small buttons are `CHIP`s.
+  - Those pages share `Message` (`ui/message.tsx`: why there's nothing to show), and from
+    `PageCards.tsx`, `Reading` (how to read the drawing) and `LabPointer`. Their small buttons
+    are `CHIP`s.
 - **Default result.** Without `q`, each visual app shows a default result: the Sun for lookup
   and the neighborhood, TRAPPIST-1 for the system viewer.
 
@@ -4372,7 +4392,7 @@ pnpm build
 pnpm deploy         # the API, the frontend and the monitor
 pnpm test           # the API's suite, the monitor's and the npm packages' (pnpm --filter api test:watch to rerun on change)
 pnpm check:packages # the rules between the npm packages, and that the API and apps use them
-pnpm check:apps     # that every app shares one interface: its frame, buttons and glass
+pnpm check:design   # that every page is made of the one design system (frontend/DESIGN.md)
 pnpm check:models   # the formal models, in under a minute (`pnpm check:models map` for some)
 pnpm changeset      # describe a change to an npm package, for its version and changelog
 pnpm version-packages   # a release's versions: the changesets', then the Python SDK takes the SDK's
@@ -4675,7 +4695,7 @@ production runtime. The plugin's bundled workerd must support the compatibility 
 
 - the API's typecheck, and its unit and contract tests, without a database;
 - the frontend's typecheck (after `build:types`), lint (`vp lint`) and tests (`vp test`);
-- the apps' shared interface (`pnpm check:apps`; Demo apps);
+- the design system (`pnpm check:design`; The design system);
 - the monitor's typecheck and tests;
 - the npm packages' rules (`pnpm check:packages`), typecheck, tests and build;
 - the Python SDK's tests and mypy, on Python 3.11 and 3.13 (a job of its own).

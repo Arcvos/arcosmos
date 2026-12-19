@@ -34,11 +34,11 @@ export function LabExit({ title, tag, exit }: LabShellInfo) {
         <span className="hidden text-sm font-semibold md:inline">{exit.label}</span>
       </PageAnchor>
       <span className="hidden items-center gap-2 xl:flex">
-        <span className="max-w-40 truncate text-[13px] font-semibold text-muted-foreground">
+        <span className="max-w-40 truncate text-xs font-semibold text-muted-foreground">
           {title}
         </span>
         {tag && (
-          <span className="shrink-0 rounded-full border border-nebula/40 bg-nebula/15 px-2 py-0.5 text-[11px] font-medium text-nebula-soft">
+          <span className="shrink-0 rounded-full border border-nebula/40 bg-nebula/15 px-2 py-0.5 text-2xs font-medium text-nebula-soft">
             {tag}
           </span>
         )}

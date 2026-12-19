@@ -2,12 +2,14 @@
 // around it, and its place on the Milky Way map. Each shows only for an object its app can take.
 import { Link } from "@tanstack/react-router";
 import { ArrowRightIcon, OrbitIcon, SparklesIcon, WaypointsIcon } from "lucide-react";
+import { cn } from "cn";
 import { isOnMap } from "#/components/apps/gaia/onMap";
 import { counted, inProse } from "#/components/apps/head-text";
 import { isSun } from "#/components/apps/portrait/portrait";
 import { EARTH_IN_SOLAR_RADII, planetRadius, starRadius } from "#/components/apps/sizes/radius";
 import { BesideIcon, Tile, Tiles } from "#/components/apps/viewport/card";
 import { canonicalPairKey, pairSide } from "#/lib/object-paths";
+import { LINK } from "#/components/ui/looks";
 import type { ObjectData } from "./types";
 
 /** What the links need to know of the object. */
@@ -63,7 +65,7 @@ export function CompareLink(props: Linked) {
   return (
     <Link
       {...compare.link}
-      className="inline-flex items-center gap-1 self-start text-sm font-medium text-nebula-soft underline-offset-3 hover:underline"
+      className={cn(LINK, "inline-flex items-center gap-1 self-start text-sm font-semibold")}
     >
       Compare {inProse(props.object.canonical_name)}'s size with {compare.beside}
       <ArrowRightIcon className="size-3.5" />

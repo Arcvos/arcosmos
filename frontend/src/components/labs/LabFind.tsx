@@ -3,7 +3,7 @@ import { SearchIcon } from "lucide-react";
 import { cn } from "cn";
 import { NameCompletionBox } from "#/components/apps/NameCompletion";
 import { SubmitButton } from "#/components/apps/viewport/SearchBox";
-import { SEARCH_BOX } from "#/components/apps/viewport/surface";
+import { SEARCH_BOX } from "#/components/ui/looks";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "#/components/ui/input-group";
 import type { AppLabel } from "#/server/api";
 
@@ -58,10 +58,7 @@ export function LabFind({
         {(completion) => (
           <InputGroup
             // On the lab's glass already, so a box of its own and no shadow.
-            className={cn(
-              SEARCH_BOX,
-              "h-11 bg-white/5 shadow-none backdrop-blur-none dark:bg-white/5",
-            )}
+            className={cn(SEARCH_BOX, "h-11 bg-white/5 shadow-none backdrop-blur-none")}
           >
             <InputGroupAddon>
               <SearchIcon className="size-4" />

@@ -1,16 +1,10 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import {
-  Answer,
-  Code,
-  Example,
-  GuidePage,
-  LINK_CLASS,
-  List,
-  Note,
-  Section,
-  Snippet,
-} from "#/components/docs/guides/GuidePage";
+import { CodeBox } from "#/components/docs/CodeBox";
+import { Answer, Example, GuidePage } from "#/components/docs/guides/GuidePage";
 import { guideHead } from "#/components/docs/guides/guides";
+import { PageSection } from "#/components/layout/ContentPage";
+import { Code, List, Note } from "#/components/ui/prose";
+import { LINK } from "#/components/ui/looks";
 
 const TO = "/docs/guides/nearby-stars";
 
@@ -88,7 +82,7 @@ function NearbyStars() {
         </p>
       }
     >
-      <Section id="around-a-star" title="The stars around a star">
+      <PageSection id="around-a-star" title="The stars around a star">
         <Example name="nearby" />
         <p>
           <Code>GET /objects/{"{identifier}"}/nearby</Code> lists the stars within a radius of an
@@ -105,27 +99,27 @@ function NearbyStars() {
           only stars with known planets are listed:
         </p>
         <Example name="nearbyHosts" />
-      </Section>
+      </PageSection>
 
-      <Section id="around-a-point" title="Around a point in space">
+      <PageSection id="around-a-point" title="Around a point in space">
         <p>
           <Code>GET /sky/nearby</Code> does the same around any point: a direction (<Code>ra</Code>{" "}
           and <Code>dec</Code>, ICRS degrees) and a <Code>distance</Code> from the Sun. Here, 2 pc
           around the place Sirius is:
         </p>
         <Example name="skyNearby" />
-      </Section>
+      </PageSection>
 
-      <Section id="distance" title="The distance between two stars">
+      <PageSection id="distance" title="The distance between two stars">
         <Example name="distance" />
         <p>
           The distance comes from each star's position and parallax, with its uncertainty carried
           through. The answer gives both stars as they were found, with their own distances from the
           Sun.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="search" title="Search the table">
+      <PageSection id="search" title="Search the table">
         <p>
           <Code>GET /stars</Code> searches the whole table, with any of these bounds:
         </p>
@@ -155,13 +149,13 @@ function NearbyStars() {
           <Code>bp_rp</Code>. Faint and blue picks out the white dwarfs:
         </p>
         <Example name="whiteDwarfs" />
-      </Section>
+      </PageSection>
 
-      <Section id="coverage" title="What the table covers">
+      <PageSection id="coverage" title="What the table covers">
         <p>
           CNS5 and GCNS reach about 100 parsecs, about 326 light-years. A star beyond them, or one
           they lack, is a 422 <Code>outside_coverage</Code> on the 3D routes. Farther out,{" "}
-          <Link to="/docs/guides/gaia" hash="cone" className={LINK_CLASS}>
+          <Link to="/docs/guides/gaia" hash="cone" className={LINK}>
             Gaia's cone search
           </Link>{" "}
           with a parallax bound searches in depth.
@@ -172,9 +166,9 @@ function NearbyStars() {
           place of Gaia's, and no bound or sort reads those. About a thousand rows, mostly brown
           dwarfs and faint companions, have no G of either kind.
         </Note>
-      </Section>
+      </PageSection>
 
-      <Section id="every-star" title="Every star at once">
+      <PageSection id="every-star" title="Every star at once">
         <p>
           For a map or a bulk match, <Code>GET /stars/all</Code> is the whole table in one response:
           332,004 rows as an Apache Arrow stream, about 25 MB, which counts as one request. Its
@@ -182,16 +176,16 @@ function NearbyStars() {
           error, planet count, catalog numbers and each star's name, and each column's metadata
           gives its unit.
         </p>
-        <Snippet code={ARROW_TS} lang="ts" label="Copy the TypeScript" />
-        <Snippet code={ARROW_PYTHON} lang="python" label="Copy the Python" />
+        <CodeBox code={ARROW_TS} lang="ts" label="Copy the TypeScript" />
+        <CodeBox code={ARROW_PYTHON} lang="python" label="Copy the Python" />
         <p>
           The{" "}
-          <Link to="/apps/neighborhood" className={LINK_CLASS}>
+          <Link to="/apps/neighborhood" className={LINK}>
             stellar neighborhood
           </Link>{" "}
           map draws its "All" view from it.
         </p>
-      </Section>
+      </PageSection>
     </GuidePage>
   );
 }

@@ -91,7 +91,7 @@ export function RadiusBlock({
     return (
       unused && (
         <div className="flex flex-col gap-2">
-          <span className="text-[13px] text-muted-foreground">Radius</span>
+          <span className="text-xs text-muted-foreground">Radius</span>
           <p className="text-sm text-foreground/85">None known.</p>
           {unused}
         </div>
@@ -101,7 +101,7 @@ export function RadiusBlock({
   if (!derived && published.length === 0) {
     return (
       <div className="flex flex-col gap-2">
-        <span className="text-[13px] text-muted-foreground">Radius</span>
+        <span className="text-xs text-muted-foreground">Radius</span>
         <ShapeList shape={shape} catalogs={catalogs} />
       </div>
     );
@@ -114,7 +114,7 @@ export function RadiusBlock({
 
   return (
     <div className="flex flex-col gap-2">
-      <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
         {lead ? `Radius (${radiusMethodLabel(lead)})` : "Radius"}
         <Hint label="About the radius">
           {lead && evidence
@@ -124,7 +124,7 @@ export function RadiusBlock({
       </span>
       {lead ? <DerivedValueText value={lead} /> : <PublishedValue value={published[0]} large />}
       {lead ? (
-        <ul className="flex flex-col gap-1 text-[13px] text-muted-foreground">
+        <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
           {lead.inputs.map((m, i) => (
             <li key={i}>
               <Input measurement={m} catalogs={catalogs} />
@@ -132,12 +132,12 @@ export function RadiusBlock({
           ))}
         </ul>
       ) : (
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           <Provenance measurement={published[0]} catalogs={catalogs} />
         </p>
       )}
       {(others.length > 0 || aside || models.length > 0) && (
-        <ul className="flex flex-col gap-1 text-[13px] text-muted-foreground">
+        <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
           {others.map((m, i) => (
             <li key={i} className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
               <span>Published</span>
@@ -167,7 +167,7 @@ export function RadiusBlock({
 /** Why a white dwarf's model radii aren't among its radii, and where they are. */
 function UnusedModels() {
   return (
-    <p className="text-[13px] text-muted-foreground">
+    <p className="text-xs text-muted-foreground">
       Gaia DR4's model radii aren't used for a white dwarf: {WHITE_DWARF_MODELS}. The Measurements
       tab lists them.
     </p>
@@ -189,17 +189,17 @@ function ModelLead({
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
         Radius (model estimate, {modelPipeline(model)})
         <Hint label="About the radius">{RADIUS_HINTS.model}</Hint>
       </span>
       <PublishedValue value={model} large />
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         <Provenance measurement={model} catalogs={catalogs} />
       </p>
-      {model.note && <p className="text-[13px] text-muted-foreground/80 italic">{model.note}</p>}
+      {model.note && <p className="text-xs text-muted-foreground italic">{model.note}</p>}
       {others.length > 0 && (
-        <ul className="flex flex-col gap-1 text-[13px] text-muted-foreground">
+        <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
           {others.map((m, i) => (
             <ModelItem key={i} model={m} catalogs={catalogs} />
           ))}
@@ -225,7 +225,7 @@ function ModelItem({ model, catalogs }: { model: Measurement; catalogs: CatalogI
 /** An equatorial and a polar radius, each as published, with where it comes from. */
 function ShapeList({ shape, catalogs }: { shape: Measurement[]; catalogs: CatalogInfo[] }) {
   return (
-    <ul className="flex flex-col gap-1 text-[13px] text-muted-foreground">
+    <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
       {shape.map((m, i) => (
         <li key={i} className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
           <span>{m.quantity === "equatorial_radius" ? "Equatorial" : "Polar"}</span>
@@ -238,7 +238,7 @@ function ShapeList({ shape, catalogs }: { shape: Measurement[]; catalogs: Catalo
 }
 
 const LARGE =
-  "flex w-fit flex-wrap items-baseline gap-x-2 text-[17px] font-semibold tabular-nums wrap-anywhere";
+  "flex w-fit flex-wrap items-baseline gap-x-2 text-lg font-semibold tabular-nums wrap-anywhere";
 const SMALL =
   "inline-flex flex-wrap items-baseline gap-x-1.5 font-semibold tabular-nums text-foreground/85";
 

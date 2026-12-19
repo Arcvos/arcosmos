@@ -5,6 +5,7 @@ import { Link } from "@tanstack/react-router";
 import type { CatalogInfo } from "api/rpc";
 import { CopyButton } from "#/components/apps/CopyButton";
 import { PanelHeading } from "#/components/apps/parts";
+import { LINK } from "#/components/ui/looks";
 import type { FieldSample } from "./field/octree";
 
 /** The octree the app reads (FIELD_BASE), until its index says otherwise. */
@@ -14,8 +15,6 @@ const SERVED: FieldSample = {
   minParallaxOverError: 5,
   modelDistances: true,
 };
-
-const LINK = "text-foreground/85 underline underline-offset-2 hover:text-foreground";
 
 /**
  * The catalogs whose values the map draws or the panel shows, besides the octree's Gaia
@@ -38,7 +37,7 @@ const GAIA_CATALOG = { "Gaia DR3": "gaia-dr3", "Gaia DR4": "gaia-dr4" } as const
 function Note({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <h3 className="text-sm font-medium text-foreground">{title}</h3>
+      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
       <p className="text-sm leading-relaxed text-muted-foreground">{children}</p>
     </div>
   );
@@ -170,7 +169,7 @@ export function MapNotes({
         </Note>
       </div>
 
-      <div className="flex flex-col gap-3 border-t border-border/60 pt-5">
+      <div className="flex flex-col gap-3 border-t pt-5">
         <p className="max-w-[80ch] text-sm leading-relaxed text-muted-foreground">
           The stars are {release}&rsquo;s (ESA/Gaia/DPAC, CC BY-NC 3.0 IGO; see{" "}
           <Link to="/sources/gaia" className={LINK}>
@@ -185,11 +184,11 @@ export function MapNotes({
         <ul className="flex flex-col gap-1.5">
           {cited.map((c) => (
             <li key={c.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
-              <span className="text-foreground/90">{c.name}</span>
+              <span className="text-foreground/85">{c.name}</span>
               {c.release && (
-                <span className="font-mono text-[11px] text-muted-foreground">{c.release}</span>
+                <span className="font-mono text-2xs text-muted-foreground">{c.release}</span>
               )}
-              {c.license && <span className="text-[13px] text-muted-foreground">{c.license}</span>}
+              {c.license && <span className="text-xs text-muted-foreground">{c.license}</span>}
               {c.citation && <CopyButton text={c.citation} label="Copy citation" />}
             </li>
           ))}

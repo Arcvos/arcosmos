@@ -1,16 +1,12 @@
 import { NOMINAL_SOLAR_IRRADIANCE } from "@arcosmos/astronomy";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import {
-  Code,
-  GuidePage,
-  LINK_CLASS,
-  List,
-  Note,
-  Section,
-  Snippet,
-} from "#/components/docs/guides/GuidePage";
+import { CodeBox } from "#/components/docs/CodeBox";
+import { GuidePage } from "#/components/docs/guides/GuidePage";
 import { ErrorTable, MethodReference } from "#/components/docs/guides/SdkReference";
 import { guideHead } from "#/components/docs/guides/guides";
+import { PageSection } from "#/components/layout/ContentPage";
+import { Code, List, Note } from "#/components/ui/prose";
+import { LINK } from "#/components/ui/looks";
 
 const TO = "/docs/guides/python";
 
@@ -160,16 +156,16 @@ function PythonGuide() {
         </p>
       }
     >
-      <Section id="install" title="Install">
+      <PageSection id="install" title="Install">
         <p>
           It needs Python 3.11 or later. Install it from{" "}
-          <a href="https://pypi.org/project/arcosmos/" className={LINK_CLASS}>
+          <a href="https://pypi.org/project/arcosmos/" className={LINK}>
             PyPI
           </a>
           , with pip or uv:
         </p>
-        <Snippet code={PIP} lang="bash" label="Copy the install command" />
-        <Snippet code={UV} lang="bash" label="Copy the install command" />
+        <CodeBox code={PIP} lang="bash" label="Copy the install command" />
+        <CodeBox code={UV} lang="bash" label="Copy the install command" />
         <p>
           Its dependencies are httpx and anyio. The <Code>astropy</Code> extra is optional: only{" "}
           <Code>quantity</Code>, <Code>sky_coord</Code>, <Code>unit</Code> and Quantity arguments
@@ -179,24 +175,24 @@ function PythonGuide() {
           It is version 0.x, so its surface may still change. Its source is in{" "}
           <a
             href="https://github.com/Arcvos/arcosmos/tree/master/packages/python-sdk#readme"
-            className={LINK_CLASS}
+            className={LINK}
           >
             the repository
           </a>
           , under the Apache 2.0 license.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="client" title="Make a client">
+      <PageSection id="client" title="Make a client">
         <p>
           The client needs an API key, which you{" "}
-          <Link to="/api-keys" className={LINK_CLASS}>
+          <Link to="/api-keys" className={LINK}>
             create on your account
           </Link>
           . Given none, it reads <Code>ARCOSMOS_API_KEY</Code> from the environment, and with no key
           at all it raises a <Code>ValueError</Code> at once:
         </p>
-        <Snippet code={CLIENT} lang="python" label="Copy the setup" />
+        <CodeBox code={CLIENT} lang="python" label="Copy the setup" />
         <p>
           A client holds a pool of connections. Make one and reuse it, and close it with{" "}
           <Code>close()</Code> or a <Code>with</Code> block when you're done.
@@ -204,46 +200,46 @@ function PythonGuide() {
         <Note>
           Keep your key out of notebooks and code you share: read it from the environment instead.
         </Note>
-      </Section>
+      </PageSection>
 
-      <Section id="first-request" title="Fetch an object">
+      <PageSection id="first-request" title="Fetch an object">
         <p>
           <Code>objects.get</Code> takes any name, designation or object id, and returns the object
           with every identifier it goes by and every value each catalog publishes for it:
         </p>
-        <Snippet code={FIRST} lang="python" label="Copy the example" />
+        <CodeBox code={FIRST} lang="python" label="Copy the example" />
         <p>
           Every answer is a dict, <Code>{'{"data": …, "metadata": …}'}</Code>, typed by the
           TypedDicts in <Code>arcosmos.types</Code>, so mypy, Pyright and your editor know every
           field. Each field's description is in its docstring. Use them in your own code:
         </p>
-        <Snippet code={TYPES} lang="python" label="Copy the example" />
+        <CodeBox code={TYPES} lang="python" label="Copy the example" />
         <p>
           Nothing is parsed or converted for you: values come as published, with their units,
           uncertainties and sources.{" "}
-          <Link to="/docs/guides/measurements" className={LINK_CLASS}>
+          <Link to="/docs/guides/measurements" className={LINK}>
             Measurements and units
           </Link>{" "}
           says how to read them.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="calls" title="How a method is called">
+      <PageSection id="calls" title="How a method is called">
         <p>
           Methods are grouped and named as the API's paths are: <Code>objects.nearby</Code> is{" "}
           <Code>GET /objects/{"{identifier}"}/nearby</Code>. A method takes the path's parameters
           first, then the query or body as keyword arguments, with the API's own names.
         </p>
-        <Snippet code={CALLS} lang="python" label="Copy the example" />
-      </Section>
+        <CodeBox code={CALLS} lang="python" label="Copy the example" />
+      </PageSection>
 
-      <Section id="pages" title="Lists in pages">
+      <PageSection id="pages" title="Lists in pages">
         <p>
           A route that lists things returns a <Code>Page</Code>: the first page, which iterates over
           every result, following each page's <Code>next_cursor</Code> with the same query until the
           last.
         </p>
-        <Snippet code={PAGES} lang="python" label="Copy the example" />
+        <CodeBox code={PAGES} lang="python" label="Copy the example" />
         <List>
           <li>
             <Code>page.data</Code> is this page's results, <Code>page.total</Code> how many there
@@ -259,24 +255,24 @@ function PythonGuide() {
             your quota.
           </li>
         </List>
-      </Section>
+      </PageSection>
 
-      <Section id="async" title="Async">
+      <PageSection id="async" title="Async">
         <p>
           <Code>AsyncArcosmos</Code> has the same methods, awaited, on asyncio or trio. Its paged
           methods send nothing until awaited, for the first page, or iterated with{" "}
           <Code>async for</Code>, for every result.
         </p>
-        <Snippet code={ASYNC} lang="python" label="Copy the example" />
-      </Section>
+        <CodeBox code={ASYNC} lang="python" label="Copy the example" />
+      </PageSection>
 
-      <Section id="values" title="Quantities and positions">
+      <PageSection id="values" title="Quantities and positions">
         <p>
           A quantity you send is text with a unit, as the API takes it (<Code>"10 ly"</Code>,{" "}
           <Code>"30 arcsec"</Code>), or an Astropy Quantity. One in another unit of the same kind is
           converted to a unit the parameter takes, and one of another kind raises.
         </p>
-        <Snippet code={VALUES} lang="python" label="Copy the example" />
+        <CodeBox code={VALUES} lang="python" label="Copy the example" />
         <List>
           <li>
             <Code>quantity(measurement)</Code> gives a <Code>Measured</Code>: its <Code>value</Code>
@@ -304,9 +300,9 @@ function PythonGuide() {
             <Code>S_earth</Code> is defined at {NOMINAL_SOLAR_IRRADIANCE} W/m².
           </li>
         </List>
-      </Section>
+      </PageSection>
 
-      <Section id="errors" title="Errors and retries">
+      <PageSection id="errors" title="Errors and retries">
         <p>
           An answer the API gives instead of data raises an <Code>ArcosmosError</Code>, with the
           HTTP <Code>status</Code>, the API's <Code>code</Code> and <Code>message</Code>, and the{" "}
@@ -314,11 +310,11 @@ function PythonGuide() {
           details typed, so you can catch just the ones you handle. A request that gets no answer at
           all raises an <Code>ArcosmosConnectionError</Code>.
         </p>
-        <Snippet code={ERRORS} lang="python" label="Copy the example" />
+        <CodeBox code={ERRORS} lang="python" label="Copy the example" />
         <ErrorTable lang="python" />
         <List>
           <li>
-            <strong className="font-medium text-foreground">Retries:</strong> a{" "}
+            <strong className="font-semibold text-foreground">Retries:</strong> a{" "}
             <Code>rate_limited</Code> answer is retried after its <Code>Retry-After</Code>, and a
             502, 503, 504 or failed connection after a backoff, up to <Code>max_retries</Code> times
             (2 by default).
@@ -334,36 +330,36 @@ function PythonGuide() {
             has.
           </li>
         </List>
-      </Section>
+      </PageSection>
 
-      <Section id="options" title="Options">
-        <Snippet code={OPTIONS} lang="python" label="Copy the example" />
+      <PageSection id="options" title="Options">
+        <CodeBox code={OPTIONS} lang="python" label="Copy the example" />
         <p>
           A client you pass as <Code>http_client</Code> (an <Code>httpx.AsyncClient</Code> for{" "}
           <Code>AsyncArcosmos</Code>) is yours to close: the SDK leaves it open.
         </p>
-      </Section>
+      </PageSection>
 
-      <Section id="any-operation" title="Any operation by its id">
+      <PageSection id="any-operation" title="Any operation by its id">
         <p>
           <Code>astro.request</Code> sends any operation by its operationId, untyped. The ids are
           the anchors of the routes in the{" "}
-          <Link to="/docs/api" className={LINK_CLASS}>
+          <Link to="/docs/api" className={LINK}>
             API reference
           </Link>
           :
         </p>
-        <Snippet code={REQUEST} lang="python" label="Copy the example" />
-      </Section>
+        <CodeBox code={REQUEST} lang="python" label="Copy the example" />
+      </PageSection>
 
-      <Section id="methods" title="Every method">
+      <PageSection id="methods" title="Every method">
         <p>
           Every method of the client, by group. Each is one route of the API and links to it in the
           reference, which documents every parameter and field. On <Code>AsyncArcosmos</Code> each
           is the same, awaited, and a paged one returns an <Code>AsyncPaged</Code>.
         </p>
         <MethodReference lang="python" />
-      </Section>
+      </PageSection>
     </GuidePage>
   );
 }
