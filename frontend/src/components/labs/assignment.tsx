@@ -1,8 +1,9 @@
 // An activity done for a class. A lab on its own keeps a student's answers in their browser
 // and sends nothing. Opened through a professor's link (/a/<code>), the same activity also
-// sends each answer to the class's results, with no name on it. The page running the activity
-// says which assignment it is here, and useAnswers does the rest, so no instrument knows
-// whether it runs for a class.
+// sends each answer to the class's results, under the sitting the link's page started: the
+// student's name, where the class asks for one, went with that and no answer carries it. The
+// page running the activity says which assignment it is here, and useAnswers does the rest, so
+// no instrument knows whether it runs for a class.
 import { createContext, useContext } from "react";
 import type { Outcome } from "./engine";
 

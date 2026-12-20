@@ -14,10 +14,11 @@ import { StarPick } from "#/components/apps/pick/StarPick";
 import { PickSection, Tile } from "#/components/apps/viewport/card";
 import { Facts, GroupLabel } from "#/components/ui/facts";
 import { PLAIN_BUTTON } from "#/components/ui/looks";
+import { saveFile } from "#/lib/csv";
 import { idPath } from "#/lib/object-paths";
 import { objectLink } from "#/lib/object-routes";
 import type { Luminary } from "./bright";
-import { saveFile, selectionCsv } from "./export";
+import { selectionCsv } from "./export";
 import type { Box, Census, Plotted } from "./plot";
 import { SUN } from "./scales";
 import { SkyInset } from "./SkyInset";
@@ -194,13 +195,7 @@ export function Selection({
         className={PLAIN_BUTTON}
         disabled={census.selected === 0}
         title="The selected stars as a CSV file: catalog, record, name, color, absolute G, distance, parallax over error and planet count, as the diagram holds them"
-        onClick={() =>
-          saveFile(
-            selectionCsv(plotted, mask, selection),
-            "hr-selection.csv",
-            "text/csv;charset=utf-8",
-          )
-        }
+        onClick={() => saveFile(selectionCsv(plotted, mask, selection), "hr-selection.csv")}
       >
         <DownloadIcon />
         Download as CSV

@@ -50,6 +50,7 @@ export function ConfirmDelete({
   problem,
   onDelete,
   onCancel,
+  keep = "Keep it",
   children,
 }: {
   /** Inside a card. */
@@ -61,6 +62,8 @@ export function ConfirmDelete({
   problem: string | null;
   onDelete: () => void;
   onCancel: () => void;
+  /** The button that doesn't. */
+  keep?: string;
   /** What goes with it. */
   children: React.ReactNode;
 }) {
@@ -74,7 +77,7 @@ export function ConfirmDelete({
           {label}
         </Button>
         <Button variant="quiet" autoFocus disabled={busy} onClick={onCancel}>
-          Keep it
+          {keep}
         </Button>
       </div>
     </Message>

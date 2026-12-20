@@ -1,6 +1,7 @@
 // The selected planets as a CSV file, for a lab report or a spreadsheet: the archive's
 // values as the chart holds them, which are its doubles as published, and where the chart
 // places each against its star's zone (Kopparapu et al. 2014).
+import { textCell } from "#/lib/csv";
 import {
   inBox,
   isConservative,
@@ -10,12 +11,6 @@ import {
   type Box,
   type Plotted,
 } from "./chart";
-
-/** A text cell: quoted where it must be, and kept from being read as a formula. */
-export function textCell(value: string) {
-  const text = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
-}
 
 /** A number as published: the double's own shortest form, empty where there's none. */
 function number(value: number) {
@@ -88,14 +83,4 @@ export function selectionCsv(p: Plotted, mask: Uint8Array, box: Box | null) {
     );
   }
   return `${lines.join("\r\n")}\r\n`;
-}
-
-/** Saves `text` as a file. */
-export function saveFile(text: string, filename: string, type: string) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
 }

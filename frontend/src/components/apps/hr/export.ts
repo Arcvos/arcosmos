@@ -2,6 +2,7 @@
 // holds for each, which is GET /stars/all's columns. Those are float32, so each is written
 // with the fewest digits that give the same float32 back, not padded out to a double's.
 import { designationOfRow } from "#/components/apps/nearby/allStars";
+import { textCell } from "#/lib/csv";
 import type { Box, Plotted } from "./plot";
 
 /** A float32 as text: the fewest digits that read back as the same float32. Empty for NaN. */
@@ -12,12 +13,6 @@ export function float32Text(value: number) {
     if (Math.fround(text) === value) return String(text);
   }
   return String(value);
-}
-
-/** A text cell: quoted where it must be, and kept from being read as a formula. */
-function textCell(value: string) {
-  const text = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
 export const CSV_COLUMNS = [
@@ -62,14 +57,4 @@ export function selectionCsv(p: Plotted, mask: Uint8Array, box: Box) {
     );
   }
   return `${lines.join("\r\n")}\r\n`;
-}
-
-/** Saves `text` as a file. */
-export function saveFile(text: string, filename: string, type: string) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
 }

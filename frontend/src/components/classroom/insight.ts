@@ -22,6 +22,27 @@ export function questionsOf(activity: LabActivity) {
     .filter(({ step }) => asks(step));
 }
 
+const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+const inWords = (n: number) => WORDS[n] ?? String(n);
+
+/**
+ * What to give credit for, as a professor with a list of names may ask: finishing, since most
+ * of what a lab asks has no right answer, or is asked before the lab has said what it is.
+ */
+export function creditAdvice(activity: LabActivity) {
+  const questions = questionsOf(activity);
+  const open = questions.filter(({ step }) => ["predict", "text"].includes(step.question.kind));
+  const why = "a first try is what a student thought before the lab explained it.";
+  const advice = "We suggest giving credit for finishing.";
+  if (open.length === 0) return `${advice} A${why.slice(1)}`;
+  const some = inWords(open.length);
+  const which =
+    open.length === questions.length
+      ? "All of the questions are predictions or written answers"
+      : `${some[0].toUpperCase()}${some.slice(1)} of the ${inWords(questions.length)} questions ${open.length === 1 ? "is a prediction or a written answer" : "are predictions or written answers"}`;
+  return `${advice} ${which}, and ${why}`;
+}
+
 export interface Missed {
   /** The question's title and its step's number, from 1. */
   title: string;

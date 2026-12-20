@@ -39,11 +39,15 @@ export const code = z.string()
 export const NewClassSchema = z.strictObject({
   name: line('A class name', 80),
   section: line('A section', 80).nullish(),
+  /** Students type their name to start. Off unless asked for. */
+  names: z.boolean().optional(),
 })
 
 export const ClassChangesSchema = z.strictObject({
   name: line('A class name', 80).optional(),
   section: line('A section', 80).nullable().optional(),
+  /** True asks for the names of students who start from then on. False also deletes those kept. */
+  names: z.boolean().optional(),
 })
 
 export const NewAssignmentSchema = z.strictObject({
@@ -56,6 +60,11 @@ export const AssignmentChangesSchema = z.strictObject({
   due_on: day.nullable().optional(),
   /** True stops the link taking answers; false opens it again. */
   closed: z.boolean().optional(),
+})
+
+/** What a student starts with: their name, where the class asks for one. Dropped where it doesn't. */
+export const NewSittingSchema = z.strictObject({
+  name: z.strictObject({ first: line('A first name', 60), last: line('A last name', 60) }).nullish(),
 })
 
 const verdict = z.enum(['correct', 'incorrect', 'revealed', 'recorded'])
@@ -74,6 +83,7 @@ export const SaveAnswerSchema = z.strictObject({
   first: z.strictObject({ answer: answerText, verdict, data: data.nullish() }),
   answer: answerText,
   verdict,
+  data: data.nullish(),
   tries: z.int().min(1).max(1000),
   /** How many questions the activity asks. With all of them answered, the sitting is finished. */
   questions: z.int().min(1).max(LIMITS.answers),
@@ -117,9 +127,16 @@ export interface LabClass {
   id: string
   name: string
   section: string | null
+  /** Whether students who start now type their name. */
+  names: boolean
+  /** How many students' names it holds, over all its assignments. */
+  named: number
   created_at: string
   assignments: Assignment[]
 }
+
+/** The class an assignment is for. */
+export type AssignedClass = Pick<LabClass, 'id' | 'name' | 'section' | 'names'>
 
 export interface Instructor {
   /** The name students see. */
@@ -143,12 +160,55 @@ export interface CountedAnswer {
 
 export interface AssignmentResults {
   assignment: Assignment
-  class: { id: string; name: string; section: string | null }
+  class: AssignedClass
   /**
    * Each question's answers, by step: the first one each student gave, or for writing, which
    * isn't marked, what they last saved. In no order that says who wrote which, or when.
    */
   answers: Record<string, CountedAnswer[]>
+}
+
+/** One student who typed their name, and how their work on one assignment went. */
+export interface Student {
+  /** For the professor's pages only. Not the sitting's id, which lets a browser add answers. */
+  id: string
+  first_name: string
+  last_name: string
+  started_at: string
+  /** When every question had been answered. */
+  finished_at: string | null
+  answered: number
+  /** Of those answered, how many were marked right or wrong. */
+  marked: number
+  right_first: number
+}
+
+export interface AssignmentStudents {
+  assignment: Assignment
+  class: AssignedClass
+  /** By last name. */
+  students: Student[]
+}
+
+/** One student's answer to one question. */
+export interface StudentAnswer {
+  first: { answer: string; verdict: Verdict; data: AnswerData | null }
+  /** The latest: right where they got there in the end. */
+  last: { answer: string; verdict: Verdict; data: AnswerData | null }
+  tries: number
+}
+
+type Neighbor = Pick<Student, 'id' | 'first_name' | 'last_name'> | null
+
+export interface StudentAnswers {
+  assignment: Assignment
+  class: AssignedClass
+  student: Student
+  /** By step. */
+  answers: Record<string, StudentAnswer>
+  /** Those either side of this one in the list. */
+  previous: Neighbor
+  next: Neighbor
 }
 
 /** What a student link leads to. */
@@ -158,6 +218,8 @@ export interface StudentLink {
   activity: string
   due_on: string | null
   closed: boolean
+  /** Whether starting it takes a name. */
+  names: boolean
   class: { name: string; section: string | null }
   instructor: string
 }

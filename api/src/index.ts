@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { AUTH_BASE, handleAuth, protectedResourceMetadata, type AuthBindings } from './auth.ts'
 import { CLASSROOM_BASE, classroom } from './classroom/index.ts'
+import { scheduled } from './classroom/names.ts'
 import type { DatabaseBindings } from './db.ts'
 import { GaiaCatalog } from './gaia/catalog.ts'
 import { r2Store } from './gaia/store.ts'
@@ -119,4 +120,5 @@ app.notFound((c) =>
 /** The route types, for typed clients (Hono RPC) such as the frontend's server functions. */
 export type AppType = typeof routes
 
-export default app
+// `scheduled` is the cron trigger's: once a day, it deletes the student names whose time is up.
+export default Object.assign(app, { scheduled })

@@ -37,6 +37,7 @@ size, but a pass says nothing about what only happens beyond it.
 | `connection` | An app's live connection keeps its tokens, however its sign-ins and revokes interleave |
 | `key-limit` | Two API keys created at once never pass the plan's limit |
 | `class-answers` | A class's results end with each student's last answer, and keep the first |
+| `student-names` | A class that has stopped asking for names holds none, however students start as it stops |
 | `first-party-key` | A revoked first-party key is refused once the minute an isolate keeps it is over |
 | `gaia-lookup` | A Gaia build that can't be read for a moment never leaves a wrong match behind |
 | `response-cache-settling` | The response cache never keeps an old answer under a new version |

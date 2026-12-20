@@ -89,9 +89,15 @@ export function ClassroomPage({
 }
 
 /** The way back to the page this one was opened from: its heading's eyebrow, or over a card's. */
-export function BackLink({ to, label }: { to: "/classroom" | "/classroom/labs"; label: string }) {
+export function BackLink({
+  label,
+  ...to
+}: { label: string } & (
+  | { to: "/classroom" | "/classroom/labs" }
+  | { to: "/classroom/assignments/$id/students"; params: { id: string } }
+)) {
   return (
-    <Link to={to} className={cn(LINK_BUTTON, "flex w-fit items-center gap-1.5 text-sm")}>
+    <Link {...to} className={cn(LINK_BUTTON, "flex w-fit items-center gap-1.5 text-sm")}>
       <ArrowLeftIcon className="size-4" />
       {label}
     </Link>

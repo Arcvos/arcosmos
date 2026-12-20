@@ -78,9 +78,11 @@ import { Route as DocsGuidesPythonRouteImport } from './routes/docs/guides/pytho
 import { Route as DocsGuidesResolveNamesRouteImport } from './routes/docs/guides/resolve-names'
 import { Route as DocsGuidesTypescriptRouteImport } from './routes/docs/guides/typescript'
 import { Route as LabsLabIndexRouteImport } from './routes/labs/$lab/index'
-import { Route as ClassroomClassroomAssignmentsIdRouteImport } from './routes/_classroom/classroom/assignments/$id'
 import { Route as LabLabsLabActivityRouteImport } from './routes/_lab/labs/$lab/$activity'
 import { Route as ClassroomClassroomAssignLabActivityRouteImport } from './routes/_classroom/classroom/assign/$lab.$activity'
+import { Route as ClassroomClassroomAssignmentsIdIndexRouteImport } from './routes/_classroom/classroom/assignments/$id/index'
+import { Route as ClassroomClassroomAssignmentsIdStudentsIndexRouteImport } from './routes/_classroom/classroom/assignments/$id/students/index'
+import { Route as ClassroomClassroomAssignmentsIdStudentsStudentRouteImport } from './routes/_classroom/classroom/assignments/$id/students/$student'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -429,12 +431,6 @@ const LabsLabIndexRoute = LabsLabIndexRouteImport.update({
   path: '/labs/$lab/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ClassroomClassroomAssignmentsIdRoute =
-  ClassroomClassroomAssignmentsIdRouteImport.update({
-    id: '/classroom/assignments/$id',
-    path: '/classroom/assignments/$id',
-    getParentRoute: () => ClassroomRoute,
-  } as any)
 const LabLabsLabActivityRoute = LabLabsLabActivityRouteImport.update({
   id: '/labs/$lab/$activity',
   path: '/labs/$lab/$activity',
@@ -444,6 +440,24 @@ const ClassroomClassroomAssignLabActivityRoute =
   ClassroomClassroomAssignLabActivityRouteImport.update({
     id: '/classroom/assign/$lab/$activity',
     path: '/classroom/assign/$lab/$activity',
+    getParentRoute: () => ClassroomRoute,
+  } as any)
+const ClassroomClassroomAssignmentsIdIndexRoute =
+  ClassroomClassroomAssignmentsIdIndexRouteImport.update({
+    id: '/classroom/assignments/$id/',
+    path: '/classroom/assignments/$id/',
+    getParentRoute: () => ClassroomRoute,
+  } as any)
+const ClassroomClassroomAssignmentsIdStudentsIndexRoute =
+  ClassroomClassroomAssignmentsIdStudentsIndexRouteImport.update({
+    id: '/classroom/assignments/$id/students/',
+    path: '/classroom/assignments/$id/students/',
+    getParentRoute: () => ClassroomRoute,
+  } as any)
+const ClassroomClassroomAssignmentsIdStudentsStudentRoute =
+  ClassroomClassroomAssignmentsIdStudentsStudentRouteImport.update({
+    id: '/classroom/assignments/$id/students/$student',
+    path: '/classroom/assignments/$id/students/$student',
     getParentRoute: () => ClassroomRoute,
   } as any)
 
@@ -515,9 +529,11 @@ export interface FileRoutesByFullPath {
   '/docs/api/': typeof DocsApiIndexRoute
   '/docs/guides/': typeof DocsGuidesIndexRoute
   '/labs/$lab/': typeof LabsLabIndexRoute
-  '/classroom/assignments/$id': typeof ClassroomClassroomAssignmentsIdRoute
   '/labs/$lab/$activity': typeof LabLabsLabActivityRoute
   '/classroom/assign/$lab/$activity': typeof ClassroomClassroomAssignLabActivityRoute
+  '/classroom/assignments/$id/': typeof ClassroomClassroomAssignmentsIdIndexRoute
+  '/classroom/assignments/$id/students/$student': typeof ClassroomClassroomAssignmentsIdStudentsStudentRoute
+  '/classroom/assignments/$id/students/': typeof ClassroomClassroomAssignmentsIdStudentsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -587,9 +603,11 @@ export interface FileRoutesByTo {
   '/docs/api': typeof DocsApiIndexRoute
   '/docs/guides': typeof DocsGuidesIndexRoute
   '/labs/$lab': typeof LabsLabIndexRoute
-  '/classroom/assignments/$id': typeof ClassroomClassroomAssignmentsIdRoute
   '/labs/$lab/$activity': typeof LabLabsLabActivityRoute
   '/classroom/assign/$lab/$activity': typeof ClassroomClassroomAssignLabActivityRoute
+  '/classroom/assignments/$id': typeof ClassroomClassroomAssignmentsIdIndexRoute
+  '/classroom/assignments/$id/students/$student': typeof ClassroomClassroomAssignmentsIdStudentsStudentRoute
+  '/classroom/assignments/$id/students': typeof ClassroomClassroomAssignmentsIdStudentsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -662,9 +680,11 @@ export interface FileRoutesById {
   '/docs/api/': typeof DocsApiIndexRoute
   '/docs/guides/': typeof DocsGuidesIndexRoute
   '/labs/$lab/': typeof LabsLabIndexRoute
-  '/_classroom/classroom/assignments/$id': typeof ClassroomClassroomAssignmentsIdRoute
   '/_lab/labs/$lab/$activity': typeof LabLabsLabActivityRoute
   '/_classroom/classroom/assign/$lab/$activity': typeof ClassroomClassroomAssignLabActivityRoute
+  '/_classroom/classroom/assignments/$id/': typeof ClassroomClassroomAssignmentsIdIndexRoute
+  '/_classroom/classroom/assignments/$id/students/$student': typeof ClassroomClassroomAssignmentsIdStudentsStudentRoute
+  '/_classroom/classroom/assignments/$id/students/': typeof ClassroomClassroomAssignmentsIdStudentsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -736,9 +756,11 @@ export interface FileRouteTypes {
     | '/docs/api/'
     | '/docs/guides/'
     | '/labs/$lab/'
-    | '/classroom/assignments/$id'
     | '/labs/$lab/$activity'
     | '/classroom/assign/$lab/$activity'
+    | '/classroom/assignments/$id/'
+    | '/classroom/assignments/$id/students/$student'
+    | '/classroom/assignments/$id/students/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -808,9 +830,11 @@ export interface FileRouteTypes {
     | '/docs/api'
     | '/docs/guides'
     | '/labs/$lab'
-    | '/classroom/assignments/$id'
     | '/labs/$lab/$activity'
     | '/classroom/assign/$lab/$activity'
+    | '/classroom/assignments/$id'
+    | '/classroom/assignments/$id/students/$student'
+    | '/classroom/assignments/$id/students'
   id:
     | '__root__'
     | '/'
@@ -882,9 +906,11 @@ export interface FileRouteTypes {
     | '/docs/api/'
     | '/docs/guides/'
     | '/labs/$lab/'
-    | '/_classroom/classroom/assignments/$id'
     | '/_lab/labs/$lab/$activity'
     | '/_classroom/classroom/assign/$lab/$activity'
+    | '/_classroom/classroom/assignments/$id/'
+    | '/_classroom/classroom/assignments/$id/students/$student'
+    | '/_classroom/classroom/assignments/$id/students/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1439,13 +1465,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LabsLabIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_classroom/classroom/assignments/$id': {
-      id: '/_classroom/classroom/assignments/$id'
-      path: '/classroom/assignments/$id'
-      fullPath: '/classroom/assignments/$id'
-      preLoaderRoute: typeof ClassroomClassroomAssignmentsIdRouteImport
-      parentRoute: typeof ClassroomRoute
-    }
     '/_lab/labs/$lab/$activity': {
       id: '/_lab/labs/$lab/$activity'
       path: '/labs/$lab/$activity'
@@ -1460,22 +1479,50 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClassroomClassroomAssignLabActivityRouteImport
       parentRoute: typeof ClassroomRoute
     }
+    '/_classroom/classroom/assignments/$id/': {
+      id: '/_classroom/classroom/assignments/$id/'
+      path: '/classroom/assignments/$id'
+      fullPath: '/classroom/assignments/$id/'
+      preLoaderRoute: typeof ClassroomClassroomAssignmentsIdIndexRouteImport
+      parentRoute: typeof ClassroomRoute
+    }
+    '/_classroom/classroom/assignments/$id/students/': {
+      id: '/_classroom/classroom/assignments/$id/students/'
+      path: '/classroom/assignments/$id/students'
+      fullPath: '/classroom/assignments/$id/students/'
+      preLoaderRoute: typeof ClassroomClassroomAssignmentsIdStudentsIndexRouteImport
+      parentRoute: typeof ClassroomRoute
+    }
+    '/_classroom/classroom/assignments/$id/students/$student': {
+      id: '/_classroom/classroom/assignments/$id/students/$student'
+      path: '/classroom/assignments/$id/students/$student'
+      fullPath: '/classroom/assignments/$id/students/$student'
+      preLoaderRoute: typeof ClassroomClassroomAssignmentsIdStudentsStudentRouteImport
+      parentRoute: typeof ClassroomRoute
+    }
   }
 }
 
 interface ClassroomRouteChildren {
   ClassroomClassroomLabsRoute: typeof ClassroomClassroomLabsRoute
   ClassroomClassroomIndexRoute: typeof ClassroomClassroomIndexRoute
-  ClassroomClassroomAssignmentsIdRoute: typeof ClassroomClassroomAssignmentsIdRoute
   ClassroomClassroomAssignLabActivityRoute: typeof ClassroomClassroomAssignLabActivityRoute
+  ClassroomClassroomAssignmentsIdIndexRoute: typeof ClassroomClassroomAssignmentsIdIndexRoute
+  ClassroomClassroomAssignmentsIdStudentsStudentRoute: typeof ClassroomClassroomAssignmentsIdStudentsStudentRoute
+  ClassroomClassroomAssignmentsIdStudentsIndexRoute: typeof ClassroomClassroomAssignmentsIdStudentsIndexRoute
 }
 
 const ClassroomRouteChildren: ClassroomRouteChildren = {
   ClassroomClassroomLabsRoute: ClassroomClassroomLabsRoute,
   ClassroomClassroomIndexRoute: ClassroomClassroomIndexRoute,
-  ClassroomClassroomAssignmentsIdRoute: ClassroomClassroomAssignmentsIdRoute,
   ClassroomClassroomAssignLabActivityRoute:
     ClassroomClassroomAssignLabActivityRoute,
+  ClassroomClassroomAssignmentsIdIndexRoute:
+    ClassroomClassroomAssignmentsIdIndexRoute,
+  ClassroomClassroomAssignmentsIdStudentsStudentRoute:
+    ClassroomClassroomAssignmentsIdStudentsStudentRoute,
+  ClassroomClassroomAssignmentsIdStudentsIndexRoute:
+    ClassroomClassroomAssignmentsIdStudentsIndexRoute,
 }
 
 const ClassroomRouteWithChildren = ClassroomRoute._addFileChildren(

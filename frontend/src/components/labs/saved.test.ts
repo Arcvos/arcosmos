@@ -53,6 +53,9 @@ describe("a saved run", () => {
     writeSaved("run", RUN);
     expect(readSaved("run")).toEqual(RUN);
     expect(readSaved("another")).toBe(EMPTY);
+    const named = { ...RUN, name: { first: "Ada", last: "Lovelace" } };
+    writeSaved("named", named);
+    expect(readSaved("named")).toEqual(named);
   });
 
   test("starts empty where what's stored isn't ours", () => {

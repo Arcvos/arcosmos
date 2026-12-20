@@ -85,6 +85,15 @@ somewhere worth a button; a link in a sentence is `LINK`.
 when the choice swaps what's under it, `<ToggleButton>` for on and off, `<Slider>` for an amount,
 `SELECT` for one of many. In a form that last one is a `<Select>`.
 
+**A setting that needs a sentence** is a `<Switch>`. Its `label` and `note` say what turning it on
+does, and read the same whichever way it's set: only the switch moves.
+
+- Write the label as an instruction ("Ask for student names"), and the note as what happens then
+  ("Students type their name to start, so you see who finished").
+- Never describe how things are while it's off. If off isn't plain, end the note with "When this is
+  off, …".
+- What only matters once it's on goes inside it, and shows only then.
+
 **Forms.** `<Field>` around an `<Input>`, a `<Select>` or a `<Textarea>`: it gives the label, a
 few words beside it (`hint`), a sentence under the field (`note`) and the error (`problem`). A form's
 button is `lg`, as tall as its fields. Why it didn't go is a `<Problem>` beside it.

@@ -29,7 +29,7 @@ import {
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Card, CardBody, CardTitle, IconTile, LinkCard } from "#/components/ui/card";
-import { segment, SEGMENTS, SELECT, Slider, ToggleButton } from "#/components/ui/controls";
+import { segment, SEGMENTS, SELECT, Slider, Switch, ToggleButton } from "#/components/ui/controls";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -495,6 +495,7 @@ function Fields() {
   const [scale, setScale] = useState("Linear");
   const [on, setOn] = useState(true);
   const [step, setStep] = useState(4);
+  const [asked, setAsked] = useState(true);
   return (
     <PageSection id="fields" title="Fields and choices">
       <div className="grid gap-5 sm:grid-cols-2">
@@ -560,6 +561,14 @@ function Fields() {
           </select>
         </Card>
       </div>
+      <Switch
+        on={asked}
+        onChange={setAsked}
+        label="Show the Sun's planets"
+        note="Draws their orbits over this system's, at the same scale. (A Switch's words say what turning it on does, and don't change with it.)"
+      >
+        <p>What only matters once it's on shows here.</p>
+      </Switch>
       <Tabs defaultValue="first">
         <TabsList>
           <TabsTrigger value="first">Tabs</TabsTrigger>

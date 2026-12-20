@@ -24,7 +24,7 @@ export function Badge({
     <Element
       data-slot="badge"
       className={cn(
-        "inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 rounded-full border px-2 text-2xs font-semibold whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring [&>svg]:size-3 [&>svg]:shrink-0",
+        "inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 rounded-full border px-2 font-sans text-2xs font-semibold whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring [&>svg]:size-3 [&>svg]:shrink-0",
         VARIANTS[variant],
         className,
       )}

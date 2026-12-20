@@ -15,7 +15,7 @@ import { breadcrumbs } from "#/lib/structured-data";
 // - a table or log holding something about a person;
 // - another sign-in provider, or more scopes from one;
 // - billing.
-const EFFECTIVE = "December 19, 2026";
+const EFFECTIVE = "December 20, 2026";
 const PRIVACY_EMAIL = "privacy@arcosmos.space";
 
 export const Route = createFileRoute("/privacy")({
@@ -37,9 +37,9 @@ function PrivacyPage() {
         <p className="text-sm text-muted-foreground">Effective {EFFECTIVE}</p>
         <p>
           Arcosmos is run by Arcvos LLC. Most of it needs no account, and used that way we keep
-          nothing that says who you are. If you sign in, we keep your name, email address and
-          picture, your API keys, and how much they've been used. We don't sell any of it, show ads,
-          or use tracking services.
+          nothing that says who you are, with one exception: a professor can ask their class for
+          names. If you sign in, we keep your name, email address and picture, your API keys, and
+          how much they've been used. We don't sell any of it, show ads, or use tracking services.
         </p>
       </PageHeading>
       <PageSection id="who" title="Who we are">
@@ -73,8 +73,8 @@ function PrivacyPage() {
           <li>
             <Term>Storage in your browser.</Term> The guides remember which programming language you
             chose for their examples, and a lab keeps your answers, and the name you type for its
-            report, in the browser tab until you close it. None of it is sent to us, except the
-            answers of a lab you opened from a professor's link (see{" "}
+            report, in the browser tab until you close it. None of it is sent to us, except from a
+            lab you opened with a professor's link (see{" "}
             <a href="#labs" className={LINK}>
               Labs assigned to a class
             </a>
@@ -94,25 +94,41 @@ function PrivacyPage() {
       <PageSection id="labs" title="Labs assigned to a class">
         <p>
           A professor can assign a lab by sending their class a link (arcosmos.space/a/ and a code).
-          Students need no account, and we don't ask who they are. When you start a lab from such a
-          link, we keep:
+          Students need no account. When you start a lab from such a link, we keep:
         </p>
         <List>
           <li>
             <Term>Your answers:</Term> for each question, your first answer and your latest, whether
             each was right, how many times you tried, and when you started, answered and finished.
+            We don't give grades or keep them.
           </li>
           <li>
             <Term>A random number</Term> that tells your answers from another student's. Your
-            browser tab holds it, and nothing connects it to you: we don't keep your name, your IP
-            address or your device with it. The name you type for the report stays in your browser.
+            browser tab holds it. We don't keep your IP address or your device with it.
+          </li>
+          <li>
+            <Term>Your name, only if your professor asks for it.</Term> Then you type your first and
+            last name to start.
           </li>
         </List>
         <p>
-          Your professor sees the class's answers together, never whose each one is. Written answers
-          are shown to them as you wrote them, so leave out anything that says who you are. We use
-          the answers only to show those results. Since nothing says which answers are yours, we
+          The link's page says what your professor will see before you start. We use the answers,
+          and the names, only to show the professor who assigned the lab how it went.
+        </p>
+        <p>
+          <Term>If your class isn't asked for names,</Term> which is how every class begins, your
+          professor sees the class's answers together, never whose each one is. The name you type
+          for the report stays in your browser. Written answers are shown as you wrote them, so
+          leave out anything that says who you are. Since nothing says which answers are yours, we
           can't find them for you later, but your professor can delete them all.
+        </p>
+        <p>
+          <Term>If your professor asks for names,</Term> they see yours with when you started and
+          finished and what you answered. We delete your name six months after you start, or sooner
+          if your professor stops asking for names. Your answers stay in the class's results without
+          it. Your professor can also delete your answers, the assignment or the class, and your
+          name with them. They can download a list of who started and finished, when, and how many
+          questions each got right, and a copy they've downloaded is theirs to keep or delete.
         </p>
         <p>
           From a professor we keep the name their students see, the school they teach at, their
@@ -292,6 +308,10 @@ function PrivacyPage() {
             class or the assignment, or their account is deleted.
           </li>
           <li>
+            <Term>Students' names,</Term> in a class that asks for them: six months from when each
+            student starts, or until the professor stops asking.
+          </li>
+          <li>
             <Term>Sessions:</Term> signing out deletes a session. One that expires stops working at
             once, and its record is deleted with your account.
           </li>
@@ -322,11 +342,18 @@ function PrivacyPage() {
           </li>
         </List>
         <p>
+          A student whose class was asked for names can do the same without an account. Ask your
+          professor, who can delete your name and answers at once, or write to us with your name,
+          your class and who teaches it. Once your name is deleted, nothing says which answers were
+          yours.
+        </p>
+        <p>
           Depending on where you live, you may have further rights, such as to object to how your
           data is used, or to complain to your data protection authority. Under the EU's and UK's
           GDPR, we rely on providing the service you asked for (your account, keys and classes) and
           on our legitimate interest in keeping Arcosmos secure and working (the request record,
-          logs and rate limits).
+          logs and rate limits). We hold students' names on behalf of the professor who asked for
+          them.
         </p>
       </PageSection>
 
@@ -350,7 +377,8 @@ function PrivacyPage() {
       <PageSection id="children" title="Children">
         <p>
           Arcosmos isn't meant for children under 13, and they shouldn't make an account. Students
-          can use the apps and labs without one, and a lab never sends us their name.
+          can use the apps and labs without one. A lab sends us a student's name only when their
+          professor has asked the class for names.
         </p>
       </PageSection>
 

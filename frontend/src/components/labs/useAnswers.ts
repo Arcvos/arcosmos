@@ -82,6 +82,8 @@ export function useAnswers(activity: string | null) {
         : "sending";
   return {
     student: saved.student,
+    /** Whether the class has the student's name, and so needs no report from them. */
+    named: saved.name !== undefined,
     outcomes: saved.outcomes,
     /** Whether the saved answers have been read yet. */
     ready: state.key === key,

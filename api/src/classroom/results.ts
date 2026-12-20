@@ -1,7 +1,8 @@
 // What a class answered, read for the dashboard. Every figure is counted from the saved
 // answers when it's asked for: a class is at most a few thousand rows.
 import type { Sql } from '../db.ts'
-import { LIMITS, type Assignment, type CountedAnswer, type StepSummary } from './schemas.ts'
+import { named } from './names.ts'
+import { LIMITS, type Assignment, type CountedAnswer, type StepSummary, type Student, type StudentAnswer } from './schemas.ts'
 
 type AssignmentRow = Omit<Assignment, 'steps' | 'closed_at' | 'created_at'> & { closed_at: Date | null; created_at: Date }
 type StepRow = Omit<StepSummary, 'missed'> & { assignment_id: string }
@@ -89,4 +90,41 @@ export async function loadAnswers(sql: Sql, assignmentId: string): Promise<Recor
   const answers: Record<string, CountedAnswer[]> = {}
   for (const { step, ...answer } of rows) (answers[step] ??= []).push(answer)
   return answers
+}
+
+type StudentRow = Omit<Student, 'started_at' | 'finished_at'> & { started_at: Date; finished_at: Date | null }
+
+const alphabet = new Intl.Collator('en', { sensitivity: 'base', numeric: true })
+
+/** The students of an assignment whose names are held, by last name. One who started twice is in it twice. */
+export async function loadStudents(sql: Sql, assignmentId: string): Promise<Student[]> {
+  const rows = await sql<StudentRow[]>`
+    select s.student_id as id, s.first_name, s.last_name, s.started_at, s.finished_at,
+      count(n.step)::int as answered,
+      (count(*) filter (where n.first_verdict in ('correct', 'incorrect')))::int as marked,
+      (count(*) filter (where n.first_verdict = 'correct'))::int as right_first
+    from lab_sittings s
+    left join lab_answers n on n.sitting_id = s.id
+    where s.assignment_id = ${assignmentId} and ${named(sql)}
+    group by s.id
+    order by s.started_at, s.id`
+  return rows
+    .map((row) => ({ ...row, started_at: row.started_at.toISOString(), finished_at: row.finished_at?.toISOString() ?? null }))
+    .sort((a, b) => alphabet.compare(a.last_name, b.last_name) || alphabet.compare(a.first_name, b.first_name))
+}
+
+type StudentAnswerRow = StudentAnswer['last'] & {
+  step: string; tries: number
+  first_answer: string; first_verdict: StudentAnswer['first']['verdict']; first_data: StudentAnswer['first']['data']
+}
+
+/** What one student of an assignment answered, by step: their first answer and their latest. */
+export async function loadStudentAnswers(sql: Sql, assignmentId: string, studentId: string): Promise<Record<string, StudentAnswer>> {
+  const rows = await sql<StudentAnswerRow[]>`
+    select n.step, n.first_answer, n.first_verdict, n.first_data, n.answer, n.verdict, n.data, n.tries
+    from lab_answers n
+    join lab_sittings s on s.id = n.sitting_id
+    where s.assignment_id = ${assignmentId} and s.student_id = ${studentId} and ${named(sql)}`
+  return Object.fromEntries(rows.map(({ step, tries, first_answer, first_verdict, first_data, ...last }) =>
+    [step, { first: { answer: first_answer, verdict: first_verdict, data: first_data }, last, tries }]))
 }

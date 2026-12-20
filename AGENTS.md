@@ -2321,6 +2321,10 @@ apps' interface grew into the whole site's. Read DESIGN.md before making or rest
   Each exception names its file, its rule, how many and why (`EXCEPTIONS`). A new look goes in
   `ui/looks.ts` and the script's `BUTTON_STYLE`. It can't see whether the part chosen is the right
   one, nor whether a picked star is a `StarPick`, so those need looking at.
+- **A switch's title and description say what turning it on does** (the user's rule, 2026-12-20),
+  and read the same whichever way it's set: "Ask for student names", never a line about how things
+  are while it's off. What off means may follow, as "When this is off, …" (`Switch` in
+  `ui/controls.tsx`).
 - **Not held to it yet:** the labs' frame (`labs/shell/`) and `apps/scale/`, whose look is still
   being worked out (Classroom).
 
@@ -3932,8 +3936,8 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
   - An explanation shown after a right answer, and which choice is right, are in the browser's
     bundle: only the written keys are kept back.
 - **The classroom** (`/classroom`, 2026-12-19, on the user's decision that professors need one
-  place to assign labs and see what students answer, and that the results are anonymous). Its
-  screens were mocked up first:
+  place to assign labs and see what students answer, and that the results are anonymous unless a
+  class asks for names). Its screens were mocked up first:
   [Claude Design canvas](https://claude.ai/artifact/26748G8WQs7iid3bLKog1S).
   - **The labs stay stateless. An assignment holds the state:** a link a professor makes for one
     class and one activity. Only work done through that link is sent and kept.
@@ -3961,13 +3965,35 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
     router would read `23e45678` as a number.
     - The page names the class, the professor and the due date, and says what the professor will
       see. Starting makes a **sitting**: a random id only that tab holds, and nothing else about
-      the student.
+      the student, but for their name in a class that asks for it (below).
     - The activity then runs at its usual address with `?a=<code>`, kept through every step. Its
       answers are kept apart, under `…@<code>`. Without a sitting the address goes back to the
       link's page.
-    - **The report is still how a student gets credit:** the name typed on it never leaves the
-      browser, and the results can't say who answered what.
+    - **In a class without names, the report is how a student gets credit:** the name typed on it
+      never leaves the browser, and the results can't say who answered what.
     - A student who opens the link in two tabs, or on two computers, counts twice.
+  - **Student names are a class's option, off by default** (2026-12-20, the user's decision:
+    `lab_classes.names`, migration 0027). For professors who give credit from the dashboard
+    instead of collecting reports.
+    - **On,** a student types a first and last name to start: no class list, email or account.
+      Nothing checks it. They have nothing to hand in, and the link's page tells them so once every
+      answer has arrived.
+    - **The professor gets a Students tab** (`/classroom/assignments/<id>/students`): who started
+      and finished, when, late or not, how many questions were right at the first try, and the list
+      as CSV (`students.ts`). A student's own page (`…/students/<student>`) has each answer, first
+      and last. It suggests giving credit for finishing (`creditAdvice` in `insight.ts`).
+    - **The Questions tab never has a name.** Names come from endpoints of their own, by a
+      `student_id` that isn't the sitting's: the sitting's id is what lets a browser add answers.
+    - **Never grades** (the user's rule): no score, weight or grade is kept or shown. A professor
+      keeps those in their own gradebook.
+    - **A name goes, and the answers stay without it,** six months after that student started
+      (`names.ts`, the API's daily cron trigger; past its time no answer gives it, whether or not
+      the cron has run), or at once when the professor turns names off.
+      `formal/models/student-names.tla.ts` checks that none is left by a student starting at that
+      moment. A professor may also delete one student's answers, the name with them.
+    - Students who started before names were turned on, or whose name has gone, are counted under
+      the list. A tab whose class has stopped asking drops the name and goes back to the report.
+    - The privacy policy, the link's page and the switch all say six months. Change them together.
   - **Sending an answer** (`useAnswers.ts`): one at a time, the first answer and the latest
     together with the number of tries, so it's safe to send twice or out of order: the API keeps
     the first once, and the latest only gives way to one with more tries. A failure is tried
@@ -4333,9 +4359,9 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
     again in the frame the same day, on a desktop and a phone's screen: marking Earth and
     Mars, the box tool, Kepler-186 f found by the card's search and checked, the report,
     and a system that can't be drawn.
-- **Not built yet:** a gradebook or anything else with students' names (the results are
-  anonymous by the user's decision, 2026-12-19), questions a professor writes, results to
-  download, two professors sharing a class, LMS integration, and billing.
+- **Not built yet:** questions a professor writes, the Questions tab's results to download, two
+  professors sharing a class, LMS integration (Canvas and Google Classroom, which student names
+  make possible), and billing.
 
 `frontend/AGENTS.md` has Vite+ toolchain instructions. Read it before working in `frontend/`.
 

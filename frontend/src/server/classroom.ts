@@ -3,16 +3,23 @@
 // (api/src/classroom/), as `{ data }` or `{ error }`.
 //
 // A professor's calls carry their session, which the API checks, with whether the account is
-// an instructor's. A student's carry nothing about them: the API knows a sitting by its
-// random id alone. The functions that change something are POSTs, which a cross-site page
+// an instructor's. A student's carry nothing about them but the name their class may ask for,
+// once, to start: after that the API knows a sitting by its random id alone. The functions that change something are POSTs, which a cross-site page
 // can't make with the visitor's cookies (they are SameSite=Lax).
 //
 // The API knows labs, activities and steps only by their ids. This site has the labs
 // (lib/labs.ts), so it checks them here: nothing is assigned, or answered, that isn't there.
 import { createServerFn } from "@tanstack/react-start";
-import type { AssignmentResults, Classroom, StudentLink } from "api/rpc";
+import type {
+  AssignmentResults,
+  AssignmentStudents,
+  Classroom,
+  StudentAnswers,
+  StudentLink,
+} from "api/rpc";
 import { asks, type Outcome } from "#/components/labs/engine";
 import type { SaveResult } from "#/components/labs/assignment";
+import type { StudentName } from "#/components/labs/saved";
 import { activityOf, labOf } from "#/lib/labs";
 import { classroomApi, type ClassroomApi } from "./api";
 import { keyTo } from "./lab-keys";
@@ -52,19 +59,24 @@ export const getClassroom = createServerFn({ method: "GET" }).handler(() =>
 export interface ClassInput {
   name: string;
   section: string | null;
+  /** Whether its students type their names to start. */
+  names: boolean;
 }
 
 export const createClass = createServerFn({ method: "POST" })
   .validator((input: ClassInput) => input)
-  .handler(({ data: { name, section } }) =>
-    asProfessor<{ id: string }>((client) => client.classes.$post({ json: { name, section } })),
+  .handler(({ data: { name, section, names } }) =>
+    asProfessor<{ id: string }>((client) =>
+      client.classes.$post({ json: { name, section, names } }),
+    ),
   );
 
+/** Changes what it's given and leaves the rest. `names: false` deletes the class's names for good. */
 export const updateClass = createServerFn({ method: "POST" })
-  .validator((input: ClassInput & { id: string }) => input)
-  .handler(({ data: { id, name, section } }) =>
+  .validator((input: Partial<ClassInput> & { id: string }) => input)
+  .handler(({ data: { id, name, section, names } }) =>
     asProfessor<{ id: string }>((client) =>
-      client.classes[":id"].$patch({ ...byId(id), json: { name, section } }),
+      client.classes[":id"].$patch({ ...byId(id), json: { name, section, names } }),
     ),
   );
 
@@ -124,6 +136,35 @@ export const getResults = createServerFn({ method: "GET" })
     return { data: { ...answer.data, keys: keyTo(lab, activity) ?? {} } };
   });
 
+/** One assignment's students, for a class that asks for names. Kept apart from its results, which show none. */
+export const getStudents = createServerFn({ method: "GET" })
+  .validator((input: { id: string }) => input)
+  .handler(({ data: { id } }) =>
+    asProfessor<AssignmentStudents>((client) => client.assignments[":id"].students.$get(byId(id))),
+  );
+
+const byStudent = ({ id, student }: { id: string; student: string }) => ({
+  param: { id: encodeURIComponent(String(id)), student: encodeURIComponent(String(student)) },
+});
+
+/** What one student answered. */
+export const getStudent = createServerFn({ method: "GET" })
+  .validator((input: { id: string; student: string }) => input)
+  .handler(({ data }) =>
+    asProfessor<StudentAnswers>((client) =>
+      client.assignments[":id"].students[":student"].$get(byStudent(data)),
+    ),
+  );
+
+/** Deletes one student's name and answers. */
+export const deleteStudent = createServerFn({ method: "POST" })
+  .validator((input: { id: string; student: string }) => input)
+  .handler(({ data }) =>
+    asProfessor<{ id: string }>((client) =>
+      client.assignments[":id"].students[":student"].$delete(byStudent(data)),
+    ),
+  );
+
 const byCode = (code: string) => ({ param: { code: encodeURIComponent(String(code)) } });
 
 /** What a student link leads to. */
@@ -135,15 +176,23 @@ export const openLink = createServerFn({ method: "GET" })
     return relay<StudentLink>(classroomApi().links[":code"].$get(byCode(code)));
   });
 
-/** Starts one student's run through an assignment. Its id is kept by their browser alone. */
+/**
+ * Starts one student's run through an assignment. Its id is kept by their browser alone.
+ * `named` says whether the class keeps the name given, which it does only where it asks for one.
+ */
 export const startSitting = createServerFn({ method: "POST" })
-  .validator((input: { code: string }) => input)
-  .handler(({ data: { code } }) =>
-    relay<{ id: string }>(classroomApi().links[":code"].sittings.$post(byCode(code))),
+  .validator((input: { code: string; name: StudentName | null }) => input)
+  .handler(({ data: { code, name } }) =>
+    relay<{ id: string; named: boolean }>(
+      classroomApi().links[":code"].sittings.$post({ ...byCode(code), json: { name } }),
+    ),
   );
 
 /** Longer than any answer the labs take (LabStep's text box holds 2,000 characters). */
 const ANSWER_MAX = 4000;
+
+/** A plain copy, as it's stored: no undefined in it. */
+const plain = (data: Outcome["data"]) => (data ? JSON.parse(JSON.stringify(data)) : null);
 
 /** Saves a student's answer to one step. Safe to send again: the API keeps the latest. */
 export const saveAnswer = createServerFn({ method: "POST" })
@@ -153,25 +202,25 @@ export const saveAnswer = createServerFn({ method: "POST" })
       lab: string;
       activity: string;
       step: string;
-      outcome: Pick<Outcome, "answer" | "verdict" | "attempts" | "first">;
+      outcome: Pick<Outcome, "answer" | "verdict" | "data" | "attempts" | "first">;
     }) => input,
   )
   .handler(async ({ data: { sitting, lab, activity, step, outcome } }): Promise<SaveResult> => {
     const found = labOf(lab);
     const asking = found && activityOf(found, activity)?.steps.filter(asks);
     if (!asking?.some((s) => s.id === step)) return "stopped";
-    const { first, answer, verdict, attempts } = outcome;
+    const { first, answer, verdict, data, attempts } = outcome;
     const res = await classroomApi().sittings[":id"].answers[":step"].$put({
       param: { id: encodeURIComponent(String(sitting)), step: encodeURIComponent(step) },
       json: {
         first: {
           answer: first.answer.slice(0, ANSWER_MAX),
           verdict: first.verdict,
-          // A plain copy, as it's stored: no undefined in it.
-          data: first.data ? JSON.parse(JSON.stringify(first.data)) : null,
+          data: plain(first.data),
         },
         answer: answer.slice(0, ANSWER_MAX),
         verdict,
+        data: plain(data),
         tries: Math.min(attempts, 1000),
         questions: asking.length,
       },

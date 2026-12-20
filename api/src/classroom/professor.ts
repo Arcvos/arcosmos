@@ -1,4 +1,5 @@
-// What a professor does: keeps classes, assigns labs to them, and reads what students answered.
+// What a professor does: keeps classes, assigns labs to them, and reads what students answered,
+// with their names where the class asks for them (names.ts).
 // Every route needs a signed-in instructor, and reaches only their own account's classes:
 // someone else's id is a 404, as one that doesn't exist is.
 import { Hono } from 'hono'
@@ -8,10 +9,12 @@ import { ApiError } from '../v1/envelope.ts'
 import type { V1Env } from '../v1/router.ts'
 import { requireViewer } from '../v1/session.ts'
 import { findInstructor, requireInstructor } from './instructors.ts'
-import { loadAnswers, loadAssignments } from './results.ts'
+import { named } from './names.ts'
+import { loadAnswers, loadAssignments, loadStudentAnswers, loadStudents } from './results.ts'
 import {
   AssignmentChangesSchema, ClassChangesSchema, CODE_LENGTH, LIMITS, NewAssignmentSchema, NewClassSchema, uuid,
-  type AssignmentResults, type Classroom, type LabClass,
+  type AssignedClass, type Assignment, type AssignmentResults, type AssignmentStudents, type Classroom, type LabClass,
+  type Student, type StudentAnswers,
 } from './schemas.ts'
 import { body, pathParam } from './validate.ts'
 
@@ -30,18 +33,22 @@ export function newCode(): string {
   return text
 }
 
-const noSuch = (what: 'class' | 'assignment') => new ApiError(404, 'not_found', `There is no such ${what}.`)
+const noSuch = (what: 'class' | 'assignment' | 'student') => new ApiError(404, 'not_found', `There is no such ${what}.`)
 
 const tooMany = (what: string, limit: number) =>
   new ApiError(409, 'limit_reached', `That is the most ${what} there can be (${limit}). Delete one first.`)
 
-type ClassRow = { id: string; name: string; section: string | null; created_at: Date }
+type ClassRow = Omit<LabClass, 'created_at' | 'assignments'> & { created_at: Date }
 
 async function loadClasses(sql: Sql, accountId: string): Promise<LabClass[]> {
   const [classes, assignments] = await Promise.all([
     sql<ClassRow[]>`
-      select id, name, section, created_at from lab_classes
-      where account_id = ${accountId} order by created_at, id`,
+      select c.id, c.name, c.section, c.names, c.created_at, (
+        select count(*)::int from lab_sittings s join lab_assignments a on a.id = s.assignment_id
+        where a.class_id = c.id and ${named(sql)}
+      ) as named
+      from lab_classes c
+      where c.account_id = ${accountId} order by c.created_at, c.id`,
     loadAssignments(sql, accountId),
   ])
   return classes.map((row) => ({
@@ -50,6 +57,20 @@ async function loadClasses(sql: Sql, accountId: string): Promise<LabClass[]> {
     assignments: assignments.filter((a) => a.class_id === row.id),
   }))
 }
+
+/** One of an account's assignments, and the class it's for. A 404 for anyone else's. */
+async function loadAssignment(sql: Sql, accountId: string, id: string): Promise<{ assignment: Assignment; class: AssignedClass }> {
+  const [assignment] = await loadAssignments(sql, accountId, id)
+  if (!assignment) throw noSuch('assignment')
+  const [owner] = await sql<[AssignedClass?]>`
+    select id, name, section, names from lab_classes where id = ${assignment.class_id}`
+  // Deleted between the two.
+  if (!owner) throw noSuch('assignment')
+  return { assignment, class: owner }
+}
+
+const neighbor = (student: Student | undefined) =>
+  student ? { id: student.id, first_name: student.first_name, last_name: student.last_name } : null
 
 /** Locks the account's row, so two requests at once can't both take the last place under a limit. */
 async function lockAccount(tx: TransactionSql, accountId: string) {
@@ -69,14 +90,15 @@ export const professor = new Hono<V1Env>()
 
   .post('/classes', body(NewClassSchema), async (c) => {
     const account = await requireInstructor(c)
-    const { name, section } = c.req.valid('json')
+    const { name, section, names } = c.req.valid('json')
     const data = await c.var.dbFresh().begin(async (tx) => {
       await lockAccount(tx, account)
       const [{ held }] = await tx<[{ held: number }]>`
         select count(*)::int as held from lab_classes where account_id = ${account}`
       if (held >= LIMITS.classes) throw tooMany('classes', LIMITS.classes)
       const [row] = await tx<[{ id: string }]>`
-        insert into lab_classes (account_id, name, section) values (${account}, ${name}, ${section ?? null})
+        insert into lab_classes (account_id, name, section, names)
+        values (${account}, ${name}, ${section ?? null}, ${names ?? false})
         returning id`
       return row
     })
@@ -87,15 +109,26 @@ export const professor = new Hono<V1Env>()
     const account = await requireInstructor(c)
     const id = pathParam(c, 'id', uuid)
     const changes = c.req.valid('json')
-    const sql = c.var.dbFresh()
-    const [row] = await sql<[{ id: string }?]>`
-      update lab_classes set
-        name = coalesce(${changes.name ?? null}, name),
-        section = case when ${changes.section !== undefined} then ${changes.section ?? null} else section end
-      where id = ${id} and account_id = ${account}
-      returning id`
-    if (!row) throw noSuch('class')
-    return c.json({ data: row })
+    const data = await c.var.dbFresh().begin(async (tx) => {
+      const [row] = await tx<[{ id: string }?]>`
+        update lab_classes set
+          name = coalesce(${changes.name ?? null}, name),
+          section = case when ${changes.section !== undefined} then ${changes.section ?? null} else section end,
+          names = coalesce(${changes.names ?? null}, names)
+        where id = ${id} and account_id = ${account}
+        returning id`
+      if (!row) throw noSuch('class')
+      // After the class, whose row a student starting reads under a lock (student.ts): one who
+      // gave a name has finished starting, and is cleared here, and the next gives none.
+      if (changes.names === false) {
+        await tx`
+          update lab_sittings s set first_name = null, last_name = null, student_id = null
+          from lab_assignments a
+          where a.id = s.assignment_id and a.class_id = ${id} and s.student_id is not null`
+      }
+      return row
+    })
+    return c.json({ data })
   })
 
   // Its assignments and everything their students answered go with it.
@@ -132,12 +165,49 @@ export const professor = new Hono<V1Env>()
     const account = await requireInstructor(c)
     const id = pathParam(c, 'id', uuid)
     const sql = c.var.dbFresh()
-    const [[assignment], answers] = await Promise.all([loadAssignments(sql, account, id), loadAnswers(sql, id)])
-    if (!assignment) throw noSuch('assignment')
-    const [owner] = await sql<[{ id: string; name: string; section: string | null }]>`
-      select id, name, section from lab_classes where id = ${assignment.class_id}`
-    const data: AssignmentResults = { assignment, class: owner, answers }
+    const [found, answers] = await Promise.all([loadAssignment(sql, account, id), loadAnswers(sql, id)])
+    const data: AssignmentResults = { ...found, answers }
     return c.json({ data })
+  })
+
+  // Names are asked for apart from the results, which a professor may be showing to the class.
+  .get('/assignments/:id/students', async (c) => {
+    const account = await requireInstructor(c)
+    const id = pathParam(c, 'id', uuid)
+    const sql = c.var.dbFresh()
+    const [found, students] = await Promise.all([loadAssignment(sql, account, id), loadStudents(sql, id)])
+    const data: AssignmentStudents = { ...found, students }
+    return c.json({ data })
+  })
+
+  .get('/assignments/:id/students/:student', async (c) => {
+    const account = await requireInstructor(c)
+    const id = pathParam(c, 'id', uuid)
+    const studentId = pathParam(c, 'student', uuid)
+    const sql = c.var.dbFresh()
+    const [found, students, answers] = await Promise.all([
+      loadAssignment(sql, account, id), loadStudents(sql, id), loadStudentAnswers(sql, id, studentId),
+    ])
+    const at = students.findIndex((s) => s.id === studentId)
+    if (at < 0) throw noSuch('student')
+    const data: StudentAnswers = {
+      ...found, student: students[at], answers, previous: neighbor(students[at - 1]), next: neighbor(students[at + 1]),
+    }
+    return c.json({ data })
+  })
+
+  // Their name and their answers, everywhere they are counted.
+  .delete('/assignments/:id/students/:student', async (c) => {
+    const account = await requireInstructor(c)
+    const id = pathParam(c, 'id', uuid)
+    const studentId = pathParam(c, 'student', uuid)
+    const [row] = await c.var.dbFresh()<[{ id: string }?]>`
+      delete from lab_sittings s using lab_assignments a, lab_classes c
+      where s.student_id = ${studentId} and a.id = s.assignment_id and a.id = ${id}
+        and c.id = a.class_id and c.account_id = ${account}
+      returning s.student_id as id`
+    if (!row) throw noSuch('student')
+    return c.json({ data: row })
   })
 
   .patch('/assignments/:id', body(AssignmentChangesSchema), async (c) => {

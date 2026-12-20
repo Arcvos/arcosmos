@@ -19,7 +19,7 @@ export interface AnswerRow {
 export type Box = NonNullable<AnswerData["box"]>;
 
 /** An answer's data as the engine wrote it (AnswerData): the API keeps it without reading it. */
-export function dataOf(answer: CountedAnswer): AnswerData {
+export function dataOf(answer: Pick<CountedAnswer, "data">): AnswerData {
   const data = (answer.data ?? {}) as Record<string, unknown>;
   const number = (value: unknown) => (typeof value === "number" ? value : undefined);
   const box = data.box as Record<string, unknown> | undefined;
@@ -35,7 +35,7 @@ export function dataOf(answer: CountedAnswer): AnswerData {
 }
 
 /** An answer as given. The engine writes a number and its unit apart, "50 %" among them. */
-const answerText = ({ answer }: CountedAnswer) => answer.replace(/ %$/, "%");
+export const answerText = ({ answer }: Pick<CountedAnswer, "answer">) => answer.replace(/ %$/, "%");
 
 export const totalOf = (counted: { count: number }[]) =>
   counted.reduce((sum, { count }) => sum + count, 0);

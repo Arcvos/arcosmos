@@ -109,7 +109,9 @@ export function QuestionList({
         </ol>
       </nav>
       <p className={cn(FINE_PRINT, "px-5 py-4")}>
-        Answers carry no names. For a grade, students hand in the report they print at the end.
+        {results.class.names
+          ? "There are no names on this page, so you can show it to the class. They're under Students."
+          : "Answers carry no names. For a grade, students hand in the report they print at the end."}
       </p>
     </Card>
   );

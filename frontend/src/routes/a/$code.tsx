@@ -1,11 +1,22 @@
 import { useEffect, useState } from "react";
-import { Link, createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
+import { Link, createFileRoute, notFound, useNavigate, useRouter } from "@tanstack/react-router";
 import { ArrowRightIcon, LoaderCircleIcon, RotateCcwIcon } from "lucide-react";
+import type { StudentLink } from "api/rpc";
 import { Cover, CoverHeading } from "#/components/classroom/Cover";
+import { NameForm } from "#/components/classroom/NameForm";
 import { classLine, count, dayText } from "#/components/classroom/format";
 import { assignedActivity, questionsOf } from "#/components/classroom/insight";
 import { settled } from "#/components/labs/engine";
-import { EMPTY, readSaved, runKey, writeSaved, type Saved } from "#/components/labs/saved";
+import {
+  EMPTY,
+  fullName,
+  nextUnsent,
+  readSaved,
+  runKey,
+  writeSaved,
+  type Saved,
+  type StudentName,
+} from "#/components/labs/saved";
 import { ContentPage, PageHeading } from "#/components/layout/ContentPage";
 import { Button } from "#/components/ui/button";
 import { FINE_PRINT, GroupLabel } from "#/components/ui/facts";
@@ -18,7 +29,8 @@ import { openLink, startSitting } from "#/server/classroom";
 
 // The page a professor's link opens: the lab a class was assigned, what it asks of a student,
 // and what their professor sees of it. Starting makes a sitting, an id only this browser
-// keeps, which their answers are sent under (lib/assignment-codes.ts, labs/saved.ts).
+// keeps, which their answers are sent under (lib/assignment-codes.ts, labs/saved.ts). Where the
+// class asks for names, the student types theirs to start, and has nothing to hand in.
 export const Route = createFileRoute("/a/$code")({
   staticData: { siteChrome: false },
   loader: async ({ params }) => {
@@ -72,10 +84,9 @@ function StartPage() {
   return <Start link={link} />;
 }
 
-type Loaded = NonNullable<ReturnType<typeof Route.useLoaderData>["link"]>;
-
-function Start({ link }: { link: Loaded }) {
+function Start({ link }: { link: StudentLink }) {
   const navigate = useNavigate();
+  const router = useRouter();
   const { lab, activity } = assignedActivity(link)!;
   const questions = questionsOf(activity);
   const code = writtenCode(link.code);
@@ -83,10 +94,22 @@ function Start({ link }: { link: Loaded }) {
 
   // What this tab has of the lab already, read once the page is the browser's.
   const [saved, setSaved] = useState<Saved>(EMPTY);
-  useEffect(() => setSaved(readSaved(key)), [key]);
+  useEffect(() => {
+    const { name, ...rest } = readSaved(key);
+    if (name && !link.names) {
+      // The class has stopped asking, which deleted the names it had. This student's answers
+      // are anonymous now, and they hand in the report like anyone else's.
+      writeSaved(key, rest);
+      setSaved(rest);
+    } else {
+      setSaved(readSaved(key));
+    }
+  }, [key, link.names]);
   const answered = questions.filter(({ step }) => settled(saved.outcomes[step.id])).length;
   const under = Boolean(saved.sitting);
   const finished = under && answered === questions.length;
+  /** Someone else is typing their name, over a run this tab has. It's kept until they start. */
+  const [anew, setAnew] = useState(false);
 
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -102,17 +125,25 @@ function Start({ link }: { link: Loaded }) {
     });
   }
 
-  async function start() {
+  async function start(name: StudentName | null) {
     setBusy(true);
     setProblem(null);
     try {
-      const sitting = await startSitting({ data: { code: link.code } });
+      const sitting = await startSitting({ data: { code: link.code, name } });
       if (sitting.error) {
         setProblem(sitting.error.message);
+        // The professor has closed the lab or begun to ask for names since the page was opened.
+        if (sitting.error.code !== "limit_reached") await router.invalidate();
         return;
       }
-      const fresh: Saved = { student: "", outcomes: {}, sitting: sitting.data.id, sent: {} };
-      writeSaved(key, fresh);
+      writeSaved(key, {
+        student: name ? fullName(name) : "",
+        outcomes: {},
+        sitting: sitting.data.id,
+        // Only a name the class has: it may have stopped asking since the page was opened.
+        ...(name && sitting.data.named && { name }),
+        sent: {},
+      });
       // The first step as the activity opens it, whichever question comes first.
       const at = stepLink(lab, activity, 0);
       void navigate({
@@ -152,37 +183,61 @@ function Start({ link }: { link: Loaded }) {
             : it works the same way, and nothing is sent.
           </p>
         </Message>
-      ) : under ? (
-        <div className="flex flex-col gap-2.5">
-          <Button variant="main" size="lg" className="w-full" onClick={() => open(saved)}>
-            {finished ? "Open your report" : "Continue the lab"}
-            <ArrowRightIcon />
-          </Button>
-          <p className={FINE_PRINT}>
-            {finished
-              ? "You've answered every question. Print the report and hand it in."
-              : `You've answered ${answered} of ${questions.length} in this tab.`}
-          </p>
-          {!link.closed && (
+      ) : under && !anew ? (
+        <>
+          {finished && saved.name && <Done link={link} saved={saved} name={saved.name} />}
+          <div className="flex flex-col gap-2.5">
             <Button
-              variant="quiet"
-              size="sm"
-              className="self-start"
-              disabled={busy}
-              onClick={() => void start()}
+              variant={finished && saved.name ? "plain" : "main"}
+              size="lg"
+              className="w-full"
+              onClick={() => open(saved)}
             >
-              {busy ? <LoaderCircleIcon className="animate-spin" /> : <RotateCcwIcon />}
-              Start again as a new student
+              {finished ? "Open your report" : "Continue the lab"}
+              {!(finished && saved.name) && <ArrowRightIcon />}
             </Button>
-          )}
-        </div>
+            <p className={FINE_PRINT}>
+              {!finished
+                ? `You've answered ${answered} of ${questions.length} in this tab.`
+                : saved.name
+                  ? "Every question with your answer, to print or keep for studying."
+                  : "You've answered every question. Print the report and hand it in."}
+            </p>
+            {!link.closed && (
+              <Button
+                variant="quiet"
+                size="sm"
+                // A long name takes a second line.
+                className="h-auto min-h-9 max-w-full self-start text-left wrap-anywhere"
+                disabled={busy}
+                onClick={() => (link.names ? setAnew(true) : void start(null))}
+              >
+                {busy ? (
+                  <LoaderCircleIcon className="animate-spin" />
+                ) : (
+                  !saved.name && <RotateCcwIcon />
+                )}
+                {saved.name
+                  ? `Not ${fullName(saved.name)}? Start the lab yourself`
+                  : "Start again as a new student"}
+              </Button>
+            )}
+          </div>
+        </>
+      ) : link.names ? (
+        <NameForm
+          autoFocus={anew}
+          busy={busy}
+          onStart={(name) => void start(name)}
+          onCancel={anew ? () => setAnew(false) : undefined}
+        />
       ) : (
         <Button
           variant="main"
           size="lg"
           className="w-full"
           disabled={busy}
-          onClick={() => void start()}
+          onClick={() => void start(null)}
         >
           Start the lab
           {busy ? <LoaderCircleIcon className="animate-spin" /> : <ArrowRightIcon />}
@@ -198,11 +253,29 @@ function Start({ link }: { link: Loaded }) {
         <div className="flex flex-col gap-1 border-t pt-5">
           <GroupLabel>What your professor sees</GroupLabel>
           <p className="leading-relaxed text-muted-foreground">
-            Your answers join the class's results without your name. To get credit, print the report
-            at the end and hand it in.
+            {(under && !anew ? saved.name : link.names)
+              ? `Your name, when you ${finished && !anew ? "finished" : "finish"}, and your answers to every question, first tries included. Arcosmos uses your name for nothing else and deletes it after six months.`
+              : "Your answers join the class's results without your name. To get credit, print the report at the end and hand it in."}
           </p>
         </div>
       )}
     </Cover>
+  );
+}
+
+/** What a student whose professor has their name is told once they've finished. */
+function Done({ link, saved, name }: { link: StudentLink; saved: Saved; name: StudentName }) {
+  // Answers are sent from the lab's own pages, so one that didn't arrive waits for those.
+  const waiting = nextUnsent(saved) !== null;
+  return (
+    <Message inset tone={waiting ? "info" : "done"} title={`You're done, ${name.first}`}>
+      <p>
+        {!waiting
+          ? `${link.instructor} has your name and your answers. There's nothing to hand in.`
+          : link.closed
+            ? `The lab closed before all of your answers reached ${link.instructor}. Your report has them: print it, and hand it in.`
+            : `Some of your answers haven't reached ${link.instructor} yet. Open your report, and keep it open until it says they have.`}
+      </p>
+    </Message>
   );
 }

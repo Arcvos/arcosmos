@@ -3,11 +3,22 @@
 // computer. Where there is no storage, it's kept in the page.
 import type { Outcome } from "./engine";
 
+/** A student as they typed themselves, for a class that asks. */
+export interface StudentName {
+  first: string;
+  last: string;
+}
+
+export const fullName = ({ first, last }: StudentName) => `${first} ${last}`;
+
 export interface Saved {
+  /** The name on the printed report. */
   student: string;
   outcomes: Record<string, Outcome>;
   /** The sitting these answers belong to, for an assignment: the id they are sent under. */
   sitting?: string;
+  /** The name the class has for that sitting. Left out where it has none: their answers are anonymous. */
+  name?: StudentName;
   /** Each step's attempts that the class's results have. */
   sent?: Record<string, number>;
 }
@@ -35,6 +46,7 @@ export function readSaved(key: string): Saved {
         student: typeof saved.student === "string" ? saved.student : "",
         outcomes: withFirsts(saved.outcomes),
         ...(typeof saved.sitting === "string" && { sitting: saved.sitting }),
+        ...(saved.name && { name: saved.name }),
         ...(saved.sent && { sent: saved.sent }),
       };
     }

@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { Link, createFileRoute, redirect } from "@tanstack/react-router";
 import { CheckIcon, EyeIcon, LoaderCircleIcon } from "lucide-react";
 import { useCopy } from "#/components/apps/CopyButton";
-import { ClassFields, classInput, NO_CLASS } from "#/components/classroom/ClassFields";
+import { AskForNames, ClassFields, classInput, NO_CLASS } from "#/components/classroom/ClassFields";
 import { BackLink, useClasses } from "#/components/classroom/ClassroomPage";
 import { Cover, CoverHeading } from "#/components/classroom/Cover";
 import { classLine, count } from "#/components/classroom/format";
@@ -61,6 +61,8 @@ function AssignPage() {
 interface Made {
   code: string;
   for: string;
+  /** Whether that class's students type their names. */
+  names: boolean;
 }
 
 /** The choice of a class that isn't there yet. */
@@ -82,12 +84,13 @@ function AssignForm({
     () => (classes.find((c) => c.id === from) ?? classes[0])?.id ?? NEW,
   );
   const [text, setText] = useState(NO_CLASS);
+  const [names, setNames] = useState(false);
   const [dueOn, setDueOn] = useState("");
   const { busy, problem, run } = useAction();
+  const existing = classes.find((c) => c.id === chosen);
 
   async function submit() {
-    const existing = classes.find((c) => c.id === chosen);
-    const into = existing ?? classInput(text);
+    const into = existing ?? { ...classInput(text), names };
     let classId = existing?.id;
     if (!classId) {
       const created = await run(() => createClass({ data: into }));
@@ -98,7 +101,7 @@ function AssignForm({
     }
     const data = { classId, lab: lab.id, activity: activity.id, dueOn: dueOn || null };
     const assigned = await run(() => assignActivity({ data }));
-    if (assigned) onMade({ code: assigned.code, for: classLine(into) });
+    if (assigned) onMade({ code: assigned.code, for: classLine(into), names: into.names });
   }
 
   return (
@@ -118,7 +121,11 @@ function AssignForm({
         <Field
           id={`${id}-class`}
           label="Assign to"
-          note="Each class gets a link of its own, so its results stay apart."
+          note={
+            existing?.names
+              ? "Students in this class type their name to start. Each class gets a link of its own."
+              : "Each class gets a link of its own, so its results stay apart."
+          }
         >
           <Select
             id={`${id}-class`}
@@ -135,7 +142,12 @@ function AssignForm({
           </Select>
         </Field>
       )}
-      {chosen === NEW && <ClassFields value={text} onChange={setText} />}
+      {chosen === NEW && (
+        <>
+          <ClassFields value={text} onChange={setText} />
+          <AskForNames on={names} onChange={setNames} />
+        </>
+      )}
       <Field
         id={`${id}-due`}
         label="Due date (optional)"
@@ -200,9 +212,19 @@ function LinkReady({ made, activity }: { made: Made; activity: LabActivity }) {
       </Field>
       <div className="border-t pt-5 leading-relaxed text-foreground/85">
         <List>
-          <li>Students open it and start. They need no account.</li>
-          <li>Their answers show up in your results as they go, without names.</li>
-          <li>At the end they print a report, which they can hand in for a grade.</li>
+          {made.names ? (
+            <>
+              <li>Students open it, type their name and start. They need no account.</li>
+              <li>Your results show who has finished and what each student answered.</li>
+              <li>They have nothing to hand in.</li>
+            </>
+          ) : (
+            <>
+              <li>Students open it and start. They need no account.</li>
+              <li>Their answers show up in your results as they go, without names.</li>
+              <li>At the end they print a report, which they can hand in for a grade.</li>
+            </>
+          )}
         </List>
       </div>
       <Button asChild size="lg">

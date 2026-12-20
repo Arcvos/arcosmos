@@ -22,7 +22,8 @@ import {
   zoomAbout,
   type Rect,
 } from "./chart";
-import { CSV_COLUMNS, selectionCsv, textCell } from "./export";
+import { textCell } from "#/lib/csv";
+import { CSV_COLUMNS, selectionCsv } from "./export";
 import { NO_LIMIT, QUANTITIES, UPPER_LIMIT, type Column, type Planets } from "./planets";
 import { filtersOf, parseSearch, selectionOf, selectionParam, sizesOf } from "./search";
 

@@ -1,8 +1,8 @@
 // A class: what's assigned to it, how far its students are with each, and the question they
-// missed most. Its menu renames it or deletes it.
+// missed most. Its menu renames it, deletes it, or turns its students' names on and off.
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { PencilIcon, PlusIcon, TrashIcon } from "lucide-react";
+import { PencilIcon, PlusIcon, TrashIcon, UserRoundPlusIcon, UserRoundXIcon } from "lucide-react";
 import type { Assignment, LabClass } from "api/rpc";
 import { cn } from "cn";
 import { Badge } from "#/components/ui/badge";
@@ -12,7 +12,7 @@ import { FINE_PRINT } from "#/components/ui/facts";
 import { FOCUS, WELL } from "#/components/ui/looks";
 import { LIST_HEAD, LIST_ROW } from "#/components/ui/table";
 import { createClass, deleteClass, updateClass } from "#/server/classroom";
-import { ClassFields, classInput, NO_CLASS } from "./ClassFields";
+import { APPROVAL, AskForNames, ClassFields, classInput, NO_CLASS } from "./ClassFields";
 import { ConfirmDelete, FormButtons } from "./forms";
 import { CopyLink } from "./CopyLink";
 import { classLine, count, dayText, percent } from "./format";
@@ -25,7 +25,7 @@ const COLUMNS =
   "md:grid md:grid-cols-[minmax(0,1fr)_5rem_7rem_minmax(0,10rem)_7.5rem] md:items-center md:gap-x-5 lg:grid-cols-[minmax(0,1fr)_7rem_8.5rem_minmax(0,15rem)_7.5rem] lg:gap-x-6";
 
 export function ClassCard({ of }: { of: LabClass }) {
-  const [doing, setDoing] = useState<"rename" | "delete" | null>(null);
+  const [doing, setDoing] = useState<"rename" | "names" | "delete" | null>(null);
   const done = () => setDoing(null);
   return (
     <Card asChild flush>
@@ -33,7 +33,10 @@ export function ClassCard({ of }: { of: LabClass }) {
         <CardBody className={cn(of.assignments.length > 0 && "md:pb-2")}>
           <header className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 flex-col gap-1">
-              <CardTitle size="lg">{of.name}</CardTitle>
+              <CardTitle size="lg">
+                {of.name}
+                {of.names && <Badge variant="main">With names</Badge>}
+              </CardTitle>
               {of.section && <p className="text-muted-foreground">{of.section}</p>}
             </div>
             <div className="flex items-center gap-1.5">
@@ -56,6 +59,11 @@ export function ClassCard({ of }: { of: LabClass }) {
                     onChoose: () => setDoing("rename"),
                   },
                   {
+                    icon: of.names ? <UserRoundXIcon /> : <UserRoundPlusIcon />,
+                    label: of.names ? "Stop asking for names" : "Ask for student names",
+                    onChoose: () => setDoing("names"),
+                  },
+                  {
                     icon: <TrashIcon />,
                     label: "Delete the class",
                     onChoose: () => setDoing("delete"),
@@ -66,6 +74,9 @@ export function ClassCard({ of }: { of: LabClass }) {
           </header>
 
           {doing === "rename" && <RenameClass of={of} onDone={done} />}
+          {/* Which of the two is what the class was when it opened: turning names on or off
+              changes the class before the panel goes. */}
+          {doing === "names" && <NamesPanel of={of} onDone={done} />}
           {doing === "delete" && <DeleteClass of={of} onDone={done} />}
         </CardBody>
 
@@ -200,6 +211,73 @@ function RenameClass({ of, onDone }: { of: LabClass; onDone: () => void }) {
   );
 }
 
+/** Turning a class's names on or off, with what that does to students who have already started. */
+function NamesPanel({ of, onDone }: { of: LabClass; onDone: () => void }) {
+  const [names] = useState(!of.names);
+  const { busy, problem, run } = useAction();
+  const change = async () => {
+    if (await run(() => updateClass({ data: { id: of.id, names } }))) onDone();
+  };
+  const started = of.assignments.reduce((sum, { opened }) => sum + opened, 0);
+  if (!names && of.named > 0) {
+    return (
+      <ConfirmDelete
+        inset
+        title="Stop asking for student names?"
+        label="Stop, and delete the names"
+        keep="Keep asking"
+        busy={busy}
+        problem={problem}
+        onDelete={() => void change()}
+        onCancel={onDone}
+      >
+        {of.named === 1
+          ? "The one name this class has is deleted, and can't be brought back."
+          : `The ${of.named.toLocaleString("en-US")} names this class has are deleted, and can't be brought back.`}{" "}
+        The answers stay, without names, and students who start from now on are anonymous. If you
+        give credit from the list of students, download it first.
+      </ConfirmDelete>
+    );
+  }
+  return (
+    <form
+      className={cn(WELL, "flex flex-col gap-4 p-4")}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void change();
+      }}
+    >
+      <div className="flex max-w-[76ch] flex-col gap-2 leading-relaxed text-muted-foreground">
+        <h3 className="text-md font-semibold text-foreground">
+          {names ? "Ask for student names in this class?" : "Stop asking for student names?"}
+        </h3>
+        {names ? (
+          <>
+            <p>
+              Students who start a lab from now on type their name first, and you see who finished
+              and what each one answered.
+              {started === 1 &&
+                " The one who has already started stays anonymous, as their page told them they would."}
+              {started > 1 &&
+                ` The ${started.toLocaleString("en-US")} who have already started stay anonymous, as their page told them they would.`}
+            </p>
+            <p>{APPROVAL}</p>
+          </>
+        ) : (
+          <p>Students who start a lab from now on are anonymous. This class has no names yet.</p>
+        )}
+      </div>
+      <FormButtons
+        label={names ? "Ask for names" : "Stop asking"}
+        autoFocus
+        busy={busy}
+        problem={problem}
+        onCancel={onDone}
+      />
+    </form>
+  );
+}
+
 function DeleteClass({ of, onDone }: { of: LabClass; onDone: () => void }) {
   const { busy, problem, run } = useAction();
   const held = of.assignments.length;
@@ -224,10 +302,12 @@ function DeleteClass({ of, onDone }: { of: LabClass; onDone: () => void }) {
 export function NewClass() {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState(NO_CLASS);
+  const [names, setNames] = useState(false);
   const { busy, problem, run, forget } = useAction();
   function close() {
     setOpen(false);
     setText(NO_CLASS);
+    setNames(false);
     forget();
   }
   if (!open) {
@@ -243,13 +323,14 @@ export function NewClass() {
       <form
         onSubmit={async (event) => {
           event.preventDefault();
-          if (await run(() => createClass({ data: classInput(text) }))) close();
+          if (await run(() => createClass({ data: { ...classInput(text), names } }))) close();
         }}
       >
         <CardTitle>A new class</CardTitle>
         <div className="grid gap-4 md:grid-cols-2">
           <ClassFields value={text} onChange={setText} autoFocus />
         </div>
+        <AskForNames on={names} onChange={setNames} />
         <FormButtons
           label="Add the class"
           busy={busy}

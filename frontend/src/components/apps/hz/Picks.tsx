@@ -19,6 +19,7 @@ import {
 } from "#/components/apps/viewport/card";
 import { Facts, FINE_PRINT, GroupLabel, type Fact } from "#/components/ui/facts";
 import { PLAIN_BUTTON, ROW_BUTTON, LINK } from "#/components/ui/looks";
+import { saveFile } from "#/lib/csv";
 import { idPath } from "#/lib/object-paths";
 import { objectLink } from "#/lib/object-routes";
 import {
@@ -36,7 +37,7 @@ import {
   type Counts,
   type Plotted,
 } from "./chart";
-import { saveFile, selectionCsv } from "./export";
+import { selectionCsv } from "./export";
 import type { Column } from "./planets";
 import type { SolarPlanet } from "./solar";
 import type { PapersState } from "./usePapers";
@@ -466,11 +467,7 @@ export function SelectionPick({
         disabled={selected.total === 0}
         title="The selected planets as a CSV file: the archive's starlight, star temperature, radius and distance as published, with each planet's place against its star's zone"
         onClick={() =>
-          saveFile(
-            selectionCsv(plotted, mask, selection),
-            "habitable-zone-selection.csv",
-            "text/csv;charset=utf-8",
-          )
+          saveFile(selectionCsv(plotted, mask, selection), "habitable-zone-selection.csv")
         }
       >
         <DownloadIcon />

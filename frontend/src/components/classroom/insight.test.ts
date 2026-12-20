@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vite-plus/test";
 import type { Assignment, LabClass, StepSummary } from "api/rpc";
 import type { Lab } from "#/lib/labs";
-import { assignedActivity, mostMissed, questionsOf, worthGoingOver } from "./insight";
+import { assignedActivity, creditAdvice, mostMissed, questionsOf, worthGoingOver } from "./insight";
 
 // The labs are in a private repo's checkout, so the registry here holds one of the test's own.
 vi.mock("#/lib/labs", () => {
@@ -60,6 +60,8 @@ const classOf = (...assignments: Assignment[]): LabClass => ({
   id: "c1",
   name: "Stars and Galaxies",
   section: null,
+  names: false,
+  named: 0,
   created_at: "2027-01-10T15:00:00Z",
   assignments,
 });
@@ -77,6 +79,27 @@ describe("an assignment's questions", () => {
     expect(assignedActivity({ lab: "gone", activity: "census" })).toBeNull();
     expect(assignedActivity({ lab: "hr", activity: "gone" })).toBeNull();
     expect(mostMissed(assigned({ lab: "gone" }))).toBeNull();
+  });
+});
+
+describe("what to give credit for", () => {
+  const asking = (...kinds: string[]) => {
+    const { activity } = assignedActivity(assigned())!;
+    const steps = kinds.map((kind) => ({ ...activity.steps[1], question: { kind } }));
+    return { ...activity, steps } as unknown as typeof activity;
+  };
+
+  test("is finishing, with how many questions have no right answer", () => {
+    expect(creditAdvice(asking("choice", "predict", "look", "predict", "text", "task"))).toBe(
+      "We suggest giving credit for finishing. Three of the five questions are predictions or written answers, and a first try is what a student thought before the lab explained it.",
+    );
+    expect(creditAdvice(asking("choice", "predict"))).toContain(
+      "One of the two questions is a prediction or a written answer, and",
+    );
+    expect(creditAdvice(asking("text", "predict"))).toContain("All of the questions are");
+    expect(creditAdvice(asking("choice", "number"))).toBe(
+      "We suggest giving credit for finishing. A first try is what a student thought before the lab explained it.",
+    );
   });
 });
 

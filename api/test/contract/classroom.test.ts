@@ -32,6 +32,9 @@ describe('/classroom', () => {
       [`/classroom/assignments/${ID}`, {}],
       [`/classroom/assignments/${ID}`, json('PATCH', { closed: true })],
       [`/classroom/assignments/${ID}`, { method: 'DELETE' }],
+      [`/classroom/assignments/${ID}/students`, {}],
+      [`/classroom/assignments/${ID}/students/${ID}`, {}],
+      [`/classroom/assignments/${ID}/students/${ID}`, { method: 'DELETE' }],
     ]
     for (const [path, init] of calls) {
       const { status, body } = await api(path, withKey(CLIENT_KEY, init))
@@ -43,6 +46,9 @@ describe('/classroom', () => {
     const bad: [string, RequestInit][] = [
       ['/classroom/classes', json('POST', { name: '  ' })],
       ['/classroom/classes', json('POST', { name: 'Stars', extra: 1 })],
+      ['/classroom/classes', json('POST', { name: 'Stars', names: 'yes' })],
+      ['/classroom/links/k7qm-r2xd/sittings', json('POST', { name: { first: 'Maya' } })],
+      ['/classroom/links/k7qm-r2xd/sittings', json('POST', { name: { first: 'Maya', last: 'Tor\nres' } })],
       [`/classroom/classes/${ID}/assignments`, json('POST', { lab: 'hr', activity: 'census', due_on: '2027-02-30' })],
       [`/classroom/classes/${ID}/assignments`, json('POST', { lab: '../hr', activity: 'census' })],
       [`/classroom/sittings/${ID}/answers/axes`, json('PUT', { answer: 'Upper left' })],

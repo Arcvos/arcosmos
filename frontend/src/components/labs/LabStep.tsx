@@ -438,7 +438,7 @@ const VERDICT_WORDS: Record<Outcome["verdict"], string> = {
   recorded: "Written",
 };
 
-/** What the report says of where a class's answers go, by whether they've arrived. */
+/** What the report says of where a class's answers go, by whether they've arrived: an anonymous student's. */
 const SENDING_WORDS: Record<Sending, string> = {
   sent: "Your class's results have your answers, without your name.",
   sending: "Your answers are on their way to your class's results, without your name.",
@@ -447,6 +447,27 @@ const SENDING_WORDS: Record<Sending, string> = {
   stopped:
     "This assignment has stopped taking answers, so your class's results may not have all of yours. Your report does.",
 };
+
+/** The same for a student whose professor has their name. With every answer there, nothing is handed in. */
+const NAMED_WORDS: Record<Sending, string> = {
+  sent: "Your professor has your name and your answers, so there's nothing to hand in.",
+  sending: "Your answers are on their way to your professor, with your name.",
+  failing:
+    "Some of your answers haven't reached your professor yet. Keep this page open: it keeps trying.",
+  stopped:
+    "This assignment has stopped taking answers, so your professor may not have all of yours. Your report does: print it, and hand it in.",
+};
+
+/** Where a student's answers are, as the report says it. */
+function whereabouts({ sending, named }: Answers, finished: boolean) {
+  if (!sending) {
+    return "Your answers aren't sent anywhere: they stay in this tab until you close it.";
+  }
+  if (!named) return SENDING_WORDS[sending];
+  return sending === "sent" && !finished
+    ? "Your professor has your name and your answers so far. They see that you've finished once you've answered every question."
+    : NAMED_WORDS[sending];
+}
 
 /** The end of an activity: what was answered, a name, and the report to print. */
 function Report<S, D>({
@@ -469,7 +490,7 @@ function Report<S, D>({
     <div className={BODY}>
       <p className="text-sm leading-relaxed text-foreground/85">
         You answered {answered} of {asking.length} questions. Print your report, or save it as a PDF
-        from the print dialog, to hand in.
+        from the print dialog, {answers.named ? "to keep for studying." : "to hand in."}
       </p>
       <p
         role="status"
@@ -480,9 +501,7 @@ function Report<S, D>({
             : "text-foreground/85",
         )}
       >
-        {answers.sending
-          ? SENDING_WORDS[answers.sending]
-          : "Your answers aren't sent anywhere: they stay in this tab until you close it."}
+        {whereabouts(answers, answered === asking.length)}
       </p>
       <ol className="flex flex-col gap-0.5">
         {steps.map((s, i) => {
@@ -514,19 +533,22 @@ function Report<S, D>({
           );
         })}
       </ol>
-      <label className="flex flex-col gap-1.5">
-        <GroupLabel>Your name, for the report</GroupLabel>
-        <Input
-          value={answers.student}
-          onChange={(event) => answers.setStudent(event.target.value)}
-          autoComplete="off"
-          maxLength={120}
-          className="h-10"
-        />
-        {answers.sending && (
-          <span className={FINE_PRINT}>It goes on the report, and nowhere else.</span>
-        )}
-      </label>
+      {/* A student the professor has by name typed it to start, and the report has it. */}
+      {!answers.named && (
+        <label className="flex flex-col gap-1.5">
+          <GroupLabel>Your name, for the report</GroupLabel>
+          <Input
+            value={answers.student}
+            onChange={(event) => answers.setStudent(event.target.value)}
+            autoComplete="off"
+            maxLength={120}
+            className="h-10"
+          />
+          {answers.sending && (
+            <span className={FINE_PRINT}>It goes on the report, and nowhere else.</span>
+          )}
+        </label>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"

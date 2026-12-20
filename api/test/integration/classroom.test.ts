@@ -1,7 +1,10 @@
 // The classroom, end to end: a professor makes a class and assigns a lab, students answer
 // through its link, and the results say what they answered.
+import { createScheduledController } from 'cloudflare:test'
+import { env } from 'cloudflare:workers'
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import type { AssignmentResults, Classroom, StudentLink } from '../../src/classroom/schemas.ts'
+import { scheduled } from '../../src/classroom/names.ts'
+import type { AssignmentResults, AssignmentStudents, Classroom, StudentAnswers, StudentLink } from '../../src/classroom/schemas.ts'
 import { CLIENT_KEY } from '../fixture-keys.ts'
 import { api, closeDatabase, database, describeWithDatabase, withKey, type ApiResponse } from '../helpers.ts'
 import { asSignedIn, deleteTestUsers, signIn, type TestSession } from '../sessions.ts'
@@ -33,7 +36,7 @@ const answer = (text: string, verdict: string, data: object | null = null) => ({
 
 async function save(sitting: string, step: string, first: ReturnType<typeof answer>, latest = first, tries = 1, questions = 3) {
   return student(`/sittings/${sitting}/answers/${step}`,
-    init('PUT', { first, answer: latest.answer, verdict: latest.verdict, tries, questions }))
+    init('PUT', { first, ...latest, tries, questions }))
 }
 
 describeWithDatabase('the classroom', () => {
@@ -67,6 +70,7 @@ describeWithDatabase('the classroom', () => {
     const data = await overview()
     expect(data.instructor).toEqual({ name: 'Professor Marsh', school: 'Test University' })
     expect(data.classes.map((c) => [c.name, c.section])).toEqual([['Stars and Galaxies', 'ASTR 102, Section 1']])
+    expect(data.classes[0]).toMatchObject({ names: false, named: 0 })
     expect(data.classes[0].assignments[0]).toMatchObject({
       id: assignment.id, code: assignment.code, lab: 'hr', activity: 'census', due_on: '2027-02-12',
       closed_at: null, opened: 0, finished: 0, typical_seconds: null, steps: [],
@@ -78,7 +82,7 @@ describeWithDatabase('the classroom', () => {
     const { status, body } = await student(`/links/${typed}`)
     expect(status).toBe(200)
     expect(body.data satisfies StudentLink).toEqual({
-      code: assignment.code, lab: 'hr', activity: 'census', due_on: '2027-02-12', closed: false,
+      code: assignment.code, lab: 'hr', activity: 'census', due_on: '2027-02-12', closed: false, names: false,
       class: { name: 'Stars and Galaxies', section: 'ASTR 102, Section 1' }, instructor: 'Professor Marsh',
     })
     for (const wrong of ['aaaaaaaa', 'short', 'k7qm-r2xd-and-more']) {
@@ -104,7 +108,7 @@ describeWithDatabase('the classroom', () => {
     await save(a, 'why', answer('A first draft.', 'recorded'), answer('A better one.', 'recorded'), 2)
 
     const { assignment: after, answers, class: owner } = await results(one.id)
-    expect(owner).toEqual({ id: classId, name: 'Stars and Galaxies', section: 'ASTR 102, Section 1' })
+    expect(owner).toEqual({ id: classId, name: 'Stars and Galaxies', section: 'ASTR 102, Section 1', names: false })
     expect([after.opened, after.finished]).toEqual([4, 1])
     expect(after.typical_seconds).toBeGreaterThanOrEqual(0)
     const of = Object.fromEntries(after.steps.map((s) => [s.step, s]))
@@ -182,6 +186,7 @@ describeWithDatabase('the classroom', () => {
       [`/assignments/${assignment.id}`, {}],
       [`/assignments/${assignment.id}`, init('PATCH', { closed: true })],
       [`/assignments/${assignment.id}`, init('DELETE')],
+      [`/assignments/${assignment.id}/students`, {}],
       [`/classes/${classId}`, init('PATCH', { name: 'Taken' })],
       [`/classes/${classId}`, init('DELETE')],
       [`/classes/${classId}/assignments`, init('POST', { lab: 'hr', activity: 'census' })],
@@ -202,5 +207,158 @@ describeWithDatabase('the classroom', () => {
     expect((await save(sitting, 'near', answer('1', 'revealed'))).status).toBe(404)
     const [{ left }] = await database()`select count(*)::int as left from lab_answers where sitting_id = ${sitting}`
     expect(left).toBe(0)
+  })
+
+  it('keeps no name in a class that doesn\'t ask for one', async () => {
+    const start = await student(`/links/${assignment.code}/sittings`, init('POST', { name: { first: 'Maya', last: 'Torres' } }))
+    expect(made(start)).toEqual({ id: expect.any(String), named: false })
+    const [row] = await database()`
+      select first_name, last_name, student_id from lab_sittings where id = ${start.body.data.id}`
+    expect(row).toEqual({ first_name: null, last_name: null, student_id: null })
+    const { body } = await as(marsh, `/assignments/${assignment.id}/students`)
+    expect((body.data as AssignmentStudents).students).toEqual([])
+  })
+})
+
+describeWithDatabase('a class that asks for names', () => {
+  let marsh: TestSession
+  let classId: string
+  let assignment: { id: string; code: string }
+
+  beforeAll(async () => {
+    marsh = await instructor('names', 'Professor Marsh')
+    classId = made(await as(marsh, '/classes', init('POST', { name: 'Stars', names: true }))).id
+    assignment = made(await as(marsh, `/classes/${classId}/assignments`, init('POST', { lab: 'hr', activity: 'census' })))
+  })
+  afterAll(async () => {
+    await deleteTestUsers()
+    await closeDatabase()
+  })
+
+  const start = (first: string, last: string, code = assignment.code) =>
+    student(`/links/${code}/sittings`, init('POST', { name: { first, last } }))
+  const sit = async (first: string, last: string, code?: string): Promise<string> => made(await start(first, last, code)).id
+  const students = async (id = assignment.id): Promise<AssignmentStudents> =>
+    (await as(marsh, `/assignments/${id}/students`)).body.data
+  const listed = async (id?: string) => (await students(id)).students.map((s) => `${s.last_name}, ${s.first_name}`)
+  const one = async (id: string, who = marsh) => as(who, `/assignments/${assignment.id}/students/${id}`)
+  const own = async (): Promise<Classroom['classes'][0]> => (await as(marsh, '')).body.data.classes[0]
+  const another = async (): Promise<{ id: string; code: string }> =>
+    made(await as(marsh, `/classes/${classId}/assignments`, init('POST', { lab: 'hr', activity: 'sizes' })))
+
+  it('says so to the student, and starts nobody without a name', async () => {
+    expect((await student(`/links/${assignment.code}`)).body.data.names).toBe(true)
+    for (const request of [init('POST'), init('POST', {}), init('POST', { name: null })]) {
+      const { status, body } = await student(`/links/${assignment.code}/sittings`, request)
+      expect([status, body.error.code]).toEqual([409, 'name_required'])
+    }
+    for (const name of [{ first: 'Maya', last: '  ' }, { first: 'Maya' }, { first: 'M'.repeat(61), last: 'Torres' }]) {
+      expect((await student(`/links/${assignment.code}/sittings`, init('POST', { name }))).status).toBe(400)
+    }
+  })
+
+  it('lists who started by last name, with how their work went', async () => {
+    const torres = await sit(' Maya ', 'Torres')
+    await sit('Zoë', 'de la Cruz')
+    await sit('Adam', 'Torres')
+    const red = answer('A box around 900 stars', 'incorrect', { group: 'red' })
+    const white = answer('A box around 810 stars', 'correct', { group: 'white' })
+    await save(torres, 'select-wd', red, white, 2)
+    await save(torres, 'near', answer('12', 'correct'))
+    await save(torres, 'why', answer('A draft.', 'recorded'), answer('A better one.', 'recorded'), 2)
+
+    const { students: all, class: owner } = await students()
+    expect(owner).toMatchObject({ id: classId, names: true })
+    expect(all.map((s) => [s.last_name, s.first_name])).toEqual([['de la Cruz', 'Zoë'], ['Torres', 'Adam'], ['Torres', 'Maya']])
+    expect(all[2]).toMatchObject({ answered: 3, marked: 2, right_first: 1, finished_at: expect.any(String) })
+    expect(all[1]).toMatchObject({ answered: 0, marked: 0, right_first: 0, finished_at: null })
+    expect((await own()).named).toBe(3)
+
+    const { body } = await one(all[2].id)
+    const { student: maya, answers, previous, next } = body.data as StudentAnswers
+    expect([maya.first_name, previous?.first_name, next]).toEqual(['Maya', 'Adam', null])
+    expect(answers['select-wd']).toEqual({ first: red, last: white, tries: 2 })
+    expect(answers.why).toMatchObject({ first: { answer: 'A draft.' }, last: { answer: 'A better one.', data: null } })
+  })
+
+  it('never gives the id that lets a browser write answers, nor a name beside the class\'s answers', async () => {
+    const sitting = await sit('Ada', 'Marlowe')
+    await save(sitting, 'why', answer('Because.', 'recorded'))
+    const { students: all } = await students()
+    const ada = all.find((s) => s.first_name === 'Ada')!
+    for (const path of ['', `/students`, `/students/${ada.id}`]) {
+      const text = JSON.stringify((await as(marsh, `/assignments/${assignment.id}${path}`)).body)
+      expect(text).not.toContain(sitting)
+      expect(text.includes('Marlowe')).toBe(path !== '')
+    }
+    expect((await save(ada.id, 'near', answer('1', 'revealed'))).status).toBe(404)
+  })
+
+  it('keeps one professor from another\'s students', async () => {
+    const other = await instructor('Someone Else')
+    const { students: [first] } = await students()
+    expect((await as(other, `/assignments/${assignment.id}/students`)).status).toBe(404)
+    expect((await one(first.id, other)).status).toBe(404)
+    expect((await as(other, `/assignments/${assignment.id}/students/${first.id}`, init('DELETE'))).status).toBe(404)
+    // Nor is a student found through another assignment, the professor's own.
+    const elsewhere = await another()
+    expect((await as(marsh, `/assignments/${elsewhere.id}/students/${first.id}`)).status).toBe(404)
+    expect((await as(marsh, `/assignments/${elsewhere.id}/students/${first.id}`, init('DELETE'))).status).toBe(404)
+    expect((await one(first.id)).status).toBe(200)
+  })
+
+  it('deletes one student\'s answers with their name', async () => {
+    const { id, code } = await another()
+    const sitting = await sit('Test', 'Run', code)
+    await save(sitting, 'axes', answer('Upper left', 'correct'))
+    const [{ id: run }] = (await students(id)).students
+    expect((await as(marsh, `/assignments/${id}/students/${run}`, init('DELETE'))).status).toBe(200)
+    expect(await listed(id)).toEqual([])
+    const after = (await as(marsh, `/assignments/${id}`)).body.data as AssignmentResults
+    expect([after.assignment.opened, after.answers]).toEqual([0, {}])
+    expect((await save(sitting, 'near', answer('1', 'revealed'))).status).toBe(404)
+  })
+
+  it('gives no name after six months, deletes it, and keeps the answers', async () => {
+    const { id, code } = await another()
+    const [old] = [await sit('Old', 'Student', code), await sit('New', 'Student', code)]
+    await save(old, 'axes', answer('Upper left', 'correct'))
+    const sql = database()
+    await sql`update lab_sittings set started_at = now() - interval '6 months' - interval '1 hour' where id = ${old}`
+    // Before the daily deletion has run.
+    expect(await listed(id)).toEqual(['Student, New'])
+    const name = async () => (await sql`select first_name, last_name, student_id from lab_sittings where id = ${old}`)[0]
+    const [{ student_id }] = await sql`select student_id from lab_sittings where id = ${old}`
+    expect((await as(marsh, `/assignments/${id}/students/${student_id}`)).status).toBe(404)
+    await scheduled(createScheduledController(), env)
+    expect(await name()).toEqual({ first_name: null, last_name: null, student_id: null })
+    expect(await listed(id)).toEqual(['Student, New'])
+    const { assignment: after, answers } = (await as(marsh, `/assignments/${id}`)).body.data as AssignmentResults
+    expect([after.opened, answers.axes[0].count]).toEqual([2, 1])
+  })
+
+  // Last: it changes the class.
+  it('deletes its names when the professor stops asking, and not for another change', async () => {
+    await as(marsh, `/classes/${classId}`, init('PATCH', { name: 'Stars and Galaxies', names: true }))
+    const held = (await own()).named
+    expect(held).toBeGreaterThan(0)
+    // Students starting as it happens: each has finished, and is cleared, or finds no name is asked for.
+    const [off, ...starting] = await Promise.all([
+      as(marsh, `/classes/${classId}`, init('PATCH', { names: false })),
+      ...Array.from({ length: 8 }, (_, i) => start('Late', `Student ${i}`)),
+    ])
+    expect(off.status).toBe(200)
+    expect(starting.map((s) => s.status)).toEqual(starting.map(() => 201))
+    expect(await own()).toMatchObject({ names: false, named: 0 })
+    expect(await listed()).toEqual([])
+    const [{ left }] = await database()`
+      select count(*)::int as left from lab_sittings s join lab_assignments a on a.id = s.assignment_id
+      where a.class_id = ${classId} and (s.first_name is not null or s.last_name is not null or s.student_id is not null)`
+    expect(left).toBe(0)
+    // Everyone's answers are still counted, and asking again brings no name back.
+    await as(marsh, `/classes/${classId}`, init('PATCH', { names: true }))
+    expect(await own()).toMatchObject({ names: true, named: 0 })
+    expect(((await as(marsh, `/assignments/${assignment.id}`)).body.data as AssignmentResults).assignment.opened)
+      .toBeGreaterThanOrEqual(12)
   })
 })
