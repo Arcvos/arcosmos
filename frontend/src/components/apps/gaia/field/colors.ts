@@ -1,7 +1,7 @@
 // The Gaia field's colors: a table of BP − RP to sRGB, as the map colors its own stars
 // (stars.ts, starColor), read by the field's shader (starlayer/shaders.ts, FIELD_VERTEX)
 // from a 256 × 1 texture. A record's BP − RP picks its entry; the last is a star with none.
-import { starColor, UNKNOWN_COLOR } from "../stars";
+import { starColor, UNKNOWN_COLOR } from "#/components/apps/nearby/stars";
 
 /** BP − RP of the first entry, and the step between entries, mag: -0.5 to 5.8 in 255 steps. */
 export const COLOR_FROM = -0.5;

@@ -8,8 +8,10 @@ import { counted, inProse } from "#/components/apps/head-text";
 import { isSun } from "#/components/apps/portrait/portrait";
 import { EARTH_IN_SOLAR_RADII, planetRadius, starRadius } from "#/components/apps/sizes/radius";
 import { BesideIcon, Tile, Tiles } from "#/components/apps/viewport/card";
+import { useViewport } from "#/components/apps/viewport/Viewport";
 import { canonicalPairKey, pairSide } from "#/lib/object-paths";
 import { LINK } from "#/components/ui/looks";
+import { NEAREST_STARS } from "./NearbyStars";
 import type { ObjectData } from "./types";
 
 /** What the links need to know of the object. */
@@ -73,16 +75,32 @@ export function CompareLink(props: Linked) {
   );
 }
 
-/** The catalogs whose rows the neighborhood maps. */
-const NEARBY = new Set(["cns5", "gcns"]);
+/**
+ * Scrolls to a section once the browser has left full screen. Chrome puts the page back where it
+ * was scrolled to as it leaves, over the jump a link to the section made.
+ */
+function scrollAfterFullscreen(id: string) {
+  const scroll = () => document.getElementById(id)?.scrollIntoView();
+  document.addEventListener(
+    "fullscreenchange",
+    () => requestAnimationFrame(() => requestAnimationFrame(scroll)),
+    { once: true },
+  );
+}
 
 /** The card's buttons for an object. */
-export function ObjectActions(props: Linked) {
+export function ObjectActions({
+  nearbyStars,
+  ...props
+}: Linked & {
+  /** Whether the page lists the stars nearest it. */
+  nearbyStars: boolean;
+}) {
   const { object, objectKey } = props;
+  const { exitFullscreen } = useViewport();
   const compare = besideLink(props);
   const planets = object.relations.filter((r) => r.relation === "orbited_by").length;
   const host = object.relations.some((r) => r.relation === "orbits");
-  const nearby = object.sources.some((s) => NEARBY.has(s.catalog));
   // The app's box shows what it's asked for: the name, where the name leads back here.
   const q = objectKey && objectKey !== object.id ? object.canonical_name : object.id;
   return (
@@ -103,12 +121,20 @@ export function ObjectActions(props: Linked) {
           </Link>
         </Tile>
       )}
-      {nearby && (
+      {nearbyStars && (
         <Tile asChild>
-          <Link to="/apps/neighborhood" search={{ q }} title="Map the stars around it">
+          {/* Below the portrait, which fills the screen in full screen. */}
+          <a
+            href={`#${NEAREST_STARS}`}
+            title="The stars nearest it, further down this page"
+            onClick={() => {
+              if (document.fullscreenElement) scrollAfterFullscreen(NEAREST_STARS);
+              exitFullscreen();
+            }}
+          >
             <WaypointsIcon />
-            Nearby stars
-          </Link>
+            Nearest stars
+          </a>
         </Tile>
       )}
       {isOnMap(object) && (

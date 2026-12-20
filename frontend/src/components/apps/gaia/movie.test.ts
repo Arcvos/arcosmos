@@ -11,7 +11,8 @@ import {
   seeded,
   type MovieSet,
 } from "./movie";
-import type { MapStar, Vec3 } from "./stars";
+import type { MapStar } from "./stars";
+import type { Vec3 } from "#/components/apps/nearby/space";
 
 const DEG = Math.PI / 180;
 
@@ -32,7 +33,6 @@ function landmark(label: string, l: number, b: number, d: number): MapStar {
     uncertain: false,
     label,
     named: true,
-    popular: true,
   };
 }
 

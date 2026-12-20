@@ -2,7 +2,7 @@
 import { LoaderCircleIcon } from "lucide-react";
 import { cn } from "cn";
 import { roundToUncertainty } from "#/components/apps/format";
-import type { DistanceBody } from "#/components/apps/neighborhood/types";
+import type { DistanceBody } from "#/components/apps/gaia/types";
 import { Sourced } from "#/components/ui/facts";
 import { PLAIN_BUTTON } from "#/components/ui/looks";
 import { inLightYears } from "./starInfo";

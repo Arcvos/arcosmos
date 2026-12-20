@@ -46,7 +46,7 @@ size, but a pass says nothing about what only happens beyond it.
 | `name-completion` | Enter picks a name only if the reader chose it since typing |
 | `resolver-choices` | Each line ends with the last candidate chosen for it |
 | `exploration` | A sphere counted as loaded has its stars on the map |
-| `measuring`, `measuring-all-stars` | The distance shown is the picked star's own |
+| `measuring` | The distance shown is the picked star's own |
 | `map-pool` | The star field comes to rest, and never holds more than its pool |
 | `map-retry` | A node that fails to load is loaded in the end |
 | `map-hidden-stars` | No star is drawn twice |

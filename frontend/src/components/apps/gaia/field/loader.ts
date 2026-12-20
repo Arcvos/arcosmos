@@ -31,7 +31,7 @@ import { inView, magnitudeOf, select, type FieldEye, type Selection } from "./lo
 import { readRecord, type FieldRecord } from "./pick";
 import { populatedField, type PopulatedField } from "./places";
 import type { FieldRequestKind, FieldRequestLog } from "./requests";
-import type { Vec3 } from "../stars";
+import type { Vec3 } from "#/components/apps/nearby/space";
 
 /** Where the GPU keeps the nodes (starlayer/renderer.ts). */
 export interface FieldGpu {

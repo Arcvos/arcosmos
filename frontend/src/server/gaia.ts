@@ -10,15 +10,12 @@ export interface GaiaQuery {
   q: string;
   /** A distance with its unit, as the API takes it (`20 ly`). */
   radius: string;
-  /** Only the stars the NASA Exoplanet Archive lists planets for. */
-  planets: boolean;
 }
 
 /** The query string the app sends GET /objects/{identifier}/nearby, but for the cursor. */
 export interface NearbyParams {
   radius: string;
   limit: string;
-  has_planets?: "true";
 }
 
 /**
@@ -39,13 +36,9 @@ export const BRIGHT_QUERY = { hp_mag_max: `${BRIGHT_HP_MAX} mag`, limit: "1000" 
  */
 export const viewGaia = createServerFn({ method: "GET" })
   .validator((input: GaiaQuery) => input)
-  .handler(async ({ data: { q, radius, planets } }) => {
+  .handler(async ({ data: { q, radius } }) => {
     const client = api("milky-way");
-    const query: NearbyParams = {
-      radius,
-      limit: String(PAGE_SIZE),
-      ...(planets && { has_planets: "true" as const }),
-    };
+    const query: NearbyParams = { radius, limit: String(PAGE_SIZE) };
     const nearby = async () =>
       (
         await client.objects[":identifier"].nearby.$get({ param: identifierParam(q), query })
@@ -91,14 +84,9 @@ export interface PointParams {
  * it was asked, for the page's list of calls.
  */
 export const starsAround = createServerFn({ method: "GET" })
-  .validator((input: { point: PointParams; planets: boolean; cursor?: string }) => input)
-  .handler(async ({ data: { point, planets, cursor } }) => {
-    const query = {
-      ...point,
-      limit: String(PAGE_SIZE),
-      ...(planets && { has_planets: "true" as const }),
-      ...(cursor && { cursor }),
-    };
+  .validator((input: { point: PointParams; cursor?: string }) => input)
+  .handler(async ({ data: { point, cursor } }) => {
+    const query = { ...point, limit: String(PAGE_SIZE), ...(cursor && { cursor }) };
     const body = await (await api("milky-way").sky.nearby.$get({ query })).json();
     return { query, body };
   });

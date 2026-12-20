@@ -23,7 +23,8 @@ import {
 import { StarMap } from "#/components/apps/gaia/StarMap";
 import { fieldLight } from "#/components/apps/gaia/starlayer/psf";
 import { OWN_NODE, startStarLayer } from "#/components/apps/gaia/starlayer/renderer";
-import { LY_PER_PC, type MapStar, type Vec3 } from "#/components/apps/gaia/stars";
+import { LY_PER_PC, type Vec3 } from "#/components/apps/nearby/space";
+import type { MapStar } from "#/components/apps/gaia/stars";
 import { useViewport, ViewportScope } from "#/components/apps/viewport/Viewport";
 import type { Insets } from "#/components/apps/viewport/insets";
 import { useWide } from "#/components/labs/shell/LabFrame";
@@ -334,7 +335,6 @@ function ExploreMap({
   const scene = useMemo<Scene>(
     () => ({
       stars: stars.all,
-      bulk: null,
       radiusPc: stars.radiusPc,
       sun: SUN_AT,
       selected,

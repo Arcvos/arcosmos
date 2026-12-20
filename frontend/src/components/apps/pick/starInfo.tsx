@@ -11,8 +11,9 @@ import {
   roundToUncertainty,
 } from "#/components/apps/format";
 import type { Estimate } from "#/components/apps/portrait/estimate";
-import { LY_PER_PC, type Rgb } from "#/components/apps/neighborhood/stars";
-import type { Quantity } from "#/components/apps/neighborhood/values";
+import { LY_PER_PC } from "#/components/apps/nearby/space";
+import type { Rgb } from "#/components/apps/nearby/stars";
+import type { Quantity } from "#/components/apps/pick/values";
 import type { CardNote, CardStatus, Figure, FullValue } from "#/components/apps/viewport/card";
 import type { Fact } from "#/components/ui/facts";
 

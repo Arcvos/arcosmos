@@ -2,7 +2,7 @@
 // node's place. The octree is heliocentric, on the map's galactic axes, in parsecs. Each node
 // holds the most luminous stars of its cube that no ancestor holds, brightest first, so a
 // node's stars are never brighter than its parent's: detail adds as the camera nears.
-import type { Vec3 } from "../stars";
+import type { Vec3 } from "#/components/apps/nearby/space";
 
 /** The cut an octree's stars were chosen by (gaia_slice.py, gaia_octree.py). */
 interface OctreeCut {

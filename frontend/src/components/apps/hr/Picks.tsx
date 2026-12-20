@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import type { CatalogInfo } from "api/rpc";
 import { DownloadIcon, FileTextIcon, WaypointsIcon } from "lucide-react";
 import { counted } from "#/components/apps/head-text";
+import { NEAREST_STARS } from "#/components/apps/lookup/NearbyStars";
 import { Hint } from "#/components/apps/parts";
 import { brightStarInfo } from "#/components/apps/pick/brightStar";
 import { nearbyStarInfo } from "#/components/apps/pick/nearbyStar";
@@ -13,6 +14,8 @@ import { StarPick } from "#/components/apps/pick/StarPick";
 import { PickSection, Tile } from "#/components/apps/viewport/card";
 import { Facts, GroupLabel } from "#/components/ui/facts";
 import { PLAIN_BUTTON } from "#/components/ui/looks";
+import { idPath } from "#/lib/object-paths";
+import { objectLink } from "#/lib/object-routes";
 import type { Luminary } from "./bright";
 import { saveFile, selectionCsv } from "./export";
 import type { Box, Census, Plotted } from "./plot";
@@ -112,17 +115,17 @@ export function PickedStar({
             </Link>
           </Tile>
         ) : (
-          // The neighborhood maps the same catalogs' rows.
+          // A row of the nearby-stars table, so its page lists the stars around it.
           picked.kind === "star" &&
           star.objectId && (
             <Tile asChild>
               <Link
-                to="/apps/neighborhood"
-                search={{ q: star.objectId }}
-                title="Map the stars around it"
+                {...objectLink(idPath({ id: star.objectId }))}
+                hash={NEAREST_STARS}
+                title="The stars nearest it, on its page"
               >
                 <WaypointsIcon />
-                Nearby stars
+                Nearest stars
               </Link>
             </Tile>
           )

@@ -1,6 +1,5 @@
-// How a crowd of stars is drawn: the look the map's sets get past about 20,000 stars, as
-// every star in the nearby-stars table (allStars.ts). Shared by the star layer's shaders and
-// map.ts's 2D drawing, so they match.
+// How a crowd of the map's own stars is drawn where there's no Gaia field: the look map.ts's 2D
+// drawing turns to past about 20,000 stars, as a long exploration loads (useExploration.ts).
 //
 // A small set is a map: each star drawn at a size for its absolute magnitude (stars.ts,
 // starSize), growing a little as the camera closes in. Hundreds of thousands drawn that way
@@ -54,24 +53,3 @@ export function fadeAt(size: number, depth: number, crowd: number) {
   const sky = Math.max(10 ** (-0.4 * below), CROWD_FLOOR);
   return 1 + (sky - 1) * crowd;
 }
-
-/** The same, in GLSL, for the star layer's shaders: uCrowd is crowdOf. */
-export const CROWD_GLSL = `
-uniform float uCrowd;
-const float CROWD_REFERENCE_PC = ${CROWD_REFERENCE_PC.toFixed(1)};
-const float CROWD_FLOOR = ${CROWD_FLOOR.toFixed(3)};
-float apparentSize(float size, float depth) {
-  return size - ${(5 * PX_PER_MAG).toFixed(2)} * log2(depth / CROWD_REFERENCE_PC) * 0.30103;
-}
-float radiusAt(float size, float depth, float scale) {
-  float map = size * clamp(sqrt(scale), 0.5, 3.0);
-  if (uCrowd <= 0.0) return map * ${STAR_SCALE.toFixed(3)};
-  float sky = max(1.0, apparentSize(size, depth));
-  return mix(map, sky, uCrowd) * ${STAR_SCALE.toFixed(3)};
-}
-float fadeAt(float size, float depth) {
-  if (uCrowd <= 0.0) return 1.0;
-  float below = max(0.0, ${MIN_SIZE.toFixed(2)} - apparentSize(size, depth)) / ${PX_PER_MAG.toFixed(2)};
-  return mix(1.0, max(exp2(-1.32877 * below), CROWD_FLOOR), uCrowd);
-}
-`;

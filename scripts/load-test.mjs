@@ -176,7 +176,7 @@ const MIXES = {
       [2, () => "/stars/betelgeuse"],
       [2, () => "/compare/sun-vs-betelgeuse"],
       [1, () => "/apps/sizes"],
-      [1, () => "/apps/neighborhood"],
+      [1, () => "/apps/milky-way"],
       [1, () => "/nearest-stars"],
       [1, () => "/systems/trappist-1"],
     ],

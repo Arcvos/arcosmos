@@ -5,7 +5,6 @@ import { CHIP } from "#/components/ui/looks";
 export type AppRoute =
   | "/apps/lookup"
   | "/apps/system"
-  | "/apps/neighborhood"
   | "/apps/milky-way"
   | "/apps/hr"
   | "/apps/habitable-zone";

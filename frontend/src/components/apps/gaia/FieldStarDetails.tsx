@@ -7,7 +7,8 @@ import type { FieldStar } from "./field/pick";
 import { kindOf } from "#/components/apps/pick/values";
 import { minus, type KeyValue, type StarInfo } from "#/components/apps/pick/starInfo";
 import type { CardNote } from "#/components/apps/viewport/card";
-import { LY_PER_PC, starColor } from "./stars";
+import { LY_PER_PC } from "#/components/apps/nearby/space";
+import { starColor } from "#/components/apps/nearby/stars";
 import type { ObjectBody } from "./types";
 
 /** What the API says of the star's designation. */

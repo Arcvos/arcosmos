@@ -14,18 +14,16 @@ describe("siteUrl", () => {
   });
 
   it("writes the query in the order given, spaces as the router's links write them", () => {
-    expect(siteUrl("/apps/neighborhood", { q: "Proxima Centauri", radius: "50 ly" })).toBe(
-      `${SITE_ORIGIN}/apps/neighborhood?q=Proxima+Centauri&radius=50+ly`,
+    expect(siteUrl("/apps/hr", { q: "Proxima Centauri", d: "50 ly" })).toBe(
+      `${SITE_ORIGIN}/apps/hr?q=Proxima+Centauri&d=50+ly`,
     );
   });
 
   it("leaves out empty values, so a default can be passed as nothing", () => {
-    expect(
-      siteUrl("/apps/neighborhood", { q: null, radius: undefined, planets: false, x: "" }),
-    ).toBe(`${SITE_ORIGIN}/apps/neighborhood`);
-    expect(siteUrl("/apps/neighborhood", { planets: true })).toBe(
-      `${SITE_ORIGIN}/apps/neighborhood?planets=true`,
+    expect(siteUrl("/apps/hr", { q: null, d: undefined, eye: false, x: "" })).toBe(
+      `${SITE_ORIGIN}/apps/hr`,
     );
+    expect(siteUrl("/apps/hr", { eye: true })).toBe(`${SITE_ORIGIN}/apps/hr?eye=true`);
   });
 
   it("escapes what a name may hold", () => {

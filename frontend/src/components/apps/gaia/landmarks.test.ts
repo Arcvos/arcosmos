@@ -13,7 +13,6 @@ function star(key: string, label: string, named = true): MapStar {
     uncertain: false,
     label,
     named,
-    popular: false,
   };
 }
 

@@ -18,7 +18,7 @@ import type { CloseUp } from "./CloseUp";
 import type { FieldSample } from "./field/octree";
 import type { FieldStatusStore } from "./field/status";
 import { StarCard } from "./StarCard";
-import { LY_PER_PC } from "./stars";
+import { LY_PER_PC } from "#/components/apps/nearby/space";
 
 export function GaiaInterface({
   q,

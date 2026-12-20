@@ -65,10 +65,10 @@ function AboutPage() {
         </p>
         <p>
           The map I set out to build is here now too. The{" "}
-          <Link to="/apps/neighborhood" className={LINK}>
-            stellar neighborhood
+          <Link to="/apps/milky-way" className={LINK}>
+            Milky Way map
           </Link>{" "}
-          draws over 300,000 stars around the Sun in 3D, from the same API anyone can use.
+          flies through 969 million stars of our galaxy in 3D, out from the Sun and its neighbors.
         </p>
       </PageSection>
 

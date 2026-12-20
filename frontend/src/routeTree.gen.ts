@@ -63,8 +63,6 @@ import { Route as ClassroomClassroomLabsRouteImport } from './routes/_classroom/
 import { Route as LabDevScaleRouteImport } from './routes/_lab/dev/scale'
 import { Route as AppsHabitableZonePlanetsDotarrowRouteImport } from './routes/apps/habitable-zone/planets[.]arrow'
 import { Route as AppsHrStarsDotarrowRouteImport } from './routes/apps/hr/stars[.]arrow'
-import { Route as AppsMilkyWayStarsDotarrowRouteImport } from './routes/apps/milky-way/stars[.]arrow'
-import { Route as AppsNeighborhoodStarsDotarrowRouteImport } from './routes/apps/neighborhood/stars[.]arrow'
 import { Route as DocsApiIndexRouteImport } from './routes/docs/api/index'
 import { Route as DocsApiInteractiveRouteImport } from './routes/docs/api/interactive'
 import { Route as DocsApiOpenapiDotjsonRouteImport } from './routes/docs/api/openapi[.]json'
@@ -355,18 +353,6 @@ const AppsHrStarsDotarrowRoute = AppsHrStarsDotarrowRouteImport.update({
   path: '/stars.arrow',
   getParentRoute: () => AppsHrRoute,
 } as any)
-const AppsMilkyWayStarsDotarrowRoute =
-  AppsMilkyWayStarsDotarrowRouteImport.update({
-    id: '/stars.arrow',
-    path: '/stars.arrow',
-    getParentRoute: () => AppsMilkyWayRoute,
-  } as any)
-const AppsNeighborhoodStarsDotarrowRoute =
-  AppsNeighborhoodStarsDotarrowRouteImport.update({
-    id: '/stars.arrow',
-    path: '/stars.arrow',
-    getParentRoute: () => AppsNeighborhoodRoute,
-  } as any)
 const DocsApiIndexRoute = DocsApiIndexRouteImport.update({
   id: '/docs/api/',
   path: '/docs/api/',
@@ -482,8 +468,8 @@ export interface FileRoutesByFullPath {
   '/apps/habitable-zone': typeof AppsHabitableZoneRouteWithChildren
   '/apps/hr': typeof AppsHrRouteWithChildren
   '/apps/lookup': typeof AppsLookupRoute
-  '/apps/milky-way': typeof AppsMilkyWayRouteWithChildren
-  '/apps/neighborhood': typeof AppsNeighborhoodRouteWithChildren
+  '/apps/milky-way': typeof AppsMilkyWayRoute
+  '/apps/neighborhood': typeof AppsNeighborhoodRoute
   '/apps/resolve': typeof AppsResolveRoute
   '/apps/sizes': typeof AppsSizesRoute
   '/apps/system': typeof AppsSystemRoute
@@ -513,8 +499,6 @@ export interface FileRoutesByFullPath {
   '/dev/scale': typeof LabDevScaleRoute
   '/apps/habitable-zone/planets.arrow': typeof AppsHabitableZonePlanetsDotarrowRoute
   '/apps/hr/stars.arrow': typeof AppsHrStarsDotarrowRoute
-  '/apps/milky-way/stars.arrow': typeof AppsMilkyWayStarsDotarrowRoute
-  '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
   '/docs/api/interactive': typeof DocsApiInteractiveRoute
   '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
   '/docs/guides/cone-search': typeof DocsGuidesConeSearchRoute
@@ -556,8 +540,8 @@ export interface FileRoutesByTo {
   '/apps/habitable-zone': typeof AppsHabitableZoneRouteWithChildren
   '/apps/hr': typeof AppsHrRouteWithChildren
   '/apps/lookup': typeof AppsLookupRoute
-  '/apps/milky-way': typeof AppsMilkyWayRouteWithChildren
-  '/apps/neighborhood': typeof AppsNeighborhoodRouteWithChildren
+  '/apps/milky-way': typeof AppsMilkyWayRoute
+  '/apps/neighborhood': typeof AppsNeighborhoodRoute
   '/apps/resolve': typeof AppsResolveRoute
   '/apps/sizes': typeof AppsSizesRoute
   '/apps/system': typeof AppsSystemRoute
@@ -587,8 +571,6 @@ export interface FileRoutesByTo {
   '/dev/scale': typeof LabDevScaleRoute
   '/apps/habitable-zone/planets.arrow': typeof AppsHabitableZonePlanetsDotarrowRoute
   '/apps/hr/stars.arrow': typeof AppsHrStarsDotarrowRoute
-  '/apps/milky-way/stars.arrow': typeof AppsMilkyWayStarsDotarrowRoute
-  '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
   '/docs/api/interactive': typeof DocsApiInteractiveRoute
   '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
   '/docs/guides/cone-search': typeof DocsGuidesConeSearchRoute
@@ -633,8 +615,8 @@ export interface FileRoutesById {
   '/apps/habitable-zone': typeof AppsHabitableZoneRouteWithChildren
   '/apps/hr': typeof AppsHrRouteWithChildren
   '/apps/lookup': typeof AppsLookupRoute
-  '/apps/milky-way': typeof AppsMilkyWayRouteWithChildren
-  '/apps/neighborhood': typeof AppsNeighborhoodRouteWithChildren
+  '/apps/milky-way': typeof AppsMilkyWayRoute
+  '/apps/neighborhood': typeof AppsNeighborhoodRoute
   '/apps/resolve': typeof AppsResolveRoute
   '/apps/sizes': typeof AppsSizesRoute
   '/apps/system': typeof AppsSystemRoute
@@ -664,8 +646,6 @@ export interface FileRoutesById {
   '/_lab/dev/scale': typeof LabDevScaleRoute
   '/apps/habitable-zone/planets.arrow': typeof AppsHabitableZonePlanetsDotarrowRoute
   '/apps/hr/stars.arrow': typeof AppsHrStarsDotarrowRoute
-  '/apps/milky-way/stars.arrow': typeof AppsMilkyWayStarsDotarrowRoute
-  '/apps/neighborhood/stars.arrow': typeof AppsNeighborhoodStarsDotarrowRoute
   '/docs/api/interactive': typeof DocsApiInteractiveRoute
   '/docs/api/openapi.json': typeof DocsApiOpenapiDotjsonRoute
   '/docs/guides/cone-search': typeof DocsGuidesConeSearchRoute
@@ -740,8 +720,6 @@ export interface FileRouteTypes {
     | '/dev/scale'
     | '/apps/habitable-zone/planets.arrow'
     | '/apps/hr/stars.arrow'
-    | '/apps/milky-way/stars.arrow'
-    | '/apps/neighborhood/stars.arrow'
     | '/docs/api/interactive'
     | '/docs/api/openapi.json'
     | '/docs/guides/cone-search'
@@ -814,8 +792,6 @@ export interface FileRouteTypes {
     | '/dev/scale'
     | '/apps/habitable-zone/planets.arrow'
     | '/apps/hr/stars.arrow'
-    | '/apps/milky-way/stars.arrow'
-    | '/apps/neighborhood/stars.arrow'
     | '/docs/api/interactive'
     | '/docs/api/openapi.json'
     | '/docs/guides/cone-search'
@@ -890,8 +866,6 @@ export interface FileRouteTypes {
     | '/_lab/dev/scale'
     | '/apps/habitable-zone/planets.arrow'
     | '/apps/hr/stars.arrow'
-    | '/apps/milky-way/stars.arrow'
-    | '/apps/neighborhood/stars.arrow'
     | '/docs/api/interactive'
     | '/docs/api/openapi.json'
     | '/docs/guides/cone-search'
@@ -936,8 +910,8 @@ export interface RootRouteChildren {
   AppsHabitableZoneRoute: typeof AppsHabitableZoneRouteWithChildren
   AppsHrRoute: typeof AppsHrRouteWithChildren
   AppsLookupRoute: typeof AppsLookupRoute
-  AppsMilkyWayRoute: typeof AppsMilkyWayRouteWithChildren
-  AppsNeighborhoodRoute: typeof AppsNeighborhoodRouteWithChildren
+  AppsMilkyWayRoute: typeof AppsMilkyWayRoute
+  AppsNeighborhoodRoute: typeof AppsNeighborhoodRoute
   AppsResolveRoute: typeof AppsResolveRoute
   AppsSizesRoute: typeof AppsSizesRoute
   AppsSystemRoute: typeof AppsSystemRoute
@@ -1360,20 +1334,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppsHrStarsDotarrowRouteImport
       parentRoute: typeof AppsHrRoute
     }
-    '/apps/milky-way/stars.arrow': {
-      id: '/apps/milky-way/stars.arrow'
-      path: '/stars.arrow'
-      fullPath: '/apps/milky-way/stars.arrow'
-      preLoaderRoute: typeof AppsMilkyWayStarsDotarrowRouteImport
-      parentRoute: typeof AppsMilkyWayRoute
-    }
-    '/apps/neighborhood/stars.arrow': {
-      id: '/apps/neighborhood/stars.arrow'
-      path: '/stars.arrow'
-      fullPath: '/apps/neighborhood/stars.arrow'
-      preLoaderRoute: typeof AppsNeighborhoodStarsDotarrowRouteImport
-      parentRoute: typeof AppsNeighborhoodRoute
-    }
     '/docs/api/': {
       id: '/docs/api/'
       path: '/docs/api'
@@ -1556,29 +1516,6 @@ const AppsHrRouteChildren: AppsHrRouteChildren = {
 const AppsHrRouteWithChildren =
   AppsHrRoute._addFileChildren(AppsHrRouteChildren)
 
-interface AppsMilkyWayRouteChildren {
-  AppsMilkyWayStarsDotarrowRoute: typeof AppsMilkyWayStarsDotarrowRoute
-}
-
-const AppsMilkyWayRouteChildren: AppsMilkyWayRouteChildren = {
-  AppsMilkyWayStarsDotarrowRoute: AppsMilkyWayStarsDotarrowRoute,
-}
-
-const AppsMilkyWayRouteWithChildren = AppsMilkyWayRoute._addFileChildren(
-  AppsMilkyWayRouteChildren,
-)
-
-interface AppsNeighborhoodRouteChildren {
-  AppsNeighborhoodStarsDotarrowRoute: typeof AppsNeighborhoodStarsDotarrowRoute
-}
-
-const AppsNeighborhoodRouteChildren: AppsNeighborhoodRouteChildren = {
-  AppsNeighborhoodStarsDotarrowRoute: AppsNeighborhoodStarsDotarrowRoute,
-}
-
-const AppsNeighborhoodRouteWithChildren =
-  AppsNeighborhoodRoute._addFileChildren(AppsNeighborhoodRouteChildren)
-
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ClassroomRoute: ClassroomRouteWithChildren,
@@ -1602,8 +1539,8 @@ const rootRouteChildren: RootRouteChildren = {
   AppsHabitableZoneRoute: AppsHabitableZoneRouteWithChildren,
   AppsHrRoute: AppsHrRouteWithChildren,
   AppsLookupRoute: AppsLookupRoute,
-  AppsMilkyWayRoute: AppsMilkyWayRouteWithChildren,
-  AppsNeighborhoodRoute: AppsNeighborhoodRouteWithChildren,
+  AppsMilkyWayRoute: AppsMilkyWayRoute,
+  AppsNeighborhoodRoute: AppsNeighborhoodRoute,
   AppsResolveRoute: AppsResolveRoute,
   AppsSizesRoute: AppsSizesRoute,
   AppsSystemRoute: AppsSystemRoute,

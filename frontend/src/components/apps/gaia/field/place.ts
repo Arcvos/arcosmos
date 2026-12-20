@@ -13,7 +13,7 @@
 //
 // Either way, nothing beyond the octree's `max_distance_pc`.
 import { distanceModulusPc } from "@arcosmos/astronomy";
-import { heliocentric, type Vec3 } from "../stars";
+import { heliocentric, type Vec3 } from "#/components/apps/nearby/space";
 import type { FieldSample } from "./octree";
 
 /** One column of a record, as GET /catalogs/{id}/records/{key} gives it. */

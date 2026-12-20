@@ -8,7 +8,7 @@
 // a cube's luminous stars are, its clusters and associations, rather than its middle. So the
 // places reach every direction and out to several kiloparsecs, where a weighted choice of cubes
 // would crowd toward the galactic center 1 to 2 kpc away, where most of Gaia's stars are.
-import type { Vec3 } from "../stars";
+import type { Vec3 } from "#/components/apps/nearby/space";
 import type { FieldIndex } from "./octree";
 
 /** About how big a place is: the edge of the octree's cubes it's chosen from, pc. */

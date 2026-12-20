@@ -36,17 +36,15 @@ const HEIGHT = 630;
 // strip below it (4.5rem), its bottom border included.
 const APP_WINDOW_HEIGHT = HEIGHT + 64 + 72 + 1;
 
-/** The credit for the Gaia sky map, which the neighborhood and the constellations draw. */
+/** The credit for the Gaia sky map, which the constellations draw. */
 const GAIA_SKY = "Milky Way: ESA/Gaia/DPAC, CC BY-SA 3.0 IGO";
 
 /**
  * The shots. `name` is the file, and the key lib/share-images.ts reads it by. An app's shot
  * is its frame as the page draws it, the card's place kept but hidden, so the visual is
  * centered where it is on the page and the words take the card's column. Anything else
- * drawn wholly in that column (a neighbor's name, a scale bar) is hidden with it. `pan` drags
- * the visual by so many pixels, Shift held, for one that centers on the whole frame rather
- * than beside the card; `width` narrows the words where the visual reaches into the
- * column.
+ * drawn wholly in that column (a neighbor's name, a scale bar) is hidden with it. `width`
+ * narrows the words where the visual reaches into the column.
  */
 const SHOTS = [
   {
@@ -70,15 +68,6 @@ const SHOTS = [
     settle: 5000,
     title: "Star size comparison",
     line: "Any two stars or planets, to scale",
-  },
-  {
-    name: "neighborhood",
-    path: "/apps/neighborhood",
-    settle: 9000,
-    pan: [190, 0],
-    title: "Stellar neighborhood",
-    line: "The nearest stars to the Sun, in 3D",
-    credit: GAIA_SKY,
   },
   {
     name: "hr",
@@ -110,16 +99,10 @@ const SHOTS = [
     line: "Every star named, a click from its distance",
     credit: GAIA_SKY,
   },
-  // The star lists (components/lists/), each on the visual of the app nearest to it.
-  {
-    name: "nearest-stars",
-    path: "/apps/neighborhood",
-    settle: 9000,
-    pan: [190, 0],
-    title: "The nearest stars",
-    line: "The 100 stars nearest the Sun, with their distances",
-    credit: GAIA_SKY,
-  },
+  // The star lists (components/lists/), each on the visual of the app nearest to it. The
+  // nearest stars' picture (nearest-stars.jpg) isn't here: it was drawn from the stellar
+  // neighborhood app, the Sun with its neighbors named around it, which is gone since
+  // 2026-12-19. Among the Milky Way map's millions of stars they don't show.
   {
     name: "largest-stars",
     path: "/compare/sun-vs-betelgeuse",
@@ -310,26 +293,6 @@ const HERO = `(async () => {
   return { x: 0, y: 0, width: box.width, height: ${HEIGHT} };
 })()`;
 
-/**
- * Drags the visual by [dx, dy] from the frame's middle with Shift held (a pan in the 3D
- * maps), then leaves the pointer over the header, so nothing is hovered.
- */
-async function pan(browser, [dx, dy]) {
-  const x = WIDTH / 2;
-  const y = 64 + HEIGHT / 2;
-  const mouse = (type, at, extra = {}) =>
-    browser.send("Input.dispatchMouseEvent", { type, x: at[0], y: at[1], modifiers: 8, ...extra });
-  const held = { button: "left", buttons: 1 };
-  await mouse("mouseMoved", [x, y]);
-  await mouse("mousePressed", [x, y], { ...held, clickCount: 1 });
-  for (let i = 1; i <= 20; i++) {
-    await mouse("mouseMoved", [x + (dx * i) / 20, y + (dy * i) / 20], held);
-    await sleep(16);
-  }
-  await mouse("mouseReleased", [x + dx, y + dy], { ...held, clickCount: 1 });
-  await browser.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 8, y: 8 });
-}
-
 /** Opens a page in an app's window, and waits for it to draw. */
 async function open(browser, path, settle) {
   await browser.send("Emulation.setDeviceMetricsOverride", {
@@ -436,10 +399,6 @@ try {
     });
     await browser.send("Page.navigate", { url: `${site}${shot.path}` });
     await sleep(shot.settle);
-    if (shot.pan) {
-      await pan(browser, shot.pan);
-      await sleep(1500);
-    }
     const clip = await browser.evaluate(hero ? HERO : appOverlay(shot));
     if (Math.round(clip.width) !== WIDTH || Math.round(clip.height) !== HEIGHT) {
       throw new Error(`${shot.name}: the picture is ${clip.width} × ${clip.height}`);

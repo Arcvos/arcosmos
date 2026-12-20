@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SquareDashedMousePointerIcon } from "lucide-react";
 import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
-import { keyOfRow, labelOfRow } from "#/components/apps/neighborhood/allStars";
-import { centerKey } from "#/components/apps/neighborhood/stars";
+import { keyOfRow, labelOfRow } from "#/components/apps/nearby/allStars";
+import { centerKey } from "#/components/apps/nearby/stars";
 import { LabPointer, Reading } from "#/components/apps/PageCards";
 import { besideSunOf, useStarObject } from "#/components/apps/pick/starObject";
 import { CatalogCard, PanelHeading } from "#/components/apps/parts";
@@ -21,8 +21,7 @@ import { LabStep, type LabTool, type PageLink } from "#/components/labs/LabStep"
 import type { ReportSource } from "#/components/labs/report";
 import { useAnswers } from "#/components/labs/useAnswers";
 import { LAB_IDS } from "#/lib/lab-ids";
-import type { viewDiagram } from "#/server/hr";
-import { BRIGHT_QUERY, LOCATE_QUERY, starObject } from "#/server/hr";
+import { BRIGHT_QUERY, LOCATE_QUERY, starObject, type viewDiagram } from "#/server/hr";
 import { BRUSH_TOOL, countWithin, tally, type HrActivity, type Situation } from "./lab";
 import { brightOfObject, placeBrightest, shownBrightest, type Brightest } from "./bright";
 import { Controls } from "./Controls";

@@ -4,7 +4,6 @@ import {
   ChartScatterIcon,
   EarthIcon,
   ListChecksIcon,
-  OrbitIcon,
   ScalingIcon,
   SearchIcon,
   SparklesIcon,
@@ -68,14 +67,6 @@ export const APPS: AppEntry[] = [
     summary:
       "Look up any star, exoplanet or galaxy by name or catalog number (HD, HIP, Gaia DR3) and see what SIMBAD, Gaia, the NASA Exoplanet Archive and the nearby-star catalogs each say about it, every value with its source.",
     icon: SearchIcon,
-  },
-  {
-    title: "Stellar neighborhood",
-    to: "/apps/neighborhood",
-    description: "The stars around any nearby star, mapped in 3D.",
-    summary:
-      "A 3D map of the nearest stars to the Sun, out to about 400 light-years. Fly to any nearby star, see its neighbors within 10, 20 or 100 light-years, and find the ones with planets.",
-    icon: OrbitIcon,
   },
   {
     title: "H–R diagram",

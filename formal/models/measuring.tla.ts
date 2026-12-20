@@ -1,6 +1,5 @@
-// On the neighborhood and the Milky Way map, the distance shown is the picked star's own,
+// On the Milky Way map, the distance shown is the picked star's own,
 // however late its answer comes: pick(), measure() and toggleMeasuring().
-// @models frontend/src/components/apps/neighborhood/NeighborhoodView.tsx pick measure toggleMeasuring measureRun
 // @models frontend/src/components/apps/gaia/GaiaView.tsx pick measure toggleMeasuring measureRun
 // @control A_PICK_ENDS_THE_RUN=false breaks theDistanceShownIsFromThePickedStar
 //

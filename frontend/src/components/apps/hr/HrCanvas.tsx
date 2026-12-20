@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MinusIcon, PlusIcon, RotateCcwIcon, SquareDashedMousePointerIcon } from "lucide-react";
 import { cn } from "cn";
-import { labelOfRow } from "#/components/apps/neighborhood/allStars";
+import { labelOfRow } from "#/components/apps/nearby/allStars";
 import {
   ButtonWord,
   useViewport,

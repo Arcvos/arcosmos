@@ -34,10 +34,6 @@ export const SHARE_IMAGES = {
     src: "/share/sizes.jpg",
     alt: "The Sun, a point of light, beside Arcturus at 25 times its radius, with the words Star size comparison: any two stars or planets, to scale.",
   },
-  neighborhood: {
-    src: "/share/neighborhood.jpg",
-    alt: "A 3D map of the stars around the Sun, Sirius, Procyon and Altair among them, with the words Stellar neighborhood.",
-  },
   hr: {
     src: "/share/hr.jpg",
     alt: "A Hertzsprung–Russell diagram of hundreds of thousands of stars: the main sequence, the giants, the white dwarfs and the named supergiants.",
@@ -72,7 +68,6 @@ export const SHARE_IMAGES = {
 const APP_IMAGES: Record<string, ShareImage> = {
   "/apps/lookup": SHARE_IMAGES.lookup,
   "/apps/sizes": SHARE_IMAGES.sizes,
-  "/apps/neighborhood": SHARE_IMAGES.neighborhood,
   "/apps/hr": SHARE_IMAGES.hr,
   "/apps/system": SHARE_IMAGES.system,
   "/apps/habitable-zone": SHARE_IMAGES.habitableZone,

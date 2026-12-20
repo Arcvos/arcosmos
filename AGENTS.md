@@ -479,15 +479,15 @@ this file win.
   - The Hipparcos stars' estimated absolute G (`hipparcos-photometry.ts`) is G less
     `distanceModulus` at the star's distance from the Sun (its object's derived distance).
     The apps add `distanceModulusPc` to an absolute magnitude (the H–R diagram, the Milky
-    Way map, the neighborhood's names).
+    Way map).
   - **Every unit a measurement is written in** is in `MEASUREMENT_UNITS` (`schemas.ts`), which
     the Measurement schema's description lists. `test/unit/units.test.ts` holds every record
     table, the parameter sets and Gaia's measurements to it, and each must parse in the
     package; `test/integration/units.test.ts` does the same for units read from a column
     (the literature and Solar System compilations). Adding `km` (the Solar System's radii)
     came from this, and `yr` and `W` (its orbital periods and the Sun's luminosity).
-  - The frontend's galactic frame is the package's (`frameRotation`) in the neighborhood map,
-    the Milky Way map and the constellations' sky, so Astropy's, 25 mas from the Hipparcos
+  - The frontend's galactic frame is the package's (`frameRotation`) in the Milky Way map and
+    the constellations' sky, so Astropy's, 25 mas from the Hipparcos
     matrix they had. The Gaia octree builder takes the same rotation from Astropy
     (`icrs_to_galactic` in `gaia_octree.py`), so the field and the map's own stars agree.
     Octrees built before 2026-12-04 used the Hipparcos matrix; their index's `frame` doesn't
@@ -1240,8 +1240,9 @@ limit, 100 positions at one request per 10, and stored objects only for now.
   them (nearby-stars build 2).
   - They're kept apart from Gaia's `g_mag` and `bp_rp`, and no bound or sort reads them.
   - CNS5 gives them only where it has no Gaia G, so a star has one or the other.
-  - G − RP isn't BP − RP: it spans about a third of the range. The neighborhood map colors these
-    stars by G − RP's own temperature table (`G_RP_TEMPERATURE` in `stars.ts`).
+  - G − RP isn't BP − RP: it spans about a third of the range. The apps color these
+    stars by G − RP's own temperature table (`G_RP_TEMPERATURE` in the frontend's
+    `nearby/stars.ts`).
   - About 966 rows still have no G of either kind: mostly brown dwarfs (Luhman 16, WISE 0855),
     faint GCNS companions, and the Sun's own row.
 - The ingest could carry more errors: CNS5's BP and RP errors, and GCNS's G errors.
@@ -1282,7 +1283,7 @@ limit, 100 positions at one request per 10, and stored objects only for now.
     lists Hipparcos's parallax, proper motion, Hp and colors among the measurements.
 - `GET /stars/all` (`stars-all.ts`) is every row of the table at once (332,004), as an Apache
   Arrow IPC stream (`application/vnd.apache.arrow.stream`), about 25 MB (12 MB gzipped). The
-  same table as JSON pages would be 333 pages and about 380 MB.
+  same table as JSON pages would be 333 pages and about 380 MB. The H–R diagram reads it.
   - The columns are those a 3D map or a bulk match needs: catalog and record (the key), ICRS
     x/y/z, BP−RP, absolute G, parallax over error, planet count, GJ, component, HIP, the
     object's canonical name, and the Hipparcos-based G − RP and absolute G (added last, so the
@@ -1922,8 +1923,8 @@ the shared component allows null wherever it is used.
   - locally, from `frontend/.dev.vars`;
   - when deployed, set with `wrangler secret put ARCOSMOS_API_KEY`.
 - With each call, `api(app)` also sends the visitor's `cf-connecting-ip`, and the app label
-  (`lookup`, `system`, `resolve`, `neighborhood`, `milky-way`, `sizes`, `hr`, `habitable-zone`,
-  `constellations`, `classroom`, `api-keys`, `account`, `lists` for the star lists, `sitemap` for
+  (`lookup`, `system`, `resolve`, `milky-way`, `sizes`, `hr`, `habitable-zone`, `constellations`,
+  `classroom`, `api-keys`, `account`, `lists` for the star lists, `sitemap` for
   the sitemap's object pages, and `scale` for the scale-of-the-universe prototype).
 - Requests travel over the `API` service binding (`apiFetch` in `server/api.ts`), never a
   plain `fetch` to the API's URL. A Worker can't fetch another Worker on the same
@@ -1963,7 +1964,7 @@ the shared component allows null wherever it is used.
   before type-checking the frontend.
 - Both packages take `hono` from the workspace catalog, because client and server must run the
   same Hono version. They take `apache-arrow` from it too: the API writes `GET /stars/all`, the
-  neighborhood app reads it.
+  H–R diagram reads it.
 
 **The page cache** (`server/page-cache.ts`, built 2026-12-06): the site keeps the pages it
 renders for visitors who aren't signed in, in the Cache API, for 10 minutes per Cloudflare
@@ -2036,8 +2037,11 @@ meant to bring visitors from search, so every public page is built to be found:
   - `node frontend/scripts/build-share-images.mjs` renders them from the running dev site in
     headless Chrome. Each is the app's own visual, centered where the page draws it, with the
     app's name where the hidden card was.
-  - The four drawn over Gaia's sky map credit it on the image and keep its license
+  - The three drawn over Gaia's sky map credit it on the image and keep its license
     (LICENSING.md).
+  - The script can't redraw the nearest stars' (`nearest-stars.jpg`): it was drawn from the
+    stellar neighborhood app, gone since 2026-12-19. Among the Milky Way map's stars the Sun's
+    neighbors don't show.
   - Previews are cached by address, so an image redrawn to say something else takes a new
     file name.
   - **A size comparison has a picture of its own** (2026-12-12, `public/share/compare/`): its
@@ -2060,11 +2064,10 @@ meant to bring visitors from search, so every public page is built to be found:
     - `share-images.test.ts` holds each listed file to the list, and every file to an entry.
   - Not built yet: an object's own picture (its portrait).
 - **One canonical address per result.** An object's, a system's, a size comparison's and a
-  constellation's is its page at a path (below). The neighborhood's canonical names its
-  result by its canonical name (`?q=Betelgeuse` for `?q=alf Ori`), keeps only what changes
-  the page (the radius), and leaves out what is only a view (picks, filters). An app's
-  default result is the bare path, except the size comparison's (below). The H–R diagram,
-  the Milky Way map and the batch resolver are always their bare path.
+  constellation's is its page at a path (below), and its canonical leaves out what is only a
+  view (picks, filters). An app's default result is the bare path, except the size
+  comparison's (below). The H–R diagram, the Milky Way map and the batch resolver are always
+  their bare path.
 - **Every object has a page at a path** (decided by the user on 2026-12-05): the lookup app
   on that object, `/stars/betelgeuse`, `/planets/trappist-1-e`, `/objects/andromeda-galaxy`
   (`lib/object-paths.ts`; the routes `routes/{stars,planets,objects}/$slug.tsx` share
@@ -2161,10 +2164,9 @@ meant to bring visitors from search, so every public page is built to be found:
     the keys are known, a comparison is linked at its own address: from an object's page,
     `/largest-stars`, `/compare` and the other comparisons.
 - **A title names the search its page answers**, from the page's own data where it has it:
-  "Betelgeuse: size, distance and temperature", "Stars within 50 light-years of Proxima
-  Centauri: 3D map", "TRAPPIST-1 system: 7 planets and their orbits", a pair's ratio in its
-  title and description. An app's own page is titled for the app's search ("Star size
-  comparison: any two stars or planets to scale"). The wording helpers are
+  "Betelgeuse: size, distance and temperature", "TRAPPIST-1 system: 7 planets and their orbits",
+  a pair's ratio in its title and description. An app's own page is titled for the app's search
+  ("Star size comparison: any two stars or planets to scale"). The wording helpers are
   `components/apps/head-text.ts`.
 - **A panel's H1 reads the app's name before its title** ("Star size comparison: Sun vs
   Betelgeuse"), unseen, so every app page's heading names the app as well as the result: the
@@ -2350,7 +2352,7 @@ API client:
 
 **The search boxes complete names as they are typed** (`NameCompletionBox` in
 `components/apps/NameCompletion.tsx`, `completeNames` in `server/names.ts`, `GET /names`):
-the panel's box (lookup, system, neighborhood, Gaia, H–R) and both of the size comparison's.
+the panel's box (lookup, system, the Milky Way map, H–R) and both of the size comparison's.
 
 - The box stays a plain input in a GET form, so it works before the page hydrates; the list
   is an ARIA combobox popup (a Radix popover, portalled into a full-screen frame).
@@ -2420,8 +2422,6 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
   - `pickLast` keeps what's picked under the result, for a lab's step and the system viewer,
     which always has a planet picked. Otherwise a pick leads the card, the result smaller
     under it;
-  - `fills` for a map that fills the frame with the card over it. Otherwise the visual keeps
-    clear of the card, the search and the dock;
   - `inline`, the same at the top of a page with no visual;
   - `credit`, `help` (`HelpItem`s, by whether the frame fills the screen; F and I are added),
     and the examples.
@@ -2431,7 +2431,7 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
   boxes, the constellations' picker. An app with one
   query whose examples set more than it, as the H–R diagram's set filters, adds them as
   `exampleLinks`. An app that acts
-  on a query in place, as the neighborhood flies its map there, passes `onSearch`. The box
+  on a query in place, as the H–R diagram does on a lab's page, passes `onSearch`. The box
   then navigates only before the page hydrates. Requests that aren't API calls can join the
   calls in a tab of their own (`ApiCall.content`), as the Milky Way map shows its octree
   files.
@@ -2456,12 +2456,12 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
   worth doing. One alone is a row across the card.
 - **A picked star reads the same in every app** (`components/apps/pick/`): each kind of pick gives
   a `StarInfo` (`nearbyStarInfo`, `brightStarInfo`, and the Milky Way map's own), which
-  `StarPick` draws, with the app's own tiles and facts added. `MeasureBox` is the measuring the
-  neighborhood and the Milky Way map share. `useStarObject` asks for a pick's object and
+  `StarPick` draws, with the app's own tiles and facts added. `MeasureBox` is the Milky Way
+  map's measuring. `useStarObject` asks for a pick's object and
   classifications, with the app's own server function, for its portrait or its size.
 - **A scroll inside the frame never moves the page** (`viewport/wheel.ts`, decided by the
   user on 2026-12-05: the pointer in an app means the app).
-  - A visual that zooms (the size comparison, the two star maps, the H–R diagram) takes
+  - A visual that zooms (the size comparison, the Milky Way map, the H–R diagram) takes
     every wheel over it, Ctrl or not, and zooms at once. It also takes the focus
     (`focusVisual`), so its keys work from then on, unless the person is typing in a field.
   - Over the interface, a scroll scrolls the card, or whatever inside it still can, and
@@ -2476,17 +2476,17 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
 - **The free area.** `useViewport().insets` is the part of the frame the interface leaves free
   (`insets.ts`).
   - The card takes a column off the left, or, as a phone's sheet, a band off the bottom. Hidden,
-    it takes nothing. Without `fills`, the search and the dock take their bands too.
+    it takes nothing. The search and the dock take their bands too.
   - Put the visual in a `Stage`, which is that area, or draw across the whole frame and center
     in it. The portrait draws across it, so its background runs edge to edge.
-  - A visual may ignore the insets and center on the whole frame, the card floating over it
-    (`fills`). The neighborhood map does: it is a space to turn and zoom, not a picture to frame.
+  - A visual may ignore the insets and center on the whole frame, the card floating over it. The
+    Milky Way map does: it is a space to turn and zoom, not a picture to frame.
 - **Full screen.** It uses the Fullscreen API, or on iPhone, which allows that only for video, a
   top-layer popover over the window. A z-index can't rise above the fixed site header there.
   The frame stays mounted across searches, so a new search stays full screen.
 - **Hiding the interface.** A `hideable` Viewport hides all of it on H
   (`useViewport().bare`), fading it out and making it `inert`, and the visual draws itself
-  alone. H or Escape brings it back. The neighborhood and the Milky Way map opt in.
+  alone. H or Escape brings it back. The Milky Way map opts in.
 - **Scripts that draw an app without its interface** hide `[data-interface]`, and center the
   drawing beside `[aria-label="Details"]`, the card (`build-share-images.mjs`, the private repo's
   `build-lab-cards.mjs`). Keep both names.
@@ -2498,8 +2498,8 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
   - Those pages share `Message` (`ui/message.tsx`: why there's nothing to show), and from
     `PageCards.tsx`, `Reading` (how to read the drawing) and `LabPointer`. Their small buttons
     are `CHIP`s.
-- **Default result.** Without `q`, each visual app shows a default result: the Sun for lookup
-  and the neighborhood, TRAPPIST-1 for the system viewer.
+- **Default result.** Without `q`, each visual app shows a default result: the Sun for lookup,
+  TRAPPIST-1 for the system viewer.
 
 - **Object lookup** (`/apps/lookup`, and each object's page, `/stars/betelgeuse`: see Search
   engines). Its links to other objects go to their pages by id, because a canonical name can
@@ -2527,6 +2527,19 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     to three significant digits after "≈" (`roundToSignificant`). The size comparison and the
     constellations' star card rank radii the same way (`starRadius`, `radiusEvidence` in
     `sizes/radius.ts`).
+  - **A nearby star's page lists the stars nearest it** (`lookup/NearbyStars.tsx`,
+    `#nearest-stars`, 2026-12-19), between the overview and the tabs: the ten nearest within
+    20 ly by `GET /objects/{id}/nearby`, then 50 more at a time (`listNearby`). Each row gives
+    the star and its type, its distance from this star and from the Sun, G, and its planets,
+    linked to the system viewer. "Nearest stars" among the card's buttons leads to it, out of
+    full screen if need be, as does a picked star's on the H–R diagram.
+    - It took the place of the stellar neighborhood app (Milky Way map, below), and is in the
+      server's HTML, for a search such as "stars near Proxima Centauri".
+    - **Which objects ask** (`mayBeNearby` in `nearby/reach.ts`): not a planet, and with a CNS5 or
+      GCNS record or a derived distance within 130 pc. Records alone don't tell: most of the
+      table's 269,000 objects are reached only by the Gaia id SIMBAD lists, and have no record of
+      either. One the API calls `outside_coverage` shows no section.
+    - The Sun's row says 8 planets by hand: the API counts the archive's only.
   - **No app uses Gaia DR4's model values for a white dwarf** (2026-12-18, the user's
     decision):
     - its radius, in the summary, the radius block, its links to comparisons and the size
@@ -2636,8 +2649,8 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     - `uv run frontend/scripts/build-star-colors.py <download dir>` rebuilds the table (about
       230 spectra, 6 MB each, kept in that directory), then `npx vp fmt` it in `frontend/`.
     - A star known only to Gaia has no luminosity class, so it's colored as a dwarf at its
-      model temperature. The neighborhood's and the Milky Way map's stars still
-      take `blackbodyColor` from BP − RP.
+      model temperature. The Milky Way map's and the H–R diagram's stars
+      still take `blackbodyColor` from BP − RP.
     - **Below about 3,600 K giants and supergiants are colored from real M giants**
       (`M_GIANTS`, `mGiantDeepening`, 2026-12-14, on the user's report that Stephenson
       2-18, at 3,200 K, looked like Arcturus). The models turn back toward yellow there (a
@@ -2973,217 +2986,24 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
   - Its object links open in a new tab, so the results survive.
   - It is built on `AppShell` (`AppLayout.tsx`): a list isn't a visual, so it doesn't use the
     viewport.
-- **Stellar neighborhood** (`/apps/neighborhood?q=…&radius=…&planets=true`) draws its map in the
-  viewport.
-  - Its radius and planet filter (`Filters.tsx`) and the picked star sit in the card.
-  - **Searching a star flies the map there** and picks it, as a double-click does (`find` in
-    `NeighborhoodView.tsx`). The map keeps its center, sphere, table and URL, and the examples
-    still re-center it.
-    - `locateStar` asks `GET /objects/{q}/nearby` for the smallest sphere, and reads where the
-      star is from its `center`. A planet stands for its host, as the notice says. An error
-      (not found, beyond 100 pc) is a notice, and the map stays where it was.
-    - The star is picked by `centerKey`, at once if drawn. Otherwise it's picked as the stars
-      around it load, which starts as the flight does, so they're drawn on arrival.
-    - The map's own center flies home and picks nothing.
-  - It draws the stars from `GET /objects/{q}/nearby` in 3D, nearest first, in pages of 1,000
-    (the API's most). The page renders with the first (`viewNeighborhood`). It then loads the
-    rest itself, a page at a time (`nearbyPage`), drawing each as it arrives with a progress
-    notice. It stops at 20 pages (`MAX_PAGES` in `server/neighborhood.ts`) and says when the
-    sphere holds more. The widest radius offered, 100 ly, holds about 10,000 stars.
-  - **"All" draws every star in the table** (332,004, out to about 408 ly from the Sun), around
-    whatever center (`?radius=all`, `ALL_RADIUS`). It loads `GET /stars/all` once per page load
-    (`allStars.ts`, `useAllStars.ts`).
-    - The site relays it at `/apps/neighborhood/stars.arrow`
-      (`routes/apps/neighborhood/stars[.]arrow.ts`), gzipped by the runtime to about 12 MB, since
-      Cloudflare doesn't compress Arrow's media type. `wrangler dev` and the Vite plugin send it
-      uncompressed, renaming the header `mf-content-encoding`.
-    - Arrow's reader is imported only then, a lazy chunk of 39 KB gzipped. The columns stay
-      typed arrays, packed for the GPU without an object per star (`packAll`). The scene holds
-      them as `bulk`, drawn after its own stars; the 2D canvas makes an object (`mapStar`) only
-      for the few it labels or rings.
-    - The first page of `GET /objects/{q}/nearby` at 100 pc (`ALL_REACH`) still fills the
-      table, with the 1,000 nearest the center. Those stars aren't packed twice, nor is the
-      center's own row, which the map draws apart. No more pages load, and nothing loads
-      around the camera.
-    - Names stay in Arrow's column and are read only as labels need them (`labelOfRow`).
-    - A picked star from the bulk set fetches its record (`useBulkRecords`): `GET /sky/nearby`
-      for a 0.001 pc sphere at its place, picked out by key. It shows no distance from the
-      center, as an explored star doesn't.
-    - Close-up zoom and the flight to a star are sized for at most 100 ly (`closeScale` in
-      `camera.ts`), so the wide sphere still lets the camera close in.
-  - **Names** (`labels.ts`, `names.ts`, `drawStarLabels` in `map.ts`) go in three ranks, each
-    placed where it overlaps no name placed before it:
-    1. the picked, measured and hovered stars, placed even where nothing is free;
-    2. **popular stars**, always, where there's room: a proper name (no digits, not a letter
-       designation such as "eps Eri" or "YZ Cet") on a star brighter than G = 4, too bright
-       for Gaia, or within 15 pc. About 140 in the table: Sirius, Vega, Arcturus, the Big
-       Dipper's, Proxima Centauri, Barnard's star;
-    3. the 10 named stars nearest the camera and in view (`nearNamed`), found again every
-       150 ms while it moves. A bare Gaia designation doesn't count as a name here.
-    - A name already showing tries its own spot first and goes before new ones of its rank,
-      so names don't trade places as the view turns. Each fades in and out over 180 ms;
-      `drawMap` returns whether one is still fading, and StarMap keeps drawing until done.
-    - Names are outlined in the night's color rather than shadowed: readable over a crowd,
-      and cheap enough for 150 a frame.
-    - The center's own name and the measurement are drawn first, and the grid's ring labels
-      before those.
-  - **The stars are drawn on the GPU** (`neighborhood/starlayer/`), built for millions:
-    - Three canvases share one camera, back to front: the Milky Way, the stars (WebGL2), and
-      a 2D canvas (`drawMap` in `map.ts`) with the grid, labels, brackets, measuring line and
-      the rings around the picked and hovered stars. Only the 2D canvas takes input.
-    - Stars upload once per set, as one buffer of 20-byte records (`data.ts`: position,
-      color, flags, size). Larger sets, such as Gaia tiles, should be written in that layout
-      directly, without a JavaScript object per star.
-    - A frame is a few uniforms and four instanced draws (lines to the plane, their feet,
-      glows, rings), whatever the count. The 2D canvas projects only the stars it labels or
-      rings. On an RTX 3070 a million stars take 12 ms a frame, every glow overlapping; the old
-      2D path took about 6.6 µs per star.
-    - Picking draws each star's index into a one-pixel target under the cursor, the nearest
-      center winning, as `pick` in `map.ts`. Hovering picks at most once a frame.
-    - A star is drawn at its size (`starSize`, 1.6 to 6.8 px by absolute G) times
-      `STAR_SCALE` (1.5, so 2.4 to 10.2 px, a setting being tried out) at the starting
-      camera's distance (`sizeReference`). Nearer, as the camera closes in, it grows, up to
-      3 times; farther, it shrinks, down to half. Each is a solid body with a white-hot middle
-      and a halo (`starLook`). In a crowd of thousands the body shrinks from 0.85 to 0.4
-      radii and the halo dims, so the crowd doesn't add up to a white blot.
-    - **A flare by luminosity** (`starlayer/flare.ts`): four spikes along the screen's axes,
-      tapering to a point, with the halo drawn in between them. Red dwarfs get none, K dwarfs
-      a hint, Sun-like stars and brighter all of it (`flareOf`, by `starSize`). The spikes
-      reach up to 5 radii, at most 56 px, and dim to about half in a crowd (`starLook`'s
-      `flare`). The 2D fallback draws the spikes (`flareSprite`), not the pinched halo.
-    - **The halo and spikes are in an exaggerated color** (`glowColor`, `starlayer/palette.ts`):
-      blue for B and A, white for F, yellow for G, orange for K, red-orange for M, picked by
-      where the star's own color lies on the blackbody curve. True star colors are pale, so
-      glows in them all looked white. The body keeps the star's own color at its middle and
-      turns toward the glow's at its edge.
-    - **Past 20,000 stars the look turns to the sky's** (`starlayer/crowd.ts`), all of it by
-      200,000, as with "All". Hundreds of thousands drawn at their absolute size are a white
-      ball. In a crowd, each star takes the size its apparent brightness from the camera gives,
-      on starSize's scale, its own size at 10 pc (`CROWD_REFERENCE_PC`). Fainter than the
-      smallest size, it fades by its flux to a floor (`CROWD_FLOOR`), and its marks with it, so
-      the faint majority is a haze and the luminous and near stand out. A long exploration can
-      pass 20,000 too.
-    - **From outside, a crowd fades early** (`scales` in `map.ts`). With every star keeping a
-      pixel and the floor, its light would stay the same as its disc shrank, so pulling back
-      made it brighter, until it was a white ball against the Galaxy. Measured from the Sun,
-      past 500 pc (`CROWD_DIM_PC`) its light falls with the square of the distance, as a
-      real cluster's would. It's gone by 2,000 pc (`CROWD_GONE_PC`), before the Galaxy's
-      labels come in. "All"'s opening view keeps nearly all of it. Smaller sets keep their
-      fade, 40 to 160 radii out from the center. The grid and the names never outlast the
-      stars.
-    - A star's marks hug its body, not its full radius (`markRadius` in
-      `starlayer/rings.ts`): the open circle of a star with no G (neither Gaia's nor CNS5's
-      from Hipparcos, which sizes and colors the bright stars Gaia lacks), and the rings of an
-      uncertain distance, a planet host and the picked star. Labels sit beside the body too.
-      Drawn at the full radius, they outsized the stars in a crowd.
-    - The shaders reproduce the 2D drawing, which stays as the fallback: where WebGL2 isn't
-      available, or once its context is lost, `drawMap` draws the stars and `pick` finds them.
-      The layer accepts a software renderer, unlike the Milky Way, since the stars are the map.
-  - Each star sits at its published position at the API's `distance_from_sun`, turned to face the
-    galactic plane (`stars.ts`). The center is the origin, drawn at the middle of the frame, with
-    the card over the map (`projector` in `map.ts`).
-  - Colors (BP − RP as a main-sequence temperature) and sizes (absolute G) are only a picture.
-    The values are printed in full in the card and the table.
-  - Picking two stars measures between them with `GET /objects/{a}/distance/{b}`, which needs an
-    object for each.
-  - **The camera** (`neighborhood/camera.ts`) orbits a focus point the reader can move
-    anywhere, with up kept toward the north galactic pole. Every canvas draws from it
-    (`frameOf`).
-    - Drag turns it. Shift-drag pans, and on a touch screen two fingers pan and pinch, zooming
-      about the fingers. Scrolling zooms about the middle of the view, the focus, wherever
-      the cursor is.
-    - Right-drag lifts and lowers the focus along the galactic pole, up as E, down as Q, at
-      the rate a pan moves (`liftBy`); it ignores sideways motion.
-    - W A S D move the focus along the galactic plane, Q and E down and up, Shift faster.
-      The arrow keys turn.
-    - Double-clicking or double-tapping a star, or Enter with one picked, flies to orbit it.
-    - Flights (to a star, reset, the Milky Way) follow van Wijk and Nuij's zoom-and-pan
-      path (`flight`), which pulls back to cross a long way. `camera.test.ts` pins the
-      zoom, pan and flight geometry.
-  - **No interface** (H, or its button): the map draws only the stars and the sky. No grid,
-    names, rings, marks, measurements, brackets, Galaxy labels or help text (the scene's
-    `bare`); the center is drawn as a star of the Sun's size. Dragging and the keys still
-    move. A tap or click (rather than a pick), H or Escape brings it back.
-  - **The map has no focus ring** (decided by the user on 2026-12-07): it framed the whole
-    app whenever the map had focus, and the map is the only thing on the page to focus.
-  - **The movie** (M, or its button; `movie.ts`): the camera tours the stars on its own, the
-    interface hidden, the cursor too once still. Any key but F, a press or a scroll stops it
-    where it is, the interface as it was before.
-    - It plays on "All": asked for on another radius, the map switches there and the movie
-      waits for every star (`NeighborhoodView`, `movie` state).
-    - Shots: visits to the center and the popular stars (`movieSetOf`), orbits, glides
-      through the field the way the camera faces, and vistas over it. Each starts and ends
-      at rest (smootherstep), under one slow constant turn, so nothing jolts.
-    - It stays among the stars, at most 4.5 times the nearest zoom from its focus (48 pc on
-      "All"): seen from outside, every star runs together into one bright ball. Its flights
-      cross low (`flight`'s `rho`, 0.6) for the same reason, and are timed by the path's
-      length. Started outside, as from "All"'s opening view, it first dives in to the center.
-    - `movie.test.ts` pins its smoothness (well under a view's width a second), bounds and
-      shot order over ten minutes.
-  - **Stars load around wherever the camera settles** (`useExploration.ts`, `explore.ts`), so
-    flying out of the searched sphere finds the stars there.
-    - The map reports a settle (`onSettle`) once the focus and distance have held for 400 ms,
-      while the stars are shown (not from the Galaxy's distance, nor during a flight).
-    - It loads a sphere around the focus about as wide as the camera's distance (4 to 25 pc,
-      `exploreRadius`), from `GET /sky/nearby`, up to 8 pages of 1,000 (`starsAround` in
-      `server/neighborhood.ts`). The point goes as ICRS and a distance from the Sun
-      (`sphereQuery`, `icrsOf` in `stars.ts`).
-    - Nothing loads while the focus is inside the search's sphere (`insideSearch`), so the
-      opening view shows only what was searched. Nor where a loaded sphere holds the new
-      one's middle half (`covered`), nor past the table's reach, about 100 pc from the Sun
-      (`reachable`); there a notice says so.
-    - Stars already drawn aren't added twice. Past 50,000 explored stars the oldest go first.
-      A new search starts over.
-    - A sphere counts as loaded only once every page of it came, and while all its stars are
-      kept (`intact`). Otherwise settling there loads it again.
-    - Explored stars are drawn and picked like the search's own, and their calls join the API
-      calls. The table lists only the search's own. A picked explored star shows no distance
-      from the map's center, since `distance` in its response is from the explored point.
-  - Each star's line to the plane and its foot (`stems` in the scene) start off, always: with
-    thousands of stars they turn into noise. A button in the map's controls turns them on. The
-    planet hosts' rings don't depend on it.
-  - Every star is also listed in a table, the map's readable alternative.
-  - **The Milky Way behind it** (`neighborhood/galaxy/`) is drawn with WebGL2 on a canvas of its
-    own, from the map's camera (`galaxyView` in `map.ts`), so the two always agree.
-    - Near the Sun it is the real sky: Gaia's EDR3 colour map (ESA/Gaia/DPAC, CC BY-SA 3.0 IGO,
-      credited on the frame and in the legend), in galactic coordinates like the map.
-      `uv run frontend/scripts/build-sky-map.py <source png>` builds `public/sky/gaia-edr3/`
-      (3.3 MB) from ESA's 16000 × 8000 equirectangular PNG: luma in eight tiles at 8192 × 4096,
-      chroma at a quarter, so it takes about 40 MB of GPU memory.
-    - Behind the neighborhood the sky is quiet (`quiet` in `galaxyView`): read from coarse mip
-      levels, black below a high floor, and faint, so only the band's broad glow shows,
-      brightest toward the galactic center, and nothing in it passes for a star. It brightens
-      gradually from 30 times the search radius to full at 6 kpc.
-    - Farther out it is a model (`galaxy/model.ts`), marched through in the shader. The Sun is
-      8.15 kpc from the center, the R0 that Reid et al. (2019) assume for their arm fits, and
-      20.8 pc above the plane. The arms are their fits over their data; past it, each of the
-      four runs on nearly as bright at one pitch (`WIND`, 12.5°), in to the bar and out to the
-      disk's edge, so the far side, which nobody has mapped, winds out as the near side does.
-      The bar and disk follow Bland-Hawthorn & Gerhard (2016). Most of the light is the old
-      disk, speckled like unresolved stars; the arms are brighter bands in it (about 2:1),
-      fading outward. `model.test.ts` pins the Sun between the Sagittarius–Carina and Perseus
-      arms, at the Local Arm's inner edge, and four arms or more at every azimuth.
-    - **Its colors are exaggerated, as artists' renderings are** (`shaders.ts`), so it isn't
-      only white: the old disk golden toward the center and blue-gray outward, the arms blue
-      with sparse bright stars, HII nebulae a few hundred parsecs across in red-pink, and dust
-      that reddens what it dims, so its lanes read brown. Up close, the HII regions break into
-      clumps within those nebulae.
-    - As the camera gets farther from the map's center (`remoteness` in `camera.ts`), the grid
-      and the stars fade, the Galaxy's labels and rings fade in, and the center's bracket
-      stays. The Milky Way button flies the camera's focus to the galactic center and back.
-    - It renders a still frame at up to 3.7 million pixels (a full 1440p screen). While the
-      model moves it draws at most 2.5 million, and fewer on a GPU that can't hold about 40
-      fps. It draws one frame at full resolution once the view stops.
-    - Each ray takes 24 to 96 samples, depending on how much of the disk it crosses.
-    - **In its shaders, sample textures with explicit levels or gradients** (`textureLod`,
-      `textureGrad`), and take `dFdx`/`dFdy` outside branches and loops. On Windows, Chrome
-      and Edge compile WebGL to Direct3D through ANGLE, which flattens a branch holding an
-      implicit-derivative sample. The whole galaxy march then ran at every pixel even where
-      `uModel` was 0, costing 25 ms per frame at 1440p instead of 0.1.
-    - Without WebGL2 (or on a software renderer) the map stays on black.
 - **Milky Way map** (`/apps/milky-way`) is a 3D viewer of
-  the whole Gaia catalog, streamed in level-of-detail nodes. It began on 2026-11-25 as an exact
-  copy of the stellar neighborhood.
+  the whole Gaia catalog, streamed in level-of-detail nodes. It began on 2026-11-25 as a copy of
+  the stellar neighborhood, and took its place on 2026-12-19.
+  - **The stellar neighborhood is gone** (the user's decision, 2026-12-19). It was a 3D map at
+    `/apps/neighborhood` of the nearby-stars table alone, around any of its stars: a sphere of up
+    to 100 ly, or every star at once.
+    - **What it answered, "what's near this star?", is now a table on each star's page** (Object
+      lookup, above), with each neighbor's planets.
+    - **Its addresses move with a 301** (`routes/apps/neighborhood.ts`, not a page): the app's to
+      this map, a search's (`?q=Vega`) to that star's page at `#nearest-stars`, and one that
+      names nothing to the lookup, which says why.
+    - **What it had that this map doesn't,** left out on purpose: the faint nearest stars, red
+      dwarfs mostly, which are past this map's cutoff; a map around another star; and only the
+      stars with planets.
+    - **What other apps used of it is in `components/apps/nearby/`:** the nearby-stars table's
+      rows and reader (`allStars.ts`), a star's name, key and color (`stars.ts`, `names.ts`), and
+      its place around the Sun (`space.ts`).
+    - The requests dataset has its label, `neighborhood`, until the old rows age out.
   - **It was called Gaia until 2026-12-19,** at `/apps/gaia`, which moves here with a 301 and
     keeps its search (`routes/apps/gaia.ts`). The user renamed it because it isn't Gaia alone:
     the bright stars are placed from Hipparcos and papers, the nearest come from CNS5 and GCNS,
@@ -3191,8 +3011,7 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     - Readers see "Milky Way map" wherever the app is named, and "Gaia" where the catalog is:
       the caption's star count ("Gaia DR4, out to 65,000 light-years"), the notes, the credits.
     - **The code keeps the old name:** `components/apps/gaia/`, `server/gaia.ts`, its comments
-      ("the Gaia viewer") and the octree's address. Its route is `routes/apps/milky-way.tsx`,
-      with its own `stars.arrow` relay.
+      ("the Gaia viewer") and the octree's address. Its route is `routes/apps/milky-way.tsx`.
     - **Its app label is `milky-way`**, and was `gaia` before: the requests dataset has both
       until the old rows age out (three months).
     - **A star's page links it wherever the map has the star** (`isOnMap` in `gaia/onMap.ts`,
@@ -3202,15 +3021,29 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       Hipparcos record is Mizar A's too, so it is linked to neither.
     - Its title gives the octree's star count (`STARS` in the route), which a new build
       changes.
-  - **The two apps' engines share no code** (map, camera, star layer, movie). Change one
-    without touching the other; the neighborhood must not turn into this one. Their
-    interfaces are made of the same parts (`viewport/`, `pick/`, above), as every app's is. Where
-    the notes below don't say otherwise, the neighborhood's notes above describe it too (camera,
-    Milky Way).
+  - **Three canvases share one camera,** back to front: the Milky Way (`galaxy/`), the stars
+    (`starlayer/`, both WebGL2), and a 2D canvas (`drawMap` in `map.ts`) with the rings, the names,
+    the measurement and the Galaxy's labels. Only the 2D canvas takes input.
+    - The Sun is the origin, and each star sits at the API's `distance_from_sun`, turned to face
+      the galactic plane (`nearby/space.ts`).
+    - Colors (BP − RP as a main-sequence temperature) and sizes (absolute G) are only a picture.
+  - **The camera** (`camera.ts`) orbits a focus point the reader can move anywhere, with up kept
+    toward the north galactic pole. Every canvas draws from it (`frameOf`).
+    - Dragging with a mouse turns it. Scrolling zooms about the middle of the view, the focus,
+      wherever the cursor is.
+    - Right-drag lifts and lowers the focus along the galactic pole, up as E, down as Q
+      (`liftBy`); it ignores sideways motion.
+    - W A S D move the focus along the galactic plane, Q and E down and up, Shift faster. The
+      arrow keys turn.
+    - Double-clicking or double-tapping a star, or Enter with one picked, flies to orbit it.
+    - Flights (to a star, reset, the Milky Way) follow van Wijk and Nuij's zoom-and-pan path
+      (`flight`), which pulls back to cross a long way. `camera.test.ts` pins the zoom, pan and
+      flight geometry.
+    - The Milky Way button flies the focus to the galactic center and back.
   - **On a touch screen it moves as a phone's map does** (2026-12-06, `StarMap.tsx`,
-    `camera.ts`). A mouse still turns it as the neighborhood's does. One finger turning
-    the camera made the Milky Way hard to cross on a phone, and the pan moved the focus
-    across the screen, so a drag up lifted it off the disk.
+    `camera.ts`). One finger turning the camera, as a mouse does, made the Milky Way hard to
+    cross on a phone, and the pan moved the focus across the screen, so a drag up lifted it off
+    the disk.
     - **One finger drags the plane level with the focus** (`dragPlane`): the point of it
       touched stays under the finger.
       - It moves at most 4 times a pan's rate (`DRAG_RATE_MAX`), since toward the horizon a
@@ -3236,8 +3069,12 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       - a twist of 40° turned the camera 30°;
       - sliding two fingers 80 px tilted it 0.6 rad;
       - the taps zoomed by 2.
-  - **Always around the Sun.** No radius, "All" or planet filter, and no grid, lines to the
-    plane or bracket around the center. The map's own stars are the nearby-stars catalogs'
+  - **No interface** (H, or its button): the map draws only the stars and the sky, with no
+    rings, names, measurement or Galaxy labels (the scene's `bare`). Dragging and the keys still
+    move. A tap or click (rather than a pick), H or Escape brings it back.
+  - **The map has no focus ring** (decided by the user on 2026-12-07): it framed the whole
+    app whenever the map had focus, and the map is the only thing on the page to focus.
+  - **Always around the Sun.** The map's own stars are the nearby-stars catalogs'
     within 20 ly (`OWN_RADIUS` in `routes/apps/milky-way.tsx`), for their names and planets, and
     the sky's brightest stars from Hipparcos (below). The Gaia field draws every other star.
     - `?q=` and the search box only fly to a star and pick it (`find` in `GaiaView.tsx`).
@@ -3422,9 +3259,16 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       as glows, and there's no field.
   - **Only the picked and hovered stars are ringed, and only they and a few landmarks are
     named.** Among millions of stars, more would clutter the view. So there are no planet-host
-    rings, open circles, dashed rings, or names of popular or nearby stars.
+    rings, open circles, dashed rings, or names of nearby stars.
     - The picked star keeps its ring and name as the camera moves, so it can be found again.
-      The hovered star's ring is fainter (0.55), as in the neighborhood.
+      The hovered star's ring is fainter (0.55).
+    - **Names** (`labels.ts`, `drawStarLabels` in `map.ts`) go to the picked, measured and hovered
+      stars first, placed even where nothing is free, then to the landmarks, each where it
+      overlaps no name placed before it.
+      - A name already showing tries its own spot first, so names don't trade places as the view
+        turns. Each fades in and out over 180 ms; `drawMap` returns whether one is still fading,
+        and StarMap keeps drawing until done.
+      - Names are outlined in the night's color rather than shadowed: readable over a crowd.
     - **The landmarks** (`landmarks.ts`, chosen by hand on 2026-12-05 and 2026-12-06) are
       named wherever there's room, a little fainter than a pick, so a reader can tell where
       the stars they know are. Add a name there to name one more.
@@ -3480,8 +3324,18 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       guardrails, under Operations). `pnpm ingest gaia-octree-upload` puts it there
       (`ingest/README.md`), each file immutable for a year, so a new build goes under a new
       version and `FIELD_BASE` follows it.
-    - Where the octree can't be reached, the app draws no field and loads the nearby-stars
-      catalogs' stars around wherever the camera settles, as the neighborhood does.
+    - **Where the octree can't be reached,** the app draws no field and loads the nearby-stars
+      catalogs' stars around wherever the camera settles (`useExploration.ts`, `explore.ts`):
+      - The map reports a settle (`onSettle`) once the focus and distance have held for 400 ms.
+        It loads a sphere around the focus about as wide as the camera's distance (4 to 25 pc,
+        `exploreRadius`) from `GET /sky/nearby`, up to 8 pages of 1,000 (`starsAround` in
+        `server/gaia.ts`).
+      - Nothing loads within the map's own 20 ly, nor where a loaded sphere holds the new one's
+        middle half (`covered`), nor past the table's reach, about 100 pc from the Sun
+        (`reachable`), where a notice says so.
+      - Past 50,000 explored stars the oldest go first. A sphere counts as loaded only once
+        every page of it came, and while all its stars are kept (`intact`). Otherwise settling
+        there loads it again.
     - Measured on 2026-12-05 in a fresh desktop browser: the opening view fetches 124 files
       (82 MB, 7.5 MB of it the index), and three minutes of the movie about 300 (110 MB).
   - **Which nodes** (`lod.ts`): brightest first as seen from the camera, until the star budget
@@ -3576,7 +3430,42 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     - A quiet sky has no speckle and no bright young stars of its own (`grain`, `bright`),
       which passed for more stars, and nothing in it gets much brighter than the band seen
       from the Sun (about 28 of 255).
-    - Without a field (no octree served, or no WebGL2), the neighborhood's rule holds.
+    - Without a field (no octree served, or no WebGL2), the map's own stars fade as the camera
+      leaves them (`scales`), and the sky brightens gradually to full at 6 kpc.
+  - **The Milky Way behind the stars** (`galaxy/`) is drawn on a canvas of its own, from the
+    map's camera (`galaxyView` in `map.ts`), so the two always agree.
+    - Near the Sun it is the real sky: Gaia's EDR3 colour map (ESA/Gaia/DPAC, CC BY-SA 3.0 IGO,
+      credited on the frame and below it), in galactic coordinates like the map.
+      `uv run frontend/scripts/build-sky-map.py <source png>` builds `public/sky/gaia-edr3/`
+      (3.3 MB) from ESA's 16000 × 8000 equirectangular PNG: luma in eight tiles at 8192 × 4096,
+      chroma at a quarter, so it takes about 40 MB of GPU memory.
+    - Behind the stars the sky is quiet (`quiet` in `galaxyView`): read from coarse mip levels,
+      black below a high floor, and faint, so only the band's broad glow shows, brightest toward
+      the galactic center, and nothing in it passes for a star.
+    - Farther out it is a model (`galaxy/model.ts`), marched through in the shader. The Sun is
+      8.15 kpc from the center, the R0 that Reid et al. (2019) assume for their arm fits, and
+      20.8 pc above the plane. The arms are their fits over their data; past it, each of the
+      four runs on nearly as bright at one pitch (`WIND`, 12.5°), in to the bar and out to the
+      disk's edge, so the far side, which nobody has mapped, winds out as the near side does.
+      The bar and disk follow Bland-Hawthorn & Gerhard (2016). Most of the light is the old
+      disk, speckled like unresolved stars; the arms are brighter bands in it (about 2:1),
+      fading outward. `model.test.ts` pins the Sun between the Sagittarius–Carina and Perseus
+      arms, at the Local Arm's inner edge, and four arms or more at every azimuth.
+    - **Its colors are exaggerated, as artists' renderings are** (`shaders.ts`), so it isn't
+      only white: the old disk golden toward the center and blue-gray outward, the arms blue
+      with sparse bright stars, HII nebulae a few hundred parsecs across in red-pink, and dust
+      that reddens what it dims, so its lanes read brown. Up close, the HII regions break into
+      clumps within those nebulae.
+    - It renders a still frame at up to 3.7 million pixels (a full 1440p screen). While the
+      model moves it draws at most 2.5 million, and fewer on a GPU that can't hold about 40
+      fps. It draws one frame at full resolution once the view stops.
+    - Each ray takes 24 to 96 samples, depending on how much of the disk it crosses.
+    - **In its shaders, sample textures with explicit levels or gradients** (`textureLod`,
+      `textureGrad`), and take `dFdx`/`dFdy` outside branches and loops. On Windows, Chrome
+      and Edge compile WebGL to Direct3D through ANGLE, which flattens a branch holding an
+      implicit-derivative sample. The whole galaxy march then ran at every pixel even where
+      `uModel` was 0, costing 25 ms per frame at 1440p instead of 0.1.
+    - Without WebGL2 (or on a software renderer) the map stays on black.
   - **Keep the field off the page's render path.** Its counts and requests reach the page
     through stores (`field/status.ts`, `field/requests.ts`) that only the lines showing them
     read. When the counts were the app's state, each update (up to twice a second while
@@ -3589,9 +3478,9 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     star's DR3 counterpart (`dr3_source_id`) in `dr3/<key>.bin`, 0 where it has none; a DR3
     one, `ids/<key>.bin`. Drawn twice, a star would be twice as bright. While the field is
     ready nothing is explored.
-  - **The movie tours the Gaia field, kiloparsecs around the Sun** (`movie.ts`, 2026-12-06),
-    not the neighborhood's 48 pc. M or the dock's Tour button starts it, and it stops as the
-    neighborhood's does.
+  - **The movie tours the Gaia field, kiloparsecs around the Sun** (`movie.ts`, 2026-12-06), with
+    the interface hidden, and the cursor too once still. M or the dock's Tour button starts it.
+    Any key but F, a press or a scroll stops it where it is, the interface as it was before.
     - **Where it goes** is read from the octree's index alone (`field/places.ts`, the loader's
       `populated()`). Its 256 pc cubes are binned by direction (12 of galactic longitude) and
       distance from the Sun (shells out to 4.5 kpc). Each bin gives its most populated cube
@@ -3708,9 +3597,14 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
   G. It is the first app built for teaching: OpenStax *Astronomy 2e* sections 18.4 (the
   diagram), 18.1 (the census) and 19.2 (parallax).
   - **Data.** It loads `GET /stars/all` once (`useStars.ts`), through its own relay at
-    `/apps/hr/stars.arrow` and the app label `hr`, and reads it with the neighborhood's
-    `readAllStars`. `placeStars` (`plot.ts`) keeps the 324,464 rows with an absolute G and
-    a color as typed arrays. The 7,540 others aren't plotted, and a notice says so.
+    `/apps/hr/stars.arrow` and the app label `hr`, and reads it with
+    `readAllStars` (`nearby/allStars.ts`). `placeStars` (`plot.ts`) keeps the 324,464 rows with
+    an absolute G and a color as typed arrays. The 7,540 others aren't plotted, and a notice
+    says so.
+    - The relay (`routes/apps/hr/stars[.]arrow.ts`) is gzipped by the runtime to about 12 MB,
+      since Cloudflare doesn't compress Arrow's media type. `wrangler dev` and the Vite plugin
+      send it uncompressed, renaming the header `mf-content-encoding`.
+    - Arrow's reader is a lazy chunk of its own, 39 KB gzipped.
     - **The diagram says while it loads** (`viewport/StageStatus.tsx`): a spinner and
       the megabytes received, centered in the free area, or why the stars didn't load. The
       stream takes a second to a few, and the plot was empty meanwhile. The server's page
@@ -3761,7 +3655,7 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     - `HOME` reaches absolute G −9 for them. "Supergiants" joins the regions' names, over
       the top of the band, while a marked star is more luminous than absolute G −4.5.
   - **A picked star's values** come from `GET /sky/nearby` for a 0.001 pc sphere at its
-    place (`useRecord`), as the neighborhood's bulk stars do, and are printed as published.
+    place (`useRecord`), picked out by its key, and are printed as published.
     A hovered star shows only its name, since the stream's values are float32.
   - **The stars are drawn on the GPU** (`gpuStars.ts`, WebGL2, 2026-12-19), at the screen's own
     resolution while the view moves too, up to 8.3 million pixels. Each adds its color to the
@@ -3772,8 +3666,7 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       resolution each way while the view moved, which the user found soft.
     - **It's built as the Milky Way map's star layer is:** a quad per star, their light added up
       in a half-float target, then one pass onto the canvas. The two share `lib/webgl.ts` (a
-      program, the float target, the full-view triangle) and nothing of their looks. The
-      neighborhood keeps its own copies.
+      program, the float target, the full-view triangle) and nothing of their looks.
     - **Where there's no GPU to draw with, `splat.ts` still does** (`cpuStars` in
       `painter.ts`), as before: no WebGL2, only a software renderer, no float target, or a lost
       context. The selection's sphere (`SkyInset`) is always drawn by it.
@@ -3790,8 +3683,8 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       edge sharpening to one pixel by twice that size (`pointOf`). A Gaussian that large looked
       blurred.
   - **The top and right axes are readings, not data** (`scales.ts`): the spectral class and
-    temperature of a main-sequence star of each color (the neighborhood's color table,
-    inverted), and luminosity in the G band with the Sun as 1.
+    temperature of a main-sequence star of each color (`nearby/stars.ts`'s color
+    table, inverted), and luminosity in the G band with the Sun as 1.
   - **Lines of constant radius** treat a star as a blackbody at 622 nm at that temperature,
     scaled from the Sun. They're good to a few tenths of a magnitude, and the page says so.
   - **The panel's counts** (`census` in `plot.ts`) are the page's own: stars plotted, the
@@ -3803,8 +3696,8 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     - Its card downloads the selected stars as CSV (`export.ts`): catalog, record, name,
       designation, color, absolute G, distance, parallax over error and planet count, as the
       stream holds them. A float32 is written with the fewest digits that give it back.
-  - **A picked star's card links to the other apps:** the lookup, the neighborhood, the size
-    comparison beside the Sun when it has a radius, and the system viewer when it has
+  - **A picked star's card links to its page,** and to the stars nearest it there, to the size
+    comparison beside the Sun when it has a radius, and to the system viewer when it has
     planets. For the radius, each pick asks for the star's object and classifications
     (`starObject` in `server/hr.ts`), which join the API calls.
   - **It runs a lab's activity when a page hands it one** (`HrView`'s `lab` prop, `HrLab`):
@@ -3873,7 +3766,7 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
       15 px at the sides (left out on a phone). `fit` keeps a deeper margin under the
       figure for it (`MARGIN.bottom`), so the figure sits above the box's middle.
   - **The sky behind** (`sky.ts`, `SkyBackdrop.tsx`) is a canvas across the frame.
-    - **The glow is the real Milky Way.** It reads the neighborhood's Gaia EDR3 map
+    - **The glow is the real Milky Way.** It reads the Milky Way map's Gaia EDR3 sky
       (`public/sky/gaia-edr3/`, luma only), reprojected to the chart of the one shown:
       each 4 px cell of the frame goes back through the chart's fit and projection
       (`unproject`) to ICRS, to galactic coordinates, to a map pixel. So Cygnus lies along

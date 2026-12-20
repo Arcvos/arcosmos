@@ -79,11 +79,11 @@ function NearestStarsPage() {
         <p>
           Each distance is worked out from the star's parallax, its yearly shift against the distant
           sky, and rounded to its uncertainty. The{" "}
-          <Link to="/apps/neighborhood" className={LINK}>
-            stellar neighborhood
+          <Link to="/apps/hr" className={LINK}>
+            H–R diagram
           </Link>{" "}
-          maps all {total.toLocaleString("en-US")} stars of the table these come from, out to about
-          100 parsecs.
+          plots the {total.toLocaleString("en-US")} stars of the table these come from, out to about
+          100 parsecs, and each star's own page lists the stars nearest it.
         </p>
       </PageHeading>
 

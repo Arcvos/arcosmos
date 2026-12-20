@@ -40,8 +40,7 @@ function AppsSection() {
           </h2>
           <p className="text-lg leading-relaxed text-foreground/85">
             Free apps built on the same API, on real catalog data: compare the sizes of stars, fly
-            through 3D maps of the stars around the Sun, and explore the Hertzsprung–Russell
-            diagram.
+            through a 3D map of the Milky Way, and explore the Hertzsprung–Russell diagram.
           </p>
         </div>
         <AppCards />

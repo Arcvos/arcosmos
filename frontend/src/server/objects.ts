@@ -1,10 +1,17 @@
 import { createServerFn } from "@tanstack/react-start";
+import { mayBeNearby } from "#/components/apps/nearby/reach";
 import { queryOfKey, sectionOf, type ObjectPath } from "#/lib/object-paths";
 import { api, apiOrigin, identifierParam } from "./api";
-import { fetchObject as fetchAs, isOwnSlug, objectKey } from "./object-keys";
+import { fetchObject as fetchAs, isOwnSlug, objectKey, type ObjectBody } from "./object-keys";
 
 /** SIMBAD hierarchy links per page, for the object lookup app. */
 export const HIERARCHY_PAGE = 50;
+
+/** The stars around a star that its page lists: how far out, and how many it opens with. */
+export const NEARBY_QUERY = { radius: "20 ly", limit: "10" } as const;
+
+/** How many more of them each further page brings. */
+const NEARBY_PAGE = 50;
 
 /**
  * GET /api/v1/objects/:identifier for a name, designation or object id, relayed as the
@@ -25,28 +32,33 @@ function fetchObject(query: string) {
 }
 
 /**
- * A resolved object's classifications and the first page of its SIMBAD hierarchy in each
- * direction. They're requested by its id, so they describe the same object even when the
+ * A resolved object's classifications, the first page of its SIMBAD hierarchy in each
+ * direction, and the stars nearest it, where the nearby-stars table may hold it (null where
+ * it can't). They're requested by its id, so they describe the same object even when the
  * query could name others.
  */
-async function relatedOf(id: string) {
+async function relatedOf(object: Extract<ObjectBody, { data: unknown }>["data"]) {
   const objects = api("lookup").objects[":identifier"];
-  const param = identifierParam(id);
+  const param = identifierParam(object.id);
   const page = { limit: String(HIERARCHY_PAGE) };
   // Awaited one by one inside: `.then(res => res.json())` doesn't type-check, as each
   // response is a union of one type per status.
-  const [classifications, members, parents] = await Promise.all([
+  const [classifications, members, parents, nearby] = await Promise.all([
     (async () => (await objects.classifications.$get({ param })).json())(),
     (async () => (await objects.members.$get({ param, query: page })).json())(),
     (async () => (await objects.parents.$get({ param, query: page })).json())(),
+    (async () =>
+      mayBeNearby(object)
+        ? (await objects.nearby.$get({ param, query: NEARBY_QUERY })).json()
+        : null)(),
   ]);
-  return { classifications, members, parents };
+  return { classifications, members, parents, nearby };
 }
 
 /**
  * What the object lookup app shows for one query, in one round trip: the object, and once
- * it resolves, its classifications and hierarchy (relatedOf). Every body is relayed as the
- * API returns it.
+ * it resolves, its classifications, hierarchy and nearest stars (relatedOf). Every body is
+ * relayed as the API returns it.
  */
 export const lookupObject = createServerFn({ method: "GET" })
   .validator((query: string) => query)
@@ -55,7 +67,7 @@ export const lookupObject = createServerFn({ method: "GET" })
     // The page shows the calls it made, so a reader can repeat them against the API.
     const origin = apiOrigin();
     if ("error" in object) return { origin, object, related: null };
-    return { origin, object, related: await relatedOf(object.data.id) };
+    return { origin, object, related: await relatedOf(object.data) };
   });
 
 /** The page an object is known by (lib/object-paths.ts): its type's section, and its key. */
@@ -101,7 +113,7 @@ export const viewObjectPage = createServerFn({ method: "GET" })
       : await verifiedPath(object.data);
     if (path.section !== section || path.key !== key) return { moved: path };
     // The page's own key, checked to resolve back to the object, for links that name it.
-    return { moved: null, origin, query, object, related: await relatedOf(object.data.id), key };
+    return { moved: null, origin, query, object, related: await relatedOf(object.data), key };
   });
 
 /** A further page of an object's SIMBAD hierarchy, members or parents, by its cursor. */
@@ -112,5 +124,16 @@ export const listHierarchy = createServerFn({ method: "GET" })
     const args = { param: identifierParam(id), query: { limit: String(HIERARCHY_PAGE), cursor } };
     const res =
       direction === "members" ? await objects.members.$get(args) : await objects.parents.$get(args);
+    return res.json();
+  });
+
+/** A further page of the stars around a star, nearest first, by its cursor. */
+export const listNearby = createServerFn({ method: "GET" })
+  .validator((input: { id: string; cursor: string }) => input)
+  .handler(async ({ data: { id, cursor } }) => {
+    const res = await api("lookup").objects[":identifier"].nearby.$get({
+      param: identifierParam(id),
+      query: { ...NEARBY_QUERY, limit: String(NEARBY_PAGE), cursor },
+    });
     return res.json();
   });

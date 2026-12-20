@@ -4,7 +4,7 @@
 // B and A stars, white for F, yellow for G, orange for K, red-orange for M. The body keeps the
 // star's own color at its middle, so only the light around it is exaggerated. Shared by the
 // star layer's shaders and map.ts's 2D drawing, so they match.
-import type { Rgb } from "../stars";
+import type { Rgb } from "#/components/apps/nearby/stars";
 
 /**
  * The glow's color, sRGB, by where the star's color lies along the blackbody curve: its blue

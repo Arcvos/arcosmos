@@ -6,7 +6,7 @@
 //
 // Lengths are parsecs, in the map's frame (stars.ts): from the map's center, galactic axes.
 import { modelToMap } from "./galaxy/model";
-import type { Vec3 } from "./stars";
+import type { Vec3 } from "#/components/apps/nearby/space";
 
 export interface Camera {
   /** The point the camera orbits and looks at. */

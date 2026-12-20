@@ -2,7 +2,7 @@
 // screen, and its height below the site header but for a strip showing that the page goes on
 // (on a phone, all of it below the header). The app's interface sits over it (Interface.tsx):
 // the search, a card for the result and what's picked, and a dock of tools. Apps whose output
-// is a picture (the neighborhood map, the object portrait, the orbit diagram) use it;
+// is a picture (the Milky Way map, the object portrait, the orbit diagram) use it;
 // everything else the app shows follows below it on the page (PageBody).
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";

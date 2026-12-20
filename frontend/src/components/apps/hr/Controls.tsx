@@ -1,5 +1,5 @@
 import { Hint } from "#/components/apps/parts";
-import { LY_PER_PC } from "#/components/apps/neighborhood/stars";
+import { LY_PER_PC } from "#/components/apps/nearby/space";
 import { Slider, ToggleButton } from "#/components/ui/controls";
 import { NAKED_EYE_G } from "./plot";
 import { DISTANCES, QUALITIES, type HrSearch } from "./search";

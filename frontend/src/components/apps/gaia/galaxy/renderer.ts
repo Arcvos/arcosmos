@@ -1,7 +1,7 @@
 // Draws the Milky Way behind the Gaia map, with WebGL2 (shaders.ts): Gaia's
 // real sky near the Sun, the model (model.ts) farther out. Loaded only in the browser, when
 // the map mounts, so none of it reaches the server bundle.
-import type { Vec3 } from "../stars";
+import type { Vec3 } from "#/components/apps/nearby/space";
 import { BAR, MAX_PIECES, pieceUniforms } from "./model";
 import { FACE, FACE_HALF, FACE_SIZE, SKY, VERTEX } from "./shaders";
 import { NOISE_SIZE } from "#/components/apps/portrait/shaders";

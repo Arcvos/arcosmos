@@ -4,8 +4,8 @@
 // The diagram marks those from the API's estimate of their Gaia G and BP - RP, and names the
 // ones the nearby-stars table already holds at their own point. They are picked for being
 // bright, not for being near, so they are never counted with the nearby stars.
-import { isProperName } from "#/components/apps/neighborhood/names";
-import { starColor, type Rgb } from "#/components/apps/neighborhood/stars";
+import { isProperName } from "#/components/apps/nearby/names";
+import { starColor, type Rgb } from "#/components/apps/nearby/stars";
 import type { viewDiagram } from "#/server/hr";
 import { indexOfRow, rowOfKey, type Filters, type Plotted } from "./plot";
 

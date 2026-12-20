@@ -5,34 +5,9 @@ import {
   insideSearch,
   intact,
   reachable,
-  sphereQuery,
   VOLUME_RADIUS_PC,
 } from "./explore";
-import { heliocentric, icrsOf, type Vec3 } from "./stars";
-
-describe("icrsOf", () => {
-  it("inverts heliocentric, for points all over the sky", () => {
-    for (const [ra, dec, d] of [
-      [0, 0, 10],
-      [217.39, -62.68, 1.3],
-      [101.29, -16.72, 2.64],
-      [359.9, 89.5, 50],
-      [180, -89.9, 3],
-    ]) {
-      const back = icrsOf(heliocentric({ ra, dec }, d));
-      expect(back.ra).toBeCloseTo(ra, 9);
-      expect(back.dec).toBeCloseTo(dec, 9);
-      expect(back.distancePc).toBeCloseTo(d, 9);
-    }
-  });
-
-  it("puts the galactic center at its ICRS place", () => {
-    // l = 0, b = 0 is at RA 266.405, Dec -28.936 (ICRS, in Astropy's galactic frame).
-    const { ra, dec } = icrsOf([8000, 0, 0]);
-    expect(ra).toBeCloseTo(266.405, 2);
-    expect(dec).toBeCloseTo(-28.936, 2);
-  });
-});
+import type { Vec3 } from "#/components/apps/nearby/space";
 
 describe("exploration", () => {
   it("counts a sphere as loaded only while all its stars are kept", () => {
@@ -74,18 +49,5 @@ describe("exploration", () => {
     expect(reachable([10, 50, 0], 10, sun)).toBe(true);
     expect(reachable([10, VOLUME_RADIUS_PC + 9, 0], 10, sun)).toBe(true);
     expect(reachable([10, VOLUME_RADIUS_PC + 11, 0], 10, sun)).toBe(false);
-  });
-
-  it("asks GET /sky/nearby for the sphere where the map has it", () => {
-    // A star 2.64 pc away toward Sirius, on a map centered 1.3 pc away toward Alpha Centauri.
-    const center = heliocentric({ ra: 217.39, dec: -62.68 }, 1.3);
-    const sun: Vec3 = [-center[0], -center[1], -center[2]];
-    const sirius = heliocentric({ ra: 101.29, dec: -16.72 }, 2.64);
-    const onMap: Vec3 = [sirius[0] + sun[0], sirius[1] + sun[1], sirius[2] + sun[2]];
-    const q = sphereQuery({ center: onMap, radius: 7.5 }, sun);
-    expect(Number(q.ra)).toBeCloseTo(101.29, 5);
-    expect(Number(q.dec)).toBeCloseTo(-16.72, 5);
-    expect(q.distance).toBe("2.6400 pc");
-    expect(q.radius).toBe("7.500 pc");
   });
 });

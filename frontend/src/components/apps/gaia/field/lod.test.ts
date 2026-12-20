@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { Vec3 } from "../stars";
+import type { Vec3 } from "#/components/apps/nearby/space";
 import { distanceTo, inView, magnitudeOf, select, type FieldEye } from "./lod";
 import { cubeOf, parseIndex } from "./octree";
 import { testIndex } from "./testIndex";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { starColor } from "../stars";
+import { starColor } from "#/components/apps/nearby/stars";
 import { glowColor } from "./palette";
 
 describe("glowColor", () => {

@@ -20,13 +20,14 @@ import {
 } from "#/components/apps/viewport/ViewportPanel";
 import { Card } from "#/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
-import { HIERARCHY_PAGE } from "#/server/objects";
+import { HIERARCHY_PAGE, NEARBY_QUERY } from "#/server/objects";
 import { catalogShortName, formatDec, formatRa } from "#/components/apps/format";
 import { Hint, ReferenceLink, ResolutionNote, SourceLabel, Stat } from "#/components/apps/parts";
 import { ClassificationsPanel } from "./ClassificationsPanel";
 import { keyFacts } from "./facts";
 import { IdentifiersPanel } from "./IdentifiersPanel";
 import { MeasurementsPanel } from "./MeasurementsPanel";
+import { hasNearbyStars, NearbyStars } from "./NearbyStars";
 import { CompareLink, ObjectActions } from "./ObjectActions";
 import { RadiusBlock } from "./RadiusBlock";
 import { RelationsPanel } from "./RelationsPanel";
@@ -37,7 +38,7 @@ import type { ObjectBody, ObjectData, Related } from "./types";
 /**
  * A resolved object. With a portrait (stars, brown dwarfs, neutron stars, black holes) it
  * fills a Viewport, the panel over it; without one the panel heads the page. Below come how
- * the query was resolved, an overview, and a tab per facet.
+ * the query was resolved, an overview, the stars nearest a nearby star, and a tab per facet.
  */
 export function ObjectView({
   q,
@@ -108,6 +109,22 @@ export function ObjectView({
       body: related.parents,
     },
   ];
+  const { nearby } = related;
+  if (nearby) {
+    calls.push({
+      label: "Nearest stars",
+      path: `/objects/${object.id}/nearby?${new URLSearchParams(NEARBY_QUERY).toString().replaceAll("+", "%20")}`,
+      body: nearby,
+    });
+  }
+  // The Sources tab credits every catalog the page draws on, its nearest stars' too.
+  const credited =
+    nearby && "data" in nearby
+      ? [
+          ...catalogs,
+          ...nearby.metadata.catalogs.filter((c) => !catalogs.some((own) => own.id === c.id)),
+        ]
+      : catalogs;
 
   const derivedDistance = object.derived.find((d) => d.quantity === "distance");
   const figure = distanceFigure({
@@ -147,7 +164,14 @@ export function ObjectView({
     ),
     figure,
     detail: figure ? `${figure.value} light-years` : undefined,
-    actions: <ObjectActions object={object} whiteDwarf={whiteDwarf} objectKey={objectKey} />,
+    actions: (
+      <ObjectActions
+        object={object}
+        whiteDwarf={whiteDwarf}
+        objectKey={objectKey}
+        nearbyStars={hasNearbyStars(nearby)}
+      />
+    ),
     facts: keyFacts(object, catalogs, { whiteDwarf }),
     origin,
     calls,
@@ -207,6 +231,9 @@ export function ObjectView({
         </div>
       </Card>
 
+      {/* Keyed by object, so the rows loaded start over on each. */}
+      {hasNearbyStars(nearby) && <NearbyStars key={object.id} object={object} nearby={nearby} />}
+
       <Tabs defaultValue="measurements">
         <TabsList>
           <TabsTrigger value="measurements" count={object.measurements.length}>
@@ -221,7 +248,7 @@ export function ObjectView({
           <TabsTrigger value="classifications" count={classifications}>
             Classifications
           </TabsTrigger>
-          <TabsTrigger value="sources" count={catalogs.length}>
+          <TabsTrigger value="sources" count={credited.length}>
             Sources
           </TabsTrigger>
         </TabsList>
@@ -238,7 +265,7 @@ export function ObjectView({
           <ClassificationsPanel body={related.classifications} catalogs={catalogs} />
         </TabsContent>
         <TabsContent value="sources">
-          <SourcesPanel sources={object.sources} catalogs={catalogs} />
+          <SourcesPanel sources={object.sources} catalogs={credited} />
         </TabsContent>
       </Tabs>
     </>

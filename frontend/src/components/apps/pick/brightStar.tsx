@@ -1,8 +1,8 @@
 // What the card says of one of the sky's brightest stars, from Hipparcos (GET /stars/bright).
 import type { CatalogInfo } from "api/rpc";
 import { derivedDistanceNote, distanceSource } from "#/components/apps/lookup/summary";
-import { starColor } from "#/components/apps/neighborhood/stars";
-import { QuantityValue } from "#/components/apps/neighborhood/values";
+import { starColor } from "#/components/apps/nearby/stars";
+import { QuantityValue } from "#/components/apps/pick/values";
 import type { CardNote } from "#/components/apps/viewport/card";
 import type { viewGaia } from "#/server/gaia";
 import { derived, distanceFromSun, percent, positionValues, type StarInfo } from "./starInfo";

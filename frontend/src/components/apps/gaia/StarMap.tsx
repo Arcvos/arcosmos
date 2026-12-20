@@ -59,7 +59,8 @@ import {
 import { movie as playMovie, movieSetOf } from "./movie";
 import { PerfReadout, usePerfStore } from "./PerfReadout";
 import { OWN_NODE, startStarLayer, type FieldPass, type StarLayer } from "./starlayer/renderer";
-import type { MapStar, Vec3 } from "./stars";
+import type { MapStar } from "./stars";
+import type { Vec3 } from "#/components/apps/nearby/space";
 
 /** Radians per second the map turns until it's touched. */
 const AUTO_TURN = 0.05;
@@ -191,7 +192,7 @@ export interface FieldLocator {
  * Three canvases share the camera, back to front:
  * - the Milky Way (galaxy/): the real sky around the neighborhood, the model Galaxy beyond;
  * - the stars, on the GPU (starlayer/), every one in a few calls, picked on the GPU too;
- * - the grid, labels and brackets, on a 2D canvas (map.ts, drawMap), which takes the input.
+ * - the rings, names and measurement, on a 2D canvas (map.ts, drawMap), which takes the input.
  *   Where WebGL2 can't draw the stars, it draws them too.
  */
 export function StarMap({

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { heliocentric } from "../stars";
+import { heliocentric } from "#/components/apps/nearby/space";
 import type { FieldSample } from "./octree";
 import { placeInField, type RecordColumn } from "./place";
 

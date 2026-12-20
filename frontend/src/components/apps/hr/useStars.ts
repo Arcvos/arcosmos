@@ -1,13 +1,13 @@
 // The H-R diagram's stars: every row of the nearby-stars table, from GET /stars/all, which
-// this site relays at STARS_URL. Loaded once per page load, read with the neighborhood's
-// reader of the same stream, and placed on the diagram (plot.ts). Also the full record of a
-// picked star, fetched as it's picked, since the stream holds only what drawing needs.
+// this site relays at STARS_URL. Loaded once per page load, read by nearby/allStars.ts, and
+// placed on the diagram (plot.ts). Also the full record of a picked star, fetched as it's
+// picked, since the stream holds only what drawing needs.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ApiCall } from "#/components/apps/ApiCallsSheet";
-import { keyOfRow, readAllStars } from "#/components/apps/neighborhood/allStars";
-import { sphereQuery } from "#/components/apps/neighborhood/explore";
-import { starKey } from "#/components/apps/neighborhood/stars";
-import type { NearbyStar } from "#/components/apps/neighborhood/types";
+import { keyOfRow, readAllStars } from "#/components/apps/nearby/allStars";
+import { sphereQuery } from "#/components/apps/nearby/space";
+import { starKey } from "#/components/apps/nearby/stars";
+import type { NearbyStar } from "#/components/apps/nearby/types";
 import { starRecord } from "#/server/hr";
 import { placeStars, type Plotted } from "./plot";
 

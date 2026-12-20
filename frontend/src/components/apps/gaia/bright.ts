@@ -13,7 +13,9 @@
 // at J2016.0 and DR4's at J2017.5, so the sightline is wide enough for the brightest stars'
 // proper motions (Arcturus moves 2.3" a year: 60" by DR4's epoch). A star the nearby-stars
 // catalogs hold and the map draws already is left to them.
-import { heliocentric, starColor, starSize, type MapStar, type Vec3 } from "./stars";
+import { heliocentric, type Vec3 } from "#/components/apps/nearby/space";
+import { starColor } from "#/components/apps/nearby/stars";
+import { starSize, type MapStar } from "./stars";
 import type { FieldSightline } from "./field/loader";
 import type { BrightStar } from "./types";
 
@@ -122,7 +124,6 @@ export function brightMapStars(
         uncertain: false,
         label: l.label,
         named: l.star.object !== null,
-        popular: false,
         point: { absG: l.absG, bpRp },
       },
     ];

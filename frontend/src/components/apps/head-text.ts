@@ -4,7 +4,7 @@
 
 /**
  * The words before a panel's title in its H1, with what joins them: a space after a word
- * that leads into the title ("Stellar neighborhood of"), else a colon.
+ * that leads into the title ("Planets of"), else a colon.
  */
 export function headingLead(lead: string) {
   return /\b(of|around|to|near|in|on)$/i.test(lead) ? `${lead} ` : `${lead}: `;

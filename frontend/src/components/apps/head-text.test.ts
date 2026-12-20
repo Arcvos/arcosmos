@@ -3,7 +3,6 @@ import { counted, distanceWords, headingLead, inProse, listInProse, lookupHead }
 
 describe("headingLead", () => {
   it("runs an eyebrow that leads into the title straight on", () => {
-    expect(headingLead("Stellar neighborhood of")).toBe("Stellar neighborhood of ");
     expect(headingLead("Gaia DR4 around")).toBe("Gaia DR4 around ");
     expect(headingLead("Planets of")).toBe("Planets of ");
   });

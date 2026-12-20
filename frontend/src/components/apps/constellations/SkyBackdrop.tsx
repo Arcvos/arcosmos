@@ -59,7 +59,7 @@ function loadTile(tile: number): Promise<Uint8Array> {
  * points of light over it, more of them where the glow is brighter.
  *
  * The glow is real. The points are decoration: the map has no single stars in it (they
- * were filtered out, so that none passes for a star on the stellar neighborhood's map),
+ * were filtered out, so that none passes for a star on the Milky Way map),
  * and the API holds no catalog of the sky's faint stars to draw them from. They are kept
  * far fainter and smaller than any star of a figure, and the page says what they are.
  */

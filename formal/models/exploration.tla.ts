@@ -1,8 +1,7 @@
-// A sphere the maps count as loaded has its stars on the map, though requests fail and the
+// A sphere the Milky Way map counts as loaded has its stars on it, though requests fail and the
 // oldest stars go to make room. Otherwise settling there again would load nothing.
-// @models frontend/src/components/apps/neighborhood/useExploration.ts MAX_EXPLORED intact failed
 // @models frontend/src/components/apps/gaia/useExploration.ts MAX_EXPLORED intact failed
-// @models frontend/src/components/apps/neighborhood/explore.ts intact
+// @models frontend/src/components/apps/gaia/explore.ts intact
 // @control A_FAILURE_ISNT_LOADED=false breaks aSphereCountedLoadedHasItsStars
 // @control FORGETS_EVERY_SPHERE_THAT_LOST_STARS=false breaks aSphereCountedLoadedHasItsStars
 //

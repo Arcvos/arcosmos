@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import { FLAG_HIDDEN, FLAG_NO_G, RECORD_BYTES } from "#/components/apps/gaia/field/octree";
 import { projector } from "#/components/apps/gaia/map";
-import { heliocentric } from "#/components/apps/gaia/stars";
-import type { NearbyBody, NearbyStar } from "#/components/apps/gaia/types";
+import { heliocentric } from "#/components/apps/nearby/space";
+import type { NearbyBody, NearbyStar } from "#/components/apps/nearby/types";
 import { GULF_SPAN } from "./chain";
 import {
   acrossEnds,

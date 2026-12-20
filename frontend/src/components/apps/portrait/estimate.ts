@@ -7,7 +7,7 @@
 // The Gaia app's card and the star's own page both draw it through portraitWithEstimate, from
 // the object's own values, so the two always agree.
 import { distanceModulusPc } from "@arcosmos/astronomy";
-import { colorTemperature } from "#/components/apps/gaia/stars";
+import { colorTemperature } from "#/components/apps/nearby/stars";
 import type { Classification, ObjectData } from "#/components/apps/lookup/types";
 import { portraitOf, withArticle, type AssumedType, type Portrait } from "./portrait";
 import type { SizeClass } from "./spectral";

@@ -19,7 +19,7 @@ import {
   type Camera,
   type View,
 } from "./camera";
-import type { Vec3 } from "./stars";
+import type { Vec3 } from "#/components/apps/nearby/space";
 
 const view: View = { width: 1200, height: 800 };
 const limits = { min: 0.1, max: 1e5 };

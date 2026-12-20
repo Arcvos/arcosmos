@@ -27,17 +27,11 @@ import { FLAG_HIDDEN, FLAG_NO_G, RECORD_BYTES } from "#/components/apps/gaia/fie
 import { modelToMap, R0 } from "#/components/apps/gaia/galaxy/model";
 import { ownLandmarks } from "#/components/apps/gaia/landmarks";
 import { projector } from "#/components/apps/gaia/map";
-import {
-  centerKey,
-  LY_PER_PC,
-  starColor,
-  starKey,
-  starSize,
-  toMapStars,
-  type MapStar,
-  type Vec3,
-} from "#/components/apps/gaia/stars";
-import type { BrightBody, NearbyBody, NearbyCenter } from "#/components/apps/gaia/types";
+import { centerKey, starColor, starKey } from "#/components/apps/nearby/stars";
+import { LY_PER_PC, type Vec3 } from "#/components/apps/nearby/space";
+import { starSize, toMapStars, type MapStar } from "#/components/apps/gaia/stars";
+import type { BrightBody } from "#/components/apps/gaia/types";
+import type { NearbyBody, NearbyCenter } from "#/components/apps/nearby/types";
 import { SUN } from "#/components/apps/hr/scales";
 import { GULF_SPAN, type Area } from "./chain";
 
@@ -660,7 +654,6 @@ function sunStar(center: NearbyCenter): MapStar {
     uncertain: false,
     label: center.object.canonical_name,
     named: true,
-    popular: false,
     point: { absG: SUN.absoluteG, bpRp: SUN.bpRp },
   };
 }

@@ -11,9 +11,8 @@ import {
   vectorFromArray,
 } from "apache-arrow";
 import { describe, expect, it } from "vite-plus/test";
-import { designationOfRow, keyOfRow, packAll, readAllStars } from "./allStars";
-import { HOLLOW, HOST, STAR_BYTES, UNCERTAIN } from "./starlayer/data";
-import { galactic, heliocentric, starColor, starSize, UNKNOWN_COLOR, type Vec3 } from "./stars";
+import { designationOfRow, keyOfRow, labelOfRow, readAllStars } from "./allStars";
+import { heliocentric } from "./space";
 
 /** A small GET /stars/all stream: the Sun, a CNS5 star with planets, and two GCNS stars. */
 function stream() {
@@ -79,7 +78,7 @@ describe("every star", () => {
     ]);
     expect(Number.isNaN(all.bpRp[0])).toBe(true);
     expect(all.absoluteG[1]).toBeCloseTo(1.4, 5);
-    expect([all.hosts, all.planetTotal]).toEqual([2, 10]);
+    expect(Array.from(all.planets)).toEqual([8, 2, 0, 0]);
     const sirius = heliocentric({ ra: 101.29, dec: -16.72 }, 2.64);
     for (let k = 0; k < 3; k++) expect(all.position[3 + k]).toBeCloseTo(sirius[k], 5);
     expect([0, 1, 2, 3].map((i) => designationOfRow(all, i))).toEqual([
@@ -88,36 +87,13 @@ describe("every star", () => {
       "Gaia DR3 3342921519205065344",
       "Gaia DR3 42",
     ]);
-  });
-
-  it("packs every star but those skipped, around the map's center, with their flags", async () => {
-    const all = await readAllStars(stream());
-    const origin: Vec3 = galactic(50, 0, 0); // a map centered on the third star
-    const bulk = packAll(all, origin, new Set(["cns5:245"]), false);
-    expect(bulk.data.count).toBe(3);
-    expect(Array.from(bulk.rows)).toEqual([0, 2, 3]);
-    const floats = new Float32Array(bulk.data.bytes);
-    const u8 = new Uint8Array(bulk.data.bytes);
-    const flags = (i: number) => u8[i * STAR_BYTES + 15];
-    // The Sun: no G (hollow), planets; the third star at the center; the fourth uncertain.
-    expect(flags(0)).toBe(HOLLOW | HOST);
-    expect(flags(1)).toBe(0);
-    expect(flags(2)).toBe(UNCERTAIN);
-    const at = (i: number) => [0, 1, 2].map((k) => floats[(i * STAR_BYTES) / 4 + k]);
-    at(1).forEach((v) => expect(v).toBeCloseTo(0, 4));
-    at(0).forEach((v, k) => expect(v).toBeCloseTo(-origin[k], 4));
-    expect(bulk.keyAt(1)).toBe("gcns:3342921519205065344");
-    expect(bulk.find("gcns:42")).toBe(2);
-    expect(bulk.find("cns5:245")).toBe(-1); // skipped: the map has it already
-    expect(bulk.find("gcns:999")).toBe(-1);
-    expect(bulk.mapStar(2)).toMatchObject({ key: "gcns:42", uncertain: true, host: false });
-    // Names where the stream has them, else designations; the Sun popular, LSPM not.
-    expect(Array.from(bulk.named)).toEqual([1, 1, 0]);
-    expect([bulk.mapStar(1).label, bulk.mapStar(2).label]).toEqual([
+    // Labels take the name where the stream has one.
+    expect([0, 1, 2, 3].map((i) => labelOfRow(all, i))).toEqual([
+      "Sun",
+      "Sirius",
       "LSPM J0553+1139",
       "Gaia DR3 42",
     ]);
-    expect(bulk.popular.map((s) => s.label)).toEqual(["Sun"]);
   });
 
   it("reads a stream without the Hipparcos columns, from an older API, as all null", async () => {
@@ -126,24 +102,12 @@ describe("every star", () => {
     expect(Array.from(all.absoluteGFromHip).every(Number.isNaN)).toBe(true);
   });
 
-  it("draws a star Gaia has no G for by CNS5's G and G - RP from Hipparcos", async () => {
+  it("reads CNS5's G - RP and absolute G from Hipparcos, for the stars Gaia has no G for", async () => {
     const all = await readAllStars(hipStream());
-    const bulk = packAll(all, [0, 0, 0], new Set(), false);
-    const u8 = new Uint8Array(bulk.data.bytes);
-    const flags = (i: number) => u8[i * STAR_BYTES + 15];
-    // Sirius A by Hipparcos; a brown dwarf with neither, still an open circle.
-    expect([flags(0), flags(1)]).toEqual([0, HOLLOW]);
-    const sirius = bulk.mapStar(0);
-    expect(sirius.size).toBe(starSize(Math.fround(1.83)));
-    expect(sirius.color).toEqual(starColor(null, Math.fround(0.0066)));
-    expect(bulk.mapStar(1)).toMatchObject({ hollow: true, color: UNKNOWN_COLOR });
-  });
-
-  it("packs only planet hosts when asked", async () => {
-    const all = await readAllStars(stream());
-    const bulk = packAll(all, [0, 0, 0], new Set(), true);
-    expect(Array.from(bulk.rows)).toEqual([0, 1]);
-    // Sirius, at G = 1.4 + 5 log10(2.64) - 5, popular too.
-    expect(bulk.popular.map((s) => s.label)).toEqual(["Sun", "Sirius"]);
+    expect(all.gRpFromHip[0]).toBe(Math.fround(0.0066));
+    expect(all.absoluteGFromHip[0]).toBe(Math.fround(1.83));
+    expect(Number.isNaN(all.absoluteG[0])).toBe(true);
+    // A brown dwarf with neither.
+    expect([all.gRpFromHip[1], all.absoluteGFromHip[1]].every(Number.isNaN)).toBe(true);
   });
 });

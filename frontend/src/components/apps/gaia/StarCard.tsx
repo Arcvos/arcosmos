@@ -37,7 +37,7 @@ import { objectLink } from "#/lib/object-routes";
 import { BesideSunDialog } from "./BesideSun";
 import { CloseUpDialog, type CloseUp } from "./CloseUp";
 import { heroInsets } from "./hero";
-import type { Rgb } from "./stars";
+import type { Rgb } from "#/components/apps/nearby/stars";
 
 export function StarCard({
   star,

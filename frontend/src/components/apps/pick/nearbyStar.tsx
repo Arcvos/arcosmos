@@ -1,14 +1,9 @@
 // What the card says of a picked star that is a row of the nearby-stars catalogs (CNS5 and
 // GCNS), on any app's map or diagram of them.
 import type { CatalogInfo } from "api/rpc";
-import {
-  designation,
-  parallaxIsPoor,
-  starColor,
-  starName,
-} from "#/components/apps/neighborhood/stars";
-import type { NearbyStar } from "#/components/apps/neighborhood/types";
-import { QuantityValue, type Quantity } from "#/components/apps/neighborhood/values";
+import { designation, parallaxIsPoor, starColor, starName } from "#/components/apps/nearby/stars";
+import type { NearbyStar } from "#/components/apps/nearby/types";
+import { QuantityValue, type Quantity } from "#/components/apps/pick/values";
 import type { CardNote } from "#/components/apps/viewport/card";
 import {
   derived,
@@ -28,19 +23,13 @@ function parallaxShare(p: Quantity | null | undefined) {
 
 /**
  * What each app does with a star's values, which its card says: the Gaia viewer draws each as a
- * point of light, the neighborhood as a disc, and the H–R diagram puts it at its color and
- * absolute magnitude.
+ * point of light, and the H–R diagram puts it at its color and absolute magnitude.
  */
 const DRAWN = {
   gaia: {
     color: "The map colors the star by it.",
     fromHip: "the map draws it by them. Its color is G − RP, not BP − RP.",
     noG: "It has no G magnitude, from Gaia or Hipparcos, so only its ring shows.",
-  },
-  map: {
-    color: "The map colors the star by it.",
-    fromHip: "the map draws it by them. Its color is G − RP, not BP − RP.",
-    noG: "It has no G magnitude, from Gaia or Hipparcos, so the map draws it as an open circle.",
   },
   diagram: {
     color: "It places the star across the diagram.",

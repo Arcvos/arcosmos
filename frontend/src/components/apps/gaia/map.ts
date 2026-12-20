@@ -12,13 +12,8 @@
 // alike. This canvas only rings and names the picked and hovered stars, names a handful of
 // landmarks (landmarks.ts), and draws a measurement. Without WebGL2 it draws the map's own
 // stars itself (drawStars), and there is no field.
-//
-// A scene can hold a second, larger set of stars, `bulk` (allStars.ts): every star in the
-// nearby-stars table, packed for the GPU with no object per star. The GPU draws it after the
-// scene's own; this canvas makes an object only for the few of it that it labels or rings.
 import { distanceModulusPc } from "@arcosmos/astronomy";
 import { NO_INSETS, type Insets } from "#/components/apps/viewport/insets";
-import type { BulkStars } from "./allStars";
 import { FADE_MS, labelState, type LabelState } from "./labels";
 import { eyeOf, frameOf, initialCamera, remoteness, type Camera, type View } from "./camera";
 import { ARM_LABELS, modelToMap, mapToModel } from "./galaxy/model";
@@ -26,7 +21,6 @@ import type { GalaxyView } from "./galaxy/renderer";
 import type { FieldEye } from "./field/lod";
 import type { FieldView } from "./starlayer/renderer";
 import { crowdOf, fadeAt, radiusAt } from "./starlayer/crowd";
-import { STAR_BYTES } from "./starlayer/data";
 import { flareOf, SPIKE_STRENGTH, spikeLength } from "./starlayer/flare";
 import { glowColor, RIM_GLOW } from "./starlayer/palette";
 import {
@@ -37,13 +31,13 @@ import {
   PSF_NORM,
   psfRadius,
 } from "./starlayer/psf";
-import { markRadius, RING } from "./starlayer/rings";
-import { LY_PER_PC, type MapStar, type Rgb, type Vec3 } from "./stars";
+import { markRadius, PICK_RING } from "./starlayer/rings";
+import { LY_PER_PC, type Vec3 } from "#/components/apps/nearby/space";
+import type { MapStar } from "./stars";
+import type { Rgb } from "#/components/apps/nearby/stars";
 
 export interface Scene {
   stars: MapStar[];
-  /** More stars, drawn after `stars`: every star in the table, for the "All" option. */
-  bulk?: BulkStars | null;
   /** How far around the Sun the map's own stars reach, pc: the camera frames it to start. */
   radiusPc: number;
   /** The Sun's place on the map: parsecs from the origin, galactic axes (the origin itself). */
@@ -70,21 +64,13 @@ export interface Scene {
   landmarks?: readonly MapStar[];
 }
 
-/** How many stars the scene draws. */
-export function starCount(scene: Pick<Scene, "stars" | "bulk">) {
-  return scene.stars.length + (scene.bulk?.data.count ?? 0);
-}
-
-/** A star of the scene by key, from its own stars, its bulk set, or those it only marks or names. */
+/** A star of the scene by key, from its own stars, or those it only marks or names. */
 export function findStar(
-  scene: Pick<Scene, "stars" | "bulk" | "extra" | "landmarks">,
+  scene: Pick<Scene, "stars" | "extra" | "landmarks">,
   key: string,
 ): MapStar | undefined {
-  const own = indexOf(scene.stars).byKey.get(key);
-  if (own) return own;
-  const index = scene.bulk?.find(key) ?? -1;
-  if (index >= 0) return scene.bulk!.mapStar(index);
-  return scene.extra?.find((s) => s.key === key) ?? scene.landmarks?.find((s) => s.key === key);
+  const marked = (s: MapStar) => s.key === key;
+  return byKey(scene.stars).get(key) ?? scene.extra?.find(marked) ?? scene.landmarks?.find(marked);
 }
 
 /** Nothing nearer the camera than this share of its distance from its focus is drawn. */
@@ -102,9 +88,7 @@ function logStep(x: number, from: number, to: number) {
 /**
  * For a crowd (starlayer/crowd.ts), the camera's distances from the Sun, parsecs, past which
  * its light dims and by which it's gone (scales). A crowd is part of the nearby-stars table,
- * within about 125 pc of the Sun, so it dims as the real sky gives way to the model, and "All"'s
- * opening view (camera.ts, initialCamera: 340 pc from a center within 100 pc of the Sun)
- * keeps nearly all of it.
+ * within about 125 pc of the Sun, so it dims as the real sky gives way to the model.
  */
 export const CROWD_DIM_PC = 500;
 export const CROWD_GONE_PC = 2_000;
@@ -117,17 +101,17 @@ export const CROWD_GONE_PC = 2_000;
  * A crowd's stars go much sooner. Each keeps at least a pixel and the crowd's floor of light
  * (crowd.ts, CROWD_FLOOR) however far away it is. Seen from outside, the crowd's light stays
  * about the same while its disc shrinks, so it gets brighter the farther the camera goes,
- * until every star in the table is a white ball against the Galaxy. So past CROWD_DIM_PC
+ * until the crowd is a white ball against the Galaxy. So past CROWD_DIM_PC
  * its light falls with the square of the camera's distance, as a real cluster's does,
  * holding the disc at the brightness it had there. It fades out altogether by
  * CROWD_GONE_PC, before the Galaxy's labels come in. The grid and the names never outlast
  * the stars.
  */
-export function scales(camera: Camera, scene: Pick<Scene, "radiusPc" | "stars" | "bulk" | "sun">) {
+export function scales(camera: Camera, scene: Pick<Scene, "radiusPc" | "stars" | "sun">) {
   const d = remoteness(camera);
   const r = scene.radiusPc;
   let stars = 1 - logStep(d, r * 40, r * 160);
-  const crowd = crowdOf(starCount(scene));
+  const crowd = crowdOf(scene.stars.length);
   if (crowd > 0) {
     const [x, y, z] = eyeOf(camera);
     const { sun } = scene;
@@ -178,8 +162,7 @@ export function galaxyView(
     // wall of light around the galactic center. So it stays as quiet as the field shows,
     // and the model's light gives way to the field altogether (shaders.ts, uField): its
     // stars stand on black, as at the Sun.
-    quiet:
-      field ?? 1 - logStep(remoteness(camera), Math.min(scene.radiusPc * 30, 3_000), 6_000),
+    quiet: field ?? 1 - logStep(remoteness(camera), Math.min(scene.radiusPc * 30, 3_000), 6_000),
     field: field ?? 0,
   };
 }
@@ -307,8 +290,8 @@ export function projector(camera: Camera, view: View, reference = camera.distanc
 /**
  * A star's radius on screen: its size at the starting distance, growing as the camera
  * closes in (up to 3 times) and shrinking as it pulls back (down to half); in a crowd, its
- * size for its apparent brightness (starlayer/crowd.ts). The star layer's shaders do the
- * same (starlayer/shaders.ts, radiusOf).
+ * size for its apparent brightness (starlayer/crowd.ts). A star the GPU draws as a point of
+ * light has the radius its light reaches.
  */
 function radiusOf(star: MapStar, p: Projected, crowd: number) {
   if (star.point) return fieldRadius(star.point.absG, p.depth);
@@ -360,7 +343,7 @@ export function pick(
 ): string | null {
   if (scales(camera, scene).stars < 0.5) return null;
   const project = projector(camera, view, sizeReference(scene.radiusPc));
-  const crowd = crowdOf(starCount(scene));
+  const crowd = crowdOf(scene.stars.length);
   let best: string | null = null;
   let bestDistance = Infinity;
   for (const star of scene.stars) {
@@ -372,24 +355,6 @@ export function pick(
       best = star.key;
       bestDistance = d;
     }
-  }
-  // The bulk set, read from its packed records: an object only for the nearest.
-  const bulk = scene.bulk;
-  if (bulk) {
-    const floats = new Float32Array(bulk.data.bytes);
-    let bestIndex = -1;
-    for (let i = 0; i < bulk.data.count; i++) {
-      const f = (i * STAR_BYTES) / 4;
-      const p = project([floats[f], floats[f + 1], floats[f + 2]]);
-      if (!p) continue;
-      const reach = Math.max(9, radiusAt(floats[f + 4], p.depth, p.scale, crowd) + 5);
-      const d = Math.hypot(p.x - x, p.y - y);
-      if (d <= reach && d < bestDistance) {
-        bestIndex = i;
-        bestDistance = d;
-      }
-    }
-    if (bestIndex >= 0) best = bulk.keyAt(bestIndex);
   }
   return best;
 }
@@ -606,19 +571,13 @@ function densityOf(count: number) {
   return Math.min(1, Math.max(0.35, 1 - 0.42 * Math.log10(Math.max(1, count / 150))));
 }
 
-/** For each set of stars, found once: each star by key, and the popular ones (names.ts). */
-const indexes = new WeakMap<
-  readonly MapStar[],
-  { byKey: Map<string, MapStar>; popular: MapStar[] }
->();
+/** For each set of stars, found once: each star by key. */
+const indexes = new WeakMap<readonly MapStar[], Map<string, MapStar>>();
 
-function indexOf(stars: readonly MapStar[]) {
+function byKey(stars: readonly MapStar[]) {
   let index = indexes.get(stars);
   if (!index) {
-    index = {
-      byKey: new Map(stars.map((s) => [s.key, s])),
-      popular: stars.filter((s) => s.popular),
-    };
+    index = new Map(stars.map((s) => [s.key, s]));
     indexes.set(stars, index);
   }
   return index;
@@ -670,9 +629,9 @@ export function drawMap(
   // never visits every star. A point of light (the field's look) even past where the map's
   // own stars would fade, since the field shows farther out.
   const placed: Placed[] = [];
-  const density = densityOf(starCount(scene));
+  const density = densityOf(scene.stars.length);
   const { body } = starLook(density);
-  const crowd = crowdOf(starCount(scene));
+  const crowd = crowdOf(scene.stars.length);
   {
     let stars: readonly MapStar[] = show.stars > 0 ? scene.stars : [];
     if (gpuStars) {
@@ -692,10 +651,7 @@ export function drawMap(
   }
   // Farthest first, so nearer stars draw over them.
   placed.sort((a, b) => b.p.depth - a.p.depth);
-  if (!gpuStars) {
-    if (scene.bulk && show.stars > 0) drawBulk(ctx, project, scene.bulk, show, crowd);
-    drawStars(ctx, placed, show, crowd);
-  }
+  if (!gpuStars) drawStars(ctx, placed, show, crowd);
   // Drawn bare, the stars alone: no ring, measurement or name.
   if (scene.bare) return false;
 
@@ -712,32 +668,6 @@ export function drawMap(
   });
   ctx.shadowBlur = 0;
   return animating;
-}
-
-/**
- * The bulk set on this canvas, when the GPU can't draw it: a dot per star in its color, with
- * none of the glows or rings, since a canvas can't draw hundreds of thousands of them a frame.
- * The labels and rings of the few that need them come with the scene's own (drawMap).
- */
-function drawBulk(
-  ctx: CanvasRenderingContext2D,
-  project: (p: Vec3) => Projected | null,
-  bulk: BulkStars,
-  show: ReturnType<typeof scales>,
-  crowd: number,
-) {
-  const floats = new Float32Array(bulk.data.bytes);
-  const u8 = new Uint8Array(bulk.data.bytes);
-  for (let i = 0; i < bulk.data.count; i++) {
-    const f = (i * STAR_BYTES) / 4;
-    const p = project([floats[f], floats[f + 1], floats[f + 2]]);
-    if (!p) continue;
-    ctx.globalAlpha = 0.8 * show.stars * fadeAt(floats[f + 4], p.depth, crowd);
-    const b = i * STAR_BYTES + 12;
-    ctx.fillStyle = `rgb(${u8[b]} ${u8[b + 1]} ${u8[b + 2]})`;
-    ctx.fillRect(p.x - 0.75, p.y - 0.75, 1.5, 1.5);
-  }
-  ctx.globalAlpha = 1;
 }
 
 /**
@@ -819,7 +749,7 @@ function drawAnnotations(
     ctx.strokeStyle = `rgb(255 255 255 / ${alpha * lit(hit.star)})`;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.arc(hit.p.x, hit.p.y, hit.m + RING.picked, 0, Math.PI * 2);
+    ctx.arc(hit.p.x, hit.p.y, hit.m + PICK_RING, 0, Math.PI * 2);
     ctx.stroke();
   }
 

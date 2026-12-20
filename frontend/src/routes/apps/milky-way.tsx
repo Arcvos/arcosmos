@@ -69,7 +69,7 @@ export const Route = createFileRoute("/apps/milky-way")({
     };
   },
   // The same stars whatever the query: a query only flies the map (GaiaView, find).
-  loader: () => viewGaia({ data: { q: ORIGIN, radius: OWN_RADIUS, planets: false } }),
+  loader: () => viewGaia({ data: { q: ORIGIN, radius: OWN_RADIUS } }),
   // A query only flies the map, so every page of it is the app's own.
   head: () =>
     appHead("/apps/milky-way", {

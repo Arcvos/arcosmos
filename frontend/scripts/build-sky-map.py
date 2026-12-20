@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["pillow>=11", "numpy>=2"]
 # ///
-"""Builds the real sky behind the stellar neighborhood map from Gaia's all-sky map.
+"""Builds the real sky behind the Milky Way map from Gaia's all-sky map.
 
 The source is ESA's "The colour of the sky from Gaia's Early Data Release 3 - equirectangular
 projection" (3 December 2020), 16000 x 8000 pixels, in galactic coordinates: l = 0 in the
@@ -44,7 +44,7 @@ LUMA_QUALITY = 74
 CHROMA_QUALITY = 90
 
 CREDITS = """\
-The sky behind the stellar neighborhood map, from:
+The sky behind the Milky Way map and the constellations, from:
 
   The colour of the sky from Gaia's Early Data Release 3 - equirectangular projection
   ESA/Gaia/DPAC; CC BY-SA 3.0 IGO. Acknowledgement: A. Moitinho.

@@ -95,12 +95,13 @@ async function launch() {
 
 const DRAW = `(async () => {
   const hr = "/src/components/apps/hr/";
-  const [{ loadAllStars }, { placeStars, HOME }, { cpuStars }] = await Promise.all([
-    import("/src/components/apps/neighborhood/allStars.ts"),
+  const [{ readAllStars }, { placeStars, HOME }, { cpuStars }] = await Promise.all([
+    import("/src/components/apps/nearby/allStars.ts"),
     import(hr + "plot.ts"),
     import(hr + "painter.ts"),
   ]);
-  const plotted = placeStars(await loadAllStars());
+  const stream = await (await fetch("/apps/hr/stars.arrow")).arrayBuffer();
+  const plotted = placeStars(await readAllStars(new Uint8Array(stream)));
   const [width, height] = [${SIZE.width * SIZE.scale}, ${SIZE.height * SIZE.scale}];
   const stars = document.createElement("canvas");
   cpuStars(stars).draw(

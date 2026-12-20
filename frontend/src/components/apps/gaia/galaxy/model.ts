@@ -19,7 +19,7 @@
 // galactic pole. Galactocentric azimuth β, as Reid et al. define it, is 0 toward the Sun and
 // grows in the direction of rotation, so a point at radius R and azimuth β is
 // (−R cos β, R sin β).
-import type { Vec3 } from "../stars";
+import type { Vec3 } from "#/components/apps/nearby/space";
 
 /** The Sun's distance from the galactic center, kpc (Reid et al. 2019). */
 export const R0 = 8.15;

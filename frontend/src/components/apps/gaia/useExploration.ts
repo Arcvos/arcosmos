@@ -12,12 +12,11 @@ import {
   insideSearch,
   intact,
   reachable,
-  sphereQuery,
   type LoadedSphere,
-  type Sphere,
 } from "./explore";
-import { starKey, type Vec3 } from "./stars";
-import type { NearbyStar } from "./types";
+import { type Sphere, sphereQuery, type Vec3 } from "#/components/apps/nearby/space";
+import { starKey } from "#/components/apps/nearby/stars";
+import type { NearbyStar } from "#/components/apps/nearby/types";
 
 /** Pages loaded at most for one sphere (1,000 stars each), and stars kept from exploring. */
 const MAX_PAGES_PER_SPHERE = 8;
@@ -36,7 +35,6 @@ export function useExploration({
   resetKey,
   sun,
   radiusPc,
-  planets,
   searchedKeys,
 }: {
   /** A new value (a new search) starts over. */
@@ -45,8 +43,6 @@ export function useExploration({
   sun: Vec3;
   /** The search's sphere, around the map's center, which counts as loaded. */
   radiusPc: number;
-  /** Only stars with planets, as the search. */
-  planets: boolean;
   /** The search's own stars, not loaded again. */
   searchedKeys: ReadonlySet<string>;
 }) {
@@ -61,8 +57,8 @@ export function useExploration({
   /** Explored stars by key, oldest first. */
   const stars = useRef(new Map<string, NearbyStar>());
   const pages = useRef(0);
-  const latest = useRef({ sun, radiusPc, planets, searchedKeys });
-  latest.current = { sun, radiusPc, planets, searchedKeys };
+  const latest = useRef({ sun, radiusPc, searchedKeys });
+  latest.current = { sun, radiusPc, searchedKeys };
 
   // A new search starts over.
   useEffect(() => {
@@ -78,7 +74,7 @@ export function useExploration({
 
   /** The camera settled orbiting `focus` from `cameraDistance` away: load around it if needed. */
   const explore = useCallback((focus: Vec3, cameraDistance: number) => {
-    const { sun, radiusPc, planets, searchedKeys } = latest.current;
+    const { sun, radiusPc, searchedKeys } = latest.current;
     const sphere: Sphere = { center: [...focus], radius: exploreRadius(cameraDistance) };
     if (!reachable(sphere.center, sphere.radius, sun)) {
       run.current++;
@@ -104,7 +100,7 @@ export function useExploration({
       for (let page = 0; page < MAX_PAGES_PER_SPHERE; page++) {
         let result: Awaited<ReturnType<typeof starsAround>>;
         try {
-          result = await starsAround({ data: { point, planets, cursor } });
+          result = await starsAround({ data: { point, cursor } });
         } catch (error) {
           console.error(error);
           failed = true;

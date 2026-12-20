@@ -1,8 +1,5 @@
-import { useState } from "react";
-import { LoaderCircleIcon } from "lucide-react";
 import type { CatalogInfo } from "api/rpc";
 import { listHierarchy } from "#/server/objects";
-import { CHIP } from "#/components/ui/looks";
 import { Card } from "#/components/ui/card";
 import {
   Table,
@@ -23,13 +20,8 @@ import {
   TypeBadge,
 } from "#/components/apps/parts";
 import { Message } from "#/components/ui/message";
-import type {
-  HierarchyBody,
-  HierarchyDirection,
-  HierarchyLink,
-  ObjectData,
-  Related,
-} from "./types";
+import { LoadMore, usePages } from "./LoadMore";
+import type { HierarchyDirection, ObjectData, Related } from "./types";
 
 type Relation = ObjectData["relations"][number];
 
@@ -140,12 +132,10 @@ function HierarchySection({
   initial: Related["members"];
   catalogs: CatalogInfo[];
 }) {
-  const [links, setLinks] = useState<HierarchyLink[]>("data" in initial ? initial.data : []);
-  const [page, setPage] = useState<HierarchyBody["metadata"]["page"] | null>(
-    "data" in initial ? initial.metadata.page : null,
+  const pages = usePages("data" in initial ? initial : null, (cursor) =>
+    listHierarchy({ data: { id: objectId, direction, cursor } }),
   );
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { rows: links, page } = pages;
   const copy = HIERARCHY_COPY[direction];
 
   if ("error" in initial) {
@@ -159,27 +149,6 @@ function HierarchySection({
     );
   }
   if (links.length === 0) return null;
-
-  async function loadMore() {
-    if (!page?.next_cursor) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const body = await listHierarchy({
-        data: { id: objectId, direction, cursor: page.next_cursor },
-      });
-      if ("error" in body) {
-        setError(body.error.message);
-      } else {
-        setLinks((current) => [...current, ...body.data]);
-        setPage(body.metadata.page);
-      }
-    } catch {
-      setError("The API couldn't be reached. Try again.");
-    } finally {
-      setLoading(false);
-    }
-  }
 
   return (
     <section className="flex flex-col gap-3">
@@ -226,21 +195,7 @@ function HierarchySection({
         </Table>
       </Card>
 
-      {page && (
-        <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-          <span>
-            Showing {links.length.toLocaleString("en-US")} of {page.total.toLocaleString("en-US")}{" "}
-            links
-          </span>
-          {page.next_cursor && (
-            <button type="button" onClick={loadMore} disabled={loading} className={CHIP}>
-              {loading && <LoaderCircleIcon className="animate-spin" />}
-              Load more
-            </button>
-          )}
-          {error && <span className="text-destructive">{error}</span>}
-        </div>
-      )}
+      <LoadMore pages={pages} noun="links" />
     </section>
   );
 }

@@ -740,7 +740,7 @@ function OverADrawing() {
         flush
         className="relative min-h-96 flex-row p-4"
         // Its right side, past the title the picture has at its left.
-        style={{ background: "url(/share/neighborhood.jpg) right 40% / 215%" }}
+        style={{ background: "url(/share/nearest-stars.jpg) right 40% / 215%" }}
       >
         <div className={cn(GLASS, "flex h-fit w-72 flex-col gap-4 rounded-2xl p-5 text-sm")}>
           <div className="flex flex-col gap-1">

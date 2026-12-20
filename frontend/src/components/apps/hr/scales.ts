@@ -3,7 +3,7 @@
 // lines of constant radius, and the rough regions the census counts. All of it is a reading
 // aid worked out here, not published data: the stars' own values come from the API.
 import { NOMINAL_SOLAR_TEMPERATURE } from "@arcosmos/astronomy";
-import { colorTemperature } from "#/components/apps/neighborhood/stars";
+import { colorTemperature } from "#/components/apps/nearby/stars";
 
 /**
  * The Sun's place on the diagram. It is in no catalog with a G, so it is marked by Casagrande
@@ -14,7 +14,7 @@ export const SUN = { absoluteG: 4.67, bpRp: 0.82 };
 /** The IAU's nominal solar effective temperature (2015 Resolution B3), kelvin. */
 const SUN_KELVIN = NOMINAL_SOLAR_TEMPERATURE;
 
-/** The colors the main-sequence table (neighborhood/stars.ts) spans. */
+/** The colors the main-sequence table (nearby/stars.ts) spans. */
 const BLUEST = -0.35;
 const REDDEST = 5.8;
 

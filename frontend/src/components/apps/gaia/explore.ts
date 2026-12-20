@@ -2,13 +2,7 @@
 // sphere to load, whether one already loaded covers it, and whether the nearby-stars table
 // reaches it. Lengths are parsecs, in the map's frame (stars.ts): from the map's center,
 // galactic axes, the Sun at `sun`.
-import { icrsOf, type Vec3 } from "./stars";
-
-/** A sphere of stars, loaded or being loaded: its center on the map and its radius. */
-export interface Sphere {
-  center: Vec3;
-  radius: number;
-}
+import type { Sphere, Vec3 } from "#/components/apps/nearby/space";
 
 /** A sphere whose stars have all loaded, with their keys. */
 export interface LoadedSphere extends Sphere {
@@ -61,22 +55,4 @@ export function intact(
 /** Whether any of a sphere of `radius` around `focus` lies within the nearby-stars table. */
 export function reachable(focus: Vec3, radius: number, sun: Vec3) {
   return distance(focus, sun) - radius < VOLUME_RADIUS_PC;
-}
-
-/**
- * The query GET /sky/nearby takes for a sphere: the point in ICRS degrees and its distance
- * from the Sun, and the radius, each written out to well below a star's own uncertainty.
- */
-export function sphereQuery(sphere: Sphere, sun: Vec3) {
-  const { ra, dec, distancePc } = icrsOf([
-    sphere.center[0] - sun[0],
-    sphere.center[1] - sun[1],
-    sphere.center[2] - sun[2],
-  ]);
-  return {
-    ra: ra.toFixed(6),
-    dec: dec.toFixed(6),
-    distance: `${Math.max(distancePc, 0).toFixed(4)} pc`,
-    radius: `${sphere.radius.toFixed(3)} pc`,
-  };
 }

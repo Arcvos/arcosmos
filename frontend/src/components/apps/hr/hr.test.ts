@@ -11,9 +11,9 @@ import {
   vectorFromArray,
 } from "apache-arrow";
 import { describe, expect, it } from "vite-plus/test";
-import { readAllStars } from "#/components/apps/neighborhood/allStars";
-import { colorTemperature } from "#/components/apps/neighborhood/stars";
-import { powerOfTen } from "./draw";
+import { readAllStars } from "#/components/apps/nearby/allStars";
+import { colorTemperature } from "#/components/apps/nearby/stars";
+import { placeName, powerOfTen } from "./draw";
 import {
   census,
   clampView,
@@ -51,7 +51,6 @@ import {
   type BrightBody,
   type BrightStar,
 } from "./bright";
-import { placeName } from "./draw";
 
 /**
  * A small GET /stars/all stream: the Sun's row, Sirius (no Gaia G, Hipparcos values), a red

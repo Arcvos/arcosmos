@@ -29,27 +29,17 @@ import { fieldStatusStore } from "./field/status";
 import { FieldRequestsView } from "./FieldRequests";
 import { designationOf, fieldStarInfo, fieldTitle, type FieldSelection } from "./FieldStarDetails";
 import { FieldCaption, GaiaInterface, NearbyCaption } from "./GaiaInterface";
-import { sphereQuery } from "./explore";
+import { heliocentric, sphereQuery, type Vec3 } from "#/components/apps/nearby/space";
 import { ownLandmarks } from "./landmarks";
 import type { Scene } from "./map";
 import { MapNotes } from "./MapNotes";
 import { StarMap, type FieldLocator } from "./StarMap";
 import { foundStarInfo } from "./StarDetails";
 import { useExploration, type ExploreStatus } from "./useExploration";
-import {
-  centerKey,
-  centerPosition,
-  heliocentric,
-  starKey,
-  starColor,
-  starName,
-  starSize,
-  toMapStars,
-  type MapStar,
-  type Rgb,
-  type Vec3,
-} from "./stars";
-import type { GaiaResult, NearbyBody, NearbyCenter, NearbyStar, ObjectBody } from "./types";
+import { centerKey, starKey, starColor, starName, type Rgb } from "#/components/apps/nearby/stars";
+import { centerPosition, starSize, toMapStars, type MapStar } from "./stars";
+import type { GaiaResult, ObjectBody } from "./types";
+import type { NearbyBody, NearbyCenter, NearbyStar } from "#/components/apps/nearby/types";
 
 /** The sphere asked for a searched star's own row, pc: only it lies so near its place. */
 const ROW_RADIUS_PC = 0.001;
@@ -80,7 +70,6 @@ function sunStar(center: NearbyCenter): MapStar {
     uncertain: false,
     label: center.object.canonical_name,
     named: true,
-    popular: false,
     point: { absG, bpRp },
   };
 }
@@ -105,7 +94,6 @@ function mergeCatalogs(lists: CatalogInfo[][]) {
 /** A query string for the nearby route, as the server function sent it. */
 export function nearbyQuery(query: GaiaResult["query"], cursor?: string) {
   const params = new URLSearchParams({ radius: query.radius, limit: query.limit });
-  if ("has_planets" in query && query.has_planets) params.set("has_planets", query.has_planets);
   if (cursor) params.set("cursor", cursor);
   return params.toString().replaceAll("+", "%20");
 }
@@ -250,7 +238,6 @@ function foundMapStar(star: NearbyCenter, origin: NearbyCenter): MapStar {
     uncertain: false,
     label: star.object.canonical_name,
     named: true,
-    popular: false,
   };
 }
 
@@ -364,13 +351,11 @@ export function GaiaView({
   );
 
   // Without the field (no WebGL2, or the octree can't be reached), the map loads the
-  // nearby-stars catalogs' stars around wherever the camera settles, as the stellar
-  // neighborhood does.
+  // nearby-stars catalogs' stars around wherever the camera settles.
   const exploration = useExploration({
     resetKey: result,
     sun,
     radiusPc: echo.radius.pc,
-    planets: false,
     searchedKeys: ownKeys,
   });
   const mapped = useMemo(() => {
@@ -619,7 +604,7 @@ export function GaiaView({
       // one of them once its row loads, so a star Gaia lacks (Vega) is drawn too.
       setSelected({ kind: "found", key, center: star });
       const point = sphereQuery({ center: position, radius: ROW_RADIUS_PC }, sun);
-      const around = await starsAround({ data: { point, planets: false } });
+      const around = await starsAround({ data: { point } });
       if (run !== findRun.current) return;
       const rowQuery = new URLSearchParams(around.query).toString().replaceAll("+", "%20");
       setFound({
@@ -898,7 +883,6 @@ export function GaiaView({
   const scene: Scene = useMemo(
     () => ({
       stars: ownStars,
-      bulk: null,
       radiusPc: echo.radius.pc,
       sun,
       selected: selected?.key ?? null,

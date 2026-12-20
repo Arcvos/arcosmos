@@ -1,7 +1,7 @@
 // The selected stars as a CSV file, for a lab report or a spreadsheet: what the diagram
 // holds for each, which is GET /stars/all's columns. Those are float32, so each is written
 // with the fewest digits that give the same float32 back, not padded out to a double's.
-import { designationOfRow } from "#/components/apps/neighborhood/allStars";
+import { designationOfRow } from "#/components/apps/nearby/allStars";
 import type { Box, Plotted } from "./plot";
 
 /** A float32 as text: the fewest digits that read back as the same float32. Empty for NaN. */

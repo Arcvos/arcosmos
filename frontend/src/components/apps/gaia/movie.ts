@@ -29,7 +29,7 @@
 import { flight, type Camera, type Flight } from "./camera";
 import type { PopulatedField } from "./field/places";
 import type { Scene } from "./map";
-import type { Vec3 } from "./stars";
+import type { Vec3 } from "#/components/apps/nearby/space";
 
 /** Somewhere the movie flies to, in the map's frame, pc. */
 export interface Place {

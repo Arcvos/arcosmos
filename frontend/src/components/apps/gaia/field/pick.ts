@@ -1,7 +1,9 @@
 // A Gaia field star picked or hovered on the map (starlayer/renderer.ts, pick): its key, its
 // record as the octree has it, and how it stands in the map's scene for its ring, its name
 // and a flight to it (map.ts). The field draws the star itself; the scene only marks it.
-import { starColor, starSize, type MapStar, type Vec3 } from "../stars";
+import { starColor } from "#/components/apps/nearby/stars";
+import { starSize, type MapStar } from "../stars";
+import type { Vec3 } from "#/components/apps/nearby/space";
 import {
   FLAG_MODEL_DISTANCE,
   FLAG_POE_UNDER_10,
@@ -88,7 +90,6 @@ export function fieldMapStar(star: FieldStar, label: string): MapStar {
     uncertain: false,
     label,
     named: false,
-    popular: false,
     ...(absG !== null && { point: { absG, bpRp: record.bpRp } }),
     field: true,
   };

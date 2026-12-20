@@ -1,7 +1,7 @@
 // Stars for the diagram's lab and export tests: a small Plotted made by hand, and the
 // situation it gives. Only tests import this.
 import { distanceModulusPc } from "@arcosmos/astronomy";
-import type { AllStars } from "#/components/apps/neighborhood/allStars";
+import type { AllStars } from "#/components/apps/nearby/allStars";
 import { countWithin, type Situation } from "./lab";
 import { census, type Plotted } from "./plot";
 

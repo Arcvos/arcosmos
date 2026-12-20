@@ -50,7 +50,7 @@ Every answer is `{ data, metadata }`, and `metadata.catalogs` names the catalogs
 The website's apps are ordinary clients of the same API, and each shows the API calls it made:
 [object lookup](https://arcosmos.space/apps/lookup),
 [planetary systems](https://arcosmos.space/apps/system),
-[the stellar neighborhood in 3D](https://arcosmos.space/apps/neighborhood),
+[a 3D map of the Milky Way](https://arcosmos.space/apps/milky-way),
 [an H–R diagram](https://arcosmos.space/apps/hr),
 [star and planet sizes](https://arcosmos.space/apps/sizes),
 [constellations](https://arcosmos.space/apps/constellations) and a

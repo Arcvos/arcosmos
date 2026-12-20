@@ -30,7 +30,6 @@ export type AppLabel =
   | "lookup"
   | "system"
   | "resolve"
-  | "neighborhood"
   | "milky-way"
   | "sizes"
   | "scale"

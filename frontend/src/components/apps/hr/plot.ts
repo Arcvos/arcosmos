@@ -2,8 +2,8 @@
 // diagram, which rows the filters show, what a selection holds, and how the view pans and
 // zooms. Kept as typed arrays, one value per plotted star, with no object per star.
 import { distanceModulusPc } from "@arcosmos/astronomy";
-import type { AllStars } from "#/components/apps/neighborhood/allStars";
-import { colorTemperatureFromGRp, starColor } from "#/components/apps/neighborhood/stars";
+import type { AllStars } from "#/components/apps/nearby/allStars";
+import { colorTemperatureFromGRp, starColor } from "#/components/apps/nearby/stars";
 import { bpRpForTemperature, isGiant, isWhiteDwarf, SUN } from "./scales";
 
 /** The stars the diagram can place: those with an absolute G and a color. */

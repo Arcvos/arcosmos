@@ -4,7 +4,7 @@
 // stream: the values a 3D map or a bulk match needs, one row per star, in compact types.
 // GET /stars and GET /sky/nearby give each star's values in full, a page at a time; the
 // whole table that way is 333 pages and about 380 MB of JSON. This is about 25 MB. The
-// neighborhood app's "All" option draws it.
+// website's H-R diagram draws it.
 //
 // It is read 50,000 rows at a time, each read becoming one record batch of the stream, so
 // the Worker never holds every row as an object. The response cache (cache.ts) keeps the

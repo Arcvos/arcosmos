@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { BulkStars } from "./allStars";
 import { NO_INSETS } from "#/components/apps/viewport/insets";
 import { initialCamera, type Camera } from "./camera";
 import { modelToMap } from "./galaxy/model";
@@ -15,25 +14,21 @@ import {
   sizeReference,
   type Scene,
 } from "./map";
-import type { MapStar, Vec3 } from "./stars";
+import type { MapStar } from "./stars";
+import type { Vec3 } from "#/components/apps/nearby/space";
 
 /** A camera `distance` pc from the map's center, level with the plane. */
 function at(distance: number): Camera {
   return { focus: [0, 0, 0], yaw: 0, pitch: 0, distance };
 }
 
-/** A scene of `own` stars of its own and `bulk` more, searched to `radiusPc`. */
-function scene(radiusPc: number, own: number, bulk = 0, sun: Vec3 = [0, 0, 0]) {
-  return {
-    radiusPc,
-    sun,
-    stars: Array.from({ length: own }) as MapStar[],
-    bulk: bulk ? ({ data: { count: bulk } } as unknown as BulkStars) : null,
-  };
+/** A scene of `count` stars of its own, searched to `radiusPc`. */
+function scene(radiusPc: number, count: number, sun: Vec3 = [0, 0, 0]) {
+  return { radiusPc, sun, stars: Array.from({ length: count }) as MapStar[] };
 }
 
-/** Every star in the nearby-stars table, around the Sun, as "All" draws it. */
-const everything = scene(100, 1_000, 332_004);
+/** Every star in the nearby-stars table, around the Sun: the largest crowd there could be. */
+const everything = scene(100, 332_004);
 
 /** Distances from 1 pc to 75 kpc, a few per factor of ten. */
 const distances = Array.from({ length: 50 }, (_, i) => 10 ** (i / 10));
@@ -46,10 +41,10 @@ describe("scales", () => {
     expect(scales(at(500), small).stars).toBe(0);
   });
 
-  it("shows every star in the table in full from All's opening view", () => {
+  it("shows every star in the table in full from a 100 pc sphere's opening view", () => {
     expect(scales(initialCamera(100), everything).stars).toBeCloseTo(1, 2);
     // A center 100 pc from the Sun, the camera on the far side: nearly all of it.
-    const offset = scene(100, 1_000, 332_004, [-100, 0, 0]);
+    const offset = scene(100, 332_004, [-100, 0, 0]);
     expect(scales(initialCamera(100), offset).stars).toBeGreaterThan(0.9);
   });
 
@@ -136,7 +131,7 @@ describe("fieldShown", () => {
     );
     expect(whole.quiet).toBe(0);
     expect(whole.field).toBe(0);
-    // Without a field, the model's light is the map's backdrop, as in the neighborhood.
+    // Without a field, the model's light is the map's backdrop.
     expect(galaxyView(around(center, 1_000), view, s).field).toBe(0);
   });
 });
@@ -189,7 +184,6 @@ function point(key: string, label: string, position: Vec3): MapStar {
     uncertain: false,
     label,
     named: true,
-    popular: false,
     point: { absG: 1, bpRp: 0.8 },
   };
 }

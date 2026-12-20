@@ -34,7 +34,7 @@ export interface Notice {
 export interface PanelHeader {
   /**
    * The words the page's H1 reads before the title, for search engines and screen readers:
-   * "Stellar neighborhood of Proxima Centauri". Not shown.
+   * "Planets of TRAPPIST-1". Not shown.
    */
   lead: string;
   title: string;
@@ -75,8 +75,8 @@ interface QuerySearch {
    */
   exampleLinks?: ExampleLink[];
   /**
-   * Takes a query in place of navigating to it, once the page has hydrated: the neighborhood
-   * flies its map there. Before then the box navigates, as without it.
+   * Takes a query in place of navigating to it, once the page has hydrated, as in a
+   * lab, whose page is its own. Before then the box navigates, as without it.
    */
   onSearch?: (query: string) => void;
   search?: undefined;
@@ -125,11 +125,6 @@ export function ViewportPanel(
     help?: (fullscreen: boolean) => HelpItem[];
     /** What's picked goes under the app's controls: an activity's step stays first. */
     pickLast?: boolean;
-    /**
-     * The visual fills the frame, the card and the dock over it, as a map does, rather than
-     * sitting in the space they leave.
-     */
-    fills?: boolean;
     /** Words at the bottom right, on the visual itself: a sky's license. Not on a phone. */
     credit?: React.ReactNode;
     children?: React.ReactNode;
@@ -178,7 +173,6 @@ export function ViewportPanel(
         examples={examples}
         help={props.help}
         pickLast={props.pickLast}
-        fills={props.fills}
         credit={props.credit}
       >
         {children}
@@ -283,7 +277,6 @@ function OverVisual({
   examples,
   help,
   pickLast = false,
-  fills = false,
   credit,
   children,
 }: {
@@ -294,7 +287,6 @@ function OverVisual({
   examples: ExampleLink[];
   help?: (fullscreen: boolean) => HelpItem[];
   pickLast?: boolean;
-  fills?: boolean;
   credit?: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -309,10 +301,9 @@ function OverVisual({
 
   // Beside the card, the visual keeps clear of the search and the dock too.
   useEffect(() => {
-    if (fills) return;
     setReserved({ top: searchRef.current, bottom: dockRef.current });
     return () => setReserved(null);
-  }, [fills, setReserved]);
+  }, [setReserved]);
 
   /** Hides the card or brings it back from one of its buttons, and keeps the focus. */
   function show(next: boolean) {
@@ -364,14 +355,13 @@ function OverVisual({
 
   return (
     <Interface
-      beside={fills ? false : open ? "card" : "bar"}
+      beside={open ? "card" : "bar"}
       credit={credit}
       search={<div ref={searchRef}>{search}</div>}
       dock={
         <Dock
           ref={dockRef}
-          small={fills ? "strip" : "menu"}
-          compact={fills}
+          small="menu"
           examples={examples}
           help={keys}
           origin={header?.origin ?? ""}

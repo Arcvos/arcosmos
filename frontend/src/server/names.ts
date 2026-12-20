@@ -5,7 +5,6 @@ import { api, type AppLabel } from "./api";
 const APPS: ReadonlySet<AppLabel> = new Set([
   "lookup",
   "system",
-  "neighborhood",
   "milky-way",
   "sizes",
   "hr",

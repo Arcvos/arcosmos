@@ -9,7 +9,7 @@
 // is never missed. The next nodes past the cutoff are prefetched, so that when the camera
 // nears them their stars are already loaded and fade in from nothing.
 import { distanceModulusPc } from "@arcosmos/astronomy";
-import type { Vec3 } from "../stars";
+import type { Vec3 } from "#/components/apps/nearby/space";
 import type { FieldIndex, FieldNode } from "./octree";
 
 /** The camera, heliocentric: where it is and its axes, its focal length and view, CSS pixels. */

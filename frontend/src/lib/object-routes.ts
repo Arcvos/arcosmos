@@ -19,8 +19,9 @@ export function objectLink({ section, key }: ObjectPath) {
 
 /**
  * A permanent redirect to an object's page, for a loader to throw: the page an address that
- * isn't the object's own (/apps/lookup?q=alf Ori, /stars/alpha-orionis) now lives at.
+ * isn't the object's own (/apps/lookup?q=alf Ori, /stars/alpha-orionis) now lives at. A
+ * section of the page the address names (#nearest-stars) is kept.
  */
 export function objectRedirect(path: ObjectPath) {
-  return redirect({ ...objectLink(path), statusCode: 301 });
+  return redirect({ ...objectLink(path), hash: true, statusCode: 301 });
 }

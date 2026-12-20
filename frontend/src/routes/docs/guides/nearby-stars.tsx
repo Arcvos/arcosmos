@@ -180,10 +180,10 @@ function NearbyStars() {
         <CodeBox code={ARROW_PYTHON} lang="python" label="Copy the Python" />
         <p>
           The{" "}
-          <Link to="/apps/neighborhood" className={LINK}>
-            stellar neighborhood
+          <Link to="/apps/hr" className={LINK}>
+            H–R diagram
           </Link>{" "}
-          map draws its "All" view from it.
+          is drawn from it.
         </p>
       </PageSection>
     </GuidePage>

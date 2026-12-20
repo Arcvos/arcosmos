@@ -18,7 +18,7 @@ import {
 import { colorTable, COLOR_ENTRIES } from "../field/colors";
 import type { FieldDraw } from "../field/loader";
 import { RECORD_BYTES } from "../field/octree";
-import type { Vec3 } from "../stars";
+import type { Vec3 } from "#/components/apps/nearby/space";
 import {
   COMPOSE_FRAGMENT,
   FIELD_FRAGMENT,

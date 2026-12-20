@@ -1,6 +1,6 @@
 // The sky behind the carousel: where each point of the frame looks on Gaia's all-sky map,
 // so the Milky Way's glow is drawn where it really is behind the constellation shown. The
-// map is the stellar neighborhood's (public/sky/gaia-edr3, built by
+// map is the Milky Way map's (public/sky/gaia-edr3, built by
 // frontend/scripts/build-sky-map.py; ESA/Gaia/DPAC, CC BY-SA 3.0 IGO). Nothing here draws;
 // SkyBackdrop does.
 import { frameRotation } from "@arcosmos/astronomy";

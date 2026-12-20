@@ -13,14 +13,13 @@ import {
 import type { AppLabel } from "#/server/api";
 import { SEARCH_BOX, SEARCH_SUBMIT } from "#/components/ui/looks";
 
-/** Search values a new query keeps, such as the neighborhood's radius. */
+/** Search values a new query keeps, such as the H–R diagram's filters. */
 export type KeptSearch = Record<string, string | boolean | undefined>;
 
 /** The label each app's calls carry, for its search box's name completion. */
 const APP_LABELS: Record<AppRoute, AppLabel> = {
   "/apps/lookup": "lookup",
   "/apps/system": "system",
-  "/apps/neighborhood": "neighborhood",
   "/apps/milky-way": "milky-way",
   "/apps/hr": "hr",
   "/apps/habitable-zone": "habitable-zone",

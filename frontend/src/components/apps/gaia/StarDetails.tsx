@@ -4,8 +4,8 @@
 import type { CatalogInfo } from "api/rpc";
 import { distanceFromSun, positionValues, type StarInfo } from "#/components/apps/pick/starInfo";
 import { catalogValue, DerivedValue, kindOf } from "#/components/apps/pick/values";
-import { UNKNOWN_COLOR } from "./stars";
-import type { NearbyCenter } from "./types";
+import { UNKNOWN_COLOR } from "#/components/apps/nearby/stars";
+import type { NearbyCenter } from "#/components/apps/nearby/types";
 
 /** A star searched for that the map doesn't draw as its own (yet: its row may be loading). */
 export function foundStarInfo(

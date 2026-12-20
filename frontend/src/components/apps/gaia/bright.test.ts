@@ -8,7 +8,8 @@ import {
 } from "./bright";
 import { hideAlong } from "./field/loader";
 import { FLAG_HIDDEN, RECORD_BYTES } from "./field/octree";
-import { heliocentric, starColor, type Vec3 } from "./stars";
+import { heliocentric, type Vec3 } from "#/components/apps/nearby/space";
+import { starColor } from "#/components/apps/nearby/stars";
 import type { BrightStar } from "./types";
 
 /**
