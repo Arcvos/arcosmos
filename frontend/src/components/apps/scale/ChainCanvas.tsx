@@ -5,6 +5,7 @@ import type { BodyLook, ChainRun } from "#/components/apps/portrait/renderer";
 import { useViewport } from "#/components/apps/viewport/Viewport";
 import type { Box } from "#/components/apps/viewport/insets";
 import { focusVisual, wheelPixels } from "#/components/apps/viewport/wheel";
+import { prefersReducedMotion } from "#/lib/canvas";
 import {
   anchorOf,
   cameraAt,
@@ -110,10 +111,6 @@ const SETTLE_MS = 350;
 /** How long the notes take to fade out as the view starts to move, and in once it settles. */
 const FADE_OUT_MS = 300;
 const FADE_IN_MS = 400;
-
-function prefersReducedMotion() {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
 
 /** A note's size as drawn; none for a body with no note in the scene, which isn't placed. */
 function noteSizeOf(el: HTMLDivElement | null): NoteSize | undefined {

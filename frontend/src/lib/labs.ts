@@ -13,6 +13,7 @@
 import type { HrActivity } from "#/components/apps/hr/lab";
 import type { HzActivity } from "#/components/apps/hz/lab";
 import type { ScaleActivity } from "#/components/apps/scale/lab";
+import type { StarSizeActivity } from "#/components/apps/star-size/lab";
 import { stepAt, type Activity } from "#/components/labs/engine";
 import type { LabImage } from "#/components/labs/LabCard";
 import type { PageLink } from "#/components/labs/LabStep";
@@ -30,13 +31,15 @@ export type LabActivity = Activity<never, object>;
 /**
  * The instrument a lab's activities run on, with its activities: the H–R diagram
  * (components/apps/hr/lab.ts), the habitable zone's chart and system view
- * (components/apps/hz/lab.ts), or the scale of the universe (components/apps/scale/lab.ts).
+ * (components/apps/hz/lab.ts), the scale of the universe (components/apps/scale/lab.ts), or
+ * stars as wide as they look from Earth (components/apps/star-size/lab.ts).
  * Each has a lab interface, and a branch in the activity's route.
  */
 export type LabInstrument =
   | { instrument: "hr"; activities: HrActivity[] }
   | { instrument: "habitable-zone"; activities: HzActivity[] }
-  | { instrument: "scale"; activities: ScaleActivity[] };
+  | { instrument: "scale"; activities: ScaleActivity[] }
+  | { instrument: "star-size"; activities: StarSizeActivity[] };
 
 /** A lab, as its lab.ts gives it. */
 export type Lab = LabInstrument & {

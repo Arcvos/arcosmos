@@ -4,6 +4,7 @@ import { BackLink, ClassroomPage, useClasses } from "#/components/classroom/Clas
 import { classLine, count } from "#/components/classroom/format";
 import { questionsOf } from "#/components/classroom/insight";
 import { useKey } from "#/components/classroom/useKey";
+import { sectionsOf } from "#/components/labs/engine";
 import { LabCard } from "#/components/labs/LabCard";
 import { PageAnchor } from "#/components/labs/LabStep";
 import { PageHeading, PageSection } from "#/components/layout/ContentPage";
@@ -131,7 +132,7 @@ function LabRows({
                   <h3 className="text-md font-semibold">{activity.title}</h3>
                   <p className={FINE_PRINT}>
                     {activity.minutes} minutes, {count(questionsOf(activity).length, "question")},
-                    sections {activity.sections}
+                    {sectionsOf(activity).toLowerCase()}
                   </p>
                 </div>
                 <div className="flex items-center gap-1 max-sm:-ml-3">

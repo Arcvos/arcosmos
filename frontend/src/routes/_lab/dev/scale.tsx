@@ -33,10 +33,11 @@ const SHELL: LabShellInfo = {
 // (routes/_lab.tsx): only under `vp dev`. Vite replaces `import.meta.env.DEV` with false in
 // `vp build`, so a deployed site answers 404.
 export const Route = createFileRoute("/_lab/dev/scale")({
-  validateSearch: (search: Record<string, unknown>): ScaleSearch => {
-    const scene = sceneOf(search.scene);
-    return scene !== undefined ? { scene } : {};
-  },
+  // Given as undefined, not left out: the router keeps an address's own value for a key that
+  // isn't in the answer, so "?scene=abc" would reach the page.
+  validateSearch: (search: Record<string, unknown>): ScaleSearch => ({
+    scene: sceneOf(search.scene),
+  }),
   beforeLoad: () => {
     if (!import.meta.env.DEV) throw notFound();
     return { labShell: SHELL };

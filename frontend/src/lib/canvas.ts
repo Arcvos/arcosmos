@@ -116,6 +116,11 @@ export function freeRemoved(canvas: HTMLCanvasElement) {
   });
 }
 
+/** Whether the reader asks for less motion: a drawing then goes straight to where it would end. */
+export function prefersReducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 /** Deterministic PRNG (mulberry32), so every visitor sees the same starfield. */
 export function seededRandom(seed: number): () => number {
   let s = seed;

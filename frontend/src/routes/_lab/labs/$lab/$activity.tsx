@@ -16,6 +16,9 @@ import { parseLabSearch as parseZoneSearch } from "#/components/apps/hz/lab";
 import { parseLabSearch as parseScaleSearch } from "#/components/apps/scale/lab";
 import { PROTOTYPE_CHAIN, PROTOTYPE_SCENES, sceneIndexOf } from "#/components/apps/scale/prototype";
 import { ScaleView } from "#/components/apps/scale/ScaleView";
+import { parseLabSearch as parseStarSizeSearch } from "#/components/apps/star-size/lab";
+import { STARS } from "#/components/apps/star-size/rows";
+import { StarSizeView } from "#/components/apps/star-size/StarSizeView";
 import { withZoneView } from "#/components/apps/system/search";
 import { SystemView } from "#/components/apps/system/SystemView";
 import { AppPage, PageBody } from "#/components/apps/viewport/Viewport";
@@ -68,7 +71,10 @@ interface LabSearch {
   [key: string]: SearchValue | undefined;
 }
 
-/** The keys of each instrument's state: the H–R diagram's, the habitable zone's, the scale's. */
+/**
+ * The keys of each instrument's state: the H–R diagram's, the habitable zone's, the scale's, the
+ * star sizes'.
+ */
 const SEARCH_KEYS = [
   // The H–R diagram and the habitable zone: what is searched, and the selected box.
   "q",
@@ -95,6 +101,10 @@ const SEARCH_KEYS = [
   "star",
   // The scale of the universe: its scene's id.
   "scene",
+  // Stars' sizes: the row of stars, what it shows of them, and what it shows once answered.
+  "row",
+  "show",
+  "after",
 ];
 
 function stepOf(raw: unknown) {
@@ -115,7 +125,7 @@ const SYSTEM_DEFAULT = "Sun";
  * header or footer. The H–R lab's still run in its diagram's card, on the site's page:
  * its route gives no `labShell`, so the layout and the root leave it as it was.
  */
-const IN_FRAME: ReadonlySet<Lab["instrument"]> = new Set(["habitable-zone", "scale"]);
+const IN_FRAME: ReadonlySet<Lab["instrument"]> = new Set(["habitable-zone", "scale", "star-size"]);
 
 /** Where leaving an activity goes: its lab's page, or the link it was assigned by. */
 function exitOf(lab: Lab, code: string | null): PageLink {
@@ -137,13 +147,14 @@ function assignedStep(lab: Lab, activity: LabActivity, index: number, code: stri
 // address is the lab, the activity, its step, and the instrument as the step set it or the
 // student has since changed it. The lab's `instrument` chooses the loader and the view: the
 // H–R diagram (components/apps/hr/), the habitable zone's chart (components/apps/hz/) and,
-// for a step whose state says `view: "system"`, the system viewer on one system, or the scale
-// of the universe (components/apps/scale/). An unknown lab goes to /labs, an unknown activity
-// to its lab.
+// for a step whose state says `view: "system"`, the system viewer on one system, the scale of
+// the universe (components/apps/scale/), or stars' sizes (components/apps/star-size/). An
+// unknown lab goes to /labs, an unknown activity to its lab.
 //
 // The page is in the labs' layout (routes/_lab.tsx). The other labs' activities run in
 // its frame, the whole window, with the steps and the step's card over the instrument
-// (components/labs/LabActivity.tsx); the H–R lab's aren't moved yet (IN_FRAME).
+// (components/labs/LabActivity.tsx), or its words over the drawing itself, for stars' sizes
+// (components/labs/LabHeadline.tsx). The H–R lab's aren't moved yet (IN_FRAME).
 export const Route = createFileRoute("/_lab/labs/$lab/$activity")({
   validateSearch: (search: Record<string, unknown>): LabSearch => {
     const kept: LabSearch = {};
@@ -203,6 +214,10 @@ export const Route = createFileRoute("/_lab/labs/$lab/$activity")({
         viewNeighbors(),
       ]);
       return { kind: "scale" as const, chain, neighbors };
+    }
+    if (lab?.instrument === "star-size") {
+      const { sides } = await viewChain({ data: { bodies: [...STARS] } });
+      return { kind: "star-size" as const, sides };
     }
     return {
       kind: "diagram" as const,
@@ -302,6 +317,14 @@ function ActivityView() {
     source: reportSource(lab, activity),
   };
 
+  /** Goes to a step, from a drawing's keys. */
+  const toStep = (at: number) =>
+    void navigate({
+      to: "/labs/$lab/$activity",
+      params: { lab: lab.id, activity: activity.id },
+      search: shared.link(at).search as LabSearch,
+    });
+
   if (lab.instrument === "hr" && data.kind === "diagram") {
     const own = lab.activities.find((a) => a.id === activity.id);
     if (!own) return null;
@@ -381,14 +404,21 @@ function ActivityView() {
         scenes={PROTOTYPE_SCENES}
         scene={sceneIndexOf(parseScaleSearch(search).scene)}
         link={shared.link}
-        onScene={(at) =>
-          void navigate({
-            to: "/labs/$lab/$activity",
-            params: { lab: lab.id, activity: activity.id },
-            search: shared.link(at).search as LabSearch,
-          })
-        }
+        onScene={toStep}
         lab={{ ...shared, activity: own }}
+      />
+    );
+  }
+
+  if (lab.instrument === "star-size" && data.kind === "star-size") {
+    const own = lab.activities.find((a) => a.id === activity.id);
+    if (!own) return null;
+    return (
+      <StarSizeView
+        sides={data.sides}
+        state={parseStarSizeSearch(search)}
+        lab={{ ...shared, activity: own }}
+        onStep={toStep}
       />
     );
   }

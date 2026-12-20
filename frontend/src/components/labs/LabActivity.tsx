@@ -17,7 +17,7 @@ import { LabStepBody, type LabTool, type PageLink } from "./LabStep";
 import type { ReportSource } from "./report";
 import { LabCard } from "./shell/LabCard";
 import { useLabShell, useWide } from "./shell/LabFrame";
-import { LabSteps } from "./shell/LabSteps";
+import { LabSteps, type StepsPlace } from "./shell/LabSteps";
 import type { useAnswers } from "./useAnswers";
 
 /** Space kept between the drawing's free area and the pieces over it, in px. */
@@ -37,8 +37,8 @@ const TOP_ROW = 40;
 const GUESS = { top: 72 + GAP, right: 72 + 400 + GAP };
 
 /**
- * An activity's steps along the frame's top, at its right over the instrument, each answered
- * one full, and each one with no question once it's passed; Finish on the last leads to the
+ * An activity's steps along the frame's top, at its right over the instrument unless `place`
+ * says the middle, each answered one full, and each one with no question once it's passed; Finish on the last leads to the
  * report.
  */
 export function ActivitySteps<S, D>({
@@ -46,12 +46,14 @@ export function ActivitySteps<S, D>({
   index,
   answers,
   link,
+  place = "right",
 }: {
   activity: Activity<S, D>;
   /** The step shown, from 0; one past the last is the report. */
   index: number;
   answers: ReturnType<typeof useAnswers>;
   link: (index: number) => PageLink;
+  place?: StepsPlace;
 }) {
   const { steps } = activity;
   return (
@@ -62,7 +64,7 @@ export function ActivitySteps<S, D>({
       }))}
       index={index}
       link={link}
-      place="right"
+      place={place}
       finish={{ link: link(steps.length), label: "Finish" }}
       after={{ eyebrow: "Report", title: "Your report" }}
     />

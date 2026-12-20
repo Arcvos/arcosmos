@@ -6,7 +6,7 @@ import { ContentPage, PageHeading, PageSection } from "#/components/layout/Conte
 import { Button } from "#/components/ui/button";
 import { Card, CardTitle } from "#/components/ui/card";
 import { FINE_PRINT } from "#/components/ui/facts";
-import type { ActivityInfo } from "./engine";
+import { sectionsOf, type ActivityInfo } from "./engine";
 import { PageAnchor, type PageLink } from "./LabStep";
 
 // The section's pages are the site's ordinary content pages (components/layout/ContentPage).
@@ -52,7 +52,7 @@ export function ActivityCards({
             {activity.title}
           </CardTitle>
           <p className={FINE_PRINT}>
-            Sections {activity.sections} · {activity.steps} steps · about {activity.minutes} minutes
+            {sectionsOf(activity)} · {activity.steps} steps · about {activity.minutes} minutes
           </p>
           <div className="mt-auto flex flex-wrap items-center gap-2">
             <Button variant="main" asChild size="sm">

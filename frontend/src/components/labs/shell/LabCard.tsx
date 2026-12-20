@@ -8,14 +8,17 @@ import { LAB_EYEBROW, LAB_SURFACE } from "./surface";
 /**
  * Where the card sits from a wider screen up: the bottom left, as the scale of the universe
  * has it, the bottom right, or the top right under the steps (`LabSteps` placed `right`),
- * over a chart whose lower left holds data.
+ * over a chart whose lower left holds data. A report that stands over the drawing is in the
+ * `center`, and wider.
  */
-export type CardPlace = "bottom-left" | "bottom-right" | "top-right";
+export type CardPlace = "bottom-left" | "bottom-right" | "top-right" | "center";
 
 const PLACES: Record<CardPlace, string> = {
   "bottom-left": "md:left-6 md:bottom-6 md:max-h-[calc(100%-7.5rem)]",
   "bottom-right": "md:right-6 md:bottom-6 md:max-h-[calc(100%-7.5rem)]",
   "top-right": "md:right-[4.5rem] md:top-22 md:bottom-auto md:max-h-[calc(100%-7rem)]",
+  center:
+    "md:left-1/2 md:top-22 md:bottom-auto md:w-xl md:max-h-[calc(100%-7rem)] md:-translate-x-1/2",
 };
 
 /**

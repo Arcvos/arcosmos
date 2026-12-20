@@ -17,7 +17,8 @@ export function LabExit({ title, tag, exit }: LabShellInfo) {
   return (
     <div
       ref={piece}
-      className="absolute top-4 left-2 z-20 flex items-center gap-3 md:top-[1.375rem] md:left-4"
+      // No farther than the steps pill where it's centered (LabSteps): a long name gives way.
+      className="absolute top-4 left-2 z-20 flex items-center gap-3 md:top-[1.375rem] md:left-4 xl:max-w-[calc(max(var(--lab-side),50%-22.5rem)-1.5rem)]"
     >
       <PageAnchor
         link={exit.link}
@@ -33,7 +34,7 @@ export function LabExit({ title, tag, exit }: LabShellInfo) {
         <ChevronLeftIcon className="hidden size-4 md:block" />
         <span className="hidden text-sm font-semibold md:inline">{exit.label}</span>
       </PageAnchor>
-      <span className="hidden items-center gap-2 xl:flex">
+      <span className="hidden min-w-0 items-center gap-2 xl:flex">
         <span className="max-w-40 truncate text-xs font-semibold text-muted-foreground">
           {title}
         </span>

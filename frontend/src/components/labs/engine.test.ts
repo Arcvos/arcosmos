@@ -7,6 +7,7 @@ import {
   parseNumber,
   promptOf,
   rounded,
+  sectionsOf,
   settled,
   stepAt,
   type Activity,
@@ -204,6 +205,13 @@ describe("a step answered again", () => {
     );
     expect(third).toMatchObject({ answer: "125 mas", verdict: "correct", attempts: 3 });
     expect(third.first).toEqual(first.first);
+  });
+});
+
+describe("an activity's sections", () => {
+  it("are one or several", () => {
+    expect(sectionsOf({ sections: "18.3" })).toBe("Section 18.3");
+    expect(sectionsOf({ sections: "18.1 and 18.4" })).toBe("Sections 18.1 and 18.4");
   });
 });
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowLeftIcon,
@@ -16,10 +16,8 @@ import { FINE_PRINT, GroupLabel } from "#/components/ui/facts";
 import { CHIP, MAIN, PLAIN_BUTTON, QUIET, LINK } from "#/components/ui/looks";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
-import { Textarea } from "#/components/ui/textarea";
 import {
   asks,
-  check,
   promptOf,
   settled,
   type Activity,
@@ -28,6 +26,7 @@ import {
   type Step,
 } from "./engine";
 import { printHtml, reportDate, reportHtml, type ReportSource } from "./report";
+import { AnswerInput, useStepForm } from "./stepForm";
 import type { Sending, useAnswers } from "./useAnswers";
 
 type Answers = ReturnType<typeof useAnswers>;
@@ -214,8 +213,9 @@ export function LabStepBody<S, D>({
   }
   return (
     <StepBody
-      // A step's own inputs start empty.
-      key={step.id}
+      // A step's own inputs start empty, and a written answer's from what was saved, which is
+      // read after the first render.
+      key={`${step.id}:${answers.ready}`}
       step={step}
       question={question}
       situation={situation}
@@ -250,13 +250,8 @@ function StepBody<S, D>({
   onRecord: (outcome: Omit<Outcome, "attempts" | "first">) => void;
   tools?: Record<string, LabTool>;
 }) {
-  const done = settled(outcome);
-  const [choice, setChoice] = useState<number | null>(null);
-  // Writing can be changed and saved again; it starts from what was saved.
-  const [text, setText] = useState(question.kind === "text" ? (outcome?.answer ?? "") : "");
-  const [problem, setProblem] = useState<string | null>(null);
-  // A written answer stays open to changes; every other kind closes once it's settled.
-  const locked = done && question.kind !== "text";
+  const form = useStepForm({ step, question, situation, outcome, onRecord });
+  const { done, locked, problem } = form;
   // The result may come up below what the step's box shows: bring it into view.
   const result = useRef<HTMLDivElement>(null);
   const shown = outcome ? `${outcome.attempts}:${outcome.verdict}` : "";
@@ -264,115 +259,16 @@ function StepBody<S, D>({
     if (shown) result.current?.scrollIntoView({ block: "nearest" });
   }, [shown]);
 
-  function submit(event?: React.FormEvent) {
-    event?.preventDefault();
-    if (situation === null) {
-      setProblem("The page is still loading. Try again in a moment.");
-      return;
-    }
-    const checked = check(question, question.kind === "choice" ? choice : text, situation);
-    if ("problem" in checked) {
-      setProblem(checked.problem);
-      return;
-    }
-    setProblem(null);
-    onRecord({
-      ...checked,
-      explain:
-        checked.verdict === "incorrect"
-          ? ""
-          : typeof step.explain === "string"
-            ? step.explain
-            : step.explain(situation),
-    });
-  }
-
-  const submitLabel =
-    question.kind === "predict"
-      ? question.later
-        ? "Save my prediction"
-        : "Reveal"
-      : question.kind === "text"
-        ? outcome
-          ? "Save again"
-          : "Save"
-        : question.kind === "task"
-          ? question.submit
-          : "Check";
   const tool = question.kind === "task" && question.tool ? tools?.[question.tool] : undefined;
 
   return (
     <div className={BODY}>
       <Prompt step={step} situation={situation} />
 
-      <form onSubmit={submit} className="flex flex-col gap-2">
+      <form onSubmit={form.submit} className="flex flex-col gap-2">
         <p className="text-sm leading-relaxed font-semibold">{question.ask}</p>
 
-        {question.kind === "choice" && (
-          <div role="radiogroup" aria-label={question.ask} className="flex flex-col gap-1.5">
-            {question.options.map((option, i) => {
-              const chosen = locked ? outcome?.answer === option : choice === i;
-              return (
-                <button
-                  key={option}
-                  type="button"
-                  role="radio"
-                  aria-checked={chosen}
-                  disabled={locked}
-                  onClick={() => {
-                    setChoice(i);
-                    setProblem(null);
-                  }}
-                  className={cn(
-                    toggle(chosen),
-                    "h-auto min-h-9.5 justify-start py-2 text-left leading-snug whitespace-normal disabled:opacity-100",
-                    locked && !chosen && "disabled:opacity-50",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "size-2 shrink-0 rounded-full border",
-                      chosen ? "border-white bg-white" : "border-muted-foreground",
-                    )}
-                  />
-                  {option}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {(question.kind === "predict" || question.kind === "number") && !locked && (
-          <label className="flex items-center gap-2 text-sm">
-            <Input
-              value={text}
-              onChange={(event) => {
-                setText(event.target.value);
-                setProblem(null);
-              }}
-              inputMode="decimal"
-              autoComplete="off"
-              aria-label={question.kind === "predict" ? "Your prediction" : "Your answer"}
-              placeholder={question.kind === "predict" ? "Your prediction" : "Your answer"}
-              className="h-10 w-40 font-mono"
-            />
-            <span className="text-muted-foreground">{question.unit}</span>
-          </label>
-        )}
-
-        {question.kind === "text" && (
-          <Textarea
-            value={text}
-            onChange={(event) => {
-              setText(event.target.value);
-              setProblem(null);
-            }}
-            aria-label="Your answer"
-            placeholder="Your answer"
-            maxLength={2000}
-            className="min-h-20"
-          />
-        )}
+        <AnswerInput question={question} form={form} outcome={outcome} />
 
         {tool && !locked && (
           <button
@@ -423,7 +319,7 @@ function StepBody<S, D>({
 
         {!locked && (
           <button type="submit" className={cn(PLAIN_BUTTON, "self-start")}>
-            {submitLabel}
+            {form.submitLabel}
           </button>
         )}
       </form>

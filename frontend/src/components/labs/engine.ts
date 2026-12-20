@@ -103,6 +103,12 @@ export interface Step<S, D> {
   question: Question<S>;
   /** What the answer shows, given once the step is answered. Empty for a `look`, which has none. */
   explain: string | ((s: S) => string);
+  /**
+   * The answer in a few words, over `explain`, where the step's words are a headline over the
+   * drawing (LabHeadline.tsx): "Rigel is 44 times as wide as Sirius." Under 40 characters fits
+   * one line on a laptop.
+   */
+  answered?: string | ((s: S) => string);
   /** Another page that shows the same thing another way, opened in a new tab. */
   link?: { label: string; href: string };
 }
@@ -131,6 +137,11 @@ export interface ActivityInfo {
 export function infoOf(activity: Activity<never, unknown>): ActivityInfo {
   const { id, title, summary, sections, minutes, steps } = activity;
   return { id, title, summary, sections, minutes, steps: steps.length };
+}
+
+/** The textbook sections an activity goes with, as its pages list them: "Sections 1.4 and 18.3". */
+export function sectionsOf({ sections }: Pick<ActivityInfo, "sections">) {
+  return `${/[,\s–-]/.test(sections) ? "Sections" : "Section"} ${sections}`;
 }
 
 /** A checked answer as it is kept. Kept as text, so the report prints what was seen. */

@@ -3814,20 +3814,23 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
 **Classroom** (`/labs`, linked in the header only under `vp dev`, for building labs, and left
 out of the footer; the H–R diagram and the sitemap still link it) is the section for teaching: labs built on the apps' instruments. The
 apps under `/apps` stay free and public; the labs are what is to be sold. So far there are two
-labs, on the H–R diagram and on the habitable zone, and a third, the scale of the universe, as
-a draft that only development offers. Professors assign them from a dashboard (`/classroom`,
+labs, on the H–R diagram and on the habitable zone, and two drafts that only development
+offers, the scale of the universe and measuring a star's size. Professors assign them from a dashboard (`/classroom`,
 below). Nothing is charged for; the keys and the dashboard are for approved instructors.
 
 - **Three layers, kept apart:**
   - **The engine** (`components/labs/`) knows no instrument. `engine.ts` has the types
     (`Activity<S, D>`, `Step`, `Question`), `check`, and `stepAt`; `LabStep.tsx` shows a step
     in an instrument's card (`LabStepBody`, the step alone, in a lab's); `LabActivity.tsx`
-    runs a step in the labs' frame (below); `report.ts` makes the printed report and key;
+    runs a step in the labs' frame (below), or `LabHeadline.tsx` as a headline over the
+    drawing; `stepForm.tsx` is the form both answer by; `report.ts` makes the printed report
+    and key;
     `useAnswers.ts` keeps a student's answers (stored by `saved.ts`) and sends them where the
     activity runs for a class (`assignment.tsx`); `LabPages.tsx` has the section's page pieces.
   - **An instrument's lab interface** (`components/apps/hr/lab.ts`,
-    `components/apps/hz/lab.ts`, `components/apps/scale/lab.ts`) says what its situation
-    `S` and state `D` are, and adds its own tasks.
+    `components/apps/hz/lab.ts`, `components/apps/scale/lab.ts`,
+    `components/apps/star-size/lab.ts`) says what its situation `S` and state `D` are, and
+    adds its own tasks.
   - **Lab content** (`frontend/private/labs/<id>/`, in the private repo; see Repo layout).
     Each lab's folder holds:
     - `lab.ts`, exporting `LAB`: the lab, its activities, and its page's and reports' words;
@@ -3839,8 +3842,8 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
   imports lab content:
   - **The registry** (`src/lib/labs.ts`) finds each lab by glob (`private/labs/*/lab.ts`), so a
     clone without the private repo builds with no labs. Its `Lab` type is what a `lab.ts`
-    gives: a union by `instrument` (`hr`, `habitable-zone` or `scale`), each with its own
-    activities' type (`LabInstrument`). The pages and links take any lab's activity
+    gives: a union by `instrument` (`hr`, `habitable-zone`, `scale` or `star-size`), each
+    with its own activities' type (`LabInstrument`). The pages and links take any lab's activity
     (`LabActivity`).
   - **A `draft: true` lab is offered only in development** (2026-12-19). Elsewhere its pages
     go to `/labs`, its key isn't given, and it stays under Coming soon, where its id
@@ -3870,20 +3873,20 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
     says students and instructors get. An unknown lab goes to `/labs`.
   - `/labs/<lab>/<activity>?step=…` (`routes/_lab/labs/$lab/$activity.tsx`) runs an
     activity on its lab's instrument.
-    - **In the labs' frame for the habitable zone** (`IN_FRAME`, moved 2026-12-13) and the
-      scale of the universe: its
+    - **In the labs' frame for every lab but the H–R diagram's** (`IN_FRAME`): its
       `beforeLoad` gives the frame its `labShell`, the activity's title and the way back to
       its lab's page. The H–R lab gives none, so it keeps the site's page and runs in the
       diagram's card, as before.
     - **Its search** is `step` (from 1, left out for the first; one past the last step is
-      the report) and every key either instrument keeps, as plain values (`SEARCH_KEYS`):
+      the report) and every key any instrument keeps, as plain values (`SEARCH_KEYS`):
       the route can't see its params when it reads its search. Each instrument parses its
-      own (`parseSearch` in `hr/search.ts`, `parseLabSearch` in `hz/lab.ts`), since their
-      `sel` boxes differ.
+      own (`parseSearch` in `hr/search.ts`, `parseLabSearch` in the others' `lab.ts`), since
+      the `sel` boxes differ.
     - **`lab.instrument` chooses the loader and the view:** the H–R diagram, or the
       habitable zone's chart (`HzView`) and, for a step whose state says `view: "system"`,
       the system viewer (`SystemView`) on the system `q` names, the Sun's by default; or
-      the scale of the universe (`ScaleView`), at the step's `scene`. A
+      the scale of the universe (`ScaleView`), at the step's `scene`; or the star sizes
+      (`StarSizeView`), at its `row` and what that shows. A
       system that can't be drawn says why, with the way back to the step
       (`LabSystemProblem`), not the viewer's suggestions, which lead out of the activity.
     - **An address with none of the instrument's state** (typed or trimmed) moves to the
@@ -3900,6 +3903,8 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
     question. It counts in the steps, not in the report or the key.
   - **A prediction the next step answers** sets `later`, which says so in place of the data's
     number.
+  - **A step may give a headline for its answer** (`answered`, 2026-12-20), which
+    `LabHeadline` shows once the step is answered. The side card doesn't.
   - **A prompt can be a function of the situation** (`promptOf`), for text that gives the
     page's numbers. A key has no situation, so there it says that the page gives the text.
   - A typed number may be in words or powers of ten: "27 million", "2.7 x 10^7"
@@ -3928,7 +3933,7 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
     server-only, and only server functions' handlers call it, so the browser's build drops the
     keys with them.
   - Check after changing that: `vp build`, then search `dist/client` for a key's text. Last
-    checked on 2026-12-19: none there, the server's build has them, and the questions are in
+    checked on 2026-12-20: none there, the server's build has them, and the questions are in
     the browser's `lab-*.js`.
   - `labKey` (`server/labs.ts`) asks `GET /classroom` whether the session is an instructor's
     (`useKey` prints what it gives). Signed out, the page sends the visitor to
@@ -4055,17 +4060,17 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
     - `LabSteps`, the steps pill: back, "Step N of M", the step's title (the page's h1), a
       segment per step, and Next (`finish` on the last, "Done" for the prototype). `after`
       names a page past the last step, an activity's report, which has no Next. Its `place`
-      is `center` (the scale lab) or `right` (the habitable zone lab, beside its card; and
-      planned for the H–R lab).
-    - `LabCard`, the step's card: `place` bottom left, bottom right or top right; a sheet
-      across the bottom on a phone.
+      is `center` (the scale lab's tour, the star size lab) or `right` (beside a card: the
+      habitable zone lab, the scale lab; and planned for the H–R lab).
+    - `LabCard`, the step's card: `place` bottom left, bottom right, top right or in the
+      `center` (the star size lab's report); a sheet across the bottom on a phone.
     - `NoteCard` and `NoteChip` (`LabNote.tsx`), notes on the drawing: cards with values on a
       wider screen, chips on a phone. The step's subject gets the larger (`lead`).
     - `LabDrawer`, a body's details: from the right (a sheet on a phone), not modal. Escape
       or × closes it, and focus goes back to what opened it.
     - Their look is `surface.ts` (`LAB_SURFACE`).
   - **An engine activity in the frame** is `LabActivity` (`components/labs/LabActivity.tsx`,
-    the habitable zone's views use it):
+    the habitable zone's views and the scale lab use it):
     - the steps at the right (`ActivitySteps`, each answered step full, Finish to the
       report);
     - the card at the top right: `LabStepBody`, then what the instrument adds, a row for
@@ -4359,6 +4364,46 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
     again in the frame the same day, on a desktop and a phone's screen: marking Earth and
     Mars, the box tool, Kepler-186 f found by the card's search and checked, the report,
     and a system that can't be drawn.
+- **Measuring a star's size** is the fourth lab, a draft at `/labs/star-size` (2026-12-20), on an
+  instrument of its own (`components/apps/star-size/`): a few stars in a row, each as wide as it
+  looks from some distance. The pilot plan had it on the size comparison, which draws only two
+  bodies and prints their sizes, the lab's answers (the user's call).
+  - **A row and what it shows** are the state (`rows.ts`, `parseLabSearch`): `row` is the stars,
+    `show` what's given of them, and `after` what's shown once the step is answered. The stars
+    are Arcturus, Aldebaran, Sirius, Rigel and, alone, Betelgeuse.
+    - `widths` as from Earth, `distances` too, `same` with every star at 100 light-years,
+      `sizes` in Suns too; for Betelgeuse `errors`, and `range`, the widths its error allows as
+      dashed circles.
+    - **How wide a star really is isn't on the page until the step that asks is answered.**
+  - **The move to 100 light-years** (`SAME_DISTANCE`; the user kept it on 2026-12-20): one scale
+    of angles throughout (`scaleFor` in `model.ts`), so a star's drawn width changes only because
+    its distance does, and from one distance the widths drawn are the stars' true ones. The first
+    four then look about as wide as from Earth (22 mas at most, against 21). Betelgeuse would look
+    ten times as wide as any of them, so it doesn't move. Other stars need a distance of their own.
+  - **What it draws from** is the API's: the measured angle and the distance behind each star's
+    derived radius (`measuresOf`), so the angle times the distance is the radius its page gives. A
+    star without a measured angle is refused, and the page says so.
+  - **It draws with the scale lab's renderer** (`startChain`) on a canvas of its own
+    (`StarsCanvas.tsx`), the stars standing on one line so the labels stay put.
+  - **The question is the headline over the stars** (`LabHeadline.tsx`, the user's call on
+    2026-12-20), not in a side card: the words and the stars are all there is to the activity, and
+    a card at the foot was out of the way.
+    - Straight on the sky, at a page title's size; what it's worked out from under it, then the
+      options or the field.
+    - Once the step is answered, the stars move while the headline says what to watch for. The answer
+      (`answered`) and its explanation come once they've stopped, so the stars give it first.
+    - The headline keeps one height from step to step (`min-h`), or the row would jump: keep
+      `ask` and `answered` under 42 characters.
+    - **The labs don't agree yet:** the others keep their question in a card. The user may settle
+      one position for all of them once all the labs are built, so don't move theirs before.
+  - **One activity so far,** "From angle to size" (`angle-to-size`, OpenStax 18.3, seven steps):
+    stars as wide as they look; Arcturus and Aldebaran, which look alike; Rigel and Sirius, which
+    fool you; Rigel in Suns; what limits Betelgeuse's size (its distance); and why the textbook's
+    number for it differs. The papers its last step rests on are in `activities.ts`.
+  - Walked start to report in headless Chrome on 2026-12-20, from a 360 × 640 phone to
+    2560 × 1300, with reduced motion and without WebGL. In a very short window Betelgeuse is drawn
+    small at the written step.
+  - **Not built:** the second activity, measuring a star by the Moon's edge passing over it.
 - **Not built yet:** questions a professor writes, the Questions tab's results to download, two
   professors sharing a class, LMS integration (Canvas and Google Classroom, which student names
   make possible), and billing.
