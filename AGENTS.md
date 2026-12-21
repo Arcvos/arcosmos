@@ -4396,14 +4396,34 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
       `ask` and `answered` under 42 characters.
     - **The labs don't agree yet:** the others keep their question in a card. The user may settle
       one position for all of them once all the labs are built, so don't move theirs before.
-  - **One activity so far,** "From angle to size" (`angle-to-size`, OpenStax 18.3, seven steps):
-    stars as wide as they look; Arcturus and Aldebaran, which look alike; Rigel and Sirius, which
-    fool you; Rigel in Suns; what limits Betelgeuse's size (its distance); and why the textbook's
-    number for it differs. The papers its last step rests on are in `activities.ts`.
-  - Walked start to report in headless Chrome on 2026-12-20, from a 360 × 640 phone to
-    2560 × 1300, with reduced motion and without WebGL. In a very short window Betelgeuse is drawn
-    small at the written step.
-  - **Not built:** the second activity, measuring a star by the Moon's edge passing over it.
+  - **"From angle to size"** (`angle-to-size`, OpenStax 18.3, seven steps): stars as wide as they
+    look; Arcturus and Aldebaran, which look alike; Rigel and Sirius, which fool you; Rigel in
+    Suns; what limits Betelgeuse's size (its distance); and why the textbook's number for it
+    differs. The papers its last step rests on are in `activities.ts`.
+    - Walked start to report in headless Chrome on 2026-12-20, from a 360 × 640 phone to
+      2560 × 1300, with reduced motion and without WebGL. In a very short window Betelgeuse is
+      drawn small at the written step.
+  - **"Stars blocked by the Moon"** (`behind-the-moon`, OpenStax 18.3's subsection of that name,
+    five steps, built 2026-12-20 while the user was away, not yet reviewed by them):
+    - which of four stars the Moon can pass in front of, by each one's distance from the ecliptic
+      (`show: "ecliptic"`, from its position through `@arcosmos/astronomy`'s barycentric mean
+      ecliptic). Only Aldebaran, at 5.5°;
+    - how long Aldebaran's light takes to fade, read off a light curve, as the Moon's edge covers
+      it slowed down 100 times (`show: "moon"`, `Occultation.tsx`);
+    - that time as an angle, at the Moon's mean rate against the stars (`moonRate` in `moon.ts`,
+      from the sidereal month: 549 mas a second);
+    - whether the Moon's widths agree with those from combining telescopes (`show: "methods"`,
+      `Methods.tsx`): every JMDC limb-darkened width of the star with a bibcode and an error, by
+      method (`widthsByMethod`, which skips what the API's radius skips);
+    - why the method measures so few stars (written).
+  - **The light curve is a simulation** from the Moon's most precise width of the star (1984,
+    20.45 ± 0.3 mas): a uniform disk behind a straight edge (`lightAt`). A real curve also
+    ripples, from diffraction at the edge, and the edge's real rate depends on where it meets the
+    star and on Earth's turning. The page and the key say so.
+  - **`moon` and `methods` are drawings of their own** (`isOwnDrawing` in `rows.ts`), not the row
+    of stars, so the activities' rule that no step shows a size too soon doesn't apply to them.
+  - Walked start to report in headless Chrome on 2026-12-20 at 1440 × 900 and as a 390 × 844
+    phone.
 - **Not built yet:** questions a professor writes, the Questions tab's results to download, two
   professors sharing a class, LMS integration (Canvas and Google Classroom, which student names
   make possible), and billing.

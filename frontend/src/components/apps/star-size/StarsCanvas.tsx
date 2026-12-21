@@ -33,6 +33,9 @@ export interface DrawnStar extends MeasuredStar {
   widthSource: string;
   distanceSource: string;
   sizeSource: string;
+  /** How far it is from the ecliptic, for a row that shows it: "5.5°", and in full. */
+  ecliptic: string;
+  eclipticSource: string;
 }
 
 /** How long the stars take to move to one distance, or back, in milliseconds. */
@@ -468,15 +471,17 @@ export function StarsCanvas({
                 ref={(el) => {
                   widthEls.current[i] = el;
                 }}
+                hidden={shown === "ecliptic"}
                 title={isMoved(shown) ? undefined : star.widthSource}
               />
               <span
                 ref={(el) => {
                   distanceEls.current[i] = el;
                 }}
-                hidden={shown === "widths"}
+                hidden={shown === "widths" || shown === "ecliptic"}
                 title={isMoved(shown) ? undefined : star.distanceSource}
               />
+              {shown === "ecliptic" && <span title={star.eclipticSource}>{star.ecliptic}</span>}
               {sized && (
                 <span
                   title={star.sizeSource}

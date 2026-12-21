@@ -51,10 +51,27 @@ describe("the rows", () => {
 });
 
 describe("situationOf", () => {
+  /** A width as JMDC gives one, by the Moon's edge. */
+  const byTheMoon = (value: number, bibcode: string) => ({
+    quantity: "angular_diameter_limb_darkened",
+    value,
+    unit: "mas",
+    uncertainty: { kind: "symmetric", value: 0.3 },
+    basis: "lunar occultation, 550nm",
+    reference: { bibcode },
+    source: { catalog: "jmdc", release: null },
+  });
   const star = (query: string, relativeError: number | null = 0.1) => ({
     query,
     drawn: {
-      object: { canonical_name: `The ${query}` },
+      object: {
+        canonical_name: `The ${query}`,
+        position: { ra: 68.98, dec: 16.51 },
+        measurements:
+          query === "Aldebaran"
+            ? [byTheMoon(19.9, "1980AJ.....85.1262E"), byTheMoon(20.45, "1984AJ.....89..424W")]
+            : [],
+      },
       radius: { value: 50, relativeError },
     } as unknown as Drawn,
     measures: { mas: 20, masError: 0.2, ly: 60, lyError: null } as StarMeasures,
@@ -77,6 +94,20 @@ describe("situationOf", () => {
 
   it("is null while a star is missing", () => {
     expect(situationOf(STARS.slice(1).map((name) => star(name)))).toBeNull();
+  });
+
+  it("plays the Moon's most precise width, the newer of two as precise", () => {
+    const situation = situationOf(STARS.map((name) => star(name)));
+    expect(situation?.moon.measured).toMatchObject({ mas: 20.45, year: 1984 });
+    expect(situation?.moon.fade).toBeCloseTo(37.25, 2);
+    expect(situation?.ecliptic.Aldebaran).toBeCloseTo(-5.47, 1);
+  });
+
+  it("is null without a width by the Moon's edge", () => {
+    const stars = STARS.map((name) => star(name));
+    const aldebaran = stars[STARS.indexOf("Aldebaran")];
+    (aldebaran.drawn.object as { measurements: unknown[] }).measurements = [];
+    expect(situationOf(stars)).toBeNull();
   });
 });
 

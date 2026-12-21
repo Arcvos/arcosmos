@@ -15,9 +15,21 @@ import { useLabPiece, useLabShell, useWide } from "#/components/labs/shell/LabFr
 import { useAnswers } from "#/components/labs/useAnswers";
 import { FINE_PRINT } from "#/components/ui/facts";
 import type { viewChain } from "#/server/scale";
-import { situationOf, type StarSizeLab, type StarSizeState } from "./lab";
+import { situationOf, type Situation, type StarSizeLab, type StarSizeState } from "./lab";
 import { atAGlance, measuresOf, type StarMeasures } from "./model";
-import { isMoved, ROWS, SAME_DISTANCE, STARS, type Show } from "./rows";
+import type { Measured } from "./moon";
+import { Methods } from "./Methods";
+import { Occultation } from "./Occultation";
+import {
+  isMoved,
+  OCCULTED,
+  ROWS,
+  SAME_DISTANCE,
+  SLOWED,
+  STARS,
+  type Show,
+  type StarName,
+} from "./rows";
 import { StarsCanvas, type DrawnStar } from "./StarsCanvas";
 
 /** The stars as the page's loader gives them, each as the API answered it. */
@@ -58,9 +70,12 @@ export function StarSizeView({
   const { chrome } = useLabShell();
   const wide = useWide();
   const { stars, problems } = useMemo(() => starsOf(sides), [sides]);
-  const drawnStars = useMemo(() => stars.map((star) => drawnStarOf(star, wide)), [stars, wide]);
   const seed = useMemo(() => seedOf(stars.map((s) => s.query).join("|")), [stars]);
   const situation = useMemo(() => situationOf(stars), [stars]);
+  const drawnStars = useMemo(
+    () => stars.map((star) => drawnStarOf(star, wide, situation)),
+    [stars, wide, situation],
+  );
 
   const { activity, link } = lab;
   const answers = useAnswers(`${lab.id}/${activity.id}`);
@@ -78,6 +93,11 @@ export function StarSizeView({
   if (problems.length > 0 || !situation) {
     return (
       <LabCard label="Why the stars can't be drawn" eyebrow="Can't draw the stars">
+        {problems.length === 0 && (
+          <p className="text-sm leading-relaxed text-foreground/85">
+            A star's place on the sky, or a width measured with the Moon's edge, is missing.
+          </p>
+        )}
         {problems.map(({ title, text }) => (
           <p key={title} className="text-sm leading-relaxed text-foreground/85">
             <span className="font-semibold text-foreground">{title}.</span> {text}
@@ -88,26 +108,55 @@ export function StarSizeView({
   }
 
   const inRow = row.map((i) => stars[i]);
+  const occulted = stars[STARS.indexOf(OCCULTED)];
+  const onKey = (by: number) => {
+    const next = index + by;
+    if (next >= 0 && next <= activity.steps.length) onStep(next);
+  };
+  const avoid = report && wide ? before.current : chrome;
+  const quiet = report && wide;
+  const name = nameOf(occulted);
+  const drawing =
+    show === "moon" ? (
+      <Occultation
+        name={name}
+        look={occulted.drawn.look}
+        fade={situation.moon.fade}
+        seed={seed}
+        avoid={avoid}
+        wide={wide}
+        quiet={quiet}
+        label={`The Moon's dark edge passing over ${name}, slowed down ${SLOWED} times, beside how much of ${name}'s light reaches us as it goes`}
+        onStep={onKey}
+      />
+    ) : show === "methods" ? (
+      <Methods
+        name={name}
+        widths={situation.moon.widths}
+        avoid={avoid}
+        quiet={quiet}
+        onStep={onKey}
+      />
+    ) : null;
   return (
     <>
-      <StarsCanvas
-        stars={drawnStars}
-        row={row}
-        moves={ROWS[state.row].moves}
-        show={show}
-        same={SAME_DISTANCE}
-        traveling={traveling}
-        onTravel={setTraveling}
-        wide={wide}
-        seed={seed}
-        avoid={report && wide ? before.current : chrome}
-        quiet={report && wide}
-        label={drawingLabel(inRow, show)}
-        onStep={(by) => {
-          const next = index + by;
-          if (next >= 0 && next <= activity.steps.length) onStep(next);
-        }}
-      />
+      {drawing ?? (
+        <StarsCanvas
+          stars={drawnStars}
+          row={row}
+          moves={ROWS[state.row].moves}
+          show={show}
+          same={SAME_DISTANCE}
+          traveling={traveling}
+          onTravel={setTraveling}
+          wide={wide}
+          seed={seed}
+          avoid={avoid}
+          quiet={quiet}
+          label={drawingLabel(inRow, show)}
+          onStep={onKey}
+        />
+      )}
       <ActivitySteps
         activity={activity}
         index={index}
@@ -135,7 +184,13 @@ export function StarSizeView({
             answers={answers}
             moving={traveling && isMoved(show) ? movingWords(inRow) : null}
           />
-          <Sources>{sourcesOf(inRow)}</Sources>
+          <Sources>
+            {show === "moon"
+              ? moonSource(occulted, situation.moon.measured)
+              : show === "methods"
+                ? `${name}'s limb-darkened widths, from JMDC: each published with its error.`
+                : sourcesOf(inRow)}
+          </Sources>
         </>
       )}
     </>
@@ -164,7 +219,10 @@ function starsOf(sides: Sides) {
   return { stars, problems };
 }
 
-function drawnStarOf({ drawn, measures }: Star, wide: boolean): DrawnStar {
+function drawnStarOf(star: Star, wide: boolean, situation: Situation | null): DrawnStar {
+  const { drawn, measures } = star;
+  const off = situation?.ecliptic[star.query as StarName] ?? NaN;
+  const degrees = `${Math.abs(off).toFixed(1)}°`;
   const { radius, look, object, catalogs } = drawn;
   const suns = wide ? "Suns wide" : "Suns";
   const distance = lightYearsText(measures.distance);
@@ -186,12 +244,17 @@ function drawnStarOf({ drawn, measures }: Star, wide: boolean): DrawnStar {
     widthSource: widthSource(measures.width, catalogs),
     distanceSource: `${distance} light-years, from ${distanceSource(measures.distance, catalogs)}`,
     sizeSource: `A radius of ${radiusLine(radius)}, from that angle and that distance`,
+    ecliptic: degrees,
+    eclipticSource: `${degrees} ${off < 0 ? "south" : "north"} of the ecliptic of J2000, from its position`,
   };
 }
 
 /** What the drawing shows, for a screen reader. */
 function drawingLabel(stars: Star[], show: Show) {
   const names = listInProse(stars.map(nameOf));
+  if (show === "ecliptic") {
+    return `${names} in a row, each as wide as it looks from Earth, with how far each is from the ecliptic`;
+  }
   if (isMoved(show)) {
     return `${names} in a row at their true relative size, each as wide as it would look from ${SAME_DISTANCE} light-years away`;
   }
@@ -235,6 +298,11 @@ function sourcesOf(stars: Star[]) {
   return widthsFrom === distancesFrom
     ? `${widths}. They and the distances are from ${widthsFrom}.`
     : `${widths}, from ${widthsFrom}. Distances from ${distancesFrom}.`;
+}
+
+/** Where the occultation's light curve comes from. */
+function moonSource(star: Star, measured: Measured) {
+  return `A simulation of ${nameOf(star)}'s light, from its width as measured with the Moon's edge in ${measured.year} (${measured.bibcode}, from JMDC). A real light curve also ripples, from diffraction at the Moon's edge.`;
 }
 
 /** While the stars move to one distance: what to watch for. */
