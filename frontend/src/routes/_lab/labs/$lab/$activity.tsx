@@ -12,6 +12,21 @@ import { AppUnreachable } from "#/components/apps/AppLayout";
 import { HrView } from "#/components/apps/hr/HrView";
 import { parseSearch as parseDiagramSearch } from "#/components/apps/hr/search";
 import { HzView } from "#/components/apps/hz/HzView";
+import {
+  parseLabSearch as parseKeplerSearch,
+  SEARCH_KEYS as KEPLER_KEYS,
+} from "#/components/apps/kepler/lab";
+import { KeplerView } from "#/components/apps/kepler/KeplerView";
+import {
+  parseLabSearch as parseMagnitudesSearch,
+  SEARCH_KEYS as MAGNITUDES_KEYS,
+} from "#/components/apps/magnitudes/lab";
+import { MagnitudesView } from "#/components/apps/magnitudes/MagnitudesView";
+import {
+  parseLabSearch as parsePlanetsSearch,
+  SEARCH_KEYS as PLANETS_KEYS,
+} from "#/components/apps/planets/lab";
+import { PlanetsView } from "#/components/apps/planets/PlanetsView";
 import { parseLabSearch as parseZoneSearch } from "#/components/apps/hz/lab";
 import { parseLabSearch as parseScaleSearch } from "#/components/apps/scale/lab";
 import { PROTOTYPE_CHAIN, PROTOTYPE_SCENES, sceneIndexOf } from "#/components/apps/scale/prototype";
@@ -48,6 +63,9 @@ import { CLASSROOM_CRUMB, breadcrumbs, learningResource } from "#/lib/structured
 import { saveAnswer } from "#/server/classroom";
 import { viewChart } from "#/server/habitable-zone";
 import { viewDiagram } from "#/server/hr";
+import { viewKepler } from "#/server/kepler";
+import { viewMagnitudes } from "#/server/magnitudes";
+import { viewPlanets } from "#/server/planets";
 import { viewChain, viewNeighbors } from "#/server/scale";
 import { viewSystem } from "#/server/system";
 import { LINK } from "#/components/ui/looks";
@@ -73,7 +91,8 @@ interface LabSearch {
 
 /**
  * The keys of each instrument's state: the H–R diagram's, the habitable zone's, the scale's, the
- * star sizes'.
+ * star sizes', and those the newer instruments name in their own lab interfaces (kepler,
+ * magnitudes, planets). Two instruments may share a key: each parses only its own.
  */
 const SEARCH_KEYS = [
   // The H–R diagram and the habitable zone: what is searched, and the selected box.
@@ -105,7 +124,10 @@ const SEARCH_KEYS = [
   "row",
   "show",
   "after",
-];
+  ...KEPLER_KEYS,
+  ...MAGNITUDES_KEYS,
+  ...PLANETS_KEYS,
+].filter((key, at, all) => all.indexOf(key) === at);
 
 function stepOf(raw: unknown) {
   const step = typeof raw === "number" ? raw : typeof raw === "string" ? Number(raw) : NaN;
@@ -125,7 +147,14 @@ const SYSTEM_DEFAULT = "Sun";
  * header or footer. The H–R lab's still run in its diagram's card, on the site's page:
  * its route gives no `labShell`, so the layout and the root leave it as it was.
  */
-const IN_FRAME: ReadonlySet<Lab["instrument"]> = new Set(["habitable-zone", "scale", "star-size"]);
+const IN_FRAME: ReadonlySet<Lab["instrument"]> = new Set([
+  "habitable-zone",
+  "scale",
+  "star-size",
+  "kepler",
+  "magnitudes",
+  "planets",
+]);
 
 /** Where leaving an activity goes: its lab's page, or the link it was assigned by. */
 function exitOf(lab: Lab, code: string | null): PageLink {
@@ -218,6 +247,19 @@ export const Route = createFileRoute("/_lab/labs/$lab/$activity")({
     if (lab?.instrument === "star-size") {
       const { sides } = await viewChain({ data: { bodies: [...STARS] } });
       return { kind: "star-size" as const, sides };
+    }
+    // The newer instruments each load what they draw with one server function of their own,
+    // given what the address's `q` names.
+    if (lab?.instrument === "kepler") {
+      // Its steps name TRAPPIST-1's planets, so it always draws that system: a `q` typed into
+      // the address would put another system under them.
+      return { kind: "kepler" as const, data: await viewKepler({ data: "" }) };
+    }
+    if (lab?.instrument === "magnitudes") {
+      return { kind: "magnitudes" as const, data: await viewMagnitudes({ data: deps.q }) };
+    }
+    if (lab?.instrument === "planets") {
+      return { kind: "planets" as const, data: await viewPlanets({ data: deps.q }) };
     }
     return {
       kind: "diagram" as const,
@@ -419,6 +461,52 @@ function ActivityView() {
         state={parseStarSizeSearch(search)}
         lab={{ ...shared, activity: own }}
         onStep={toStep}
+      />
+    );
+  }
+
+  /** Changes the instrument's state in place, as a student's change on it does. */
+  const onState = (patch: Record<string, SearchValue | undefined>) =>
+    change((now) => ({ ...now, ...patch }));
+
+  if (lab.instrument === "kepler" && data.kind === "kepler") {
+    const own = lab.activities.find((a) => a.id === activity.id);
+    if (!own) return null;
+    return (
+      <KeplerView
+        data={data.data}
+        state={parseKeplerSearch(search)}
+        lab={{ ...shared, activity: own }}
+        onStep={toStep}
+        onState={onState}
+      />
+    );
+  }
+
+  if (lab.instrument === "magnitudes" && data.kind === "magnitudes") {
+    const own = lab.activities.find((a) => a.id === activity.id);
+    if (!own) return null;
+    return (
+      <MagnitudesView
+        data={data.data}
+        state={parseMagnitudesSearch(search)}
+        lab={{ ...shared, activity: own }}
+        onStep={toStep}
+        onState={onState}
+      />
+    );
+  }
+
+  if (lab.instrument === "planets" && data.kind === "planets") {
+    const own = lab.activities.find((a) => a.id === activity.id);
+    if (!own) return null;
+    return (
+      <PlanetsView
+        data={data.data}
+        state={parsePlanetsSearch(search)}
+        lab={{ ...shared, activity: own }}
+        onStep={toStep}
+        onState={onState}
       />
     );
   }

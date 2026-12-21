@@ -1925,7 +1925,8 @@ the shared component allows null wherever it is used.
 - With each call, `api(app)` also sends the visitor's `cf-connecting-ip`, and the app label
   (`lookup`, `system`, `resolve`, `milky-way`, `sizes`, `hr`, `habitable-zone`, `constellations`,
   `classroom`, `api-keys`, `account`, `lists` for the star lists, `sitemap` for
-  the sitemap's object pages, and `scale` for the scale-of-the-universe prototype).
+  the sitemap's object pages, `scale` for the scale-of-the-universe prototype, and `kepler`,
+  `magnitudes` and `planets` for the draft labs' instruments).
 - Requests travel over the `API` service binding (`apiFetch` in `server/api.ts`), never a
   plain `fetch` to the API's URL. A Worker can't fetch another Worker on the same
   workers.dev subdomain or zone: it gets error 1042. `API_URL` is only the public address
@@ -1943,6 +1944,11 @@ the shared component allows null wherever it is used.
     replace them until they are 90 s old, and until then the binding answers "Network
     connection lost". So the root `pnpm dev` deletes the registry before it starts. A live
     server writes its entry back within 10 s.
+  - **Never start a second `pnpm dev` while one runs** (check ports 3000 and 8787 first). It
+    deletes the first session's entries, and if it registers its own before the first's
+    heartbeat runs, the first session stops registering for good (miniflare's
+    `registerWorker`): once the second is stopped, the first's site answers that it couldn't
+    reach the API until it is restarted. That happened on 2026-12-21.
 
 - **`vp build` refuses `server/api.ts` in the browser's build** (import protection: it is
   `server-only`). `pnpm dev` doesn't check this, so run `vp build` after changing what a module
@@ -3814,8 +3820,9 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
 **Classroom** (`/labs`, linked in the header only under `vp dev`, for building labs, and left
 out of the footer; the H–R diagram and the sitemap still link it) is the section for teaching: labs built on the apps' instruments. The
 apps under `/apps` stay free and public; the labs are what is to be sold. So far there are two
-labs, on the H–R diagram and on the habitable zone, and two drafts that only development
-offers, the scale of the universe and measuring a star's size. Professors assign them from a dashboard (`/classroom`,
+labs, on the H–R diagram and on the habitable zone, and five drafts that only development
+offers: the scale of the universe, measuring a star's size, and three prototypes (Kepler's
+third law, nearest and brightest, what planets are made of). Professors assign them from a dashboard (`/classroom`,
 below). Nothing is charged for; the keys and the dashboard are for approved instructors.
 
 - **Three layers, kept apart:**
@@ -3842,7 +3849,8 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
   imports lab content:
   - **The registry** (`src/lib/labs.ts`) finds each lab by glob (`private/labs/*/lab.ts`), so a
     clone without the private repo builds with no labs. Its `Lab` type is what a `lab.ts`
-    gives: a union by `instrument` (`hr`, `habitable-zone`, `scale` or `star-size`), each
+    gives: a union by `instrument` (`hr`, `habitable-zone`, `scale`, `star-size`, `kepler`,
+    `magnitudes` or `planets`), each
     with its own activities' type (`LabInstrument`). The pages and links take any lab's activity
     (`LabActivity`).
   - **A `draft: true` lab is offered only in development** (2026-12-19). Elsewhere its pages
@@ -4424,6 +4432,43 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
     of stars, so the activities' rule that no step shows a size too soon doesn't apply to them.
   - Walked start to report in headless Chrome on 2026-12-20 at 1440 × 900 and as a 390 × 844
     phone.
+- **Three prototypes for review** (2026-12-20, built by agents while the user was away, on the
+  user's request for 2 or 3 of the pilot plan's labs; each a draft with one activity, its own
+  instrument and server function). Each was reviewed by a second agent for its science and
+  rules. None is reviewed by the user yet, so what follows may change.
+  - **Their card pictures are their own** (2026-12-21, on the user's report that all three
+    showed the star size lab's): `build-lab-cards.mjs` draws each from a step of its activity.
+    The planets lab's card is `planets-lab` there, since `planets` is the coming lab's picture.
+    Its step card is shrunk to the frame's edge, not hidden: LabActivity gives the chart the
+    room left of where that card starts.
+  - **Kepler's third law** (`/labs/kepler`, `components/apps/kepler/`, `server/kepler.ts`):
+    "Weighing a star by its planets", 8 steps, OpenStax 3.1, 3.3, 21.4. TRAPPIST-1's orbits
+    animated beside a plot of year against distance, then the Sun's planets on log axes, then
+    a³ ÷ P² as the star's mass in Suns. Its question is the headline (`LabHeadline`).
+    - **It always draws TRAPPIST-1** (the route ignores `q`), since its steps name the planets.
+    - **Step 7 is about a circularity:** the archive's distances in AU for TRAPPIST-1 (Agol
+      et al. 2021) were worked out from the star's published mass, so a³ ÷ P² gives it back
+      within 0.12%, closer than its own 2.6% error. The right answer depends on that provenance,
+      and nothing checks it at run time yet; nor does anything stop a missing planet from
+      throwing (`planetOf`). Both are to be guarded before the lab leaves draft.
+  - **Nearest and brightest** (`/labs/magnitudes`, `components/apps/magnitudes/`,
+    `server/magnitudes.ts`): "Bright doesn't mean near", 9 steps, OpenStax 17.1, 18.1 and 19.2. The 20 brightest stars by Hp
+    (`GET /stars/bright`) and the 20 nearest (`GET /stars`) on one chart, in G throughout
+    (Gaia's, else estimated from Hipparcos), by how bright they look, then by distance, then
+    moved to 10 pc. Its question is the headline. A lab of its own rather than a fourth H–R
+    activity, since the H–R diagram's axes can't show apparent brightness against distance.
+    - CNS5 holds α Centauri A and B as one row, so the 20 nearest count the pair once and end
+      at Procyon. No extinction correction, which matters for Rigel, Betelgeuse and Antares.
+  - **What planets are made of** (`/labs/planets`, `components/apps/planets/`,
+    `server/planets.ts`): "Mass, size and density", 10 steps, OpenStax 21.5 and its Figure
+    21.25. The archive's planets with both a measured mass and a measured radius (about 1,600)
+    on a mass–radius diagram, with density lines and Zeng et al. 2019's composition curves
+    (iron, Earth-like, rock, 300 K water) and Becker et al. 2014's cold hydrogen, as Zeng
+    tabulates them (`models.ts`). It runs in `LabActivity`, the question in the side card,
+    which gives the user both layouts to compare.
+    - The curves' tables are numbers in the repo; LICENSING.md has no row for them yet.
+    - The Sun's planets other than Earth and Jupiter aren't on the chart: the Solar System
+      compilation holds no masses.
 - **Not built yet:** questions a professor writes, the Questions tab's results to download, two
   professors sharing a class, LMS integration (Canvas and Google Classroom, which student names
   make possible), and billing.

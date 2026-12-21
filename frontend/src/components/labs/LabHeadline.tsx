@@ -90,6 +90,14 @@ export function LabHeadline<S, D>({
   );
 }
 
+/**
+ * A text with each name like TRAPPIST-1 or Kepler-90 kept whole on its line: a word joiner after
+ * the hyphen, where letters meet a number, so the line doesn't break there.
+ */
+function whole(text: string) {
+  return text.replace(/(?<=\p{L})-(?=\d)/gu, "-\u2060");
+}
+
 /** The headline and the words under it, each coming in as it changes. */
 function Said({ lead, text }: Words) {
   return (
@@ -104,7 +112,7 @@ function Said({ lead, text }: Words) {
             : "md:text-4xl min-[112rem]:text-5xl",
         )}
       >
-        {lead}
+        {whole(lead)}
       </p>
       {text.length > 0 && (
         <div
@@ -115,7 +123,7 @@ function Said({ lead, text }: Words) {
           )}
         >
           {text.map((paragraph) => (
-            <p key={paragraph}>{paragraph}</p>
+            <p key={paragraph}>{whole(paragraph)}</p>
           ))}
         </div>
       )}

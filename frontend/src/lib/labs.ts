@@ -12,6 +12,9 @@
 // Labs still being built are listed in upcoming/upcoming.ts there, as a card each (UPCOMING).
 import type { HrActivity } from "#/components/apps/hr/lab";
 import type { HzActivity } from "#/components/apps/hz/lab";
+import type { KeplerActivity } from "#/components/apps/kepler/lab";
+import type { MagnitudesActivity } from "#/components/apps/magnitudes/lab";
+import type { PlanetsActivity } from "#/components/apps/planets/lab";
 import type { ScaleActivity } from "#/components/apps/scale/lab";
 import type { StarSizeActivity } from "#/components/apps/star-size/lab";
 import { stepAt, type Activity } from "#/components/labs/engine";
@@ -31,15 +34,21 @@ export type LabActivity = Activity<never, object>;
 /**
  * The instrument a lab's activities run on, with its activities: the H–R diagram
  * (components/apps/hr/lab.ts), the habitable zone's chart and system view
- * (components/apps/hz/lab.ts), the scale of the universe (components/apps/scale/lab.ts), or
- * stars as wide as they look from Earth (components/apps/star-size/lab.ts).
+ * (components/apps/hz/lab.ts), the scale of the universe (components/apps/scale/lab.ts),
+ * stars as wide as they look from Earth (components/apps/star-size/lab.ts), planets' orbits
+ * (components/apps/kepler/lab.ts), stars by how bright they look and how far away they are
+ * (components/apps/magnitudes/lab.ts), or exoplanets by their masses and sizes
+ * (components/apps/planets/lab.ts).
  * Each has a lab interface, and a branch in the activity's route.
  */
 export type LabInstrument =
   | { instrument: "hr"; activities: HrActivity[] }
   | { instrument: "habitable-zone"; activities: HzActivity[] }
   | { instrument: "scale"; activities: ScaleActivity[] }
-  | { instrument: "star-size"; activities: StarSizeActivity[] };
+  | { instrument: "star-size"; activities: StarSizeActivity[] }
+  | { instrument: "kepler"; activities: KeplerActivity[] }
+  | { instrument: "magnitudes"; activities: MagnitudesActivity[] }
+  | { instrument: "planets"; activities: PlanetsActivity[] };
 
 /** A lab, as its lab.ts gives it. */
 export type Lab = LabInstrument & {
