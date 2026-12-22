@@ -25,6 +25,7 @@ describe('/classroom', () => {
   it('asks the website for a session on every route of a professor\'s', async () => {
     const calls: [string, RequestInit][] = [
       ['/classroom', {}],
+      ['/classroom/instructor', {}],
       ['/classroom/classes', json('POST', { name: 'Stars' })],
       [`/classroom/classes/${ID}`, json('PATCH', { name: 'Stars' })],
       [`/classroom/classes/${ID}`, { method: 'DELETE' }],

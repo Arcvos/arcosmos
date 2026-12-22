@@ -13,8 +13,8 @@ import { named } from './names.ts'
 import { loadAnswers, loadAssignments, loadStudentAnswers, loadStudents } from './results.ts'
 import {
   AssignmentChangesSchema, ClassChangesSchema, CODE_LENGTH, LIMITS, NewAssignmentSchema, NewClassSchema, uuid,
-  type AssignedClass, type Assignment, type AssignmentResults, type AssignmentStudents, type Classroom, type LabClass,
-  type Student, type StudentAnswers,
+  type AssignedClass, type Assignment, type AssignmentResults, type AssignmentStudents, type Classroom,
+  type InstructorStatus, type LabClass, type Student, type StudentAnswers,
 } from './schemas.ts'
 import { body, pathParam } from './validate.ts'
 
@@ -85,6 +85,14 @@ export const professor = new Hono<V1Env>()
     const sql = c.var.dbFresh()
     const instructor = await findInstructor(sql, account.id)
     const data: Classroom = { instructor, classes: instructor ? await loadClasses(sql, account.id) : [] }
+    return c.json({ data })
+  })
+
+  // Whether the signed-in person is an instructor, without their classes: the site's account
+  // menu asks, to offer the dashboard to instructors alone. Anyone signed in may ask.
+  .get('/instructor', async (c) => {
+    const { account } = await requireViewer(c)
+    const data: InstructorStatus = { instructor: await findInstructor(c.var.dbFresh(), account.id) }
     return c.json({ data })
   })
 

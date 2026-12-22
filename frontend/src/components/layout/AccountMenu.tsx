@@ -1,5 +1,6 @@
+import { useEffect, useState } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
-import { ChartColumnIcon, KeyRoundIcon, LogOutIcon } from "lucide-react";
+import { ChartColumnIcon, GraduationCapIcon, KeyRoundIcon, LogOutIcon } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
 import {
@@ -13,6 +14,7 @@ import {
 import { SheetClose } from "#/components/ui/sheet";
 import { cn } from "cn";
 import { authClient } from "#/lib/auth-client";
+import { isInstructor } from "#/server/instructor";
 
 // Who is signed in, for the header. The session is read in the browser after the page
 // loads (authClient.useSession), so pages stay cacheable and the server reads no session
@@ -26,6 +28,38 @@ function initials(user: SessionUser) {
     .slice(0, 2)
     .map((w) => w[0]?.toUpperCase() ?? "")
     .join("");
+}
+
+/**
+ * What the API said of each signed-in person, by user id, kept for the page's life and shared
+ * by the header's two menus. A failure isn't kept: the next menu to mount asks again.
+ */
+const instructors = new Map<string, Promise<boolean | null>>();
+
+/**
+ * Whether the signed-in person is an instructor, so the menu offers them the dashboard
+ * (/classroom). False until the API says so: the item appears, it never goes.
+ */
+function useInstructor(userId: string | undefined) {
+  const [known, setKnown] = useState<{ userId: string; instructor: boolean } | null>(null);
+  useEffect(() => {
+    if (!userId) return;
+    let current = true;
+    let asked = instructors.get(userId);
+    if (!asked) {
+      asked = isInstructor().catch(() => null);
+      instructors.set(userId, asked);
+    }
+    const pending = asked;
+    void pending.then((instructor) => {
+      if (instructor === null && instructors.get(userId) === pending) instructors.delete(userId);
+      if (current) setKnown({ userId, instructor: instructor === true });
+    });
+    return () => {
+      current = false;
+    };
+  }, [userId]);
+  return known !== null && known.userId === userId && known.instructor;
 }
 
 /** Signs out, then reloads the current page's data, which may have been the visitor's own. */
@@ -45,6 +79,7 @@ export function AccountMenu({ onPhone = false }: { onPhone?: boolean }) {
   const shown = onPhone ? "inline-flex" : "hidden sm:inline-flex";
   const { data: session, isPending } = authClient.useSession();
   const signOut = useSignOut();
+  const instructor = useInstructor(session?.user.id);
 
   // That header is a signed-in person's, so the place kept is their picture's.
   if (isPending) {
@@ -80,6 +115,14 @@ export function AccountMenu({ onPhone = false }: { onPhone?: boolean }) {
           <span className="truncate text-xs text-muted-foreground">{user.email}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        {instructor && (
+          <DropdownMenuItem asChild>
+            <Link to="/classroom">
+              <GraduationCapIcon />
+              Your classes
+            </Link>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem asChild>
           <Link to="/account">
             <ChartColumnIcon />
@@ -106,6 +149,7 @@ export function AccountMenu({ onPhone = false }: { onPhone?: boolean }) {
 export function MobileAccountButton() {
   const { data: session, isPending } = authClient.useSession();
   const signOut = useSignOut();
+  const instructor = useInstructor(session?.user.id);
 
   if (isPending) return null;
   if (!session) {
@@ -119,6 +163,16 @@ export function MobileAccountButton() {
   }
   return (
     <>
+      {instructor && (
+        <SheetClose asChild>
+          <Button asChild variant="plain" size="lg">
+            <Link to="/classroom">
+              <GraduationCapIcon />
+              Your classes
+            </Link>
+          </Button>
+        </SheetClose>
+      )}
       <SheetClose asChild>
         <Button asChild variant="plain" size="lg">
           <Link to="/account">

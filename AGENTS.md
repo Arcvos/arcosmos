@@ -3817,7 +3817,7 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
   - **Not built yet:** turning a figure in 3D by its stars' parallaxes, real faint stars
     behind it, and other sky cultures' figures.
 
-**Classroom** (`/labs`, linked in the header only under `vp dev`, for building labs, and left
+**Classroom** (`/labs`, linked in the header as Labs only under `vp dev`, for building labs, and left
 out of the footer; the H–R diagram and the sitemap still link it) is the section for teaching: labs built on the apps' instruments. The
 apps under `/apps` stay free and public; the labs are what is to be sold. So far there are two
 labs, on the H–R diagram and on the habitable zone, and five drafts that only development
@@ -3973,6 +3973,13 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
       `LIST_ROW`, a card's `lg` size) was added there.
     - A 404 keeps the site's header, so an assignment that isn't there is a `ContentPage`, not a
       `ClassroomPage`, which would draw a second header.
+  - **The dashboard isn't in the site's header** (the user's decision, 2026-12-22): it's for a few
+    approved accounts. The header's link is to `/labs`, as Labs, which pitches the labs to
+    instructors and is where a student does one alone. Instructors reach the dashboard from:
+    - the account menu's "Your classes" (`AccountMenu.tsx`, the phone's menu too), shown only
+      once `GET /classroom/instructor` says the person is one (`server/instructor.ts`), asked
+      once a page load and kept per user, a failure not kept;
+    - `/labs` ("Open your classes") and each lab's page ("Assign it to a class").
   - **A student's link is `/a/<code>`** (`routes/a/$code.tsx`, `lib/assignment-codes.ts`), eight
     letters and digits written `k7qm-r2xd`. The dash also keeps it text in a query, where the
     router would read `23e45678` as a number.

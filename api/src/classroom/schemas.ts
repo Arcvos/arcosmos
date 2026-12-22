@@ -150,6 +150,9 @@ export interface Classroom {
   classes: LabClass[]
 }
 
+/** Whether the signed-in person is an instructor, for the site's account menu. */
+export type InstructorStatus = Pick<Classroom, 'instructor'>
+
 /** One answer, and how many students gave it. */
 export interface CountedAnswer {
   answer: string

@@ -4,8 +4,8 @@
 // build:types` builds them once.
 export type { AppType } from './index.ts'
 export type {
-  AnswerData, AssignedClass, Assignment, AssignmentResults, AssignmentStudents, Classroom, CountedAnswer, Instructor, LabClass,
-  StepSummary, Student, StudentAnswer, StudentAnswers, StudentLink, Verdict,
+  AnswerData, AssignedClass, Assignment, AssignmentResults, AssignmentStudents, Classroom, CountedAnswer, Instructor,
+  InstructorStatus, LabClass, StepSummary, Student, StudentAnswer, StudentAnswers, StudentLink, Verdict,
 } from './classroom/schemas.ts'
 export type { Account, AccountUsage } from './v1/account-schemas.ts'
 export type { ApiKey, ApiKeyUsage, NewApiKey } from './v1/api-keys-schemas.ts'

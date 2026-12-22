@@ -4,7 +4,9 @@ import { createScheduledController } from 'cloudflare:test'
 import { env } from 'cloudflare:workers'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { scheduled } from '../../src/classroom/names.ts'
-import type { AssignmentResults, AssignmentStudents, Classroom, StudentAnswers, StudentLink } from '../../src/classroom/schemas.ts'
+import type {
+  AssignmentResults, AssignmentStudents, Classroom, InstructorStatus, StudentAnswers, StudentLink,
+} from '../../src/classroom/schemas.ts'
 import { CLIENT_KEY } from '../fixture-keys.ts'
 import { api, closeDatabase, database, describeWithDatabase, withKey, type ApiResponse } from '../helpers.ts'
 import { asSignedIn, deleteTestUsers, signIn, type TestSession } from '../sessions.ts'
@@ -64,6 +66,12 @@ describeWithDatabase('the classroom', () => {
     expect(await overview(someone)).toEqual({ instructor: null, classes: [] })
     const { status, body } = await as(someone, '/classes', init('POST', { name: 'Mine' }))
     expect([status, body.error.code]).toEqual([403, 'instructor_required'])
+  })
+
+  it('says whether someone signed in is an instructor, for the site\'s account menu', async () => {
+    const instructorOf = async (who: TestSession): Promise<InstructorStatus> => (await as(who, '/instructor')).body.data
+    expect(await instructorOf(await signIn('Another Student'))).toEqual({ instructor: null })
+    expect(await instructorOf(marsh)).toEqual({ instructor: { name: 'Professor Marsh', school: 'Test University' } })
   })
 
   it('gives an instructor their classes and what is assigned', async () => {
