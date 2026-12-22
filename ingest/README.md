@@ -481,8 +481,9 @@ pnpm ingest gaia-octree --slice G:/arcosmos-gaia/dr4-slice --out D:/arcosmos-gai
   - **Resuming:** a rerun sends only what's missing. `--dry-run` checks the octree and
     counts what would go.
   - **Credentials:** those of `ingest/.env`, whose R2 token must include the bucket.
-  - **CORS:** the bucket's rule (`octree-cors.json`) lets only the site read it from a
-    browser. From `api/`:
+  - **CORS:** the bucket's rule (`octree-cors.json`) lets only the site and the labs' host
+    (labs.arcosmos.space, whose scale lab draws the Milky Way map) read it from a browser.
+    From `api/`:
     `npx wrangler r2 bucket cors set arcosmos-octree --file ../ingest/octree-cors.json`.
   - **Cost:** the DR4 octree is 300,994 files, 34.9 GB. That is about 301,000 Class A
     writes, within R2's free million a month, and $0.52 a month of storage.

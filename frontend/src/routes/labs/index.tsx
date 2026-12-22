@@ -4,18 +4,18 @@ import { LabCard } from "#/components/labs/LabCard";
 import { LabsHeading, LabsPage, LabsSection, Point } from "#/components/labs/LabPages";
 import { LABS, UPCOMING, labPage } from "#/lib/labs";
 import { pageHead, siteUrl } from "#/lib/site";
-import { CLASSROOM_CRUMB, breadcrumbs } from "#/lib/structured-data";
+import { LABS_CRUMB, breadcrumbs } from "#/lib/structured-data";
 import { Button } from "#/components/ui/button";
 import { LINK } from "#/components/ui/looks";
 
 export const Route = createFileRoute("/labs/")({
   head: () =>
     pageHead({
-      title: "Classroom: astronomy labs on real data | Arcosmos",
+      title: "Astronomy labs on real data | Arcosmos Labs",
       description:
         "Labs for introductory astronomy, built on Arcosmos's instruments: students work on real catalog data, a step at a time, with checked answers, a report to hand in and an instructor's key.",
       canonical: siteUrl("/labs"),
-      structuredData: [breadcrumbs([CLASSROOM_CRUMB])],
+      structuredData: [breadcrumbs([LABS_CRUMB])],
     }),
   component: Classroom,
 });
@@ -25,9 +25,12 @@ function Classroom() {
     <LabsPage>
       <LabsHeading title="Labs on real data">
         <p>
-          Labs for introductory astronomy, built on the same instruments as the apps on this site.
-          Students work on real catalog data, a step at a time, and every answer is checked against
-          that data.
+          Labs for introductory astronomy, built on the same instruments as{" "}
+          <Link to="/apps" className={LINK}>
+            Arcosmos's apps
+          </Link>
+          . Students work on real catalog data, a step at a time, and every answer is checked
+          against that data.
         </p>
       </LabsHeading>
 

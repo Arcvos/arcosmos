@@ -15,6 +15,7 @@ import { SheetClose } from "#/components/ui/sheet";
 import { cn } from "cn";
 import { authClient } from "#/lib/auth-client";
 import { isInstructor } from "#/server/instructor";
+import { useOnLabsHost } from "./host";
 
 // Who is signed in, for the header. The session is read in the browser after the page
 // loads (authClient.useSession), so pages stay cacheable and the server reads no session
@@ -73,13 +74,16 @@ function useSignOut() {
 
 /**
  * The header's account control: "Sign in", or the signed-in person's menu. Not on a phone, whose
- * menu has it (MobileAccountButton), unless `onPhone`: for a header with no such menu.
+ * menu has it (MobileAccountButton), unless `onPhone`: for a header with no such menu. On the
+ * labs' host (lib/hosts.ts), whose sign-in is its own, the menu has only the classes: an
+ * account's usage and keys are the site's, where the person may not be signed in.
  */
 export function AccountMenu({ onPhone = false }: { onPhone?: boolean }) {
   const shown = onPhone ? "inline-flex" : "hidden sm:inline-flex";
   const { data: session, isPending } = authClient.useSession();
   const signOut = useSignOut();
   const instructor = useInstructor(session?.user.id);
+  const labs = useOnLabsHost();
 
   // That header is a signed-in person's, so the place kept is their picture's.
   if (isPending) {
@@ -123,19 +127,23 @@ export function AccountMenu({ onPhone = false }: { onPhone?: boolean }) {
             </Link>
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem asChild>
-          <Link to="/account">
-            <ChartColumnIcon />
-            Account and usage
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link to="/api-keys">
-            <KeyRoundIcon />
-            API keys
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
+        {!labs && (
+          <>
+            <DropdownMenuItem asChild>
+              <Link to="/account">
+                <ChartColumnIcon />
+                Account and usage
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link to="/api-keys">
+                <KeyRoundIcon />
+                API keys
+              </Link>
+            </DropdownMenuItem>
+          </>
+        )}
+        {(instructor || !labs) && <DropdownMenuSeparator />}
         <DropdownMenuItem onSelect={() => void signOut()}>
           <LogOutIcon />
           Sign out
@@ -150,6 +158,7 @@ export function MobileAccountButton() {
   const { data: session, isPending } = authClient.useSession();
   const signOut = useSignOut();
   const instructor = useInstructor(session?.user.id);
+  const labs = useOnLabsHost();
 
   if (isPending) return null;
   if (!session) {
@@ -173,14 +182,16 @@ export function MobileAccountButton() {
           </Button>
         </SheetClose>
       )}
-      <SheetClose asChild>
-        <Button asChild variant="plain" size="lg">
-          <Link to="/account">
-            <ChartColumnIcon />
-            Account and usage
-          </Link>
-        </Button>
-      </SheetClose>
+      {!labs && (
+        <SheetClose asChild>
+          <Button asChild variant="plain" size="lg">
+            <Link to="/account">
+              <ChartColumnIcon />
+              Account and usage
+            </Link>
+          </Button>
+        </SheetClose>
+      )}
       <SheetClose asChild>
         <Button variant="quiet" size="lg" onClick={() => void signOut()}>
           <LogOutIcon />

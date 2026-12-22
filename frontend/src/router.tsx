@@ -1,4 +1,5 @@
 import { createRouter as createTanStackRouter } from '@tanstack/react-router'
+import { HOST_REWRITE } from './lib/hosts'
 import { parseSearch, stringifySearch } from './lib/search-params'
 import { routeTree } from './routeTree.gen'
 
@@ -10,6 +11,10 @@ export function getRouter() {
     scrollRestoration: true,
     defaultPreload: 'intent',
     defaultPreloadStaleTime: 0,
+    // The labs are on a host of their own, labs.arcosmos.space, from the same routes
+    // (lib/hosts.ts): an address there is read as its route, and a link to a route is
+    // written on the host it belongs to.
+    rewrite: HOST_REWRITE,
   })
 
   return router

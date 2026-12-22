@@ -2,7 +2,7 @@
   "rules": [
     {
       "allowed": {
-        "origins": ["https://arcosmos.space"],
+        "origins": ["https://arcosmos.space", "https://labs.arcosmos.space"],
         "methods": ["GET", "HEAD"]
       },
       "maxAgeSeconds": 86400

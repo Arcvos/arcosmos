@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { HrActivity } from "#/components/apps/hr/lab";
 import { parseSearch } from "#/components/apps/hr/search";
 import { stepAt } from "#/components/labs/engine";
+import { RESERVED_ON_LABS } from "./hosts";
 import { LAB_IDS } from "./lab-ids";
 import {
   LAB_FOLDERS,
@@ -84,6 +85,13 @@ describe("the lab registry", () => {
   });
 });
 
+describe("a lab's id", () => {
+  it("is never a part of the labs' host's addresses that names something else", () => {
+    for (const id of LAB_IDS) expect(RESERVED_ON_LABS, id).not.toContain(id);
+    for (const lab of LABS) expect(RESERVED_ON_LABS, lab.id).not.toContain(lab.id);
+  });
+});
+
 describe("a lab's links", () => {
   it("lead to the lab's page", () => {
     expect(labPage(LAB)).toEqual({ to: "/labs/$lab", params: { lab: "test-lab" } });
@@ -102,13 +110,15 @@ describe("a lab's links", () => {
     expect(stepLink(LAB, ACTIVITY, 1).search).not.toHaveProperty("d");
   });
 
-  it("give each step an address for the report", () => {
-    const origin = "https://arcosmos.space";
-    expect(stepUrl(origin, LAB, ACTIVITY, 1)).toBe(
-      "https://arcosmos.space/labs/test-lab/test-activity?step=2",
-    );
-    const url = new URL(stepUrl(origin, LAB, ACTIVITY, 0));
-    expect(url.pathname).toBe("/labs/test-lab/test-activity");
+  it("give each step an address for the report, on the labs' host", () => {
+    for (const origin of ["https://arcosmos.space", "https://labs.arcosmos.space"]) {
+      expect(stepUrl(origin, LAB, ACTIVITY, 1)).toBe(
+        "https://labs.arcosmos.space/test-lab/test-activity?step=2",
+      );
+    }
+    const url = new URL(stepUrl("http://labs.localhost:3000", LAB, ACTIVITY, 0));
+    expect(url.origin).toBe("http://labs.localhost:3000");
+    expect(url.pathname).toBe("/test-lab/test-activity");
     expect(url.searchParams.get("d")).toBe("25");
     expect(url.searchParams.get("bright")).toBe("false");
     expect(url.searchParams.get("step")).toBeNull();

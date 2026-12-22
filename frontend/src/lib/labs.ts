@@ -18,6 +18,7 @@ import type { PlanetsActivity } from "#/components/apps/planets/lab";
 import type { ScaleActivity } from "#/components/apps/scale/lab";
 import type { StarSizeActivity } from "#/components/apps/star-size/lab";
 import { stepAt, type Activity } from "#/components/labs/engine";
+import { labsOriginOf } from "./hosts";
 import type { LabImage } from "#/components/labs/LabCard";
 import type { PageLink } from "#/components/labs/LabStep";
 import type { ReportSource } from "#/components/labs/report";
@@ -137,7 +138,10 @@ export function stepLink(lab: Lab, activity: LabActivity, index: number): PageLi
   };
 }
 
-/** The same page as an address, for a report: what it opens shows what the student saw. */
+/**
+ * The same page as an address, for a report: what it opens shows what the student saw. On
+ * the labs' host, beside `origin` (lib/hosts.ts), at its short address.
+ */
 export function stepUrl(origin: string, lab: Lab, activity: LabActivity, index: number) {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(stepLink(lab, activity, index).search ?? {})) {
@@ -146,7 +150,7 @@ export function stepUrl(origin: string, lab: Lab, activity: LabActivity, index: 
     }
   }
   const query = params.toString().replaceAll("+", "%20");
-  return `${origin}/labs/${lab.id}/${activity.id}${query ? `?${query}` : ""}`;
+  return `${labsOriginOf(origin)}/${lab.id}/${activity.id}${query ? `?${query}` : ""}`;
 }
 
 /** What a report of one of the lab's activities says of the lab. Made in the browser. */

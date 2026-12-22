@@ -67,8 +67,9 @@ const APPS: NavEntry[] = APP_LIST.map((app) => ({
 type HeaderLink = { title: string } & Destination;
 
 const LINKS: HeaderLink[] = [
-  // Labs (/labs) is linked only under `vp dev`, for building labs: Vite replaces
-  // `import.meta.env.DEV` with false in `vp build`, so the link isn't in a deployed site.
+  // Labs (/labs, on the labs' host: lib/hosts.ts) is linked only under `vp dev`, for building
+  // labs: Vite replaces `import.meta.env.DEV` with false in `vp build`, so the link isn't in
+  // a deployed site.
   ...(import.meta.env.DEV ? [{ title: "Labs", to: "/labs" } as const] : []),
   { title: "Docs", to: "/docs/api" },
   { title: "Pricing", to: "/pricing" },
@@ -76,14 +77,15 @@ const LINKS: HeaderLink[] = [
   { title: "Contact", to: "/contact" },
 ];
 
+/** The fixed bar a header is, which picks up a backdrop once the page scrolls (useScrolled). */
+export const HEADER_BAR =
+  "fixed inset-x-0 top-0 z-50 h-(--header-height) border-b border-transparent transition-[background-color,border-color,backdrop-filter] duration-300 data-[scrolled=true]:border-border data-[scrolled=true]:bg-glass/88 data-[scrolled=true]:backdrop-blur-lg";
+
 export function SiteHeader() {
   const scrolled = useScrolled();
 
   return (
-    <header
-      data-scrolled={scrolled}
-      className="fixed inset-x-0 top-0 z-50 h-(--header-height) border-b border-transparent transition-[background-color,border-color,backdrop-filter] duration-300 data-[scrolled=true]:border-border data-[scrolled=true]:bg-glass/88 data-[scrolled=true]:backdrop-blur-lg"
-    >
+    <header data-scrolled={scrolled} className={HEADER_BAR}>
       <div className="gutter mx-auto flex h-full max-w-7xl items-center gap-8">
         <HomeLink />
 
@@ -308,7 +310,7 @@ function MobileGroup({
 }
 
 /** True once the page has scrolled past the top, so the header can pick up a backdrop. */
-function useScrolled(threshold = 8) {
+export function useScrolled(threshold = 8) {
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {

@@ -72,3 +72,57 @@ describeWithDatabase('signing in with a provider', () => {
     expect(response.status).toBeLessThan(500)
   })
 })
+
+// The labs' host signs people in on its own (src/auth.ts): labs. before the site's host, with
+// its own cookie and callbacks, reaching the same people.
+const LABS = 'https://labs.arcosmos.test'
+
+/** A request to the labs' /auth/* routes, as the website relays them. */
+function labsAuth(path: string, init: RequestInit = {}, bindings: Partial<Cloudflare.Env> = {}) {
+  return apiWithBindings(`/auth${path}`, init, bindings, LABS)
+}
+
+const SOCIAL = (provider: string) => ({
+  method: 'POST',
+  headers: { origin: LABS, 'content-type': 'application/json' },
+  body: JSON.stringify({ provider, callbackURL: '/classroom' }),
+})
+
+describeWithDatabase('signing in on the labs\' host', () => {
+  it('reads the session from the labs\' own cookie', async () => {
+    const session = await signIn('Ada Lovelace')
+    const { response, body } = await labsAuth('/get-session', { headers: { cookie: `${SESSION_COOKIE}=${session.cookie}` } })
+    expect(response.status).toBe(200)
+    expect(body.user).toMatchObject({ id: session.userId, name: 'Ada Lovelace' })
+  })
+
+  it('sends the browser to the provider with the labs\' own callback', async () => {
+    const { response, body } = await labsAuth('/sign-in/social', SOCIAL('github'),
+      { GITHUB_CLIENT_ID: 'test-client', GITHUB_CLIENT_SECRET: 'test-secret' })
+    expect(response.status, JSON.stringify(body)).toBe(200)
+    const url = new URL(body.url)
+    expect(url.searchParams.get('client_id')).toBe('test-client')
+    expect(url.searchParams.get('redirect_uri')).toBe(`${LABS}/auth/callback/github`)
+  })
+
+  it('takes GitHub credentials of its own where it has them, and the site keeps its own', async () => {
+    const bindings = {
+      GITHUB_CLIENT_ID: 'test-client', GITHUB_CLIENT_SECRET: 'test-secret',
+      LABS_GITHUB_CLIENT_ID: 'labs-client', LABS_GITHUB_CLIENT_SECRET: 'labs-secret',
+    } as Partial<Cloudflare.Env>
+    const labs = await labsAuth('/sign-in/social', SOCIAL('github'), bindings)
+    expect(new URL(labs.body.url).searchParams.get('client_id')).toBe('labs-client')
+    const site = await auth('/sign-in/social', {
+      ...SOCIAL('github'),
+      headers: { origin: SITE, 'content-type': 'application/json' },
+    }, bindings)
+    expect(new URL(site.body.url).searchParams.get('client_id')).toBe('test-client')
+  })
+
+  it('is no authorization server for apps', async () => {
+    const metadata = await apiWithBindings('/.well-known/oauth-authorization-server/auth', {}, {}, LABS)
+    expect(metadata.response.status).toBe(404)
+    const authorize = await labsAuth('/oauth2/authorize?client_id=x&response_type=code')
+    expect(authorize.response.status).toBe(404)
+  })
+})

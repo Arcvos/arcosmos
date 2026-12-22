@@ -1,6 +1,8 @@
-// The code in a student link, https://arcosmos.space/a/k7qm-r2xd: eight letters and digits
+// The code in a student link, https://labs.arcosmos.space/a/k7qm-r2xd: eight letters and digits
 // (api/src/classroom/), written with a dash so it can be read out or copied by hand. The dash
 // also keeps it text: the router reads a search value as JSON, and 23e45678 is a number.
+
+import { labsOriginOf } from "./hosts";
 
 const LENGTH = 8;
 
@@ -13,5 +15,6 @@ export function codeOf(text: string): string | null {
 /** A code as links write it: k7qm-r2xd. */
 export const writtenCode = (code: string) => `${code.slice(0, 4)}-${code.slice(4)}`;
 
-/** The link students open, from the site it's on. */
-export const studentLink = (origin: string, code: string) => `${origin}/a/${writtenCode(code)}`;
+/** The link students open, on the labs' host beside `origin` (lib/hosts.ts). */
+export const studentLink = (origin: string, code: string) =>
+  `${labsOriginOf(origin)}/a/${writtenCode(code)}`;

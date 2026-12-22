@@ -1,4 +1,4 @@
-// The pages of the Classroom section (/labs): the frame they share, and the pieces a lab's
+// The pages of the labs' home (/labs, on the labs' host: lib/hosts.ts): the frame they share, and the pieces a lab's
 // own page is built from. A lab's page says what it teaches, lists its activities for a
 // student to start, and hands a signed-in instructor each one's key.
 import { ArrowRightIcon, KeyRoundIcon, LoaderCircleIcon } from "lucide-react";

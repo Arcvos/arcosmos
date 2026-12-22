@@ -1,7 +1,10 @@
 // The site's Worker entry (wrangler.jsonc's `main`): TanStack Start's own request handler,
-// as its default entry builds it, behind the page cache (server/page-cache.ts).
+// as its default entry builds it, behind the page cache (server/page-cache.ts). Before it, a
+// page asked for on the wrong host moves to the right one (lib/hosts.ts): the labs are on
+// labs.arcosmos.space.
 import { createStartHandler, defaultStreamHandler } from "@tanstack/react-start/server";
 import { env } from "cloudflare:workers";
+import { movedTo } from "./lib/hosts";
 import { withPageCache } from "./server/page-cache";
 
 const handler = createStartHandler(defaultStreamHandler);
@@ -11,6 +14,10 @@ type WorkerArgs = [env?: unknown, ctx?: { waitUntil(promise: Promise<unknown>): 
 
 export default {
   fetch(request: Request, ...args: WorkerArgs): Promise<Response> {
+    if (request.method === "GET" || request.method === "HEAD") {
+      const moved = movedTo(new URL(request.url));
+      if (moved) return Promise.resolve(Response.redirect(moved, 301));
+    }
     // Called as the Worker is (request, env, ctx), and passed on as it was before this entry.
     const render = () => (handler as (...a: unknown[]) => Promise<Response>)(request, ...args);
     const ctx = args[1];

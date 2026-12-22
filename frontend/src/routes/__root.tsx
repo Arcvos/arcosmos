@@ -3,8 +3,10 @@ import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { TanStackDevtools } from "@tanstack/react-devtools";
 import { AppCards } from "#/components/apps/AppCards";
 import { ContentPage, PageHeading, PageSection } from "#/components/layout/ContentPage";
+import { LabsFooter, LabsHeader } from "#/components/layout/LabsChrome";
 import { SiteFooter } from "#/components/layout/SiteFooter";
 import { SiteHeader } from "#/components/layout/SiteHeader";
+import { useOnLabsHost } from "#/components/layout/host";
 import { labShellOf } from "#/components/labs/shell/route";
 import { TooltipProvider } from "#/components/ui/tooltip";
 import { HOME_DESCRIPTION, HOME_TITLE } from "#/lib/site";
@@ -56,6 +58,21 @@ export const Route = createRootRoute({
 
 /** A page that doesn't exist (a 404): where to go instead, so a stale link still leads somewhere. */
 function NotFound() {
+  if (useOnLabsHost()) {
+    return (
+      <ContentPage>
+        <PageHeading eyebrow="404" title="Page not found">
+          <p>
+            There is no page at this address. The{" "}
+            <Link to="/labs" className={LINK}>
+              labs
+            </Link>{" "}
+            are a good place to start.
+          </p>
+        </PageHeading>
+      </ContentPage>
+    );
+  }
   return (
     <ContentPage>
       <PageHeading eyebrow="404" title="Page not found">
@@ -79,7 +96,8 @@ function RootDocument({ children }: { children: React.ReactNode }) {
   // footer (`siteChrome` in router.tsx). In the labs' layout (routes/_lab.tsx) that is one
   // that gives its frame a `labShell` (the H–R lab's activities don't yet). A page that
   // wasn't found has them, wherever its address was: the router marks the route showing the
-  // 404 as `notFound`, or the root, which shows most, as `_notFound`.
+  // 404 as `notFound`, or the root, which shows most, as `_notFound`. On the labs' host
+  // (lib/hosts.ts) they are the labs' own.
   const siteChrome = useMatches({
     select: (matches) =>
       !matches.some(
@@ -87,6 +105,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
           siteChrome === false || (siteChrome === "outside-labs" && labShellOf(matches) !== null),
       ) || matches.some((m) => m.status === "notFound" || m._notFound === true),
   });
+  const labs = useOnLabsHost();
   return (
     <html lang="en" className="dark">
       <head>
@@ -94,9 +113,9 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       </head>
       <body>
         <TooltipProvider delayDuration={150}>
-          {siteChrome && <SiteHeader />}
+          {siteChrome && (labs ? <LabsHeader /> : <SiteHeader />)}
           {children}
-          {siteChrome && <SiteFooter />}
+          {siteChrome && (labs ? <LabsFooter /> : <SiteFooter />)}
         </TooltipProvider>
         <TanStackDevtools
           config={{

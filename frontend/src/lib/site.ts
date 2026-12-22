@@ -2,14 +2,15 @@
 // description, the one address it should be known by (its canonical URL), and the Open Graph
 // and Twitter tags a shared link is previewed from.
 //
-// The canonical address is always on the production site, whatever host served the page, so
-// a copy reached another way (a preview address, a query spelled differently) points search
-// engines at the one to index. Only a page's leaf route sets one: the router doesn't merge
+// The canonical address is always on production, whatever host served the page, so a copy
+// reached another way (a preview address, a query spelled differently) points search engines
+// at the one to index. A labs' page's is on the labs' host (lib/hosts.ts). Only a page's leaf route sets one: the router doesn't merge
 // links across routes as it does meta tags, so two routes setting one would print both.
 
+import { LABS_ORIGIN, isLabsRoute, labsAddressOf } from "./hosts";
 import { SHARE_IMAGE_SIZE, SHARE_IMAGES, type ShareImage } from "./share-images";
 
-/** The production site. Canonical addresses and the sitemap are always on it. */
+/** The production site. Canonical addresses are on it, but the labs' (lib/hosts.ts). */
 export const SITE_ORIGIN = "https://arcosmos.space";
 
 export const SITE_NAME = "Arcosmos";
@@ -37,9 +38,11 @@ export const SOURCE_REPO = "https://github.com/Arcvos/arcosmos";
 type QueryValue = string | number | boolean | null | undefined;
 
 /**
- * A page's address on the production site: its path, then its query in the order given.
- * Empty values, `false` and nulls are left out, so a default can be passed as `undefined`.
- * Spaces are written as `+`, as the router's own links write them.
+ * A page's address in production, from its route's path: on the site, or for a labs' route
+ * on the labs' host at its short address (`/labs/hr` is https://labs.arcosmos.space/hr).
+ * Then its query in the order given. Empty values, `false` and nulls are left out, so a
+ * default can be passed as `undefined`. Spaces are written as `+`, as the router's own links
+ * write them.
  */
 export function siteUrl(path: string, query: Record<string, QueryValue> = {}): string {
   const params = new URLSearchParams();
@@ -48,7 +51,10 @@ export function siteUrl(path: string, query: Record<string, QueryValue> = {}): s
     params.set(name, String(value));
   }
   const search = params.toString();
-  return `${SITE_ORIGIN}${path}${search ? `?${search}` : ""}`;
+  const address = isLabsRoute(path)
+    ? `${LABS_ORIGIN}${labsAddressOf(path)}`
+    : `${SITE_ORIGIN}${path}`;
+  return `${address}${search ? `?${search}` : ""}`;
 }
 
 export interface PageHeadOptions {

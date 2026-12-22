@@ -12,11 +12,11 @@ describe("a student link's code", () => {
     for (const text of ["", "k7qm", "k7qm-r2xd-9", "the link"]) expect(codeOf(text)).toBeNull();
   });
 
-  test("is written with a dash, and so in the link", () => {
+  test("is written with a dash, and so in the link, on the labs' host", () => {
     expect(writtenCode("k7qmr2xd")).toBe("k7qm-r2xd");
-    expect(studentLink("https://arcosmos.space", "k7qmr2xd")).toBe(
-      "https://arcosmos.space/a/k7qm-r2xd",
-    );
+    for (const origin of ["https://arcosmos.space", "https://labs.arcosmos.space"]) {
+      expect(studentLink(origin, "k7qmr2xd")).toBe("https://labs.arcosmos.space/a/k7qm-r2xd");
+    }
   });
 
   test("stays text in a URL's query, where a bare one could be a number", () => {

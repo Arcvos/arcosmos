@@ -59,7 +59,7 @@ import {
 } from "#/lib/labs";
 import { appImage } from "#/lib/share-images";
 import { SITE_ORIGIN, pageHead, siteUrl } from "#/lib/site";
-import { CLASSROOM_CRUMB, breadcrumbs, learningResource } from "#/lib/structured-data";
+import { LABS_CRUMB, breadcrumbs, learningResource } from "#/lib/structured-data";
 import { saveAnswer } from "#/server/classroom";
 import { viewChart } from "#/server/habitable-zone";
 import { viewDiagram } from "#/server/hr";
@@ -272,12 +272,12 @@ export const Route = createFileRoute("/_lab/labs/$lab/$activity")({
   head: ({ params }) => {
     const lab = labOf(params.lab);
     const activity = lab && activityOf(lab, params.activity);
-    if (!lab || !activity) return { meta: [{ title: "Activity | Arcosmos" }] };
+    if (!lab || !activity) return { meta: [{ title: "Activity | Arcosmos Labs" }] };
     // Every step of an activity, and every change a student makes to the instrument, is the
     // activity as its first step opens it.
     const canonical = stepUrl(SITE_ORIGIN, lab, activity, 0);
     return pageHead({
-      title: `${activity.title} | ${lab.short} | Arcosmos`,
+      title: `${activity.title} | ${lab.short} | Arcosmos Labs`,
       description: activity.summary,
       canonical,
       image: appImage(`/apps/${lab.instrument}`),
@@ -289,7 +289,7 @@ export const Route = createFileRoute("/_lab/labs/$lab/$activity")({
           minutes: activity.minutes,
         }),
         breadcrumbs([
-          CLASSROOM_CRUMB,
+          LABS_CRUMB,
           { name: lab.title, url: siteUrl(`/labs/${lab.id}`) },
           { name: activity.title, url: canonical },
         ]),

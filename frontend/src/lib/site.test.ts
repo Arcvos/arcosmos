@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { LABS_ORIGIN } from "./hosts";
 import { APPS, appPath } from "#/components/apps/app-list";
 import { constellationUrl } from "#/components/apps/constellations/address";
 import { FIGURES } from "#/components/apps/constellations/figures";
@@ -11,6 +12,12 @@ describe("siteUrl", () => {
   it("is on the production site whatever is passed", () => {
     expect(siteUrl("/")).toBe("https://arcosmos.space/");
     expect(siteUrl("/apps/hr")).toBe(`${SITE_ORIGIN}/apps/hr`);
+  });
+
+  it("is on the labs' host for a labs' route, at its short address", () => {
+    expect(siteUrl("/labs")).toBe(`${LABS_ORIGIN}/`);
+    expect(siteUrl("/labs/hr/census", { step: 2 })).toBe(`${LABS_ORIGIN}/hr/census?step=2`);
+    expect(siteUrl("/labsx")).toBe(`${SITE_ORIGIN}/labsx`);
   });
 
   it("writes the query in the order given, spaces as the router's links write them", () => {
@@ -65,9 +72,13 @@ describe("isComputedGaiaId", () => {
 describe("the sitemap", () => {
   const urls = sitemapUrls();
 
-  it("lists each page once, on the production site", () => {
+  it("lists each page once, on the production site or the labs' host", () => {
     expect(new Set(urls).size).toBe(urls.length);
-    for (const url of urls) expect(url.startsWith(`${SITE_ORIGIN}/`)).toBe(true);
+    for (const url of urls) {
+      expect(url.startsWith(`${SITE_ORIGIN}/`) || url.startsWith(`${LABS_ORIGIN}/`), url).toBe(
+        true,
+      );
+    }
   });
 
   it("lists the home page, the hubs, every app and every star list", () => {

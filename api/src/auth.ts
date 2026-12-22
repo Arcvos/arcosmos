@@ -6,6 +6,12 @@
 // shared with api.arcosmos.space. Requests for /auth/* that name any other origin, such as
 // the API's own, are a 404.
 //
+// The labs have a host of their own, labs. before the site's (labs.arcosmos.space), with a
+// sign-in of its own (decided by the user on 2026-12-22): the same site relays it, and its
+// cookie is that host's alone, so signing in on one host doesn't sign anyone in on the other.
+// Both reach the same people: an account is one row whichever host it signed in on. Only
+// the site's own origin is an authorization server for apps (oauth.ts).
+//
 // The site then manages keys for a signed-in person by calling /api/v1 with its own
 // first-party key and the session cookie's value in X-Arcosmos-Session (v1/session.ts),
 // which `sessionUser` checks here.
@@ -17,7 +23,9 @@
 // Configuration: AUTH_URL (the site's origin) in wrangler.jsonc, and the secrets
 // BETTER_AUTH_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GITHUB_CLIENT_ID and
 // GITHUB_CLIENT_SECRET (.dev.vars locally). A provider without both of its secrets is left
-// out, and without BETTER_AUTH_SECRET or AUTH_URL there is no sign-in at all.
+// out, and without BETTER_AUTH_SECRET or AUTH_URL there is no sign-in at all. The labs' host
+// may have GitHub credentials of their own, LABS_GITHUB_CLIENT_ID and LABS_GITHUB_CLIENT_SECRET:
+// a GitHub OAuth app has one callback address, so the labs' callback needs an app of its own.
 import { betterAuth, type BetterAuthOptions } from 'better-auth'
 import { PostgresJSDialect } from 'kysely-postgres-js'
 import { freshConnectionString, openDatabase, type DatabaseBindings, type Sql } from './db.ts'
@@ -33,6 +41,9 @@ export interface AuthBindings extends OAuthBindings {
   GOOGLE_CLIENT_SECRET?: string
   GITHUB_CLIENT_ID?: string
   GITHUB_CLIENT_SECRET?: string
+  /** GitHub's credentials for the labs' host, where they differ from the site's. */
+  LABS_GITHUB_CLIENT_ID?: string
+  LABS_GITHUB_CLIENT_SECRET?: string
 }
 
 /** Where the site serves Better Auth's routes, and where this Worker answers them. */
@@ -53,27 +64,59 @@ function configured(env: AuthBindings): env is AuthBindings & { AUTH_URL: string
 }
 
 /**
+ * The labs' origin: the site's with labs. before its host, `https://labs.arcosmos.space`, or
+ * `http://labs.localhost:3000` locally. The site's router reads the host the same way.
+ */
+export function labsOrigin(authUrl: string): string {
+  const url = new URL(authUrl)
+  url.hostname = `labs.${url.hostname}`
+  return url.origin
+}
+
+/** Which of the two origins people sign in on a request names, or null for any other. */
+function signInOrigin(env: AuthBindings, request: Request): 'site' | 'labs' | null {
+  if (!env.AUTH_URL) return null
+  const origin = new URL(request.url).origin
+  if (origin === new URL(env.AUTH_URL).origin) return 'site'
+  if (origin === labsOrigin(env.AUTH_URL)) return 'labs'
+  return null
+}
+
+/**
  * Better Auth's options for one request. `oauth` adds the authorization server's plugins
  * (oauth.ts), for the requests that need them: /auth/* and access tokens at /mcp. Checking a
  * session leaves them out, since each instance seeds the MCP resource when it starts: a read.
  * Exported for scripts/oauth-schema.ts, which writes the plugins' tables from them.
+ *
+ * `host` is where the request signs in: the site, or the labs' host, whose base URL is its
+ * own (so its cookie and callbacks are) and which is no authorization server.
  */
-export function authOptions(env: AuthBindings & { AUTH_URL: string; BETTER_AUTH_SECRET: string }, sql: Sql, oauth = false) {
+export function authOptions(
+  env: AuthBindings & { AUTH_URL: string; BETTER_AUTH_SECRET: string },
+  sql: Sql,
+  oauth = false,
+  host: 'site' | 'labs' = 'site',
+) {
   const socialProviders: BetterAuthOptions['socialProviders'] = {}
   if (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) {
     socialProviders.google = { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET }
   }
-  if (env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET) {
-    socialProviders.github = { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET }
+  // The labs' host takes GitHub credentials of its own where it has them (LABS_GITHUB_*):
+  // a GitHub app that lists both callbacks can serve both hosts with the site's.
+  const github = host === 'labs' && env.LABS_GITHUB_CLIENT_ID && env.LABS_GITHUB_CLIENT_SECRET
+    ? { clientId: env.LABS_GITHUB_CLIENT_ID, clientSecret: env.LABS_GITHUB_CLIENT_SECRET }
+    : { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET }
+  if (github.clientId && github.clientSecret) {
+    socialProviders.github = { clientId: github.clientId, clientSecret: github.clientSecret }
   }
   return {
     appName: 'Arcosmos',
-    baseURL: env.AUTH_URL,
+    baseURL: host === 'labs' ? labsOrigin(env.AUTH_URL) : env.AUTH_URL,
     basePath: AUTH_BASE,
     secret: env.BETTER_AUTH_SECRET,
     database: { dialect: new PostgresJSDialect({ postgres: sql }), type: 'postgres' },
     socialProviders,
-    plugins: oauth && oauthConfigured(env) ? oauthPlugins(env, sql) : [],
+    plugins: oauth && host === 'site' && oauthConfigured(env) ? oauthPlugins(env, sql) : [],
     // The JWT plugin's own route signs a session as a JWT. Only access tokens are signed here.
     disabledPaths: ['/token', ...OAUTH_DISABLED_PATHS],
     // The tables are prefixed and snake_case, like the rest of the database.
@@ -131,22 +174,27 @@ export function authOptions(env: AuthBindings & { AUTH_URL: string; BETTER_AUTH_
 }
 
 /** A Better Auth instance for one request (authOptions). */
-function createAuth(env: AuthBindings & { AUTH_URL: string; BETTER_AUTH_SECRET: string }, sql: Sql, oauth = false) {
-  return betterAuth(authOptions(env, sql, oauth))
+function createAuth(
+  env: AuthBindings & { AUTH_URL: string; BETTER_AUTH_SECRET: string },
+  sql: Sql,
+  oauth = false,
+  host: 'site' | 'labs' = 'site',
+) {
+  return betterAuth(authOptions(env, sql, oauth, host))
 }
 
 /**
  * Answers a request for Better Auth's routes (/auth/*): signing in with a provider, its
- * callback, reading the session and signing out. Only for the site's own origin.
+ * callback, reading the session and signing out. Only for the site's own origin and the
+ * labs' (labsOrigin).
  */
 export async function handleAuth(
   request: Request,
   env: AuthBindings & DatabaseBindings & { RL_SIGN_IN: Limiter },
   ctx: Pick<ExecutionContext, 'waitUntil'>,
 ): Promise<Response> {
-  if (!env.AUTH_URL || new URL(request.url).origin !== new URL(env.AUTH_URL).origin) {
-    return new Response('Not Found', { status: 404 })
-  }
+  const host = signInOrigin(env, request)
+  if (!host) return new Response('Not Found', { status: 404 })
   const url = freshConnectionString(env)
   if (!configured(env) || !url) {
     return Response.json({ code: 'UNAVAILABLE', message: 'Sign-in is not configured.' }, { status: 503 })
@@ -162,7 +210,7 @@ export async function handleAuth(
   }
   const sql = openDatabase(url)
   try {
-    return await createAuth(env, sql, true).handler(request)
+    return await createAuth(env, sql, true, host).handler(request)
   } finally {
     ctx.waitUntil(sql.end())
   }

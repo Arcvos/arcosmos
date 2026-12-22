@@ -3,6 +3,7 @@ import { ArrowRightIcon } from "lucide-react";
 import { cn } from "cn";
 import { SignInButtons } from "#/components/auth/SignInButtons";
 import { ContentPage, PageHeading } from "#/components/layout/ContentPage";
+import { useOnLabsHost } from "#/components/layout/host";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
 import { FINE_PRINT } from "#/components/ui/facts";
@@ -17,7 +18,10 @@ interface SignInSearch {
    * (lib/oauth-request.ts). Kept first, as the API's redirect writes it.
    */
   oauth?: string;
-  /** Where to go once signed in: a path on this site. */
+  /**
+   * Where to go once signed in: a path on this host. The labs' host has a sign-in of its own
+   * (lib/hosts.ts), which goes back to the classes by default; the site's to the API keys.
+   */
   redirect?: string;
   /** Better Auth's code for a sign-in that failed, from the provider's callback. */
   error?: string;
@@ -51,7 +55,7 @@ export const Route = createFileRoute("/sign-in")({
       { title: "Sign in | Arcosmos" },
       {
         name: "description",
-        content: "Sign in to Arcosmos with GitHub or Google to create API keys.",
+        content: "Sign in to Arcosmos with GitHub or Google.",
       },
       { name: "robots", content: "noindex" },
     ],
@@ -60,12 +64,13 @@ export const Route = createFileRoute("/sign-in")({
 });
 
 function SignInPage() {
-  const { oauth, redirect = "/api-keys", error } = Route.useSearch();
+  const labs = useOnLabsHost();
+  const { oauth, redirect = labs ? "/classroom" : "/api-keys", error } = Route.useSearch();
   const { data: session } = authClient.useSession();
   // An app is connecting: signing in carries on to asking whether to allow it.
   const connect = connectRequestOf(oauth);
   const next = connect ? authorizeAgain(connect) : redirect;
-  const teaching = /^\/(classroom|labs)(\/|\?|$)/.test(redirect);
+  const teaching = labs || /^\/(classroom|labs)(\/|\?|$)/.test(redirect);
 
   return (
     <ContentPage width="narrow">

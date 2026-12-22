@@ -121,9 +121,14 @@ describe('the website managing an account', () => {
 })
 
 describe('sign-in', () => {
-  it('is answered only for the site\'s origin, never as the API', async () => {
+  it('is answered only for the site\'s origin and the labs\', never as the API', async () => {
     const response = await exports.default.fetch(new Request('https://api.test/auth/get-session'))
     expect(response.status).toBe(404)
+    // The labs' host is labs. before the site's (src/auth.ts, labsOrigin), and no other.
+    for (const origin of ['https://other.arcosmos.test', 'https://labs.labs.arcosmos.test', 'https://labs.api.test']) {
+      const other = await exports.default.fetch(new Request(`${origin}/auth/get-session`))
+      expect(other.status, origin).toBe(404)
+    }
   })
 })
 

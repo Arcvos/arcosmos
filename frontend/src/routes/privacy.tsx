@@ -15,7 +15,7 @@ import { breadcrumbs } from "#/lib/structured-data";
 // - a table or log holding something about a person;
 // - another sign-in provider, or more scopes from one;
 // - billing.
-const EFFECTIVE = "December 20, 2026";
+const EFFECTIVE = "December 22, 2026";
 const PRIVACY_EMAIL = "privacy@arcosmos.space";
 
 export const Route = createFileRoute("/privacy")({
@@ -44,9 +44,10 @@ function PrivacyPage() {
       </PageHeading>
       <PageSection id="who" title="Who we are">
         <p>
-          Arcvos LLC ("we") runs Arcosmos: this website, arcosmos.space, and the API at
-          api.arcosmos.space. Arcvos LLC is responsible for the personal data this policy describes.
-          Write to <Email /> with any question about it, or to use any of the rights below.
+          Arcvos LLC ("we") runs Arcosmos: this website, arcosmos.space, its labs at
+          labs.arcosmos.space, and the API at api.arcosmos.space. Arcvos LLC is responsible for the
+          personal data this policy describes. Write to <Email /> with any question about it, or to
+          use any of the rights below.
         </p>
       </PageSection>
 
@@ -93,8 +94,8 @@ function PrivacyPage() {
 
       <PageSection id="labs" title="Labs assigned to a class">
         <p>
-          A professor can assign a lab by sending their class a link (arcosmos.space/a/ and a code).
-          Students need no account. When you start a lab from such a link, we keep:
+          A professor can assign a lab by sending their class a link (labs.arcosmos.space/a/ and a
+          code). Students need no account. When you start a lab from such a link, we keep:
         </p>
         <List>
           <li>
@@ -160,7 +161,9 @@ function PrivacyPage() {
             <Term>Two cookies:</Term> the session cookie (
             <Code>__Secure-arcosmos.session_token</Code>), which keeps you signed in until a week
             after you last use the site, and one that lasts five minutes while you sign in, to tie
-            the provider's answer to your browser. Signing out ends the session.
+            the provider's answer to your browser. Signing out ends the session. The labs, at
+            labs.arcosmos.space, have a sign-in of their own: signing in there sets the same two
+            cookies for that address alone, and signs you in to the same account.
           </li>
           <li>
             <Term>Your account</Term> holds its name (taken from yours) and your API keys: each

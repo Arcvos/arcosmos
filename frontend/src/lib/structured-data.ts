@@ -124,7 +124,7 @@ export function breadcrumbs(trail: Crumb[]): Thing {
 
 export const APPS_CRUMB: Crumb = { name: "Apps", url: siteUrl("/apps") };
 export const SOURCES_CRUMB: Crumb = { name: "Data sources", url: siteUrl("/sources") };
-export const CLASSROOM_CRUMB: Crumb = { name: "Classroom", url: siteUrl("/labs") };
+export const LABS_CRUMB: Crumb = { name: "Labs", url: siteUrl("/labs") };
 
 /** The address of an app's own page: the page it opens on (appPath), else its route. */
 function appUrl(to: string) {

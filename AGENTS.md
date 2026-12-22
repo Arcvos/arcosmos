@@ -505,8 +505,9 @@ this file win.
     Drawing code's flux from a magnitude (`10 ** (-0.4 * m)`) and the apps' colour tables
     are pictures, not values.
 
-**Production** is `https://arcosmos.space` (the frontend) and `https://api.arcosmos.space` (the API),
-each a Custom Domain declared in its package's `wrangler.jsonc` (`routes`). The workers.dev addresses
+**Production** is `https://arcosmos.space` (the frontend), `https://labs.arcosmos.space` (the labs,
+from the same Worker: Classroom, below) and `https://api.arcosmos.space` (the API), each a Custom
+Domain declared in its package's `wrangler.jsonc` (`routes`). The workers.dev addresses
 still answer but aren't official: don't name them in code, docs or examples. The API names the keys
 page as `API_KEYS_PAGE` (`api/src/v1/keys.ts`).
 
@@ -1567,8 +1568,9 @@ limit, 100 positions at one request per 10, and stored objects only for now.
     (`frontend/src/routes/auth/$.ts`), so the session cookie and the OAuth callbacks
     (`<site>/auth/callback/<provider>`) belong to the site.
   - The API answers `/auth/*` only for the origin in `AUTH_URL`: `https://arcosmos.space`, or
-    `http://localhost:3000` from `api/.dev.vars`. Requests naming any other origin, the API's
-    own included, are a 404.
+    `http://localhost:3000` from `api/.dev.vars`, and for the labs' beside it (`labsOrigin`:
+    `labs.` before its host), which signs people in on its own (Classroom, below). Requests
+    naming any other origin, the API's own included, are a 404.
   - Sign-in traffic is limited per visitor address on its own binding, `RL_SIGN_IN` (60 per
     10 s). Better Auth's own limiter is off: it counts in memory, and each request builds a new
     instance.
@@ -2010,7 +2012,7 @@ meant to bring visitors from search, so every public page is built to be found:
 
 - **Every page's head comes from `pageHead`** (`frontend/src/lib/site.ts`): title,
   description, Open Graph, and a canonical link on `https://arcosmos.space` (`siteUrl`),
-  whatever address served it. Give a leaf route its own canonical, never the root: TanStack's
+  whatever address served it, or for a labs' page on `https://labs.arcosmos.space`. Give a leaf route its own canonical, never the root: TanStack's
   head dedupes meta tags by name, but not links.
 - **Arcosmos is always described in the same words** (2026-12-12, after the user found that
   Google's AI overview didn't know the name): "one API for astronomical data"
@@ -2232,6 +2234,9 @@ meant to bring visitors from search, so every public page is built to be found:
   If the API can't be reached it lists the rest, kept 5 minutes instead of a day. Other
   object pages are found through links, as the constellations' tables link their stars.
   `frontend/public/robots.txt` names it.
+
+  Its labs' pages are on the labs' host. One sitemap may list another host's pages when that
+  host's robots.txt names it, and both hosts serve the same static `robots.txt`.
 - **AI crawlers are welcome, for search and for training alike** (decided by the user on
   2026-12-05). `robots.txt` names the best known in its one group, under the same rules as
   every crawler: never give one a group of its own, which it would follow instead. Keep
@@ -3817,14 +3822,73 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
   - **Not built yet:** turning a figure in 3D by its stars' parallaxes, real faint stars
     behind it, and other sky cultures' figures.
 
-**Classroom** (`/labs`, linked in the header as Labs only under `vp dev`, for building labs, and left
-out of the footer; the H–R diagram and the sitemap still link it) is the section for teaching: labs built on the apps' instruments. The
+**Classroom** (the labs' own host, `labs.arcosmos.space`, below; the site's header links it as Labs
+only under `vp dev`, for building labs, and the footer not at all; the H–R diagram and the sitemap
+still link it) is the section for teaching: labs built on the apps' instruments. The
 apps under `/apps` stay free and public; the labs are what is to be sold. So far there are two
 labs, on the H–R diagram and on the habitable zone, and five drafts that only development
 offers: the scale of the universe, measuring a star's size, and three prototypes (Kepler's
 third law, nearest and brightest, what planets are made of). Professors assign them from a dashboard (`/classroom`,
 below). Nothing is charged for; the keys and the dashboard are for approved instructors.
 
+- **The labs have a host of their own, `labs.arcosmos.space`** (the user's decision, 2026-12-22:
+  the labs are sold to instructors, and aren't to be confused with the API or share its pages).
+  One Worker and one route tree serve both hosts (`lib/hosts.ts`).
+  - **Addresses.** The labs' routes keep their paths (`/labs/…`, `/classroom/…`, `/a/…`), and the
+    router rewrites addresses as it reads and writes them (`rewrite` in `router.tsx`,
+    `HOST_REWRITE`): on the labs' host `/hr/census` is the route `/labs/hr/census`, `/` is
+    `/labs`, and `/classroom` and `/a/<code>` are themselves. A link is written on the host its
+    route belongs to, so one across hosts is a full address and loads the page anew. A host is
+    the labs' by its first label alone (`labs.`), so the rules are the same locally.
+  - **Moves.** The Worker's entry (`src/server.ts`, `movedTo`) answers a labs' route asked for
+    on the site with a 301 to the labs' host, and a route's own path on the labs' host
+    (`/labs/hr`, as an old link or a sign-in's return has it) with a 301 to its short address.
+    Server functions (`/_…`) are never moved.
+  - **Both hosts serve** signing in (`/sign-in`, `/auth/*`) and the instruments' Arrow streams
+    (any `*.arrow`, such as `/apps/hr/stars.arrow`), which a page fetches from its own host.
+    Any other path on the labs' host reads as a lab's, so an unknown one goes to the labs'
+    home. A lab can't take an id that names something else there (`RESERVED_ON_LABS`, held by
+    `labs.test.ts`).
+  - **Its own look.** On the labs' host the root draws `LabsHeader` and `LabsFooter`
+    (`components/layout/LabsChrome.tsx`) instead of the site's. It knows the host from the
+    router's origin (`useOnLabsHost`), so the server's render and the browser's agree.
+    - The header has the wordmark with "Labs", leading to the labs' home (`HomeLink`), and the
+      account menu, which holds only "Your classes" and "Sign out" there.
+    - The footer leads back to Arcosmos, in the site's words, with the privacy policy and
+      contact.
+    - Titles end "| Arcosmos Labs", and a 404 there points to the labs.
+  - **Its own sign-in** (`api/src/auth.ts`). The API answers `/auth/*` for the labs' origin
+    with that origin as Better Auth's base URL, so the cookie and the callbacks are that host's.
+    That instance is no authorization server for apps.
+    - It reaches the same people: a sign-in on either host is the one `auth_user`. Signed in
+      on one host, a person is still signed out on the other.
+    - The sign-in page there returns to `/classroom` by default, and speaks to instructors.
+  - **Canonical addresses** of labs' pages are on the labs' host (`siteUrl`, `LABS_ORIGIN`),
+    as are the sitemap's entries for them. So are the links the labs make, whatever page makes
+    them: a student's (`studentLink`) and a report's steps (`stepUrl`).
+  - **Locally** the labs are at `http://labs.localhost:3000`, beside `localhost:3000`: Chrome and
+    Firefox send `*.localhost` to the machine, and Vite accepts it. `pnpm dev`'s API signs
+    people in on both. Whether Google's sign-in takes `http://labs.localhost:3000` as a callback
+    is untried.
+  - **Production needs**, once:
+    - the frontend's deploy, which creates `labs.arcosmos.space` (a Custom Domain in
+      `frontend/wrangler.jsonc`), after the API's, whose labs' sign-in is otherwise a 404;
+    - Google's OAuth client: `https://labs.arcosmos.space/auth/callback/google` among its
+      redirect URIs;
+    - GitHub: an OAuth app takes one callback, so a second app for
+      `https://labs.arcosmos.space/auth/callback/github`, with its `LABS_GITHUB_CLIENT_ID` and
+      `LABS_GITHUB_CLIENT_SECRET` put as the API's secrets. Without them the labs use the site's
+      app, which works only for a GitHub App listing both callbacks;
+    - the octree bucket's CORS (`ingest/octree-cors.json`, which names the labs' host now, for
+      the scale lab's Milky Way): from `api/`,
+      `npx wrangler r2 bucket cors set arcosmos-octree --file ../ingest/octree-cors.json`.
+  - **Checked** in headless Chrome against the dev servers on 2026-12-22, as a throwaway
+    instructor signed in on the labs' host only:
+    - the site's `/labs`, `/classroom` and a student's link moved there;
+    - the labs' home, a lab's page, the H–R lab's activity (its stars from the labs' host) and
+      the dashboard rendered there;
+    - the site showed the same person signed out;
+    - the account menu held "Your classes" and "Sign out".
 - **Three layers, kept apart:**
   - **The engine** (`components/labs/`) knows no instrument. `engine.ts` has the types
     (`Activity<S, D>`, `Step`, `Question`), `check`, and `stepAt`; `LabStep.tsx` shows a step
@@ -3974,15 +4038,17 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
     - A 404 keeps the site's header, so an assignment that isn't there is a `ContentPage`, not a
       `ClassroomPage`, which would draw a second header.
   - **The dashboard isn't in the site's header** (the user's decision, 2026-12-22): it's for a few
-    approved accounts. The header's link is to `/labs`, as Labs, which pitches the labs to
-    instructors and is where a student does one alone. Instructors reach the dashboard from:
-    - the account menu's "Your classes" (`AccountMenu.tsx`, the phone's menu too), shown only
-      once `GET /classroom/instructor` says the person is one (`server/instructor.ts`), asked
-      once a page load and kept per user, a failure not kept;
+    approved accounts. The header's link (dev only) is to the labs' home, as Labs, which pitches
+    the labs to instructors and is where a student does one alone. Instructors reach the
+    dashboard from:
+    - the account menu's "Your classes" (`AccountMenu.tsx`, the phone's menu too), on either
+      host, shown only once `GET /classroom/instructor` says the person is one
+      (`server/instructor.ts`), asked once a page load and kept per user, a failure not kept.
+      From the site it leads to the labs' host, where they sign in again;
     - `/labs` ("Open your classes") and each lab's page ("Assign it to a class").
-  - **A student's link is `/a/<code>`** (`routes/a/$code.tsx`, `lib/assignment-codes.ts`), eight
-    letters and digits written `k7qm-r2xd`. The dash also keeps it text in a query, where the
-    router would read `23e45678` as a number.
+  - **A student's link is `labs.arcosmos.space/a/<code>`** (`routes/a/$code.tsx`,
+    `lib/assignment-codes.ts`), eight letters and digits written `k7qm-r2xd`. The dash also
+    keeps it text in a query, where the router would read `23e45678` as a number.
     - The page names the class, the professor and the due date, and says what the professor will
       see. Starting makes a **sitting**: a random id only that tab holds, and nothing else about
       the student, but for their name in a class that asks for it (below).
@@ -4535,7 +4601,7 @@ tiles, and `RL_UNCACHED` 300 a minute that reach the database.
     `(http.host eq "octree.arcosmos.space" and (not http.request.method in {"GET" "HEAD"} or http.request.uri.query ne "" or not (starts_with(http.request.uri.path, "/gaia/") or http.request.uri.path eq "/robots.txt")))`.
     It refuses CORS preflights too, which the app never sends: its fetches are plain GETs;
   - Tiered Cache;
-  - the bucket's CORS for the site (`ingest/octree-cors.json`);
+  - the bucket's CORS for the site and the labs' host (`ingest/octree-cors.json`);
   - its r2.dev address off.
 
   R2 is then read only on a cache miss, and transfer costs nothing. A made-up path under

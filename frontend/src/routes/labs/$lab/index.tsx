@@ -15,7 +15,7 @@ import { authClient } from "#/lib/auth-client";
 import { activityOf, labOf, stepLink, type Lab } from "#/lib/labs";
 import { appImage } from "#/lib/share-images";
 import { pageHead, siteUrl } from "#/lib/site";
-import { CLASSROOM_CRUMB, breadcrumbs } from "#/lib/structured-data";
+import { LABS_CRUMB, breadcrumbs } from "#/lib/structured-data";
 import { LINK } from "#/components/ui/looks";
 import { Message } from "#/components/ui/message";
 
@@ -29,12 +29,12 @@ export const Route = createFileRoute("/labs/$lab/")({
     const lab = labOf(params.lab);
     return lab
       ? pageHead({
-          title: `${lab.short} | Classroom | Arcosmos`,
+          title: `${lab.short} | Arcosmos Labs`,
           description: lab.description,
           canonical: siteUrl(`/labs/${lab.id}`),
           image: appImage(`/apps/${lab.instrument}`),
           structuredData: [
-            breadcrumbs([CLASSROOM_CRUMB, { name: lab.title, url: siteUrl(`/labs/${lab.id}`) }]),
+            breadcrumbs([LABS_CRUMB, { name: lab.title, url: siteUrl(`/labs/${lab.id}`) }]),
           ],
         })
       : {};
