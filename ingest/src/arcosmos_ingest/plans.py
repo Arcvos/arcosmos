@@ -1,9 +1,13 @@
-"""Accounts' plans, assigned by hand until billing exists (db/migrations/0013).
+"""Accounts' plans, assigned by hand (db/migrations/0013).
 
 `pnpm ingest plan <account> [<plan>]` shows an account's plan and this month's usage, or
-moves the account to another plan. The account is named by its id, or by the email address
-of the person whose personal account it is. A move applies to the account's next request:
-the API reads the plan with the key on every request.
+moves the account to another plan, such as a pilot. An account that pays for a plan through
+Stripe has it set by the API's webhook instead (api/src/billing/), so it can't be moved here
+while a subscription grants it one: cancel or change that in Stripe.
+
+The account is named by its id, or by the email address of the person whose personal account
+it is. A move applies to the account's next request: the API reads the plan with the key on
+every request.
 """
 from __future__ import annotations
 
@@ -66,5 +70,13 @@ def set_plan(conn: psycopg.Connection, ref: str, plan: str) -> tuple[AccountPlan
     if plan not in known:
         raise PlanError(f"There is no plan {plan!r}. Plans: {', '.join(known)}.")
     before = find_account(conn, ref)
+    paid = conn.execute(
+        "select id, plan_id from billing_subscriptions where account_id = %s and plan_id is not null"
+        " and status in ('active', 'trialing', 'past_due') limit 1",  # GRANTING in api/src/billing/sync.ts
+        (before.id,),
+    ).fetchone()
+    if paid:
+        raise PlanError(f"The account pays for {paid[1]} through Stripe ({paid[0]}), and the webhook "
+                        "sets its plan. Change or cancel the subscription in Stripe instead.")
     conn.execute("update accounts set plan_id = %s where id = %s", (plan, before.id))
     return before, find_account(conn, before.id)

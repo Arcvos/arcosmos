@@ -43,7 +43,8 @@ export type AppLabel =
   | "classroom"
   | "sitemap"
   | "api-keys"
-  | "account";
+  | "account"
+  | "billing";
 
 /** Where readers reach the API, e.g. `http://localhost:8787`. */
 export function apiOrigin() {
@@ -124,3 +125,14 @@ export function classroomApi({ session }: { session?: string } = {}) {
  * there would keep this module in the browser's build (AGENTS.md, under `vp build`).
  */
 export type ClassroomApi = ReturnType<typeof classroomApi>;
+
+/**
+ * The client for /billing: buying an API plan through Stripe (api/src/billing/). These
+ * routes are this site's alone, and no part of the public API.
+ */
+export function billingApi({ session }: { session?: string } = {}) {
+  return client("billing", session).billing;
+}
+
+/** What billingApi() gives, named here for the same reason as ClassroomApi. */
+export type BillingApi = ReturnType<typeof billingApi>;

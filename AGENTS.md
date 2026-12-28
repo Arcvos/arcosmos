@@ -1529,8 +1529,8 @@ limit, 100 positions at one request per 10, and stored objects only for now.
 `db/migrations/0013`)
 
 - **Every account has a plan** (`accounts.plan_id`, default `free`). The `plans` table sets
-  monthly requests, the rate tier and the key limit. Prices aren't in the database: billing
-  comes later.
+  monthly requests, the rate tier and the key limit. Prices are Stripe's, named by lookup key
+  in `plan_prices` (Billing, below).
 
   | Plan | Price | Requests / month | Burst | Keys |
   | --- | --- | --- | --- | --- |
@@ -1543,9 +1543,10 @@ limit, 100 positions at one request per 10, and stored objects only for now.
   The free plan is a sandbox, and production use belongs on Starter or above. The pricing
   page (`frontend/src/routes/pricing.tsx`) repeats the numbers, so change them together. Team
   waits for accounts with several members.
-- **Paid plans are assigned by hand** until billing exists: `pnpm ingest plan <account> [<plan>]`
-  shows an account, or moves it to a plan. The account is named by its id or its owner's email.
-  The move applies from the account's next request.
+- **A plan is bought through Stripe** (Billing, below), or **given by hand**, such as a pilot:
+  `pnpm ingest plan <account> [<plan>]` shows an account, or moves it to a plan. The account is
+  named by its id or its owner's email. The move applies from the account's next request. It
+  refuses an account a Stripe subscription grants a plan to, since the webhook sets that one.
 - **The quota is per calendar month in UTC** (`account_usage`, one row per account per month,
   so a month starts at zero with no reset job).
   - The key lookup reads the plan and the month's count with the key, one query per request.
@@ -1563,6 +1564,73 @@ limit, 100 positions at one request per 10, and stored objects only for now.
   this request, approximate while others are in flight) and `X-Quota-Reset`. CORS exposes them.
 - **The data routes' 429** documents both `rate_limited` and `quota_exceeded` (`commonErrors`).
   The account routes' 429 is `rate_limited` alone (`signedInErrors`).
+
+**Billing** (`api/src/billing/`, `db/migrations/0028`; Linear ARC-5, built 2026-12-28 on the
+user's choice of Stripe). A signed-in account owner buys Starter or Pro through Stripe's
+Checkout, and changes plan, cancels or updates a card in Stripe's billing portal.
+
+- **Sandbox only until ESA authorises commercial use of Gaia's data** (ARC-2): a live key
+  (`sk_live_`, `rk_live_`) is refused (`LIVE_MODE_ALLOWED` in `stripe.ts`), and so is a
+  live event. Production has no Stripe key, so the pricing page sells nothing there. With a
+  sandbox key the page says it is test mode.
+- **The sandbox** is Stripe's Arcosmos sandbox (`acct_1Url1UFrTuWM6vUI`):
+  - the products Arcosmos Starter and Arcosmos Pro;
+  - their prices, by lookup key: `starter_monthly` ($19), `starter_yearly` ($190),
+    `pro_monthly` ($49) and `pro_yearly` ($490);
+  - the default billing portal configuration: switch between the four, one of each, with
+    downgrades and shorter intervals at the period's end; cancel at the period's end.
+
+  The pricing page has a monthly and yearly switch.
+- **Prices are named by lookup key** (`plan_prices`: key, plan, interval, `offered`), not by
+  id, so the same rows serve the sandbox and live mode. `offered` is false for a price sold by
+  invoice, as an institution's would be.
+- **The site's routes, `/billing`,** take the website's key alone, as the classroom's do, and
+  are in no OpenAPI document or SDK (app label `billing`):
+  - `GET /billing/offers` is what can be bought, at Stripe's prices, kept 10 minutes per
+    isolate. It needs no session, so the pricing page stays in the page cache.
+  - `GET /billing` is the signed-in account's plan and subscriptions.
+  - `POST /billing/checkout` (`{ plan, interval }`) and `POST /billing/portal` return the
+    address of Stripe's page. Only the account's owner may call them.
+  - **Checkout** makes the account's one Stripe customer the first time (locked, with an
+    idempotency key), and refuses a second subscription (409 `already_subscribed`), asking
+    Stripe rather than the webhook's copy.
+  - It returns to `<AUTH_URL>/account?billing=success`, or `/pricing?billing=canceled`. Back
+    on the account page, the card asks every 2 s, for up to a minute, until the plan changes.
+- **Only the webhook changes a plan** (`POST /webhooks/stripe`, `webhook.ts`, no API key).
+  - It checks Stripe's signature over the body as sent; without one, a 400.
+  - Every event that names a customer syncs that customer (`syncCustomer` in `sync.ts`): lock
+    the account's row, read its subscriptions from Stripe, store them, set the plan. So it never
+    trusts an event's own copy, which can be older than one handled before it.
+    `formal/models/billing-webhooks.tla.ts` checks that the stored state ends as Stripe's.
+  - Handled events go into `stripe_events`, so a repeat does nothing. A failure is a 500,
+    which Stripe retries for three days.
+- **The plan** is the one with the most requests among those the account's subscriptions grant
+  while `active`, `trialing` or `past_due` (`GRANTING`; Stripe is retrying a past-due
+  payment). Otherwise it is Free, once the account has bought a plan. An account that never
+  bought one keeps a plan given by hand. A price `plan_prices` doesn't know grants nothing.
+- **A customer made in Stripe's dashboard**, as a university's invoiced subscription would be,
+  is linked by its metadata, `arcosmos_account` (the account's id), the first time an event
+  names it. An account keeps the first customer linked to it.
+- **Disputes, refunds and early fraud warnings** are logged by the webhook, changing nothing.
+- **Configuration:** the secrets `STRIPE_SECRET_KEY` (a restricted sandbox key) and
+  `STRIPE_WEBHOOK_SECRET`, and `STRIPE_AUTOMATIC_TAX=true` only once Stripe Tax has a head
+  office address and a registration (`wrangler.jsonc`'s comments).
+  - Without the key, billing is off.
+  - The restricted key needs write access to Customers, Checkout Sessions and the Customer
+    portal, and read access to Prices and Subscriptions.
+- **Testing locally:**
+  1. `stripe login` to the sandbox, then `stripe listen --forward-to localhost:8787/webhooks/stripe`,
+     which prints the webhook secret.
+  2. Both secrets go in `api/.dev.vars`; restart `pnpm dev`.
+  3. Pay on `/pricing` with the test card 4242 4242 4242 4242.
+
+  The suite stands a fake in for Stripe (`api/test/billing.ts`) and signs its events with a
+  secret of its own.
+- **Production needs** `pnpm ingest:prod migrate` (0028) before the API's next deploy: the
+  account page reads `GET /billing`, which reads its tables, though no key is set there.
+- **Not built yet:** an institution's invoiced price, alerts for the events a
+  person must see, tax, the privacy policy's line on billing (before going live), and going
+  live (ARC-5).
 
 **Grants for the API's database role** (`db/migrations/0012`)
 
@@ -1943,7 +2011,7 @@ the shared component allows null wherever it is used.
   - when deployed, set with `wrangler secret put ARCOSMOS_API_KEY`.
 - With each call, `api(app)` also sends the visitor's `cf-connecting-ip`, and the app label
   (`lookup`, `system`, `resolve`, `milky-way`, `sizes`, `hr`, `habitable-zone`, `constellations`,
-  `classroom`, `api-keys`, `account`, `lists` for the star lists, `sitemap` for
+  `classroom`, `api-keys`, `account`, `billing`, `lists` for the star lists, `sitemap` for
   the sitemap's object pages, `scale` for the scale-of-the-universe prototype, and `kepler`,
   `magnitudes` and `planets` for the draft labs' instruments).
 - Requests travel over the `API` service binding (`apiFetch` in `server/api.ts`), never a

@@ -1,6 +1,9 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { AUTH_BASE, handleAuth, protectedResourceMetadata, type AuthBindings } from './auth.ts'
+import { BILLING_BASE, billing } from './billing/index.ts'
+import type { BillingBindings } from './billing/stripe.ts'
+import { stripeWebhook, WEBHOOK_PATH } from './billing/webhook.ts'
 import { CLASSROOM_BASE, classroom } from './classroom/index.ts'
 import { scheduled } from './classroom/names.ts'
 import type { DatabaseBindings } from './db.ts'
@@ -11,7 +14,7 @@ import { routes as v1, V1_BASE } from './v1/index.ts'
 import { QUOTA_HEADERS } from './v1/quota.ts'
 import type { Limiter, RateLimitBindings } from './v1/rate-limit.ts'
 
-type Bindings = DatabaseBindings & RateLimitBindings & AuthBindings & {
+type Bindings = DatabaseBindings & RateLimitBindings & AuthBindings & BillingBindings & {
   /** Sign-in traffic per visitor address (handleAuth). */
   RL_SIGN_IN: Limiter
   CATALOGS: R2Bucket
@@ -42,6 +45,9 @@ app.get(`/.well-known/oauth-protected-resource${MCP_PATH}`, (c) => {
   const metadata = protectedResourceMetadata(c.env)
   return metadata ? c.json(metadata, 200, { 'Cache-Control': 'public, max-age=3600' }) : c.notFound()
 })
+
+// Stripe's webhook (billing/webhook.ts). It takes no API key: Stripe signs each request.
+app.post(WEBHOOK_PATH, (c) => stripeWebhook(c.req.raw, c.env, c.executionCtx))
 
 // --- Internal: Gaia tile read-path benchmark (prototype, not part of the public API) ---
 
@@ -104,9 +110,9 @@ internal.get('/gaia/source/:id', async (c) => {
 
 app.route('/internal', internal)
 
-// The classroom (classroom/index.ts): the dashboard's routes, for the website alone. They
-// aren't v1's, so they're in no OpenAPI document.
-const routes = app.route(V1_BASE, v1).route(CLASSROOM_BASE, classroom)
+// The classroom (classroom/index.ts) and billing (billing/index.ts): the website's own
+// routes. They aren't v1's, so they're in no OpenAPI document.
+const routes = app.route(V1_BASE, v1).route(CLASSROOM_BASE, classroom).route(BILLING_BASE, billing)
 
 // The MCP endpoint (mcp/server.ts). Its tools call the routes above through this app, in
 // the same Worker, with this request's bindings and context.

@@ -152,6 +152,13 @@
 	// is the same on their host. A GitHub OAuth app takes one callback, so the labs' may
 	// have an app of their own: LABS_GITHUB_CLIENT_ID and LABS_GITHUB_CLIENT_SECRET.
 	//
+	// Billing's (src/billing/), the same way, from Stripe's sandbox only until ESA's
+	// authorisation (Linear ARC-2): a live key is refused. STRIPE_SECRET_KEY, a restricted key
+	// (`rk_test_…`); STRIPE_WEBHOOK_SECRET, the signing secret of the endpoint that sends to
+	// /webhooks/stripe (`stripe listen` prints one locally); and STRIPE_AUTOMATIC_TAX=true only
+	// once Stripe Tax has a head office address and a registration. Without the key, billing
+	// is off and the pricing page sells nothing.
+	//
 	// PostgreSQL: DATABASE_URL in .dev.vars locally. Hosted, two Hyperdrive bindings, both
 	// required (src/db.ts): HYPERDRIVE (cached, catalog reads) and HYPERDRIVE_FRESH (caching
 	// disabled, keys and usage).

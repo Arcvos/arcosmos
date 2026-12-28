@@ -26,6 +26,16 @@ const AUTH = {
   MCP_URL: 'https://api.test/mcp',
 }
 
+/**
+ * Billing as the suite sees it: configured, with a sandbox key the real Stripe never sees
+ * (the billing tests stand a fake in for it, test/billing.ts) and the webhook's secret,
+ * which test/billing.ts signs its events with.
+ */
+const BILLING = {
+  STRIPE_SECRET_KEY: 'rk_test_suite_never_sent_to_stripe',
+  STRIPE_WEBHOOK_SECRET: 'whsec_test_suite_secret',
+}
+
 export default defineConfig({
   plugins: [
     cloudflareTest({
@@ -35,7 +45,7 @@ export default defineConfig({
       // build instead (test/gaia-fixture.ts).
       remoteBindings: false,
       miniflare: {
-        bindings: { ...AUTH, ...(process.env.ARCOSMOS_TEST_NO_DB ? { DATABASE_URL: '' } : {}) },
+        bindings: { ...AUTH, ...BILLING, ...(process.env.ARCOSMOS_TEST_NO_DB ? { DATABASE_URL: '' } : {}) },
         // An integration test makes far more requests a second than any plan allows an account.
         ratelimits: {
           RL_FREE: { namespace_id: '1003', ...UNLIMITED },

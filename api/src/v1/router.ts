@@ -4,6 +4,7 @@
 import { OpenAPIHono, createRoute, z, type RouteConfig } from '@hono/zod-openapi'
 import type { MiddlewareHandler } from 'hono'
 import type { AuthBindings } from '../auth.ts'
+import type { BillingBindings } from '../billing/stripe.ts'
 import type { DatabaseBindings, Sql } from '../db.ts'
 import type { CacheBindings } from './cache.ts'
 import type { RequestKey } from './keys.ts'
@@ -72,7 +73,7 @@ export function apiRoute<P extends string, R extends Omit<RouteConfig, 'path' | 
 }
 
 export type V1Env = {
-  Bindings: DatabaseBindings & RateLimitBindings & AuthBindings & UsageBindings & CacheBindings & {
+  Bindings: DatabaseBindings & RateLimitBindings & AuthBindings & UsageBindings & CacheBindings & BillingBindings & {
     /** The bucket holding the Gaia tiles (gaia-sources.ts). Tests may bind none. */
     CATALOGS?: R2Bucket
   }

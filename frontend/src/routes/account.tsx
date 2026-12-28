@@ -1,6 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ArrowRightIcon } from "lucide-react";
 import type { Account, AccountUsage } from "api/rpc";
+import { BillingCard } from "#/components/account/BillingCard";
 import { DailyRequestsChart } from "#/components/account/DailyRequestsChart";
 import { formatCount, formatDate, formatDateTime } from "#/components/account/format";
 import { SignInButtons } from "#/components/auth/SignInButtons";
@@ -17,13 +18,25 @@ import {
 } from "#/components/ui/table";
 import { authClient } from "#/lib/auth-client";
 import { getAccount } from "#/server/account";
+import { getBilling } from "#/server/billing";
 import { LINK } from "#/components/ui/looks";
 import { ContentPage, PageHeading } from "#/components/layout/ContentPage";
 import { Message } from "#/components/ui/message";
 import { Method } from "#/components/docs/http";
 
+interface AccountSearch {
+  /** Back from Stripe's checkout, paid (api/src/billing/, success_url). */
+  billing?: "success";
+}
+
 export const Route = createFileRoute("/account")({
-  loader: () => getAccount(),
+  validateSearch: (search: Record<string, unknown>): AccountSearch => ({
+    billing: search.billing === "success" ? "success" : undefined,
+  }),
+  loader: async () => {
+    const [account, billing] = await Promise.all([getAccount(), getBilling()]);
+    return { account, billing };
+  },
   head: () => ({
     meta: [
       { title: "Account | Arcosmos" },
@@ -38,13 +51,16 @@ export const Route = createFileRoute("/account")({
 });
 
 function AccountPage() {
-  const result = Route.useLoaderData();
+  const { account: result, billing } = Route.useLoaderData();
+  const search = Route.useSearch();
 
   return (
     <ContentPage>
       <div className="flex flex-col gap-6">
         {!("error" in result) ? (
-          <AccountView account={result.data} />
+          <AccountView account={result.data}>
+            <BillingCard initial={billing} returning={search.billing === "success"} />
+          </AccountView>
         ) : result.error.code === "sign_in_required" ? (
           <SignedOut />
         ) : (
@@ -73,7 +89,7 @@ function SignedOut() {
   );
 }
 
-function AccountView({ account }: { account: Account }) {
+function AccountView({ account, children }: { account: Account; children?: React.ReactNode }) {
   const { usage } = account;
   // The email is the session's: the page's data is the account, which doesn't hold it.
   const { data: session } = authClient.useSession();
@@ -110,6 +126,8 @@ function AccountView({ account }: { account: Account }) {
           detail={`Unrevoked keys the ${account.plan.name} plan allows`}
         />
       </section>
+
+      {children}
 
       <Card>
         <CardTitle

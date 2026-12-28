@@ -1,5 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { CheckIcon } from "lucide-react";
+import { useState } from "react";
+import type { Interval, Offer, Offers } from "api/rpc";
 import { cn } from "cn";
 import {
   Accordion,
@@ -20,10 +22,24 @@ import {
 } from "#/components/ui/table";
 import { pageHead, siteUrl } from "#/lib/site";
 import { ContentPage, PageHeading, PageSection } from "#/components/layout/ContentPage";
-import { WELL } from "#/components/ui/looks";
+import { SEGMENTS, segment } from "#/components/ui/controls";
+import { LINK, WELL } from "#/components/ui/looks";
+import { Message, Problem } from "#/components/ui/message";
 import { Code } from "#/components/ui/prose";
+import { getOffers, startCheckout } from "#/server/billing";
+
+interface PricingSearch {
+  /** Back from Stripe's checkout without paying (api/src/billing/, cancel_url). */
+  billing?: "canceled";
+}
 
 export const Route = createFileRoute("/pricing")({
+  validateSearch: (search: Record<string, unknown>): PricingSearch => ({
+    billing: search.billing === "canceled" ? "canceled" : undefined,
+  }),
+  // What Stripe sells, and at what price. Nothing about the visitor, so the page stays in the
+  // page cache; checkout asks for their session only when a button is pressed.
+  loader: () => getOffers(),
   head: () =>
     pageHead({
       title: "Pricing | Arcosmos",
@@ -35,6 +51,8 @@ export const Route = createFileRoute("/pricing")({
 });
 
 type Plan = {
+  /** The plan's id in the plans table, for one that can be bought through Stripe. */
+  id?: string;
   name: string;
   blurb: string;
   /** A word before the price, such as "From", kept small so the price fits on one line. */
@@ -43,11 +61,16 @@ type Plan = {
   period: string;
   /** The yearly option, or other terms shown under the price. */
   terms: string;
+  /** The plan billed yearly, shown while the page shows yearly prices. */
+  yearly?: { price: string; terms: string };
   requests: string;
   rate: string;
   features: { label: string; soon?: boolean }[];
   cta: string;
-  /** Where the button leads. Without one, the plan can't be bought yet and its button is disabled. */
+  /**
+   * Where the button leads. Without one, the plan is bought through Stripe where the API offers
+   * it (GET /billing/offers), and otherwise can't be bought yet: its button is disabled.
+   */
   href?: string;
   featured?: boolean;
 };
@@ -56,9 +79,11 @@ type Plan = {
 // api/src/v1/rate-limit.ts); change them together. A Team plan exists there but isn't
 // offered until accounts can have several members.
 //
-// Starter and Pro can't be bought until billing exists, which waits on ESA's authorisation for
-// commercial use of Gaia data, so they have no href and their buttons are disabled. The
-// Institution plan (from $5,000 a year, by contract) is left off until then too.
+// Starter and Pro are bought through Stripe (api/src/billing/), where the API offers them. Until
+// ESA authorises commercial use of Gaia data (Linear ARC-2), billing runs only in Stripe's
+// sandbox: production offers nothing and the buttons stay disabled, and a site with a sandbox
+// key says it is test mode. Each is sold monthly or yearly, as the page's switch shows them. The
+// Institution plan (from $5,000 a year, by contract) isn't in Stripe yet.
 const PLANS: Plan[] = [
   {
     name: "Free",
@@ -78,11 +103,13 @@ const PLANS: Plan[] = [
     href: "/api-keys",
   },
   {
+    id: "starter",
     name: "Starter",
     blurb: "For small apps and personal research pipelines.",
     price: "$19",
     period: "/ month",
     terms: "Or $190 a year, two months free.",
+    yearly: { price: "$190", terms: "Two months free. Or $19 a month." },
     requests: "250,000 / month",
     rate: "5 / second",
     features: [
@@ -94,11 +121,13 @@ const PLANS: Plan[] = [
     cta: "Start with Starter",
   },
   {
+    id: "pro",
     name: "Pro",
     blurb: "For researchers running pipelines at scale.",
     price: "$49",
     period: "/ month",
     terms: "Or $490 a year, two months free.",
+    yearly: { price: "$490", terms: "Two months free. Or $49 a month." },
     requests: "2,000,000 / month",
     rate: "20 / second",
     features: [
@@ -163,7 +192,23 @@ const FAQ: { question: string; answer: React.ReactNode }[] = [
   },
 ];
 
+/** A price as Stripe gives it, in its smallest unit: `$19`, or `$19.50`. */
+function priceOf(offer: Offer): string {
+  const amount = offer.unit_amount / 100;
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: offer.currency.toUpperCase(),
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+  }).format(amount);
+}
+
 function Pricing() {
+  const offers = Route.useLoaderData();
+  const { billing } = Route.useSearch();
+  const [interval, chooseInterval] = useState<Interval>("month");
+  const offerOf = (plan: Plan) =>
+    plan.id ? offers?.offers.find((o) => o.plan === plan.id && o.interval === interval) : undefined;
+
   return (
     <ContentPage>
       <PageHeading title="Pay for scale, not for data" align="center">
@@ -173,11 +218,31 @@ function Pricing() {
         </p>
       </PageHeading>
 
+      {billing === "canceled" && (
+        <Message title="Checkout was canceled" className="mx-auto">
+          <p>Nothing was charged, and your plan is as it was.</p>
+        </Message>
+      )}
+      {offers?.available && !offers.livemode && <TestMode />}
+
       <section aria-label="Plans" className="flex flex-col gap-4">
+        <div role="group" aria-label="Billed" className={cn(SEGMENTS, "mx-auto w-full max-w-sm")}>
+          {(["month", "year"] as const).map((choice) => (
+            <button
+              key={choice}
+              type="button"
+              aria-pressed={interval === choice}
+              onClick={() => chooseInterval(choice)}
+              className={segment(interval === choice)}
+            >
+              {choice === "month" ? "Monthly" : "Yearly, two months free"}
+            </button>
+          ))}
+        </div>
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {PLANS.map((plan) => (
             <li key={plan.name} className="flex">
-              <PlanCard plan={plan} />
+              <PlanCard plan={plan} interval={interval} offer={offerOf(plan)} offers={offers} />
             </li>
           ))}
         </ul>
@@ -227,7 +292,30 @@ function Pricing() {
   );
 }
 
-function PlanCard({ plan }: { plan: Plan }) {
+/** Said wherever plans are sold from Stripe's sandbox: nothing is really charged. */
+function TestMode() {
+  return (
+    <Message title="Test mode" className="mx-auto">
+      <p>
+        Plans are sold from Stripe's sandbox here, so no real payment is taken. Pay with Stripe's
+        test card, <Code>4242 4242 4242 4242</Code>, any future date and any three digits.
+      </p>
+    </Message>
+  );
+}
+
+function PlanCard({
+  plan,
+  interval,
+  offer,
+  offers,
+}: {
+  plan: Plan;
+  interval: Interval;
+  offer?: Offer;
+  offers: Offers | null;
+}) {
+  const yearly = interval === "year" ? plan.yearly : undefined;
   return (
     <Card className={cn("w-full gap-6", plan.featured && "border-nebula ring-1 ring-nebula")}>
       {/* Two lines tall on wide screens, so prices line up across the row of cards. */}
@@ -239,10 +327,12 @@ function PlanCard({ plan }: { plan: Plan }) {
       <div className="flex flex-col gap-1">
         <p className="flex flex-wrap items-baseline gap-x-1.5">
           {plan.pricePrefix && <span className="text-muted-foreground">{plan.pricePrefix}</span>}
-          <span className="heading text-3xl">{plan.price}</span>
-          <span className="text-muted-foreground">{plan.period}</span>
+          <span className="heading text-3xl">
+            {offer ? priceOf(offer) : (yearly?.price ?? plan.price)}
+          </span>
+          <span className="text-muted-foreground">{yearly ? "/ year" : plan.period}</span>
         </p>
-        <p className="text-xs text-muted-foreground">{plan.terms}</p>
+        <p className="text-xs text-muted-foreground">{yearly?.terms ?? plan.terms}</p>
       </div>
 
       <dl className={cn(WELL, "grid gap-2 px-4 py-3")}>
@@ -276,11 +366,81 @@ function PlanCard({ plan }: { plan: Plan }) {
         <Button asChild size="lg" variant={plan.featured ? "main" : "plain"} className="w-full">
           <a href={plan.href}>{plan.cta}</a>
         </Button>
+      ) : offer ? (
+        <CheckoutButton plan={plan} interval={interval} testMode={offers?.livemode === false} />
       ) : (
         <Button size="lg" variant="plain" className="w-full" disabled>
           Coming soon
         </Button>
       )}
     </Card>
+  );
+}
+
+/**
+ * Opens Stripe's checkout for a plan. Someone signed out signs in first and comes back here;
+ * someone who already has a plan is sent to their account, where the billing portal changes it.
+ */
+function CheckoutButton({
+  plan,
+  interval,
+  testMode,
+}: {
+  plan: Plan;
+  interval: Interval;
+  testMode: boolean;
+}) {
+  const navigate = useNavigate();
+  const [pending, setPending] = useState(false);
+  const [problem, setProblem] = useState<{ code: string; message: string } | null>(null);
+
+  async function buy() {
+    setPending(true);
+    setProblem(null);
+    try {
+      const answer = await startCheckout({ data: { plan: plan.id!, interval } });
+      if (answer.data) {
+        window.location.assign(answer.data.url);
+        return;
+      }
+      if (answer.error.code === "sign_in_required") {
+        await navigate({ to: "/sign-in", search: { redirect: "/pricing" } });
+        return;
+      }
+      setProblem(answer.error);
+    } catch {
+      setProblem({ code: "unavailable", message: "Checkout couldn't be opened. Try again." });
+    }
+    setPending(false);
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <Button
+        size="lg"
+        variant={plan.featured ? "main" : "plain"}
+        className="w-full"
+        onClick={buy}
+        disabled={pending}
+      >
+        {pending ? "Opening checkout…" : plan.cta}
+        {testMode && !pending && <Badge variant="warn">Test</Badge>}
+      </Button>
+      {problem && (
+        <Problem>
+          {problem.code === "already_subscribed" ? (
+            <>
+              You already have a plan.{" "}
+              <Link to="/account" className={LINK}>
+                Change it from your account
+              </Link>
+              .
+            </>
+          ) : (
+            problem.message
+          )}
+        </Problem>
+      )}
+    </div>
   );
 }
