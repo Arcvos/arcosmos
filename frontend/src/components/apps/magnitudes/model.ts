@@ -5,15 +5,36 @@
 // Every star is given in one band, Gaia's G, so magnitudes compare. Where Gaia measured a
 // star, its G is Gaia's; the stars too bright for Gaia have a G estimated from Hipparcos's
 // photometry instead, either CNS5's (the nearby-stars table's `g_mag_from_hip`) or the API's
-// (`gaia_estimate`, Riello et al. 2021), and each says which. A star's distance and absolute G
-// come from the same row as its G, so the three always agree.
-import { q } from "@arcosmos/astronomy";
+// (`gaia_estimate`, Riello et al. 2021), and each says which. Hipparcos saturated on the two
+// brightest, Sirius and Canopus, so the API estimates theirs from SIMBAD's V instead, and
+// Sirius, a nearby star too, takes that estimate rather than CNS5's from its Hp, which is
+// about 0.4 mag too faint. A star's distance and absolute G come from the same row as its G,
+// so the three always agree.
+//
+// A star counts once as the eye sees it: a bright star too close to a brighter one for the eye
+// to split counts with it, in both lists (foldCompanions). So α Centauri is one star, Rigel
+// Kentaurus (A), as the nearby-stars catalog lists it, and the brightest are those of the
+// textbooks' lists.
+import { q, skyCoord } from "@arcosmos/astronomy";
 import { oneSigma } from "#/components/apps/format";
 import { designation, starColor, type Rgb } from "#/components/apps/nearby/stars";
 import type { viewMagnitudes } from "#/server/magnitudes";
 
 /** How many stars each list holds: the brightest in the sky, and the nearest to the Sun. */
 export const LIST_SIZE = 20;
+
+/**
+ * How many more of the brightest are asked for than LIST_SIZE, so the list still holds 20 once
+ * companions are folded into their stars. Among the 26 brightest by Hp only Toliman is one.
+ */
+export const BRIGHT_SPARE = 6;
+
+/**
+ * Two stars closer together than this on the sky look like one: the eye splits about 1
+ * arcminute. α Centauri A and B, 19″ apart in 1991, are one point of light; Mizar and Alcor, 12′
+ * apart, are two.
+ */
+export const EYE_SPLIT_ARCMIN = 1;
 
 type Answers = Awaited<ReturnType<typeof viewMagnitudes>>;
 type Ok<T> = Exclude<T, { error: unknown }>;
@@ -26,10 +47,11 @@ export type NearRow = NearBody["data"][number];
 export type Group = "brightest" | "nearest";
 
 /**
- * Where a star's G comes from: Gaia's own measurement, CNS5's estimate from Hipparcos, or the
- * API's estimate from Hipparcos (`gaia_estimate`).
+ * Where a star's G comes from: Gaia's own measurement, CNS5's estimate from Hipparcos, the
+ * API's estimate from Hipparcos (`gaia_estimate`), or the API's estimate from V, for a star
+ * Hipparcos saturated on (`gaia_estimate` from `v`).
  */
-export type GSource = "gaia" | "cns5" | "estimate";
+export type GSource = "gaia" | "cns5" | "estimate" | "v";
 
 /** A value with its one-sigma error, if one is known. */
 export interface Known {
@@ -110,6 +132,7 @@ function brightStar(row: BrightRow, rank: number): MagStar | null {
   if (!row.distance_from_sun) return null;
   const estimate = row.photometry.gaia_estimate;
   const { pc, ly } = distanceOf(row.distance_from_sun);
+  const fromV = estimate?.g_mag.from === "v";
   return {
     key: `hip:${row.hip}`,
     name: row.object?.canonical_name ?? `HIP ${row.hip}`,
@@ -117,13 +140,22 @@ function brightStar(row: BrightRow, rank: number): MagStar | null {
     brightRank: rank,
     nearRank: null,
     g: magOf(estimate?.g_mag ?? null),
-    gSource: estimate ? "estimate" : null,
+    gSource: estimate ? (fromV ? "v" : "estimate") : null,
     absG: magOf(estimate?.absolute_g_mag ?? null),
     pc,
     ly,
     hp: magOf(row.photometry.hp_mag),
     color: starColor(estimate?.bp_rp?.value ?? null),
   };
+}
+
+/** A bright star counted with a brighter one, which the eye can't split from it. */
+export interface Folded {
+  name: string;
+  /** The brighter star's name. */
+  into: string;
+  /** How far apart they are on the sky, in arcseconds. */
+  arcsec: number;
 }
 
 /** The stars, and the names of any of the brightest the API places at no distance. */
@@ -134,12 +166,40 @@ export interface Stars {
   /** Keys, nearest first. */
   nearest: string[];
   unplaced: string[];
+  /** The bright stars counted with a brighter one, brightest first. */
+  folded: Folded[];
+}
+
+const nameOf = (row: BrightRow) => row.object?.canonical_name ?? `HIP ${row.hip}`;
+
+/**
+ * The brightest rows less those within EYE_SPLIT_ARCMIN of a brighter one, and those, each
+ * with the star it counts with. Hipparcos measured α Centauri's two stars apart, where the eye
+ * and the nearby-stars catalog see one.
+ */
+export function foldCompanions(rows: readonly BrightRow[]): {
+  kept: BrightRow[];
+  folded: Folded[];
+} {
+  const kept: { row: BrightRow; at: ReturnType<typeof skyCoord> }[] = [];
+  const folded: Folded[] = [];
+  for (const row of rows) {
+    const at = skyCoord({ ra: q(row.position.ra, "deg"), dec: q(row.position.dec, "deg") });
+    const near = kept
+      .map((k) => ({ k, arcsec: k.at.separation(at).to("arcsec").value }))
+      .find(({ arcsec }) => arcsec < EYE_SPLIT_ARCMIN * 60);
+    if (near) folded.push({ name: nameOf(row), into: nameOf(near.k.row), arcsec: near.arcsec });
+    else kept.push({ row, at });
+  }
+  return { kept: kept.map((k) => k.row), folded };
 }
 
 /**
  * The two lists as one: the nearest stars less the Sun, and the brightest, a bright star that
  * is a row of the nearby table (its `nearby_star`) taking that row's values and the bright
- * star's name, so it's one star in both lists.
+ * star's name, so it's one star in both lists. But a bright star whose G the API estimated
+ * from its V (Sirius) gives the row its own G, absolute G and distance: the row's G is from a
+ * saturated Hp.
  */
 export function starsOf(brightRows: readonly BrightRow[], nearRows: readonly NearRow[]): Stars {
   const near = nearRows
@@ -150,7 +210,9 @@ export function starsOf(brightRows: readonly BrightRow[], nearRows: readonly Nea
   const stars = [...near];
   const brightest: string[] = [];
   const unplaced: string[] = [];
-  brightRows.slice(0, LIST_SIZE).forEach((row, i) => {
+  const { kept, folded } = foldCompanions(brightRows);
+  const counted = kept.slice(0, LIST_SIZE);
+  counted.forEach((row, i) => {
     const rank = i + 1;
     // Its row of the nearby table, else a nearest star of the same object, so a star whose
     // link to its row is missing still isn't drawn twice.
@@ -161,18 +223,29 @@ export function starsOf(brightRows: readonly BrightRow[], nearRows: readonly Nea
       twin.brightRank = rank;
       twin.name = row.object?.canonical_name ?? twin.name;
       twin.hp = magOf(row.photometry.hp_mag);
+      const own = row.photometry.gaia_estimate?.g_mag.from === "v" && brightStar(row, rank);
+      if (own)
+        Object.assign(twin, {
+          g: own.g,
+          gSource: own.gSource,
+          absG: own.absG,
+          pc: own.pc,
+          ly: own.ly,
+        });
       brightest.push(twin.key);
       return;
     }
     const star = brightStar(row, rank);
     if (!star) {
-      unplaced.push(row.object?.canonical_name ?? `HIP ${row.hip}`);
+      unplaced.push(nameOf(row));
       return;
     }
     stars.push(star);
     brightest.push(star.key);
   });
-  return { stars, brightest, nearest: near.map((s) => s.key), unplaced };
+  // Only the companions of the stars counted, not of the spares past them.
+  const shown = folded.filter((f) => counted.some((row) => nameOf(row) === f.into));
+  return { stars, brightest, nearest: near.map((s) => s.key), unplaced, folded: shown };
 }
 
 /** The lists a star is in. */

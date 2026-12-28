@@ -415,10 +415,14 @@ export const RULES = {
     label: "a planet of another star",
     test: (p) => !p.solar,
   } satisfies Rule,
-  /** Within this share of Earth's starlight, either way. */
-  starlightLikeEarth: (share: number): Rule => ({
-    label: `starlight within ${Math.round(share * 100)}% of Earth's`,
-    test: (p) => p.starlight >= 1 / (1 + share) && p.starlight <= 1 + share,
+  /**
+   * Within this factor of Earth's starlight, either way: 1.25 is 0.8 to 1.25 times. A factor,
+   * not a share, so as much less counts as as much more, and the label gives the two ends: "within
+   * 25%" reads as 0.75 to 1.25.
+   */
+  starlightLikeEarth: (factor: number): Rule => ({
+    label: `starlight from ${rounded(1 / factor)} to ${rounded(factor)} times Earth's`,
+    test: (p) => p.starlight >= 1 / factor && p.starlight <= factor,
   }),
   /** A star cooler than the Sun by at least this many kelvin. */
   starCoolerBy: (kelvin: number): Rule => ({

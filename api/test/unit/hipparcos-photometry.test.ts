@@ -1,6 +1,6 @@
 // Gaia G and BP - RP estimated from Hipparcos photometry (hipparcos-photometry.ts).
 import { describe, expect, it } from 'vitest'
-import { gaiaEstimate } from '../../src/v1/hipparcos-photometry.ts'
+import { HP_SATURATED_BELOW, gaiaEstimate } from '../../src/v1/hipparcos-photometry.ts'
 
 // Betelgeuse (HIP 27989) and Sirius (HIP 32349), as the new reduction publishes them, at
 // distances from their parallaxes: Betelgeuse's MacLeod et al. 2025 5.8 ± 0.4 mas, the one its
@@ -12,6 +12,8 @@ const SIRIUS = {
   hp: -1.0876, hpError: 0.0024, bV: 0.009, bVError: 0.007, vI: -0.02,
   distance: 1000 / 379.21, distanceError: 1000 / 379.21 * 1.58 / 379.21,
 }
+/** Sirius's V in SIMBAD (Ducati 2002), which gives no error. */
+const SIRIUS_V = { value: -1.46, error: null }
 
 describe('gaiaEstimate', () => {
   it('takes G from B-V when its error is small, by the published polynomial', () => {
@@ -24,6 +26,32 @@ describe('gaiaEstimate', () => {
     expect(e.g.sigma).toBeCloseTo(Math.hypot(0.02417, slope * 0.007, 0.0024), 12)
     expect(e.bpRp!.value).toBeCloseTo(-0.01612 + 1.274 * -0.02 - 0.08143 * 0.0004, 12)
     expect(e.bpRp!.sigma).toBe(0.082)
+  })
+
+  it('takes G from V where Hp is saturated, by the published polynomial', () => {
+    const e = gaiaEstimate({ ...SIRIUS, v: SIRIUS_V })!
+    expect(e.g.from).toBe('v')
+    const gV = -0.04749 - 0.0124 * 0.009 - 0.2901 * 0.009 ** 2 + 0.02008 * 0.009 ** 3
+    expect(e.g.value).toBeCloseTo(-1.46 + gV, 12)
+    // The fit's scatter and the color's error through the slope; Hp's error has no part.
+    const slope = -0.0124 - 2 * 0.2901 * 0.009 + 3 * 0.02008 * 0.009 ** 2
+    expect(e.g.sigma).toBeCloseTo(Math.hypot(0.04772, slope * 0.007), 12)
+    // About 0.39 mag brighter than Hp gives: Hipparcos counted too few of Sirius's photons.
+    expect(gaiaEstimate(SIRIUS)!.g.value - e.g.value).toBeCloseTo(0.39, 2)
+    // V's own error is added where there is one, and BP - RP and the distance are unchanged.
+    const withError = gaiaEstimate({ ...SIRIUS, v: { value: -1.46, error: 0.01 } })!
+    expect(withError.g.sigma).toBeCloseTo(Math.hypot(0.04772, slope * 0.007, 0.01), 12)
+    expect(e.bpRp).toEqual(gaiaEstimate(SIRIUS)!.bpRp)
+    expect(e.absoluteG!.value).toBeCloseTo(e.g.value - 5 * Math.log10(1000 / 379.21 / 10), 12)
+  })
+
+  it('takes G from V only where Hp is saturated, and only with a usable B-V', () => {
+    // A star at or fainter than the threshold keeps its Hp, given a V or not.
+    expect(gaiaEstimate({ ...SIRIUS, hp: HP_SATURATED_BELOW, v: SIRIUS_V })!.g.from).toBe('b_v')
+    // Without a V, or a B-V with an error, a saturated star keeps the estimate from its Hp.
+    expect(gaiaEstimate({ ...SIRIUS, v: null })!.g.from).toBe('b_v')
+    expect(gaiaEstimate({ ...SIRIUS, bVError: null, v: SIRIUS_V })!.g.from).toBe('v_i')
+    expect(gaiaEstimate({ ...SIRIUS, bV: 3.5, v: SIRIUS_V })!.g.from).toBe('v_i')
   })
 
   it('takes G from V-I when the error of B-V would make it worse', () => {

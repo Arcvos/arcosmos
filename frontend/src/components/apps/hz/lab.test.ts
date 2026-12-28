@@ -238,7 +238,8 @@ describe("a pick by rules", () => {
   });
 
   it("compares starlight and temperature with Earth's and the Sun's", () => {
-    const rule = RULES.starlightLikeEarth(0.25);
+    const rule = RULES.starlightLikeEarth(1.25);
+    expect(rule.label).toBe("starlight from 0.8 to 1.25 times Earth's");
     expect(rule.test(picked({ starlight: 0.81, temperature: 4000 }))).toBe(true);
     expect(rule.test(picked({ starlight: 0.79, temperature: 4000 }))).toBe(false);
     expect(rule.test(picked({ starlight: 1.25, temperature: 4000 }))).toBe(true);

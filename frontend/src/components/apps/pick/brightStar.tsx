@@ -18,6 +18,10 @@ export type BrightStar = Exclude<
 const ESTIMATE_SOURCE =
   "Estimated by the API from Hipparcos's Hp magnitude and colors, by Gaia EDR3's published relations between the two catalogs (Riello et al. 2021, A&A 649, A3). Not a Gaia measurement.";
 
+/** Where the estimated G of a star Hipparcos saturated on comes from: its V. */
+const FROM_V_SOURCE =
+  "Estimated by the API from the star's V in SIMBAD and Hipparcos's B − V, by Gaia EDR3's published relation (Riello et al. 2021, A&A 649, A3). Hipparcos's own magnitude is too faint for a star this bright: its detector couldn't count the photons fast enough (Bohlin 2014). Not a Gaia measurement.";
+
 /**
  * Where a bright star's distance comes from, in words. It's the one the star's own page gives:
  * the literature compilation's where it has one, else SIMBAD's parallax, else the most precise.
@@ -63,6 +67,7 @@ export function brightStarInfo(
   const drawn = DRAWN[on];
   const { object, photometry: ph } = star;
   const estimate = ph.gaia_estimate;
+  const gSource = estimate?.g_mag.from === "v" ? FROM_V_SOURCE : ESTIMATE_SOURCE;
   const distance = star.distance_from_sun;
   const share = distance?.uncertainty ? distance.uncertainty.value / distance.value : null;
 
@@ -110,7 +115,7 @@ export function brightStarInfo(
     measurable: false,
     planets: 0,
     keyValues: [
-      ...derived("G (est.)", estimate?.g_mag, ESTIMATE_SOURCE),
+      ...derived("G (est.)", estimate?.g_mag, gSource),
       ...derived("Abs. G (est.)", estimate?.absolute_g_mag, absolute),
       ...derived("BP − RP (est.)", estimate?.bp_rp, color).map((v) => ({ ...v, swatch: true })),
     ],
@@ -136,10 +141,19 @@ export function brightStarInfo(
         value: <QuantityValue q={ph.v_i} />,
         source: "Hipparcos's, as published.",
       },
+      ...(ph.v_mag
+        ? [
+            {
+              label: "V",
+              value: <QuantityValue q={ph.v_mag} />,
+              source: `SIMBAD's, as published${ph.v_mag.reference?.bibcode ? ` (${ph.v_mag.reference.bibcode})` : ""}, for a star Hipparcos's own magnitude is too faint for.`,
+            },
+          ]
+        : []),
       {
         label: "G, estimated",
         value: <DerivedValue q={estimate?.g_mag} />,
-        source: ESTIMATE_SOURCE,
+        source: gSource,
       },
       {
         label: "Absolute G, estimated",

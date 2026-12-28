@@ -1259,6 +1259,23 @@ limit, 100 positions at one request per 10, and stored objects only for now.
     - G is Hp plus G − Hp from B−V (scatter 0.024, plus the color's error through the slope)
       or from V−I (scatter 0.082, no published error), whichever is the more certain.
       Betelgeuse's B−V has an error of 0.51, so it takes V−I.
+    - **Sirius and Canopus take G from SIMBAD's V** (2026-12-28, after the lab review: the
+      Nearest and brightest lab had Sirius at G −1.06, CNS5's, where it is about −1.5).
+      Hipparcos's detector saturated on the brightest stars: Sirius's Hp is about 0.37 mag
+      too faint (Bohlin 2014, AJ 147, 127, Sect. IV.2).
+      - **Which stars:** those brighter than Hp 0 (`HP_SATURATED_BELOW`). Checked against
+        SIMBAD's V, Sirius's G from Hp is 0.39 mag fainter than from V and Canopus's 0.15. For
+        16 stars from Vega to Dubhe the two differ by −0.01 to 0.12, within about twice the
+        relations' scatter.
+      - **How:** G is V plus G − V from B−V (Riello et al. 2021, scatter 0.048), and
+        `g_mag.from` is `v`. The V used is `photometry.v_mag`, with its paper and SIMBAD
+        record, null for every other star.
+      - Without a V (the local database has no `simbad.flux`) or a B−V with an error, the
+        estimate stays Hp's.
+      - Sirius's G went from −1.12 to −1.51, Canopus's from −0.64 to −0.80.
+      - **Not changed:** CNS5's own `g_mag_from_hip` for Sirius (−1.06), which the
+        nearby-stars table publishes and the H–R diagram, the Milky Way map and
+        `/nearest-stars` show as published.
     - BP − RP is from V−I. Null outside −0.5 to 3.5.
     - No extinction correction, which matters at these distances.
   - The file has no null marker: zeros in B−V, its error and V−I together mean no color
@@ -4532,6 +4549,22 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
     activity, since the H–R diagram's axes can't show apparent brightness against distance.
     - CNS5 holds α Centauri A and B as one row, so the 20 nearest count the pair once and end
       at Procyon. No extinction correction, which matters for Rigel, Betelgeuse and Antares.
+    - **α Centauri counts once in both lists** (2026-12-28, after the lab review: Hipparcos
+      lists Toliman, α Centauri B, apart, so the brightest counted the pair twice and the
+      nearest once).
+      - The rule: a bright star within 1′ of a brighter one, the eye's limit, counts with it
+        (`foldCompanions`, `EYE_SPLIT_ARCMIN` in `model.ts`). Toliman is 19″ from Rigel
+        Kentaurus, and the `how-near` step says so under its question.
+      - The server asks for 6 more of the brightest (`BRIGHT_SPARE`), so 20 remain.
+      - So the 20 brightest by Hp are the textbooks' 20 by V, Deneb 20th. `how-near` is 3
+        (Sirius, Rigel Kentaurus, Procyon).
+      - Deneb joins `most-light`'s tie at Hipparcos's 1,412 ly (models of the star say about
+        2,600).
+    - **Sirius takes its bright row's G, from its V** (`starsOf` in `model.ts`, 2026-12-28),
+      with that row's absolute G and distance, not CNS5's G from its saturated Hp. So it is
+      G −1.51, 10.49 magnitudes and about 15,700 times brighter than Proxima Centauri, and
+      1.39 from 10 pc (M_V 1.42). Its `sirius-proxima` step no longer accepts 10,000.
+      Canopus's G is from its V too (`gSource` `v`).
   - **What planets are made of** (`/labs/planets`, `components/apps/planets/`,
     `server/planets.ts`): "Mass, size and density", 10 steps, OpenStax 21.5 and its Figure
     21.25. The archive's planets with both a measured mass and a measured radius (about 1,600)

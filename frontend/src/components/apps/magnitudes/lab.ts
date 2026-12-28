@@ -9,7 +9,7 @@ import { SUN } from "#/components/apps/hr/scales";
 import type { Activity, Checked, Problem, Step } from "#/components/labs/engine";
 import type { PageLink } from "#/components/labs/LabStep";
 import type { ReportSource } from "#/components/labs/report";
-import { timesBrighter, type Group, type MagStar, type Stars } from "./model";
+import { timesBrighter, type Folded, type Group, type MagStar, type Stars } from "./model";
 
 /**
  * The keys of the instrument's state in a step's address. The activity's route keeps these,
@@ -89,6 +89,8 @@ export interface Situation {
   nearest: string[];
   /** The brightest stars the API places at no distance, by name, which aren't drawn. */
   unplaced: string[];
+  /** The bright stars counted with a brighter one the eye can't split them from (Toliman). */
+  folded: Folded[];
   /** The faintest magnitude seen without a telescope, about: 6. */
   eye: number;
   /** The Sun's absolute G (Casagrande & VandenBerg 2018). */

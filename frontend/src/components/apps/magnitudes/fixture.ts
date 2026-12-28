@@ -1,6 +1,11 @@
 // The two lists as the local API gave them on 2026-12-20, trimmed to what the instrument reads:
-// the 20 brightest stars in the sky (GET /stars/bright) and the nearest stars, the Sun first
-// (GET /stars, by distance). For the tests of the lab interface and of the labs that use it.
+// the 26 brightest stars in the sky (GET /stars/bright: the 20 and the spares, BRIGHT_SPARE) and
+// the nearest stars, the Sun first (GET /stars, by distance). For the tests of the lab interface
+// and of the labs that use it. The brightest were read again with their positions on 2026-12-28,
+// and gave the same values.
+// Sirius's and Canopus's estimates are the ones the API gives from SIMBAD's V, which the local
+// database lacks: computed on 2026-12-28 by its gaiaEstimate from their Hipparcos rows and
+// SIMBAD's V (Ducati 2002: -1.46 and -0.74), at the distances below.
 import type { BrightRow, NearRow } from "./model";
 
 export const BRIGHT_ROWS = [
@@ -8,6 +13,7 @@ export const BRIGHT_ROWS = [
     hip: 32349,
     object: { id: "fb8450f2-4c0e-4677-85a2-0f840e7bf3c9", canonical_name: "Sirius" },
     nearby_star: { catalog: "cns5", record: "1676" },
+    position: { ra: 101.2885410520664, dec: -16.713143062644765 },
     distance_from_sun: {
       value: 2.6370612589330453,
       unit: "pc",
@@ -17,13 +23,14 @@ export const BRIGHT_ROWS = [
       hp_mag: { value: -1.0876, uncertainty: { kind: "symmetric", value: 0.0024 } },
       gaia_estimate: {
         g_mag: {
-          value: -1.1151784320607998,
-          uncertainty: { kind: "symmetric", value: 0.024454639399362422 },
+          value: -1.50762508346168,
+          uncertainty: { kind: "symmetric", value: 0.04772015934003794 },
+          from: "v",
         },
         bp_rp: { value: -0.04163257200000001, uncertainty: { kind: "symmetric", value: 0.082 } },
         absolute_g_mag: {
-          value: 1.779220475082047,
-          uncertainty: { kind: "symmetric", value: 0.026074657934222263 },
+          value: 1.3867738236811669,
+          uncertainty: { kind: "symmetric", value: 0.04857027903638666 },
         },
       },
     },
@@ -32,6 +39,7 @@ export const BRIGHT_ROWS = [
     hip: 30438,
     object: { id: "c391af09-a9df-46e8-8149-3c694c05f9e2", canonical_name: "Canopus" },
     nearby_star: null,
+    position: { ra: 95.98787789671694, dec: -52.69571786807983 },
     distance_from_sun: {
       value: 94.78672985781989,
       unit: "pc",
@@ -41,13 +49,14 @@ export const BRIGHT_ROWS = [
       hp_mag: { value: -0.5536, uncertainty: { kind: "symmetric", value: 0.0066 } },
       gaia_estimate: {
         g_mag: {
-          value: -0.6432220964288,
-          uncertainty: { kind: "symmetric", value: 0.0259416315411372 },
+          value: -0.79723755784448,
+          uncertainty: { kind: "symmetric", value: 0.04775396815897892 },
+          from: "v",
         },
         bp_rp: { value: 0.272592353, uncertainty: { kind: "symmetric", value: 0.082 } },
         absolute_g_mag: {
-          value: -5.5269597982602425,
-          uncertainty: { kind: "symmetric", value: 0.11814620271627885 },
+          value: -5.680975259675923,
+          uncertainty: { kind: "symmetric", value: 0.12476377055936032 },
         },
       },
     },
@@ -56,6 +65,7 @@ export const BRIGHT_ROWS = [
     hip: 91262,
     object: { id: "e892ce4e-906f-4f71-8e5d-f0144717db69", canonical_name: "Vega" },
     nearby_star: { catalog: "cns5", record: "4607" },
+    position: { ra: 279.2341082481229, dec: 38.78299326196128 },
     distance_from_sun: {
       value: 7.678722260615834,
       unit: "pc",
@@ -80,6 +90,7 @@ export const BRIGHT_ROWS = [
     hip: 69673,
     object: { id: "17ccf3c7-8467-4b3b-bf0d-f82b35fdb04b", canonical_name: "Arcturus" },
     nearby_star: { catalog: "cns5", record: "3517" },
+    position: { ra: 213.91811407697244, dec: 19.187270460134823 },
     distance_from_sun: {
       value: 11.257458065968704,
       unit: "pc",
@@ -104,6 +115,7 @@ export const BRIGHT_ROWS = [
     hip: 71683,
     object: { id: "be1cf0cb-b9e3-46f9-a713-42b197a2655f", canonical_name: "Rigel Kentaurus" },
     nearby_star: { catalog: "cns5", record: "3627" },
+    position: { ra: 219.9204081301028, dec: -60.83514521897498 },
     distance_from_sun: {
       value: 1.3474909718104888,
       unit: "pc",
@@ -128,6 +140,7 @@ export const BRIGHT_ROWS = [
     hip: 24436,
     object: { id: "c8cfc7a5-c3b0-4a74-9450-391621f3c7d0", canonical_name: "Rigel" },
     nearby_star: null,
+    position: { ra: 78.63446385441426, dec: -8.201639583845413 },
     distance_from_sun: {
       value: 264.55026455026456,
       unit: "pc",
@@ -152,6 +165,7 @@ export const BRIGHT_ROWS = [
     hip: 24608,
     object: { id: "13267926-24be-4245-baa5-eec1fed800db", canonical_name: "Capella" },
     nearby_star: { catalog: "cns5", record: "1318" },
+    position: { ra: 79.17206465892026, dec: 45.999029047535174 },
     distance_from_sun: {
       value: 13.123359580052494,
       unit: "pc",
@@ -176,6 +190,7 @@ export const BRIGHT_ROWS = [
     hip: 7588,
     object: { id: "6d3620ea-e9bb-4466-ac47-4dce24312dda", canonical_name: "Achernar" },
     nearby_star: null,
+    position: { ra: 24.42813207953872, dec: -57.23665984847916 },
     distance_from_sun: {
       value: 42.75331338178709,
       unit: "pc",
@@ -200,6 +215,7 @@ export const BRIGHT_ROWS = [
     hip: 37279,
     object: { id: "24550e79-f225-43bf-a524-843cc3e08b9c", canonical_name: "Procyon" },
     nearby_star: { catalog: "cns5", record: "1895" },
+    position: { ra: 114.82724201808722, dec: 5.227507577481227 },
     distance_from_sun: {
       value: 3.5141973573235874,
       unit: "pc",
@@ -224,6 +240,7 @@ export const BRIGHT_ROWS = [
     hip: 27989,
     object: { id: "ef957432-56ce-418c-b315-f03357c83dac", canonical_name: "Betelgeuse" },
     nearby_star: null,
+    position: { ra: 88.79287148995971, dec: 7.407036532062891 },
     distance_from_sun: {
       value: 172.41379310344828,
       unit: "pc",
@@ -248,6 +265,7 @@ export const BRIGHT_ROWS = [
     hip: 68702,
     object: { id: "3d263f58-9173-438e-8a62-97d1cbba308f", canonical_name: "Agena" },
     nearby_star: null,
+    position: { ra: 210.9560192034163, dec: -60.372978868942 },
     distance_from_sun: {
       value: 120.1923076923077,
       unit: "pc",
@@ -272,6 +290,7 @@ export const BRIGHT_ROWS = [
     hip: 60718,
     object: { id: "f776eb48-ae9d-4035-a82f-68a782cc456d", canonical_name: "Acrux" },
     nearby_star: null,
+    position: { ra: 186.64975587715548, dec: -63.099056744828914 },
     distance_from_sun: {
       value: 98.71668311944718,
       unit: "pc",
@@ -296,6 +315,7 @@ export const BRIGHT_ROWS = [
     hip: 97649,
     object: { id: "6861deb8-83c8-4127-a9f6-96c6aa25d60c", canonical_name: "Altair" },
     nearby_star: { catalog: "cns5", record: "4912" },
+    position: { ra: 297.69450818881256, dec: 8.867384731170645 },
     distance_from_sun: {
       value: 5.12952038984355,
       unit: "pc",
@@ -320,6 +340,7 @@ export const BRIGHT_ROWS = [
     hip: 65474,
     object: { id: "410366b1-73d6-4832-94bd-1e38a67e06b2", canonical_name: "Spica" },
     nearby_star: null,
+    position: { ra: 201.2983522842723, dec: -11.161244938592992 },
     distance_from_sun: {
       value: 76.5696784073507,
       unit: "pc",
@@ -344,6 +365,7 @@ export const BRIGHT_ROWS = [
     hip: 80763,
     object: { id: "c606e067-be18-43ed-a346-0d2927627a59", canonical_name: "Antares" },
     nearby_star: null,
+    position: { ra: 247.35194829095929, dec: -26.43194598227583 },
     distance_from_sun: {
       value: 169.77928692699493,
       unit: "pc",
@@ -368,6 +390,7 @@ export const BRIGHT_ROWS = [
     hip: 21421,
     object: { id: "193c26c5-b46d-4d1d-9bff-2e4b339f3b01", canonical_name: "Aldebaran" },
     nearby_star: { catalog: "cns5", record: "1142" },
+    position: { ra: 68.98000194085509, dec: 16.509761580557992 },
     distance_from_sun: {
       value: 20.43318348998774,
       unit: "pc",
@@ -392,6 +415,7 @@ export const BRIGHT_ROWS = [
     hip: 62434,
     object: { id: "d8f09a50-e9d4-4505-98c7-8fc1422284b3", canonical_name: "Mimosa" },
     nearby_star: null,
+    position: { ra: 191.93049350271724, dec: -59.688732668040146 },
     distance_from_sun: {
       value: 85.39709649871904,
       unit: "pc",
@@ -416,6 +440,7 @@ export const BRIGHT_ROWS = [
     hip: 113368,
     object: { id: "051a484f-2fac-413f-8481-0e1fdfa06c13", canonical_name: "Fomalhaut" },
     nearby_star: { catalog: "cns5", record: "5665" },
+    position: { ra: 344.4117729896118, dec: -29.621836802955258 },
     distance_from_sun: {
       value: 7.7035667514059005,
       unit: "pc",
@@ -440,6 +465,7 @@ export const BRIGHT_ROWS = [
     hip: 71681,
     object: { id: "35509f81-c4b4-43c7-ad06-a312781b91f4", canonical_name: "Toliman" },
     nearby_star: null,
+    position: { ra: 219.91412459936643, dec: -60.83948046402479 },
     distance_from_sun: {
       value: 1.3474909718104888,
       unit: "pc",
@@ -464,6 +490,7 @@ export const BRIGHT_ROWS = [
     hip: 37826,
     object: { id: "d38d5e2c-767e-40e8-9fb7-95a51a5fda99", canonical_name: "Pollux" },
     nearby_star: { catalog: "cns5", record: "1912" },
+    position: { ra: 116.33068294019498, dec: 28.02631021860563 },
     distance_from_sun: {
       value: 10.358400662937642,
       unit: "pc",
@@ -480,6 +507,156 @@ export const BRIGHT_ROWS = [
         absolute_g_mag: {
           value: 0.7919593026541657,
           uncertainty: { kind: "symmetric", value: 0.02502964328730199 },
+        },
+      },
+    },
+  },
+  {
+    hip: 102098,
+    object: { id: "ab7937db-cc80-48ff-909d-80ae3683b991", canonical_name: "Deneb" },
+    nearby_star: null,
+    position: { ra: 310.3579728128913, dec: 45.28033431497014 },
+    distance_from_sun: {
+      value: 432.9004329004329,
+      unit: "pc",
+      uncertainty: { kind: "symmetric", value: 59.96889113772231 },
+    },
+    photometry: {
+      hp_mag: { value: 1.2966, uncertainty: { kind: "symmetric", value: 0.0021 } },
+      gaia_estimate: {
+        g_mag: {
+          value: 1.2355967234624,
+          uncertainty: { kind: "symmetric", value: 0.024421810417185535 },
+        },
+        bp_rp: { value: 0.185635392, uncertainty: { kind: "symmetric", value: 0.082 } },
+        absolute_g_mag: {
+          value: -6.946343377076877,
+          uncertainty: { kind: "symmetric", value: 0.3017997671092164 },
+        },
+      },
+    },
+  },
+  {
+    hip: 49669,
+    object: { id: "8ddd0f46-7f99-4dc9-8347-b0f9874b0831", canonical_name: "Regulus" },
+    nearby_star: { catalog: "cns5", record: "2491" },
+    position: { ra: 152.0935804213877, dec: 11.96719519032496 },
+    distance_from_sun: {
+      value: 24.313153415998052,
+      unit: "pc",
+      uncertainty: { kind: "symmetric", value: 0.2068953001604502 },
+    },
+    photometry: {
+      hp_mag: { value: 1.3232, uncertainty: { kind: "symmetric", value: 0.0006 } },
+      gaia_estimate: {
+        g_mag: {
+          value: 1.3350558919456,
+          uncertainty: { kind: "symmetric", value: 0.024969248458583688 },
+        },
+        bp_rp: { value: -0.1443343, uncertainty: { kind: "symmetric", value: 0.082 } },
+        absolute_g_mag: {
+          value: -0.5941505605085247,
+          uncertainty: { kind: "symmetric", value: 0.03106305704808598 },
+        },
+      },
+    },
+  },
+  {
+    hip: 33579,
+    object: { id: "7d9648dd-6c77-4122-8de1-0257e5a20b72", canonical_name: "Adhara" },
+    nearby_star: null,
+    position: { ra: 104.65644414730376, dec: -28.97208938784479 },
+    distance_from_sun: {
+      value: 124.22360248447204,
+      unit: "pc",
+      uncertainty: { kind: "symmetric", value: 2.160410477990818 },
+    },
+    photometry: {
+      hp_mag: { value: 1.416, uncertainty: { kind: "symmetric", value: 0.0005 } },
+      gaia_estimate: {
+        g_mag: {
+          value: 1.4803946701711999,
+          uncertainty: { kind: "symmetric", value: 0.0243138675135345 },
+        },
+        bp_rp: { value: -0.27417720000000007, uncertainty: { kind: "symmetric", value: 0.082 } },
+        absolute_g_mag: {
+          value: -3.9906259279894565,
+          uncertainty: { kind: "symmetric", value: 0.04491480330804119 },
+        },
+      },
+    },
+  },
+  {
+    hip: 85927,
+    object: { id: "b9e4ca45-946f-42a2-9724-eaa6055e3ebf", canonical_name: "Shaula" },
+    nearby_star: null,
+    position: { ra: 263.40219318199655, dec: -37.103748685815525 },
+    distance_from_sun: {
+      value: 175.13134851138355,
+      unit: "pc",
+      uncertainty: { kind: "symmetric", value: 23.00324192356176 },
+    },
+    photometry: {
+      hp_mag: { value: 1.5244, uncertainty: { kind: "symmetric", value: 0.0029 } },
+      gaia_estimate: {
+        g_mag: {
+          value: 1.5974691169632,
+          uncertainty: { kind: "symmetric", value: 0.02459111464221199 },
+        },
+        bp_rp: { value: -0.326570368, uncertainty: { kind: "symmetric", value: 0.082 } },
+        absolute_g_mag: {
+          value: -4.619350341807559,
+          uncertainty: { kind: "symmetric", value: 0.28627780601858654 },
+        },
+      },
+    },
+  },
+  {
+    hip: 25336,
+    object: { id: "8d8f7b11-2e69-4dc3-ac65-6ed24ac015cb", canonical_name: "Bellatrix" },
+    nearby_star: null,
+    position: { ra: 81.28278339338858, dec: 6.3497345714778675 },
+    distance_from_sun: {
+      value: 77.39938080495357,
+      unit: "pc",
+      uncertainty: { kind: "symmetric", value: 3.1151453574749115 },
+    },
+    photometry: {
+      hp_mag: { value: 1.5493, uncertainty: { kind: "symmetric", value: 0.0008 } },
+      gaia_estimate: {
+        g_mag: {
+          value: 1.6193261634048,
+          uncertainty: { kind: "symmetric", value: 0.024431399788206742 },
+        },
+        bp_rp: { value: -0.300341212, uncertainty: { kind: "symmetric", value: 0.082 } },
+        absolute_g_mag: {
+          value: -2.8243612682998744,
+          uncertainty: { kind: "symmetric", value: 0.0907473436286523 },
+        },
+      },
+    },
+  },
+  {
+    hip: 36850,
+    object: { id: "93f701ce-fd12-44d3-a0fb-a94176e9b84f", canonical_name: "Castor" },
+    nearby_star: { catalog: "cns5", record: "1879" },
+    position: { ra: 113.65001967585451, dec: 31.888635107905028 },
+    distance_from_sun: {
+      value: 15.595757953836555,
+      unit: "pc",
+      uncertainty: { kind: "symmetric", value: 0.9121037480799606 },
+    },
+    photometry: {
+      hp_mag: { value: 1.5811, uncertainty: { kind: "symmetric", value: 0.0009 } },
+      gaia_estimate: {
+        g_mag: {
+          value: 1.5433964410992,
+          uncertainty: { kind: "symmetric", value: 0.02420023970691741 },
+        },
+        bp_rp: { value: 0.047376425000000014, uncertainty: { kind: "symmetric", value: 0.082 } },
+        absolute_g_mag: {
+          value: 0.5783640095097355,
+          uncertainty: { kind: "symmetric", value: 0.1292818092612942 },
         },
       },
     },

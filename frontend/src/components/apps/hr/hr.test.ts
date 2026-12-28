@@ -437,6 +437,7 @@ function bright(
       hp_mag: mag(0.5, 0.02),
       b_v: mag(1.5, 0.5),
       v_i: mag(2.32),
+      v_mag: null,
       gaia_estimate: {
         g_mag: { ...mag(-0.58, 0.085), from: "v_i" },
         bp_rp: more.color === null ? null : mag(more.color ?? 2.5, 0.082),

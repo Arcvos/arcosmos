@@ -1498,6 +1498,11 @@ export interface Schemas {
       b_v: Schemas['Magnitude'] | null
       /** The color V-I, as published; the catalog gives no error for it. For many red and variable stars Hipparcos derived it from other colors rather than measured it. */
       v_i: Schemas['Magnitude'] | null
+      /** SIMBAD's Johnson V, as published, for a star whose Hp is saturated (brighter than Hp 0): what `gaia_estimate.g_mag` is computed from where its `from` is `v`. `source` names the SIMBAD object. Null for every other star, and where SIMBAD has no V. */
+      v_mag: (Schemas['Magnitude'] & {
+        reference?: Schemas['Reference'] & unknown
+        source: Schemas['Source']
+      }) | null
       /** Null without a color a relation holds for. */
       gaia_estimate: Schemas['GaiaEstimate'] | null
     }
@@ -1505,10 +1510,14 @@ export interface Schemas {
   }
   /** What Gaia would have measured, estimated from Hipparcos photometry: not Gaia measurements. The relations are Gaia EDR3's own fits between the two catalogues (Riello et al. 2021, A&A 649, A3, Table C.2, bibcode 2021A&A...649A...3R), each used only inside the color range it was fitted in (Table C.1). They describe ordinary stars and M giants; a heavily reddened or peculiar star can lie further off than the stated uncertainty. Use them to place a star beside Gaia photometry, as on a color-magnitude diagram, not as measurements. */
   GaiaEstimate: {
-    /** Derived: Gaia G, as `hp_mag` plus G - Hp from the color named in `from`. From B-V: `-0.02392 - 0.4069 (B-V) + 0.04569 (B-V)^2 - 0.0452 (B-V)^3`, scatter 0.02417 mag, for `-0.25 < B-V < 1.9`; its one sigma also carries the error of B-V through the slope, so it needs a published error. From V-I: `0.01546 - 0.4308 (V-I) - 0.01872 (V-I)^2`, scatter 0.08191 mag, for `-0.25 < V-I < 5`; V-I has no published error, so its one sigma is the scatter alone. Hp's error is added to either. */
+    /**
+     * Derived: Gaia G, as `hp_mag` plus G - Hp from the color named in `from`. From B-V: `-0.02392 - 0.4069 (B-V) + 0.04569 (B-V)^2 - 0.0452 (B-V)^3`, scatter 0.02417 mag, for `-0.25 < B-V < 1.9`; its one sigma also carries the error of B-V through the slope, so it needs a published error. From V-I: `0.01546 - 0.4308 (V-I) - 0.01872 (V-I)^2`, scatter 0.08191 mag, for `-0.25 < V-I < 5`; V-I has no published error, so its one sigma is the scatter alone. Hp's error is added to either.
+     *
+     * A star brighter than Hp 0 (Sirius and Canopus) takes `v_mag` plus G - V from B-V instead, and `from` is `v`: Hipparcos's detector counted too few of such a star's photons, so Sirius's Hp is about 0.37 mag too faint (Bohlin 2014, bibcode 2014AJ....147..127B). G - V is `-0.04749 - 0.0124 (B-V) - 0.2901 (B-V)^2 + 0.02008 (B-V)^3`, scatter 0.04772 mag, for `-0.4 < B-V < 3.3`, and its one sigma also carries B-V's error through the slope and V's where SIMBAD gives one. Without a V, or a B-V with an error, such a star keeps the estimate from its Hp.
+     */
     g_mag: Schemas['DerivedMagnitude'] & {
-      /** The color G - Hp was computed from: `b_v` or `v_i`, whichever gives the smaller uncertainty. */
-      from: ('b_v' | 'v_i') | (string & {})
+      /** What G was computed from: `hp_mag` and G - Hp from `b_v` or from `v_i`, whichever gives the smaller uncertainty, or `v`, `v_mag` and G - V from B-V, for a star whose Hp is saturated. */
+      from: ('b_v' | 'v_i' | 'v') | (string & {})
     }
     /** Derived: Gaia BP - RP from V-I, `-0.01612 + 1.274 (V-I) - 0.08143 (V-I)^2`, for `-0.5 < V-I < 3.5`. Its one sigma is the fit's scatter, 0.082 mag. Null outside that range. */
     bp_rp: Schemas['DerivedMagnitude'] | null

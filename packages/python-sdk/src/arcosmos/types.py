@@ -2444,6 +2444,23 @@ class BrightStarNearbyStar(TypedDict):
     """The CNS5 number, or the Gaia source id."""
 
 
+class BrightStarPhotometryVMag(TypedDict):
+    """
+    A magnitude as a catalog publishes it, never converted. The star's `source` names the catalog
+    and record.
+    """
+
+    value: float
+    unit: Literal["mag"]
+    uncertainty: SymmetricUncertainty | None
+    """
+    The one-sigma error as the catalog publishes it; null when it publishes none, or when the
+    nearby-stars table does not carry it (see the field).
+    """
+    reference: NotRequired[Reference]
+    source: Source
+
+
 class BrightStarPhotometry(TypedDict):
     hp_mag: Magnitude
     b_v: Magnitude | None
@@ -2455,6 +2472,12 @@ class BrightStarPhotometry(TypedDict):
     """
     The color V-I, as published; the catalog gives no error for it. For many red and variable stars
     Hipparcos derived it from other colors rather than measured it.
+    """
+    v_mag: BrightStarPhotometryVMag | None
+    """
+    SIMBAD's Johnson V, as published, for a star whose Hp is saturated (brighter than Hp 0): what
+    `gaia_estimate.g_mag` is computed from where its `from` is `v`. `source` names the SIMBAD
+    object. Null for every other star, and where SIMBAD has no V.
     """
     gaia_estimate: GaiaEstimate | None
     """Null without a color a relation holds for."""
@@ -2503,8 +2526,8 @@ GaiaEstimateGMag = TypedDict(
         "unit": "Literal[\"mag\"]",
         # One sigma, propagated to first order from the published errors of the inputs. Null [...]
         "uncertainty": "SymmetricUncertainty | None",
-        # The color G - Hp was computed from: `b_v` or `v_i`, whichever gives the smaller [...]
-        "from": "Literal[\"b_v\", \"v_i\"] | str",
+        # What G was computed from: `hp_mag` and G - Hp from `b_v` or from `v_i`, whichever [...]
+        "from": "Literal[\"b_v\", \"v_i\", \"v\"] | str",
     },
 )
 """
@@ -2513,6 +2536,13 @@ Derived: Gaia G, as `hp_mag` plus G - Hp from the color named in `from`. From B-
 one sigma also carries the error of B-V through the slope, so it needs a published error. From V-I:
 `0.01546 - 0.4308 (V-I) - 0.01872 (V-I)^2`, scatter 0.08191 mag, for `-0.25 < V-I < 5`; V-I has no
 published error, so its one sigma is the scatter alone. Hp's error is added to either.
+
+A star brighter than Hp 0 (Sirius and Canopus) takes `v_mag` plus G - V from B-V instead, and `from`
+is `v`: Hipparcos's detector counted too few of such a star's photons, so Sirius's Hp is about 0.37
+mag too faint (Bohlin 2014, bibcode 2014AJ....147..127B). G - V is `-0.04749 - 0.0124 (B-V) - 0.2901
+(B-V)^2 + 0.02008 (B-V)^3`, scatter 0.04772 mag, for `-0.4 < B-V < 3.3`, and its one sigma also
+carries B-V's error through the slope and V's where SIMBAD gives one. Without a V, or a B-V with an
+error, such a star keeps the estimate from its Hp.
 """
 
 
@@ -2534,6 +2564,13 @@ class GaiaEstimate(TypedDict):
     From V-I: `0.01546 - 0.4308 (V-I) - 0.01872 (V-I)^2`, scatter 0.08191 mag, for `-0.25 < V-I <
     5`; V-I has no published error, so its one sigma is the scatter alone. Hp's error is added to
     either.
+
+    A star brighter than Hp 0 (Sirius and Canopus) takes `v_mag` plus G - V from B-V instead, and
+    `from` is `v`: Hipparcos's detector counted too few of such a star's photons, so Sirius's Hp is
+    about 0.37 mag too faint (Bohlin 2014, bibcode 2014AJ....147..127B). G - V is `-0.04749 - 0.0124
+    (B-V) - 0.2901 (B-V)^2 + 0.02008 (B-V)^3`, scatter 0.04772 mag, for `-0.4 < B-V < 3.3`, and its
+    one sigma also carries B-V's error through the slope and V's where SIMBAD gives one. Without a
+    V, or a B-V with an error, such a star keeps the estimate from its Hp.
     """
     bp_rp: DerivedMagnitude | None
     """

@@ -2,7 +2,7 @@
 // and Hipparcos as a source of an object's measurements.
 import { afterAll, expect, it } from 'vitest'
 import { BrightStarsResponseSchema } from '../../src/v1/bright-stars.ts'
-import { gaiaEstimate } from '../../src/v1/hipparcos-photometry.ts'
+import { HP_SATURATED_BELOW, gaiaEstimate } from '../../src/v1/hipparcos-photometry.ts'
 import { allPages, api, closeDatabase, database, describeWithDatabase, expectSchema } from '../helpers.ts'
 
 const enc = encodeURIComponent
@@ -42,12 +42,17 @@ describeWithDatabase('GET /stars/bright', () => {
       expect(star.photometry.v_i?.value ?? null).toBe(row['V-I'])
       expect(star.position.ra).toBeCloseTo(row.RArad * 180 / Math.PI, 10)
       expect(star.source.record).toBe(String(row.HIP))
-      // The absolute G is at the star's distance, whatever it came from.
+      // The absolute G is at the star's distance, whatever it came from, and a saturated star's
+      // G is from its V.
       const distance = star.distance_from_sun
+      const v = star.photometry.v_mag
+      if (row.Hpmag >= HP_SATURATED_BELOW) expect(v).toBeNull()
       const expected = gaiaEstimate({
         hp: row.Hpmag, hpError: row.e_Hpmag, bV: row['B-V'], bVError: row['e_B-V'] > 0 ? row['e_B-V'] : null,
         vI: row['V-I'], distance: distance?.value ?? null, distanceError: distance?.uncertainty?.value ?? null,
+        v: v && { value: v.value, error: v.uncertainty?.value ?? null },
       })
+      expect(star.photometry.gaia_estimate?.g_mag.from ?? null).toBe(expected?.g.from ?? null)
       expect(star.photometry.gaia_estimate?.g_mag.value ?? null).toBe(expected?.g.value ?? null)
       expect(star.photometry.gaia_estimate?.absolute_g_mag?.value ?? null).toBe(expected?.absoluteG?.value ?? null)
       // A star with no object is placed by its Hipparcos parallax, at 5 sigma or better.
@@ -74,6 +79,36 @@ describeWithDatabase('GET /stars/bright', () => {
         expect(star.distance_from_sun, star.object.canonical_name).toEqual(own)
       }))
     }
+  })
+
+  it('gives the saturated stars SIMBAD\'s V, where SIMBAD\'s magnitudes are loaded', async () => {
+    const sql = database()
+    const [{ loaded }] = await sql<{ loaded: boolean }[]>`select to_regclass('simbad.flux') is not null as loaded`
+    const rows = loaded
+      ? await sql<{ hip: number; flux: number }[]>`
+          select h."HIP" as hip, f.flux
+          from hipparcos.stars h
+          join object_catalog_records hr on hr.catalog_id = 'hipparcos' and hr.record_key = h."HIP"::text
+          join object_catalog_records sr on sr.object_id = hr.object_id and sr.catalog_id = 'simbad'
+          join simbad.flux f on f.oidref = sr.record_key::bigint and f.filter = 'V'
+          where h."Hpmag" < ${HP_SATURATED_BELOW}`
+      : []
+    const { body } = await api(`/api/v1/stars/bright?hp_mag_max=${enc(`${HP_SATURATED_BELOW} mag`)}`)
+    // Sirius and Canopus, saturated whether or not their V is loaded.
+    expect(body.data.map((s: any) => s.hip).sort()).toEqual([30438, 32349])
+    for (const star of body.data) {
+      const row = rows.find((r) => r.hip === star.hip)
+      if (!row) {
+        expect(star.photometry.v_mag).toBeNull()
+        continue
+      }
+      expect(star.photometry.v_mag).toMatchObject({ value: row.flux, unit: 'mag', source: { catalog: 'simbad' } })
+      expect(star.photometry.gaia_estimate.g_mag.from).toBe('v')
+      expect(body.metadata.catalogs.map((c: any) => c.id)).toContain('simbad')
+    }
+    // Sirius's G from V is far brighter than its Hp: Hipparcos counted too few of its photons.
+    const sirius = body.data.find((s: any) => s.hip === 32349)
+    if (sirius.photometry.v_mag) expect(sirius.photometry.gaia_estimate.g_mag.value).toBeLessThan(-1.4)
   })
 
   it('places Betelgeuse at the literature compilation\'s parallax, not Hipparcos\'s', async () => {

@@ -21,7 +21,7 @@ import {
   type Show,
   type StarSet,
 } from "./lab";
-import { starsOf, type GSource, type MagStar, type Stars } from "./model";
+import { starsOf, type Folded, type GSource, type MagStar, type Stars } from "./model";
 import { StarChart } from "./StarChart";
 import { derivedText, fullText, publishedText } from "./text";
 
@@ -112,7 +112,11 @@ export function MagnitudesView({
         wide={wide}
         quiet={report}
         label={chartLabel(show, set)}
-        note={picked && !report ? <PickNote star={picked} wide={wide} /> : null}
+        note={
+          picked && !report ? (
+            <PickNote star={picked} wide={wide} folded={situation.folded} />
+          ) : null
+        }
         onPick={pick}
         onTravel={setTraveling}
         onStep={onKey}
@@ -159,7 +163,9 @@ export function MagnitudesView({
                 </select>
               </label>
             </div>
-            <p className={cn(FINE_PRINT, "text-balance")}>{sourcesOf(shown, wide)}</p>
+            <p className={cn(FINE_PRINT, "text-balance")}>
+              {sourcesOf(shown, wide, situation.folded)}
+            </p>
           </Foot>
         </>
       )}
@@ -260,15 +266,17 @@ const G_SOURCE: Record<GSource, string> = {
   gaia: "G measured by Gaia.",
   cns5: "Too bright for Gaia: G estimated from Hipparcos by CNS5.",
   estimate: "Too bright for Gaia: G estimated from Hipparcos (Riello et al. 2021).",
+  v: "Too bright for Gaia, and Hipparcos saturated on it: G estimated from its V (Riello et al. 2021).",
 };
 
 /** The picked star's values: how bright it looks and from where, as published or derived. */
-function PickNote({ star, wide }: { star: MagStar; wide: boolean }) {
+function PickNote({ star, wide, folded }: { star: MagStar; wide: boolean; folded: Folded[] }) {
   const lists = [
     star.brightRank !== null && `${ordinal(star.brightRank)} brightest in the sky`,
     star.nearRank !== null && `${ordinal(star.nearRank)} nearest the Sun`,
   ].filter(Boolean);
-  const g = star.g && (star.gSource === "estimate" ? derivedText(star.g) : publishedText(star.g));
+  const derived = star.gSource === "estimate" || star.gSource === "v";
+  const g = star.g && (derived ? derivedText(star.g) : publishedText(star.g));
   const rows: [string, React.ReactNode][] = [
     ["Looks", g ? <span title={fullText(star.g!)}>G {g}</span> : "No G"],
     [
@@ -283,6 +291,7 @@ function PickNote({ star, wide }: { star: MagStar; wide: boolean }) {
     ],
   ];
   if (star.hp && wide) rows.push(["Hipparcos", `Hp ${publishedText(star.hp)}`]);
+  const companions = folded.filter((f) => f.into === star.name);
   return (
     <NoteCard className="pointer-events-auto">
       <NoteTitle>{star.name}</NoteTitle>
@@ -293,6 +302,11 @@ function PickNote({ star, wide }: { star: MagStar; wide: boolean }) {
       {star.gSource && wide && (
         <span className="max-w-60 text-xs text-muted-foreground">{G_SOURCE[star.gSource]}</span>
       )}
+      {companions.map((f) => (
+        <span key={f.name} className="max-w-60 text-xs text-muted-foreground">
+          {`${f.name} is ${Math.round(f.arcsec)}″ away, too close for the eye to split: the two count as one star.`}
+        </span>
+      ))}
     </NoteCard>
   );
 }
@@ -306,20 +320,33 @@ const ordinal = (n: number) => {
 };
 
 /** Where the magnitudes come from, and how they differ, in one quiet line. */
-function sourcesOf(stars: MagStar[], wide: boolean) {
+function sourcesOf(stars: MagStar[], wide: boolean, folded: Folded[]) {
+  const counted = folded.filter((f) => stars.some((s) => s.name === f.into));
+  const once = counted.map((f) =>
+    wide
+      ? `${f.name} is ${Math.round(f.arcsec)}″ from ${f.into}, too close for the eye to split, so the two count as one star in both lists, as the nearby-stars catalog counts them.`
+      : `${f.name} counts with ${f.into}: the eye can't split them.`,
+  );
   const count = (source: GSource) => stars.filter((s) => s.gSource === source).length;
   const gaia = count("gaia");
-  const estimated = count("cns5") + count("estimate");
+  const estimated = count("cns5") + count("estimate") + count("v");
+  const fromV = stars.filter((s) => s.gSource === "v").map((s) => s.name);
   const none = stars.filter((s) => s.g === null).length;
   if (!wide) {
-    return `All in Gaia's G band: measured by Gaia${estimated > 0 ? `, or estimated from Hipparcos for ${estimated} stars too bright for it` : ""}.`;
+    return [
+      `All in Gaia's G band: measured by Gaia${estimated > 0 ? `, or estimated from Hipparcos for ${estimated} stars too bright for it` : ""}.`,
+      ...once,
+    ].join(" ");
   }
   const parts = [
     `Every magnitude is in Gaia's G band, so they compare.`,
     gaia > 0 && `Gaia measured ${gaia} of these stars.`,
     estimated > 0 &&
       `${estimated} are too bright for Gaia, and their G is estimated from Hipparcos's magnitudes (by CNS5, or the API with Riello et al. 2021).`,
+    fromV.length > 0 &&
+      `Hipparcos saturated on ${fromV.join(" and ")} too, so ${fromV.length === 1 ? "its G is" : "theirs are"} estimated from V instead.`,
     none > 0 && `${none} have no G in the catalog.`,
+    ...once,
     "Distances are each star's own, as its page gives them.",
   ];
   return parts.filter(Boolean).join(" ");

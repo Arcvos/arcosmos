@@ -12,12 +12,16 @@
 //
 // A page is an index range scan on Hp; names and the star's row in the nearby-stars table
 // are joined to the page only.
+//
+// The two stars whose Hp is saturated, Sirius and Canopus, take their G from SIMBAD's V
+// instead (HP_SATURATED_BELOW), which is read for them alone.
 import { z } from '@hono/zod-openapi'
 import type { Sql } from '../db.ts'
 import { distanceFromSun } from './derived.ts'
 import { distancesOf } from './distances.ts'
-import { GAIA_RELATIONS_BIBCODE, gaiaEstimate } from './hipparcos-photometry.ts'
-import { hipparcosColorless, measurementsFrom, recordTable } from './measurements.ts'
+import { bibcodeReference } from './envelope.ts'
+import { GAIA_RELATIONS_BIBCODE, HP_SATURATED_BELOW, PILEUP_BIBCODE, gaiaEstimate } from './hipparcos-photometry.ts'
+import { hipparcosColorless, isUndefinedTable, measurementsFrom, num, recordTable, text } from './measurements.ts'
 import { invalidQuery, pageParams, symmetric } from './nearby.ts'
 import { catalogInfo } from './objects.ts'
 import { openEnum } from './open-enums.ts'
@@ -25,7 +29,7 @@ import { MAGNITUDE, echoQuantity, parseQuantity, quantityEchoSchema, quantityPar
 import { apiRoute, createRouter, cursorParam } from './router.ts'
 import {
   AbsoluteMagnitudeSchema, CatalogSchema, DerivedMagnitudeSchema, DerivedValueSchema, InvalidRequestSchema,
-  MagnitudeSchema, ObjectSummarySchema, PageSchema, ParallaxSchema, SourceSchema, StarPositionSchema,
+  MagnitudeSchema, ObjectSummarySchema, PageSchema, ParallaxSchema, ReferenceSchema, SourceSchema, StarPositionSchema,
   commonErrors, json, orNull, type DerivedValue,
 } from './schemas.ts'
 
@@ -37,8 +41,9 @@ const EPOCH = 1991.25
 
 const GaiaEstimateSchema = z.object({
   g_mag: DerivedMagnitudeSchema.extend({
-    from: openEnum(['b_v', 'v_i']).openapi({
-      description: 'The color G - Hp was computed from: `b_v` or `v_i`, whichever gives the smaller uncertainty.',
+    from: openEnum(['b_v', 'v_i', 'v']).openapi({
+      description: 'What G was computed from: `hp_mag` and G - Hp from `b_v` or from `v_i`, whichever gives '
+        + 'the smaller uncertainty, or `v`, `v_mag` and G - V from B-V, for a star whose Hp is saturated.',
     }),
   }).openapi({
     description: 'Derived: Gaia G, as `hp_mag` plus G - Hp from the color named in `from`. From B-V: '
@@ -46,7 +51,13 @@ const GaiaEstimateSchema = z.object({
       + '`-0.25 < B-V < 1.9`; its one sigma also carries the error of B-V through the slope, so it needs a '
       + 'published error. From V-I: `0.01546 - 0.4308 (V-I) - 0.01872 (V-I)^2`, scatter 0.08191 mag, for '
       + '`-0.25 < V-I < 5`; V-I has no published error, so its one sigma is the scatter alone. Hp\'s error is '
-      + 'added to either.',
+      + 'added to either.\n\n'
+      + `A star brighter than Hp ${HP_SATURATED_BELOW} (Sirius and Canopus) takes \`v_mag\` plus G - V from B-V `
+      + 'instead, and `from` is `v`: Hipparcos\'s detector counted too few of such a star\'s photons, so '
+      + `Sirius's Hp is about 0.37 mag too faint (Bohlin 2014, bibcode ${PILEUP_BIBCODE}). G - V is `
+      + '`-0.04749 - 0.0124 (B-V) - 0.2901 (B-V)^2 + 0.02008 (B-V)^3`, scatter 0.04772 mag, for '
+      + '`-0.4 < B-V < 3.3`, and its one sigma also carries B-V\'s error through the slope and V\'s where SIMBAD '
+      + 'gives one. Without a V, or a B-V with an error, such a star keeps the estimate from its Hp.',
   }),
   bp_rp: orNull(DerivedMagnitudeSchema).openapi({
     description: 'Derived: Gaia BP - RP from V-I, `-0.01612 + 1.274 (V-I) - 0.08143 (V-I)^2`, for '
@@ -104,6 +115,14 @@ const BrightStarSchema = z.object({
       description: 'The color V-I, as published; the catalog gives no error for it. For many red and variable '
         + 'stars Hipparcos derived it from other colors rather than measured it.',
     }),
+    v_mag: orNull(MagnitudeSchema.extend({
+      reference: ReferenceSchema.optional().openapi({ description: 'The paper SIMBAD took it from.' }),
+      source: SourceSchema,
+    })).openapi({
+      description: `SIMBAD's Johnson V, as published, for a star whose Hp is saturated (brighter than Hp `
+        + `${HP_SATURATED_BELOW}): what \`gaia_estimate.g_mag\` is computed from where its \`from\` is \`v\`. `
+        + '`source` names the SIMBAD object. Null for every other star, and where SIMBAD has no V.',
+    }),
     gaia_estimate: orNull(GaiaEstimateSchema).openapi({ description: 'Null without a color a relation holds for.' }),
   }),
   source: SourceSchema,
@@ -142,6 +161,8 @@ const DESCRIPTION = [
     + 'EDR3\'s published relations (see GaiaEstimate), each with its uncertainty. No extinction correction is '
     + 'applied, and at these distances it matters: dust dims and reddens some of these stars by several tenths of '
     + 'a magnitude.',
+  '**The two brightest.** Hipparcos saturated on Sirius and Canopus, whose Hp is too faint (Sirius\'s by about '
+    + '0.37 mag), so their G is estimated from SIMBAD\'s V instead, given beside it as `photometry.v_mag`.',
   '**Distance.** `distance_from_sun` is the distance `GET /objects/{identifier}` gives the star\'s object, '
     + 'so a star is placed where its own page puts it, with the measurement it came from. Hipparcos\'s parallax '
     + 'is the last resort: the literature compilation\'s choice comes first (Betelgeuse\'s is a 2025 parallax '
@@ -246,8 +267,11 @@ export async function listBrightStars(sql: Sql, query: ListQuery) {
   const more = rows.length > query.limit
   const page = more ? rows.slice(0, query.limit) : rows
   const last = page.at(-1)
-  const distances = await distancesOf(sql, page.flatMap((r) => (r.object_id ? [r.object_id] : [])))
-  const data = page.map((row) => star(row, distanceOf(row, distances)))
+  const [distances, vMags] = await Promise.all([
+    distancesOf(sql, page.flatMap((r) => (r.object_id ? [r.object_id] : []))),
+    saturatedV(sql, page),
+  ])
+  const data = page.map((row) => star(row, distanceOf(row, distances), (row.object_id && vMags.get(row.object_id)) || null))
   return {
     data,
     query: { hp_mag_max: max && echoQuantity(MAGNITUDE, max as Quantity<'mag'>) },
@@ -269,6 +293,46 @@ export async function listBrightStars(sql: Sql, query: ListQuery) {
 
 const DEG_PER_RAD = 180 / Math.PI
 
+/** SIMBAD's V of a star, with where it came from. */
+interface SimbadV {
+  value: number
+  error: number | null
+  bibcode: string | null
+  oid: string
+  release: string | null
+}
+
+/**
+ * SIMBAD's V of each of the page's stars whose Hp is saturated (HP_SATURATED_BELOW), by
+ * object id: from the object's most confident SIMBAD record that has one. None while SIMBAD's
+ * magnitudes aren't loaded.
+ */
+async function saturatedV(sql: Sql, page: Row[]): Promise<Map<string, SimbadV>> {
+  const ids = [...new Set(page.flatMap((r) => (r.object_id !== null && r.Hpmag < HP_SATURATED_BELOW ? [r.object_id] : [])))]
+  const found = new Map<string, SimbadV>()
+  if (ids.length === 0) return found
+  const rows = await sql<{ object_id: string; oid: string; flux: unknown; flux_err: unknown; bibcode: unknown; release: string | null }[]>`
+    select r.object_id, r.record_key as oid, f.flux, f.flux_err, f.bibcode, a.release_identifier as release
+    from object_catalog_records r
+    -- The case keeps the cast away from other catalogs' keys.
+    join simbad.flux f on f.oidref = case when r.catalog_id = 'simbad' then r.record_key::bigint end
+    left join catalog_releases a on a.catalog_id = r.catalog_id and a.status = 'active'
+    where r.object_id in ${sql(ids)} and r.catalog_id = 'simbad' and f.filter = 'V'
+    order by r.object_id, r.confidence desc, r.record_key`.catch((err: unknown) => {
+    if (isUndefinedTable(err)) return []
+    throw err
+  })
+  for (const row of rows) {
+    const value = num(row.flux)
+    const error = num(row.flux_err)
+    if (value === null || found.has(row.object_id)) continue
+    found.set(row.object_id, {
+      value, error: error !== null && error > 0 ? error : null, bibcode: text(row.bibcode), oid: row.oid, release: row.release,
+    })
+  }
+  return found
+}
+
 /**
  * A star's distance from the Sun: its object's, as GET /objects gives it, else, with no
  * object, the one its Hipparcos parallax gives by the same rule.
@@ -281,7 +345,7 @@ function distanceOf(row: Row, distances: Map<string, DerivedValue | null>): Deri
   return distanceFromSun(measurementsFrom(target.spec, row as unknown as Record<string, unknown>, source), null)
 }
 
-function star(row: Row, distance: DerivedValue | null): BrightStar {
+function star(row: Row, distance: DerivedValue | null, v: SimbadV | null): BrightStar {
   const colorless = hipparcosColorless(row as unknown as Record<string, unknown>)
   const bV = colorless ? null : row['B-V']
   const vI = colorless ? null : row['V-I']
@@ -290,9 +354,11 @@ function star(row: Row, distance: DerivedValue | null): BrightStar {
   const estimate = gaiaEstimate({
     hp: row.Hpmag, hpError: row.e_Hpmag, bV, bVError, vI,
     distance: distance?.value ?? null, distanceError: distance?.uncertainty?.value ?? null,
+    v: v && { value: v.value, error: v.error },
   })
-  const derived = (v: { value: number; sigma: number | null }) =>
-    ({ value: v.value, unit: 'mag' as const, uncertainty: symmetric(v.sigma) })
+  const derived = (m: { value: number; sigma: number | null }) =>
+    ({ value: m.value, unit: 'mag' as const, uncertainty: symmetric(m.sigma) })
+  const vReference = bibcodeReference(v?.bibcode)
   return {
     object: row.object_id && row.canonical_name
       ? { id: row.object_id, canonical_name: row.canonical_name, object_type: row.object_type }
@@ -308,6 +374,11 @@ function star(row: Row, distance: DerivedValue | null): BrightStar {
       hp_mag: { value: row.Hpmag, unit: 'mag', uncertainty: symmetric(row.e_Hpmag) },
       b_v: bV === null ? null : { value: bV, unit: 'mag', uncertainty: symmetric(bVError) },
       v_i: vI === null ? null : { value: vI, unit: 'mag', uncertainty: null },
+      v_mag: v && {
+        value: v.value, unit: 'mag', uncertainty: symmetric(v.error),
+        ...(vReference && { reference: vReference }),
+        source: { catalog: 'simbad', release: v.release, record: v.oid },
+      },
       gaia_estimate: estimate && {
         g_mag: { ...derived(estimate.g), from: estimate.g.from },
         bp_rp: estimate.bpRp && derived(estimate.bpRp),
