@@ -121,11 +121,18 @@ export class FakeStripe implements BillingStripe {
 /** The one the mocked billingStripe gives, while a key is configured. */
 export const fakeStripe = new FakeStripe()
 
+/**
+ * The id of every event signedEvent has made, so a file that delivers them can delete what the
+ * webhook stored of them (`stripe_events`) once it's done, as integration/billing.test.ts does.
+ */
+export const eventIds: string[] = []
+
 /** A webhook event as Stripe sends one: its body, and the Stripe-Signature header over it. */
 export async function signedEvent(
   type: string, object: Record<string, unknown>,
   { id = stripeId('evt'), livemode = false, secret = WEBHOOK_SECRET } = {},
 ): Promise<{ id: string; body: string; signature: string }> {
+  eventIds.push(id)
   const body = JSON.stringify({
     id, object: 'event', type, livemode, api_version: '2026-12-16.endive', created: Math.floor(Date.now() / 1000),
     data: { object },

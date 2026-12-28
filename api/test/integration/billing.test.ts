@@ -6,7 +6,7 @@ import { forgetOffers } from '../../src/billing/index.ts'
 import type { BillingStatus, Offers } from '../../src/billing/schemas.ts'
 import { WEBHOOK_PATH } from '../../src/billing/webhook.ts'
 import { CLIENT_KEY, TEST_KEY } from '../fixture-keys.ts'
-import { fakeStripe, priceOf, PRICES, signedEvent, stripeId } from '../billing.ts'
+import { eventIds, fakeStripe, priceOf, PRICES, signedEvent, stripeId } from '../billing.ts'
 import { api, apiWithBindings, closeDatabase, database, describeWithDatabase, withKey } from '../helpers.ts'
 import { asSignedIn, deleteTestUsers, signIn, type TestSession } from '../sessions.ts'
 
@@ -63,7 +63,10 @@ describeWithDatabase('billing', () => {
     fakeStripe.prices_ = [...PRICES]
   })
   afterAll(async () => {
+    // Their customers and subscriptions go with their accounts (on delete cascade); the events
+    // the webhook handled name no account, so they go by id.
     await deleteTestUsers()
+    if (eventIds.length) await database()`delete from stripe_events where id in ${database()(eventIds)}`
     await closeDatabase()
   })
 

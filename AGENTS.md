@@ -1619,8 +1619,15 @@ Checkout, and changes plan, cancels or updates a card in Stripe's billing portal
   - The restricted key needs write access to Customers, Checkout Sessions and the Customer
     portal, and read access to Prices and Subscriptions.
 - **Testing locally:**
-  1. `stripe login` to the sandbox, then `stripe listen --forward-to localhost:8787/webhooks/stripe`,
-     which prints the webhook secret.
+  1. `stripe login` to the sandbox, then forward its events, which prints the webhook secret.
+     The CLI (1.57 and later) wants the events named:
+
+     ```sh
+     stripe listen --forward-to localhost:8787/webhooks/stripe --events checkout.session.completed,customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,customer.subscription.paused,customer.subscription.resumed,invoice.paid,invoice.payment_failed,charge.dispute.created,charge.refunded,radar.early_fraud_warning.created
+     ```
+
+     They are snapshot events, the webhook's kind; `--all-snapshot` works too, a sync for
+     each.
   2. Both secrets go in `api/.dev.vars`; restart `pnpm dev`.
   3. Pay on `/pricing` with the test card 4242 4242 4242 4242.
 
