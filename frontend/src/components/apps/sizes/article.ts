@@ -518,7 +518,7 @@ function diameterKm(side: ArticleSide) {
  * radius, and is as large as a sphere of their (a²c)^⅓; anything else is a sphere of its
  * radius.
  */
-function volumeRadiusKm(side: ArticleSide) {
+export function volumeRadiusKm(side: ArticleSide) {
   const km = (quantity: string) =>
     side.object.measurements.find(
       (m): m is Measurement & { value: number } =>

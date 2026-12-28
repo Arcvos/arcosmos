@@ -8,9 +8,11 @@ import { LIGHT_YEAR } from "@arcosmos/astronomy";
 import {
   amount,
   diameterText,
+  volumeRadiusKm,
   type ArticleSide,
   type PlanetOrbit,
 } from "#/components/apps/sizes/article";
+import { flatteningOf } from "#/components/apps/sizes/planet";
 import { SOLAR_RADIUS_KM } from "#/components/apps/sizes/radius";
 import {
   rounded,
@@ -46,8 +48,15 @@ export interface LightYears {
 /** A body of the chain, as it's drawn. */
 export interface ScaleBody {
   name: string;
-  /** Its radius, R☉. */
+  /** Its radius, R☉: across its equator, as it's drawn, for one of the Sun's planets. */
   radius: number;
+  /**
+   * The radius of a sphere of its volume, R☉: one of the Sun's planets is flattened by its spin,
+   * so its volume is from its equatorial and polar radii, (a²c)^⅓. Anything else's is its radius.
+   */
+  volumeRadius: number;
+  /** How much shorter it is from pole to pole than across, as a share: 0 but for a planet. */
+  flattening: number;
   /** Its radius's one-sigma error over the radius; null without one. */
   error: number | null;
   /** How wide it is, as its note says: "about 12,760 km". */
@@ -92,6 +101,8 @@ export function situationOf({
     bodies[name] = {
       name: side.object.canonical_name,
       radius: side.radius.value,
+      volumeRadius: volumeRadiusKm(side) / SOLAR_RADIUS_KM,
+      flattening: flatteningOf(side.object),
       error: side.radius.relativeError || null,
       across: diameterText(side),
       distance: gulf && { value: gulf.years, error: gulf.yearsError },
@@ -127,6 +138,14 @@ export interface ScaleLab {
 /** How many times as wide one body is as another. */
 export function widthRatio(s: Situation, larger: BodyName, smaller: BodyName) {
   return s.bodies[larger].radius / s.bodies[smaller].radius;
+}
+
+/**
+ * How many of one body would fill another's volume: a flattened planet holds less than its width
+ * cubed (Jupiter about 1,320 Earths, not 11.2³, about 1,400).
+ */
+export function volumeRatio(s: Situation, larger: BodyName, smaller: BodyName) {
+  return (s.bodies[larger].volumeRadius / s.bodies[smaller].volumeRadius) ** 3;
 }
 
 /** The share of a star's light a body passing in front of it blocks, in percent: its disk's. */

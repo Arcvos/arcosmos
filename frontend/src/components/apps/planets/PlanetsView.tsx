@@ -16,7 +16,15 @@ import { LINK_BUTTON } from "#/components/ui/looks";
 import { idPath } from "#/lib/object-paths";
 import { objectLink } from "#/lib/object-routes";
 import type { viewPlanets } from "#/server/planets";
-import { EARTH_DENSITY, LEFT_OUT, LEFT_OUT_WORDS, type PlanetFacts, type Published } from "./data";
+import {
+  EARTH_DENSITY,
+  JUPITER,
+  JUPITER_MEAN_RADIUS_KM,
+  LEFT_OUT,
+  LEFT_OUT_WORDS,
+  type PlanetFacts,
+  type Published,
+} from "./data";
 import { COMPOSITION_COLORS, MODEL_COLORS } from "./draw";
 import {
   baseSituation,
@@ -413,7 +421,7 @@ function PickedPlanet({
           value: earth ? "1 R⊕" : `≈ ${roundToSignificant(planet.radius.value, 4)} R⊕`,
           source: earth
             ? "Earth's radius is the chart's unit."
-            : "Jupiter's nominal equatorial radius, in Earth's: the IAU's nominal values converted.",
+            : `Jupiter's mean radius, ${JUPITER_MEAN_RADIUS_KM.toLocaleString("en-US")} km, the radius of a sphere of its volume, in Earth's (Archinal et al. 2018). Its spin flattens it: across its equator it is ${roundToSignificant(JUPITER.equatorial, 4)} Earths wide.`,
         }
       : {
           label: "Radius",

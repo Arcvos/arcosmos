@@ -4575,6 +4575,15 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
     - The curves' tables are numbers in the repo; LICENSING.md has no row for them yet.
     - The Sun's planets other than Earth and Jupiter aren't on the chart: the Solar System
       compilation holds no masses.
+    - **Jupiter is at its mean radius** (2026-12-28, after the lab review): 69,911 km
+      (Archinal et al. 2018), 10.96 Earths, not the IAU's nominal equatorial 11.21
+      (`JUPITER` in `planets/data.ts`). Its spin flattens it, so the equatorial radius gave it
+      7% too much volume: 1,408 Earths and 1.24 g/cm³, where NASA's fact sheet gives 1,321 and
+      1.326, and NASA's density ratio failed `jupiter-density`. Earth stays the chart's unit,
+      its nominal equatorial radius, as the archive gives radii, so the page's volume is 1,317.
+      The scale lab's `earths-in-jupiter` works its volume out from both planets' equatorial and
+      polar radii (`volumeRatio` in `scale/lab.ts`, `volumeRadiusKm` in `sizes/article.ts`):
+      1,321, its answer now "1,300".
 - **Not built yet:** questions a professor writes, the Questions tab's results to download, two
   professors sharing a class, LMS integration (Canvas and Google Classroom, which student names
   make possible), and billing.

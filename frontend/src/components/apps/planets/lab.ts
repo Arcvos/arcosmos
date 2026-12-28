@@ -145,7 +145,7 @@ function yardstick(name: "Earth" | "Jupiter", mass: number, radius: number): Pla
 
 /** Earth: 1 and 1, the chart's units. */
 export const EARTH_FACTS = yardstick("Earth", 1, 1);
-/** Jupiter, at the IAU's nominal mass and equatorial radius. */
+/** Jupiter, at the IAU's nominal mass and its mean radius (JUPITER in data.ts). */
 export const JUPITER_FACTS = yardstick("Jupiter", JUPITER.mass, JUPITER.radius);
 
 /** Whether a planet's facts are Earth's or Jupiter's. */
@@ -371,7 +371,7 @@ export const count = (n: number) => n.toLocaleString("en-US");
 
 /**
  * A planet's mass and radius as a sentence gives them: an exoplanet's as published, "7.99 Earth
- * masses and 1.875 times Earth's width", Jupiter's converted from the IAU's values, rounded.
+ * masses and 1.875 times Earth's width", Jupiter's as data.ts converts them (JUPITER), rounded.
  */
 export function massAndSize(p: PlanetFacts) {
   const [mass, radius] = isYardstick(p)

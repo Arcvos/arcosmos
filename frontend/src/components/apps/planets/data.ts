@@ -173,10 +173,23 @@ export const EARTH_DENSITY = q(1, "M_earth")
   .div(q(1, "R_earth").pow(3).times(SPHERE))
   .to("g/cm^3").value;
 
-/** Jupiter's mass and radius in Earth's: the IAU's nominal values, as the archive converts. */
+/**
+ * Jupiter's mean radius, km: the radius of a sphere of its volume (Archinal et al. 2018, Table 4,
+ * as the Solar System compilation holds it). Its spin flattens it, so its equatorial radius, the
+ * IAU's nominal one (R_jup), is 2.3% larger and would give it 7% more volume: about 1,410 Earths
+ * and 1.24 g/cm³, where NASA's fact sheet gives 1,321 and 1.326.
+ */
+export const JUPITER_MEAN_RADIUS_KM = 69_911;
+
+/**
+ * Jupiter in the chart's units, Earth's: the IAU's nominal mass, as the archive converts it, and
+ * its mean radius, since the chart works out volumes and densities from it, over Earth's nominal
+ * radius, the unit the archive gives planets' radii in. Its equatorial radius is `equatorial`.
+ */
 export const JUPITER = {
   mass: unit("M_jup").to(unit("M_earth")),
-  radius: unit("R_jup").to(unit("R_earth")),
+  radius: q(JUPITER_MEAN_RADIUS_KM, "km").to("R_earth").value,
+  equatorial: unit("R_jup").to(unit("R_earth")),
 };
 
 /** A density, in Earth's (mass ÷ radius³, in Earth's units) and in g/cm³. */

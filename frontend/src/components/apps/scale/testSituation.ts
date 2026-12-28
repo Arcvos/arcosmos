@@ -1,5 +1,7 @@
 // The scale instrument's situation, made by hand for the tests of its lab interface and of the
 // labs that use it: the values the page drew on 2026-12-19.
+import { NOMINAL_JUPITER_RADIUS } from "@arcosmos/astronomy";
+import { SOLAR_RADIUS_KM } from "#/components/apps/sizes/radius";
 import { GALAXY_LY } from "./finale";
 import type { ScaleBody, Situation } from "./lab";
 
@@ -9,7 +11,14 @@ const body = (
   across: string,
   distance: ScaleBody["distance"] = null,
   error: number | null = null,
-): ScaleBody => ({ name, radius, error, across, distance });
+): ScaleBody => ({ name, radius, volumeRadius: radius, flattening: 0, error, across, distance });
+
+/** One of the Sun's planets, by its equatorial and polar radii, km (Archinal et al. 2018). */
+const planet = (name: string, equatorial: number, polar: number, across: string): ScaleBody => ({
+  ...body(name, equatorial / SOLAR_RADIUS_KM, across),
+  volumeRadius: Math.cbrt(equatorial ** 2 * polar) / SOLAR_RADIUS_KM,
+  flattening: 1 - polar / equatorial,
+});
 
 const AU_KM = 149.6e6;
 
@@ -17,8 +26,8 @@ const AU_KM = 149.6e6;
 export function shownSituation(change: Partial<Situation> = {}): Situation {
   return {
     bodies: {
-      Earth: body("Earth", 0.009168, "about 12,760 km"),
-      Jupiter: body("Jupiter", 0.10276, "about 143,000 km"),
+      Earth: planet("Earth", 6378.1366, 6356.7519, "about 12,760 km"),
+      Jupiter: planet("Jupiter", NOMINAL_JUPITER_RADIUS / 1000, 66_854, "about 143,000 km"),
       Sun: body("Sun", 1, "1.391 million km"),
       Arcturus: body(
         "Arcturus",

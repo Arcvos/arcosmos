@@ -75,9 +75,17 @@ describe("the planets' densities", () => {
     expect(d.earths.error! / d.earths.value).toBeCloseTo(relative, 9);
   });
 
-  it("give Jupiter the IAU's nominal mass and equatorial radius, in Earth's", () => {
+  it("give Jupiter the IAU's nominal mass and its mean radius, in Earth's", () => {
     expect(JUPITER.mass).toBeCloseTo(317.83, 2);
-    expect(JUPITER.radius).toBeCloseTo(11.209, 3);
+    expect(JUPITER.radius).toBeCloseTo(10.961, 3);
+    expect(JUPITER.equatorial).toBeCloseTo(11.209, 3);
+    // NASA's fact sheet: 1.326 g/cm³, from its mean radius.
+    expect(
+      densityOf(
+        { value: JUPITER.mass, plus: null, minus: null },
+        { value: JUPITER.radius, plus: null, minus: null },
+      ).gcm3.value,
+    ).toBeCloseTo(1.326, 3);
   });
 });
 

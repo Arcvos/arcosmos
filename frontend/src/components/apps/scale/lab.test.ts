@@ -12,6 +12,7 @@ import {
   sunsApart,
   swallowedBy,
   timesLessDense,
+  volumeRatio,
   widthRatio,
 } from "./lab";
 import { PROTOTYPE_SCENES, SCENE_IDS, sceneIndexOf } from "./prototype";
@@ -36,6 +37,11 @@ describe("the scale instrument's scenes", () => {
 describe("what a question works out", () => {
   it("compares sizes", () => {
     expect(widthRatio(SHOWN, "Jupiter", "Earth")).toBeCloseTo(11.21, 2);
+    // Flattened by its spin, Jupiter holds NASA's 1,321 Earths, not 11.21³, about 1,408.
+    expect(volumeRatio(SHOWN, "Jupiter", "Earth")).toBeCloseTo(1321.3, 0);
+    expect(SHOWN.bodies.Jupiter.flattening).toBeCloseTo(0.0649, 4);
+    // Anything but a planet is a sphere of its radius.
+    expect(volumeRatio(SHOWN, "Betelgeuse", "Sun")).toBeCloseTo(788 ** 3, -3);
     expect(blockedPercent(SHOWN, "Jupiter", "Sun")).toBeCloseTo(1.056, 2);
     expect(timesLessDense(SHOWN, "Betelgeuse", 18) / 1e6).toBeCloseTo(27.2, 1);
     expect(radiusKm(SHOWN, "Betelgeuse") / 1e6).toBeCloseTo(548.2, 1);
