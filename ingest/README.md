@@ -36,6 +36,7 @@ pnpm ingest status         # releases and recent runs
 pnpm ingest client-key arcosmos-web   # API key of a first-party client (see below)
 pnpm ingest plan ada@example.org starter   # move an account to a plan (see below)
 pnpm ingest instructor ada@example.org     # approve a professor for the dashboard (see below)
+pnpm ingest growth         # sign-ups, first calls, weekly use, where people came from (see below)
 ```
 
 ## Production
@@ -93,6 +94,27 @@ pnpm ingest instructor ada@example.org --revoke
 - `--name` is what students see beside the class. Without it, they see the account's name.
 - Revoking keeps their classes and answers, which come back if they're approved again.
 - For production, use `pnpm ingest:prod instructor`.
+
+## Growth report
+
+Whether people sign up, call the API and come back, as totals and by week, and how they say
+they found Arcosmos.
+
+```sh
+pnpm ingest:prod growth               # production, the last 8 weeks
+pnpm ingest:prod growth --weeks 26
+pnpm ingest:prod growth --everyone    # our own accounts too
+```
+
+- It only reads, in a transaction the server refuses any write in, and prints what each figure
+  counts under the figures.
+- `OWN_ACCOUNTS` in `ingest/.env.production` names our own accounts, which it leaves out: the
+  email addresses they sign in with, or account ids, separated by commas. An entry that names
+  no account is warned about by its place in the list.
+- It prints no names, addresses or account ids. What someone typed after "Somewhere else" is
+  printed as they wrote it.
+- A table whose migration hasn't been applied (billing's 0028, the question's 0030) leaves its
+  line saying so. The rest is printed.
 
 ## First-party client keys
 

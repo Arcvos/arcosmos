@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { ArrowRightIcon, KeyRoundIcon, PlusIcon, XIcon } from "lucide-react";
 import type { ApiKey } from "api/rpc";
+import { FoundQuestion } from "#/components/api-keys/FoundQuestion";
 import { KeyCard } from "#/components/api-keys/KeyCard";
 import { Button } from "#/components/ui/button";
 import { Card, CardTitle } from "#/components/ui/card";
@@ -102,6 +103,8 @@ function Console({
 }) {
   const router = useRouter();
   const [created, setCreated] = useState<Created | null>(null);
+  // Stays once a key has been made here, so hiding the key doesn't take the question with it.
+  const [madeKey, setMadeKey] = useState(false);
   const reload = () => void router.invalidate();
   // Connections (apps the person allowed, such as an MCP client) are keys too, listed apart
   // and left out of the count of keys in use, as the API leaves them out of its limit.
@@ -120,12 +123,14 @@ function Console({
         </p>
 
         {created && <NewKey created={created} onDismiss={() => setCreated(null)} />}
+        {madeKey && <FoundQuestion />}
 
         <CreateKeyForm
           full={active >= max}
           max={max}
           onCreated={(key) => {
             setCreated(key);
+            setMadeKey(true);
             reload();
           }}
         />

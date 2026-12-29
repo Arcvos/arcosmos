@@ -10,10 +10,10 @@ from datetime import UTC, datetime
 from psycopg.rows import dict_row
 
 from . import (client_keys, gaia_dr4, gaia_octree, gaia_octree_upload, gaia_release,
-               gaia_slice, gaia_tiles, identity, instructors, pipeline, plans, sky_index)
+               gaia_slice, gaia_tiles, growth, identity, instructors, pipeline, plans, sky_index)
 from .client_keys import ClientKeyError
 from .plans import PlanError
-from .config import ConfigError, load_config
+from .config import Config, ConfigError, load_config
 from .db import MigrationError, connect, migrate
 from .rawstore import RawStoreError
 from .releases import IngestError
@@ -141,6 +141,18 @@ def _instructor(database_url: str, account: str | None, *, name: str | None,
         print("No instructors yet.")
 
 
+def _growth(cfg: Config, *, weeks: int, everyone: bool) -> None:
+    with connect(cfg.database_url) as conn:
+        report = growth.report(conn, own=() if everyone else cfg.own_accounts, weeks=weeks)
+    print(growth.text(report))
+
+
+def _weeks(text: str) -> int:
+    if not text.isdigit() or not 1 <= int(text) <= 104:
+        raise argparse.ArgumentTypeError(f"expected 1 to 104 weeks, not {text!r}")
+    return int(text)
+
+
 def _oid_range(text: str) -> tuple[int, int]:
     lo, sep, hi = text.partition("-")
     if not sep or not lo.isdigit() or not hi.isdigit():
@@ -187,6 +199,14 @@ def main(argv: list[str] | None = None) -> int:
     instructor.add_argument("--school", help="where they teach")
     instructor.add_argument("--revoke", action="store_true",
                             help="take the dashboard away, keeping their classes")
+    growing = commands.add_parser(
+        "growth", help="the weekly report: sign-ups, accounts that have called the API, accounts "
+                       "that called it this week, paid accounts, and how people found Arcosmos. "
+                       "Reads only, and leaves out the accounts OWN_ACCOUNTS names")
+    growing.add_argument("--weeks", type=_weeks, default=8,
+                         help="how many weeks to list, this one included (default: 8)")
+    growing.add_argument("--everyone", action="store_true",
+                         help="count Arcosmos's own accounts too")
     gaia = commands.add_parser(
         "gaia-tiles", help="build the Gaia DR3 subset on R2: every source, 33 columns, as "
                            "HATS Parquet tiles (about 300 GB downloaded, 205 GB written)")
@@ -342,6 +362,8 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "instructor":
             _instructor(cfg.database_url, args.account, name=args.name, school=args.school,
                         revoke=args.revoke)
+        elif args.command == "growth":
+            _growth(cfg, weeks=args.weeks, everyone=args.everyone)
         elif args.command == "gaia-tiles":
             tiles = ([gaia_tiles.Tile(*map(int, t.split(":"))) for t in args.tile]
                      if args.tile else None)

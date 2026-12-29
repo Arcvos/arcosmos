@@ -23,6 +23,11 @@ R2_VARS = ("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCK
 WORK_MEM_VAR = "DATABASE_WORK_MEM"
 WORK_MEM = re.compile(r"[1-9][0-9]*(kB|MB|GB)")
 
+# OWN_ACCOUNTS: Arcosmos's own accounts, which `growth` leaves out of its figures: account ids
+# or sign-in email addresses, separated by commas. They live here, not in the code, because the
+# repo is public.
+OWN_ACCOUNTS_VAR = "OWN_ACCOUNTS"
+
 
 class ConfigError(RuntimeError):
     pass
@@ -72,6 +77,8 @@ class Config:
     production: bool = False
     # The work_mem ingest connections set, or None for the server's default.
     work_mem: str | None = None
+    # Our own accounts in this database, as OWN_ACCOUNTS names them.
+    own_accounts: tuple[str, ...] = ()
 
     @property
     def database_host(self) -> str:
@@ -87,7 +94,8 @@ def load_config(*, production: bool = False) -> Config:
     settings (R2) come from ingest/.env.production first, then ingest/.env.
 
     DATABASE_WORK_MEM belongs to its database as DATABASE_URL does: production's comes from
-    ingest/.env.production alone, so a value tuned for the local server never reaches it.
+    ingest/.env.production alone, so a value tuned for the local server never reaches it. So
+    does OWN_ACCOUNTS, which names accounts of one database.
     """
     if production:
         path = INGEST_ROOT / ".env.production"
@@ -100,6 +108,7 @@ def load_config(*, production: bool = False) -> Config:
         if not database_url:
             raise ConfigError("ingest/.env.production doesn't set DATABASE_URL.")
         work_mem = (dotenv_values(path).get(WORK_MEM_VAR) or "").strip()
+        own_accounts = dotenv_values(path).get(OWN_ACCOUNTS_VAR) or ""
         load_dotenv(path)
     load_dotenv(INGEST_ROOT / ".env")
 
@@ -110,6 +119,7 @@ def load_config(*, production: bool = False) -> Config:
                 "DATABASE_URL is not set. Copy ingest/.env.example to ingest/.env and fill it in."
             )
         work_mem = os.environ.get(WORK_MEM_VAR, "").strip()
+        own_accounts = os.environ.get(OWN_ACCOUNTS_VAR, "")
     if work_mem and not WORK_MEM.fullmatch(work_mem):
         raise ConfigError(
             f"{WORK_MEM_VAR} should be a whole number and a unit, as PostgreSQL writes "
@@ -137,6 +147,7 @@ def load_config(*, production: bool = False) -> Config:
         r2=r2,
         production=production,
         work_mem=work_mem or None,
+        own_accounts=tuple(a.strip() for a in own_accounts.split(",") if a.strip()),
     )
 
 

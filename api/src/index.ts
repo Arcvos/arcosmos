@@ -11,6 +11,7 @@ import { GaiaCatalog } from './gaia/catalog.ts'
 import { r2Store } from './gaia/store.ts'
 import { MCP_PATH, serveMcp } from './mcp/server.ts'
 import { securityHeaders } from './security-headers.ts'
+import { SURVEY_BASE, survey } from './survey/index.ts'
 import { routes as v1, V1_BASE } from './v1/index.ts'
 import { QUOTA_HEADERS } from './v1/quota.ts'
 import type { Limiter, RateLimitBindings } from './v1/rate-limit.ts'
@@ -114,9 +115,11 @@ internal.get('/gaia/source/:id', async (c) => {
 
 app.route('/internal', internal)
 
-// The classroom (classroom/index.ts) and billing (billing/index.ts): the website's own
-// routes. They aren't v1's, so they're in no OpenAPI document.
+// The classroom (classroom/index.ts), billing (billing/index.ts) and the survey
+// (survey/index.ts): the website's own routes. They aren't v1's, so they're in no OpenAPI
+// document.
 const routes = app.route(V1_BASE, v1).route(CLASSROOM_BASE, classroom).route(BILLING_BASE, billing)
+  .route(SURVEY_BASE, survey)
 
 // The MCP endpoint (mcp/server.ts). Its tools call the routes above through this app, in
 // the same Worker, with this request's bindings and context.

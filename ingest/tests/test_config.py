@@ -18,7 +18,7 @@ def ingest_root(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "INGEST_ROOT", tmp_path)
     # load_dotenv writes os.environ; give each test its own copy.
     monkeypatch.setattr(os, "environ", {k: v for k, v in os.environ.items()
-                                        if k not in ("DATABASE_URL", "DATABASE_WORK_MEM")
+                                        if k not in ("DATABASE_URL", "DATABASE_WORK_MEM", "OWN_ACCOUNTS")
                                         and not k.startswith("R2_")})
     (tmp_path / ".env").write_text(f"DATABASE_URL={LOCAL}\n{R2}")
     return tmp_path
@@ -71,3 +71,12 @@ def test_work_mem_must_be_written_as_postgres_writes_memory(ingest_root, value):
     os.environ["DATABASE_WORK_MEM"] = value
     with pytest.raises(ConfigError, match="DATABASE_WORK_MEM"):
         load_config()
+
+
+def test_own_accounts_belong_to_their_database(ingest_root):
+    os.environ["OWN_ACCOUNTS"] = "me@example.org, 0b5e6c1e-0000-4000-8000-000000000000,"
+    (ingest_root / ".env.production").write_text(f"DATABASE_URL={PROD}\n")
+    assert load_config().own_accounts == ("me@example.org", "0b5e6c1e-0000-4000-8000-000000000000")
+    assert load_config(production=True).own_accounts == ()
+    (ingest_root / ".env.production").write_text(f"DATABASE_URL={PROD}\nOWN_ACCOUNTS=us@example.org\n")
+    assert load_config(production=True).own_accounts == ("us@example.org",)

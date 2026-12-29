@@ -135,5 +135,13 @@ export function billingApi({ session }: { session?: string } = {}) {
   return client("billing", session).billing;
 }
 
+/**
+ * The client for /survey: how someone found Arcosmos, asked at their first key
+ * (api/src/survey/). These routes are this site's alone, and no part of the public API.
+ */
+export function surveyApi({ session }: { session?: string } = {}) {
+  return client("api-keys", session).survey;
+}
+
 /** What billingApi() gives, named here for the same reason as ClassroomApi. */
 export type BillingApi = ReturnType<typeof billingApi>;

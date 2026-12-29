@@ -15,7 +15,7 @@ import { breadcrumbs } from "#/lib/structured-data";
 // - a table or log holding something about a person;
 // - another sign-in provider, or more scopes from one;
 // - billing.
-const EFFECTIVE = "December 22, 2026";
+const EFFECTIVE = "December 29, 2026";
 const PRIVACY_EMAIL = "privacy@arcosmos.space";
 
 export const Route = createFileRoute("/privacy")({
@@ -171,6 +171,11 @@ function PrivacyPage() {
             it. We never keep the key itself.
           </li>
           <li>
+            <Term>How you found Arcosmos,</Term> if you tell us. We ask once, when you create your
+            first key, and you can skip it. We keep your answer, or that you skipped, with your
+            account, and use it only to see what brings people here.
+          </li>
+          <li>
             <Term>Your API usage:</Term> for each key, how many requests it made each day, by route
             and result, with the day's first and last request, and a monthly total for your plan's
             quota. The request record described above also names your key and account for each
@@ -300,7 +305,8 @@ function PrivacyPage() {
       <PageSection id="retention" title="How long we keep it">
         <List>
           <li>
-            <Term>Your account, keys and usage counts:</Term> until your account is deleted.
+            <Term>Your account, keys, usage counts and how you found us:</Term> until your account
+            is deleted.
           </li>
           <li>
             <Term>Connected apps:</Term> until you disconnect them or your account is deleted. Their

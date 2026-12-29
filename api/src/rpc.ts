@@ -8,6 +8,7 @@ export type {
   InstructorStatus, LabClass, StepSummary, Student, StudentAnswer, StudentAnswers, StudentLink, Verdict,
 } from './classroom/schemas.ts'
 export type { BillingStatus, BillingSubscription, Interval, Offer, Offers, StripePage } from './billing/schemas.ts'
+export type { FoundAnswer, FoundIn, FoundQuestion } from './survey/schemas.ts'
 export type { Account, AccountUsage } from './v1/account-schemas.ts'
 export type { ApiKey, ApiKeyUsage, NewApiKey } from './v1/api-keys-schemas.ts'
 export type {

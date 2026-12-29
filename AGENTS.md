@@ -1695,6 +1695,28 @@ Checkout, and changes plan, cancels or updates a card in Stripe's billing portal
   person must see, tax, the privacy policy's line on billing (before going live), and going
   live (ARC-5).
 
+**Growth** (`api/src/survey/`, `ingest/src/arcosmos_ingest/growth.py`, `db/migrations/0030`;
+Linear ARC-10, built 2026-12-29): whether the marketing works.
+
+- **`pnpm ingest:prod growth` is the weekly report:** accounts that signed up, made a key, called
+  the API, called it in the last 7 days, and pay, as totals and by week. It prints what each
+  counts (`DEFINITIONS`), and reads in a read-only transaction.
+  - A call is a request in `api_usage_daily`, by a key or a connected app, whatever the answer.
+    A revoked key's counts stay, so its account still counts.
+  - Our own accounts are left out by `OWN_ACCOUNTS` in `ingest/.env.production`. This repo is
+    public, so never name one in the code.
+- **"How did you find Arcosmos?" is asked once,** under the first key an account makes
+  (`components/api-keys/FoundQuestion.tsx`), and can be skipped.
+  - It's asked after the key is made and shown, so it can't block or slow that. If anything
+    fails, there's no question.
+  - An answer or a skip is a row of `account_found_arcosmos`, which goes with the account. The
+    first stands. Someone who leaves without either isn't asked at their second key.
+  - Its routes, `GET` and `POST /survey/found`, are the website's alone, as billing's are, and in
+    no OpenAPI document. `POST /api/v1/api-keys` knows nothing of it.
+  - The answers are choices (`FOUND_IN` in its `schemas.ts`), so they can be counted, with a
+    line to type for `other`. To add one, add it there and its label in `FoundQuestion.tsx`; no
+    migration. Never give an id another meaning.
+
 **Grants for the API's database role** (`db/migrations/0012`)
 
 - Migrations run as an admin role. The API's role reads everything (`pg_read_all_data` on
@@ -5076,7 +5098,7 @@ home page; the footer links it on every page, and the sign-in page too.
   neither `api_keys.account_id` nor `accounts.personal_user_id` cascades:
   1. the account's `api_keys`, connections included (their `api_usage_daily` rows go with
      them);
-  2. its `accounts` row (`account_members`, `account_usage`, and an instructor's classes with
+  2. its `accounts` row (`account_members`, `account_usage`, how they found us, and an instructor's classes with
      their assignments and students' answers go with it);
   3. the `auth_user` row (its sessions, `auth_account` rows, and apps' OAuth tokens and
      consents go with it).
