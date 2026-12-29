@@ -1,0 +1,933 @@
+{
+  "sources": {
+    "csn": {"cite":"IAU Catalog of Star Names, 2022-04-04 (names, Hipparcos numbers)","url":"https://www.pas.rochester.edu/~emamajek/WGSN/IAU-CSN.txt"},
+    "recons": {"cite":"RECONS, the 100 nearest star systems, 2012-01-01 (weighted mean parallaxes)","url":"http://www.recons.org/TOP100.posted.htm"},
+    "gbs": {"cite":"Soubiran et al. 2024, Gaia FGK benchmark stars v3 (VizieR J/A+A/682/A145)","url":"https://vizier.cfa.harvard.edu/viz-bin/VizieR?-source=J/A+A/682/A145"},
+    "heiter": {"cite":"Heiter et al. 2015, Gaia FGK benchmark stars","url":"https://arxiv.org/abs/1506.06095"},
+    "iau_b3": {"cite":"IAU 2015 Resolution B3 (Prša et al. 2016)","url":"https://arxiv.org/abs/1510.07674"},
+    "jpl": {"cite":"JPL Solar System Dynamics, planetary physical parameters","url":"https://ssd.jpl.nasa.gov/planets/phys_par.html"},
+    "nasa": {"cite":"NASA planetary fact sheet, metric","url":"https://nssdc.gsfc.nasa.gov/planetary/factsheet/"},
+    "ngc": {"cite":"OpenNGC (positions of NGC and IC objects)","url":"https://github.com/mattiaverga/OpenNGC"},
+    "baumgardt": {"cite":"Baumgardt et al., fundamental parameters of Galactic globular clusters","url":"https://people.smp.uq.edu.au/HolgerBaumgardt/globular/parameter.html"},
+    "eu": {"cite":"Encyclopaedia of Exoplanetary Systems, catalogue","url":"https://exoplanet.eu/catalog/"},
+    "akeson": {"cite":"Akeson et al. 2021","url":"https://arxiv.org/abs/2104.10086"},
+    "davis": {"cite":"Davis et al. 2011","url":"https://arxiv.org/abs/1010.3790"},
+    "canopus": {"cite":"Domiciano de Souza et al. 2021","url":"https://arxiv.org/abs/2109.07153"},
+    "ramirez": {"cite":"Ramírez & Allende Prieto 2011","url":"https://arxiv.org/abs/1109.4425"},
+    "monnier": {"cite":"Monnier et al. 2012","url":"https://arxiv.org/abs/1211.6055"},
+    "altair": {"cite":"Monnier et al. 2007","url":"https://arxiv.org/abs/0706.0867"},
+    "torres15": {"cite":"Torres et al. 2015","url":"https://arxiv.org/abs/1505.07461"},
+    "rigel": {"cite":"Moravveji et al. 2012","url":"https://arxiv.org/abs/1201.0843"},
+    "spica": {"cite":"Tkachenko et al. 2016","url":"https://arxiv.org/abs/1601.08069"},
+    "fomalhaut": {"cite":"Mamajek 2012","url":"https://arxiv.org/abs/1206.6353"},
+    "regulus": {"cite":"McAlister et al. 2005","url":"https://arxiv.org/abs/astro-ph/0501261"},
+    "polaris": {"cite":"Evans et al. 2024","url":"https://arxiv.org/abs/2407.09641"},
+    "baron": {"cite":"Baron et al. 2012","url":"https://arxiv.org/abs/1205.0754"},
+    "castor": {"cite":"Torres et al. 2022","url":"https://arxiv.org/abs/2210.16322"},
+    "naos": {"cite":"Howarth & van Leeuwen 2019","url":"https://arxiv.org/abs/1901.08020"},
+    "boyajian": {"cite":"Boyajian et al. 2012b","url":"https://arxiv.org/abs/1208.2431"},
+    "kervella61": {"cite":"Kervella et al. 2008","url":"https://arxiv.org/abs/0806.4049"},
+    "joyce20": {"cite":"Joyce et al. 2020","url":"https://arxiv.org/abs/2006.09837"},
+    "ohnaka11": {"cite":"Ohnaka et al. 2011","url":"https://arxiv.org/abs/1104.0958"},
+    "ohnaka13": {"cite":"Ohnaka et al. 2013","url":"https://arxiv.org/abs/1304.4800"},
+    "arroyo": {"cite":"Arroyo-Torres et al. 2013","url":"https://arxiv.org/abs/1305.6179"},
+    "vycma": {"cite":"Wittkowski et al. 2012","url":"https://arxiv.org/abs/1203.5194"},
+    "levesque": {"cite":"Levesque et al. 2009","url":"https://arxiv.org/abs/0903.2260"},
+    "montarges": {"cite":"Montargès et al. 2019","url":"https://arxiv.org/abs/1903.07129"},
+    "joyce18": {"cite":"Joyce et al. 2018b, the gravitational redshift of Sirius B","url":"https://arxiv.org/abs/1809.01240"},
+    "bond40": {"cite":"Bond et al. 2017, 40 Eridani B","url":"https://arxiv.org/abs/1709.00478"},
+    "bondProcyon": {"cite":"Bond et al. 2015, Procyon (on Provencal et al. 2002)","url":"https://arxiv.org/abs/1510.00485"},
+    "agol": {"cite":"Agol et al. 2021","url":"https://arxiv.org/abs/2010.01074"},
+    "torres08": {"cite":"Torres et al. 2008","url":"https://arxiv.org/abs/0801.1841"},
+    "wasp12": {"cite":"Collins et al. 2017","url":"https://arxiv.org/abs/1512.00464"},
+    "wasp121": {"cite":"Delrez et al. 2016","url":"https://arxiv.org/abs/1506.02471"},
+    "cnc55": {"cite":"Bourrier et al. 2018","url":"https://arxiv.org/abs/1807.04301"},
+    "gj1214": {"cite":"Cloutier et al. 2021","url":"https://arxiv.org/abs/2107.14732"},
+    "k218": {"cite":"Benneke et al. 2019","url":"https://arxiv.org/abs/1909.04642"},
+    "lhs1140": {"cite":"Cadieux et al. 2024","url":"https://arxiv.org/abs/2310.15490"},
+    "toi700": {"cite":"Gilbert et al. 2023","url":"https://arxiv.org/abs/2301.03617"},
+    "kelt9": {"cite":"Gaudi et al. 2017","url":"https://arxiv.org/abs/1706.06723"},
+    "proxb": {"cite":"Faria et al. 2022","url":"https://arxiv.org/abs/2202.05188"},
+    "pleiades": {"cite":"Melis et al. 2014","url":"https://arxiv.org/abs/1408.6544"},
+    "hyades": {"cite":"Lodieu et al. 2019","url":"https://arxiv.org/abs/1901.07534"},
+    "crab": {"cite":"Lin et al. 2023","url":"https://arxiv.org/abs/2306.01617"},
+    "cygx1": {"cite":"Miller-Jones et al. 2021","url":"https://arxiv.org/abs/2102.09091"}
+  },
+  "objects": [
+    {
+      "ask": "Sun", "type": "star",
+      "values": [
+        {"quantity":"effective_temperature","from":"solar-system","value":5772,"unit":"K","tolerance":0,"source":"iau_b3"},
+        {"quantity":"luminosity","from":"solar-system","value":3.828e+26,"unit":"W","tolerance":0,"source":"iau_b3"}
+      ]
+    },
+    {
+      "ask": "Mercury", "type": "planet",
+      "values": [
+        {"quantity":"equatorial_radius","from":"solar-system","value":2439.5,"unit":"km","tolerance":1.1,"source":"nasa","note":"half the fact sheet's diameter"},
+        {"quantity":"radius","from":"solar-system","value":2439.4,"unit":"km","tolerance":0,"source":"jpl","note":"mean radius"},
+        {"quantity":"semi_major_axis","from":"solar-system","value":0.387,"unit":"AU","tolerance":0.0019,"source":"nasa","note":"57.9 million km"},
+        {"quantity":"orbital_period","from":"solar-system","value":0.24093,"unit":"yr","tolerance":0.00096,"source":"nasa","note":"88 days"}
+      ]
+    },
+    {
+      "ask": "Venus", "type": "planet",
+      "values": [
+        {"quantity":"equatorial_radius","from":"solar-system","value":6052,"unit":"km","tolerance":1,"source":"nasa","note":"half the fact sheet's diameter"},
+        {"quantity":"radius","from":"solar-system","value":6051.8,"unit":"km","tolerance":0,"source":"jpl","note":"mean radius"},
+        {"quantity":"semi_major_axis","from":"solar-system","value":0.7233,"unit":"AU","tolerance":0.0036,"source":"nasa","note":"108.2 million km"},
+        {"quantity":"orbital_period","from":"solar-system","value":0.6152,"unit":"yr","tolerance":0.0025,"source":"nasa","note":"224.7 days"}
+      ]
+    },
+    {
+      "ask": "Earth", "type": "planet",
+      "values": [
+        {"quantity":"equatorial_radius","from":"solar-system","value":6378,"unit":"km","tolerance":1,"source":"nasa","note":"half the fact sheet's diameter"},
+        {"quantity":"radius","from":"solar-system","value":6371.0084,"unit":"km","tolerance":0,"source":"jpl","note":"mean radius"},
+        {"quantity":"semi_major_axis","from":"solar-system","value":1,"unit":"AU","tolerance":0.005,"source":"nasa","note":"149.6 million km"},
+        {"quantity":"orbital_period","from":"solar-system","value":0.99986,"unit":"yr","tolerance":0.004,"source":"nasa","note":"365.2 days"}
+      ]
+    },
+    {
+      "ask": "Mars", "type": "planet",
+      "values": [
+        {"quantity":"equatorial_radius","from":"solar-system","value":3396,"unit":"km","tolerance":1,"source":"nasa","note":"half the fact sheet's diameter"},
+        {"quantity":"radius","from":"solar-system","value":3389.5,"unit":"km","tolerance":0,"source":"jpl","note":"mean radius"},
+        {"quantity":"semi_major_axis","from":"solar-system","value":1.524,"unit":"AU","tolerance":0.0076,"source":"nasa","note":"228 million km"},
+        {"quantity":"orbital_period","from":"solar-system","value":1.8809,"unit":"yr","tolerance":0.0075,"source":"nasa","note":"687 days"}
+      ]
+    },
+    {
+      "ask": "Jupiter", "type": "planet",
+      "values": [
+        {"quantity":"equatorial_radius","from":"solar-system","value":71492,"unit":"km","tolerance":1,"source":"nasa","note":"half the fact sheet's diameter"},
+        {"quantity":"radius","from":"solar-system","value":69911,"unit":"km","tolerance":0,"source":"jpl","note":"mean radius"},
+        {"quantity":"semi_major_axis","from":"solar-system","value":5.204,"unit":"AU","tolerance":0.026,"source":"nasa","note":"778.5 million km"},
+        {"quantity":"orbital_period","from":"solar-system","value":11.858,"unit":"yr","tolerance":0.047,"source":"nasa","note":"4331 days"}
+      ]
+    },
+    {
+      "ask": "Saturn", "type": "planet",
+      "values": [
+        {"quantity":"equatorial_radius","from":"solar-system","value":60268,"unit":"km","tolerance":1,"source":"nasa","note":"half the fact sheet's diameter"},
+        {"quantity":"radius","from":"solar-system","value":58232,"unit":"km","tolerance":0,"source":"jpl","note":"mean radius"},
+        {"quantity":"semi_major_axis","from":"solar-system","value":9.572,"unit":"AU","tolerance":0.048,"source":"nasa","note":"1432 million km"},
+        {"quantity":"orbital_period","from":"solar-system","value":29.424,"unit":"yr","tolerance":0.12,"source":"nasa","note":"10747 days"}
+      ]
+    },
+    {
+      "ask": "Uranus", "type": "planet",
+      "values": [
+        {"quantity":"equatorial_radius","from":"solar-system","value":25559,"unit":"km","tolerance":1,"source":"nasa","note":"half the fact sheet's diameter"},
+        {"quantity":"radius","from":"solar-system","value":25362,"unit":"km","tolerance":0,"source":"jpl","note":"mean radius"},
+        {"quantity":"semi_major_axis","from":"solar-system","value":19.16,"unit":"AU","tolerance":0.096,"source":"nasa","note":"2867 million km"},
+        {"quantity":"orbital_period","from":"solar-system","value":83.748,"unit":"yr","tolerance":0.33,"source":"nasa","note":"30589 days"}
+      ]
+    },
+    {
+      "ask": "Neptune", "type": "planet",
+      "values": [
+        {"quantity":"equatorial_radius","from":"solar-system","value":24764,"unit":"km","tolerance":1,"source":"nasa","note":"half the fact sheet's diameter"},
+        {"quantity":"radius","from":"solar-system","value":24622,"unit":"km","tolerance":0,"source":"jpl","note":"mean radius"},
+        {"quantity":"semi_major_axis","from":"solar-system","value":30.18,"unit":"AU","tolerance":0.15,"source":"nasa","note":"4515 million km"},
+        {"quantity":"orbital_period","from":"solar-system","value":163.72,"unit":"yr","tolerance":1.1,"source":"nasa","note":"59800 days; JPL's sidereal period is 0.7% longer"}
+      ]
+    },
+    {
+      "ask": "Sirius", "type": "star", "is": "HIP 32349", "isSource": "csn", "also": ["alf CMa","Sirius A"],
+      "values": [
+        {"quantity":"distance","from":"derived","value":2.6314,"unit":"pc","tolerance":0.026,"source":"recons","note":"380.02 mas"},
+        {"quantity":"radius","from":"derived","value":1.713,"unit":"R_sun","tolerance":0.08,"source":"davis"}
+      ]
+    },
+    {
+      "ask": "Canopus", "type": "star", "is": "HIP 30438", "isSource": "csn", "also": ["alpha Carinae"],
+      "values": [
+        {"quantity":"radius","from":"derived","value":73.3,"unit":"R_sun","tolerance":10.4,"source":"canopus","note":"2 sigma"}
+      ]
+    },
+    {
+      "ask": "Rigil Kentaurus", "type": "star", "is": "HIP 71683", "isSource": "csn", "also": ["Alpha Centauri A"],
+      "values": [
+        {"quantity":"distance","from":"derived","value":1.3319,"unit":"pc","tolerance":0.003,"source":"akeson","note":"750.81 mas","open":"Give Alpha Centauri Akeson et al. 2021's parallax"},
+        {"quantity":"radius","from":"derived","value":1.217,"unit":"R_sun","tolerance":0.02,"source":"gbs"}
+      ]
+    },
+    {
+      "ask": "Toliman", "type": "star", "is": "HIP 71681", "isSource": "csn", "also": ["Alpha Centauri B"],
+      "values": [
+        {"quantity":"distance","from":"derived","value":1.3319,"unit":"pc","tolerance":0.003,"source":"akeson","note":"750.81 mas","open":"Give Alpha Centauri Akeson et al. 2021's parallax"},
+        {"quantity":"radius","from":"derived","value":0.859,"unit":"R_sun","tolerance":0.02,"source":"gbs"}
+      ]
+    },
+    {
+      "ask": "Arcturus", "type": "star", "is": "HIP 69673", "isSource": "csn", "also": ["alf Boo"],
+      "values": [
+        {"quantity":"radius","from":"derived","value":25.5,"unit":"R_sun","tolerance":0.8,"source":"ramirez"},
+        {"quantity":"effective_temperature","from":"literature","value":4286,"unit":"K","tolerance":40,"source":"ramirez"},
+        {"quantity":"distance","from":"derived","value":11.28,"unit":"pc","tolerance":0.2,"source":"ramirez","note":"88.65 mas"}
+      ]
+    },
+    {
+      "ask": "Vega", "type": "star", "is": "HIP 91262", "isSource": "csn", "also": ["alf Lyr"],
+      "values": [
+        {"quantity":"radius","from":"derived","value":2.726,"unit":"R_sun","tolerance":0.1,"source":"monnier","note":"the equatorial radius: Vega is seen nearly pole-on, so that is the disk measured"}
+      ]
+    },
+    {
+      "ask": "alpha Aurigae", "type": "star", "is": "HIP 24608", "isSource": "csn", "open": "Let \"alpha Aurigae\" find Capella", "note": "Capella's Bayer name; it finds an empty SIMBAD record",
+      "values": []
+    },
+    {
+      "ask": "Capella", "type": "star", "is": "HIP 24608", "isSource": "csn", "also": ["13 Aur"],
+      "values": [
+        {"quantity":"distance","from":"derived","value":13.159,"unit":"pc","tolerance":0.25,"source":"torres15","note":"75.994 mas"},
+        {"quantity":"radius","from":"derived","value":11.98,"unit":"R_sun","tolerance":1.2,"source":"torres15","note":"Capella Aa, the larger of the two giants","open":"Give Capella and Algol their measured radii"}
+      ]
+    },
+    {
+      "ask": "Rigel", "type": "star", "is": "HIP 24436", "isSource": "csn", "also": ["bet Ori"],
+      "values": [
+        {"quantity":"radius","from":"derived","value":78.9,"unit":"R_sun","tolerance":15,"source":"rigel","note":"2 sigma"}
+      ]
+    },
+    {
+      "ask": "Procyon", "type": "star", "is": "HIP 37279", "isSource": "csn", "also": ["alf CMi"],
+      "values": []
+    },
+    {
+      "ask": "Achernar", "type": "star", "is": "HIP 7588", "isSource": "csn", "also": ["alf Eri"],
+      "values": []
+    },
+    {
+      "ask": "Betelgeuse", "type": "star", "is": "HIP 27989", "isSource": "csn", "also": ["alf Ori"],
+      "values": [
+        {"quantity":"radius","from":"derived","value":764,"unit":"R_sun","tolerance":116,"source":"joyce20"},
+        {"quantity":"distance","from":"derived","value":168,"unit":"pc","tolerance":27,"source":"joyce20"},
+        {"quantity":"angular_diameter_limb_darkened","from":"literature","value":42.49,"unit":"mas","tolerance":0,"source":"ohnaka11","error":0.06,"note":"the copy"},
+        {"quantity":"effective_temperature","from":"literature","value":3690,"unit":"K","tolerance":0,"source":"ohnaka11","error":54,"note":"the copy"}
+      ]
+    },
+    {
+      "ask": "Hadar", "type": "star", "is": "HIP 68702", "isSource": "csn", "also": ["beta Centauri"],
+      "values": []
+    },
+    {
+      "ask": "Altair", "type": "star", "is": "HIP 97649", "isSource": "csn", "also": ["alf Aql"],
+      "values": [
+        {"quantity":"distance","from":"derived","value":5.1177,"unit":"pc","tolerance":0.051,"source":"recons","note":"195.4 mas"},
+        {"quantity":"radius","from":"derived","value":1.83,"unit":"R_sun","tolerance":0.2,"source":"altair","note":"between its radii of 1.63 (polar) and 2.03 (equatorial): it spins fast"}
+      ]
+    },
+    {
+      "ask": "Acrux", "type": "star", "is": "HIP 60718", "isSource": "csn", "also": ["alpha Crucis"],
+      "values": []
+    },
+    {
+      "ask": "Aldebaran", "type": "star", "is": "HIP 21421", "isSource": "csn", "also": ["alf Tau"],
+      "values": [
+        {"quantity":"radius","from":"derived","value":45.212,"unit":"R_sun","tolerance":2.1,"source":"gbs","note":"3 sigma; also passes with JMDC's 21.10 mas, which gives 46.4"},
+        {"quantity":"distance","from":"derived","value":20.433,"unit":"pc","tolerance":0.96,"source":"gbs","note":"48.94 ± 0.77 mas"}
+      ]
+    },
+    {
+      "ask": "Antares", "type": "star", "is": "HIP 80763", "isSource": "csn", "also": ["alf Sco"],
+      "values": [
+        {"quantity":"radius","from":"derived","value":680,"unit":"R_sun","tolerance":120,"source":"ohnaka13","note":"at Hipparcos's distance"},
+        {"quantity":"angular_diameter_limb_darkened","from":"literature","value":37.38,"unit":"mas","tolerance":0,"source":"ohnaka13","error":0.06,"note":"the copy"},
+        {"quantity":"effective_temperature","from":"literature","value":3660,"unit":"K","tolerance":0,"source":"ohnaka13","error":120,"note":"the copy"}
+      ]
+    },
+    {
+      "ask": "Spica", "type": "star", "is": "HIP 65474", "isSource": "csn", "also": ["alf Vir"],
+      "values": [
+        {"quantity":"radius","from":"derived","value":7.5,"unit":"R_sun","tolerance":0.9,"source":"spica","note":"0.250 to 0.282 of an orbit of 28.20 R_sun"}
+      ]
+    },
+    {
+      "ask": "Pollux", "type": "star", "is": "HIP 37826", "isSource": "csn", "also": ["bet Gem"],
+      "values": [
+        {"quantity":"angular_diameter_limb_darkened","from":"jmdc","value":7.98,"unit":"mas","tolerance":0.24,"source":"heiter","any":true}
+      ]
+    },
+    {
+      "ask": "Fomalhaut", "type": "star", "is": "HIP 113368", "isSource": "csn", "also": ["alf PsA"],
+      "values": [
+        {"quantity":"distance","from":"derived","value":7.7036,"unit":"pc","tolerance":0.09,"source":"fomalhaut","note":"129.81 mas"},
+        {"quantity":"radius","from":"derived","value":1.842,"unit":"R_sun","tolerance":0.06,"source":"fomalhaut"}
+      ]
+    },
+    {
+      "ask": "Deneb", "type": "star", "is": "HIP 102098", "isSource": "csn", "also": ["alf Cyg"],
+      "values": []
+    },
+    {
+      "ask": "Mimosa", "type": "star", "is": "HIP 62434", "isSource": "csn", "also": ["beta Crucis"],
+      "values": []
+    },
+    {
+      "ask": "Regulus", "type": "star", "is": "HIP 49669", "isSource": "csn", "also": ["alf Leo"],
+      "values": [
+        {"quantity":"radius","from":"derived","value":4.16,"unit":"R_sun","tolerance":0.35,"source":"regulus","note":"the equatorial radius: it spins fast, seen edge-on"}
+      ]
+    },
+    {
+      "ask": "Polaris", "type": "star", "is": "HIP 11767", "isSource": "csn", "also": ["alf UMi"],
+      "values": [
+        {"quantity":"distance","from":"derived","value":136.9,"unit":"pc","tolerance":6,"source":"polaris","note":"3 sigma of Hipparcos's"},
+        {"quantity":"radius","from":"derived","value":46.27,"unit":"R_sun","tolerance":1.8,"source":"polaris"}
+      ]
+    },
+    {
+      "ask": "Bellatrix", "type": "star", "is": "HIP 25336", "isSource": "csn", "also": ["gamma Orionis"],
+      "values": []
+    },
+    {
+      "ask": "Alnilam", "type": "star", "is": "HIP 26311", "isSource": "csn", "also": ["eps Ori"],
+      "values": []
+    },
+    {
+      "ask": "Mizar", "type": "multiple_star", "is": "HIP 65378", "isSource": "csn", "also": ["zeta Ursae Majoris"],
+      "values": []
+    },
+    {
+      "ask": "Alcor", "type": "multiple_star", "is": "HIP 65477", "isSource": "csn", "also": ["80 UMa"],
+      "values": []
+    },
+    {
+      "ask": "Algol", "type": "star", "is": "HIP 14576", "isSource": "csn", "also": ["bet Per"],
+      "values": [
+        {"quantity":"radius","from":"derived","value":2.73,"unit":"R_sun","tolerance":0.6,"source":"baron","note":"Algol A, 3 sigma","open":"Give Capella and Algol their measured radii"}
+      ]
+    },
+    {
+      "ask": "Mira", "type": "star", "is": "HIP 10826", "isSource": "csn", "also": ["omicron Ceti"],
+      "values": []
+    },
+    {
+      "ask": "Castor", "type": "multiple_star", "is": "HIP 36850", "isSource": "csn", "also": ["alf Gem"],
+      "values": [
+        {"quantity":"distance","from":"derived","value":15.072,"unit":"pc","tolerance":1.8,"source":"castor","note":"66.350 mas, Castor C's from Gaia; 2 sigma of Hipparcos's"}
+      ]
+    },
+    {
+      "ask": "Albireo", "type": "multiple_star", "is": "HIP 95947", "isSource": "csn", "also": ["beta1 Cygni"],
+      "values": []
+    },
+    {
+      "ask": "Mirach", "type": "star", "is": "HIP 5447", "isSource": "csn", "also": ["beta Andromedae"],
+      "values": []
+    },
+    {
+      "ask": "Alphard", "type": "star", "is": "HIP 46390", "isSource": "csn", "also": ["alf Hya"],
+      "values": []
+    },
+    {
+      "ask": "Alkaid", "type": "star", "is": "HIP 67301", "isSource": "csn", "also": ["eta UMa"],
+      "values": []
+    },
+    {
+      "ask": "Alioth", "type": "star", "is": "HIP 62956", "isSource": "csn", "also": ["eps UMa"],
+      "values": []
+    },
+    {
+      "ask": "Dubhe", "type": "star", "is": "HIP 54061", "isSource": "csn", "also": ["alf UMa"],
+      "values": []
+    },
+    {
+      "ask": "Diphda", "type": "star", "is": "HIP 3419", "isSource": "csn", "also": ["bet Cet"],
+      "values": []
+    },
+    {
+      "ask": "Mirfak", "type": "star", "is": "HIP 15863", "isSource": "csn", "also": ["alf Per"],
+      "values": []
+    },
+    {
+      "ask": "Shaula", "type": "star", "is": "HIP 85927", "isSource": "csn", "also": ["lam Sco"],
+      "values": []
+    },
+    {
+      "ask": "Elnath", "type": "star", "is": "HIP 25428", "isSource": "csn", "also": ["bet Tau"],
+      "values": []
+    },
+    {
+      "ask": "Hamal", "type": "star", "is": "HIP 9884", "isSource": "csn", "also": ["alf Ari"],
+      "values": []
+    },
+    {
+      "ask": "Denebola", "type": "star", "is": "HIP 57632", "isSource": "csn", "also": ["bet Leo"],
+      "values": []
+    },
+    {
+      "ask": "Schedar", "type": "star", "is": "HIP 3179", "isSource": "csn", "also": ["alf Cas"],
+      "values": []
+    },
+    {
+      "ask": "Naos", "type": "star", "is": "HIP 39429", "isSource": "csn", "also": ["Zeta Puppis"],
+      "values": [
+        {"quantity":"distance","from":"derived","value":332,"unit":"pc","tolerance":33,"source":"naos"},
+        {"quantity":"radius","from":"derived","value":13.5,"unit":"R_sun","tolerance":3,"source":"naos","note":"2 sigma of both"}
+      ]
+    },
+    {
+      "ask": "Helvetios", "type": "star", "is": "HIP 113357", "isSource": "csn", "also": ["51 Pegasi"],
+      "values": [
+        {"quantity":"distance","from":"derived","value":15.528,"unit":"pc","tolerance":0.06,"source":"gbs","note":"64.4 mas"},
+        {"quantity":"radius","from":"derived","value":1.144,"unit":"R_sun","tolerance":0.054,"source":"gbs"}
+      ]
+    },
+    {
+      "ask": "Proxima Centauri", "type": "star", "is": "GJ 551", "isSource": "recons", "also": ["alf Cen C"],
+      "values": [
+        {"quantity":"distance","from":"derived","value":1.3006,"unit":"pc","tolerance":0.004,"source":"recons","note":"768.85 mas"},
+        {"quantity":"radius","from":"nasa-exoplanet-archive","value":0.141,"unit":"R_sun","tolerance":0.021,"source":"boyajian"}
+      ]
+    },
+    {
+      "ask": "Barnard's Star", "type": "star", "is": "GJ 699", "isSource": "recons", "also": ["Gliese 699"],
+      "values": [
+        {"quantity":"distance","from":"derived","value":1.8331,"unit":"pc","tolerance":0.01,"source":"recons","note":"545.51 mas"},
+        {"quantity":"radius","from":"derived","value":0.1869,"unit":"R_sun","tolerance":0.004,"source":"boyajian"}
+      ]
+    },
+    {
+      "ask": "Wolf 359", "type": "star", "is": "GJ 406", "isSource": "recons", "also": ["CN Leo"],
+      "values": [
+        {"quantity":"distance","from":"derived","value":2.3861,"unit":"pc","tolerance":0.036,"source":"recons","note":"419.1 mas"}
+      ]
+    },
+    {
+      "ask": "Lalande 21185", "type": "star", "is": "GJ 411", "isSource": "recons", "also": ["HD 95735"],
+      "values": [
+        {"quantity":"distance","from":"derived","value":2.5429,"unit":"pc","tolerance":0.012,"source":"recons","note":"393.25 mas"},
+        {"quantity":"radius","from":"derived","value":0.3924,"unit":"R_sun","tolerance":0.012,"source":"boyajian"},
+        {"quantity":"distance","from":"nasa-exoplanet-archive","value":2.5429,"unit":"pc","tolerance":0.1,"source":"recons","open":"The archive misplaces nearby hosts","note":"393.25 mas; the archive gives 5.68 pc"}
+      ]
+    },
+    {
+      "ask": "BL Ceti", "type": "star", "is": "GJ 65 A", "isSource": "recons", "also": ["Luyten 726-8 A"],
+      "values": [
+        {"quantity":"distance","from":"derived","value":2.6759,"unit":"pc","tolerance":0.058,"source":"recons","note":"373.7 mas"}
+      ]
+    },
+    {
+      "ask": "YZ Ceti", "type": "star", "is": "GJ 54.1", "isSource": "recons",
+      "values": [
+        {"quantity":"distance","from":"derived","value":3.7164,"unit":"pc","tolerance":0.12,"source":"recons","note":"269.08 mas"}
+      ]
+    },
+    {
+      "ask": "Luyten's Star", "type": "star", "is": "GJ 273", "isSource": "recons",
+      "values": [
+        {"quantity":"distance","from":"derived","value":3.7562,"unit":"pc","tolerance":0.035,"source":"recons","note":"266.23 mas"},
+        {"quantity":"distance","from":"nasa-exoplanet-archive","value":3.7561,"unit":"pc","tolerance":0.1,"source":"recons","open":"The archive misplaces nearby hosts","note":"266.23 mas; the archive gives 5.92 pc"}
+      ]
+    },
+    {
+      "ask": "Teegarden's Star", "type": "star", "is": "SO J025300.5+165258", "isSource": "recons",
+      "values": [
+        {"quantity":"distance","from":"derived","value":3.8549,"unit":"pc","tolerance":0.04,"source":"recons","note":"259.41 mas"}
+      ]
+    },
+    {
+      "ask": "Kapteyn's Star", "type": "star", "is": "GJ 191", "isSource": "recons", "also": ["HD 33793"],
+      "values": [
+        {"quantity":"distance","from":"derived","value":3.9113,"unit":"pc","tolerance":0.042,"source":"recons","note":"255.67 mas"}
+      ]
+    },
+    {
+      "ask": "Lacaille 8760", "type": "star", "is": "GJ 825", "isSource": "recons", "also": ["AX Mic"],
+      "values": [
+        {"quantity":"distance","from":"derived","value":3.9457,"unit":"pc","tolerance":0.04,"source":"recons","note":"253.44 mas"}
+      ]
+    },
+    {
+      "ask": "Kruger 60 A", "type": "star", "is": "GJ 860 A", "isSource": "recons",
+      "values": [
+        {"quantity":"distance","from":"derived","value":4.0313,"unit":"pc","tolerance":0.07,"source":"recons","note":"248.06 mas"}
+      ]
+    },
+    {
+      "ask": "Groombridge 1618", "type": "star", "is": "GJ 380", "isSource": "recons", "also": ["HD 88230"],
+      "values": [
+        {"quantity":"distance","from":"derived","value":4.8655,"unit":"pc","tolerance":0.036,"source":"recons","note":"205.53 mas"},
+        {"quantity":"radius","from":"derived","value":0.6398,"unit":"R_sun","tolerance":0.014,"source":"boyajian"}
+      ]
+    },
+    {
+      "ask": "EV Lacertae", "type": "star", "is": "GJ 873", "isSource": "recons",
+      "values": [
+        {"quantity":"distance","from":"derived","value":5.0452,"unit":"pc","tolerance":0.064,"source":"recons","note":"198.21 mas"}
+      ]
+    },
+    {
+      "ask": "AD Leonis", "type": "star", "is": "GJ 388", "isSource": "recons",
+      "values": [
+        {"quantity":"distance","from":"derived","value":4.8876,"unit":"pc","tolerance":0.2,"source":"recons","note":"204.6 mas"}
+      ]
+    },
+    {
+      "ask": "Keid", "type": "star", "is": "GJ 166 A", "isSource": "recons", "also": ["40 Eridani","omi02 Eri"],
+      "values": [
+        {"quantity":"distance","from":"derived","value":4.9838,"unit":"pc","tolerance":0.03,"source":"recons","note":"200.65 mas"}
+      ]
+    },
+    {
+      "ask": "40 Eridani A", "type": "star", "is": "GJ 166 A", "isSource": "recons", "open": "Resolve \"40 Eridani A\"",
+      "values": []
+    },
+    {
+      "ask": "Epsilon Eridani", "type": "star", "is": "HIP 16537", "isSource": "csn", "also": ["Ran"],
+      "values": [
+        {"quantity":"distance","from":"derived","value":3.2198,"unit":"pc","tolerance":0.005,"source":"gbs","note":"310.58 mas"},
+        {"quantity":"radius","from":"derived","value":0.742,"unit":"R_sun","tolerance":0.012,"source":"gbs"}
+      ]
+    },
+    {
+      "ask": "Tau Ceti", "type": "star", "is": "HIP 8102", "isSource": "gbs", "also": ["HD 10700"],
+      "values": [
+        {"quantity":"distance","from":"derived","value":3.6522,"unit":"pc","tolerance":0.007,"source":"gbs","note":"273.81 mas"},
+        {"quantity":"radius","from":"derived","value":0.806,"unit":"R_sun","tolerance":0.012,"source":"gbs"}
+      ]
+    },
+    {
+      "ask": "61 Cygni A", "type": "star", "is": "HIP 104214", "isSource": "gbs", "also": ["HD 201091"],
+      "values": [
+        {"quantity":"distance","from":"derived","value":3.4966,"unit":"pc","tolerance":0.004,"source":"gbs","note":"285.99 mas"},
+        {"quantity":"radius","from":"derived","value":0.665,"unit":"R_sun","tolerance":0.015,"source":"kervella61"}
+      ]
+    },
+    {
+      "ask": "61 Cygni B", "type": "star", "is": "HD 201092", "isSource": "gbs",
+      "values": [
+        {"quantity":"radius","from":"derived","value":0.595,"unit":"R_sun","tolerance":0.024,"source":"kervella61"}
+      ]
+    },
+    {
+      "ask": "Lacaille 9352", "type": "star", "is": "GJ 887", "isSource": "boyajian", "also": ["HD 217987"],
+      "values": [
+        {"quantity":"radius","from":"derived","value":0.4712,"unit":"R_sun","tolerance":0.026,"source":"boyajian"}
+      ]
+    },
+    {
+      "ask": "Groombridge 34 A", "type": "star", "is": "GJ 15 A", "isSource": "boyajian", "also": ["HD 1326"],
+      "values": [
+        {"quantity":"radius","from":"derived","value":0.3863,"unit":"R_sun","tolerance":0.0065,"source":"boyajian"}
+      ]
+    },
+    {
+      "ask": "Menkar", "type": "star", "is": "HIP 14135", "isSource": "csn", "also": ["alf Cet"],
+      "values": [
+        {"quantity":"radius","from":"derived","value":100.206,"unit":"R_sun","tolerance":10.2,"source":"gbs"},
+        {"quantity":"distance","from":"derived","value":76.39,"unit":"pc","tolerance":7.7,"source":"gbs","note":"13.09 ± 0.44 mas"}
+      ]
+    },
+    {
+      "ask": "Alpha Lyncis", "type": "star", "is": "HD 80493", "isSource": "gbs",
+      "values": [
+        {"quantity":"radius","from":"derived","value":55.133,"unit":"R_sun","tolerance":3.4,"source":"gbs"}
+      ]
+    },
+    {
+      "ask": "UY Scuti", "type": "star", "also": ["UY Sct"],
+      "values": [
+        {"quantity":"angular_diameter_limb_darkened","from":"literature","value":5.48,"unit":"mas","tolerance":0,"source":"arroyo","error":0.1,"note":"the copy"},
+        {"quantity":"effective_temperature","from":"literature","value":3365,"unit":"K","tolerance":0,"source":"arroyo","error":134,"note":"the copy"},
+        {"quantity":"radius","from":"literature","value":1708,"unit":"R_sun","tolerance":0,"source":"arroyo","error":192,"note":"the copy, at 2.9 kpc; the derived radius is smaller at Gaia's distance"}
+      ]
+    },
+    {
+      "ask": "KW Sagittarii", "type": "star",
+      "values": [
+        {"quantity":"angular_diameter_limb_darkened","from":"literature","value":3.91,"unit":"mas","tolerance":0,"source":"arroyo","error":0.25,"note":"the copy"},
+        {"quantity":"effective_temperature","from":"literature","value":3720,"unit":"K","tolerance":0,"source":"arroyo","error":183,"note":"the copy"},
+        {"quantity":"radius","from":"derived","value":1009,"unit":"R_sun","tolerance":284,"source":"arroyo","note":"2 sigma"}
+      ]
+    },
+    {
+      "ask": "AH Scorpii", "type": "star",
+      "values": [
+        {"quantity":"angular_diameter_limb_darkened","from":"literature","value":5.81,"unit":"mas","tolerance":0,"source":"arroyo","error":0.15,"note":"the copy"}
+      ]
+    },
+    {
+      "ask": "VY Canis Majoris", "type": "star", "also": ["VY CMa","HD 58061"],
+      "values": [
+        {"quantity":"radius","from":"derived","value":1420,"unit":"R_sun","tolerance":120,"source":"vycma"},
+        {"quantity":"distance","from":"derived","value":1170,"unit":"pc","tolerance":80,"source":"vycma"},
+        {"quantity":"effective_temperature","from":"literature","value":3490,"unit":"K","tolerance":0,"source":"vycma","error":90,"note":"the copy"}
+      ]
+    },
+    {
+      "ask": "WOH G64", "type": "star",
+      "values": [
+        {"quantity":"effective_temperature","from":"literature","value":3400,"unit":"K","tolerance":0,"source":"levesque","error":25,"note":"the copy"}
+      ]
+    },
+    {
+      "ask": "Mu Cephei", "type": "star", "is": "HD 206936", "isSource": "montarges", "also": ["Herschel's Garnet Star","Erakis","μ Cep"],
+      "values": [
+        {"quantity":"radius","from":"literature","value":972,"unit":"R_sun","tolerance":0,"source":"montarges","error":228,"note":"the copy"},
+        {"quantity":"distance","from":"derived","value":641,"unit":"pc","tolerance":290,"source":"montarges","note":"2 sigma","open":"Settle one distance for Mu Cephei"}
+      ]
+    },
+    {
+      "ask": "MU Cep", "type": "star", "isNot": "HD 206936", "isSource": "montarges", "note": "in capitals, the variable star, not Mu Cephei",
+      "values": []
+    },
+    {
+      "ask": "Stephenson 2-18", "type": "star", "also": ["St2-18"],
+      "values": []
+    },
+    {
+      "ask": "R136a1", "type": "star",
+      "values": []
+    },
+    {
+      "ask": "Eta Carinae", "type": "star", "also": ["eta Car"],
+      "values": []
+    },
+    {
+      "ask": "Sirius B", "type": "star", "is": "GJ 244 B", "isSource": "recons",
+      "values": [
+        {"quantity":"distance","from":"derived","value":2.6314,"unit":"pc","tolerance":0.05,"source":"recons","note":"380.02 mas"},
+        {"quantity":"radius","from":"literature","value":0.00803,"unit":"R_sun","tolerance":0.00011,"source":"joyce18"},
+        {"quantity":"effective_temperature","from":"literature","value":25922,"unit":"K","tolerance":0,"source":"joyce18","note":"the copy"}
+      ]
+    },
+    {
+      "ask": "Procyon B", "type": "star",
+      "values": [
+        {"quantity":"radius","from":"literature","value":0.01234,"unit":"R_sun","tolerance":0,"source":"bondProcyon","error":0.00032,"note":"the copy"},
+        {"quantity":"effective_temperature","from":"literature","value":7740,"unit":"K","tolerance":0,"source":"bondProcyon","error":50,"note":"the copy"}
+      ]
+    },
+    {
+      "ask": "40 Eridani B", "type": "star", "is": "GJ 166 B", "isSource": "recons", "also": ["HD 26976"],
+      "values": [
+        {"quantity":"radius","from":"literature","value":0.01308,"unit":"R_sun","tolerance":0,"source":"bond40","error":0.0002,"note":"the copy"},
+        {"quantity":"effective_temperature","from":"literature","value":17200,"unit":"K","tolerance":0,"source":"bond40","error":110,"note":"the copy"},
+        {"quantity":"distance","from":"derived","value":4.9845,"unit":"pc","tolerance":0.03,"source":"bond40","note":"200.62 mas"}
+      ]
+    },
+    {
+      "ask": "Stein 2051 B", "type": "star", "is": "GJ 169.1 B", "isSource": "recons",
+      "values": [
+        {"quantity":"distance","from":"derived","value":5.5396,"unit":"pc","tolerance":0.072,"source":"recons","note":"180.52 mas"}
+      ]
+    },
+    {
+      "ask": "TRAPPIST-1", "type": "star",
+      "values": [
+        {"quantity":"radius","from":"nasa-exoplanet-archive","value":0.1192,"unit":"R_sun","tolerance":0.0013,"source":"agol"},
+        {"quantity":"mass","from":"nasa-exoplanet-archive","value":0.0898,"unit":"M_sun","tolerance":0.0023,"source":"agol"},
+        {"quantity":"effective_temperature","from":"nasa-exoplanet-archive","value":2566,"unit":"K","tolerance":26,"source":"agol"}
+      ]
+    },
+    {
+      "ask": "TRAPPIST-1 b", "type": "planet",
+      "values": [
+        {"quantity":"radius","from":"nasa-exoplanet-archive","value":1.116,"unit":"R_earth","tolerance":0.01,"source":"agol"},
+        {"quantity":"mass","from":"nasa-exoplanet-archive","value":1.374,"unit":"M_earth","tolerance":0.01,"source":"agol"},
+        {"quantity":"orbital_period","from":"nasa-exoplanet-archive","value":1.510826,"unit":"d","tolerance":0.0001,"source":"agol"},
+        {"quantity":"semi_major_axis","from":"nasa-exoplanet-archive","value":0.01154,"unit":"AU","tolerance":0.0001,"source":"agol"},
+        {"quantity":"insolation_flux","from":"nasa-exoplanet-archive","value":4.153,"unit":"S_earth","tolerance":0.02,"source":"agol"}
+      ]
+    },
+    {
+      "ask": "TRAPPIST-1 c", "type": "planet",
+      "values": [
+        {"quantity":"radius","from":"nasa-exoplanet-archive","value":1.097,"unit":"R_earth","tolerance":0.01,"source":"agol"},
+        {"quantity":"mass","from":"nasa-exoplanet-archive","value":1.308,"unit":"M_earth","tolerance":0.01,"source":"agol"},
+        {"quantity":"orbital_period","from":"nasa-exoplanet-archive","value":2.421937,"unit":"d","tolerance":0.0001,"source":"agol"},
+        {"quantity":"semi_major_axis","from":"nasa-exoplanet-archive","value":0.0158,"unit":"AU","tolerance":0.0001,"source":"agol"},
+        {"quantity":"insolation_flux","from":"nasa-exoplanet-archive","value":2.214,"unit":"S_earth","tolerance":0.02,"source":"agol"}
+      ]
+    },
+    {
+      "ask": "TRAPPIST-1 d", "type": "planet",
+      "values": [
+        {"quantity":"radius","from":"nasa-exoplanet-archive","value":0.788,"unit":"R_earth","tolerance":0.01,"source":"agol"},
+        {"quantity":"mass","from":"nasa-exoplanet-archive","value":0.388,"unit":"M_earth","tolerance":0.01,"source":"agol"},
+        {"quantity":"orbital_period","from":"nasa-exoplanet-archive","value":4.049219,"unit":"d","tolerance":0.0001,"source":"agol"},
+        {"quantity":"semi_major_axis","from":"nasa-exoplanet-archive","value":0.02227,"unit":"AU","tolerance":0.0001,"source":"agol"},
+        {"quantity":"insolation_flux","from":"nasa-exoplanet-archive","value":1.115,"unit":"S_earth","tolerance":0.02,"source":"agol"}
+      ]
+    },
+    {
+      "ask": "TRAPPIST-1 e", "type": "planet",
+      "values": [
+        {"quantity":"radius","from":"nasa-exoplanet-archive","value":0.92,"unit":"R_earth","tolerance":0.01,"source":"agol"},
+        {"quantity":"mass","from":"nasa-exoplanet-archive","value":0.692,"unit":"M_earth","tolerance":0.01,"source":"agol"},
+        {"quantity":"orbital_period","from":"nasa-exoplanet-archive","value":6.101013,"unit":"d","tolerance":0.0001,"source":"agol"},
+        {"quantity":"semi_major_axis","from":"nasa-exoplanet-archive","value":0.02925,"unit":"AU","tolerance":0.0001,"source":"agol","error":0.00025,"open":"TRAPPIST-1 e's orbit has ten times its error"},
+        {"quantity":"insolation_flux","from":"nasa-exoplanet-archive","value":0.646,"unit":"S_earth","tolerance":0.02,"source":"agol"}
+      ]
+    },
+    {
+      "ask": "TRAPPIST-1 f", "type": "planet",
+      "values": [
+        {"quantity":"radius","from":"nasa-exoplanet-archive","value":1.045,"unit":"R_earth","tolerance":0.01,"source":"agol"},
+        {"quantity":"mass","from":"nasa-exoplanet-archive","value":1.039,"unit":"M_earth","tolerance":0.01,"source":"agol"},
+        {"quantity":"orbital_period","from":"nasa-exoplanet-archive","value":9.20754,"unit":"d","tolerance":0.0001,"source":"agol"},
+        {"quantity":"semi_major_axis","from":"nasa-exoplanet-archive","value":0.03849,"unit":"AU","tolerance":0.0001,"source":"agol"},
+        {"quantity":"insolation_flux","from":"nasa-exoplanet-archive","value":0.373,"unit":"S_earth","tolerance":0.02,"source":"agol"}
+      ]
+    },
+    {
+      "ask": "TRAPPIST-1 g", "type": "planet",
+      "values": [
+        {"quantity":"radius","from":"nasa-exoplanet-archive","value":1.129,"unit":"R_earth","tolerance":0.01,"source":"agol"},
+        {"quantity":"mass","from":"nasa-exoplanet-archive","value":1.321,"unit":"M_earth","tolerance":0.01,"source":"agol"},
+        {"quantity":"orbital_period","from":"nasa-exoplanet-archive","value":12.352446,"unit":"d","tolerance":0.0001,"source":"agol"},
+        {"quantity":"semi_major_axis","from":"nasa-exoplanet-archive","value":0.04683,"unit":"AU","tolerance":0.0001,"source":"agol"},
+        {"quantity":"insolation_flux","from":"nasa-exoplanet-archive","value":0.252,"unit":"S_earth","tolerance":0.02,"source":"agol"}
+      ]
+    },
+    {
+      "ask": "TRAPPIST-1 h", "type": "planet",
+      "values": [
+        {"quantity":"radius","from":"nasa-exoplanet-archive","value":0.755,"unit":"R_earth","tolerance":0.01,"source":"agol"},
+        {"quantity":"mass","from":"nasa-exoplanet-archive","value":0.326,"unit":"M_earth","tolerance":0.01,"source":"agol"},
+        {"quantity":"orbital_period","from":"nasa-exoplanet-archive","value":18.772866,"unit":"d","tolerance":0.0001,"source":"agol"},
+        {"quantity":"semi_major_axis","from":"nasa-exoplanet-archive","value":0.06189,"unit":"AU","tolerance":0.0001,"source":"agol"},
+        {"quantity":"insolation_flux","from":"nasa-exoplanet-archive","value":0.144,"unit":"S_earth","tolerance":0.02,"source":"agol"}
+      ]
+    },
+    {
+      "ask": "HD 209458 b", "type": "planet",
+      "values": [
+        {"quantity":"radius","from":"nasa-exoplanet-archive","value":15.23,"unit":"R_earth","tolerance":0.8,"source":"torres08","note":"1.359 R_jup"},
+        {"quantity":"mass","from":"nasa-exoplanet-archive","value":217.7,"unit":"M_earth","tolerance":30,"source":"torres08","note":"0.685 M_jup"},
+        {"quantity":"orbital_period","from":"nasa-exoplanet-archive","value":3.52472,"unit":"d","tolerance":0.0002,"source":"eu"}
+      ]
+    },
+    {
+      "ask": "HD 189733 b", "type": "planet",
+      "values": [
+        {"quantity":"radius","from":"nasa-exoplanet-archive","value":12.76,"unit":"R_earth","tolerance":0.9,"source":"torres08","note":"1.138 R_jup"},
+        {"quantity":"mass","from":"nasa-exoplanet-archive","value":363.6,"unit":"M_earth","tolerance":60,"source":"torres08","note":"1.144 M_jup"}
+      ]
+    },
+    {
+      "ask": "WASP-12 b", "type": "planet",
+      "values": [
+        {"quantity":"radius","from":"nasa-exoplanet-archive","value":21.3,"unit":"R_earth","tolerance":2,"source":"wasp12","note":"1.900 R_jup"},
+        {"quantity":"mass","from":"nasa-exoplanet-archive","value":467.2,"unit":"M_earth","tolerance":70,"source":"wasp12","note":"1.470 M_jup"},
+        {"quantity":"semi_major_axis","from":"nasa-exoplanet-archive","value":0.0234,"unit":"AU","tolerance":0.0015,"source":"wasp12"}
+      ]
+    },
+    {
+      "ask": "WASP-121 b", "type": "planet",
+      "values": [
+        {"quantity":"radius","from":"nasa-exoplanet-archive","value":20.25,"unit":"R_earth","tolerance":1.3,"source":"wasp121","note":"1.807 R_jup"},
+        {"quantity":"mass","from":"nasa-exoplanet-archive","value":376,"unit":"M_earth","tolerance":60,"source":"wasp121","note":"1.183 M_jup"}
+      ]
+    },
+    {
+      "ask": "KELT-9 b", "type": "planet",
+      "values": [
+        {"quantity":"radius","from":"nasa-exoplanet-archive","value":21.2,"unit":"R_earth","tolerance":2,"source":"kelt9","note":"1.891 R_jup"},
+        {"quantity":"mass","from":"nasa-exoplanet-archive","value":915.4,"unit":"M_earth","tolerance":267,"source":"kelt9","note":"2.88 M_jup"}
+      ]
+    },
+    {
+      "ask": "51 Pegasi b", "type": "planet", "also": ["Dimidium"],
+      "values": [
+        {"quantity":"orbital_period","from":"nasa-exoplanet-archive","value":4.2307966,"unit":"d","tolerance":0.0001,"source":"eu"},
+        {"quantity":"semi_major_axis","from":"nasa-exoplanet-archive","value":0.052,"unit":"AU","tolerance":0.001,"source":"eu"}
+      ]
+    },
+    {
+      "ask": "55 Cancri e", "type": "planet", "also": ["Janssen"],
+      "values": [
+        {"quantity":"radius","from":"nasa-exoplanet-archive","value":1.875,"unit":"R_earth","tolerance":0.09,"source":"cnc55"},
+        {"quantity":"mass","from":"nasa-exoplanet-archive","value":7.99,"unit":"M_earth","tolerance":1,"source":"cnc55"},
+        {"quantity":"orbital_period","from":"nasa-exoplanet-archive","value":0.73654737,"unit":"d","tolerance":0.00001,"source":"cnc55"}
+      ]
+    },
+    {
+      "ask": "GJ 1214 b", "type": "planet",
+      "values": [
+        {"quantity":"radius","from":"nasa-exoplanet-archive","value":2.742,"unit":"R_earth","tolerance":0.15,"source":"gj1214"},
+        {"quantity":"mass","from":"nasa-exoplanet-archive","value":8.17,"unit":"M_earth","tolerance":1.3,"source":"gj1214"},
+        {"quantity":"orbital_period","from":"nasa-exoplanet-archive","value":1.580404497,"unit":"d","tolerance":0.00001,"source":"eu"}
+      ]
+    },
+    {
+      "ask": "K2-18 b", "type": "planet",
+      "values": [
+        {"quantity":"radius","from":"nasa-exoplanet-archive","value":2.61,"unit":"R_earth","tolerance":0.48,"source":"k218","note":"2 sigma; the archive's default is Sarkis et al. 2018's 2.37 ± 0.22"},
+        {"quantity":"orbital_period","from":"nasa-exoplanet-archive","value":32.940045,"unit":"d","tolerance":0.001,"source":"k218"}
+      ]
+    },
+    {
+      "ask": "LHS 1140 b", "type": "planet",
+      "values": [
+        {"quantity":"radius","from":"nasa-exoplanet-archive","value":1.73,"unit":"R_earth","tolerance":0.075,"source":"lhs1140"},
+        {"quantity":"mass","from":"nasa-exoplanet-archive","value":5.6,"unit":"M_earth","tolerance":0.57,"source":"lhs1140"},
+        {"quantity":"orbital_period","from":"nasa-exoplanet-archive","value":24.73723,"unit":"d","tolerance":0.0001,"source":"lhs1140"}
+      ]
+    },
+    {
+      "ask": "TOI-700 d", "type": "planet",
+      "values": [
+        {"quantity":"radius","from":"nasa-exoplanet-archive","value":1.073,"unit":"R_earth","tolerance":0.18,"source":"toi700"},
+        {"quantity":"orbital_period","from":"nasa-exoplanet-archive","value":37.42396,"unit":"d","tolerance":0.002,"source":"toi700"},
+        {"quantity":"semi_major_axis","from":"nasa-exoplanet-archive","value":0.1633,"unit":"AU","tolerance":0.008,"source":"toi700"}
+      ]
+    },
+    {
+      "ask": "Proxima Centauri b", "type": "planet",
+      "values": [
+        {"quantity":"minimum_mass","from":"nasa-exoplanet-archive","value":1.07,"unit":"M_earth","tolerance":0.18,"source":"proxb"},
+        {"quantity":"orbital_period","from":"nasa-exoplanet-archive","value":11.1868,"unit":"d","tolerance":0.01,"source":"proxb"}
+      ]
+    },
+    {
+      "ask": "Kepler-452 b", "type": "planet",
+      "values": [
+        {"quantity":"radius","from":"nasa-exoplanet-archive","value":1.625,"unit":"R_earth","tolerance":0.24,"source":"eu"},
+        {"quantity":"orbital_period","from":"nasa-exoplanet-archive","value":384.843,"unit":"d","tolerance":0.05,"source":"eu"}
+      ]
+    },
+    {
+      "ask": "Kepler-22 b", "type": "planet",
+      "values": [
+        {"quantity":"radius","from":"nasa-exoplanet-archive","value":2.101,"unit":"R_earth","tolerance":0.12,"source":"eu"},
+        {"quantity":"orbital_period","from":"nasa-exoplanet-archive","value":289.863876,"unit":"d","tolerance":0.01,"source":"eu"}
+      ]
+    },
+    {
+      "ask": "Kepler-186 f", "type": "planet",
+      "values": [
+        {"quantity":"radius","from":"nasa-exoplanet-archive","value":1.166,"unit":"R_earth","tolerance":0.08,"source":"eu"},
+        {"quantity":"orbital_period","from":"nasa-exoplanet-archive","value":129.9441,"unit":"d","tolerance":0.01,"source":"eu"}
+      ]
+    },
+    {
+      "ask": "Kepler-10 b", "type": "planet",
+      "values": [
+        {"quantity":"radius","from":"nasa-exoplanet-archive","value":1.469,"unit":"R_earth","tolerance":0.09,"source":"eu"},
+        {"quantity":"orbital_period","from":"nasa-exoplanet-archive","value":0.837491,"unit":"d","tolerance":0.0001,"source":"eu"}
+      ]
+    },
+    {
+      "ask": "Kepler-90 h", "type": "planet",
+      "values": [
+        {"quantity":"radius","from":"nasa-exoplanet-archive","value":11.3,"unit":"R_earth","tolerance":2,"source":"eu"},
+        {"quantity":"orbital_period","from":"nasa-exoplanet-archive","value":331.60059,"unit":"d","tolerance":0.02,"source":"eu"}
+      ]
+    },
+    {
+      "ask": "HD 80606 b", "type": "planet",
+      "values": [
+        {"quantity":"radius","from":"nasa-exoplanet-archive","value":11.57,"unit":"R_earth","tolerance":0.5,"source":"eu"},
+        {"quantity":"orbital_period","from":"nasa-exoplanet-archive","value":111.436765,"unit":"d","tolerance":0.001,"source":"eu"},
+        {"quantity":"semi_major_axis","from":"nasa-exoplanet-archive","value":0.4603,"unit":"AU","tolerance":0.02,"source":"eu"}
+      ]
+    },
+    {
+      "ask": "Andromeda Galaxy", "type": "galaxy", "also": ["M31","NGC 224"], "at": {"ra":10.6848,"dec":41.2691,"within_arcmin":1,"source":"ngc"},
+      "values": []
+    },
+    {
+      "ask": "Triangulum Galaxy", "type": "galaxy", "also": ["M33","NGC 598"], "at": {"ra":23.462,"dec":30.6602,"within_arcmin":1,"source":"ngc"},
+      "values": []
+    },
+    {
+      "ask": "Whirlpool Galaxy", "type": "galaxy", "also": ["M51","NGC 5194"], "at": {"ra":202.4696,"dec":47.1952,"within_arcmin":1,"source":"ngc"},
+      "values": []
+    },
+    {
+      "ask": "M87", "type": "galaxy", "also": ["Virgo A","NGC 4486"], "at": {"ra":187.7059,"dec":12.3911,"within_arcmin":1,"source":"ngc"},
+      "values": []
+    },
+    {
+      "ask": "Sombrero Galaxy", "type": "galaxy", "also": ["M104"], "at": {"ra":189.9976,"dec":-11.6231,"within_arcmin":1,"source":"ngc"},
+      "values": []
+    },
+    {
+      "ask": "Centaurus A", "type": "galaxy", "also": ["NGC 5128"], "at": {"ra":201.3651,"dec":-43.0191,"within_arcmin":1,"source":"ngc"},
+      "values": []
+    },
+    {
+      "ask": "Bode's Galaxy", "type": "galaxy", "also": ["M81"], "at": {"ra":148.8882,"dec":69.0653,"within_arcmin":1,"source":"ngc"},
+      "values": []
+    },
+    {
+      "ask": "M13", "type": "star_cluster", "also": ["NGC 6205"], "at": {"ra":250.4235,"dec":36.4613,"within_arcmin":1,"source":"ngc"},
+      "values": [
+        {"quantity":"distance","from":"derived","value":7420,"unit":"pc","tolerance":1300,"source":"baumgardt","note":"2 sigma of SIMBAD's"}
+      ]
+    },
+    {
+      "ask": "Omega Centauri", "type": "star_cluster", "also": ["NGC 5139"], "at": {"ra":201.6912,"dec":-47.4769,"within_arcmin":1,"source":"ngc"},
+      "values": [
+        {"quantity":"distance","from":"derived","value":5430,"unit":"pc","tolerance":500,"source":"baumgardt","note":"2 sigma of SIMBAD's"}
+      ]
+    },
+    {
+      "ask": "47 Tucanae", "type": "star_cluster", "also": ["NGC 104"], "at": {"ra":6.0223,"dec":-72.0814,"within_arcmin":1,"source":"ngc"},
+      "values": [
+        {"quantity":"distance","from":"derived","value":4520,"unit":"pc","tolerance":350,"source":"baumgardt","note":"2 sigma of SIMBAD's"}
+      ]
+    },
+    {
+      "ask": "M15", "type": "star_cluster", "also": ["NGC 7078"], "at": {"ra":322.4932,"dec":12.1668,"within_arcmin":1,"source":"ngc"},
+      "values": []
+    },
+    {
+      "ask": "Orion Nebula", "type": "nebula", "also": ["M42","NGC 1976"], "at": {"ra":83.8187,"dec":-5.3897,"within_arcmin":2,"source":"ngc"},
+      "values": []
+    },
+    {
+      "ask": "Crab Nebula", "type": "nebula", "also": ["M1","NGC 1952"], "at": {"ra":83.6332,"dec":22.0145,"within_arcmin":1,"source":"ngc"},
+      "values": []
+    },
+    {
+      "ask": "Ring Nebula", "type": "nebula", "also": ["M57"], "at": {"ra":283.3959,"dec":33.0286,"within_arcmin":1,"source":"ngc"},
+      "values": []
+    },
+    {
+      "ask": "Helix Nebula", "type": "nebula", "also": ["NGC 7293"], "at": {"ra":337.4107,"dec":-20.8373,"within_arcmin":1,"source":"ngc"},
+      "values": []
+    },
+    {
+      "ask": "Dumbbell Nebula", "type": "nebula", "also": ["M27"], "at": {"ra":299.9016,"dec":22.721,"within_arcmin":1,"source":"ngc"},
+      "values": []
+    },
+    {
+      "ask": "Eagle Nebula", "type": "star_cluster", "also": ["M16","NGC 6611"], "at": {"ra":274.7007,"dec":-13.8072,"within_arcmin":3,"source":"ngc"},
+      "values": []
+    },
+    {
+      "ask": "Tarantula Nebula", "type": "nebula", "also": [], "at": {"ra":84.6765,"dec":-69.1009,"within_arcmin":2,"source":"ngc"},
+      "values": []
+    },
+    {
+      "ask": "Pleiades", "type": "star_cluster", "also": ["M45"],
+      "values": [
+        {"quantity":"distance","from":"derived","value":136.2,"unit":"pc","tolerance":3.6,"source":"pleiades"}
+      ]
+    },
+    {
+      "ask": "Hyades", "type": "star_cluster",
+      "values": [
+        {"quantity":"distance","from":"derived","value":47.03,"unit":"pc","tolerance":0.8,"source":"hyades"}
+      ]
+    },
+    {
+      "ask": "Crab Pulsar", "type": "star", "also": ["PSR B0531+21"],
+      "values": [
+        {"quantity":"distance","from":"derived","value":1900,"unit":"pc","tolerance":600,"source":"crab","note":"2 sigma"}
+      ]
+    },
+    {
+      "ask": "Cygnus X-1", "type": "star", "also": ["HD 226868"],
+      "values": [
+        {"quantity":"distance","from":"derived","value":2220,"unit":"pc","tolerance":180,"source":"cygx1"}
+      ]
+    }
+  ]
+}

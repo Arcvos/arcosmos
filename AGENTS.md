@@ -4693,6 +4693,7 @@ pnpm deploy         # the API, the frontend and the monitor
 pnpm test           # the API's suite, the monitor's and the npm packages' (pnpm --filter api test:watch to rerun on change)
 pnpm check:packages # the rules between the npm packages, and that the API and apps use them
 pnpm check:design   # that every page is made of the one design system (frontend/DESIGN.md)
+pnpm check:data     # well-known objects' values against published ones (Checking the data)
 pnpm check:models   # the formal models, in under a minute (`pnpm check:models map` for some)
 pnpm changeset      # describe a change to an npm package, for its version and changelog
 pnpm version-packages   # a release's versions: the changesets', then the Python SDK takes the SDK's
@@ -4924,6 +4925,31 @@ home page; the footer links it on every page, and the sign-in page too.
 
   The policy promises an answer within 30 days.
 - **No terms of service yet** (the user's call): only the privacy policy is linked.
+
+## Checking the data
+
+`pnpm check:data` (2026-12-28, ARC-27) asks the API about 141 well-known objects and compares
+what it says with published values: the Sun and planets, the brightest and nearest stars,
+giants, white dwarfs, exoplanets, clusters, nebulae and galaxies.
+
+- **Run it** with a key in `ARCOSMOS_API_KEY` against the local API, or `--base
+  https://api.arcosmos.space` for production. About 40 s cold, a second or two cached; it exits
+  1 on a failure. Run it after an ingest, an identity sync or a change to `derived.ts`.
+  `--failures` prints only what's wrong, `--only sirius` one object.
+- **What it checks** (`scripts/check-data.mjs`, `scripts/check-data/compare.mjs`): that every
+  spelling finds the same object; its type, and an identifier or a position that tells it from
+  a namesake; each expected value; and that every derived value and its error follow from its
+  inputs, worked out again apart from the API's code.
+- **What's expected is data**, `scripts/check-data/expected.json`: each value with its
+  tolerance, its source and a note. The rules:
+  - copy a value from a source you have open, never from memory, and prefer one the API
+    doesn't copy itself. Where the API does copy the paper, a tolerance of 0 checks the copy;
+  - set the tolerance from both errors and the papers' real scatter, never from the API's
+    answer;
+  - `open` marks a known disagreement that waits for a decision, naming it. It doesn't fail
+    the run, but fails once the values agree, so the mark is taken out.
+- CI runs its unit tests and checks the file's form (`node --test scripts/check-data/compare.test.mjs`), not
+  the check itself, which needs the database.
 
 ## Formal models
 

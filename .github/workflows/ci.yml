@@ -53,6 +53,10 @@ jobs:
       # That every page is made of the one design system (frontend/DESIGN.md).
       - name: The design system
         run: pnpm check:design
+      # The comparing half of pnpm check:data, and its data file's form. The check itself needs
+      # the loaded database.
+      - name: The data check's own tests
+        run: node --test scripts/check-data/compare.test.mjs
 
       - name: Monitor types and tests
         run: |
