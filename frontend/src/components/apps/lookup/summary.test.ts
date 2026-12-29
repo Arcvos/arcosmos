@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 import type { CatalogInfo, Measurement } from "api/rpc";
 import type { Portrait } from "#/components/apps/portrait/portrait";
+import { assumedDistancePc } from "#/components/apps/sizes/radius";
 import { distanceOf, summaryDescription, summaryOf } from "./summary";
 import type { Classification, ObjectData } from "./types";
 
@@ -237,5 +239,63 @@ describe("a summary as a page's description", () => {
       "One two. Three four.",
     );
     expect(summaryDescription([])).toBeNull();
+  });
+});
+
+describe("a published radius's own distance", () => {
+  const MU_CEP = "Assumes d = 641 +148/-144 pc: Perrin et al.'s comparison with Betelgeuse.";
+  const published = (note: string | null) => ({
+    ...measurement("radius", 972, "R_sun", 228, "literature"),
+    ...(note === null ? {} : { note }),
+  });
+  /** The summary of a star shown at 1,375 pc, with a radius of that note. */
+  const summary = (note: string | null) => {
+    const shown = measurement("parallax", 0.7272, "mas", 0.0806, "simbad");
+    const derived = [{ quantity: "distance", value: 1375, unit: "pc", inputs: [shown] }];
+    return summaryOf({
+      object: object({
+        measurements: [shown, published(note)],
+        derived: derived as unknown as ObjectData["derived"],
+      }),
+      catalogs: CATALOGS,
+      portrait: SUPERGIANT,
+      classifications: [],
+      sun: false,
+    }).join(" ");
+  };
+
+  it("is said where the star is shown at another", () => {
+    expect(summary(MU_CEP)).toContain(
+      "That radius assumes a distance of about 641 pc (2,090 light-years), not the one this page gives, so the two don't belong together.",
+    );
+  });
+
+  it("isn't where the two agree, or the note names none", () => {
+    for (const note of ["Assumes d = 1.3 kpc.", "Table 4.", null]) {
+      expect(summary(note)).not.toContain("don't belong together");
+    }
+  });
+
+  it("is read from every radius's note in the compilation that names one", () => {
+    const file = new URL("../../../../../ingest/curated/literature.toml", import.meta.url);
+    const values = readFileSync(file, "utf8").split("[[star.values]]");
+    const notes = values
+      .filter((v) => /quantity = "radius"/.test(v))
+      .map((v) => /^ *note = "(.*)"$/m.exec(v)?.[1] ?? "")
+      .filter((note) => note.includes("Assumes"));
+    expect(notes.length).toBeGreaterThan(40);
+    const unread = notes.filter((note) => assumedDistancePc({ note }) === null);
+    // One gives a distance modulus alone.
+    expect(unread).toEqual([expect.stringContaining("Assumes (m-M)0 = 11.0.")]);
+    expect(assumedDistancePc({ note: MU_CEP })).toBe(641);
+    expect(
+      assumedDistancePc({ note: "Assumes a parallax of 10.55 ± 0.56 mas, whose…" }),
+    ).toBeCloseTo(94.79, 2);
+    expect(assumedDistancePc({ note: "Assumes Cep OB2-A at (m-M)0 = 9.7, about 871 pc." })).toBe(
+      871,
+    );
+    expect(assumedDistancePc({ note: "Assumes Asaki et al. 2010's parallax, 1,470 pc." })).toBe(
+      1470,
+    );
   });
 });

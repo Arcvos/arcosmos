@@ -32,7 +32,8 @@ import { CompareLink, ObjectActions } from "./ObjectActions";
 import { RadiusBlock } from "./RadiusBlock";
 import { RelationsPanel } from "./RelationsPanel";
 import { SourcesPanel } from "./SourcesPanel";
-import { derivedDistanceNote, summaryOf } from "./summary";
+import { otherDistancePc, starRadius } from "#/components/apps/sizes/radius";
+import { derivedDistanceNote, otherDistanceSentence, summaryOf } from "./summary";
 import type { ObjectBody, ObjectData, Related } from "./types";
 
 /**
@@ -137,6 +138,10 @@ export function ObjectView({
     ? `Type from ${catalogShortName(object.object_type_source.catalog, catalogs)}`
     : undefined;
 
+  // The card gives the distance and the radius side by side.
+  const radius = portrait ? starRadius(object, { sun: isSun(object), whiteDwarf }) : null;
+  const other = radius?.kind === "published" ? otherDistancePc(object, radius.measurement) : null;
+
   const header: PanelHeader = {
     lead: "Object lookup",
     title: object.canonical_name,
@@ -185,6 +190,7 @@ export function ObjectView({
       searchLabel="Object name or identifier"
       submitLabel="Look up"
       header={header}
+      notices={other === null ? [] : [{ tone: "info", text: otherDistanceSentence(other, "The") }]}
       examples={examples}
       inline={inline}
       help={portrait && portrait.kind !== "black_hole" ? portraitHelp : undefined}

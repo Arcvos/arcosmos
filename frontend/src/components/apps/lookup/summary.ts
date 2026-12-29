@@ -20,6 +20,7 @@ import { portraitWithEstimate, type Estimate } from "#/components/apps/portrait/
 import { SUN, isSun, isWhiteDwarf, type Portrait } from "#/components/apps/portrait/portrait";
 import {
   EARTH_RADIUS_KM,
+  otherDistancePc,
   planetRadius,
   radiusEvidence,
   ratioAbout,
@@ -27,6 +28,7 @@ import {
   type Radius,
 } from "#/components/apps/sizes/radius";
 import { inProse } from "#/components/apps/head-text";
+import { LY_PER_PC } from "#/components/apps/nearby/space";
 import { preferredMeasurement } from "./facts";
 import type { Classification, ObjectData } from "./types";
 
@@ -100,6 +102,9 @@ function starSummary(input: SummaryInput): string[] {
     ? null
     : starRadius(object, { sun: false, whiteDwarf: isWhiteDwarf(portrait) });
   if (radius) sentences.push(radiusSentence(radius, catalogs));
+  // Published at another distance than the one above: said, or the two would read as a pair.
+  const other = radius?.kind === "published" ? otherDistancePc(object, radius.measurement) : null;
+  if (other !== null) sentences.push(otherDistanceSentence(other));
 
   const temperature = preferredMeasurement(object, "effective_temperature");
   if (temperature && typeof temperature.value === "number" && !temperature.limit) {
@@ -112,6 +117,15 @@ function starSummary(input: SummaryInput): string[] {
     );
   }
   return sentences;
+}
+
+/** That a published radius was worked out at another distance than the star's shown one. */
+export function otherDistanceSentence(pc: number, which: "That" | "The" = "That"): string {
+  const ly = groupThousands(roundToSignificant(pc * LY_PER_PC));
+  return (
+    `${which} radius assumes a distance of about ${groupThousands(roundToSignificant(pc))} pc (${ly} ` +
+    "light-years), not the one this page gives, so the two don't belong together."
+  );
 }
 
 /** How wide a star is beside the Sun, and how that was found. */
