@@ -1,5 +1,6 @@
 // The star size instrument's situation, made by hand for the tests of its lab interface and of
-// the labs that use it: the values the API gave on 2026-12-20.
+// the labs that use it: the values the API gave on 2026-12-20, and Aldebaran's on 2026-12-28, at
+// Richichi & Roccatagliata 2005's width.
 import type { Situation, StarFacts } from "./lab";
 import { eclipticLatitude, fadeMs, moonRate, type Measured } from "./moon";
 import { SAME_DISTANCE } from "./rows";
@@ -64,7 +65,7 @@ export function shownSituation(stars: Partial<Situation["stars"]> = {}): Situati
   return {
     stars: {
       Arcturus: star("Arcturus", [20.95, 0.2], [36.717, 0.223], [25.357, 0.287]),
-      Aldebaran: star("Aldebaran", [21.099, 0.21], [66.645, 1.06], [46.352, 0.87]),
+      Aldebaran: star("Aldebaran", [20.58, 0.03], [66.645, 1.06], [45.212, 0.71]),
       Sirius: star("Sirius", [5.993, 0.108], [8.601, 0.005], [1.6992, 0.031]),
       Rigel: star("Rigel", [2.606, 0.009], [862.8, 77], [74.124, 6.6]),
       Betelgeuse: star("Betelgeuse", [42.49, 0.06], [562.34, 38.8], [787.7, 54.3]),

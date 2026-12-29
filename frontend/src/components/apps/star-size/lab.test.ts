@@ -113,7 +113,7 @@ describe("situationOf", () => {
 
 describe("what a question works out", () => {
   it("compares two stars by the angle and the distance alike", () => {
-    expect(timesAsWide(SHOWN, "Aldebaran", "Arcturus")).toBeCloseTo(1.828, 3);
+    expect(timesAsWide(SHOWN, "Aldebaran", "Arcturus")).toBeCloseTo(1.783, 3);
     expect(timesAsWide(SHOWN, "Rigel", "Sirius")).toBeCloseTo(43.6, 1);
     // The true ratio is the ratio of what they look like times the ratio of their distances.
     const worked =
@@ -144,6 +144,6 @@ describe("what a question works out", () => {
   });
 
   it("holds a quarter up against a star", () => {
-    expect(quarterKm(SHOWN, "Aldebaran")).toBeCloseTo(237.2, 0);
+    expect(quarterKm(SHOWN, "Aldebaran")).toBeCloseTo(243.2, 0);
   });
 });

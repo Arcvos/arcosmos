@@ -1060,6 +1060,36 @@ name = "* alf Boo"
   bibcode = "2015A&A...582A..49H"
   note = "Table 10, the Gaia FGK benchmark stars' fundamental values. Its log g there, 1.64 ± 0.09, is marked uncertain, not for calibration."
 
+# --- Aldebaran (alf Tau) ----------------------------------------------------------------
+# JMDC's copy holds no measurement of Aldebaran after 2003, so its radius came from
+# Mozurkewich et al. 2003's 21.10 ± 0.21 mas at 800 nm. Richichi & Roccatagliata 2005 timed
+# lunar occultations and combined telescopes of the VLT Interferometer, in the near-infrared,
+# where the darkening toward the star's edge matters least. Their width is ten times as
+# precise, and it is the one the Gaia FGK benchmark stars adopt (Heiter et al. 2015, Table 4,
+# which lists Mozurkewich et al.'s and di Benedetto & Rabbia 1987's 20.2 ± 0.3 mas in K as
+# other measurements). Its radius is computed at SIMBAD's parallax.
+
+[[star]]
+name = "* alf Tau"
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 20.58
+  error = 0.03
+  unit = "mas"
+  basis = "Lunar occultations at 2.22 and 3.55 µm (TIRGO, 1998) and VLTI/VINCI interferometry in the K band (2002-2003), combined, limb-darkened by a model ratio"
+  bibcode = "2005A&A...433..305R"
+  note = "Table 4. The adopted uniform disk is 19.96 ± 0.03 mas, the weighted average of the occultations' 19.95 ± 0.03 and the interferometry's 19.98 ± 0.05; the limb-darkened width takes a uniform-disk to limb-darkened ratio of 0.97 from Kurucz models. With the bolometric flux, the paper derives a temperature of 3934 ± 41 K; Heiter et al. 2015 give 3927 ± 40 K."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 44.2
+  error = 0.9
+  unit = "R_sun"
+  basis = "The limb-darkened width at the Hipparcos distance"
+  bibcode = "2005A&A...433..305R"
+  note = "Assumes d = 19.96 ± 0.38 pc (Hipparcos 1997)."
+
 # --- R Lep (Hind's Crimson Star) ---------------------------------------------------------
 # A carbon Mira of about 430 days. Gaia DR4's model gives it 3,771 K, from oxygen-rich
 # model atmospheres, which don't fit a carbon star; its measured temperatures are 2,050 to

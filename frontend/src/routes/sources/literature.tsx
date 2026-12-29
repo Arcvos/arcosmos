@@ -24,7 +24,7 @@ const FACTS: Fact[] = [
   { label: "Compiled by", value: "Arcosmos, from the papers cited for each value" },
   {
     label: "Covers",
-    value: "27 stars so far, most of them supergiants and hypergiants",
+    value: `${LITERATURE_STARS.length} stars so far, most of them supergiants and hypergiants`,
   },
   { label: "In Arcosmos", value: "Hosted in full, each change a new release" },
   { label: "Credit", value: "The paper given for each value" },

@@ -16,10 +16,11 @@ import {
 } from "./model";
 import { SAME_DISTANCE } from "./rows";
 
-// The rows' stars as the API gave them on 2026-12-20, with their radii in solar radii.
+// The rows' stars as the API gave them on 2026-12-20 (Aldebaran's on 2026-12-28), with their radii
+// in solar radii.
 const STARS: (MeasuredStar & { radius: number })[] = [
   { mas: 20.95, ly: 36.717, radius: 25.357 }, // Arcturus
-  { mas: 21.099, ly: 66.645, radius: 46.352 }, // Aldebaran
+  { mas: 20.58, ly: 66.645, radius: 45.212 }, // Aldebaran
   { mas: 5.993, ly: 8.601, radius: 1.6992 }, // Sirius
   { mas: 2.606, ly: 862.8, radius: 74.124 }, // Rigel
 ];

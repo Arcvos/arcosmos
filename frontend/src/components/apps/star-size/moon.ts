@@ -77,6 +77,8 @@ const SUPERSEDED_NOTE = /updated in|different values/i;
 /**
  * A star's limb-darkened widths as measured, by method, oldest first: those published, with an
  * error, that the API's rules keep. A row's uniform disk is the one with its paper and method.
+ * A width that combines both methods counts for neither: Richichi & Roccatagliata 2005's for
+ * Aldebaran, from occultations and interferometry together.
  */
 export function widthsByMethod(measurements: Measurement[]): Record<Method, Measured[]> {
   const sameRow = (a: Measurement, b: Measurement) =>
@@ -96,8 +98,9 @@ export function widthsByMethod(measurements: Measurement[]): Record<Method, Meas
       const ratio = m.value / disk.value;
       if (ratio < 1 || ratio > MAX_LIMB_DARKENING_RATIO) continue;
     }
-    const method = (Object.keys(METHOD) as Method[]).find((k) => METHOD[k].test(m.basis ?? ""));
-    if (!method) continue;
+    const methods = (Object.keys(METHOD) as Method[]).filter((k) => METHOD[k].test(m.basis ?? ""));
+    if (methods.length !== 1) continue;
+    const [method] = methods;
     const mas = (value: number) => q(value, m.unit ?? "mas").to("mas").value;
     kept[method].push({ mas: mas(m.value), error: mas(error), year, basis: m.basis, bibcode });
   }

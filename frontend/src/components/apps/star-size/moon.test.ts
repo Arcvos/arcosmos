@@ -84,6 +84,14 @@ describe("widthsByMethod", () => {
       width(LD, 20, "spectrophotometry", "1999A&A...999..999X"),
       // The uniform disk itself.
       width(UD, 20.79, "lunar occultation, H'", "1982AJ.....87.1044R", 0.15),
+      // Both methods at once, as the literature compilation gives Richichi & Roccatagliata 2005's.
+      width(
+        LD,
+        20.58,
+        "Lunar occultations at 2.22 and 3.55 µm (TIRGO, 1998) and VLTI/VINCI interferometry in the K band (2002-2003), combined, limb-darkened by a model ratio",
+        "2005A&A...433..305R",
+        0.03,
+      ),
     ]);
     expect(found).toEqual({ moon: [], telescopes: [] });
   });

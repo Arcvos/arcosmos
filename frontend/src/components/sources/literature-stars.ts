@@ -16,6 +16,7 @@ export const LITERATURE_STARS: { name: string; q: string }[] = [
   { name: "Betelgeuse", q: "Betelgeuse" },
   { name: "Antares", q: "Antares" },
   { name: "Arcturus", q: "Arcturus" },
+  { name: "Aldebaran", q: "Aldebaran" },
   { name: "R Leporis", q: "R Lep" },
   { name: "R Sculptoris", q: "R Scl" },
   { name: "La Superba", q: "Y CVn" },

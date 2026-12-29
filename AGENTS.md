@@ -547,14 +547,14 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
     paper with its bibcode. It covers the famous red supergiants and hypergiants: VY CMa's
     diameter is in a paper JMDC lacks, μ Cep has no usable parallax, and Stephenson 2-18 has
     only a luminosity and a temperature.
-    - So far 27 stars: VY CMa, NML Cyg, S Per, UY Sct, KY Cyg, Westerlund 1-26, Stephenson
+    - So far 28 stars: VY CMa, NML Cyg, S Per, UY Sct, KY Cyg, Westerlund 1-26, Stephenson
       2-18, WOH G64, Alnilam, μ Cep, RW Cep, ρ Cas and the Pistol Star (2026-12-01), then
       Betelgeuse and Antares (2026-12-12), whose catalog radii rested on Hipparcos 2007's
       parallax and, for Antares, an 800 nm diameter, then Arcturus (2026-12-14), whose
       temperature no catalog gave: the Gaia FGK benchmark stars' 4,286 ± 35 K (Heiter et al.
       2015, Table 10). Its spectral type read as 4,487 K, too hot for a metal-poor giant.
       Then R Lep (2026-12-15), R Scl, Y CVn, KW Sgr, AH Sco, VX Sgr and HR 5171 A
-      (2026-12-17), and four white dwarfs (2026-12-18), all below.
+      (2026-12-17), four white dwarfs (2026-12-18) and Aldebaran (2026-12-28), all below.
       Research agents read each value in the paper itself (ar5iv, arXiv), quoting it; values
       they couldn't confirm, or converted themselves, were left out.
     - **R Lep** (Hind's Crimson Star, 2026-12-15, the user's call: a carbon Mira unusual
@@ -623,6 +623,22 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
         parallax, which should make the radius larger, and theirs is smaller (0.01232).
       - 40 Eri B goes by HD 26976: SIMBAD's `* omi02 Eri b`, a planet candidate at 40 Eri A,
         normalizes like `* omi02 Eri B`.
+    - **Aldebaran** (2026-12-28, the user's call, after the lab review): Richichi &
+      Roccatagliata 2005's 20.58 ± 0.03 mas, the width the Gaia FGK benchmark stars adopt
+      (Heiter et al. 2015, Table 4), where its radius came from JMDC's newest, Mozurkewich et
+      al. 2003's 21.10 ± 0.21 mas at 800 nm. JMDC's copy has nothing on it after 2003.
+      - It combines lunar occultations (2.2 and 3.6 µm) and VLTI interferometry (K band),
+        whose uniform disks agree: 19.95 ± 0.03 and 19.98 ± 0.05 mas. The limb-darkened
+        width is from their mean by a model ratio.
+      - So the star size lab's chart of the two methods leaves it out (`widthsByMethod`
+        counts a width whose basis names both for neither), and its light curve stays the
+        1984 occultation's. The Moon activity's keys give the 2005 values.
+      - Its radius goes from about 46.4 to 45.2 R☉, at SIMBAD's parallax. The paper's own,
+        44.2 ± 0.9 R☉, is at Hipparcos 1997's 19.96 pc.
+      - Production needs `pnpm ingest:prod literature`, then `identity`. Then the size
+        comparisons' pictures of Aldebaran (`arcturus-vs-aldebaran`,
+        `aldebaran-vs-betelgeuse`, `sun-vs-aldebaran`) hide until they are drawn again from
+        a site with production's data (`build-share-images.mjs --pairs …`).
     - μ Cep deliberately has no distance: Cep OB2 membership is disputed and the other
       distances come from comparing it with Betelgeuse, so it shows its first published
       radius (Montargès et al. 2019, 972 ± 228 R☉) instead of one derived from a guess.
