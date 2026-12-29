@@ -56,7 +56,7 @@ export function Message({
         className={cn("shrink-0", inset ? "mt-px size-4.5" : "mt-0.5 size-5", look.color)}
       />
       <div className="flex min-w-0 flex-1 flex-col items-start gap-2 text-sm leading-relaxed text-muted-foreground">
-        <p className={cn("leading-snug font-semibold", inset ? "text-sm" : "text-lg", look.title)}>
+        <p className={cn("leading-snug font-semibold wrap-anywhere", inset ? "text-sm" : "text-lg", look.title)}>
           {title}
         </p>
         {children}

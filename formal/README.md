@@ -46,6 +46,7 @@ size, but a pass says nothing about what only happens beyond it.
 | `monitor-alerts` | An outage is two emails: one when it starts, one when it ends |
 | `monitor-mail` | An alert that can't be sent is sent later: none lost, repeated or out of order |
 | `name-completion` | Enter picks a name only if the reader chose it since typing |
+| `home-request` | The home page's request box ends on the answer to the last request sent |
 | `resolver-choices` | Each line ends with the last candidate chosen for it |
 | `exploration` | A sphere counted as loaded has its stars on the map |
 | `measuring` | The distance shown is the picked star's own |

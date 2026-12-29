@@ -27,6 +27,7 @@ const DEFAULT_API_URL = "http://localhost:8787";
 
 /** Which of the site's apps makes a call, sent as X-Arcosmos-App and recorded with the request. */
 export type AppLabel =
+  | "home"
   | "lookup"
   | "system"
   | "resolve"

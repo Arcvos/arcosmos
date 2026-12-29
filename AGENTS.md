@@ -2082,7 +2082,8 @@ the shared component allows null wherever it is used.
   (`lookup`, `system`, `resolve`, `milky-way`, `sizes`, `hr`, `habitable-zone`, `constellations`,
   `classroom`, `api-keys`, `account`, `billing`, `lists` for the star lists, `sitemap` for
   the sitemap's object pages, `scale` for the scale-of-the-universe prototype, and `kepler`,
-  `magnitudes` and `planets` for the draft labs' instruments).
+  `magnitudes` and `planets` for the draft labs' instruments, and `home` for the home page's
+  request box).
 - Requests travel over the `API` service binding (`apiFetch` in `server/api.ts`), never a
   plain `fetch` to the API's URL. A Worker can't fetch another Worker on the same
   workers.dev subdomain or zone: it gets error 1042. `API_URL` is only the public address
@@ -2187,6 +2188,27 @@ http (HSTS, a year, for that host alone: no `includeSubDomains`, no preload).
 - **The API's** come from `securityHeaders` (`api/src/security-headers.ts`), first in
   `api/src/index.ts`: a policy that loads nothing. `/api/v1/docs` sets its own, and loads
   Scalar from the CDN only if it matches `SCALAR_INTEGRITY`, so a new version needs a new hash.
+
+**The home page's request box** (`#try`, `components/home/TryIt.tsx`, built 2026-12-29) lets a
+visitor with no account send `GET /objects/{name}` and read the answer. The hero's button leads
+to it.
+
+- **The site's key sends it** (`sendRequest` in `server/try-request.ts`, label `home`), under the
+  limits each visitor already has. It relays the status and the body as text, so the box shows
+  every answer as the API gave it: a 404 with its suggestions, a 300 with its candidates (each a
+  button that asks by id), a 429. `outcome.ts` reads them. Nothing answering is a message with
+  no status.
+- **The page never asks the API as it renders,** so it stays in the page cache and is up when the
+  API isn't. Before a request the box shows part of a real answer kept in `example-answer.ts`,
+  labelled as a shortened example. It leaves out object ids, which weren't checked against
+  production.
+- **The answer is `JsonTree`** (`components/docs/`): the lines `JSON.stringify` writes, folded as
+  an editor folds them, only those shown being drawn. A star's answer runs to 1,500 lines, most of
+  them its other names, so it opens on its measurements, one to a line (`openAtFirst` in
+  `json-rows.ts`). It colors JSON itself, in Shiki's Dark+ colors (a test holds them to it), so
+  the home page doesn't load Shiki.
+- Before the page hydrates, its form opens the object's page.
+- Only the last request sent is shown (`formal/models/home-request.tla.ts`).
 
 **Search engines** (begun 2026-12-05; the plan and its tracker are the Claude Doc
 [Arcosmos SEO audit](https://claude.ai/artifact/5ftxsXKBMLxHuTnBpKdbUq)). The free apps are
@@ -2566,7 +2588,8 @@ API client:
 
 **The search boxes complete names as they are typed** (`NameCompletionBox` in
 `components/apps/NameCompletion.tsx`, `completeNames` in `server/names.ts`, `GET /names`):
-the panel's box (lookup, system, the Milky Way map, H–R) and both of the size comparison's.
+the panel's box (lookup, system, the Milky Way map, H–R), both of the size comparison's, and the
+home page's request box.
 
 - The box stays a plain input in a GET form, so it works before the page hydrates; the list
   is an ARIA combobox popup (a Radix popover, portalled into a full-screen frame).

@@ -126,6 +126,9 @@ export function NameCompletionBox({
       } else if (event.key === "Enter" && open && active >= 0 && active < completions.length) {
         event.preventDefault();
         pick(completions[active]);
+      } else if (event.key === "Enter") {
+        // What was typed is submitted, so the list is done with, whether or not the page moves.
+        setDismissed(true);
       } else if (event.key === "Escape" && open) {
         event.preventDefault();
         event.stopPropagation();

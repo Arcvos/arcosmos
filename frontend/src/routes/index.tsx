@@ -4,6 +4,7 @@ import { cn } from "cn";
 import { AppCards } from "#/components/apps/AppCards";
 import { Flythrough } from "#/components/home/Flythrough";
 import { Hero } from "#/components/home/Hero";
+import { TryIt } from "#/components/home/TryIt";
 import { HOME_DESCRIPTION, HOME_TITLE, pageHead, siteUrl } from "#/lib/site";
 import { siteGraph } from "#/lib/structured-data";
 import { LINK } from "#/components/ui/looks";
@@ -24,6 +25,7 @@ function Home() {
     <main>
       <Hero />
       <Flythrough />
+      <TryIt />
       <AppsSection />
     </main>
   );

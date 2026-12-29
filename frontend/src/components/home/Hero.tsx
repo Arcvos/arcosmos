@@ -37,8 +37,8 @@ export function Hero() {
           or exoplanet by name: uncertainties kept, every value traced to its catalog release.
         </p>
         <Button variant="main" asChild size="xl">
-          <a href="#api">
-            See the API
+          <a href="#try">
+            Try the API
             <ArrowDownIcon />
           </a>
         </Button>

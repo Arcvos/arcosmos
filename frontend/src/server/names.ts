@@ -1,8 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { api, type AppLabel } from "./api";
 
-/** The apps whose search boxes complete names. */
+/** The apps whose search boxes complete names, and the home page's request box. */
 const APPS: ReadonlySet<AppLabel> = new Set([
+  "home",
   "lookup",
   "system",
   "milky-way",

@@ -107,7 +107,8 @@ buttons in them, too full for a table on a phone, are a list under `LIST_HEAD`, 
 (`tone="error"`), what was done (`tone="done"`), and `inset` only inside a card. `<Note>` for an
 aside in text.
 
-**Code.** `<Code>` in a line, `CodeBox` (`components/docs/`) for a block.
+**Code.** `<Code>` in a line, `CodeBox` (`components/docs/`) for a block, `JsonTree` (there too) for a
+whole API answer, which folds.
 
 ## Text
 

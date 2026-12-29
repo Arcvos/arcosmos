@@ -17,6 +17,7 @@ import {
 import { cn } from "cn";
 import { CardPart, Tile, Tiles } from "#/components/apps/viewport/card";
 import { CodeBox } from "#/components/docs/CodeBox";
+import { JsonTree } from "#/components/docs/JsonTree";
 import { CONTENTS_HEADING, CONTENTS_LINK, CONTENTS_LIST } from "#/components/docs/Contents";
 import { Method, Status } from "#/components/docs/http";
 import { ContentPage, PageHeading, PageSection } from "#/components/layout/ContentPage";
@@ -706,6 +707,11 @@ function Messages() {
 
 // --- Text -----------------------------------------------------------------------------------
 
+/** An answer for JsonTree to fold. */
+const ANSWER = {
+  data: { canonical_name: "Vega", measurements: [{ quantity: "parallax", value: 130.23 }] },
+};
+
 function TextParts() {
   return (
     <PageSection id="text" title="Text">
@@ -722,6 +728,7 @@ function TextParts() {
         label="Copy the example"
         code={`const star = await astro.objects.get("Betelgeuse");`}
       />
+      <JsonTree value={ANSWER} label="Example answer" title={<Status status="200" />} />
       <Accordion type="single" collapsible>
         <AccordionItem value="a">
           <AccordionTrigger>A question, folded</AccordionTrigger>
