@@ -113,7 +113,7 @@ export const BRIGHT_ROWS = [
   },
   {
     hip: 71683,
-    object: { id: "be1cf0cb-b9e3-46f9-a713-42b197a2655f", canonical_name: "Rigel Kentaurus" },
+    object: { id: "be1cf0cb-b9e3-46f9-a713-42b197a2655f", canonical_name: "Rigil Kentaurus" },
     nearby_star: { catalog: "cns5", record: "3627" },
     position: { ra: 219.9204081301028, dec: -60.83514521897498 },
     distance_from_sun: {
@@ -263,7 +263,7 @@ export const BRIGHT_ROWS = [
   },
   {
     hip: 68702,
-    object: { id: "3d263f58-9173-438e-8a62-97d1cbba308f", canonical_name: "Agena" },
+    object: { id: "3d263f58-9173-438e-8a62-97d1cbba308f", canonical_name: "Hadar" },
     nearby_star: null,
     position: { ra: 210.9560192034163, dec: -60.372978868942 },
     distance_from_sun: {
@@ -760,7 +760,7 @@ export const NEAR_ROWS = [
     },
     object: {
       id: "be1cf0cb-b9e3-46f9-a713-42b197a2655f",
-      canonical_name: "Rigel Kentaurus",
+      canonical_name: "Rigil Kentaurus",
       object_type: "star",
     },
     designations: {

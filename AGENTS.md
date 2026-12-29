@@ -954,14 +954,18 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
   - **An entry** names its object by `name`, an identifier the object already has (SIMBAD's
     or another of our catalogs') that names no other object once normalized: the Crab
     Nebula goes by NGC 1952, since a star in a cluster's catalog is also "M 1". It gives a
-    `display_name`, `aliases`, or both.
+    `display_name`, `aliases`, or both. It may also set the object's `object_type`: Sgr A*
+    is a `black_hole` by hand, since SIMBAD's main type for it, `X`, is an X-ray source, as
+    for 158,000 objects of every kind.
   - **A display name is the object's canonical name** (namespace `display_name`, first in
     `CANONICAL_NAME_ORDER`, method `curated_display_name`), and resolves. Where another
-    object has the same name, `name_match` in `resolve_identifier` prefers the object whose
-    own name the query is: "WR 104" is also TW CrB's identifier, "R136" NSV 308's ("R 136"),
+    object has the same name, resolution puts the object it is curated for first (`standing`,
+    under Names resolve, below): "WR 104" is also TW CrB's identifier, "R136" NSV 308's ("R 136"),
     "Sculptor Galaxy" the Sculptor dwarf's ("Scl Galaxy"), "M 25" a variable star's.
   - **An alias resolves to it without renaming it** (namespace `popular_name`, ranked last,
-    method `curated_alias`): "Tabby's Star", "Hind's Crimson Star", "Groombridge 34".
+    method `curated_alias`): "Tabby's Star", "Hind's Crimson Star", "Groombridge 34". It too
+    takes a name another object has (0029): "30 Doradus" is the Tarantula Nebula, where
+    SIMBAD gives "30 Dor" to R136, the cluster inside it.
   - **What it holds:**
     - the literature compilation's stars' names (above);
     - nearby stars' (below);
@@ -973,7 +977,12 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
       Galaxy, Andromeda for the Andromeda Galaxy), and open clusters by their Messier number
       (M 25 for IC 4725);
     - stars renamed from designations (Kepler-90 for KOI-351, R136a1, WR 104), and Albireo,
-      which SIMBAD misspells "Albereo".
+      which SIMBAD misspells "Albereo";
+    - six stars by their IAU names (below), and Kepler-90's planets b to h, which the archive
+      lists as KOI-351 b to h beside "Kepler-90 i";
+    - "40 Eridani A", "Beta Cygni", "Albireo A", "Epsilon Lyrae" and "Zeta Reticuli", which
+      SIMBAD has under other designations. The last two are pairs it has no object for, so
+      each is its brighter half by Hipparcos: eps02 Lyr and zet02 Ret.
   - **Not in it:**
     - designations written out ("UY Scuti" is completed, but the object is still shown as
       `UY Sct`; whether pages show them written out is undecided);
@@ -986,8 +995,8 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
   - `pnpm ingest names` checks the file (`sources/names.py`: no name twice, nor one object
     twice) and loads `names.entries`, a row per name. Identity sync links each entry by
     `name` as it links the literature compilation's stars (`_name_links`, `_link_names`).
-    It logs an entry that links to no single object, an alias that already resolves to its
-    object, and an alias another object has.
+    It logs an entry that links to no single object and an alias that already resolves to
+    its object; a name another object has is in the run's stats (`shared`).
   - **The local sync on 2026-12-17** renamed 77 objects (KOI-351 to Kepler-90, M 87* to
     M 87, CNS5 2194 to WISE 0855-0714). A renamed object's page moves with its slug, and its
     old address moves there with a 301 (`/objects/andromeda` to
@@ -1002,22 +1011,49 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
   - **An IAU name canonical naming would pass over:** among SIMBAD's proper names it takes
     the shortest, so μ Cep would be "Erakis", not the Garnet Star that the IAU's Working
     Group on Star Names approved on 2024-09-19 (decided by the user on 2026-12-06). Erakis
-    still resolves. That tie-break can pass over other stars' IAU names too. The lasting
-    fix, not built, is to host the IAU Catalog of Star Names and rank its names first.
+    still resolves.
+    - **All of its 2022-04-04 catalog's 451 names resolve** (2026-12-29, 282 before). SIMBAD
+      holds the ones it has no plain `NAME` for as `NAME-IAU Malmok`, 366 of them, planets'
+      and newer names included, and 0029 taught `normalize_identifier` that marker. Their
+      namespace is `name-iau`, which canonical naming doesn't read, so WASP-39 isn't
+      renamed Malmok. One, Mazaalai, SIMBAD misspells, so it is a curated alias.
+    - **Six stars are shown by theirs,** as display names, where SIMBAD's proper name is
+      another spelling or name: Rigil Kentaurus (was Rigel Kentaurus), Hadar (Agena), Alkaid
+      (Alcaid), Alpheratz (Sirrah), Meissa (Heka) and Celaeno (Celeno). The old names still
+      resolve.
+    - Left as they were: Altarf (the IAU's Tarf) and Asmidiske (Azmidi), and T CrB, E Hya
+      and G Sco, whose IAU names few use.
+    - The catalog itself isn't hosted: SIMBAD's copy follows the IAU's list with each
+      monthly refresh.
   - **Mapping catalog words in `normalize_identifier` instead** ("Lalande" to `LAL`) was
     ruled out: SIMBAD's `KR 60` is a radio source, not Kruger 60, and a changed function
     makes the next SIMBAD delta recompute all of `simbad.ident`'s keys, unless its migration
     recomputes the keys it changes and moves the releases' fingerprint, as 0025 does (under
     Names resolve, below).
   - **Production needs** `pnpm ingest:prod migrate` (0024, 0025), then
-    `pnpm ingest:prod literature`, `names` and `identity`, before the API's deploy.
+    `pnpm ingest:prod literature`, `names` and `identity`, before the API's deploy. Since
+    0029 the order matters: `migrate`, `names`, `identity`, then the API. The new API
+    orders by a column 0029 adds, while the old one works with it; and `identity` reads the
+    `object_type` column only a new `names` release has.
 - **Names resolve through `resolve_identifier`** (SQL, `db/migrations/0006`, `0016`): the query
   is normalized (`normalize_identifier`: case, spacing, punctuation, Greek letters and their
   names, constellation genitives), matched against our identifiers and SIMBAD's, and ranked by
-  confidence, then `letter_match`, then `name_match` (how closely the query matches the
-  object's own names), then `citations`. A tie on the first three is a 300
+  `standing`, then confidence, then `letter_match`, then `name_match` (how closely the query matches the
+  object's own names), then `citations`. A tie on all but the last is a 300
   `ambiguous_identifier`, unless citations break it (below); otherwise the best wins and the
   rest are `other_candidates`, each with its `citations`.
+  - **`standing`** (0029, 2026-12-29) is 1 for most candidates:
+    - **2 when the query is a name curated for the object** (display name or alias).
+    - **0 for an empty SIMBAD record beside the real object.** SIMBAD has 72,910 objects with
+      no position. Some are leftovers sharing a name with the object meant: `V* alf Aur`
+      beside Capella, so "alpha Aurigae" found nothing useful, nor did "pi Gruis", "delta
+      Lyrae", "delta1 Orionis" or "NGC 4258" (M 106).
+    - A record without a position gives way only to one with a position that the query names
+      more exactly, or as exactly if no fewer papers cite it: as SIMBAD writes the identifier, then but for capitals, then
+      without its marker. So `V* alf Aur` still finds the leftover, and "VV 34" isn't taken from
+      a galaxy by a variable star's position. It stays in `other_candidates`.
+    - Only 248 names are shared by a record with and one without a position, so nothing else
+      can change.
   - **Citations break ties** (`citations`, SIMBAD's `basic.nbref`, 0017): the first of tied
     candidates wins when SIMBAD lists at least 10 times as many publications for it as for
     the next (`CITATION_FACTOR` in `objects.ts`), and `resolution.chosen_by` says
@@ -4713,7 +4749,7 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
         Kentaurus, and the `how-near` step says so under its question.
       - The server asks for 6 more of the brightest (`BRIGHT_SPARE`), so 20 remain.
       - So the 20 brightest by Hp are the textbooks' 20 by V, Deneb 20th. `how-near` is 3
-        (Sirius, Rigel Kentaurus, Procyon).
+        (Sirius, Rigil Kentaurus, Procyon).
       - Deneb joins `most-light`'s tie at Hipparcos's 1,412 ly (models of the star say about
         2,600).
     - **Sirius takes its bright row's G, from its V** (`starsOf` in `model.ts`, 2026-12-28),

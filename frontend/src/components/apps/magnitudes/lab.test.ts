@@ -41,7 +41,7 @@ describe("the magnitudes instrument's stars", () => {
     expect(nearest).toHaveLength(LIST_SIZE);
     expect(unplaced).toEqual([]);
     expect(names(stars)).not.toContain("Sun");
-    // Sirius, Rigel Kentaurus and Procyon are rows of the nearby table: one star each.
+    // Sirius, Rigil Kentaurus and Procyon are rows of the nearby table: one star each.
     expect(stars).toHaveLength(2 * LIST_SIZE - 3);
     const sirius = starNamed(SHOWN, "Sirius");
     expect(sirius).toMatchObject({ key: "cns5:1676", brightRank: 1, nearRank: 6, gSource: "v" });
@@ -61,11 +61,11 @@ describe("the magnitudes instrument's stars", () => {
 
   it("count α Centauri once, as the eye sees it, so the brightest are the textbooks' 20", () => {
     const { stars, brightest, folded } = starsOf(BRIGHT_ROWS, NEAR_ROWS);
-    // Hipparcos measured Toliman (α Centauri B) apart, 19″ from Rigel Kentaurus (A).
+    // Hipparcos measured Toliman (α Centauri B) apart, 19″ from Rigil Kentaurus (A).
     expect(folded.filter((f) => f.group === "brightest")).toEqual([
       {
         name: "Toliman",
-        into: "Rigel Kentaurus",
+        into: "Rigil Kentaurus",
         group: "brightest",
         arcsec: expect.closeTo(19.1, 1),
       },
@@ -85,7 +85,7 @@ describe("the magnitudes instrument's stars", () => {
     // RECONS's 19 nearest star systems, in CNS5's order, Proxima Centauri apart from α Centauri.
     expect(names(listOf(SHOWN, "nearest"))).toEqual([
       "Proxima Centauri",
-      "Rigel Kentaurus",
+      "Rigil Kentaurus",
       "Barnard's star",
       "Wolf 359",
       "Lalande 21185",
@@ -194,7 +194,7 @@ describe("what the magnitudes instrument works out", () => {
   it("counts the nearest stars seen by eye", () => {
     expect(SHOWN.eye).toBe(6);
     expect(names(seenByEye(SHOWN, "nearest"))).toEqual([
-      "Rigel Kentaurus",
+      "Rigil Kentaurus",
       "Sirius",
       "Ran",
       "61 Cyg A",
@@ -214,7 +214,7 @@ describe("what the magnitudes instrument works out", () => {
 
   it("finds how few of the brightest are as near as the nearest", () => {
     expect(nearestReachLy(SHOWN)).toBeCloseTo(11.905, 2);
-    expect(names(brightestThatNear(SHOWN))).toEqual(["Sirius", "Rigel Kentaurus", "Procyon"]);
+    expect(names(brightestThatNear(SHOWN))).toEqual(["Sirius", "Rigil Kentaurus", "Procyon"]);
     const farther = brightestFarther(SHOWN);
     expect(farther).toHaveLength(17);
     expect(farther[0].name).toBe("Altair");
@@ -237,7 +237,7 @@ describe("what the magnitudes instrument works out", () => {
     expect(mostLight(SHOWN).name).toBe("Deneb");
     expect(names(mostLightTied(SHOWN))).toEqual(["Deneb", "Rigel", "Betelgeuse", "Antares"]);
     expect(timesTheSun(SHOWN, mostLight(SHOWN))).toBeCloseTo(44310, -1);
-    expect(names(outshineSun(SHOWN, "nearest"))).toEqual(["Rigel Kentaurus", "Sirius", "Procyon"]);
+    expect(names(outshineSun(SHOWN, "nearest"))).toEqual(["Rigil Kentaurus", "Sirius", "Procyon"]);
     expect(listOf(SHOWN, "nearest")[0].name).toBe("Proxima Centauri");
   });
 

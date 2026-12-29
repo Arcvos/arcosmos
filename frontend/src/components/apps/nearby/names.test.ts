@@ -8,7 +8,7 @@ describe("star names", () => {
       "Barnard's star",
       "Alula Australis",
       "Sirius B",
-      "Rigel Kentaurus",
+      "Rigil Kentaurus",
       "Sun",
     ]) {
       expect(isProperName(name), name).toBe(true);

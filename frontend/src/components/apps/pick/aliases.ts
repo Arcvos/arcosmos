@@ -35,7 +35,8 @@ export interface Identifier {
  * there), so those go by how they're written. Null for a kind not worth listing.
  */
 function kindOf({ identifier, namespace }: Identifier): Kind | null {
-  if (namespace === "popular_name" || namespace === "display_name") return "name";
+  // SIMBAD keeps the names the IAU approved apart, as name-iau: Malmok, for WASP-39.
+  if (["popular_name", "display_name", "name-iau"].includes(namespace)) return "name";
   if (namespace === "gaia_dr4" || namespace === "gaia_dr3") return "gaia";
   // SIMBAD's plain "gaia" is DR1's, whose ids no one uses now.
   if (namespace === "gaia") return null;

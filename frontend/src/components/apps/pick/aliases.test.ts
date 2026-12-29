@@ -38,6 +38,13 @@ describe("aliasesOf", () => {
     expect(aliasesOf(RIGEL, ["Rigel"])).toHaveLength(MAX_ALIASES);
   });
 
+  it("counts the IAU's name as a name", () => {
+    expect(aliasesOf(ids("name-iau:Malmok", "tic:TIC 181949561"), ["WASP-39"])).toEqual([
+      "Malmok",
+      "TIC 181949561",
+    ]);
+  });
+
   it("puts GJ and Gaia before the rest, and Gaia's newest release before its older ones", () => {
     const proxima = ids(
       "name:Proxima",

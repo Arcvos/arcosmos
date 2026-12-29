@@ -17,7 +17,7 @@ export const Route = createFileRoute("/docs/guides/nearby-stars")({
 const RIGEL_KENTAURUS = {
   object: {
     id: "be1cf0cb-b9e3-46f9-a713-42b197a2655f",
-    canonical_name: "Rigel Kentaurus",
+    canonical_name: "Rigil Kentaurus",
     object_type: "star",
     matched_by: "catalog_record",
   },
@@ -93,7 +93,7 @@ function NearbyStars() {
         </p>
         <Answer value={RIGEL_KENTAURUS} caption="One star of the answer, trimmed" />
         <p>
-          Rigel Kentaurus, α Centauri A and B together, is too bright for Gaia to measure, so it has
+          Rigil Kentaurus, α Centauri A and B together, is too bright for Gaia to measure, so it has
           no Gaia G. Its <Code>g_mag_from_hip</Code> is CNS5's G from Hipparcos, kept apart from
           Gaia's so no one mistakes it for a Gaia measurement. With <Code>has_planets=true</Code>,
           only stars with known planets are listed:

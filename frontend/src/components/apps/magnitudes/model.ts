@@ -12,7 +12,7 @@
 // so the three always agree.
 //
 // A star counts once as the eye sees it, in both lists: one too close to a brighter one for the
-// eye to split counts with it (foldCompanions). So α Centauri is one star, Rigel Kentaurus (A),
+// eye to split counts with it (foldCompanions). So α Centauri is one star, Rigil Kentaurus (A),
 // and the brightest are those of the textbooks' lists. Of the nearest, CNS5 gives some pairs one
 // row (α Centauri, EZ Aquarii) and others two (Sirius, 61 Cygni): counted so, each is one.
 //

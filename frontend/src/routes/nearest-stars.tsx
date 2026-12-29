@@ -155,7 +155,7 @@ function NearestStarsPage() {
           The list is the first rows of Arcosmos's nearby-stars table, which joins the Fifth
           Catalogue of Nearby Stars (CNS5) and the Gaia Catalogue of Nearby Stars out to about 100
           parsecs. Each row is one of the catalog's entries, so a close pair measured as one is one
-          row: Rigel Kentaurus is α Centauri A and B together, and Luhman 16 is two brown dwarfs.
+          row: Rigil Kentaurus is α Centauri A and B together, and Luhman 16 is two brown dwarfs.
         </p>
         <p>
           A distance is 1 over the parallax, and its uncertainty the parallax's, carried through to

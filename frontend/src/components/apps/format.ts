@@ -440,6 +440,7 @@ export function catalogInProse(id: string, catalogs: CatalogInfo[]) {
 
 const NAMESPACES: Record<string, string> = {
   name: "Names",
+  "name-iau": "IAU names",
   bayer_flamsteed: "Bayer / Flamsteed",
   variable_star: "Variable star",
   gaia_dr1: "Gaia DR1",

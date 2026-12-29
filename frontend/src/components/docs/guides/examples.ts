@@ -248,11 +248,11 @@ for star in data["stars"]:
   console.log(star.object?.canonical_name, quantity(star.distance, "length").to("ly").toString());
 }
 // Proxima Centauri 4.246459923404927 ± 0.00031072345382915606 ly
-// Rigel Kentaurus 4.321039450612533 ± 0.02352840078888713 ly, …`,
+// Rigil Kentaurus 4.321039450612533 ± 0.02352840078888713 ly, …`,
     python: `for star in astro.objects.nearby("Sun", radius="10 ly"):
     print(star["object"] and star["object"]["canonical_name"], quantity(star["distance"]).to("ly"))
 # Proxima Centauri 4.246459923404927 ± 0.00031072345382915606 lyr
-# Rigel Kentaurus 4.321039450612533 ± 0.02352840078888713 lyr, …`,
+# Rigil Kentaurus 4.321039450612533 ± 0.02352840078888713 lyr, …`,
   },
   nearbyHosts: {
     request: { path: "/objects/Sun/nearby", query: { radius: "20 ly", has_planets: "true" } },
