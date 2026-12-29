@@ -16,7 +16,7 @@ async function match(body: unknown) {
   return answer
 }
 
-interface SimbadStar { oid: string; ra: number; dec: number; pmra: number; pmdec: number; plx: number | null; rv: number | null }
+interface SimbadStar { oid: string; ra: number; dec: number; pmra: number; pmdec: number; plx: number | null; rv: number | null; coo_err_maj?: number; pm_err_maj?: number }
 
 /** Where a SIMBAD star (J2000) is at `epoch`, by the library's motion (Astropy's apply_space_motion). */
 function movedTo(star: SimbadStar, epoch: number) {
@@ -72,7 +72,7 @@ describeWithDatabase('POST /sky/match', () => {
   it('moves a fast star by its space motion to the position\'s epoch', async () => {
     const sql = database()
     const [star] = await sql<SimbadStar[]>`
-      select oid::text, ra, dec, pmra, pmdec, plx_value as plx, rvz_radvel as rv
+      select oid::text, ra, dec, pmra, pmdec, plx_value as plx, rvz_radvel as rv, coo_err_maj, pm_err_maj
       from simbad.basic where main_id = 'NAME Barnard''s star'`
     expect(star.plx).toBeGreaterThan(0)
     expect(star.rv).not.toBeNull()
@@ -90,6 +90,10 @@ describeWithDatabase('POST /sky/match', () => {
       expect(found.moved).toMatchObject({ epoch, proper_motion: { ra: star.pmra, dec: star.pmdec, unit: 'mas/yr' } })
       expect(found.moved.ra).toBeCloseTo(at.ra, 9)
       expect(found.moved.dec).toBeCloseTo(at.dec, 9)
+      // The position's larger error and the proper motion's over the years moved, in quadrature.
+      expect(found.moved.uncertainty).toEqual({ kind: 'symmetric', value: expect.any(Number), unit: 'mas' })
+      expect(found.moved.uncertainty.value)
+        .toBeCloseTo(Math.hypot(star.coo_err_maj!, star.pm_err_maj! * (epoch - 2000)), 6)
     }
     // At J2000 the star is where SIMBAD puts it, about 166" away, so it isn't within 1".
     const then = body.data[2]

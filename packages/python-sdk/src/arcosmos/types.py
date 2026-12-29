@@ -2727,11 +2727,19 @@ class MovedPosition(TypedDict):
     epoch: float
     """The epoch it was moved to: the position's."""
     proper_motion: MovedPositionProperMotion
-    uncertainty: float | None
+    uncertainty: MovedPositionUncertainty | None
     """
-    One sigma, in mas: the position's larger error and its proper motion's larger error times the
-    years moved, added in quadrature. Null when SIMBAD lacks either error.
+    One sigma: the position's larger error and its proper motion's larger error times the years
+    moved, added in quadrature. Null when SIMBAD lacks either error.
     """
+
+
+class MovedPositionUncertainty(TypedDict):
+    """A one-sigma error on the sky, in mas."""
+
+    kind: Literal["symmetric"]
+    value: float
+    unit: Literal["mas"]
 
 
 class UnmatchedPosition(TypedDict):

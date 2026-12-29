@@ -1614,8 +1614,14 @@ export interface Schemas {
       dec: number
       unit: 'mas/yr'
     }
-    /** One sigma, in mas: the position's larger error and its proper motion's larger error times the years moved, added in quadrature. Null when SIMBAD lacks either error. */
-    uncertainty: number | null
+    /** One sigma: the position's larger error and its proper motion's larger error times the years moved, added in quadrature. Null when SIMBAD lacks either error. */
+    uncertainty: Schemas['MovedPositionUncertainty'] | null
+  }
+  /** A one-sigma error on the sky, in mas. */
+  MovedPositionUncertainty: {
+    kind: 'symmetric'
+    value: number
+    unit: 'mas'
   }
   /** No object lies within the radius. */
   UnmatchedPosition: {

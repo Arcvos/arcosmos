@@ -93,6 +93,13 @@ const QueryEchoSchema = z.object({
   epoch: z.number().openapi({ description: `The epoch used: as sent, or ${SIMBAD_EPOCH}.` }),
 }).openapi('MatchQuery', { description: 'The position as sent.' })
 
+// Not the shared SymmetricUncertainty: that is in its value's unit, and a position's is degrees.
+const MovedPositionUncertaintySchema = z.object({
+  kind: z.literal('symmetric'),
+  value: z.number().openapi({ example: 8.2 }),
+  unit: z.literal('mas'),
+}).openapi('MovedPositionUncertainty', { description: 'A one-sigma error on the sky, in mas.' })
+
 const MovedPositionSchema = z.object({
   ra: z.number(),
   dec: z.number(),
@@ -104,8 +111,8 @@ const MovedPositionSchema = z.object({
     dec: z.number(),
     unit: z.literal('mas/yr'),
   }),
-  uncertainty: z.number().nullable().openapi({
-    description: 'One sigma, in mas: the position\'s larger error and its proper motion\'s larger error times the '
+  uncertainty: orNull(MovedPositionUncertaintySchema).openapi({
+    description: 'One sigma: the position\'s larger error and its proper motion\'s larger error times the '
       + 'years moved, added in quadrature. Null when SIMBAD lacks either error.',
   }),
 }).openapi('MovedPosition', {
@@ -557,7 +564,7 @@ function toMatch(row: MatchRow, epoch: number): PositionMatch | null {
           epoch,
           proper_motion: { ra: row.pmra!, dec: row.pmdec!, unit: 'mas/yr' },
           uncertainty: row.coo_err_maj !== null && row.pm_err_maj !== null
-            ? Math.hypot(row.coo_err_maj, row.pm_err_maj * Math.abs(row.dt))
+            ? { kind: 'symmetric', value: Math.hypot(row.coo_err_maj, row.pm_err_maj * Math.abs(row.dt)), unit: 'mas' }
             : null,
         }
       : null,

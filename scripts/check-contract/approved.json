@@ -1,1 +1,7 @@
-[]
+[
+ {
+  "break": "MovedPosition.uncertainty: type number → object",
+  "reason": "It was a bare number of mas, the only uncertainty without a kind and a unit. Changed before v1's launch, while nobody used the API.",
+  "approved": "2026-12-29, the owner"
+ }
+]

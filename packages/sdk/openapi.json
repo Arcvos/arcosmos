@@ -7208,11 +7208,15 @@
             ]
           },
           "uncertainty": {
-            "type": [
-              "number",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MovedPositionUncertainty"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "description": "One sigma, in mas: the position's larger error and its proper motion's larger error times the years moved, added in quadrature. Null when SIMBAD lacks either error."
+            "description": "One sigma: the position's larger error and its proper motion's larger error times the years moved, added in quadrature. Null when SIMBAD lacks either error."
           }
         },
         "required": [
@@ -7225,6 +7229,33 @@
           "uncertainty"
         ],
         "description": "Derived: `position` moved to the epoch of the position matched by SIMBAD's proper motion, and its parallax and radial velocity where SIMBAD gives them: along a straight line in space, with the perspective and light-time effects, as Astropy's apply_space_motion and ERFA's pmsafe move a star. The separation is measured from here."
+      },
+      "MovedPositionUncertainty": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "symmetric"
+            ]
+          },
+          "value": {
+            "type": "number",
+            "example": 8.2
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "mas"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "value",
+          "unit"
+        ],
+        "description": "A one-sigma error on the sky, in mas."
       },
       "UnmatchedPosition": {
         "type": "object",
