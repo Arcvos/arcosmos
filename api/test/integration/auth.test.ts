@@ -2,9 +2,11 @@
 // the site's origin (AUTH_URL, https://arcosmos.test in the suite), against the auth_
 // tables. A provider's own pages can't be reached from a test, so signing in stops at the
 // redirect to it; sessions are written straight to the database (test/sessions.ts).
+import { exports } from 'cloudflare:workers'
 import { afterAll, expect, it } from 'vitest'
-import { apiWithBindings, closeDatabase, database, describeWithDatabase } from '../helpers.ts'
+import { apiWithBindings, closeDatabase, database, describeWithDatabase, fakeLimiter } from '../helpers.ts'
 import { deleteTestUsers, signIn } from '../sessions.ts'
+import { UNUSED_PATHS } from '../../src/auth.ts'
 
 const SITE = 'https://arcosmos.test'
 /** The session cookie's name for an https origin. */
@@ -45,6 +47,62 @@ describeWithDatabase('the session', () => {
     expect(response.status).toBe(200)
     const rows = await database()`select 1 from auth_session where token = ${session.token}`
     expect(rows).toEqual([])
+  })
+})
+
+describeWithDatabase('what /auth answers', () => {
+  it('is nothing the site doesn\'t use, even to someone signed in', async () => {
+    const session = await signIn()
+    const headers = { cookie: `${SESSION_COOKIE}=${session.cookie}`, origin: SITE, 'content-type': 'application/json' }
+    for (const path of UNUSED_PATHS) {
+      for (const init of [{ headers }, { method: 'POST', headers, body: '{}' }]) {
+        // Answered as text, so not through auth(), which reads JSON.
+        const response = await exports.default.fetch(new Request(`${SITE}/auth${path}`, init))
+        expect(response.status, path).toBe(404)
+      }
+    }
+  })
+
+  it('sets the session cookie for its host alone, out of scripts\' reach', async () => {
+    const session = await signIn()
+    const { response } = await auth('/sign-out', {
+      method: 'POST',
+      headers: { cookie: `${SESSION_COOKIE}=${session.cookie}`, origin: SITE, 'content-type': 'application/json' },
+      body: '{}',
+    })
+    const cookie = response.headers.getSetCookie().find((c) => c.startsWith(SESSION_COOKIE))!
+    for (const flag of [/; HttpOnly/i, /; Secure/i, /; SameSite=Lax/i, /; Path=\//i]) expect(cookie).toMatch(flag)
+    expect(cookie).not.toMatch(/; Domain=/i)
+  })
+
+  it('refuses a change another site asks for with the cookie', async () => {
+    const session = await signIn()
+    const { response } = await auth('/sign-out', {
+      method: 'POST',
+      headers: { cookie: `${SESSION_COOKIE}=${session.cookie}`, origin: 'https://evil.example', 'content-type': 'application/json' },
+      body: '{}',
+    })
+    expect(response.status).toBe(403)
+    expect(await database()`select 1 from auth_session where token = ${session.token}`).toHaveLength(1)
+  })
+
+  it('sends nobody on to another site after signing in', async () => {
+    for (const callbackURL of ['https://evil.example/', '//evil.example', '/\\evil.example']) {
+      const { response } = await auth('/sign-in/social', {
+        method: 'POST',
+        headers: { origin: SITE, 'content-type': 'application/json' },
+        body: JSON.stringify({ provider: 'github', callbackURL }),
+      }, { GITHUB_CLIENT_ID: 'test-client', GITHUB_CLIENT_SECRET: 'test-secret' })
+      expect(response.status, callbackURL).toBe(403)
+    }
+  })
+
+  it('counts an IPv6 connection as one visitor', async () => {
+    const limiter = fakeLimiter(true)
+    for (const address of ['2001:db8:1:2::1', '2001:db8:1:2:ffff::9']) {
+      await auth('/get-session', { headers: { 'cf-connecting-ip': address } }, { RL_SIGN_IN: limiter })
+    }
+    expect(new Set(limiter.keys)).toEqual(new Set(['2001:db8:1:2::/64']))
   })
 })
 

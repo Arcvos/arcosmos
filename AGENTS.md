@@ -1686,6 +1686,11 @@ Checkout, and changes plan, cancels or updates a card in Stripe's billing portal
   - Sign-in traffic is limited per visitor address on its own binding, `RL_SIGN_IN` (60 per
     10 s). Better Auth's own limiter is off: it counts in memory, and each request builds a new
     instance.
+- **Better Auth's routes the site doesn't use are 404s** (`UNUSED_PATHS` in `auth.ts`): changing
+  a user, linking accounts, passwords, reading a provider's token. Using one means taking it off
+  that list.
+- **Where sign-in goes on to** (`?redirect=`) is read by `ownPath` (`frontend/src/lib/sign-in.ts`),
+  which keeps it on this site. Read any other address a link can carry the same way.
 - **Each request builds its own Better Auth instance** around its own connection on
   `HYPERDRIVE_FRESH`, since a Workers connection belongs to its request. Schema validation is
   off, or every request would introspect the database.
@@ -2117,6 +2122,29 @@ every 10 minutes, and neither the API nor the database sees it. `X-Page-Cache` s
 - Checked with `vp preview` on 2026-12-06: pages, redirects and the star lists were kept and
   served as hits; `/account` and a signed-in visitor's requests weren't; pages showing the
   API's 429 weren't.
+
+**Security headers** (2026-12-29). Every answer refuses framing, sniffing and, over https, plain
+http (HSTS, a year, for that host alone: no `includeSubDomains`, no preload).
+
+- **The site's** are set by `withSecurityHeaders` (`server/security-headers.ts`), around
+  everything the Worker's entry answers on both hosts: pages, redirects, errors, page-cache
+  hits, relayed answers. Files served without the Worker take theirs from `public/_headers`.
+- **Scripts run by nonce.** A page's Content-Security-Policy allows the site's own files and the
+  inline scripts carrying its response's nonce, which the router writes (`ssr.nonce` in
+  `router.tsx`). The page cache puts a new one in each hit. So never add an inline script by
+  hand, an `onclick` attribute or `eval`: it won't run. JSON-LD isn't a script and needs no
+  nonce.
+- **Inline styles are allowed:** React writes style attributes, which no nonce covers, and Radix
+  and Scalar add `<style>` elements.
+- **A page that loads from a new host** needs it in `pagePolicy`: so far Google Fonts, the
+  octree, the API's address (Scalar's requests) and Google's and GitHub's profile pictures. The
+  list is for every page, since a page reached by a link keeps the policy the visit began with.
+- **The policy is on in development too,** so what it stops shows in the browser's console.
+  Scalar logs one: Zod asks whether `eval` works, is told no, and goes on without it.
+- **No Cross-Origin-Opener-Policy:** an app may open `/connect` in a window of its own.
+- **The API's** come from `securityHeaders` (`api/src/security-headers.ts`), first in
+  `api/src/index.ts`: a policy that loads nothing. `/api/v1/docs` sets its own, and loads
+  Scalar from the CDN only if it matches `SCALAR_INTEGRITY`, so a new version needs a new hash.
 
 **Search engines** (begun 2026-12-05; the plan and its tracker are the Claude Doc
 [Arcosmos SEO audit](https://claude.ai/artifact/5ftxsXKBMLxHuTnBpKdbUq)). The free apps are

@@ -12,6 +12,7 @@ import "@tanstack/react-start/server-only";
 import { getRequestHeader } from "@tanstack/react-start/server";
 import { env } from "cloudflare:workers";
 import { type ContactMessage, type ContactResult, contactProblems } from "#/lib/contact";
+import { visitorKey } from "#/lib/visitor-key";
 
 /** The sender: an address on arcosmos.space, the domain onboarded to Email Sending. */
 const FROM = { email: "contact@arcosmos.space", name: "Arcosmos contact form" };
@@ -43,7 +44,7 @@ export async function sendContact(m: ContactMessage): Promise<ContactResult> {
 
   // Per visitor address, after the checks, so only messages that would go count. Locally
   // there's no address, and every visitor shares one bucket.
-  const visitor = getRequestHeader("cf-connecting-ip") ?? "local";
+  const visitor = visitorKey(getRequestHeader("cf-connecting-ip") ?? "local");
   if (env.RL_CONTACT) {
     const { success } = await env.RL_CONTACT.limit({ key: visitor });
     if (!success) {

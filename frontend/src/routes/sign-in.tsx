@@ -11,6 +11,7 @@ import { LINK } from "#/components/ui/looks";
 import { Message } from "#/components/ui/message";
 import { authClient } from "#/lib/auth-client";
 import { authorizeAgain, connectRequestOf } from "#/lib/oauth-request";
+import { errorCode, ownPath } from "#/lib/sign-in";
 
 interface SignInSearch {
   /**
@@ -27,13 +28,6 @@ interface SignInSearch {
   error?: string;
 }
 
-/** Only a path on this site, never another origin (`//evil.example` is one). */
-function safePath(value: unknown): string | undefined {
-  return typeof value === "string" && value.startsWith("/") && !value.startsWith("//")
-    ? value
-    : undefined;
-}
-
 // Better Auth's error codes a person can act on. Any other is shown with its code.
 const ERRORS: Record<string, string> = {
   account_not_linked:
@@ -47,8 +41,8 @@ const ERRORS: Record<string, string> = {
 export const Route = createFileRoute("/sign-in")({
   validateSearch: (search: Record<string, unknown>): SignInSearch => ({
     oauth: typeof search.oauth === "string" ? search.oauth : undefined,
-    redirect: safePath(search.redirect),
-    error: typeof search.error === "string" ? search.error.slice(0, 100) : undefined,
+    redirect: ownPath(search.redirect),
+    error: errorCode(search.error),
   }),
   head: () => ({
     meta: [

@@ -31,6 +31,7 @@ import { PostgresJSDialect } from 'kysely-postgres-js'
 import { freshConnectionString, openDatabase, type DatabaseBindings, type Sql } from './db.ts'
 import { createMcpProtectedRequestHandler, type McpProtectedRequestHandlerOptions } from '@better-auth/mcp'
 import { CONNECTION_CLAIM, MCP_SCOPE, OAUTH_DISABLED_PATHS, oauthConfigured, oauthPlugins, type OAuthBindings } from './oauth.ts'
+import { visitorAddress } from './v1/first-party.ts'
 import type { Limiter } from './v1/rate-limit.ts'
 
 export interface AuthBindings extends OAuthBindings {
@@ -83,6 +84,19 @@ function signInOrigin(env: AuthBindings, request: Request): 'site' | 'labs' | nu
 }
 
 /**
+ * Better Auth's routes the site doesn't use, answered with a 404. People sign in with a
+ * provider, read their session and sign out; nothing else about an account is changed here.
+ * Among these are routes that give a signed-in browser its Google or GitHub token.
+ */
+export const UNUSED_PATHS = [
+  '/get-access-token', '/refresh-token', '/account-info', '/list-accounts', '/link-social', '/unlink-account',
+  '/sign-up/email', '/sign-in/email', '/request-password-reset', '/reset-password', '/verify-password',
+  '/change-password', '/send-verification-email', '/verify-email', '/change-email',
+  '/update-user', '/delete-user', '/delete-user/callback',
+  '/update-session', '/list-sessions', '/revoke-session', '/revoke-sessions', '/revoke-other-sessions',
+]
+
+/**
  * Better Auth's options for one request. `oauth` adds the authorization server's plugins
  * (oauth.ts), for the requests that need them: /auth/* and access tokens at /mcp. Checking a
  * session leaves them out, since each instance seeds the MCP resource when it starts: a read.
@@ -118,7 +132,7 @@ export function authOptions(
     socialProviders,
     plugins: oauth && host === 'site' && oauthConfigured(env) ? oauthPlugins(env, sql) : [],
     // The JWT plugin's own route signs a session as a JWT. Only access tokens are signed here.
-    disabledPaths: ['/token', ...OAUTH_DISABLED_PATHS],
+    disabledPaths: ['/token', ...UNUSED_PATHS, ...OAUTH_DISABLED_PATHS],
     // The tables are prefixed and snake_case, like the rest of the database.
     user: {
       modelName: 'auth_user',
@@ -201,8 +215,9 @@ export async function handleAuth(
   }
   const visitor = request.headers.get('cf-connecting-ip')
   if (visitor) {
-    // Sign-in attempts per visitor address, on a binding of their own (wrangler.jsonc).
-    const { success } = await env.RL_SIGN_IN.limit({ key: visitor })
+    // Sign-in attempts per visitor address, on a binding of their own (wrangler.jsonc). An
+    // IPv6 address counts as its /64, as everywhere in the API.
+    const { success } = await env.RL_SIGN_IN.limit({ key: visitorAddress(visitor) ?? visitor })
     if (!success) {
       return Response.json({ code: 'TOO_MANY_REQUESTS', message: 'Too many sign-in requests. Wait a few seconds.' },
         { status: 429, headers: { 'Retry-After': '10' } })
