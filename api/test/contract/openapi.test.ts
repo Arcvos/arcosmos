@@ -44,8 +44,35 @@ describe('OpenAPI document', () => {
       expect(op.summary, where).toBeTruthy()
       const statuses = Object.keys(op.responses)
       expect(statuses.filter((s) => s === '200' || s === '201'), where).toHaveLength(1)
-      expect(statuses, where).toEqual(expect.arrayContaining(['401', '429', '500', '503']))
+      // Every route refuses a query parameter it doesn't take (apiRoute), so each has a 400.
+      expect(statuses, where).toEqual(expect.arrayContaining(['400', '401', '429', '500', '503']))
     }
+  })
+
+  // The Arrow streams' columns are only in their descriptions, where the contract check
+  // (scripts/check-contract.mjs) can't see them. A column may be added after these, never
+  // removed, renamed, moved or given another unit. The types are held by the integration tests.
+  it('keeps the Arrow streams\' columns, in order and in their units', () => {
+    const columns = (path: string) => [...doc.paths[path].get.description.matchAll(/^- `(\w+)`(?: \((.+?)\))?: /gm)]
+      .map(([, name, unit]: string[]) => (unit ? `${name} ${unit}` : name))
+    const withErrors = (name: string, unit?: string) => {
+      const suffix = unit ? ` ${unit}` : ''
+      return [`${name}${suffix}`, `${name}_error_plus${suffix}`, `${name}_error_minus${suffix}`, `${name}_limit`, `${name}_calculated`]
+    }
+    const stars = [
+      'catalog', 'record', 'x pc', 'y pc', 'z pc', 'bp_rp mag', 'absolute_g_mag mag', 'parallax_over_error', 'planet_count',
+      'gj', 'component', 'hip', 'name', 'g_rp_from_hip mag', 'absolute_g_mag_from_hip mag',
+    ]
+    const planets = [
+      'id', 'name', 'host_id', 'host_name',
+      ...withErrors('insolation_flux', 'S_earth'), ...withErrors('host_effective_temperature', 'K'),
+      ...withErrors('host_log_luminosity', 'log10(L_sun)'), ...withErrors('semi_major_axis', 'AU'),
+      ...withErrors('eccentricity'), ...withErrors('orbital_period', 'd'), ...withErrors('radius', 'R_earth'),
+      ...withErrors('mass', 'M_earth'), ...withErrors('equilibrium_temperature', 'K'), ...withErrors('distance', 'pc'),
+      'mass_basis', 'discovery_method', 'discovery_year',
+    ]
+    expect(columns('/stars/all').slice(0, stars.length)).toEqual(stars)
+    expect(columns('/exoplanets/all').slice(0, planets.length)).toEqual(planets)
   })
 
   it('documents a missing key and a bad key as the 401s of every route, and a missing session on the account routes', () => {

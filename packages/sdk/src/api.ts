@@ -1498,7 +1498,7 @@ export interface Schemas {
       b_v: Schemas['Magnitude'] | null
       /** The color V-I, as published; the catalog gives no error for it. For many red and variable stars Hipparcos derived it from other colors rather than measured it. */
       v_i: Schemas['Magnitude'] | null
-      /** SIMBAD's Johnson V, as published, for a star whose Hp is saturated (brighter than Hp 0): what `gaia_estimate.g_mag` is computed from where its `from` is `v`. `source` names the SIMBAD object. Null for every other star, and where SIMBAD has no V. */
+      /** SIMBAD's Johnson V, as published: what `gaia_estimate.g_mag` is computed from where its `from` is `v`. Given so far only for a star whose Hp is saturated (brighter than Hp 0), and null for the rest, though more may have it later; null too where SIMBAD has no V. `source` names the SIMBAD object. */
       v_mag: (Schemas['Magnitude'] & {
         reference?: Schemas['Reference'] & unknown
         source: Schemas['Source']
@@ -1614,7 +1614,7 @@ export interface Schemas {
       dec: number
       unit: 'mas/yr'
     }
-    /** One sigma, in mas: the position's larger error and its proper motion's larger error times the years moved, added in quadrature. Null when SIMBAD gives either error. */
+    /** One sigma, in mas: the position's larger error and its proper motion's larger error times the years moved, added in quadrature. Null when SIMBAD lacks either error. */
     uncertainty: number | null
   }
   /** No object lies within the radius. */
@@ -2091,7 +2091,7 @@ export interface Operations {
     query: Record<string, never>
     body: never
     response: Schemas['CatalogsResponse']
-    error: Schemas['ApiKeyRequiredError'] | Schemas['InvalidApiKeyError'] | Schemas['RateLimitedError'] | Schemas['QuotaExceededError'] | Schemas['InternalError'] | Schemas['UnavailableError']
+    error: Schemas['InvalidRequestError'] | Schemas['ApiKeyRequiredError'] | Schemas['InvalidApiKeyError'] | Schemas['RateLimitedError'] | Schemas['QuotaExceededError'] | Schemas['InternalError'] | Schemas['UnavailableError']
   }
   /**
    * Look up a catalog
@@ -2256,7 +2256,7 @@ export interface Operations {
     query: Record<string, never>
     body: never
     response: Schemas['ExoplanetCandidateResponse']
-    error: Schemas['ApiKeyRequiredError'] | Schemas['InvalidApiKeyError'] | Schemas['NotFoundError'] | Schemas['RateLimitedError'] | Schemas['QuotaExceededError'] | Schemas['InternalError'] | Schemas['UnavailableError']
+    error: Schemas['InvalidRequestError'] | Schemas['ApiKeyRequiredError'] | Schemas['InvalidApiKeyError'] | Schemas['NotFoundError'] | Schemas['RateLimitedError'] | Schemas['QuotaExceededError'] | Schemas['InternalError'] | Schemas['UnavailableError']
   }
   /**
    * List the Gaia DR4 exoplanet candidates an object hosts
@@ -2292,7 +2292,7 @@ export interface Operations {
     query: Record<string, never>
     body: never
     response: Schemas['TypesResponse']
-    error: Schemas['ApiKeyRequiredError'] | Schemas['InvalidApiKeyError'] | Schemas['RateLimitedError'] | Schemas['QuotaExceededError'] | Schemas['InternalError'] | Schemas['UnavailableError']
+    error: Schemas['InvalidRequestError'] | Schemas['ApiKeyRequiredError'] | Schemas['InvalidApiKeyError'] | Schemas['RateLimitedError'] | Schemas['QuotaExceededError'] | Schemas['InternalError'] | Schemas['UnavailableError']
   }
   /**
    * Look up a SIMBAD object type
@@ -2470,7 +2470,7 @@ export interface Operations {
     query: Record<string, never>
     body: never
     response: Schemas['AccountResponse']
-    error: Schemas['ApiKeyRequiredError'] | Schemas['InvalidApiKeyError'] | Schemas['SignInRequiredError'] | Schemas['RateLimitedError'] | Schemas['InternalError'] | Schemas['UnavailableError']
+    error: Schemas['InvalidRequestError'] | Schemas['ApiKeyRequiredError'] | Schemas['InvalidApiKeyError'] | Schemas['SignInRequiredError'] | Schemas['RateLimitedError'] | Schemas['InternalError'] | Schemas['UnavailableError']
   }
 }
 

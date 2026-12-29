@@ -305,7 +305,10 @@ const VERSIONING = [
     + 'value you don\'t know. Every other enum keeps its values, or, where it echoes your request, gives back '
     + 'only what you sent;\n'
     + '- new error codes, on any route: read `error.code` when you know it, else go by the HTTP status;\n'
-    + '- new quantities among an object\'s measurements, as catalogs are added;\n'
+    + '- new quantities among an object\'s measurements, and new units, as catalogs are added: read each value with '
+    + 'its `unit`;\n'
+    + '- new columns in the Arrow streams (`GET /stars/all`, `GET /exoplanets/all`), after the ones there now, and '
+    + 'new values in their dictionary columns. Read a column by its name;\n'
     + '- how cursors are written. Page with the cursor you were just given; don\'t store or build one.',
   '**What doesn\'t change within v1.** No route, parameter or field is removed or renamed. A field keeps its '
     + 'type, its unit and its meaning, and an optional parameter never becomes required.',
@@ -323,7 +326,7 @@ const DOCUMENT: Parameters<typeof v1.getOpenAPI31Document>[0] = {
     version: 'v1',
     description: [
       'One API for public astronomical data. Resolve any name or designation to one object and get '
-        + 'what the hosted catalogs hold for it: SIMBAD, Gaia DR3, the NASA Exoplanet Archive and others. '
+        + 'what the hosted catalogs hold for it: SIMBAD, Gaia DR3 and DR4, the NASA Exoplanet Archive and others. '
         + '`GET /catalogs` lists them.',
       '**Responses.** A success is `{ data, metadata }`. An error is `{ error: { code, message, details? } }`, '
         + 'with the HTTP status saying which kind. A query parameter a route doesn\'t take is a 400, so a typo '
@@ -343,7 +346,8 @@ const DOCUMENT: Parameters<typeof v1.getOpenAPI31Document>[0] = {
         + 'is a 401 `api_key_required`; one with a malformed, unknown or revoked key is a 401 `invalid_api_key`.',
       `**Monthly quotas.** An account's plan sets how many requests its keys may make each calendar month, in UTC `
         + `(see [pricing](${PRICING_PAGE})). Each call is one request, except \`POST /objects/resolve\`, which counts `
-        + `one per ${IDENTIFIERS_PER_REQUEST} identifiers. Answers with a 429 or 5xx status don't count, and neither do `
+        + `one per ${IDENTIFIERS_PER_REQUEST} identifiers, and \`POST /sky/match\`, one per ${IDENTIFIERS_PER_REQUEST} `
+        + `positions, both rounded up. Answers with a 429 or 5xx status don't count, and neither do `
         + 'the `/account` and `/api-keys` routes. Every counted response carries '
         + `\`${QUOTA_LIMIT_HEADER}\`, \`${QUOTA_REMAINING_HEADER}\` and \`${QUOTA_RESET_HEADER}\` (when the next month `
         + 'starts). Once the quota is used up, requests are a 429 `quota_exceeded`, with a `Retry-After` until the month '

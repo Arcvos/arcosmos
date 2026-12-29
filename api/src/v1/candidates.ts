@@ -159,6 +159,7 @@ export const getCandidateRoute = apiRoute({
   },
   responses: {
     200: json(CandidateResponseSchema, 'The candidate.'),
+    400: json(InvalidRequestSchema, 'The id is blank or too long, or a query parameter was given: the route takes none.'),
     404: json(NotFoundSchema, 'No candidate has the id.'),
     ...commonErrors,
   },

@@ -106,7 +106,7 @@ const MovedPositionSchema = z.object({
   }),
   uncertainty: z.number().nullable().openapi({
     description: 'One sigma, in mas: the position\'s larger error and its proper motion\'s larger error times the '
-      + 'years moved, added in quadrature. Null when SIMBAD gives either error.',
+      + 'years moved, added in quadrature. Null when SIMBAD lacks either error.',
   }),
 }).openapi('MovedPosition', {
   description: 'Derived: `position` moved to the epoch of the position matched by SIMBAD\'s proper motion, and its '

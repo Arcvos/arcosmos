@@ -26,6 +26,38 @@ const TOOLS: Record<string, { operations: string[]; renamed?: Record<string, str
   get_catalog_record: { operations: ['getCatalogRecord'], renamed: { catalog: 'id', record: 'key' } },
 }
 
+/**
+ * Each tool's parameters, those it requires first. Tools follow v1's policy, which the
+ * contract check (scripts/check-contract.mjs) can't hold them to, since they aren't in the
+ * OpenAPI document: add a parameter here, never remove or rename one, nor require another.
+ */
+const PARAMETERS: Record<string, { required: string[]; optional: string[] }> = {
+  resolve_names: { required: ['names'], optional: ['detail'] },
+  get_object: { required: ['identifier'], optional: ['quantities', 'detail'] },
+  get_system: { required: ['identifier'], optional: ['detail'] },
+  search_exoplanets: {
+    required: [],
+    optional: [
+      'distance_min', 'distance_max', 'radius_min', 'radius_max', 'mass_min', 'mass_max', 'mass_basis',
+      'orbital_period_min', 'orbital_period_max', 'equilibrium_temperature_min', 'equilibrium_temperature_max',
+      'insolation_flux_min', 'insolation_flux_max', 'discovery_method', 'discovery_year_min', 'discovery_year_max',
+      'calculated', 'sort', 'order', 'limit', 'cursor', 'detail',
+    ],
+  },
+  search_stars: {
+    required: [],
+    optional: [
+      'distance_min', 'distance_max', 'g_mag_min', 'g_mag_max', 'absolute_g_mag_min', 'absolute_g_mag_max', 'bp_rp_min',
+      'bp_rp_max', 'parallax_over_error_min', 'has_planets', 'sort', 'order', 'limit', 'cursor', 'detail',
+    ],
+  },
+  stars_near: { required: ['radius'], optional: ['identifier', 'ra', 'dec', 'distance', 'has_planets', 'limit', 'cursor', 'detail'] },
+  distance_between: { required: ['from', 'to'], optional: ['detail'] },
+  cone_search: { required: ['radius'], optional: ['identifier', 'ra', 'dec', 'limit', 'cursor', 'detail'] },
+  cross_match: { required: ['positions', 'radius'], optional: ['limit', 'detail'] },
+  get_catalog_record: { required: ['catalog', 'record'], optional: [] },
+}
+
 /** A parameter every tool has that no route does. */
 const SHARED_OWN = ['detail']
 
@@ -103,6 +135,18 @@ describe('the tools', () => {
         expect(schema.description, `${tool.name}.${name}`).toBeTruthy()
       }
     }
+  })
+
+  it('keep their parameters, and which of them they require', async () => {
+    const { body } = await mcp('tools/list')
+    const given = Object.fromEntries(body.result.tools.map((tool: any) => {
+      const required: string[] = tool.inputSchema.required ?? []
+      const optional = Object.keys(tool.inputSchema.properties).filter((name) => !required.includes(name))
+      return [tool.name, { required: [...required].sort(), optional: optional.sort() }]
+    }))
+    const kept = Object.fromEntries(Object.entries(PARAMETERS).map(([name, { required, optional }]) => (
+      [name, { required: [...required].sort(), optional: [...optional].sort() }])))
+    expect(given).toEqual(kept)
   })
 
   it('take their parameters under the names their routes use', async () => {

@@ -13,7 +13,7 @@ import { ACCOUNT_PAGE } from './keys.ts'
 import { periodEnd, periodOf } from './period.ts'
 import { RATE_TIERS, RATE_WINDOW_SECONDS, type RateTier } from './rate-limit.ts'
 import { apiRoute, createRouter } from './router.ts'
-import { json } from './schemas.ts'
+import { InvalidRequestSchema, json } from './schemas.ts'
 import { ownKeyOrSignedIn, requireViewer, signedInErrors } from './session.ts'
 
 /** The period the usage covers: today and the days before it, in UTC. */
@@ -34,6 +34,7 @@ const getAccountRoute = apiRoute({
     + `See your account at [arcosmos.space](${ACCOUNT_PAGE}).`,
   responses: {
     200: json(AccountResponseSchema, 'The account, its quota and its usage.'),
+    400: json(InvalidRequestSchema, 'A query parameter was given: the route takes none.'),
     ...signedInErrors,
   },
 }, ownKeyOrSignedIn)

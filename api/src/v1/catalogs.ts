@@ -50,6 +50,7 @@ const listCatalogsRoute = apiRoute({
     + 'its releases and what each column means.',
   responses: {
     200: json(CatalogsResponseSchema, 'The hosted catalogs.'),
+    400: json(InvalidRequestSchema, 'A query parameter was given: the route takes none.'),
     ...commonErrors,
   },
 })

@@ -2476,9 +2476,10 @@ class BrightStarPhotometry(TypedDict):
     """
     v_mag: BrightStarPhotometryVMag | None
     """
-    SIMBAD's Johnson V, as published, for a star whose Hp is saturated (brighter than Hp 0): what
-    `gaia_estimate.g_mag` is computed from where its `from` is `v`. `source` names the SIMBAD
-    object. Null for every other star, and where SIMBAD has no V.
+    SIMBAD's Johnson V, as published: what `gaia_estimate.g_mag` is computed from where its `from`
+    is `v`. Given so far only for a star whose Hp is saturated (brighter than Hp 0), and null for
+    the rest, though more may have it later; null too where SIMBAD has no V. `source` names the
+    SIMBAD object.
     """
     gaia_estimate: GaiaEstimate | None
     """Null without a color a relation holds for."""
@@ -2729,7 +2730,7 @@ class MovedPosition(TypedDict):
     uncertainty: float | None
     """
     One sigma, in mas: the position's larger error and its proper motion's larger error times the
-    years moved, added in quadrature. Null when SIMBAD gives either error.
+    years moved, added in quadrature. Null when SIMBAD lacks either error.
     """
 
 

@@ -89,6 +89,7 @@ const listTypesRoute = apiRoute({
     + 'the canonical type it maps to.\n\n' + TYPES_DESCRIPTION,
   responses: {
     200: json(TypesResponseSchema, 'The canonical types and SIMBAD\'s types.'),
+    400: json(InvalidRequestSchema, 'A query parameter was given: the route takes none.'),
     ...commonErrors,
   },
 })

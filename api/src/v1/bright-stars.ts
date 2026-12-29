@@ -119,9 +119,10 @@ const BrightStarSchema = z.object({
       reference: ReferenceSchema.optional().openapi({ description: 'The paper SIMBAD took it from.' }),
       source: SourceSchema,
     })).openapi({
-      description: `SIMBAD's Johnson V, as published, for a star whose Hp is saturated (brighter than Hp `
-        + `${HP_SATURATED_BELOW}): what \`gaia_estimate.g_mag\` is computed from where its \`from\` is \`v\`. `
-        + '`source` names the SIMBAD object. Null for every other star, and where SIMBAD has no V.',
+      description: `SIMBAD's Johnson V, as published: what \`gaia_estimate.g_mag\` is computed from where its `
+        + `\`from\` is \`v\`. Given so far only for a star whose Hp is saturated (brighter than Hp ${HP_SATURATED_BELOW}), `
+        + 'and null for the rest, though more may have it later; null too where SIMBAD has no V. `source` names the '
+        + 'SIMBAD object.',
     }),
     gaia_estimate: orNull(GaiaEstimateSchema).openapi({ description: 'Null without a color a relation holds for.' }),
   }),
