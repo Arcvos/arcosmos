@@ -1899,7 +1899,8 @@ runs it in its data center nearest that region, beside PlanetScale and the Gaia 
   calls this one, but it works: production showed the site's repeated requests as hits on
   2026-11-20. The hit rate is `blob4` of the requests dataset (`GROUP BY blob4`).
 
-`/internal/gaia/*` are prototype benchmark routes, enabled only when `INTERNAL_TOKEN` is set.
+`/internal/gaia/*` are prototype benchmark routes, enabled only when `INTERNAL_TOKEN` is set
+and sent as `X-Internal-Token` (compared in constant time).
 
 **API conventions**, set by the routes above:
 
@@ -2004,20 +2005,27 @@ Claude Desktop, other agents) at `https://api.arcosmos.space/mcp`.
     days from their last use, both stored hashed.
   - **Each grant is a connection, stored as a key** (`api_keys.oauth_client_id`), one per
     account and client (`api_keys_one_connection`), made at the first code exchange
-    (`connectionFor`). The access token names it in its `arcosmos_connection` claim. A refresh
+    (`connectionForCode`). The access token names it in its `arcosmos_connection` claim. A refresh
     never makes one, so a revoked connection's refresh fails with `invalid_grant`.
+  - **A revocation wins over what is in flight** (2026-12-29, `formal/models/connection.tla.ts`,
+    `test/unit/oauth-revoke.test.ts`). The provider reads a code or a token, asks us for the
+    connection, then writes the refresh token, each a statement of its own. So:
+    - a code exchange makes a connection only while the person's consent stands, holding the
+      account's row, which revoking takes first too (`revokeKey`);
+    - a refresh token works only if it is no older than that consent. One written just after
+      its connection was revoked stays in the table, and never works again.
   - **At /mcp** (`withAccessToken` in `auth.ts`): the token's signature, issuer, audience
     (`MCP_URL`), `azp` and scope are checked, against signing keys read in process (a Worker
-    can't fetch its own zone) and kept per isolate for 5 minutes (`SIGNING_KEYS`). A token naming a key we don't have makes the library read them again, at
-    most once in 30 seconds per isolate, so a rotated key is known within that
-    (`signing-keys.test.ts`). The
+    can't fetch its own zone) and kept per isolate for 5 minutes (`SIGNING_KEYS`). A token
+    naming a key we don't have makes the library read them again, at most once in 30 seconds
+    per isolate, so a rotated key is known within that (`signing-keys.test.ts`). The
     connection must be unrevoked (one query), else a 401 `invalid_token`. Tool calls then act
     as that key (`actAs` in `keys.ts`), without the token, so rate limits, the quota, usage, the
     requests dataset and the cache treat them as a key's.
   - **Connections in the API** (additions, so v1-compatible): `connection` (`{ client_id }` or
     null) on `ApiKey` and on the account's usage by key. They don't count toward
     `max_active_keys` or `active_keys`. Revoking one (`DELETE /api-keys/{id}`) also deletes its
-    tokens and the consent, so connecting again asks again. Those name the person and the app,
+    tokens, codes not yet exchanged and the consent, so connecting again asks again. Those name the person and the app,
     not the connection, so it is one transaction, and revoking one already revoked deletes
     nothing: they'd be the next connection's.
   - **Locked down:** the provider's endpoints for managing clients, consents and resources, and

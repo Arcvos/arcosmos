@@ -59,9 +59,18 @@ app.post(WEBHOOK_PATH, (c) => stripeWebhook(c.req.raw, c.env, c.executionCtx))
 
 const internal = new Hono<{ Bindings: Bindings }>()
 
+/**
+ * Whether two secrets are the same, in a time that says nothing of where they differ. Their
+ * hashes are compared, since the comparison needs equal lengths.
+ */
+async function sameSecret(a: string, b: string): Promise<boolean> {
+  const [x, y] = await Promise.all([a, b].map((s) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))))
+  return crypto.subtle.timingSafeEqual(x, y)
+}
+
 internal.use('*', async (c, next) => {
   const token = c.env.INTERNAL_TOKEN
-  if (!token || c.req.header('x-internal-token') !== token) return c.notFound()
+  if (!token || !await sameSecret(c.req.header('x-internal-token') ?? '', token)) return c.notFound()
   await next()
 })
 
