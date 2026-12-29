@@ -44,8 +44,8 @@ size, but a pass says nothing about what only happens beyond it.
 | `gaia-lookup` | A Gaia build that can't be read for a moment never leaves a wrong match behind |
 | `response-cache-settling` | The response cache never keeps an old answer under a new version |
 | `response-cache-killed-ingest` | Old answers retire even when the ingest is killed after publishing |
-| `monitor-alerts` | An outage is two emails: one when it starts, one when it ends |
-| `monitor-mail` | An alert that can't be sent is sent later: none lost, repeated or out of order |
+| `monitor-alerts` | An outage is two emails: one when it starts, one when it ends. Overdue data is emailed again each week between |
+| `monitor-mail` | An alert that can't be sent is sent later: none lost, repeated or out of order, and no reminders pile up |
 | `name-completion` | Enter picks a name only if the reader chose it since typing |
 | `home-request` | The home page's request box ends on the answer to the last request sent |
 | `resolver-choices` | Each line ends with the last candidate chosen for it |

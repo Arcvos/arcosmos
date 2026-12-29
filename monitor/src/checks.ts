@@ -114,7 +114,7 @@ export function checkFreshness(apiUrl: string, apiKey: string, catalog: string, 
       const active = body.data?.releases?.find((r) => r.status === 'active')
       if (!active?.activated_at) return 'no active release'
       const days = Math.floor((now.getTime() - Date.parse(active.activated_at)) / 86_400_000)
-      return days > MAX_AGE_DAYS ? `release ${active.id} is ${days} days old` : null
+      return days > MAX_AGE_DAYS ? `release ${active.id} is ${days} days old, ${days - MAX_AGE_DAYS} over the limit of ${MAX_AGE_DAYS}` : null
     })
 }
 

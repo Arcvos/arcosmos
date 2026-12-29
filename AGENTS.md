@@ -5144,6 +5144,9 @@ outside, as a client would:
 - **Alerts:** a check that fails two runs in a row is emailed once, and once more when it passes
   again (`monitor/src/alerts.ts`). The state lives in KV. An email that can't be sent waits
   there too (`withUnsent`), and the next run sends it, whatever it finds by then.
+  - **The `fresh:` checks alone are emailed again every 7 days** while they fail
+    (`REMIND_AFTER_DAYS`, 2026-12-29), as a reminder saying how overdue the data is: a refresh
+    waits on a person, and one missed email meant silence.
 - **History:** every result is also a data point in `arcosmos_probes`: index1 and blob1 the check,
   blob2 its detail, double1 1 when it passed, double2 the request's milliseconds.
 - **Email:** sent with Email Service's `send_email` binding. That is free to a verified
