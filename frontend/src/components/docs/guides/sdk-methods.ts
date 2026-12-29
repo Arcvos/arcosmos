@@ -230,6 +230,8 @@ export const SDK_GROUPS: SdkGroup[] = [
         optional: [
           "distance_min",
           "distance_max",
+          "host_distance_min",
+          "host_distance_max",
           "radius_min",
           "radius_max",
           "mass_min",
@@ -258,7 +260,8 @@ export const SDK_GROUPS: SdkGroup[] = [
         ts: "exoplanets.candidates(query?)",
         python: "exoplanets.candidates(**query)",
         optional: ["method", "flagged", "confirmed", "distance_max", "sort", "order", ...PAGE],
-        summary: "Gaia DR4's exoplanet candidates, filtered by method, flags, confirmation and distance.",
+        summary:
+          "Gaia DR4's exoplanet candidates, filtered by method, flags, confirmation and distance.",
         paged: true,
       },
       {

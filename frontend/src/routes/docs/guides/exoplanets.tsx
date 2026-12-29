@@ -87,8 +87,14 @@ function Exoplanets() {
         </p>
         <List>
           <li>
-            <Code>distance_min</Code>, <Code>distance_max</Code>: the system's distance from the
-            Sun, in <Code>pc</Code> or <Code>ly</Code>.
+            <Code>distance_min</Code>, <Code>distance_max</Code>: the system's distance from the Sun
+            as the archive gives it, in <Code>pc</Code> or <Code>ly</Code>.{" "}
+            <Code>host_distance_min</Code>, <Code>host_distance_max</Code>: the star's distance as
+            the API derives it, which is better near the Sun (see{" "}
+            <a href="#distance" className={LINK}>
+              How far a planet is
+            </a>
+            ).
           </li>
           <li>
             <Code>radius_min</Code>, <Code>radius_max</Code> (<Code>R_earth</Code>,{" "}
@@ -112,11 +118,11 @@ function Exoplanets() {
           </li>
         </List>
         <p>
-          <Code>sort</Code> orders by <Code>distance</Code> (the default), <Code>name</Code>,{" "}
-          <Code>radius</Code>, <Code>mass</Code>, <Code>orbital_period</Code>,{" "}
-          <Code>equilibrium_temperature</Code>, <Code>insolation_flux</Code> or{" "}
-          <Code>discovery_year</Code>, and <Code>order</Code> by <Code>asc</Code> or{" "}
-          <Code>desc</Code>. Planets without the value come last.
+          <Code>sort</Code> orders by <Code>distance</Code> (the default),{" "}
+          <Code>host_distance</Code>, <Code>name</Code>, <Code>radius</Code>, <Code>mass</Code>,{" "}
+          <Code>orbital_period</Code>, <Code>equilibrium_temperature</Code>,{" "}
+          <Code>insolation_flux</Code> or <Code>discovery_year</Code>, and <Code>order</Code> by{" "}
+          <Code>asc</Code> or <Code>desc</Code>. Planets without the value come last.
         </p>
         <p>
           A planet's values are the archive's composite ones: the value of each parameter it
@@ -124,6 +130,28 @@ function Exoplanets() {
           <Code>reference</Code>.
         </p>
         <Answer value={PLANET} caption="The first planet, trimmed to two of its measurements" />
+      </PageSection>
+
+      <PageSection id="distance" title="How far a planet is">
+        <p>
+          A planet has two distances. <Code>system_distance</Code> is the archive's, as published.
+          For most stars it comes from the TESS Input Catalog, and for some it is far off: the
+          archive puts Lalande 21185 (GJ 411) at 5.68 pc, where its parallax gives 2.55.{" "}
+          <Code>host_distance</Code> is derived by the API for the star, from SIMBAD's parallax for
+          most of them. It carries its uncertainty, its <Code>method</Code> and the measurement it
+          came from, in <Code>inputs</Code>.
+        </p>
+        <Example
+          name="nearbyExoplanets"
+          caption="The planets within 10 light-years, by their stars' derived distances."
+        />
+        <p>
+          Where no catalog has a parallax at least 5 times its error, <Code>host_distance</Code> is
+          the archive's own distance, with the method <Code>published_distance</Code>. For some of
+          those stars, all of them over 100 pc away, <Code>{"GET /objects/{identifier}"}</Code>{" "}
+          gives another distance, from Gaia DR4's parallax, which the search doesn't read. A star
+          with no distance at all has a null one, which no <Code>host_distance</Code> bound passes.
+        </p>
       </PageSection>
 
       <PageSection id="limits" title="Limits and calculated values">
