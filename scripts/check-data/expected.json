@@ -143,7 +143,7 @@
     {
       "ask": "Canopus", "type": "star", "is": "HIP 30438", "isSource": "csn", "also": ["alpha Carinae"],
       "values": [
-        {"quantity":"radius","from":"derived","value":73.3,"unit":"R_sun","tolerance":10.4,"source":"canopus","note":"2 sigma"}
+        {"quantity":"radius","from":"derived","value":73.2,"unit":"R_sun","tolerance":7.8,"source":"canopus","note":"2 sigma"}
       ]
     },
     {

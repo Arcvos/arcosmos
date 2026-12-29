@@ -24,7 +24,7 @@ const FACTS: Fact[] = [
   { label: "Compiled by", value: "Arcosmos, from the papers cited for each value" },
   {
     label: "Covers",
-    value: `${LITERATURE_STARS.length} stars so far, most of them supergiants and hypergiants`,
+    value: `${LITERATURE_STARS.length} stars so far, from hypergiants to white dwarfs`,
   },
   { label: "In Arcosmos", value: "Hosted in full, each change a new release" },
   { label: "Credit", value: "The paper given for each value" },
@@ -73,6 +73,11 @@ function LiteraturePage() {
           each star's own size. The values here are for the larger of Capella's giants, and for
           Algol A, the brightest of its three. Alpha Centauri's two stars have the parallax measured
           from their orbit, more precise than the catalogs'.
+        </p>
+        <p>
+          And a catalog can copy a value wrongly. JMDC gives the errors of one paper's 16 stars 10
+          to 100 times too small, so Arcosmos leaves those rows out of its radii, and lists 13 of
+          the stars here with the paper's own errors.
         </p>
         <p>
           So Arcosmos compiles values for them from the papers themselves: measured angular
@@ -181,7 +186,8 @@ function LiteraturePage() {
           <li>
             μ Cephei has no distance on purpose. Its membership of the Cep OB2 association is
             disputed, so it shows its first published radius, 972 ± 228 R☉ (Montargès et al. 2019),
-            rather than one computed at a guessed distance.
+            rather than one computed at a guessed distance. That radius assumes about 641 pc, and
+            its page says so, since Gaia's parallax puts the star at another distance.
           </li>
           <li>
             Betelgeuse's radius is computed at the parallax of MacLeod et al. (2025), 5.8 ± 0.4 mas,

@@ -258,9 +258,9 @@ function VizierPage() {
             <Link to="/sources/literature" className={LINK}>
               literature compilation
             </Link>
-            , else JMDC's most precise with an error. Diameters a paper adopted rather than
-            measured, and those of one paper whose errors JMDC copied too small, are listed but not
-            used.
+            , else JMDC's most precise with an error. A few rows are listed but not used: diameters
+            a paper adopted rather than measured, those of a paper whose errors JMDC copied too
+            small, three under the wrong star, and one its own paper doubts.
           </li>
           <li>
             JSDC's estimate is used only when no measured diameter qualifies and no paper's radius
