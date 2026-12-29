@@ -3,7 +3,9 @@
 // when a check starts failing and when it recovers. AGENTS.md (Monitoring) says how to set
 // it up.
 import { advance, alertEmail, withUnsent, type States } from './alerts.ts'
-import { FRESH_CATALOGS, checkApi, checkErrors, checkFreshness, checkSdkVersions, checkSite } from './checks.ts'
+import {
+  FRESH_CATALOGS, KNOWN_OBJECTS, checkApi, checkErrors, checkFreshness, checkObject, checkSdkVersions, checkSite,
+} from './checks.ts'
 
 /** Secrets, set with `wrangler secret put`; wrangler's generated Env doesn't know them. */
 interface Secrets {
@@ -32,6 +34,11 @@ export default {
       ...(hourly ? FRESH_CATALOGS.map((id) => checkFreshness(env.API_URL, env.ARCOSMOS_API_KEY!, id, fetch, now)) : []),
       ...(hourly ? [checkSdkVersions(fetch, now)] : []),
     ])
+
+    // While the API is down, so is every object: that is one problem, and `api` reports it.
+    if (results.every((r) => r.check !== 'api' || r.ok)) {
+      results.push(...await Promise.all(KNOWN_OBJECTS.map((o) => checkObject(env.API_URL, env.ARCOSMOS_API_KEY!, o, fetch))))
+    }
 
     // The probes dataset (arcosmos_probes): index1 and blob1 the check, blob2 its detail,
     // double1 1 when it passed, double2 the request's milliseconds.

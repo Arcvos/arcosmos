@@ -5,7 +5,7 @@
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>
 
 export interface CheckResult {
-  /** The check's name, in alerts and in the probes dataset: `api`, `site`, `errors`, `fresh:simbad`. */
+  /** The check's name, in alerts and in the probes dataset: `api`, `site`, `object:Mars`, `fresh:simbad`. */
   check: string
   ok: boolean
   /** What was found, in a few words: `HTTP 503 unavailable`, `12 of 140 requests answered 5xx`. */
@@ -40,8 +40,63 @@ export function checkSite(siteUrl: string, fetcher: Fetch): Promise<CheckResult>
     const page = await response.text()
     // Only a page that found the object starts its title with the name. What follows it is
     // written for search engines, and changes.
-    return /<title>Sirius\b/.test(page) ? null : 'the lookup page shows no object'
+    if (/<title>Sirius\b/.test(page)) return null
+    // An API error leaves the page a 200, with the error in what its loader sent the browser.
+    const message = /error:[^{}]*\{code:"[^"]*",message:"([^"]*)"/.exec(page)?.[1]
+    return `the lookup page shows no object${message ? `, and says "${message}"` : ''}`
   })
+}
+
+/** Something the API is asked for because of the catalogs its values are read from. */
+export interface KnownObject {
+  name: string
+  /** Under /api/v1. */
+  path: string
+  /** Catalogs the answer must hold a measurement from. */
+  catalogs: readonly string[]
+}
+
+/**
+ * A few objects that between them read every catalog's record table (checks.test.ts holds the
+ * list to the API's). One table out of step with the API, as a release loaded before a column
+ * the API now reads, breaks its own objects while everything else works.
+ *
+ * All are asked every run, not in turn, so each keeps a count of its own failures. It costs
+ * next to nothing: the response cache answers until a deploy or an ingest retires its entries,
+ * which is when a table can break, and it keeps no errors.
+ */
+export const KNOWN_OBJECTS: readonly KnownObject[] = [
+  { name: 'Mars', path: '/objects/Mars', catalogs: ['solar-system'] },
+  { name: 'Betelgeuse', path: '/objects/Betelgeuse', catalogs: ['simbad', 'hipparcos', 'jmdc', 'jsdc', 'literature'] },
+  // The archive keeps planets and their stars in tables read apart: a star here, a planet next.
+  { name: 'Proxima Centauri', path: '/objects/Proxima%20Centauri', catalogs: ['cns5', 'gcns', 'gaia-dr4', 'nasa-exoplanet-archive'] },
+  { name: 'TRAPPIST-1 e', path: '/objects/TRAPPIST-1%20e', catalogs: ['nasa-exoplanet-archive'] },
+  // One candidate reads all of its catalog's tables, those with no row for it included.
+  { name: 'Gaia-ASOI-00047', path: '/exoplanets/candidates/Gaia-ASOI-00047', catalogs: ['gaia-dr4-exoplanet-candidates'] },
+]
+
+/** Whether the API gives an object, with measurements from each catalog it should have them from. */
+export async function checkObject(apiUrl: string, apiKey: string, object: KnownObject, fetcher: Fetch): Promise<CheckResult> {
+  const result = await probe(`object:${object.name}`, fetcher, `${apiUrl}/api/v1${object.path}`, apiHeaders(apiKey),
+    async (response) => {
+      const measured = measuredBy((await response.json() as { data?: unknown }).data)
+      const missing = object.catalogs.filter((catalog) => !measured.has(catalog))
+      return missing.length ? `no measurements from ${missing.join(', ')}` : null
+    })
+  return { ...result, detail: `${object.name} (${object.catalogs.join(', ')}): ${result.detail}` }
+}
+
+/** The catalogs of every measurement in an answer: a candidate's are inside its solutions. */
+function measuredBy(value: unknown, found = new Set<string>()): Set<string> {
+  if (typeof value !== 'object' || value === null) return found
+  for (const [key, inner] of Object.entries(value)) {
+    if (key === 'measurements' && Array.isArray(inner)) {
+      for (const m of inner as { source?: { catalog?: unknown } }[]) {
+        if (typeof m?.source?.catalog === 'string') found.add(m.source.catalog)
+      }
+    } else measuredBy(inner, found)
+  }
+  return found
 }
 
 /** The catalogs refreshed on a schedule: monthly, by hand (AGENTS.md, Monitoring). */
