@@ -25,14 +25,15 @@ const STYLE = `
     font: 11pt/1.45 Georgia, "Times New Roman", serif; }
   h1 { font-size: 18pt; margin: 0 0 2pt; }
   h2 { font-size: 12pt; margin: 0 0 4pt; }
+  h3 { margin: 0; }
   p { margin: 0 0 5pt; }
   .meta { color: #444; font-size: 10pt; margin-bottom: 14pt; }
   .meta span { margin-right: 14pt; }
   section { border-top: 1px solid #bbb; padding: 9pt 0 5pt; break-inside: avoid; }
-  .label { font: 700 8pt/1.3 Arial, Helvetica, sans-serif; letter-spacing: 0.08em;
+  h3.label { font: 700 8pt/1.3 Arial, Helvetica, sans-serif; letter-spacing: 0.08em;
     text-transform: uppercase; color: #555; margin: 6pt 0 1pt; }
   .answer { white-space: pre-wrap; }
-  .none { color: #777; font-style: italic; }
+  .none { color: #595959; font-style: italic; }
   ul { margin: 0 0 5pt; padding-left: 16pt; }
   a { color: #111; word-break: break-all; font-size: 8.5pt; }
   footer { border-top: 1px solid #bbb; margin-top: 10pt; padding-top: 6pt; color: #555;
@@ -89,15 +90,15 @@ export function reportHtml<S, D>({
         ? `<ul>${question.options.map((o) => `<li>${escape(o)}</li>`).join("")}</ul>`
         : "";
     const body = keys
-      ? `<p class="label">Full answer</p><p>${escape(keys[step.id] ?? "")}</p>
-         <p class="label">What the page tells the student</p>
+      ? `<h3 class="label">Full answer</h3><p>${escape(keys[step.id] ?? "")}</p>
+         <h3 class="label">What the page tells the student</h3>
          <p>${escape(typeof step.explain === "string" ? step.explain : "An explanation with the numbers the student's own page gives.")}</p>`
       : outcome
-        ? `<p class="label">Answer</p><p class="answer">${escape(outcome.answer)}</p>
-           <p class="label">${escape(VERDICTS[outcome.verdict])}${outcome.attempts > 1 ? ` · ${outcome.attempts} tries` : ""}</p>
+        ? `<h3 class="label">Answer</h3><p class="answer">${escape(outcome.answer)}</p>
+           <h3 class="label">${escape(VERDICTS[outcome.verdict])}${outcome.attempts > 1 ? ` · ${outcome.attempts} tries` : ""}</h3>
            <p>${escape(outcome.feedback)}</p>
            ${outcome.explain ? `<p>${escape(outcome.explain)}</p>` : ""}`
-        : `<p class="label">Answer</p><p class="none">Not answered.</p>`;
+        : `<h3 class="label">Answer</h3><p class="none">Not answered.</p>`;
     const url = escape(source.stepUrl(i));
     return `<section>
       <h2>${i + 1}. ${escape(step.title)}</h2>
@@ -105,7 +106,7 @@ export function reportHtml<S, D>({
       <p><strong>${escape(question.ask)}</strong></p>
       ${options}
       ${body}
-      <p class="label">The page</p>
+      <h3 class="label">The page</h3>
       <p><a href="${url}">${url}</a></p>
     </section>`;
   });
@@ -124,10 +125,12 @@ export function reportHtml<S, D>({
 <style>${STYLE}</style>
 </head>
 <body>
+<main>
 <h1>${escape(activity.title)}</h1>
 <p class="meta">${meta}</p>
 <p>${escape(activity.summary)} ${escape(source.about)}</p>
 ${steps.join("\n")}
+</main>
 <footer>${escape(source.data)} As they were on ${escape(date)}.</footer>
 </body>
 </html>`;
@@ -140,14 +143,20 @@ export function reportDate() {
 
 /** Opens the browser's print dialog on a document, where it can also be saved as a PDF. */
 export function printHtml(html: string) {
+  const before = document.activeElement;
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
   frame.tabIndex = -1;
   frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
   frame.srcdoc = html;
   frame.addEventListener("load", () => {
+    // Printed, the focus goes back to the button: left in this frame, a keyboard would be lost.
+    const back = () => before instanceof HTMLElement && before.focus({ preventScroll: true });
+    frame.contentWindow?.addEventListener("afterprint", back, { once: true });
     frame.contentWindow?.focus();
     frame.contentWindow?.print();
+    // print() waits for the dialog in most browsers; where it doesn't, afterprint comes later.
+    back();
     // The dialog may still be open, so the frame is left a while before it goes.
     window.setTimeout(() => frame.remove(), 120_000);
   });

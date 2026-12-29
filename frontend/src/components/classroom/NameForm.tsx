@@ -47,6 +47,8 @@ export function NameForm({
                 value={name[part]}
                 maxLength={NAME_MAX}
                 required
+                // More than spaces.
+                pattern=".*\S.*"
                 autoFocus={autoFocus && part === "first"}
                 autoComplete={autoComplete}
                 aria-describedby={`${id}-why`}
@@ -65,7 +67,8 @@ export function NameForm({
           variant="main"
           size="lg"
           className="w-full"
-          disabled={busy || !typed.first || !typed.last}
+          // Not while a name is missing: pressed then, the browser goes to that field and says so.
+          disabled={busy}
         >
           Start the lab
           {busy ? <LoaderCircleIcon className="animate-spin" /> : <ArrowRightIcon />}

@@ -126,7 +126,7 @@ export function Guesses({
                 tabIndex={0}
                 role="img"
                 aria-label={`${count(n, "guess", "guesses")} from ${between(i)}`}
-                className="group relative flex min-w-0 flex-1 flex-col items-center justify-end outline-none"
+                className="group relative flex min-w-0 flex-1 flex-col items-center justify-end rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {/* Over the data's line, which would cross it. */}
                 {n > 0 && (

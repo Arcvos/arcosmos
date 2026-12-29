@@ -17,13 +17,18 @@ export function CopyLink({ code, words = false }: { code: string; words?: boolea
     );
   }
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button size="icon-sm" aria-label="Copy student link" onClick={onClick}>
-          {copied ? <CheckIcon className="text-nebula-soft" /> : <LinkIcon />}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{copied ? "Copied" : "Copy student link"}</TooltipContent>
-    </Tooltip>
+    <>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button size="icon-sm" aria-label="Copy student link" onClick={onClick}>
+            {copied ? <CheckIcon className="text-nebula-soft" /> : <LinkIcon />}
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{copied ? "Copied" : "Copy student link"}</TooltipContent>
+      </Tooltip>
+      <span role="status" className="sr-only">
+        {copied && "Student link copied"}
+      </span>
+    </>
   );
 }

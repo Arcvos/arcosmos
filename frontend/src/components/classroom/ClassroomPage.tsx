@@ -56,8 +56,10 @@ export function ClassroomPage({
   return (
     <div className="gutter min-h-dvh pb-20">
       <div className="mx-auto flex max-w-7xl flex-col">
-        <header className="flex h-(--header-height) items-center gap-4 sm:gap-7">
+        <header className="flex min-h-(--header-height) flex-wrap items-center gap-x-4 gap-y-1 py-1 sm:gap-x-7">
           <HomeLink />
+          {/* On a phone, the rest goes on a line of its own: there's no room beside the name. */}
+          <span aria-hidden className="basis-full sm:hidden" />
           <nav aria-label="Classroom" className={SEGMENTS}>
             {PLACES.map(({ to, label }) => (
               <Link
