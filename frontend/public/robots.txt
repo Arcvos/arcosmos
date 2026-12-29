@@ -115,7 +115,7 @@ Allow: /compare/sun-vs-procyon
 Allow: /compare/sun-vs-regulus
 Allow: /compare/sun-vs-rho-cas
 Allow: /compare/sun-vs-rigel
-Allow: /compare/sun-vs-rigel-kentaurus
+Allow: /compare/sun-vs-rigil-kentaurus
 Allow: /compare/sun-vs-s-per
 Allow: /compare/sun-vs-saiph
 Allow: /compare/sun-vs-scheat
