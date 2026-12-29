@@ -385,8 +385,11 @@ export const densityText = (p: PlanetFacts) => rounded(p.density.earths.value);
 
 // --- Tasks ----------------------------------------------------------------------------
 
+/** The chart's tool a pick offers: the keys' cursor (viewport/useChartKeys.tsx). */
+export const PICK_TOOL = "cursor";
+
 function pickFirst(): Problem {
-  return { problem: "Click a planet on the chart first." };
+  return { problem: "Pick a planet first: click one, or use Pick with the keyboard." };
 }
 
 /**
@@ -398,6 +401,7 @@ export function pickLessDense(gcm3: number, what: string, ask: string): Question
     kind: "task",
     ask,
     submit: "Check my pick",
+    tool: PICK_TOOL,
     check: (s): Checked | Problem => {
       const p = s.picked;
       if (!p) return pickFirst();
@@ -434,7 +438,7 @@ export function markComposition(composition: Composition, ask: string): Question
     check: (s): Checked | Problem => {
       if (s.ringed.length === 0) return { problem: "The ringed planets are still loading." };
       if (s.marked.length === 0) {
-        return { problem: "Click the planets on the chart first: each one you click is marked." };
+        return { problem: "Mark the planets first: click each on the chart, or press its button." };
       }
       const wanted = s.ringed.filter((p) => p.composition === composition).map((p) => p.name);
       const marked = s.marked.map((p) => p.name);
@@ -463,7 +467,7 @@ export function markComposition(composition: Composition, ask: string): Question
         verdict: right ? "correct" : "incorrect",
         feedback: right
           ? `${listInProse(wanted)} ${plural ? "all lie" : "lies"} ${place}: ${compositionMeans(composition, plural)}.`
-          : `${wrong} Click a planet again to unmark it.`,
+          : `${wrong} Choose a planet again to unmark it.`,
         // Marked in any order, the same planets are the same answer.
         data: { group: `Marked ${listInProse([...marked].sort((a, b) => a.localeCompare(b)))}` },
       };

@@ -119,12 +119,17 @@ export function LabSteps({
                 aria-current={i === index ? "step" : undefined}
                 title={`${i + 1}. ${s.title}`}
                 // A taller target than the segment drawn.
-                className="group/segment -my-1.5 block py-1.5 outline-none"
+                className="group/segment -my-2.5 flex h-6 items-center outline-none"
               >
                 <span
                   className={cn(
-                    "block h-[3px] rounded-full transition-colors group-hover/segment:bg-nebula-soft/70 group-focus-visible/segment:ring-2 group-focus-visible/segment:ring-ring md:h-1",
-                    i === index ? "bg-nebula-soft" : s.done ? "bg-nebula" : "bg-foreground/14",
+                    "block w-full rounded-full transition-colors group-hover/segment:bg-nebula-soft/70 group-focus-visible/segment:ring-2 group-focus-visible/segment:ring-ring",
+                    // Told apart by more than color: this step's is thicker, a done one's full.
+                    i === index
+                      ? "h-1.5 bg-nebula-soft md:h-2"
+                      : s.done
+                        ? "h-[3px] bg-nebula md:h-1"
+                        : "h-[3px] border border-foreground/45 md:h-1",
                   )}
                 />
               </PageAnchor>

@@ -23,7 +23,7 @@ import { ViewportScope } from "#/components/apps/viewport/Viewport";
 import { NO_INSETS, type Box, type Insets } from "#/components/apps/viewport/insets";
 
 /** An edge of the frame that a piece takes off the drawing's free area. */
-export type Edge = "top" | "bottom";
+export type Edge = "top" | "bottom" | "right";
 
 interface LabShell {
   /** Where the interface's pieces are, in the frame: a drawing keeps its labels clear of them. */
@@ -72,6 +72,28 @@ function onWidthChange(change: () => void) {
   return () => query.removeEventListener("change", change);
 }
 
+/**
+ * `short` (styles.css): narrower than that, and low too, as a phone on its side or a laptop's
+ * window zoomed to 200%. A card across the bottom would leave the drawing a sliver, so an
+ * activity's stands at the right (LabCard).
+ */
+const SHORT = "(min-width: 34rem) and (max-width: 47.99rem) and (max-height: 32rem)";
+
+function onShortChange(change: () => void) {
+  const query = window.matchMedia(SHORT);
+  query.addEventListener("change", change);
+  return () => query.removeEventListener("change", change);
+}
+
+/** Whether the window is `short`. False on the server and while hydrating. */
+export function useShort() {
+  return useSyncExternalStore(
+    onShortChange,
+    () => window.matchMedia(SHORT).matches,
+    () => false,
+  );
+}
+
 /** Whether the screen is wider than a phone's. True on the server and while hydrating. */
 export function useWide() {
   return useSyncExternalStore(
@@ -86,8 +108,9 @@ const sameBox = (a: Box, b: Box) =>
 
 /**
  * The window-filling frame: its children are the lab's drawing and the interface over it.
- * F fills the screen (the whole page, so menus and tooltips still show), from anywhere but
- * a text field.
+ * F fills the screen (the whole page, so menus and tooltips still show) while the drawing has
+ * the focus, not from the card or a button: a letter said to a voice control, or typed by
+ * mistake, does nothing there (WCAG 2.1.4).
  */
 export function LabFrame({ children }: { children: React.ReactNode }) {
   const frameRef = useRef<HTMLElement | null>(null);
@@ -116,12 +139,14 @@ export function LabFrame({ children }: { children: React.ReactNode }) {
       };
       chrome.push(box);
       if (edge === "top") insets.top = Math.max(insets.top, box.bottom);
+      if (edge === "right") insets.right = Math.max(insets.right, Math.round(f.width) - box.left);
       if (edge === "bottom")
         insets.bottom = Math.max(insets.bottom, Math.round(f.height) - box.top);
     }
     setLayout((prev) =>
       prev.insets.top === insets.top &&
       prev.insets.bottom === insets.bottom &&
+      prev.insets.right === insets.right &&
       prev.chrome.length === chrome.length &&
       prev.chrome.every((box, i) => sameBox(box, chrome[i]))
         ? prev
@@ -184,9 +209,7 @@ export function LabFrame({ children }: { children: React.ReactNode }) {
   function onKeyDown(event: React.KeyboardEvent<HTMLElement>) {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
     const target = event.target as HTMLElement;
-    if (target.closest("input, textarea, select, [contenteditable], [role=menu], [role=dialog]")) {
-      return;
-    }
+    if (!target.closest("canvas, svg, [role=application], [role=img]")) return;
     if (event.key.toLowerCase() !== "f" || !canFullscreen) return;
     toggleFullscreen();
     event.preventDefault();
@@ -209,10 +232,12 @@ export function LabFrame({ children }: { children: React.ReactNode }) {
         <main
           ref={frameRef}
           onKeyDown={onKeyDown}
+          // Zoomed in far, or in a very short window, the page scrolls rather than hold the
+          // card's words in a slit.
           // --lab-side: what the top corners hold (the way out, with the lab's name from xl,
           // and full screen), kept clear by steps across the middle. --lab-exit: how wide the
           // way out and the name may be, up to the steps (LabSteps' `place`).
-          className="relative h-dvh w-full overflow-hidden overscroll-none bg-[radial-gradient(80%_70%_at_50%_45%,#0d0b1f,#030309_70%)] text-foreground [--lab-side:8.5rem] [--lab-exit:calc(max(var(--lab-side),50%-22.5rem)-1.5rem)] xl:[--lab-side:21rem] has-[nav[data-place=right]]:[--lab-exit:calc(100%-40rem)]"
+          className="relative h-dvh min-h-[22rem] w-full overflow-hidden overscroll-none bg-[radial-gradient(80%_70%_at_50%_45%,#0d0b1f,#030309_70%)] text-foreground [--lab-side:8.5rem] [--lab-exit:calc(max(var(--lab-side),50%-22.5rem)-1.5rem)] xl:[--lab-side:21rem] has-[nav[data-place=right]]:[--lab-exit:calc(100%-40rem)]"
         >
           {children}
         </main>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   ExpandIcon,
   MinusIcon,
@@ -13,7 +13,8 @@ import {
   ViewportButton,
   ViewportControls,
 } from "#/components/apps/viewport/Viewport";
-import { LABEL_GLASS } from "#/components/ui/looks";
+import { drawKeyCorner, drawKeyCursor, type Place } from "#/components/apps/viewport/chartKeys";
+import { ChartHint, useChartKeys } from "#/components/apps/viewport/useChartKeys";
 import { focusVisual, wheelPixels } from "#/components/apps/viewport/wheel";
 import {
   bandEdges,
@@ -32,6 +33,7 @@ import {
   type View,
 } from "./chart";
 import { drawChart, type Mark } from "./draw";
+import { bandInWords, kelvins, placeInWords, starlightText } from "./words";
 
 /** What's picked on the chart: a plotted planet, by its index, or one of the Sun's, by its id. */
 export type Pick = { kind: "planet"; index: number } | { kind: "solar"; id: string };
@@ -93,9 +95,12 @@ export function HzChart({
   masses,
   calculatedRadii,
   brushing,
+  picking,
   onPick,
   onSelect,
   onBrushing,
+  onPicking,
+  label,
 }: {
   plotted: Plotted | null;
   /** 1 for each plotted planet the filters show. */
@@ -115,6 +120,11 @@ export function HzChart({
   onPick: (pick: Pick | null) => void;
   onSelect: (box: Box | null) => void;
   onBrushing: (on: boolean) => void;
+  /** The keys' cursor is out, to pick with (viewport/useChartKeys.tsx). */
+  picking: boolean;
+  onPicking: (on: boolean) => void;
+  /** What it is of, in words. A lab's names no group a question asks for. */
+  label: string;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -143,6 +153,8 @@ export function HzChart({
   const view = useRef<View>(HOME);
   const hover = useRef<Pick | null>(null);
   const brush = useRef<Box | null>(null);
+  /** The first of two corners clicked, in the chart's units, while the second is awaited. */
+  const corner = useRef<Place | null>(null);
   const fontFamily = useRef("ui-sans-serif, system-ui, sans-serif");
   const zoneRgb = useRef("111, 220, 156");
   const frame = useRef(0);
@@ -175,6 +187,16 @@ export function HzChart({
     const p = s.plotted;
     if (!p || which.index >= p.count) return null;
     return { x: p.x[which.index], y: p.y[which.index], label: p.planets.name[p.rows[which.index]] };
+  };
+
+  /** The keys' cursor, or the corner of a box that moves next, over the chart. */
+  const paintKeys = (ctx: CanvasRenderingContext2D) => {
+    const { cursor, box } = keysRef.current?.current ?? { cursor: null, box: null };
+    const at = cursor ?? box?.[1] ?? corner.current;
+    if (!at) return;
+    const [x, y] = toScreen(view.current, latest.current.rect, ...at);
+    if (cursor) drawKeyCursor(ctx, x, y);
+    else drawKeyCorner(ctx, x, y);
   };
 
   const render = useCallback(() => {
@@ -225,6 +247,7 @@ export function HzChart({
           })
         : [],
     );
+    paintKeys(ctx);
     // `markOf` reads the latest state through the ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [band, massBands]);
@@ -311,7 +334,7 @@ export function HzChart({
     x >= r.left && x <= r.left + r.width && y >= r.top && y <= r.top + r.height;
 
   /** The Sun's planet or the shown planet under a point. */
-  const under = (x: number, y: number): Pick | null => {
+  const under = (x: number, y: number, reach = REACH): Pick | null => {
     const s = latest.current;
     if (!inside(s.rect, x, y)) return null;
     let solar: SolarMark | null = null;
@@ -326,7 +349,7 @@ export function HzChart({
     }
     if (solar) return { kind: "solar", id: solar.id };
     if (s.plotted && s.mask) {
-      const index = nearestPlanet(s.plotted, s.mask, view.current, s.rect, x, y, REACH);
+      const index = nearestPlanet(s.plotted, s.mask, view.current, s.rect, x, y, reach);
       if (index >= 0) return { kind: "planet", index };
     }
     return null;
@@ -358,6 +381,79 @@ export function HzChart({
     return () => canvas.removeEventListener("wheel", onWheel);
   }, [setView]);
 
+  const keys = useChartKeys<Pick>({
+    canvas: canvasRef,
+    space: () => {
+      const { rect } = latest.current;
+      return {
+        rect,
+        toScreen: (x, y) => toScreen(view.current, rect, x, y),
+        toData: (sx, sy) => toData(view.current, rect, sx, sy),
+        pan: (fx, fy) => setView(panBy(view.current, fx, fy)),
+        zoomAt,
+      };
+    },
+    brushing,
+    onBrushing,
+    picking,
+    onPicking,
+    selected: () => {
+      const box = latest.current.selection;
+      return (
+        box && [
+          [box.xHi, box.yHi],
+          [box.xLo, box.yLo],
+        ]
+      );
+    },
+    picked: () => {
+      const at = markOf(latest.current.pick);
+      return at && [at.x, at.y];
+    },
+    nearest: (x, y) => under(x, y, Infinity),
+    onAim: (what) => {
+      hover.current = what;
+      redraw();
+    },
+    onPick,
+    onBox: (a, b) => onSelect(boxOf(...a, ...b)),
+    redraw: () => {
+      const { box } = keys.keys.current;
+      brush.current = box && boxOf(...box[0], ...box[1]);
+      redraw();
+    },
+    words: {
+      at: ([x, y], what) => {
+        const near = markOf(what);
+        return `${placeInWords(x, y)}, ${bandInWords(x, y, band)}. ${near ? `Nearest planet: ${near.label}, at ${placeInWords(near.x, near.y)}.` : "No planets are shown."}`;
+      },
+      box: (a, b) =>
+        `${starlightText(b[0])} to ${starlightText(a[0])} times Earth's starlight, stars of ${kelvins(b[1])} to ${kelvins(a[1])} K.`,
+      picked: (what) => {
+        const at = markOf(what);
+        return at ? `Picked ${at.label}, at ${placeInWords(at.x, at.y)}.` : "";
+      },
+    },
+  });
+  const keysRef = useRef<typeof keys.keys | null>(null);
+  keysRef.current = keys.keys;
+  const helpId = useId();
+
+  /** A click while a box is being drawn: its first corner, the next click the opposite one. */
+  function firstCorner(at: Place) {
+    corner.current = at;
+    brush.current = null;
+    keys.say("First corner set. Click the opposite corner.");
+    redraw();
+  }
+  // A corner left over from a box given up on.
+  useEffect(() => {
+    if (brushing) return;
+    corner.current = null;
+    brush.current = null;
+    redraw();
+  }, [brushing, redraw]);
+
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<Gesture | null>(null);
 
@@ -376,10 +472,21 @@ export function HzChart({
       brush.current = null;
       gesture.current = { kind: "pinch", ...twoFingers() };
     } else if ((s.brushing || event.shiftKey) && inside(s.rect, at.x, at.y)) {
-      gesture.current = { kind: "brush", from: toData(view.current, s.rect, at.x, at.y) };
+      keys.release();
+      gesture.current = {
+        kind: "brush",
+        from: corner.current ?? toData(view.current, s.rect, at.x, at.y),
+      };
+      // A second tap comes with no move before it, as a mouse's click has: the box is drawn now.
+      if (corner.current) {
+        const [x, y] = toData(view.current, s.rect, at.x, at.y);
+        brush.current = boxOf(...corner.current, x, y);
+      }
     } else {
       gesture.current = { kind: "pan", x: at.x, y: at.y, moved: 0 };
       setGrabbing(true);
+      // A pointer has taken over from the keys' cursor.
+      if (picking) onPicking(false);
     }
   }
 
@@ -392,6 +499,14 @@ export function HzChart({
       if (event.pointerType === "touch" || hoverFrame.current) return;
       hoverFrame.current = requestAnimationFrame(() => {
         hoverFrame.current = 0;
+        // The keys' cursor has what it aims at shown; a first corner, the box to the pointer.
+        if (keys.keys.current.cursor) return;
+        if (corner.current) {
+          const [x, y] = toData(view.current, latest.current.rect, at.x, at.y);
+          brush.current = boxOf(...corner.current, x, y);
+          redraw();
+          return;
+        }
         const next = under(at.x, at.y);
         if (samePick(next, hover.current)) return;
         hover.current = next;
@@ -457,8 +572,12 @@ export function HzChart({
         const [x0, y0] = toScreen(view.current, s.rect, dragged.xHi, dragged.yHi);
         const [x1, y1] = toScreen(view.current, s.rect, dragged.xLo, dragged.yLo);
         const large = Math.abs(x1 - x0) >= LEAST_BOX && Math.abs(y1 - y0) >= LEAST_BOX;
+        if (!large && s.brushing && !corner.current) return firstCorner(g.from);
         s.onSelect(large ? dragged : null);
+      } else if (s.brushing && !corner.current) {
+        return firstCorner(g.from);
       }
+      corner.current = null;
       s.onBrushing(false);
       redraw();
     }
@@ -478,6 +597,10 @@ export function HzChart({
 
   function onKeyDown(event: React.KeyboardEvent<HTMLCanvasElement>) {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (keys.press(event)) {
+      event.preventDefault();
+      return;
+    }
     const step = 0.12;
     const key = event.key.toLowerCase();
     if (event.key === "+" || event.key === "=") zoomMiddle(BUTTON_STEP);
@@ -502,12 +625,10 @@ export function HzChart({
     <div ref={boxRef} className="absolute inset-0">
       <canvas
         ref={canvasRef}
-        role="img"
-        aria-label={
-          plotted
-            ? `Chart of ${shown.toLocaleString("en-US")} exoplanets by the starlight each receives (across, more to the left) and its star's temperature (up), over the habitable zone, a band that slants toward less starlight for cooler stars. The Sun's planets are marked for comparison.`
-            : "Chart of exoplanets against the habitable zone, loading its planets"
-        }
+        // Not an image: a screen reader passes it the arrow keys, which work it.
+        role="application"
+        aria-label={label}
+        aria-describedby={helpId}
         tabIndex={0}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -516,8 +637,9 @@ export function HzChart({
         onPointerLeave={onPointerLeave}
         onDoubleClick={onDoubleClick}
         onKeyDown={onKeyDown}
+        {...keys.focus}
         className={cn(
-          "absolute inset-0 block size-full touch-none outline-none focus-visible:ring-2 focus-visible:ring-nebula/60 focus-visible:ring-inset",
+          "absolute inset-0 block size-full touch-none outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
           brushing
             ? "cursor-crosshair"
             : grabbing
@@ -574,20 +696,22 @@ export function HzChart({
         </ViewportButton>
       </ViewportControls>
 
-      {brushing && (
-        <p
-          className={cn(
-            LABEL_GLASS,
-            "pointer-events-none absolute px-2 py-1 text-right text-xs text-muted-foreground",
-          )}
-          style={{
-            right: size.width - rect.left - rect.width + 8,
-            bottom: size.height - rect.top - rect.height + 8,
-          }}
-        >
-          Drag a box around the planets to select
-        </p>
-      )}
+      <ChartHint
+        driving={keys.driving}
+        brushing={brushing}
+        focused={keys.focused}
+        things="planets"
+        rect={rect}
+        width={size.width}
+        height={size.height}
+      />
+      <p id={helpId} hidden>
+        Arrow keys move the chart, plus and minus zoom, zero goes back to the start. Enter puts out
+        a cursor to pick a planet with, and B a box to select planets with.
+      </p>
+      <p role="status" className="sr-only">
+        {keys.status}
+      </p>
     </div>
   );
 }

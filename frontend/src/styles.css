@@ -11,6 +11,12 @@
 /* The site is dark only. <html> carries the .dark class so shadcn's dark: variants apply. */
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * A window narrower than md and low: a phone on its side, or a laptop's zoomed to 200%. The labs'
+ * card stands beside the drawing there (useShort, components/labs/shell/LabFrame.tsx).
+ */
+@custom-variant short (@media (min-width: 34rem) and (max-width: 47.99rem) and (max-height: 32rem));
+
 @theme {
   /* The palette: black, white, and one purple for what's most worth doing, links and "on". */
   --color-nebula: #7c4dff;

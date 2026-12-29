@@ -241,12 +241,18 @@ const PLACE_GROUPS: Record<HabitableZonePlace, string> = {
 const pickFirst = (s: Situation): Problem => ({
   problem:
     s.view === "chart"
-      ? "Click a planet on the chart first."
+      ? "Pick a planet on the chart first: click one, or press “Pick with the keyboard”."
       : "Click a planet on the diagram first.",
 });
 
 /** The tool a select task offers: the chart's box selection (HzView's `tools`). */
 export const BRUSH_TOOL = "brush";
+
+/**
+ * The tool a pick task offers beside a click: a cursor the arrow keys move (HzView's `tools`),
+ * so a planet can be picked with the keyboard alone.
+ */
+export const PICK_TOOL = "cursor";
 
 /** A box must hold this share of its group, as the H–R lab's boxes must. */
 export const SELECT_HELD = 0.7;
@@ -259,6 +265,7 @@ export function pickInZone(model: ZoneModel, ask: string): Question<Situation> {
     kind: "task",
     ask,
     submit: "Check my pick",
+    tool: PICK_TOOL,
     check: (s): Checked | Problem => {
       const p = s.picks.at(-1);
       if (!p) return pickFirst(s);
@@ -286,7 +293,9 @@ export function pickAllInZone(model: ZoneModel, ask: string): Question<Situation
     check: (s): Checked | Problem => {
       if (!s.system) return { problem: "The system and its zone are still loading." };
       if (s.picks.length === 0) {
-        return { problem: "Click the planets on the diagram first: each one you click is marked." };
+        return {
+          problem: "Mark the planets first: press their names above, or click them on the diagram.",
+        };
       }
       const { name } = ZONE_MODELS[model];
       const wanted = s.system.planets.filter((p) => inZone(p.place, model)).map((p) => p.name);
@@ -311,7 +320,7 @@ export function pickAllInZone(model: ZoneModel, ask: string): Question<Situation
         verdict: right ? "correct" : "incorrect",
         feedback: right
           ? `${listed(wanted)}: ${wanted.length === 1 ? "it lies" : "each lies"} in ${name}, ${edges}.`
-          : `${wrong} ${name.charAt(0).toUpperCase()}${name.slice(1)} runs ${edges}. Click a planet again to unmark it.`,
+          : `${wrong} ${name.charAt(0).toUpperCase()}${name.slice(1)} runs ${edges}. Click or press a planet again to unmark it.`,
         // Marked in any order, the same planets are the same answer.
         data: { group: `Marked ${listed([...marked].sort((a, b) => a.localeCompare(b)))}` },
       };
@@ -350,7 +359,10 @@ export function selectZone(
       if (!s.census) return { problem: "The planets are still loading." };
       const { selected } = s.census;
       if (!selected) {
-        return { problem: "Draw a box on the chart first: hold Shift and drag across it." };
+        return {
+          problem:
+            "Draw a box on the chart first: press “Draw a box”, or hold Shift and drag across it.",
+        };
       }
       const all = groupOf(s.census, model, sizes);
       if (all === 0) return { problem: `The chart shows no ${group} with these filters.` };
@@ -435,6 +447,7 @@ export function pickByRules(rules: Rule[], ask: string): Question<Situation> {
     kind: "task",
     ask,
     submit: "Check my pick",
+    tool: PICK_TOOL,
     check: (s): Checked | Problem => {
       const p = s.picks.at(-1);
       if (!p) return pickFirst(s);

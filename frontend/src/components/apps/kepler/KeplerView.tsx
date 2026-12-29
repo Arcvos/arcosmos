@@ -3,6 +3,7 @@ import { cn } from "cn";
 import { q } from "@arcosmos/astronomy";
 import { listInProse } from "#/components/apps/head-text";
 import type { Box } from "#/components/apps/viewport/insets";
+import { useLabWords } from "#/components/labs/shell/LabWords";
 import { settled, stepAt } from "#/components/labs/engine";
 import { ActivitySteps } from "#/components/labs/LabActivity";
 import { LabHeadline } from "#/components/labs/LabHeadline";
@@ -14,6 +15,7 @@ import { toggle } from "#/components/ui/controls";
 import { FINE_PRINT } from "#/components/ui/facts";
 import { LABEL_GLASS } from "#/components/ui/looks";
 import type { viewKepler } from "#/server/kepler";
+import { KeplerInWords } from "./InWords";
 import { KeplerPlot } from "./KeplerPlot";
 import {
   isProblem,
@@ -66,6 +68,7 @@ export function KeplerView({
   onState: (patch: Record<string, string | number | boolean | undefined>) => void;
 }) {
   const { chrome } = useLabShell();
+  const words = useLabWords();
   const wide = useWide();
   const { activity, link } = lab;
   const answers = useAnswers(`${lab.id}/${activity.id}`);
@@ -172,11 +175,17 @@ export function KeplerView({
               index={index}
               situation={situation}
               answers={answers}
+              link={link}
               moving={null}
             />
           )}
           {!unasked && (
-            <Sources>{sourcesOf(situation, state.orbits === "sun" ? "sun" : "host")}</Sources>
+            <Sources>
+              {sourcesOf(situation, state.orbits === "sun" ? "sun" : "host")} {words.link}
+            </Sources>
+          )}
+          {words.drawer(() =>
+            isProblem(made) ? null : <KeplerInWords s={made} orbits={state.orbits} plot={plot} />,
           )}
         </>
       )}

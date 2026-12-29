@@ -13,11 +13,13 @@ import { useEffect, useMemo, useState } from "react";
 import { useViewport, ViewportScope } from "#/components/apps/viewport/Viewport";
 import type { Insets } from "#/components/apps/viewport/insets";
 import { asks, settled, type Activity } from "./engine";
+import { InWords } from "./InWords";
 import { LabStepBody, type LabTool, type PageLink } from "./LabStep";
 import type { ReportSource } from "./report";
 import { LabCard } from "./shell/LabCard";
 import { useLabShell, useWide } from "./shell/LabFrame";
 import { LabSteps, type StepsPlace } from "./shell/LabSteps";
+import { useStepFocus } from "./shell/useStepFocus";
 import type { useAnswers } from "./useAnswers";
 
 /** Space kept between the drawing's free area and the pieces over it, in px. */
@@ -78,6 +80,8 @@ export function LabActivity<S, D>({
   situation,
   answers,
   tools,
+  answerWith,
+  described,
   link,
   source,
   drawing,
@@ -92,6 +96,13 @@ export function LabActivity<S, D>({
   answers: ReturnType<typeof useAnswers>;
   /** The instrument's tools a task can offer, by name. */
   tools?: Record<string, LabTool>;
+  /** What a task is done with, under its question: the planets of an orbit diagram, by name. */
+  answerWith?: React.ReactNode;
+  /**
+   * What the drawing shows, in words, for someone who can't see it (InWords.tsx): what a
+   * sighted student reads off it, never a count or place the question asks for.
+   */
+  described?: () => React.ReactNode;
   /** The page of the step at an index; one past the last is the report. */
   link: (index: number) => PageLink;
   source: ReportSource;
@@ -122,6 +133,8 @@ export function LabActivity<S, D>({
     measure();
     return () => watch.disconnect();
   }, [probe]);
+
+  useStepFocus(probe?.parentElement ?? null, activity.id, index);
 
   const topRow = chrome.filter((box) => box.top < TOP_ROW);
   const top = topRow.length > 0 ? Math.max(...topRow.map((box) => box.bottom)) + GAP : GUESS.top;
@@ -159,9 +172,11 @@ export function LabActivity<S, D>({
           situation={situation}
           answers={answers}
           tools={tools}
+          answerWith={answerWith}
           link={link}
           source={source}
         />
+        {described && index < activity.steps.length && <InWords key={index}>{described}</InWords>}
         {children}
         <div
           ref={setControls}

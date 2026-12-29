@@ -2400,7 +2400,7 @@ meant to bring visitors from search, so every public page is built to be found:
   does meta tags.
 - **`/sitemap.xml`** (`lib/sitemap.ts`) lists the home page, the hubs, every app, star list,
   constellation, source, lab and activity, the reference, the guides, pricing, about,
-  contact and the privacy policy, each by its canonical address. Then
+  contact, the accessibility page and the privacy policy, each by its canonical address. Then
   the pages of well-known objects, systems and comparisons (`lib/notable-objects.ts`),
   resolved in batches when it's asked for (`server/object-pages.ts`, about 0.6 s for some
   500 addresses):
@@ -4362,6 +4362,37 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
     - nothing below the frame, no API calls sheet and no ? popover.
   - **A phone's layout below 48rem** (`md`, `useWide` in `LabFrame.tsx`), not `sm`: in a
     window snapped to half a laptop's screen, the cards covered most of the drawing.
+  - **In a `short` window** (`useShort`, and `short:` in `styles.css`: narrower than that and low,
+    as a laptop's zoomed to 200%, or a phone on its side), an activity's card takes the right
+    half. Across the bottom it left the chart a strip 40 px high.
+- **Accessibility** (ARC-37, 2026-12-29). The target is WCAG 2.2 AA, and every step must be
+  doable with a keyboard alone. A new lab, step or drawing meets these:
+  - **Every task has a keyboard way, on the page for everyone,** checked by the same code as a
+    click's:
+    - on a chart, `useChartKeys` (`apps/viewport/`): a cursor to pick with ("Pick with the
+      keyboard", a `LabTool`) and a box to move and size (B, or "Draw a box"), each saying where
+      it is through a live region. A box also takes two clicks, for whoever can't drag;
+    - things to mark are toggle buttons under the question (`answerWith` on `LabActivity`:
+      `MarkPlanets`, `MarkRinged`); on the scale lab's map, a list of named stars.
+  - **Every drawing is given in words** (`described` on `LabActivity`, `useLabWords` for a lab
+    whose question is the headline; each instrument's `InWords.tsx`): what a sighted student
+    reads off it, in the axes' numbers. Never a count, a group's name or which side of a line a
+    planet lies on where a step asks it. `crowding` says how full a place is, in words.
+  - **The focus is never lost.** A new step takes it (`useStepFocus`), so does an answer's result,
+    and a drawer or a tool gives it back. `NextStep` follows a result, shown when focused.
+  - **What changes is said:** results and problems are in a live region that is there before its
+    text, and a field names its question and its problem. What counts up isn't read out.
+  - **Single keys** (F, B, 0) act only while the drawing has the focus.
+  - **Never color alone,** text at 4.5:1 or more against what's really behind it (over a band or
+    stars, a halo), targets of 24 px or more, and nothing lost at 320 px or with
+    `prefers-reduced-motion`.
+  - **Check it by doing it:** each activity from first step to report with Tab, Enter, Space and
+    the arrows alone, then at 200% zoom. `labs/accessibility.test.ts` and
+    `viewport/chartKeys.test.ts` hold what can be held without a browser.
+  - **The page `/accessibility`** (`routes/accessibility.tsx`, on the site's host as `/privacy`
+    is, linked from both footers and a student's link) says what works and what doesn't, for
+    the two open labs. It claims no conformance: no screen reader's user has tested the labs.
+    Change it with the code, move its `CHECKED` date, and add a draft lab when it opens.
 - **The scale of the universe** is the third lab, a draft, designed in the Claude Doc
   [Scale of the universe lab: design](https://claude.ai/artifact/WppMPQagUbaNiNuvrbSJg6). Its
   zoom from Earth to Betelgeuse, Betelgeuse in the Sun's place, the planets out to Neptune,

@@ -101,6 +101,8 @@ const FAR_PC = 1_000;
 export interface FinalePick {
   name: string;
   lightYears: number | null;
+  /** Which of the map's own stars it is; none for one of the field's. */
+  key?: string;
 }
 
 /** Where the camera rests in each: on the two, on the whole Galaxy, or where the Gaia viewer opens. */
@@ -215,6 +217,7 @@ export function GaiaFinale({
   words,
   lab = false,
   controls,
+  chosen,
   onStep,
   onPick,
 }: {
@@ -230,6 +233,8 @@ export function GaiaFinale({
   controls: HTMLElement | null;
   /** Steps through the scenes, from the drawing's keys. */
   onStep: (by: number) => void;
+  /** The map's own star picked, by its key: one chosen by name is picked on the map too. */
+  chosen: string | null;
   /** A star picked in the Gaia viewer, or none. */
   onPick: (picked: FinalePick | null) => void;
 }) {
@@ -291,7 +296,7 @@ export function GaiaFinale({
           controls: lab ? outer.controls : controls,
         }}
       >
-        {map && <ExploreMap stars={stars} onPick={onPick} />}
+        {map && <ExploreMap stars={stars} chosen={chosen} onPick={onPick} />}
         {own && (
           <SequenceDrawing
             stage={stage}
@@ -311,15 +316,25 @@ export function GaiaFinale({
   );
 }
 
+const lightYears = (s: MapStar) => Math.hypot(...s.position) * LY_PER_PC;
+
+/** One of the map's own stars, as picked. */
+export function finalePick(star: MapStar): FinalePick {
+  const away = lightYears(star);
+  return { name: star.label, lightYears: away > 0 ? away : null, key: star.key };
+}
+
 /**
  * The Gaia viewer's map (StarMap), unchanged, around the Sun with the stars the Gaia app draws
  * as its own, to explore. A star picked is ringed and named on the card (FinalePick).
  */
 function ExploreMap({
   stars,
+  chosen,
   onPick,
 }: {
   stars: FinaleStars;
+  chosen: string | null;
   onPick: (picked: FinalePick | null) => void;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
@@ -331,6 +346,12 @@ function ExploreMap({
     const frame = requestAnimationFrame(() => setShown(true));
     return () => cancelAnimationFrame(frame);
   }, []);
+  // A star chosen by name, from the step's card, is picked as a click on it picks it.
+  useEffect(() => {
+    if (!chosen) return;
+    setExtra([]);
+    setSelected(chosen);
+  }, [chosen]);
   const field = useMemo(() => ({ base: FIELD_BASE, hidden: stars.hidden }), [stars]);
   const scene = useMemo<Scene>(
     () => ({
@@ -345,7 +366,6 @@ function ExploreMap({
     }),
     [stars, selected, extra],
   );
-  const lightYears = (s: MapStar) => Math.hypot(...s.position) * LY_PER_PC;
   return (
     <div
       className={cn(
@@ -368,8 +388,7 @@ function ExploreMap({
           setExtra([]);
           const own = key ? stars.all.find((s) => s.key === key) : undefined;
           if (!own) return onPick(null);
-          const away = lightYears(own);
-          onPick({ name: own.label, lightYears: away > 0 ? away : null });
+          onPick(finalePick(own));
         }}
         movie={movie}
         onMovie={setMovie}

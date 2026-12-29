@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { lightRows } from "./InWords";
 import type { Measurement } from "api/rpc";
 import { eclipticLatitude, fadeMs, lightAt, moonRate, mostPrecise, widthsByMethod } from "./moon";
 import { ALDEBARAN_WIDTHS } from "./testSituation";
@@ -110,5 +111,15 @@ describe("mostPrecise", () => {
     expect(mostPrecise(ALDEBARAN_WIDTHS.moon)).toMatchObject({ mas: 20.45, year: 1984 });
     expect(mostPrecise(ALDEBARAN_WIDTHS.telescopes)).toMatchObject({ mas: 21.099 });
     expect(mostPrecise([])).toBeNull();
+  });
+});
+
+describe("the light curve in words", () => {
+  it("reads as the curve does, from full light to none", () => {
+    const rows = lightRows(40);
+    const light = rows.map((r) => Number.parseInt(r[1], 10));
+    expect(light[0]).toBe(100);
+    expect(light.at(-1)).toBe(0);
+    light.slice(1).forEach((v, i) => expect(v).toBeLessThanOrEqual(light[i]));
   });
 });

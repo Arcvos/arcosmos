@@ -134,7 +134,7 @@ describe("the planets lab's tasks", () => {
       data: { group: "Picked Earth" },
     });
     expect(check(task, null, testSituation())).toEqual({
-      problem: "Click a planet on the chart first.",
+      problem: "Pick a planet first: click one, or use Pick with the keyboard.",
     });
   });
 
@@ -150,7 +150,7 @@ describe("the planets lab's tasks", () => {
     expect(marking(["Kepler-10 c", "GJ 1214 b"])).toMatchObject({
       verdict: "incorrect",
       feedback:
-        "GJ 1214 b lies above the water curve. A ringed planet between the rock and water curves isn't marked. Click a planet again to unmark it.",
+        "GJ 1214 b lies above the water curve. A ringed planet between the rock and water curves isn't marked. Choose a planet again to unmark it.",
     });
     expect(check(sort, null, testSituation())).toEqual({
       problem: "The ringed planets are still loading.",
@@ -164,7 +164,7 @@ describe("the planets lab's tasks", () => {
     const marked = ["Kepler-93 b", "Kepler-10 b"];
     expect(check(sort, null, testSituationWith(state, { marked }))).toMatchObject({
       verdict: "incorrect",
-      feedback: "Kepler-10 b isn't one of the ringed planets. Click a planet again to unmark it.",
+      feedback: "Kepler-10 b isn't one of the ringed planets. Choose a planet again to unmark it.",
     });
   });
 });

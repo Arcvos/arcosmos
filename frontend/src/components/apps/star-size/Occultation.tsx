@@ -10,7 +10,7 @@ import { FADE_STARTS_MS as LEAD_MS, lightAt } from "./moon";
 import { SLOWED } from "./rows";
 
 /** How much of the curve's time follows the fade, at least, in milliseconds. */
-const TAIL_MS = 20;
+export const TAIL_MS = 20;
 
 /** The curve's time marks, in milliseconds: labelled, and fainter between. */
 const TICK_MS = 10;

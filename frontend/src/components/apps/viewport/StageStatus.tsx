@@ -36,7 +36,12 @@ export function StageStatus({
             <LoaderCircleIcon className="size-5 shrink-0 animate-spin text-nebula-soft" />
             <span className="flex flex-col gap-0.5">
               <span className="font-semibold">{loading}</span>
-              {detail && <span className="text-xs text-muted-foreground">{detail}</span>}
+              {/* Its count runs up several times a second: read out, it would talk over all else. */}
+              {detail && (
+                <span aria-hidden="true" className="text-xs text-muted-foreground">
+                  {detail}
+                </span>
+              )}
             </span>
           </>
         )}

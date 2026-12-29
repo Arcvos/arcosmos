@@ -47,6 +47,7 @@ import { Card } from "#/components/ui/card";
 import { idPath } from "#/lib/object-paths";
 import { objectLink } from "#/lib/object-routes";
 import { PlanetZone, ZoneControls, ZoneNotes, type PlacedPlanet } from "./HabitableZone";
+import { MarkPlanets, OrbitsInWords } from "./InWords";
 import { OrbitControls, OrbitDiagram, canPlay, scaleFor } from "./OrbitDiagram";
 import { PlanetTable } from "./PlanetTable";
 import { SolutionsPanel, type Body } from "./SolutionsPanel";
@@ -449,20 +450,10 @@ export function SystemView({
       : []),
   ];
 
-  // The marking hint, whose orbits to draw, the scale and play, and the zone's controls (in an
+  // Whose orbits to draw, the scale and play, and the zone's controls (in an
   // activity, only for a step that sets `controls`).
   const controls = (
     <>
-      {marking && host && drawn.length > 0 && (
-        <p className={FINE_PRINT}>
-          {marked.length === 0
-            ? "Click a planet on the diagram to mark it, and again to unmark it."
-            : `Marked: ${marked
-                .map((id) => drawn.find((p) => p.id === id)?.name)
-                .filter(Boolean)
-                .join(", ")}.`}
-        </p>
-      )}
       {host && drawn.length > 0 && (
         <CardPart
           label="Distance scale"
@@ -619,6 +610,14 @@ export function SystemView({
         }
       : null;
 
+  /** A planet clicked on its orbit, or pressed by name: marked too, in a step that marks them. */
+  function choose(id: string) {
+    if (marking) {
+      setMarked((m) => (m.includes(id) ? m.filter((x) => x !== id) : [...m, id]));
+    }
+    selectBody(id);
+  }
+
   const diagram = host && drawn.length > 0 && (
     <Stage className="p-2 sm:p-6">
       <OrbitDiagram
@@ -630,12 +629,7 @@ export function SystemView({
         selectedId={selected?.object.id ?? null}
         hoveredId={hoveredId}
         onHover={setHoveredId}
-        onSelect={(id) => {
-          if (marking) {
-            setMarked((m) => (m.includes(id) ? m.filter((x) => x !== id) : [...m, id]));
-          }
-          selectBody(id);
-        }}
+        onSelect={choose}
         zone={zoneShown ? zoneState.zone : null}
         radii={radii}
         overlay={overlay}
@@ -656,6 +650,21 @@ export function SystemView({
         answers={answers}
         link={lab.link}
         source={lab.source}
+        answerWith={
+          marking && diagram && <MarkPlanets planets={drawn} marked={marked} onMark={choose} />
+        }
+        described={
+          host && diagram
+            ? () => (
+                <OrbitsInWords
+                  hostName={inProse(host.object.canonical_name, true)}
+                  planets={drawn}
+                  overlay={overlay}
+                  zone={zoneShown ? zoneState.zone : null}
+                />
+              )
+            : undefined
+        }
         drawing={diagram}
         picked={
           diagram &&

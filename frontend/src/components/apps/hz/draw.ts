@@ -163,7 +163,7 @@ function drawBand(ctx: CanvasRenderingContext2D, s: ChartState) {
   // The model's range: past it there is no band, and a planet is placed at the nearest end.
   ctx.setLineDash([2, 5]);
   ctx.strokeStyle = "rgba(255, 255, 255, 0.18)";
-  ctx.fillStyle = "rgba(255, 255, 255, 0.4)";
+  ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
   ctx.font = `10px ${s.fontFamily}`;
   ctx.textAlign = "right";
   for (const [t, words] of [
@@ -272,7 +272,7 @@ function drawAxes(ctx: CanvasRenderingContext2D, s: ChartState) {
   // The spectral type of a main-sequence star of each temperature.
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+  ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
   for (const star of CLASS_TICKS) {
     const [, sy] = toScreen(s.view, rect, 0, star.temperature);
     if (sy < rect.top || sy > bottom) continue;

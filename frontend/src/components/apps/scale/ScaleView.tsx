@@ -27,11 +27,12 @@ import { NoteCard, NoteChip, NoteTitle, NoteValues } from "#/components/labs/she
 import { LabSteps } from "#/components/labs/shell/LabSteps";
 import { useAnswers } from "#/components/labs/useAnswers";
 import type { viewChain, viewNeighbors } from "#/server/scale";
+import { SELECT } from "#/components/ui/controls";
 import { LINK_BUTTON } from "#/components/ui/looks";
 import { bodiesOf, type Far, type Orbit } from "./chain";
 import { ChainCanvas, type ChainBody, type Fact, type GulfFacts } from "./ChainCanvas";
 import { finaleStars, finaleWords, type FinaleStars } from "./finale";
-import { GaiaFinale, type FinalePick } from "./GaiaFinale";
+import { GaiaFinale, finalePick, type FinalePick } from "./GaiaFinale";
 import { auInKm, gulfOf, inAu, largeInWords, lightTimeText, type Gulf } from "./gulf";
 import { lightYearsInWords, situationOf, type ScaleLab } from "./lab";
 import { isFinale, type ScaleScene } from "./prototype";
@@ -362,6 +363,7 @@ export function ScaleView({
           words={FINALE_WORDS}
           lab={lab !== undefined}
           controls={exploreControls}
+          chosen={picked?.key ?? null}
           onStep={step}
           onPick={setPicked}
         />
@@ -418,7 +420,12 @@ export function ScaleView({
           link={lab.link}
           source={lab.source}
           drawing={drawn}
-          picked={pickedStar}
+          answerWith={
+            exploring && finale && "stars" in finale ? (
+              <StarMenu stars={finale.stars} picked={picked} onPick={setPicked} />
+            ) : undefined
+          }
+          picked={pickedStar && <div role="status">{pickedStar}</div>}
         >
           {trouble && <p className="text-sm leading-relaxed text-muted-foreground">{trouble}</p>}
         </LabActivity>
@@ -710,4 +717,43 @@ function sentenceOf(bodies: Drawn[]) {
   }
   const [larger, smaller] = [...bodies].sort((a, b) => b.radius.value - a.radius.value);
   return `${inProse(larger.object.canonical_name, true)} is about ${ratioAbout(larger.radius, smaller.radius)} times as wide as ${inProse(smaller.object.canonical_name)}.`;
+}
+
+/**
+ * The map's own stars by name, for whoever can't click one: the nearest and the sky's brightest.
+ * Their distances show once one is picked, as on the map.
+ */
+function StarMenu({
+  stars,
+  picked,
+  onPick,
+}: {
+  stars: FinaleStars;
+  picked: FinalePick | null;
+  onPick: (picked: FinalePick | null) => void;
+}) {
+  const named = useMemo(
+    () => [...stars.all].sort((a, b) => a.label.localeCompare(b.label, "en")),
+    [stars],
+  );
+  return (
+    <label className="flex items-center gap-2 text-xs text-muted-foreground">
+      <span className="shrink-0">Or by name</span>
+      <select
+        value={picked?.key ?? ""}
+        onChange={(event) => {
+          const star = named.find((s) => s.key === event.target.value);
+          onPick(star ? finalePick(star) : null);
+        }}
+        className={cn(SELECT, "h-8.5 min-w-0 flex-1 text-xs")}
+      >
+        <option value="">Choose a star…</option>
+        {named.map((star) => (
+          <option key={star.key} value={star.key}>
+            {star.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 }

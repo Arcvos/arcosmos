@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { cn } from "cn";
 import { settled, stepAt } from "#/components/labs/engine";
+import { useLabWords } from "#/components/labs/shell/LabWords";
 import { ActivitySteps } from "#/components/labs/LabActivity";
 import { LabHeadline, type Words } from "#/components/labs/LabHeadline";
 import { LabStepBody } from "#/components/labs/LabStep";
@@ -11,6 +12,7 @@ import { useAnswers } from "#/components/labs/useAnswers";
 import { SELECT } from "#/components/ui/controls";
 import { FINE_PRINT } from "#/components/ui/facts";
 import type { viewMagnitudes } from "#/server/magnitudes";
+import { StarsInWords } from "./InWords";
 import {
   inSet,
   marksOf,
@@ -24,7 +26,7 @@ import {
 } from "./lab";
 import { starsOf, type Folded, type GSource, type MagStar, type Stars } from "./model";
 import { StarChart } from "./StarChart";
-import { derivedText, fullText, publishedText } from "./text";
+import { derivedText, fullText, minus, publishedText } from "./text";
 
 /** What the page's loader gives the instrument (server/magnitudes.ts). */
 export type MagnitudesData = Awaited<ReturnType<typeof viewMagnitudes>>;
@@ -57,6 +59,7 @@ export function MagnitudesView({
   onState: (patch: Record<string, string | number | boolean | undefined>) => void;
 }) {
   const { chrome } = useLabShell();
+  const words = useLabWords();
   const wide = useWide();
   const loaded = useMemo(() => loadedOf(data), [data]);
   const situation = useMemo(
@@ -147,6 +150,7 @@ export function MagnitudesView({
             index={index}
             situation={situation}
             answers={answers}
+            link={link}
             moving={traveling && show === "ten" ? TO_TEN : null}
           />
           <Foot>
@@ -165,9 +169,21 @@ export function MagnitudesView({
               </label>
             </div>
             <p className={cn(FINE_PRINT, "text-balance")}>
-              {sourcesOf(shown, wide, situation, set !== "brightest")}
+              {sourcesOf(shown, wide, situation, set !== "brightest")} {words.link}
             </p>
           </Foot>
+          {words.drawer(() =>
+            situation ? (
+              <StarsInWords
+                stars={situation.stars.filter((s) => inSet(s, set))}
+                show={show}
+                s={situation}
+              />
+            ) : null,
+          )}
+          <p role="status" className="sr-only">
+            {picked && pickInWords(picked)}
+          </p>
         </>
       )}
     </>
@@ -220,6 +236,13 @@ function Foot({ children }: { children: React.ReactNode }) {
       {children}
     </div>
   );
+}
+
+/** A star picked, as its note gives it, for a screen reader. */
+function pickInWords({ name, g, ly, absG }: MagStar) {
+  const magnitude = (m: MagStar["g"]) =>
+    m ? `magnitude ${minus(m.value.toFixed(1))}` : "no magnitude";
+  return `${name}: ${magnitude(g)} as it looks, ${derivedText(ly)} light-years away, ${magnitude(absG)} from 10 parsecs.`;
 }
 
 /** Which ring is which list. */

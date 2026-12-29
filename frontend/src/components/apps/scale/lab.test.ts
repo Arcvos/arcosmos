@@ -79,7 +79,9 @@ describe("a star picked by when its light left it", () => {
     check(question, null, shownSituation({ picked: { name: "Rigel", lightYears } }));
 
   it("asks for a star, and one with a distance", () => {
-    expect(check(question, null, SHOWN)).toEqual({ problem: "Click a star on the map first." });
+    expect(check(question, null, SHOWN)).toEqual({
+      problem: "Pick a star first: click one on the map, or choose one by name.",
+    });
     expect(pick(null)).toMatchObject({ problem: expect.stringMatching(/no distance for Rigel/) });
   });
 

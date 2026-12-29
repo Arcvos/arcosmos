@@ -36,7 +36,8 @@ export function NoteCard({
     <button
       type="button"
       onClick={onOpen}
-      aria-label={openLabel}
+      // Its name is what it shows; this, what pressing it does.
+      aria-description={openLabel}
       className={cn(
         classes,
         "transition-colors outline-none hover:border-nebula/50 focus-visible:ring-2 focus-visible:ring-ring",
@@ -97,7 +98,8 @@ export function NoteChip({
     <button
       type="button"
       onClick={onOpen}
-      aria-label={openLabel}
+      // Its name is what it shows; this, what pressing it does.
+      aria-description={openLabel}
       className={cn(
         NOTE_SURFACE,
         "flex h-11 items-center border-nebula/30 outline-none focus-visible:ring-2 focus-visible:ring-ring",

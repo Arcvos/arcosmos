@@ -57,7 +57,7 @@ export function LabDrawer({
       inert={!open}
       className={cn(
         LAB_SURFACE,
-        "absolute inset-x-0 bottom-0 z-30 flex max-h-[85%] flex-col rounded-t-xl border-b-0 shadow-2xl shadow-black/50 transition-transform duration-300 ease-out md:inset-x-auto md:inset-y-0 md:max-h-none md:w-96 md:rounded-none md:border-y-0",
+        "absolute inset-x-0 bottom-0 z-30 flex max-h-[85%] flex-col rounded-t-xl border-b-0 shadow-2xl shadow-black/50 transition-transform duration-300 ease-out motion-reduce:transition-none md:inset-x-auto md:inset-y-0 md:max-h-none md:w-96 md:rounded-none md:border-y-0",
         SIDES[side].at,
         open
           ? "translate-y-0 md:translate-x-0"

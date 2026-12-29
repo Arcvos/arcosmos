@@ -3,13 +3,15 @@
 // headline gives what the answer shows. For a lab whose words and drawing are all there is to
 // it, where the side card (LabActivity.tsx) puts the words out of the way. The same steps and
 // the same form (stepForm.tsx), so an activity runs in either.
-import { useRef } from "react";
+import { useState } from "react";
 import { CheckIcon, ExternalLinkIcon } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "#/components/ui/button";
 import { LINK, ON_THE_SKY } from "#/components/ui/looks";
 import { promptOf, settled, type Activity, type Asked, type Outcome, type Step } from "./engine";
+import { NextStep, type PageLink } from "./LabStep";
 import { useLabPiece } from "./shell/LabFrame";
+import { useStepFocus } from "./shell/useStepFocus";
 import { AnswerInput, useStepForm } from "./stepForm";
 import type { useAnswers } from "./useAnswers";
 
@@ -39,6 +41,7 @@ export function LabHeadline<S, D>({
   index,
   situation,
   answers,
+  link,
   moving,
 }: {
   activity: Activity<S, D>;
@@ -47,16 +50,19 @@ export function LabHeadline<S, D>({
   /** What the instrument shows, to check answers against; null while it loads. */
   situation: S | null;
   answers: ReturnType<typeof useAnswers>;
+  /** The page of the step at an index; one past the last is the report. */
+  link: (index: number) => PageLink;
   moving: Words | null;
 }) {
   const piece = useLabPiece();
-  const box = useRef<HTMLDivElement | null>(null);
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
+  useStepFocus(box, activity.id, index);
   const step = activity.steps[index];
   const { question } = step;
   return (
     <div
       ref={(el) => {
-        box.current = el;
+        setBox(el);
         piece(el);
       }}
       // Takes the focus as an answer's form goes, so a keyboard is left here, not at the top.
@@ -65,7 +71,7 @@ export function LabHeadline<S, D>({
       aria-label={`Step ${index + 1}: ${step.title}`}
       className={cn(
         ON_THE_SKY,
-        "absolute inset-x-4 top-19 z-10 mx-auto flex max-h-[calc(100%-13rem)] min-h-74 max-w-6xl flex-col items-center gap-2 overflow-y-auto overscroll-contain text-center outline-none scrollbar-thin md:top-23 md:min-h-54 md:gap-3 min-[112rem]:top-26 min-[112rem]:max-w-[108rem] min-[112rem]:min-h-68 min-[112rem]:gap-4",
+        "absolute inset-x-4 top-19 z-10 mx-auto flex max-h-[calc(100%-13rem)] min-h-74 max-w-6xl flex-col items-center gap-2 overflow-y-auto overscroll-contain text-center outline-none scrollbar-thin focus-visible:rounded-xl focus-visible:ring-2 focus-visible:ring-ring md:top-23 md:min-h-54 md:gap-3 min-[112rem]:top-26 min-[112rem]:max-w-[108rem] min-[112rem]:min-h-68 min-[112rem]:gap-4",
       )}
     >
       {question.kind === "look" ? (
@@ -81,10 +87,14 @@ export function LabHeadline<S, D>({
           outcome={answers.outcomes[step.id]}
           onRecord={(outcome) => {
             answers.record(step.id, outcome);
-            if (outcome.verdict !== "incorrect") box.current?.focus({ preventScroll: true });
+            if (outcome.verdict !== "incorrect") box?.focus({ preventScroll: true });
           }}
           moving={moving}
         />
+      )}
+      {/* The way on from here for a keyboard: the steps' own Next is behind it, at the top. */}
+      {(question.kind === "look" || settled(answers.outcomes[step.id])) && (
+        <NextStep link={link(index + 1)} last={index + 1 === activity.steps.length} />
       )}
     </div>
   );
@@ -99,11 +109,12 @@ function whole(text: string) {
 }
 
 /** The headline and the words under it, each coming in as it changes. */
-function Said({ lead, text }: Words) {
+function Said({ lead, text, id }: Words & { id?: string }) {
   return (
     <>
       <p
         key={lead}
+        id={id}
         className={cn(
           COMES_IN,
           "heading shrink-0 text-2xl",
@@ -163,11 +174,13 @@ function Question<S, D>({
   const form = useStepForm({ step, question, situation, outcome, onRecord });
   const right = outcome?.verdict === "correct";
 
-  if (outcome && settled(outcome) && !form.editing) {
+  // The live region is there before the answer is, so its words are read out as they come.
+  const result = () => {
+    if (!outcome || !settled(outcome) || form.editing) return null;
     const answered = answeredOf(step, situation);
     const words = moving ?? { lead: answered ?? outcome.feedback, text: [outcome.explain] };
     return (
-      <div role="status" className="contents">
+      <>
         {/* Its place is kept while the drawing moves: what the data gives waits for it. */}
         {answered && (
           <p className="min-h-5 shrink-0 text-sm font-semibold text-balance text-nebula-soft md:min-h-6 md:text-base">
@@ -196,15 +209,16 @@ function Question<S, D>({
             )}
           </div>
         )}
-      </div>
+      </>
     );
-  }
+  };
+  const given = result();
 
   const told = form.problem ?? (outcome?.verdict === "incorrect" ? outcome.feedback : null);
   const written = question.kind === "text";
-  return (
+  const asked = () => (
     <>
-      <Said lead={question.ask} text={promptOf(step, situation)} />
+      <Said id={form.ids.ask} lead={question.ask} text={promptOf(step, situation)} />
       <form
         onSubmit={form.submit}
         className={cn(
@@ -223,11 +237,20 @@ function Question<S, D>({
         </Button>
       </form>
       <p
+        id={form.ids.problem}
         role="status"
         className="min-h-5 shrink-0 text-sm font-semibold text-warm md:min-h-6 md:text-base"
       >
-        {told}
+        {told && <span key={form.problems}>{told}</span>}
       </p>
+    </>
+  );
+  return (
+    <>
+      <div role="status" className="contents">
+        {given}
+      </div>
+      {!given && asked()}
     </>
   );
 }

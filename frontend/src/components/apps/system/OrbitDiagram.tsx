@@ -163,8 +163,12 @@ export function OrbitDiagram({
     return { x: r * Math.cos(nu), y: -r * Math.sin(nu) };
   };
 
+  const [svg, setSvg] = useState<SVGSVGElement | null>(null);
+  const { text, half } = useTextScale(svg);
+
   return (
     <svg
+      ref={setSvg}
       viewBox={`0 0 ${SIZE} ${SIZE}`}
       role="group"
       aria-label={`The orbits of ${hostName}'s planets, seen from above${zone ? ", with the habitable zone" : ""}${overlay.length > 0 ? ", and the Sun's planets at the same scale" : ""}`}
@@ -178,8 +182,8 @@ export function OrbitDiagram({
       </defs>
 
       <g transform={`translate(${CENTER} ${CENTER})`}>
-        {zone && <ZoneBands zone={zone} radiusOf={radiusOf} />}
-        {scale === "log" && <LogRings {...geometry} />}
+        {zone && <ZoneBands zone={zone} radiusOf={radiusOf} text={text} />}
+        {scale === "log" && <LogRings {...geometry} text={text} />}
 
         {planets.map((p) => {
           const active = p.id === selectedId || p.id === hoveredId;
@@ -216,7 +220,14 @@ export function OrbitDiagram({
         })}
 
         {overlay.map((o, i) => (
-          <OverlayOrbitMark key={o.id} orbit={o} index={i} scale={scale} radius={radiusOf(o.a)} />
+          <OverlayOrbitMark
+            key={o.id}
+            orbit={o}
+            index={i}
+            scale={scale}
+            radius={radiusOf(o.a)}
+            text={text}
+          />
         ))}
 
         <circle r={geometry.star * (30 / STAR)} fill="url(#star-glow)" />
@@ -232,6 +243,8 @@ export function OrbitDiagram({
           const selected = p.id === selectedId;
           const active = selected || p.id === hoveredId;
           const isMarked = marked?.includes(p.id) ?? false;
+          // A name with no room at its right goes to the planet's left.
+          const left = x + size + 5 + p.label.length * LABEL * text * LETTER > half;
           return (
             <g
               key={p.id}
@@ -239,9 +252,8 @@ export function OrbitDiagram({
               role="button"
               tabIndex={0}
               aria-label={
-                marked
-                  ? `${p.name}: ${isMarked ? "unmark it" : "mark it"}`
-                  : `${p.name}: show its published parameter sets`
+                // Whether it is marked, or shown, is its pressed state.
+                marked ? `Mark ${p.name}` : `${p.name}: show its details`
               }
               aria-pressed={marked ? isMarked : selected}
               className="cursor-pointer outline-none [&:focus-visible>.focus]:stroke-ring"
@@ -282,15 +294,17 @@ export function OrbitDiagram({
                 <circle r={size} strokeWidth={2} className="fill-nebula-soft stroke-card" />
               )}
               <text
-                x={size + 5}
-                y={4.5}
+                x={left ? -size - 5 : size + 5}
+                textAnchor={left ? "end" : "start"}
+                y={4.5 * text}
+                fontSize={LABEL * text}
                 className={cn(
-                  "font-mono text-xs transition-[fill]",
+                  "font-mono transition-[fill]",
                   active ? "fill-foreground" : "fill-muted-foreground",
                 )}
                 style={{ paintOrder: "stroke" }}
                 stroke="var(--color-card)"
-                strokeWidth={3}
+                strokeWidth={4 * text}
               >
                 {p.label}
               </text>
@@ -369,12 +383,48 @@ function ScaleBar({ pxPerAu, reach }: { pxPerAu: number; reach: number }) {
   );
 }
 
+/** The names' and distances' size in the drawing, px. */
+const LABEL = 13;
+/** The zone's name and the overlaid orbits'. */
+const SMALL = 11;
+/** The least they may be on screen, CSS px, while the drawing isn't too small to hold them. */
+const LEAST_LABEL = 10;
+
+/** How wide a letter of the names' type is, as a share of its size. */
+const LETTER = 0.6;
+
+/**
+ * How much larger than LABEL to set a small drawing's text, so it can still be read, and how
+ * far the drawing's box reaches to each side of the star, in the drawing's px.
+ */
+function useTextScale(svg: SVGSVGElement | null) {
+  const [size, setSize] = useState({ text: 1, half: Infinity });
+  useEffect(() => {
+    if (!svg) return;
+    const watch = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      const drawn = Math.min(width, height) / SIZE;
+      if (drawn > 0)
+        setSize({
+          text: Math.min(Math.max(1, LEAST_LABEL / (LABEL * drawn)), 2),
+          half: width / drawn / 2,
+        });
+    });
+    watch.observe(svg);
+    return () => watch.disconnect();
+  }, [svg]);
+  return size;
+}
+
 /** Faint rings at each power of ten AU the orbits span, for the log scale. */
 function LogRings({
   minA,
   maxA,
   logRadius,
+  text,
 }: {
+  /** How much larger than LABEL its distances are set. */
+  text: number;
   minA: number;
   maxA: number;
   logRadius: (a: number) => number;
@@ -391,7 +441,11 @@ function LogRings({
             <text
               y={-r - 5}
               textAnchor="middle"
-              className="fill-muted-foreground/80 font-mono text-xs"
+              fontSize={LABEL * text}
+              className="fill-muted-foreground font-mono"
+              style={{ paintOrder: "stroke" }}
+              stroke="var(--color-card)"
+              strokeWidth={4 * text}
             >
               {roundLabel(10 ** n, Math.max(0, -n))} AU
             </text>
@@ -416,7 +470,16 @@ const LABELED_BAND = 14;
  * early Mars), and over it the conservative one (runaway to maximum greenhouse), stronger,
  * with its edges outlined.
  */
-function ZoneBands({ zone, radiusOf }: { zone: HabitableZone; radiusOf: (au: number) => number }) {
+function ZoneBands({
+  zone,
+  radiusOf,
+  text,
+}: {
+  zone: HabitableZone;
+  radiusOf: (au: number) => number;
+  /** How much larger its name is set in a small drawing, as far as the band holds it. */
+  text: number;
+}) {
   const { recentVenus, runawayGreenhouse, maximumGreenhouse, earlyMars } = zone.distance;
   const [optimisticIn, optimisticOut] = [radiusOf(recentVenus), radiusOf(earlyMars)];
   const [conservativeIn, conservativeOut] = [
@@ -444,7 +507,8 @@ function ZoneBands({ zone, radiusOf }: { zone: HabitableZone; radiusOf: (au: num
           y={labelAt}
           dy={4}
           textAnchor="middle"
-          className="fill-habitable/90 text-2xs font-semibold"
+          fontSize={SMALL * Math.min(text, (conservativeOut - conservativeIn) / LABELED_BAND)}
+          className="fill-habitable font-semibold"
         >
           Habitable zone
         </text>
@@ -459,7 +523,10 @@ function OverlayOrbitMark({
   index,
   scale,
   radius,
+  text,
 }: {
+  /** How much larger its name is set in a small drawing. */
+  text: number;
   orbit: OverlayOrbit;
   index: number;
   scale: OrbitScale;
@@ -486,7 +553,8 @@ function OverlayOrbitMark({
         x={x}
         y={y - 5}
         textAnchor="middle"
-        className="fill-cool/85 font-mono text-2xs"
+        fontSize={SMALL * text}
+        className="fill-cool/85 font-mono"
         style={{ paintOrder: "stroke" }}
         stroke="var(--color-card)"
         strokeWidth={3}

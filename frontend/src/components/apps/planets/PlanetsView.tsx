@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { FileTextIcon } from "lucide-react";
+import { CrosshairIcon, FileTextIcon } from "lucide-react";
 import { roundToSignificant, roundToUncertainty } from "@arcosmos/astronomy";
 import { listInProse } from "#/components/apps/head-text";
 import { METHODS } from "#/components/apps/hz/search";
@@ -30,6 +30,7 @@ import {
   baseSituation,
   count,
   isYardstick,
+  PICK_TOOL,
   layersOf,
   LAYERS,
   pointOf,
@@ -39,6 +40,7 @@ import {
   type PlanetsState,
   type Situation,
 } from "./lab";
+import { ChartInWords, MarkRinged } from "./InWords";
 import { COMPOSITION_LABELS, COMPOSITIONS, MODEL_IDS, MODELS } from "./models";
 import { ALL, PlanetsChart, SMALL, YARDSTICKS, type Target } from "./PlanetsChart";
 import { fitView, type LogView } from "./plot";
@@ -125,11 +127,14 @@ export function PlanetsView({
   // What's picked and marked belongs to the step: the last step's mustn't answer this one's.
   const [pick, setPick] = useState<Target | null>(null);
   const [marked, setMarked] = useState<number[]>([]);
+  /** The keys' cursor is out on the chart. */
+  const [picking, setPicking] = useState(false);
   const [lastStep, setLastStep] = useState(stepKey);
   if (stepKey !== lastStep) {
     setLastStep(stepKey);
     setPick(null);
     setMarked([]);
+    setPicking(false);
   }
 
   const factsOfTarget = (target: Target | null): PlanetFacts | null => {
@@ -185,7 +190,9 @@ export function PlanetsView({
         picked={pick}
         madeUp={madeUp}
         home={home}
+        picking={picking}
         onPick={onPick}
+        onPicking={setPicking}
       />
       {!selected && (
         <StageStatus
@@ -211,6 +218,25 @@ export function PlanetsView({
       answers={answers}
       link={lab.link}
       source={lab.source}
+      tools={{
+        [PICK_TOOL]: {
+          label: "Pick with the keyboard",
+          activeLabel: "Picking with the keyboard…",
+          icon: CrosshairIcon,
+          active: picking,
+          onToggle: () => setPicking((on) => !on),
+        },
+      }}
+      answerWith={
+        mark && stepped ? (
+          <MarkRinged
+            ringed={stepped.ringed}
+            marked={markedSet}
+            onMark={(p) => onPick({ kind: "planet", index: p.index })}
+          />
+        ) : undefined
+      }
+      described={() => <ChartInWords s={situation} layers={layers} />}
       drawing={drawing}
       picked={
         picked && (
@@ -369,13 +395,11 @@ function Marked({ marked, onClear }: { marked: PlanetFacts[]; onClear: () => voi
     <div className="flex flex-col gap-1.5">
       <GroupLabel>Marked</GroupLabel>
       <p className="text-sm leading-snug text-foreground/85">
-        {marked.length > 0
-          ? listInProse(marked.map((p) => p.name))
-          : "None yet. Click a ringed planet to mark it, and again to unmark it."}
+        {marked.length > 0 ? listInProse(marked.map((p) => p.name)) : "None yet."}
       </p>
       {marked.length > 0 && (
         <p className={FINE_PRINT}>
-          Click a marked planet again to unmark it, or{" "}
+          Choose a marked planet again to unmark it, or{" "}
           <button type="button" onClick={onClear} className={LINK_BUTTON}>
             clear every mark
           </button>

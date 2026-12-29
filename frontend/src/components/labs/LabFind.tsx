@@ -20,6 +20,7 @@ export function LabFind({
   placeholder,
   label,
   submitLabel,
+  found,
 }: {
   /** What is searched now, shown in the box. */
   q: string | undefined;
@@ -29,6 +30,8 @@ export function LabFind({
   placeholder: string;
   label: string;
   submitLabel: string;
+  /** What the search came to, read out: the star it picked. */
+  found?: string | null;
 }) {
   const [value, setValue] = useState(q ?? "");
   // A new query, as from a step's link, shows in the box.
@@ -79,6 +82,9 @@ export function LabFind({
           </InputGroup>
         )}
       </NameCompletionBox>
+      <p role="status" className="sr-only">
+        {found}
+      </p>
     </form>
   );
 }

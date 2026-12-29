@@ -210,7 +210,8 @@ export function pickSeenBefore(year: number, ask: string): Question<Situation> {
     ask,
     submit: "Check my star",
     check: (s): Checked | Problem => {
-      if (!s.picked) return { problem: "Click a star on the map first." };
+      if (!s.picked)
+        return { problem: "Pick a star first: click one on the map, or choose one by name." };
       const { name, lightYears } = s.picked;
       if (lightYears === null) {
         return { problem: `The map gives no distance for ${name}. Pick another star.` };

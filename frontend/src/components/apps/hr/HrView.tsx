@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { SquareDashedMousePointerIcon } from "lucide-react";
+import { CrosshairIcon, SquareDashedMousePointerIcon } from "lucide-react";
 import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
 import { keyOfRow, labelOfRow } from "#/components/apps/nearby/allStars";
 import { centerKey } from "#/components/apps/nearby/stars";
@@ -25,10 +25,11 @@ import { useAnswers } from "#/components/labs/useAnswers";
 import { Facts } from "#/components/ui/facts";
 import { LAB_IDS } from "#/lib/lab-ids";
 import { BRIGHT_QUERY, LOCATE_QUERY, starObject, type viewDiagram } from "#/server/hr";
-import { BRUSH_TOOL, countWithin, tally, type HrLab, type Situation } from "./lab";
+import { BRUSH_TOOL, countWithin, PICK_TOOL, tally, type HrLab, type Situation } from "./lab";
 import { brightOfObject, placeBrightest, shownBrightest, type Brightest } from "./bright";
 import { Controls } from "./Controls";
 import { HrCanvas, type Pick } from "./HrCanvas";
+import { DiagramInWords } from "./InWords";
 import { census as countStars, indexOfRow, rowOfKey, visibility, type Plotted } from "./plot";
 import { SUN } from "./scales";
 import { filtersOf, gaiaIdOf, selectionOf, selectionParam, type HrSearch } from "./search";
@@ -49,7 +50,8 @@ function diagramHelp(): HelpItem[] {
     { keys: "+ −", does: "Zoom in and out" },
     { keys: "0", does: "Show the whole diagram" },
     { keys: "Click", does: "Pick a star" },
-    { keys: "Shift + drag, B", does: "Select a box of stars" },
+    { keys: "Enter", does: "Put out a cursor to pick with the arrow keys" },
+    { keys: "Shift + drag, B", does: "Select a box of stars, by dragging or the arrow keys" },
     { keys: "Esc", does: "Clear the box being drawn, then the selection, then the pick" },
   ];
 }
@@ -214,6 +216,16 @@ export function HrView({
 
   const [pick, setPick] = useState<Pick | null>(null);
   const [brushing, setBrushing] = useState(false);
+  // The keys' cursor on the diagram, and the box, one at a time.
+  const [picking, setPicking] = useState(false);
+  const brush = (on: boolean) => {
+    setBrushing(on);
+    if (on) setPicking(false);
+  };
+  const pickByKeys = (on: boolean) => {
+    setPicking(on);
+    if (on) setBrushing(false);
+  };
 
   // A searched star is picked once the stars are in, and again for each new search.
   const { located } = result;
@@ -227,6 +239,7 @@ export function HrView({
     setLastStep(stepKey);
     setPick(search.q && found ? found.pick : null);
     setBrushing(false);
+    setPicking(false);
   }
   const [lastFound, setLastFound] = useState<typeof found>(null);
   if (found !== lastFound) {
@@ -302,10 +315,17 @@ export function HrView({
   const tools: Record<string, LabTool> = {
     [BRUSH_TOOL]: {
       label: "Draw a box",
-      activeLabel: "Drag across the diagram…",
+      activeLabel: "Drawing a box…",
       icon: SquareDashedMousePointerIcon,
       active: brushing,
-      onToggle: setBrushing,
+      onToggle: brush,
+    },
+    [PICK_TOOL]: {
+      label: "Pick with the keyboard",
+      activeLabel: "Picking with the keyboard…",
+      icon: CrosshairIcon,
+      active: picking,
+      onToggle: pickByKeys,
     },
   };
 
@@ -448,6 +468,20 @@ export function HrView({
     </>
   );
 
+  // In a lab it names no group and gives no count: a question may be asking for them.
+  const label = activity
+    ? "Hertzsprung–Russell diagram: a point for each star, by color across and absolute magnitude down. The step's card has the drawing in words."
+    : `Hertzsprung–Russell diagram of ${count(census?.shown ?? 0)} stars: color across, blue to red, and absolute G magnitude down, luminous stars at the top. Most lie along a diagonal, the main sequence, with giants above it at the red side and white dwarfs below it at the blue side.`;
+  const described = () => (
+    <DiagramInWords
+      plotted={plotted}
+      mask={mask}
+      regions={state.regions !== false}
+      radii={Boolean(state.radii)}
+      bright={shownBright}
+    />
+  );
+
   const diagram = (
     <>
       <HrCanvas
@@ -462,7 +496,10 @@ export function HrView({
         brushing={brushing}
         onPick={setPick}
         onSelect={(box) => change({ sel: box ? selectionParam(box) : undefined })}
-        onBrushing={setBrushing}
+        onBrushing={brush}
+        picking={picking}
+        onPicking={pickByKeys}
+        label={label}
       />
       {!plotted && (
         <StageStatus
@@ -490,6 +527,7 @@ export function HrView({
         tools={tools}
         link={lab.link}
         source={lab.source}
+        described={described}
         drawing={diagram}
         picked={picks}
       >
@@ -504,6 +542,11 @@ export function HrView({
           placeholder="Star name or Gaia/HIP ID"
           label="Star to find on the diagram"
           submitLabel="Find it"
+          found={
+            found?.pick && situation?.pick
+              ? `${situation.pick.label} is picked. Its values are at the end of this card.`
+              : null
+          }
         />
       </LabActivity>
     );

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { MinusIcon, PlusIcon, RotateCcwIcon, SquareDashedMousePointerIcon } from "lucide-react";
 import { cn } from "cn";
 import { labelOfRow } from "#/components/apps/nearby/allStars";
@@ -8,7 +8,8 @@ import {
   ViewportButton,
   ViewportControls,
 } from "#/components/apps/viewport/Viewport";
-import { LABEL_GLASS } from "#/components/ui/looks";
+import { drawKeyCorner, drawKeyCursor, type Place } from "#/components/apps/viewport/chartKeys";
+import { ChartHint, useChartKeys } from "#/components/apps/viewport/useChartKeys";
 import { focusVisual, wheelPixels } from "#/components/apps/viewport/wheel";
 import type { Luminary } from "./bright";
 import { drawOverlay, type Marked } from "./draw";
@@ -29,6 +30,7 @@ import {
   type View,
 } from "./plot";
 import { SUN } from "./scales";
+import { signed } from "./words";
 
 /**
  * What's picked on the diagram: a plotted star, by its index, the Sun's mark, or one of the
@@ -85,9 +87,12 @@ export function HrCanvas({
   regions,
   radii,
   brushing,
+  picking,
   onPick,
   onSelect,
   onBrushing,
+  onPicking,
+  label,
 }: {
   plotted: Plotted | null;
   /** 1 for each plotted star the filters show. */
@@ -106,6 +111,11 @@ export function HrCanvas({
   onPick: (pick: Pick | null) => void;
   onSelect: (box: Box | null) => void;
   onBrushing: (on: boolean) => void;
+  /** The keys' cursor is out, to pick with (viewport/useChartKeys.tsx). */
+  picking: boolean;
+  onPicking: (on: boolean) => void;
+  /** What it is of, in words. A lab's names no group a question asks for. */
+  label: string;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const starsRef = useRef<HTMLCanvasElement>(null);
@@ -133,6 +143,8 @@ export function HrCanvas({
   const view = useRef<View>(HOME);
   const hover = useRef<Pick | null>(null);
   const brush = useRef<Box | null>(null);
+  /** The first of two corners clicked, in the chart's units, while the second is awaited. */
+  const corner = useRef<Place | null>(null);
   const painter = useRef<StarPainter | null>(null);
   /** Whether the GPU draws the stars; false once it can't, or its context is lost. */
   const [onGpu, setOnGpu] = useState(true);
@@ -178,6 +190,16 @@ export function HrCanvas({
       absoluteG: p.absoluteG[which.index],
       label: known?.label ?? labelOfRow(p.all, p.rows[which.index]),
     };
+  };
+
+  /** The keys' cursor, or the corner of a box that moves next, over the chart. */
+  const paintKeys = (ctx: CanvasRenderingContext2D) => {
+    const { cursor, box } = keysRef.current?.current ?? { cursor: null, box: null };
+    const at = cursor ?? box?.[1] ?? corner.current;
+    if (!at) return;
+    const [x, y] = toScreen(view.current, latest.current.rect, ...at);
+    if (cursor) drawKeyCursor(ctx, x, y);
+    else drawKeyCorner(ctx, x, y);
   };
 
   const render = useCallback(() => {
@@ -249,6 +271,9 @@ export function HrCanvas({
       },
       ratio,
     );
+    paintKeys(ctx);
+    // `paintKeys` reads refs alone.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   /** Draws on the next frame: the names and rings, and with `stars`, the stars again too. */
@@ -328,7 +353,7 @@ export function HrCanvas({
     x >= r.left && x <= r.left + r.width && y >= r.top && y <= r.top + r.height;
 
   /** The star or the Sun's mark under a point, whichever is nearer. */
-  const under = (x: number, y: number): Pick | null => {
+  const under = (x: number, y: number, reach = REACH): Pick | null => {
     const s = latest.current;
     if (!inside(s.rect, x, y)) return null;
     const [sunX, sunY] = toScreen(view.current, s.rect, SUN.bpRp, SUN.absoluteG);
@@ -348,10 +373,10 @@ export function HrCanvas({
     }
     if (mark) return { kind: "bright", hip: mark.hip };
     if (s.plotted && s.mask) {
-      const index = nearestStar(s.plotted, s.mask, view.current, s.rect, x, y, REACH);
+      const index = nearestStar(s.plotted, s.mask, view.current, s.rect, x, y, reach);
       if (index >= 0) return { kind: "star", index };
     }
-    return sun <= REACH ? { kind: "sun" } : null;
+    return sun <= reach ? { kind: "sun" } : null;
   };
 
   const zoomAt = (x: number, y: number, factor: number) => {
@@ -381,6 +406,87 @@ export function HrCanvas({
     return () => canvas.removeEventListener("wheel", onWheel);
   }, [setView]);
 
+  /** Where a pick is and its name, the Sun's among them. */
+  const placeOfPick = (what: Pick | null) =>
+    what?.kind === "sun"
+      ? { label: "the Sun", bpRp: SUN.bpRp, absoluteG: SUN.absoluteG }
+      : marked(latest.current.plotted, what);
+
+  const keys = useChartKeys<Pick>({
+    canvas: overlayRef,
+    space: () => {
+      const { rect } = latest.current;
+      return {
+        rect,
+        toScreen: (x, y) => toScreen(view.current, rect, x, y),
+        toData: (sx, sy) => toData(view.current, rect, sx, sy),
+        pan: (fx, fy) => setView(panBy(view.current, fx, fy)),
+        zoomAt,
+      };
+    },
+    brushing,
+    onBrushing,
+    picking,
+    onPicking,
+    selected: () => {
+      const box = latest.current.selection;
+      return (
+        box && [
+          [box.x0, box.y0],
+          [box.x1, box.y1],
+        ]
+      );
+    },
+    picked: () => {
+      const at = placeOfPick(latest.current.pick);
+      return at && [at.bpRp, at.absoluteG];
+    },
+    nearest: (x, y) => under(x, y, Infinity),
+    onAim: (what) => {
+      hover.current = what;
+      redraw(false);
+    },
+    onPick,
+    onBox: (a, b) => onSelect(orderedBox({ x0: a[0], y0: a[1], x1: b[0], y1: b[1] })),
+    redraw: () => {
+      const { box } = keys.keys.current;
+      brush.current = box && { x0: box[0][0], y0: box[0][1], x1: box[1][0], y1: box[1][1] };
+      redraw(false);
+    },
+    words: {
+      at: ([x, y], what) => {
+        const near = placeOfPick(what);
+        return `BP − RP ${signed(x, 2)}, absolute G ${signed(y, 1)}. ${near ? `Nearest star: ${near.label}, at ${signed(near.bpRp, 2)} and ${signed(near.absoluteG, 1)}.` : "No stars are shown."}`;
+      },
+      box: (a, b) =>
+        `BP − RP ${signed(a[0], 2)} to ${signed(b[0], 2)}, absolute G ${signed(a[1], 1)} to ${signed(b[1], 1)}.`,
+      picked: (what) => {
+        const at = placeOfPick(what);
+        return at
+          ? `Picked ${at.label}, at BP − RP ${signed(at.bpRp, 2)} and absolute G ${signed(at.absoluteG, 1)}.`
+          : "";
+      },
+    },
+  });
+  const keysRef = useRef<typeof keys.keys | null>(null);
+  keysRef.current = keys.keys;
+  const helpId = useId();
+
+  /** A click while a box is being drawn: its first corner, the next click the opposite one. */
+  function firstCorner(at: Place) {
+    corner.current = at;
+    brush.current = null;
+    keys.say("First corner set. Click the opposite corner.");
+    redraw(false);
+  }
+  // A corner left over from a box given up on.
+  useEffect(() => {
+    if (brushing) return;
+    corner.current = null;
+    brush.current = null;
+    redraw(false);
+  }, [brushing, redraw]);
+
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<Gesture | null>(null);
 
@@ -403,10 +509,21 @@ export function HrCanvas({
       brush.current = null;
       gesture.current = { kind: "pinch", ...twoFingers() };
     } else if ((s.brushing || event.shiftKey) && inside(s.rect, at.x, at.y)) {
-      gesture.current = { kind: "brush", from: toData(view.current, s.rect, at.x, at.y) };
+      keys.release();
+      gesture.current = {
+        kind: "brush",
+        from: corner.current ?? toData(view.current, s.rect, at.x, at.y),
+      };
+      // A second tap comes with no move before it, as a mouse's click has: the box is drawn now.
+      if (corner.current) {
+        const [x, y] = toData(view.current, s.rect, at.x, at.y);
+        brush.current = { x0: corner.current[0], y0: corner.current[1], x1: x, y1: y };
+      }
     } else {
       gesture.current = { kind: "pan", x: at.x, y: at.y, moved: 0 };
       setGrabbing(true);
+      // A pointer has taken over from the keys' cursor.
+      if (picking) onPicking(false);
     }
   }
 
@@ -419,6 +536,14 @@ export function HrCanvas({
       if (event.pointerType === "touch" || hoverFrame.current) return;
       hoverFrame.current = requestAnimationFrame(() => {
         hoverFrame.current = 0;
+        // The keys' cursor has what it aims at shown; a first corner, the box to the pointer.
+        if (keys.keys.current.cursor) return;
+        if (corner.current) {
+          const [x, y] = toData(view.current, latest.current.rect, at.x, at.y);
+          brush.current = { x0: corner.current[0], y0: corner.current[1], x1: x, y1: y };
+          redraw(false);
+          return;
+        }
         const next = under(at.x, at.y);
         if (samePick(next, hover.current)) return;
         hover.current = next;
@@ -484,8 +609,12 @@ export function HrCanvas({
         const [x0, y0] = toScreen(view.current, s.rect, dragged.x0, dragged.y0);
         const [x1, y1] = toScreen(view.current, s.rect, dragged.x1, dragged.y1);
         const large = Math.abs(x1 - x0) >= LEAST_BOX && Math.abs(y1 - y0) >= LEAST_BOX;
+        if (!large && s.brushing && !corner.current) return firstCorner(g.from);
         s.onSelect(large ? orderedBox(dragged) : null);
+      } else if (s.brushing && !corner.current) {
+        return firstCorner(g.from);
       }
+      corner.current = null;
       s.onBrushing(false);
       redraw(false);
     }
@@ -505,6 +634,10 @@ export function HrCanvas({
 
   function onKeyDown(event: React.KeyboardEvent<HTMLCanvasElement>) {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (keys.press(event)) {
+      event.preventDefault();
+      return;
+    }
     const step = 0.12;
     if (event.key === "+" || event.key === "=") zoomMiddle(BUTTON_STEP);
     else if (event.key === "-" || event.key === "_") zoomMiddle(1 / BUTTON_STEP);
@@ -523,7 +656,6 @@ export function HrCanvas({
     event.preventDefault();
   }
 
-  const count = shown.toLocaleString("en-US");
   return (
     <div ref={boxRef} className="absolute inset-0">
       <canvas
@@ -535,12 +667,10 @@ export function HrCanvas({
       />
       <canvas
         ref={overlayRef}
-        role="img"
-        aria-label={
-          plotted
-            ? `Hertzsprung–Russell diagram of ${count} stars near the Sun: BP − RP color across, absolute G magnitude down, the most luminous at the top. Most lie along the main sequence, from hot blue stars at the upper left to faint red dwarfs at the lower right, with giants above it and white dwarfs below.`
-            : "Hertzsprung–Russell diagram, loading its stars"
-        }
+        // Not an image: a screen reader passes it the arrow keys, which work it.
+        role="application"
+        aria-label={label}
+        aria-describedby={helpId}
         tabIndex={0}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -549,8 +679,9 @@ export function HrCanvas({
         onPointerLeave={onPointerLeave}
         onDoubleClick={onDoubleClick}
         onKeyDown={onKeyDown}
+        {...keys.focus}
         className={cn(
-          "absolute inset-0 block size-full touch-none outline-none focus-visible:ring-2 focus-visible:ring-nebula/60 focus-visible:ring-inset",
+          "absolute inset-0 block size-full touch-none outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
           brushing
             ? "cursor-crosshair"
             : grabbing
@@ -599,20 +730,22 @@ export function HrCanvas({
         </ViewportButton>
       </ViewportControls>
 
-      {brushing && (
-        <p
-          className={cn(
-            LABEL_GLASS,
-            "pointer-events-none absolute px-2 py-1 text-right text-xs text-muted-foreground",
-          )}
-          style={{
-            right: size.width - rect.left - rect.width + 8,
-            bottom: size.height - rect.top - rect.height + 8,
-          }}
-        >
-          Drag a box around the stars to select
-        </p>
-      )}
+      <ChartHint
+        driving={keys.driving}
+        brushing={brushing}
+        focused={keys.focused}
+        things="stars"
+        rect={rect}
+        width={size.width}
+        height={size.height}
+      />
+      <p id={helpId} hidden>
+        Arrow keys move the chart, plus and minus zoom, zero goes back to the start. Enter puts out
+        a cursor to pick a star with, and B a box to select stars with.
+      </p>
+      <p role="status" className="sr-only">
+        {keys.status}
+      </p>
     </div>
   );
 }

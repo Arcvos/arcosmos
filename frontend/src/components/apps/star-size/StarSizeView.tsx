@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { cn } from "cn";
 import type { CatalogInfo, Measurement } from "api/rpc";
 import { catalogInProse, formatPublished, lightYearsText } from "#/components/apps/format";
+import { useLabWords } from "#/components/labs/shell/LabWords";
 import { listInProse } from "#/components/apps/head-text";
 import { distanceSource } from "#/components/apps/lookup/summary";
 import { seedOf } from "#/components/apps/portrait/ObjectPortrait";
@@ -15,6 +16,7 @@ import { useLabPiece, useLabShell, useWide } from "#/components/labs/shell/LabFr
 import { useAnswers } from "#/components/labs/useAnswers";
 import { FINE_PRINT } from "#/components/ui/facts";
 import type { viewChain } from "#/server/scale";
+import { StarsInWords } from "./InWords";
 import { situationOf, type Situation, type StarSizeLab, type StarSizeState } from "./lab";
 import { atAGlance, measuresOf, type StarMeasures } from "./model";
 import type { Measured } from "./moon";
@@ -68,6 +70,7 @@ export function StarSizeView({
   onStep: (index: number) => void;
 }) {
   const { chrome } = useLabShell();
+  const words = useLabWords();
   const wide = useWide();
   const { stars, problems } = useMemo(() => starsOf(sides), [sides]);
   const seed = useMemo(() => seedOf(stars.map((s) => s.query).join("|")), [stars]);
@@ -182,6 +185,7 @@ export function StarSizeView({
             index={index}
             situation={situation}
             answers={answers}
+            link={link}
             moving={traveling && isMoved(show) ? movingWords(inRow) : null}
           />
           <Sources>
@@ -189,8 +193,14 @@ export function StarSizeView({
               ? moonSource(occulted, situation.moon.measured)
               : show === "methods"
                 ? `${name}'s limb-darkened widths, from JMDC: each published with its error.`
-                : sourcesOf(inRow)}
+                : sourcesOf(inRow)}{" "}
+            {words.link}
           </Sources>
+          {words.drawer(() =>
+            situation ? (
+              <StarsInWords s={situation} row={state.row} show={show} same={SAME_DISTANCE} />
+            ) : null,
+          )}
         </>
       )}
     </>

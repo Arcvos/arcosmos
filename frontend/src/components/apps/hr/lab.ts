@@ -132,6 +132,12 @@ export const SELECT_PURE = 0.6;
 /** The tool a select task offers: the diagram's box selection (HrView's `tools`). */
 export const BRUSH_TOOL = "brush";
 
+/**
+ * The tool a pick task offers beside a click: a cursor the arrow keys move (HrView's `tools`),
+ * so a star can be picked with the keyboard alone.
+ */
+export const PICK_TOOL = "cursor";
+
 /** A box drawn around a group: it must hold most of the group, and little else. */
 export function selectRegion(region: Region, ask: string): Question<Situation> {
   const { many } = REGION_NAMES[region];
@@ -142,7 +148,10 @@ export function selectRegion(region: Region, ask: string): Question<Situation> {
     tool: BRUSH_TOOL,
     check: (s): Checked | Problem => {
       if (!s.selected) {
-        return { problem: "Draw a box on the diagram first: hold Shift and drag across it." };
+        return {
+          problem:
+            "Draw a box on the diagram first: press “Draw a box”, or hold Shift and drag across it.",
+        };
       }
       const all = shownOf(s.census, region);
       if (all === 0) return { problem: `The diagram shows no ${many} with these filters.` };
@@ -176,8 +185,13 @@ export function pickRegion(region: Region, ask: string): Question<Situation> {
     kind: "task",
     ask,
     submit: "Check my pick",
+    tool: PICK_TOOL,
     check: (s): Checked | Problem => {
-      if (!s.pick) return { problem: "Click a star on the diagram first." };
+      if (!s.pick)
+        return {
+          problem:
+            "Pick a star on the diagram first: click one, or press “Pick with the keyboard”.",
+        };
       const at = regionOf(s.pick.bpRp, s.pick.absoluteG);
       const right = at === region;
       const place = `${s.pick.label} is at BP − RP ${rounded(s.pick.bpRp)} and absolute G ${rounded(s.pick.absoluteG)}`;

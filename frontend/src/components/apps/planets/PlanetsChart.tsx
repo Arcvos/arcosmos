@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ExpandIcon, MinusIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
 import { cn } from "cn";
 import {
@@ -7,6 +7,8 @@ import {
   ViewportButton,
   ViewportControls,
 } from "#/components/apps/viewport/Viewport";
+import { drawKeyCursor } from "#/components/apps/viewport/chartKeys";
+import { ChartHint, useChartKeys } from "#/components/apps/viewport/useChartKeys";
 import { focusVisual, wheelPixels } from "#/components/apps/viewport/wheel";
 import type { Placed } from "./data";
 import { drawChart, type Mark } from "./draw";
@@ -16,12 +18,15 @@ import {
   inView,
   nearestPoint,
   panBy,
+  toData,
+  toScreen,
   viewOf,
   zoomAbout,
   type LogView,
   type Rect,
   type Spans,
 } from "./plot";
+import { linesAt, placeInWords } from "./words";
 
 /** What's picked on the chart: a placed planet, by its index, or Earth or Jupiter. */
 export type Target = { kind: "planet"; index: number } | { kind: "earth" } | { kind: "jupiter" };
@@ -77,7 +82,9 @@ export function PlanetsChart({
   picked,
   madeUp,
   home,
+  picking,
   onPick,
+  onPicking,
 }: {
   placed: Placed | null;
   compositions: (Composition | null)[] | null;
@@ -90,7 +97,10 @@ export function PlanetsChart({
   picked: Target | null;
   madeUp: Mark | null;
   home: LogView;
+  /** The keys' cursor is out, to pick with (viewport/useChartKeys.tsx). */
+  picking: boolean;
   onPick: (target: Target | null) => void;
+  onPicking: (on: boolean) => void;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -185,6 +195,8 @@ export function PlanetsChart({
       },
       ratio,
     );
+    const cursor = keysRef.current?.current.cursor;
+    if (cursor) drawKeyCursor(ctx, ...toScreen(view.current, s.rect, ...cursor));
     // Where the plot is, for scripts that click a planet (as a walk through an activity does).
     const v = view.current;
     canvas.dataset.plot = [
@@ -254,7 +266,7 @@ export function PlanetsChart({
     x >= r.left && x <= r.left + r.width && y >= r.top && y <= r.top + r.height;
 
   /** Earth, Jupiter or the planet under a point. */
-  const under = (x: number, y: number): Target | null => {
+  const under = (x: number, y: number, far = false): Target | null => {
     const s = latest.current;
     if (!insideRect(s.rect, x, y)) return null;
     for (const [kind, m] of [
@@ -273,8 +285,29 @@ export function PlanetsChart({
       if (at >= 0) return { kind: "planet", index: s.ringed[at] };
     }
     if (p) {
-      const index = nearestPoint(p.mass, p.radius, view.current, s.rect, x, y, REACH);
+      const index = nearestPoint(
+        p.mass,
+        p.radius,
+        view.current,
+        s.rect,
+        x,
+        y,
+        far ? Infinity : REACH,
+      );
       if (index >= 0) return { kind: "planet", index };
+    }
+    if (far) {
+      // Only Earth and Jupiter are drawn.
+      const at = nearestPoint(
+        [s.earth.mass, s.jupiter.mass],
+        [s.earth.radius, s.jupiter.radius],
+        view.current,
+        s.rect,
+        x,
+        y,
+        Infinity,
+      );
+      if (at >= 0) return { kind: at === 0 ? "earth" : "jupiter" };
     }
     return null;
   };
@@ -313,6 +346,51 @@ export function PlanetsChart({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [picked]);
 
+  const keys = useChartKeys<Target>({
+    canvas: canvasRef,
+    space: () => {
+      const { rect } = latest.current;
+      return {
+        rect,
+        toScreen: (x, y) => toScreen(view.current, rect, x, y),
+        toData: (sx, sy) => toData(view.current, rect, sx, sy),
+        pan: (fx, fy) => setView(panBy(view.current, fx, fy)),
+        zoomAt,
+      };
+    },
+    brushing: false,
+    onBrushing: () => {},
+    picking,
+    onPicking,
+    selected: () => null,
+    picked: () => {
+      const at = markOf(latest.current.picked);
+      return at && [at.mass, at.radius];
+    },
+    nearest: (x, y) => under(x, y, true),
+    onAim: (what) => {
+      hover.current = what;
+      redraw();
+    },
+    onPick,
+    onBox: () => {},
+    redraw,
+    words: {
+      at: ([mass, radius], what) => {
+        const near = markOf(what);
+        return `${placeInWords(mass, radius)}. ${near ? `Nearest planet: ${near.label}, at ${placeInWords(near.mass, near.radius)}. ` : ""}${linesAt(mass, latest.current.layers)}`;
+      },
+      box: () => "",
+      picked: (what) => {
+        const at = markOf(what);
+        return at ? `Picked ${at.label}, at ${placeInWords(at.mass, at.radius)}.` : "";
+      },
+    },
+  });
+  const keysRef = useRef<typeof keys.keys | null>(null);
+  keysRef.current = keys.keys;
+  const helpId = useId();
+
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<Gesture | null>(null);
 
@@ -331,6 +409,8 @@ export function PlanetsChart({
     } else {
       gesture.current = { kind: "pan", x: at.x, y: at.y, moved: 0 };
       setGrabbing(true);
+      // A pointer has taken over from the keys' cursor.
+      if (picking) onPicking(false);
     }
   }
 
@@ -343,6 +423,8 @@ export function PlanetsChart({
       if (event.pointerType === "touch" || hoverFrame.current) return;
       hoverFrame.current = requestAnimationFrame(() => {
         hoverFrame.current = 0;
+        // The keys' cursor has what it aims at shown.
+        if (keys.keys.current.cursor) return;
         const next = under(at.x, at.y);
         if (sameTarget(next, hover.current)) return;
         hover.current = next;
@@ -410,6 +492,10 @@ export function PlanetsChart({
 
   function onKeyDown(event: React.KeyboardEvent<HTMLCanvasElement>) {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (keys.press(event)) {
+      event.preventDefault();
+      return;
+    }
     const step = 0.12;
     const key = event.key.toLowerCase();
     if (event.key === "+" || event.key === "=") zoomMiddle(BUTTON_STEP);
@@ -430,7 +516,9 @@ export function PlanetsChart({
     <div ref={boxRef} className="absolute inset-0">
       <canvas
         ref={canvasRef}
-        role="img"
+        // Not an image: a screen reader passes it the arrow keys, which work it.
+        role="application"
+        aria-describedby={helpId}
         aria-label={
           shown > 0
             ? `Chart of ${shown.toLocaleString("en-US")} exoplanets by mass (across) and radius (up), both on scales where each step is ten times the last, with Earth and Jupiter marked.`
@@ -444,8 +532,9 @@ export function PlanetsChart({
         onPointerLeave={onPointerLeave}
         onDoubleClick={onDoubleClick}
         onKeyDown={onKeyDown}
+        {...keys.focus}
         className={cn(
-          "absolute inset-0 block size-full touch-none outline-none focus-visible:ring-2 focus-visible:ring-nebula/60 focus-visible:ring-inset",
+          "absolute inset-0 block size-full touch-none outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
           grabbing ? "cursor-grabbing" : pointing ? "cursor-pointer" : "cursor-grab",
         )}
       />
@@ -485,6 +574,24 @@ export function PlanetsChart({
           <ButtonWord>All planets</ButtonWord>
         </ViewportButton>
       </ViewportControls>
+
+      <ChartHint
+        driving={keys.driving}
+        brushing={false}
+        boxes={false}
+        focused={keys.focused}
+        things="planets"
+        rect={rect}
+        width={size.width}
+        height={size.height}
+      />
+      <p id={helpId} hidden>
+        Arrow keys move the chart, plus and minus zoom, zero goes back to the step's view. Enter
+        puts out a cursor to pick a planet with.
+      </p>
+      <p role="status" className="sr-only">
+        {keys.status}
+      </p>
     </div>
   );
 }

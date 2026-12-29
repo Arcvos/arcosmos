@@ -10,6 +10,9 @@ const GLANCE = 10;
 /** A minus sign, not a hyphen. */
 export const minus = (text: string) => text.replace(/^-/, "−");
 
+/** A magnitude, with a minus sign. */
+export const signed = (m: number) => minus(String(m));
+
 /** A published value: in full, or rounded to its error where that's too long to read. */
 export function publishedText({ value, error }: Known) {
   const full = String(value);

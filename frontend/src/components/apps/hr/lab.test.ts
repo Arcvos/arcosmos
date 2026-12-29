@@ -85,7 +85,7 @@ describe("the diagram's tasks", () => {
 
   it("takes a picked star of the group asked for", () => {
     const question = pickRegion("giants", "?");
-    expect(problem(question)).toMatch(/Click a star/);
+    expect(problem(question)).toMatch(/Pick a star/);
     const giant = situation({
       pick: { label: "Arcturus", bpRp: 1.4, absoluteG: -0.6, distancePc: 11.3 },
     });

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { SquareDashedMousePointerIcon } from "lucide-react";
+import { CrosshairIcon, SquareDashedMousePointerIcon } from "lucide-react";
 import { pathSegment, type ApiCall } from "#/components/apps/ApiCallsSheet";
 import { LabPointer, Reading } from "#/components/apps/PageCards";
 import { CatalogCard, PanelHeading } from "#/components/apps/parts";
@@ -22,6 +22,7 @@ import {
   type PanelHeader,
 } from "#/components/apps/viewport/ViewportPanel";
 import type { viewChart } from "#/server/habitable-zone";
+import { ChartInWords } from "./InWords";
 import { PlanetPick, SelectionPick, SolarPick, SystemPick } from "./Picks";
 import {
   census as countPlanets,
@@ -33,7 +34,7 @@ import {
 } from "./chart";
 import { Controls } from "./Controls";
 import { HzChart, type Pick } from "./HzChart";
-import { BRUSH_TOOL, chartPick, type HzLab, type Situation } from "./lab";
+import { BRUSH_TOOL, PICK_TOOL, chartPick, type HzLab, type Situation } from "./lab";
 import { usePlanets } from "./planets";
 import { filtersOf, METHODS, selectionOf, selectionParam, type HzSearch } from "./search";
 import { solarPlanets } from "./solar";
@@ -172,6 +173,16 @@ export function HzView({
 
   const [pick, setPick] = useState<Pick | null>(null);
   const [brushing, setBrushing] = useState(false);
+  // The keys' cursor on the chart, and the box, one at a time.
+  const [picking, setPicking] = useState(false);
+  const brush = (on: boolean) => {
+    setBrushing(on);
+    if (on) setPicking(false);
+  };
+  const pickByKeys = (on: boolean) => {
+    setPicking(on);
+    if (on) setBrushing(false);
+  };
   const [lastSearch, setLastSearch] = useState<{ s: typeof searched; p: typeof plotted } | null>(
     null,
   );
@@ -193,6 +204,7 @@ export function HzView({
     const index = searched?.target && plotted ? indexOfId(plotted, searched.target) : -1;
     setPick(index >= 0 ? { kind: "planet", index } : null);
     setBrushing(false);
+    setPicking(false);
   }
 
   const pickedRow = pick?.kind === "planet" && plotted ? plotted.rows[pick.index] : null;
@@ -219,10 +231,17 @@ export function HzView({
   const tools: Record<string, LabTool> = {
     [BRUSH_TOOL]: {
       label: "Draw a box",
-      activeLabel: "Drag across the chart…",
+      activeLabel: "Drawing a box…",
       icon: SquareDashedMousePointerIcon,
       active: brushing,
-      onToggle: setBrushing,
+      onToggle: brush,
+    },
+    [PICK_TOOL]: {
+      label: "Pick with the keyboard",
+      activeLabel: "Picking with the keyboard…",
+      icon: CrosshairIcon,
+      active: picking,
+      onToggle: pickByKeys,
     },
   };
 
@@ -357,6 +376,12 @@ export function HzView({
     </>
   );
 
+  // In a lab it gives no count: a question may be asking for one.
+  const label = activity
+    ? "Chart of planets: a point for each, by the starlight it gets across and its star's temperature up, with the habitable zone as a band. The step's card has the drawing in words."
+    : `Chart of ${count(census?.total ?? 0)} planets: the starlight each gets across, more at the left, and its star's temperature up, with the habitable zone as a slanted band.`;
+  const described = () => <ChartInWords plotted={plotted} mask={mask} solar={solar} />;
+
   const chart = (
     <>
       <HzChart
@@ -372,7 +397,10 @@ export function HzView({
         brushing={brushing}
         onPick={setPick}
         onSelect={(box) => change({ sel: box ? selectionParam(box) : undefined })}
-        onBrushing={setBrushing}
+        onBrushing={brush}
+        picking={picking}
+        onPicking={pickByKeys}
+        label={label}
       />
       {!plotted && (
         <StageStatus
@@ -395,6 +423,7 @@ export function HzView({
         tools={tools}
         link={lab.link}
         source={lab.source}
+        described={described}
         drawing={chart}
         picked={picked}
       >
@@ -409,6 +438,11 @@ export function HzView({
           placeholder="Planet or star name"
           label="Planet or star to find on the chart"
           submitLabel="Find it"
+          found={
+            searched && members.plotted.length > 0
+              ? `${searched.name}'s planets are ringed on the chart${pick?.kind === "planet" ? ", and one is picked" : ""}. They are listed at the end of this card.`
+              : null
+          }
         />
       </LabActivity>
     );

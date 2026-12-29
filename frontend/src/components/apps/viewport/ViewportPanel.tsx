@@ -475,9 +475,10 @@ function useReveal(
 
 /** Notes on what the result leaves out, or why. */
 export function Notices({ notices }: { notices: Notice[] }) {
-  if (notices.length === 0) return null;
   return (
-    <div className="flex flex-col gap-2">
+    // Here before it has anything to say, or a screen reader may miss what a search came to;
+    // empty, it takes no gap.
+    <div role="status" className="flex flex-col gap-2 empty:absolute">
       {notices.map((n, i) => (
         <p
           key={i}
