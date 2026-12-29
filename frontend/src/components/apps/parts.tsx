@@ -138,12 +138,14 @@ export function TypeBadge({
  * A link to an object: its page (/stars/…, lib/object-paths.ts), or its result in the app
  * `to` names. Either way by its id, so it can't lead to a namesake; an object's page then
  * moves to its name where the name leads back. `newTab` opens it in a new tab, for pages
- * whose state a visit away would lose.
+ * whose state a visit away would lose. `nofollow` asks crawlers not to follow it, for a list
+ * on every object's page: they walked from star to star through the whole catalog.
  */
 export function ObjectLink({
   object,
   to = "/apps/lookup",
   newTab = false,
+  nofollow = false,
   className,
   children,
 }: {
@@ -151,15 +153,18 @@ export function ObjectLink({
   /** An app to show the object in; the lookup (the default) means the object's page. */
   to?: AppRoute;
   newTab?: boolean;
+  nofollow?: boolean;
   className?: string;
   children?: React.ReactNode;
 }) {
+  const rel = [newTab && "noreferrer", nofollow && "nofollow"].filter(Boolean).join(" ");
   const target =
     to === "/apps/lookup" ? objectLink(idPath(object)) : { to, search: { q: object.id } };
   return (
     <Link
       {...target}
-      {...(newTab && { target: "_blank", rel: "noreferrer" })}
+      {...(newTab && { target: "_blank" })}
+      {...(rel && { rel })}
       className={cn(
         "rounded-sm font-semibold text-foreground underline-offset-4 transition-colors hover:text-nebula-soft hover:underline",
         className,

@@ -2354,6 +2354,23 @@ meant to bring visitors from search, so every public page is built to be found:
   every crawler: never give one a group of its own, which it would follow instead. Keep
   Cloudflare's managed robots.txt and its AI bot blocking off for the zone: either would shut
   them out whatever our file says.
+- **What crawlers are kept from** (2026-12-29, decided by the user). From 2026-12-22 crawlers walked
+  the nearby-stars table through each star page's list of its nearest stars: about 250,000
+  different objects and 2 million page renders in a week, mostly asked for once, so no cache
+  helped, and $9 of Workers CPU.
+  - `robots.txt` closes `/apps/*?q=`, and `/compare/` but for the well-known pairs, which it
+    allows by name. `lib/robots.test.ts` holds that list to `comparison-images.json`, so a new
+    pair, or one whose order changes, is changed in both.
+  - `rel="nofollow"` is on the links of a page's nearest-stars table (`nofollow` on
+    `ObjectLink`), its system and Milky Way map buttons, and its comparison unless that is a
+    well-known one. A new list on every object's page needs it too.
+  - Objects' pages stay open. The well-known ones are found by the sitemap and the star lists.
+  - Link previews (Twitterbot, facebookexternalhit, LinkedInBot) have a group of their own,
+    since they fetch only what someone shared.
+  - Neither stops a crawler that ignores them. That takes a WAF rule.
+  - **Reading Cloudflare's numbers:** `/_page-cache/*` and `/_cache/*` rows are the Workers'
+    own Cache API calls, not requests. A 504 is a lookup that found nothing, a 204 a stored
+    page. `X-Page-Cache` on a real response says whether the page cache works.
 - **The API reference is written out on the server** (2026-12-05, `routes/docs/api/index.tsx`,
   `server/docs.ts`): every route of the OpenAPI document, with its description, parameters, body
   and responses, in the page's HTML. The errors more than half the routes give word for word

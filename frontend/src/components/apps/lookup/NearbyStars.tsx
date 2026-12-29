@@ -159,6 +159,7 @@ const SUN = { key: "cns5:0", planets: 8 };
 
 const NONE = <span className="text-muted-foreground">—</span>;
 
+// Its links are nofollow: the sitemap and the star lists lead crawlers to the well-known stars.
 function StarRow({ star, fromSun }: { star: NearbyStar; fromSun: boolean }) {
   const { object, photometry } = star;
   const g = photometry.g_mag ?? photometry.g_mag_from_hip;
@@ -168,7 +169,7 @@ function StarRow({ star, fromSun }: { star: NearbyStar; fromSun: boolean }) {
     <TableRow>
       <TableCell>
         <div className="flex flex-col">
-          {object ? <ObjectLink object={object} /> : <span>{starName(star)}</span>}
+          {object ? <ObjectLink object={object} nofollow /> : <span>{starName(star)}</span>}
           <span className="text-xs text-muted-foreground">
             {objectTypeLabel(object?.object_type ?? null)}
           </span>
@@ -192,7 +193,7 @@ function StarRow({ star, fromSun }: { star: NearbyStar; fromSun: boolean }) {
       </TableCell>
       <TableCell numeric>
         {planets > 0 && object ? (
-          <ObjectLink object={object} to="/apps/system">
+          <ObjectLink object={object} to="/apps/system" nofollow>
             {planets}
           </ObjectLink>
         ) : (

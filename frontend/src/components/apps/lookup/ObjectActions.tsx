@@ -10,6 +10,7 @@ import { EARTH_IN_SOLAR_RADII, planetRadius, starRadius } from "#/components/app
 import { BesideIcon, Tile, Tiles } from "#/components/apps/viewport/card";
 import { useViewport } from "#/components/apps/viewport/Viewport";
 import { canonicalPairKey, pairSide } from "#/lib/object-paths";
+import { comparisonImageSrc } from "#/lib/share-images";
 import { LINK } from "#/components/ui/looks";
 import { NEAREST_STARS } from "./NearbyStars";
 import type { ObjectData } from "./types";
@@ -32,6 +33,7 @@ const BESIDE = {
  * The size comparison beside the Sun or Earth, for a star or planet whose size is known. On
  * the object's own page it is the comparison's page by its canonical key (the smaller body
  * first), so a search engine reaches it directly; elsewhere, the app's query, which moves there.
+ * Crawlers are asked to follow it only to a well-known comparison, the ones robots.txt allows.
  */
 function besideLink({ object, whiteDwarf, objectKey }: Linked) {
   const sun = isSun(object);
@@ -46,17 +48,13 @@ function besideLink({ object, whiteDwarf, objectKey }: Linked) {
   if (!radius) return null;
   const beside = planet ? "Earth" : "Sun";
   const other = BESIDE[beside];
-  const link = objectKey
-    ? ({
-        to: "/compare/$pair",
-        params: {
-          pair: canonicalPairKey(
-            [other.key, pairSide(objectKey, object.id)],
-            [other.radius, radius.value],
-          ),
-        },
-      } as const)
-    : ({ to: "/apps/sizes", search: { a: beside, b: object.id } } as const);
+  const pair = objectKey
+    ? canonicalPairKey([other.key, pairSide(objectKey, object.id)], [other.radius, radius.value])
+    : null;
+  const rel = pair && comparisonImageSrc(pair) ? undefined : "nofollow";
+  const link = pair
+    ? ({ to: "/compare/$pair", params: { pair }, rel } as const)
+    : ({ to: "/apps/sizes", search: { a: beside, b: object.id }, rel } as const);
   return { link, beside: inProse(beside) };
 }
 
@@ -115,7 +113,7 @@ export function ObjectActions({
       )}
       {(planets > 0 || host) && (
         <Tile asChild>
-          <Link to="/apps/system" search={{ q: object.id }}>
+          <Link to="/apps/system" search={{ q: object.id }} rel="nofollow">
             <OrbitIcon />
             {planets > 0 ? counted(planets, "planet") : "Its system"}
           </Link>
@@ -139,7 +137,12 @@ export function ObjectActions({
       )}
       {isOnMap(object) && (
         <Tile asChild>
-          <Link to="/apps/milky-way" search={{ q }} title="Fly to it among the stars of our galaxy">
+          <Link
+            to="/apps/milky-way"
+            search={{ q }}
+            rel="nofollow"
+            title="Fly to it among the stars of our galaxy"
+          >
             <SparklesIcon />
             Milky Way map
           </Link>

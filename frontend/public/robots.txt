@@ -1,4 +1,4 @@
-# Arcosmos. Every page may be crawled. The account pages carry their own noindex, so they
+# Arcosmos. Every page may be crawled but those the rules below close. The account pages carry their own noindex, so they
 # stay crawlable for search engines to see it.
 #
 # AI crawlers are welcome, for search and for training alike. The best known are named below
@@ -31,5 +31,117 @@ Disallow: /auth/
 Disallow: /*.arrow$
 # The Gaia field's octree: tens of thousands of binary node files.
 Disallow: /gaia-octree/
+# A query on an app: every object's page links to some, each only a view of an app or a step to
+# the object's own page, so crawlers fetched hundreds of thousands of them.
+Disallow: /apps/*?q=
+# Size comparisons, but for the well-known ones (their index, /compare, and the sitemap list
+# them): every star with a radius links to one beside the Sun. The list is the keys of
+# src/lib/comparison-images.json, which lib/robots.test.ts holds.
+Disallow: /compare/
+Allow: /compare/61-cyg-a-vs-sun
+Allow: /compare/aldebaran-vs-betelgeuse
+Allow: /compare/antares-vs-betelgeuse
+Allow: /compare/arcturus-vs-aldebaran
+Allow: /compare/barnards-star-vs-sun
+Allow: /compare/betelgeuse-vs-garnet-star
+Allow: /compare/betelgeuse-vs-uy-sct
+Allow: /compare/betelgeuse-vs-woh-g64
+Allow: /compare/earth-vs-55-cnc-e
+Allow: /compare/earth-vs-gj-1214-b
+Allow: /compare/earth-vs-jupiter
+Allow: /compare/earth-vs-k2-18-b
+Allow: /compare/earth-vs-kepler-186-f
+Allow: /compare/earth-vs-kepler-22-b
+Allow: /compare/earth-vs-kepler-442-b
+Allow: /compare/earth-vs-kepler-452-b
+Allow: /compare/earth-vs-kepler-62-f
+Allow: /compare/earth-vs-lhs-1140-b
+Allow: /compare/earth-vs-neptune
+Allow: /compare/earth-vs-proxima-centauri
+Allow: /compare/earth-vs-saturn
+Allow: /compare/earth-vs-sun
+Allow: /compare/earth-vs-toi-700-d
+Allow: /compare/earth-vs-uranus
+Allow: /compare/jupiter-vs-hat-p-67-b
+Allow: /compare/jupiter-vs-hd-189733-b
+Allow: /compare/jupiter-vs-hd-209458-b
+Allow: /compare/jupiter-vs-kelt-9-b
+Allow: /compare/jupiter-vs-proxima-centauri
+Allow: /compare/jupiter-vs-sun
+Allow: /compare/jupiter-vs-trappist-1
+Allow: /compare/jupiter-vs-wasp-12-b
+Allow: /compare/jupiter-vs-wasp-121-b
+Allow: /compare/jupiter-vs-wasp-17-b
+Allow: /compare/mars-vs-earth
+Allow: /compare/mars-vs-venus
+Allow: /compare/mercury-vs-earth
+Allow: /compare/mercury-vs-mars
+Allow: /compare/neptune-vs-uranus
+Allow: /compare/polaris-vs-rigel
+Allow: /compare/proxima-centauri-vs-betelgeuse
+Allow: /compare/proxima-centauri-vs-sun
+Allow: /compare/ran-vs-sun
+Allow: /compare/rigel-vs-betelgeuse
+Allow: /compare/rigel-vs-deneb
+Allow: /compare/saturn-vs-jupiter
+Allow: /compare/saturn-vs-sun
+Allow: /compare/sirius-b-vs-earth
+Allow: /compare/sirius-b-vs-sun
+Allow: /compare/sirius-vs-betelgeuse
+Allow: /compare/sirius-vs-procyon
+Allow: /compare/sirius-vs-rigel
+Allow: /compare/sirius-vs-vega
+Allow: /compare/sun-vs-achernar
+Allow: /compare/sun-vs-aldebaran
+Allow: /compare/sun-vs-alnilam
+Allow: /compare/sun-vs-altair
+Allow: /compare/sun-vs-antares
+Allow: /compare/sun-vs-arcturus
+Allow: /compare/sun-vs-bellatrix
+Allow: /compare/sun-vs-betelgeuse
+Allow: /compare/sun-vs-canopus
+Allow: /compare/sun-vs-capella
+Allow: /compare/sun-vs-deneb
+Allow: /compare/sun-vs-enif
+Allow: /compare/sun-vs-fomalhaut
+Allow: /compare/sun-vs-garnet-star
+Allow: /compare/sun-vs-mintaka
+Allow: /compare/sun-vs-mirach
+Allow: /compare/sun-vs-nml-cyg
+Allow: /compare/sun-vs-pistol-star
+Allow: /compare/sun-vs-polaris
+Allow: /compare/sun-vs-pollux
+Allow: /compare/sun-vs-procyon
+Allow: /compare/sun-vs-regulus
+Allow: /compare/sun-vs-rho-cas
+Allow: /compare/sun-vs-rigel
+Allow: /compare/sun-vs-rigel-kentaurus
+Allow: /compare/sun-vs-s-per
+Allow: /compare/sun-vs-saiph
+Allow: /compare/sun-vs-scheat
+Allow: /compare/sun-vs-sirius
+Allow: /compare/sun-vs-spica
+Allow: /compare/sun-vs-stephenson-2-18
+Allow: /compare/sun-vs-uy-sct
+Allow: /compare/sun-vs-vega
+Allow: /compare/sun-vs-vy-cma
+Allow: /compare/sun-vs-westerlund-1-26
+Allow: /compare/sun-vs-woh-g64
+Allow: /compare/tau-cet-vs-sun
+Allow: /compare/toliman-vs-sun
+Allow: /compare/trappist-1-e-vs-earth
+Allow: /compare/trappist-1-vs-sun
+Allow: /compare/uy-sct-vs-stephenson-2-18
+Allow: /compare/uy-sct-vs-vy-cma
+Allow: /compare/vega-vs-arcturus
+Allow: /compare/venus-vs-earth
+Allow: /compare/wolf-359-vs-sun
+
+# Link previews: these fetch only what someone shared, so nothing above but sign-in is closed
+# to them. Not crawlers, so a group of their own.
+User-agent: Twitterbot
+User-agent: facebookexternalhit
+User-agent: LinkedInBot
+Disallow: /auth/
 
 Sitemap: https://arcosmos.space/sitemap.xml
