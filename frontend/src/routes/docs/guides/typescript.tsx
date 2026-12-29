@@ -14,8 +14,8 @@ export const Route = createFileRoute("/docs/guides/typescript")({
   component: TypeScriptGuide,
 });
 
-// Each snippet was type-checked against packages/sdk and run against the local API on
-// 2026-12-06; the comments are what it printed.
+// Each snippet was type-checked against @arcosmos/sdk 0.2.0 and run against the production API
+// on 2026-12-29; the comments are what it printed.
 
 const INSTALL = `npm install @arcosmos/sdk`;
 
@@ -29,15 +29,17 @@ const astro = new Arcosmos({ apiKey: env.ARCOSMOS_API_KEY });`;
 const FIRST = `const { data: star, metadata } = await astro.objects.get("Betelgeuse");
 
 console.log(star.canonical_name, star.object_type); // Betelgeuse star
-console.log(star.identifiers.length, star.measurements.length); // 45 25
+console.log(star.identifiers.length, star.measurements.length); // 45 41
 
 for (const m of star.measurements.filter((m) => m.quantity === "parallax")) {
   console.log(m.value, m.unit, m.uncertainty, m.source.catalog);
 }
 // 6.55 mas { kind: 'symmetric', value: 0.83 } hipparcos
+// 5.8 mas { kind: 'symmetric', value: 0.4 } literature
+// 4.51 mas { kind: 'symmetric', value: 0.8 } literature
 // 6.55 mas { kind: 'symmetric', value: 0.83 } simbad
 
-console.log(metadata.catalogs.map((c) => c.id)); // [ 'hipparcos', 'jmdc', 'jsdc', 'simbad' ]`;
+console.log(metadata.catalogs.map((c) => c.id)); // [ 'hipparcos', 'jmdc', 'jsdc', 'literature', 'simbad' ]`;
 
 const TYPES = `import type { Schemas } from "@arcosmos/sdk";
 

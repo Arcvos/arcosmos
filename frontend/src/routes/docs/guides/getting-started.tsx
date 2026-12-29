@@ -23,7 +23,7 @@ const PYTHON_SETUP = `from arcosmos import Arcosmos, quantity
 
 astro = Arcosmos()  # reads ARCOSMOS_API_KEY`;
 
-// Trimmed from GET /objects/Betelgeuse, 2026-12-05.
+// Trimmed from GET /objects/Betelgeuse, 2026-12-29.
 const FIRST_ANSWER = {
   data: {
     id: "ef957432-56ce-418c-b315-f03357c83dac",
@@ -47,7 +47,7 @@ const FIRST_ANSWER = {
         bibcode: "2007A&A...474..653V",
         url: "https://ui.adsabs.harvard.edu/abs/2007A%26A...474..653V",
       },
-      source: { catalog: "simbad", release: "2026-10-14" },
+      source: { catalog: "simbad", release: "2026-10-14.2" },
     },
     measurements: [
       {
@@ -178,7 +178,7 @@ function GettingStarted() {
         </p>
         <Answer
           value={FIRST_ANSWER}
-          caption="The answer, trimmed to one of its 25 measurements and one of its 4 catalogs"
+          caption="The answer, trimmed to one of its 41 measurements and one of its 5 catalogs"
         />
       </PageSection>
 

@@ -162,8 +162,8 @@ function ResolveNames() {
         <p>
           Where one candidate is far better known, it's chosen: when SIMBAD lists at least ten times
           as many papers for it as for the next, it wins, and <Code>resolution.chosen_by</Code> is{" "}
-          <Code>citations</Code>. "M 87" is the galaxy, with thousands of papers, not the variable
-          star SV* M 87, with 4, which stays in <Code>other_candidates</Code>.
+          <Code>citations</Code>. "M 51" is the Whirlpool Galaxy, with thousands of papers, not the
+          variable star SV* M 51, with 6, which stays in <Code>other_candidates</Code>.
         </p>
         <Note>
           Mu and nu are Greek letters unless written in capitals. "mu Cep" and "μ Cep" are the red

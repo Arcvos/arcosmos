@@ -39,15 +39,18 @@ const UNITS = [
   "kpc",
   "AU",
   "d",
+  "yr",
   "Gyr",
   "K",
   "mag",
   "dex",
   "R_earth",
   "M_earth",
+  "M_jup",
   "R_sun",
   "M_sun",
   "L_sun",
+  "W",
   "S_earth",
   "log10(L_sun)",
   "log10(cm/s^2)",
@@ -155,9 +158,13 @@ function Measurements() {
         <p>
           A value the API computes from measurements is in <Code>derived</Code>, not among them,
           with the <Code>method</Code> used and the <Code>inputs</Code> it used, each as listed in
-          the measurements. So far that is a star's radius, from the best evidence it has: a
-          measured angular diameter and a parallax or distance first, then an estimated diameter,
-          then a luminosity and a temperature from one paper. For the famous stars in Arcosmos's{" "}
+          the measurements. So far there are two. A star's <Code>radius</Code> is from the best
+          evidence it has: a measured angular diameter and a parallax or distance first, then an
+          estimated diameter, then a luminosity and a temperature from one paper. An object's{" "}
+          <Code>distance</Code> from the Sun, in parsecs, is from one parallax or published
+          distance: the one its radius was computed at, where that came from an angular diameter.
+          Find a value by its <Code>quantity</Code>, since an object may have either, both or
+          neither. For the famous stars in Arcosmos's{" "}
           <Link to="/sources/literature" className={LINK}>
             literature compilation
           </Link>

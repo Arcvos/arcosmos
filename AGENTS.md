@@ -417,8 +417,7 @@ this file win.
         differ (`scripts/sdk-versions.mjs`, which also runs alone and prints them).
       - Only plain `x.y.z` versions: npm and PyPI write a pre-release differently
         (`0.2.0-beta.1`, `0.2.0b1`), so those wait until one is needed.
-      - The cost: a release can carry nothing new for one language (0.1.1 changes only the
-        npm READMEs).
+      - The cost: a release can carry nothing new for one language.
     - **0.1.0 went out on 2026-12-10,** to TestPyPI then PyPI, through the workflow. PyPI
       keeps an attestation naming `Arcvos/arcosmos`, `release-python.yml` and the `pypi`
       environment. Installed fresh from PyPI, the README's examples ran against production.
@@ -2546,10 +2545,10 @@ meant to bring visitors from search, so every public page is built to be found:
   - Every example is in `examples.ts`: the request, from which `curlOf` writes the curl, and
     the same in the TypeScript and Python SDKs, which assume a client named `astro`. All three
     are in the server's HTML; the reader's choice shows, kept in localStorage for every page.
-  - The snippets' comments and the trimmed answers (`Answer`) are what the local API answered
-    on 2026-12-05 (the SDK guides' on 2026-12-06). Each snippet was type-checked (tsc in
-    `packages/sdk`, mypy in `packages/python-sdk`) and run against it then. Do the same after
-    changing one, or after a change to a route or the SDKs that one uses.
+  - The snippets' comments and the trimmed answers (`Answer`) are what the production API
+    answered on 2026-12-29. Each snippet was type-checked (tsc, and mypy's strict mode) and run
+    against it then, with SDK 0.2.0 installed from its packed files. Do the same after changing
+    one, or after a change to a route or the SDKs that one uses.
   - **The SDK guides** (`typescript.tsx`, `python.tsx`, 2026-12-06): installing, the
     client, a first request, how a method is called, pages, values and units, errors and
     retries, options, any operation by id, Python's async client, and every method.
@@ -2567,8 +2566,8 @@ meant to bring visitors from search, so every public page is built to be found:
     - The tool list is `MCP_TOOLS` in `mcp-tools.ts`, each with the routes it calls.
       `mcp-tools.test.ts` reads `api/src/mcp/tools.ts` and fails when a tool is added,
       renamed or reordered, or calls other routes, until the list follows.
-    - Its sample answer is Betelgeuse's `get_object` summary as the local API gave it on
-      2026-12-11, trimmed. Its client set-ups follow each client's docs as read that day;
+    - Its sample answer is Betelgeuse's `get_object` summary as production's data gives it on
+      2026-12-29, trimmed. Its client set-ups follow each client's docs as read that day;
       Cursor's were unreachable, so it isn't named.
 - **Code in the docs is colored as VS Code's Dark+ colors it** (2026-12-06,
   `components/docs/highlight.tsx`, `shiki.tsx`): Shiki with VS Code's TextMate grammars for

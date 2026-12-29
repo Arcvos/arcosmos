@@ -296,7 +296,7 @@ print(quantity(data["distance"]).to("ly"))  # 9.352836842249124 ± 0.03194589063
 })) {
   console.log(star.object?.canonical_name, star.photometry.absolute_g_mag?.value);
 }
-// Sirius B 11.39145351662943, van Maanen's Star 14.124832579641176, …`,
+// Sirius B 11.39145351662943, van Maanen's Star 14.124832579641179, …`,
     python: `for star in astro.stars.search(
     distance_max="10 pc",
     absolute_g_mag_min="10 mag",
@@ -304,7 +304,7 @@ print(quantity(data["distance"]).to("ly"))  # 9.352836842249124 ± 0.03194589063
 ):
     absolute_g = star["photometry"]["absolute_g_mag"]
     print(star["object"] and star["object"]["canonical_name"], absolute_g and absolute_g["value"])
-# Sirius B 11.39145351662943, van Maanen's Star 14.124832579641176, …`,
+# Sirius B 11.39145351662943, van Maanen's Star 14.124832579641179, …`,
   },
 
   // --- Cone search and cross-match -------------------------------------------------------
