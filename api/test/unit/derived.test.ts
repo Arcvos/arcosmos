@@ -1,7 +1,7 @@
 import { NOMINAL_SOLAR_TEMPERATURE, unit } from '@arcosmos/astronomy'
 import { describe, expect, it } from 'vitest'
 import {
-  derivedValues, distanceFromSun, distanceSettled, estimatedDiameter, radiusDiameter,
+  derivedValues, distanceFromSun, distanceSettled, estimatedDiameter, MISCOPIED_ERRORS, radiusDiameter,
   radiusDistance, radiusFromAngularDiameter, radiusFromLuminosity, radiusParallax,
 } from '../../src/v1/derived.ts'
 import type { Measurement } from '../../src/v1/schemas.ts'
@@ -89,6 +89,21 @@ describe('radius from angular diameter and parallax', () => {
     expect(radiusDiameter([nuCet, other])).toBe(other[0])
   })
 
+  it('skips the paper whose errors JMDC miscopied, but not its values in the compilation', () => {
+    const paper = { reference: ref(MISCOPIED_ERRORS) }
+    // Canopus: 6.92(11) mas in the paper, 6.92 ± 0.0011 in JMDC, which would beat any other.
+    const canopus = [m('angular_diameter_limb_darkened', 6.92, 0.0011, 'jmdc', paper)]
+    expect(radiusDiameter([canopus])).toBeNull()
+    const other = row(6.6, null, 0.7)
+    expect(radiusDiameter([canopus, other])).toBe(other[0])
+    // Without another, JSDC's estimate stands in.
+    expect(radiusFromAngularDiameter([canopus, estimate(6.9, 0.6, 0.1), [SIMBAD_PLX]])!.method)
+      .toBe('estimated_angular_diameter_and_parallax')
+    // Copied from the paper itself, with its error, it counts.
+    const copied = [lit('angular_diameter_limb_darkened', 6.92, 0.11, 'mas', paper)]
+    expect(radiusDiameter([canopus, copied])).toBe(copied[0])
+  })
+
   it('skips diameters without an error, and limb-darkened values outside 1 to 1.2 times their uniform disk', () => {
     expect(radiusDiameter([row(12.21, 19.689, 0.196)])).toBeNull() // smaller than the uniform disk
     expect(radiusDiameter([row(1.029, 3.857, 0.006)])).toBeNull() // a ratio in the diameter column
@@ -153,6 +168,30 @@ describe('radius from angular diameter and parallax', () => {
     // But a measured row that fails its checks leaves the estimate to stand in.
     expect(radiusFromAngularDiameter([estimate(20, 0.2, 0.1), row(1.029, 3.857, 0.006), [SIMBAD_PLX]])!.method)
       .toBe('estimated_angular_diameter_and_parallax')
+  })
+
+  it('gives no radius from an estimated diameter for a star with a published one', () => {
+    const guess = estimate(20, 0.2, 0.1)
+    const published = (more: Partial<Measurement> = {}, error: number | null = 0.2) =>
+      m('radius', 2.73, error, 'nasa-exoplanet-archive', { unit: 'R_sun', ...more })
+    // From a catalog or the compilation, with or without an error.
+    for (const radius of [published(), published({}, null), lit('radius', 2.73, 0.2, 'R_sun')]) {
+      expect(radiusFromAngularDiameter([guess, [SIMBAD_PLX], [radius]])).toBeNull()
+      // The distance is still SIMBAD's.
+      const [distance, ...others] = derivedValues([guess, [SIMBAD_PLX], [radius]])
+      expect(others).toEqual([])
+      expect(distance).toMatchObject({ quantity: 'distance', method: 'parallax', inputs: [SIMBAD_PLX] })
+    }
+    // A limit, a planet's radius or a model's estimate isn't a star's published radius.
+    for (const radius of [
+      published({ limit: 'upper' }), published({ unit: 'R_earth' }), published({ quantity: 'radius_estimated' }),
+    ]) {
+      expect(radiusFromAngularDiameter([guess, [SIMBAD_PLX], [radius]])!.method)
+        .toBe('estimated_angular_diameter_and_parallax')
+    }
+    // A measured diameter still gives one.
+    expect(radiusFromAngularDiameter([guess, row(21.099, 19.626, 0.211), [SIMBAD_PLX], [published()]])!.method)
+      .toBe('angular_diameter_and_parallax')
   })
 
   it('skips an estimate whose chi-square is above 5, as JSDC flags them', () => {

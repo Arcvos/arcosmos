@@ -149,14 +149,14 @@
     {
       "ask": "Rigil Kentaurus", "type": "star", "is": "HIP 71683", "isSource": "csn", "also": ["Alpha Centauri A"],
       "values": [
-        {"quantity":"distance","from":"derived","value":1.3319,"unit":"pc","tolerance":0.003,"source":"akeson","note":"750.81 mas","open":"Give Alpha Centauri Akeson et al. 2021's parallax"},
+        {"quantity":"distance","from":"derived","value":1.3319,"unit":"pc","tolerance":0.003,"source":"akeson","note":"750.81 mas"},
         {"quantity":"radius","from":"derived","value":1.217,"unit":"R_sun","tolerance":0.02,"source":"gbs"}
       ]
     },
     {
       "ask": "Toliman", "type": "star", "is": "HIP 71681", "isSource": "csn", "also": ["Alpha Centauri B"],
       "values": [
-        {"quantity":"distance","from":"derived","value":1.3319,"unit":"pc","tolerance":0.003,"source":"akeson","note":"750.81 mas","open":"Give Alpha Centauri Akeson et al. 2021's parallax"},
+        {"quantity":"distance","from":"derived","value":1.3319,"unit":"pc","tolerance":0.003,"source":"akeson","note":"750.81 mas"},
         {"quantity":"radius","from":"derived","value":0.859,"unit":"R_sun","tolerance":0.02,"source":"gbs"}
       ]
     },
@@ -182,7 +182,7 @@
       "ask": "Capella", "type": "star", "is": "HIP 24608", "isSource": "csn", "also": ["13 Aur"],
       "values": [
         {"quantity":"distance","from":"derived","value":13.159,"unit":"pc","tolerance":0.25,"source":"torres15","note":"75.994 mas"},
-        {"quantity":"radius","from":"derived","value":11.98,"unit":"R_sun","tolerance":1.2,"source":"torres15","note":"Capella Aa, the larger of the two giants","open":"Give Capella and Algol their measured radii"}
+        {"quantity":"radius","from":"derived","value":11.98,"unit":"R_sun","tolerance":1.2,"source":"torres15","note":"Capella Aa, the larger of the two giants"}
       ]
     },
     {
@@ -297,7 +297,7 @@
     {
       "ask": "Algol", "type": "star", "is": "HIP 14576", "isSource": "csn", "also": ["bet Per"],
       "values": [
-        {"quantity":"radius","from":"derived","value":2.73,"unit":"R_sun","tolerance":0.6,"source":"baron","note":"Algol A, 3 sigma","open":"Give Capella and Algol their measured radii"}
+        {"quantity":"radius","from":"literature","value":2.73,"unit":"R_sun","tolerance":0,"source":"baron","error":0.2,"note":"the copy: Algol A"}
       ]
     },
     {

@@ -160,8 +160,9 @@ function Measurements() {
           with the <Code>method</Code> used and the <Code>inputs</Code> it used, each as listed in
           the measurements. So far there are two. A star's <Code>radius</Code> is from the best
           evidence it has: a measured angular diameter and a parallax or distance first, then an
-          estimated diameter, then a luminosity and a temperature from one paper. An object's{" "}
-          <Code>distance</Code> from the Sun, in parsecs, is from one parallax or published
+          estimated diameter, then a luminosity and a temperature from one paper. An estimated
+          diameter isn't used for a star whose <Code>radius</Code> a paper publishes: take that one,
+          from the measurements. An object's <Code>distance</Code> from the Sun, in parsecs, is from one parallax or published
           distance: the one its radius was computed at, where that came from an angular diameter.
           Find a value by its <Code>quantity</Code>, since an object may have either, both or
           neither. For the famous stars in Arcosmos's{" "}

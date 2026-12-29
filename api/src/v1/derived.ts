@@ -46,10 +46,17 @@ export const MISFILED_DIAMETERS = [
   { record: 'HD4727', bibcode: '2011PASP..123..964Z' },
 ]
 
-/** Whether a row's diameter was measured, and on the star it's listed under. */
+/**
+ * A paper whose errors JMDC copied 10 to 100 times too small, in all 16 of its rows: Cruzalèbes
+ * et al. 2013 write 6.92(11) mas for Canopus, an error of 0.11, and JMDC gives 0.0011. The
+ * widths are the paper's, but by these errors they would always win as the most precise.
+ */
+export const MISCOPIED_ERRORS = '2013MNRAS.434..437C'
+
+/** Whether a row's diameter was measured, on the star it's listed under, with the error its paper gives. */
 function measuresItsStar(m: Measurement): boolean {
   const bibcode = m.reference?.bibcode
-  return bibcode !== ADOPTED_DIAMETERS
+  return bibcode !== ADOPTED_DIAMETERS && (bibcode !== MISCOPIED_ERRORS || fromLiterature(m))
     && !MISFILED_DIAMETERS.some((row) => row.record === m.source.record && row.bibcode === bibcode)
 }
 
@@ -184,6 +191,16 @@ export function estimatedDiameter(rows: Measurement[][]): Measurement | null {
   return mostPrecise(candidates, 'mas')
 }
 
+/**
+ * Whether a source publishes the star's radius: a `radius` in solar radii that isn't a limit,
+ * with or without an error, as the literature compilation and the Exoplanet Archive's hosts
+ * give one. A model's (Gaia DR4's `radius_estimated`) is another quantity, so never counts. The
+ * website ranks a star's radii by the same test (starRadius in its sizes/radius.ts).
+ */
+function hasPublishedRadius(measurements: Measurement[]): boolean {
+  return measurements.some((m) => m.quantity === 'radius' && m.unit === 'R_sun' && withError(m) !== null)
+}
+
 type Method = DerivedValue['method']
 
 /** Exact factors: an error of 0 leaves the other operand's error as it is. */
@@ -233,7 +250,10 @@ function radiusAt(diameter: Measurement, distance: Measurement, estimated: boole
 /**
  * A star's radius from its angular diameter and distance (radiusDistance), or null without
  * both. A measured diameter is used when there is one, however precise an estimate is: an
- * estimate rests on relations calibrated on measured diameters, so it can't be better.
+ * estimate rests on relations calibrated on measured diameters, so it can't be better. Nor is
+ * an estimate used for a star with a published radius, which comes before it: papers fit the
+ * star itself, where the estimate takes a close pair's blended light for one star's (Algol's
+ * is 3.7 R_sun, measured at 2.73).
  */
 export function radiusFromAngularDiameter(rows: Measurement[][]): DerivedValue | null {
   const all = rows.flat()
@@ -241,6 +261,7 @@ export function radiusFromAngularDiameter(rows: Measurement[][]): DerivedValue |
   if (!distance) return null
   const diameter = radiusDiameter(rows)
   if (diameter) return radiusAt(diameter, distance, false)
+  if (hasPublishedRadius(all)) return null
   const estimate = estimatedDiameter(rows)
   return estimate ? radiusAt(estimate, distance, true) : null
 }
@@ -348,8 +369,9 @@ export function distanceFromSun(measurements: Measurement[], radius: DerivedValu
 /**
  * Every value the API derives for an object, from the measurements of each of its catalog
  * rows (one list per row, as readRecords gives them), and `others` read apart from them
- * (Gaia DR4's). At most one radius: from an angular diameter when one can be placed, else
- * from a luminosity and a temperature. Then the distance from the Sun (distanceFromSun),
+ * (Gaia DR4's). At most one radius: from an angular diameter when one can be placed (an
+ * estimated one only when no radius is published), else from a luminosity and a temperature.
+ * Then the distance from the Sun (distanceFromSun),
  * which the catalogs' rows and the others share.
  */
 export function derivedValues(rows: Measurement[][], others: Measurement[] = []): DerivedValue[] {
