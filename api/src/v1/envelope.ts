@@ -82,7 +82,9 @@ function decodePath(segment: string): string {
 function absoluteUrl(href: string | null, base: string | undefined): string | null {
   if (!href) return null
   try {
-    return new URL(href, base).href
+    const url = new URL(href, base)
+    // A catalog's link becomes a link on a client's page, so never `javascript:` or the like.
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null
   } catch {
     return null // relative, with no base to resolve it against
   }

@@ -21,6 +21,12 @@ describe('references', () => {
     })
   })
 
+  it('links only to web addresses, whatever a catalog writes', () => {
+    for (const href of ['javascript:alert(1)', 'JaVaScRiPt:alert(1)', 'data:text/html,x', 'file:///etc/hosts']) {
+      expect(htmlLinkReference(`<a href=${href}>Smith et al.</a>`, ARCHIVE), href).toEqual({ label: 'Smith et al.' })
+    }
+  })
+
   it('returns nothing for an empty link', () => {
     expect(htmlLinkReference('', ARCHIVE)).toBeUndefined()
     expect(htmlLinkReference(null, ARCHIVE)).toBeUndefined()

@@ -42,6 +42,22 @@ export async function handleEvent(sql: Sql, stripe: BillingStripe, event: Stripe
   if (customer) await syncCustomer(sql, stripe, customer)
 }
 
+/** Far more than an event Stripe sends. Anyone may post here, so no more than this is read. */
+export const MAX_EVENT_BYTES = 1_000_000
+
+/** The body as text, or null, unread past the limit, when it is larger than that. */
+async function limitedText(request: Request): Promise<string | null> {
+  if (!request.body) return ''
+  const chunks: Uint8Array[] = []
+  let size = 0
+  for await (const chunk of request.body as ReadableStream<Uint8Array>) {
+    size += chunk.byteLength
+    if (size > MAX_EVENT_BYTES) return null
+    chunks.push(chunk)
+  }
+  return new Blob(chunks).text()
+}
+
 export async function stripeWebhook(
   request: Request, env: BillingBindings & DatabaseBindings, ctx: { waitUntil(promise: Promise<unknown>): void },
 ): Promise<Response> {
@@ -51,7 +67,8 @@ export async function stripeWebhook(
   const signature = request.headers.get('stripe-signature')
   if (!signature) return failure(400, 'invalid_signature', 'The request has no Stripe-Signature header.')
   // The signature is over the body exactly as sent, so it's read as text, never parsed first.
-  const payload = await request.text()
+  const payload = await limitedText(request)
+  if (payload === null) return failure(413, 'too_large', 'The body is larger than any Stripe event.')
   let event: Stripe.Event
   try {
     event = await verifiedEvent(payload, signature, secret)

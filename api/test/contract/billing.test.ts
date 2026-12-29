@@ -2,7 +2,7 @@
 // this reads the database.
 import { exports } from 'cloudflare:workers'
 import { describe, expect, it } from 'vitest'
-import { WEBHOOK_PATH } from '../../src/billing/webhook.ts'
+import { MAX_EVENT_BYTES, WEBHOOK_PATH } from '../../src/billing/webhook.ts'
 import { signedEvent } from '../billing.ts'
 import { CLIENT_KEY } from '../fixture-keys.ts'
 import { api, apiWithBindings, apiWithoutKey, withKey } from '../helpers.ts'
@@ -47,6 +47,11 @@ describe(WEBHOOK_PATH, () => {
     // The body changed after signing.
     const changed = await send(event.body.replace('cus_x', 'cus_y'), { 'stripe-signature': event.signature })
     expect(changed.response.status).toBe(400)
+  })
+
+  it('reads no more than an event could hold', async () => {
+    const { response, body } = await send('x'.repeat(MAX_EVENT_BYTES + 1), { 'stripe-signature': 't=1,v1=00' })
+    expect([response.status, body.error.code]).toEqual([413, 'too_large'])
   })
 
   it('says billing is off where it isn\'t configured', async () => {
