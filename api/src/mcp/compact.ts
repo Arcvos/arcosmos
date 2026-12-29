@@ -314,6 +314,7 @@ export function compactExoplanet(e: Exoplanet) {
     id: e.object?.id ?? null,
     host: { name: e.host.name, id: e.host.object?.id ?? null },
     system_distance: e.system_distance ? compactValue(e.system_distance, { catalog: false }) : null,
+    host_distance: e.host_distance ? compactDerived(e.host_distance) : null,
     values: valuesByQuantity(e.measurements, { catalog: false }),
   }
 }

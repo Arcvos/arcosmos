@@ -8,7 +8,8 @@
 //
 // Values are the archive's doubles, as published: float64, never rounded. Each quantity
 // comes with its published errors, its limit flag and whether the archive calculated it
-// itself, so a chart can tell a limit or a calculated value from a measurement. Columns are
+// itself, so a chart can tell a limit or a calculated value from a measurement. The host's
+// derived distance follows, as GET /exoplanets gives it (hostDistances). Columns are
 // written with makeData, never Arrow's builders, which Workers forbid (see stars-all.ts).
 import { z } from '@hono/zod-openapi'
 import {
@@ -16,11 +17,12 @@ import {
   tableToIPC, type Data, type DataType,
 } from 'apache-arrow'
 import type { Sql } from '../db.ts'
+import { hostDistances } from './distances.ts'
 import { DISCOVERY_METHODS, MASS_BASES } from './exoplanets-schemas.ts'
 import { recordTable } from './measurements.ts'
 import { catalogInfo } from './objects.ts'
 import { apiRoute, createRouter } from './router.ts'
-import { InvalidRequestSchema, commonErrors, json } from './schemas.ts'
+import { InvalidRequestSchema, commonErrors, json, type DerivedValue } from './schemas.ts'
 import { ARROW_STREAM, utf8 } from './stars-all.ts'
 
 const ARCHIVE_ID = 'nasa-exoplanet-archive'
@@ -77,6 +79,14 @@ const COLUMNS: [name: string, unit: string | null, description: string][] = [
   ['discovery_method', null, 'How the planet was found, as `discovery_method` in GET /exoplanets. Null where the '
     + 'archive gives none.'],
   ['discovery_year', null, 'The year the discovery was published.'],
+  ['host_distance', 'pc', "The host's distance from the Sun, derived: `host_distance.value` in GET /exoplanets, whose "
+    + 'description says how it is chosen and when the host\'s own page may differ. Use it rather than `distance` to find the '
+    + 'planets near the Sun. Null where none is known.'],
+  ['host_distance_uncertainty', 'pc', 'One sigma of `host_distance`, to first order. Null where its input has no error.'],
+  ['host_distance_method', null, 'How `host_distance` was computed: `parallax`, or `published_distance` where no catalog '
+    + 'gives a usable parallax. More may be added.'],
+  ['host_distance_catalog', null, 'The catalog `host_distance` came from, by its id in GET /catalogs: '
+    + '`nasa-exoplanet-archive` where it is the archive\'s own `distance`.'],
 ]
 
 const DESCRIPTION = [
@@ -91,8 +101,8 @@ const DESCRIPTION = [
     + 'published set.',
   '**Columns**, in order, each documented in its field metadata (`unit`, `description`):\n'
     + COLUMNS.map(([name, unit, description]) => `- \`${name}\`${unit ? ` (${unit})` : ''}: ${description}`).join('\n'),
-  '**Metadata.** The stream\'s schema metadata holds `api_version`, `generated_at`, and `catalogs`: the archive\'s '
-    + 'release, license and citation, as JSON, as `metadata.catalogs` elsewhere.',
+  '**Metadata.** The stream\'s schema metadata holds `api_version`, `generated_at`, and `catalogs`: the release, license '
+    + 'and citation of the archive and of each catalog a `host_distance` came from, as JSON, as `metadata.catalogs` elsewhere.',
   '**Order.** By `name`, byte by byte, as `GET /exoplanets?sort=name` orders it. One record batch.',
 ].join('\n\n')
 
@@ -166,12 +176,18 @@ function dictionary(names: readonly string[], values: readonly (string | null)[]
   })]
 }
 
+/** The values of a column whose set the data decides, in alphabetical order. */
+const distinct = (values: readonly (string | null)[]) => [...new Set(values.filter((v) => v !== null))].sort()
+
 const MASS_BASIS_OF = new Map(Object.entries(MASS_BASES).flatMap(([basis, provs]) => provs.map((p) => [p as string, basis])))
 const DISCOVERY_METHOD_OF = new Map(Object.entries(DISCOVERY_METHODS).map(([key, archive]) => [archive as string, key]))
 
 /** The stream's one record batch, in COLUMNS' order. */
-function tableOf(rows: Row[], metadata: Map<string, string>) {
+function tableOf(rows: Row[], hosts: Map<string, DerivedValue | null>, metadata: Map<string, string>) {
   const n = rows.length
+  const distances = rows.map((r) => (r.hostname === null ? null : hosts.get(r.hostname)) ?? null)
+  const catalogs = distances.map((d) => d?.inputs[0].source.catalog ?? null)
+  const methods = distances.map((d) => d?.method ?? null)
   const columns: [DataType, Data][] = [
     [new Utf8(), utf8(rows.map((r) => r.planet_id))],
     [new Utf8(), utf8(rows.map((r) => r.pl_name))],
@@ -193,6 +209,10 @@ function tableOf(rows: Row[], metadata: Map<string, string>) {
       type: new Int16(), length: n, data: Int16Array.from(rows, (r) => r.disc_year ?? 0),
       ...validity(n, (i) => rows[i].disc_year !== null),
     })],
+    [new Float64(), float64(distances.map((d) => d?.value ?? null))],
+    [new Float64(), float64(distances.map((d) => d?.uncertainty?.value ?? null))],
+    dictionary(distinct(methods), methods),
+    dictionary(distinct(catalogs), catalogs),
   ]
   const fields = COLUMNS.map(([name, unit, description], i) => {
     const meta = new Map([['description', description], ...(unit ? [['unit', unit] as [string, string]] : [])])
@@ -238,8 +258,11 @@ function readRows(sql: Sql) {
 
 /** Every planet in the composite table, as the bytes of an Arrow IPC stream. */
 export async function allExoplanets(sql: Sql): Promise<Uint8Array> {
-  const [catalogs, rows] = await Promise.all([catalogInfo(sql, [ARCHIVE_ID]), readRows(sql)])
-  const table = tableOf(rows, new Map([
+  const [rows, hosts] = await Promise.all([readRows(sql), hostDistances(sql)])
+  const catalogs = await catalogInfo(sql, [
+    ARCHIVE_ID, ...[...hosts.values()].flatMap((d) => d?.inputs.map((m) => m.source.catalog) ?? []),
+  ])
+  const table = tableOf(rows, hosts, new Map([
     ['api_version', 'v1'],
     ['generated_at', new Date().toISOString()],
     ['catalogs', JSON.stringify(catalogs)],

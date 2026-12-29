@@ -11,6 +11,7 @@
 import { z } from '@hono/zod-openapi'
 import type { Fragment } from 'postgres'
 import type { Sql } from '../db.ts'
+import { hostDistances } from './distances.ts'
 import { ApiError } from './envelope.ts'
 import {
   DISCOVERY_METHODS, ExoplanetSearchResponseSchema, MASS_BASES, SORT_KEYS,
@@ -54,7 +55,9 @@ const RANGES = {
   equilibrium_temperature: { column: 'pl_eqt' },
   insolation_flux: { column: 'pl_insol' },
 } as const
-type RangeName = keyof typeof RANGES
+type ArchiveRange = keyof typeof RANGES
+/** Every quantity with range filters: the archive's columns, and the host's derived distance. */
+type RangeName = ArchiveRange | 'host_distance'
 
 /** How the archive marks a value it calculated itself (its reference links to pscp_calc.html). */
 const CALCULATED_REFERENCE = '%refstr=CALCULATED_VALUE%'
@@ -74,6 +77,23 @@ function bound(name: string, dim: Dimension, example: string, description: strin
 const JULIAN_YEAR = '`yr` is a Julian year, 365.25 days.'
 
 const year = z.coerce.number<string>({ error: YEAR_MESSAGE }).int(YEAR_MESSAGE).min(1900, YEAR_MESSAGE).max(2100, YEAR_MESSAGE)
+
+const HOST_DISTANCE =
+  '**Two distances.** `distance_min`, `distance_max` and `sort=distance` use `system_distance`, the archive\'s '
+  + '`sy_dist` as published. For most hosts that is a distance the TESS Input Catalog lists (Stassun et al. 2019), '
+  + 'and for some it is far off: Lalande 21185 is at 5.68 pc there, where its parallax gives 2.55 pc. '
+  + '`host_distance_min`, `host_distance_max` and `sort=host_distance` use `host_distance` instead, which the API '
+  + 'derives for the host by the rule of an object\'s `derived` distance: the literature compilation\'s first '
+  + 'usable parallax or distance, else SIMBAD\'s parallax, else the most precise other one, each at least 5 times its '
+  + 'error, else the first distance published. To find the planets within a distance of the Sun, use '
+  + '`host_distance_max`.\n\n'
+  + '- *Which source.* Each planet\'s `host_distance` gives its `method` and the measurement it came from, in '
+  + '`inputs`. Where no catalog has a usable parallax that is the archive\'s own `sy_dist`, with the method '
+  + '`published_distance`, and the bounds compare that. A host with none of these has a null `host_distance`, which '
+  + 'any `host_distance` bound leaves out and `sort=host_distance` puts last.\n'
+  + '- *The host\'s own page.* It is the distance `GET /objects/{identifier}` gives the host in `derived`, wherever its '
+  + '`inputs` name `simbad` or `literature`. Where they name another catalog, or `host_distance` is null, that '
+  + 'route also considers Gaia DR4\'s parallax, which this search doesn\'t read, and may give a distance from it.'
 
 const SEMANTICS =
   '**What a bound compares.** Each bound is compared with the value the archive publishes, its nominal value, '
@@ -105,14 +125,20 @@ export const searchExoplanetsRoute = apiRoute({
     + 'Each bound is converted to the unit the archive publishes (pc, R_earth, M_earth, days, K, S_earth) with '
     + 'IAU nominal constants, and `metadata.query` echoes it as given and as converted.\n\n'
     + SEMANTICS + '\n\n'
+    + HOST_DISTANCE + '\n\n'
     + '**Order.** By `sort`, then by name. Planets without a value for the sort key come last in either order. '
     + 'Limits sort by their value.\n\n'
-    + '**Results.** Each planet carries its Arcosmos object and its host, the system\'s distance, and every '
+    + '**Results.** Each planet carries its Arcosmos object and its host, the system\'s distance as the archive '
+    + 'publishes it, the host\'s as the API derives it, and every '
     + 'measurement the archive publishes for it, in the shape `GET /objects/{identifier}` uses.',
   request: {
     query: z.object({
       distance_min: bound('distance_min', DISTANCE, '10 pc', 'Nearest system distance from the Sun (`sy_dist`).'),
       distance_max: bound('distance_max', DISTANCE, '50 ly', 'Farthest system distance from the Sun (`sy_dist`).'),
+      host_distance_min: bound('host_distance_min', DISTANCE, '10 pc', 'Nearest derived distance of the host from the '
+        + 'Sun (`host_distance`, see Two distances above).'),
+      host_distance_max: bound('host_distance_max', DISTANCE, '50 ly', 'Farthest derived distance of the host from the '
+        + 'Sun (`host_distance`, see Two distances above).'),
       radius_min: bound('radius_min', PLANET_RADIUS, '0.5 R_earth', 'Smallest planet radius (`pl_rade`).'),
       radius_max: bound('radius_max', PLANET_RADIUS, '1.6 R_earth', 'Largest planet radius (`pl_rade`).'),
       mass_min: bound('mass_min', PLANET_MASS, '0.1 M_earth', 'Smallest planet mass (`pl_bmasse`, see Mass above).'),
@@ -145,7 +171,7 @@ export const searchExoplanetsRoute = apiRoute({
           + 'result contains.',
       }),
       sort: z.enum(SORT_KEYS).default('distance').openapi({
-        description: 'The order: `distance` (system distance), `name` (the archive\'s name, by character code), or '
+        description: 'The order: `distance` (`system_distance`), `host_distance` (the host\'s derived distance), `name` (the archive\'s name, by character code), or '
           + 'one of the quantities above, by its published value. Ties are broken by name.',
       }),
       order: z.enum(['asc', 'desc']).default('asc').openapi({
@@ -209,6 +235,11 @@ export async function searchExoplanets(sql: Sql, query: SearchQuery) {
   const fingerprint = await searchFingerprint(search)
   const after = query.cursor ? decodeCursor(query.cursor, fingerprint) : null
 
+  // Every host's derived distance when the search compares or sorts by it, else only the page's, below.
+  const usesHosts = search.sort === 'host_distance' || search.bounds.host_distance.min || search.bounds.host_distance.max
+  const everyHost = usesHosts ? await hostDistances(sql) : null
+  const from = everyHost ? planetsWithHosts(sql, everyHost) : sql`${sql(PLANET.table)} p`
+
   const where = sql`and`.join(conditions(sql, search))
   const filter = where.length ? where : sql`true`
   const key = sortValue(sql, search.sort)
@@ -218,7 +249,7 @@ export async function searchExoplanets(sql: Sql, query: SearchQuery) {
     sql<PageRow[]>`
       with page as (
         select ${sql(COLUMNS)}, ${key ?? sql`null::float8`} as sort_value
-        from ${sql(PLANET.table)} p
+        from ${from}
         where ${filter} ${after ? sql`and ${keyset(sql, search, key, name, after)}` : sql``}
         order by ${orderBy(sql, search, key, name)}
         limit ${query.limit + 1}
@@ -247,13 +278,15 @@ export async function searchExoplanets(sql: Sql, query: SearchQuery) {
         limit 1
       ) host on true
       order by ${orderBy(sql, search, key && sql`page.sort_value`, sql`page.pl_name collate "C"`)}`,
-    sql<{ total: number }[]>`select count(*)::int as total from ${sql(PLANET.table)} p where ${filter}`,
+    sql<{ total: number }[]>`select count(*)::int as total from ${from} where ${filter}`,
   ])
 
   const more = rows.length > query.limit
   const page = more ? rows.slice(0, query.limit) : rows
   const last = page.at(-1)
   const nextCursor = more && last ? encodeCursor({ search: fingerprint, after: [last.sort_value, last.pl_name] }) : null
+
+  const distances = everyHost ?? await hostDistances(sql, page.flatMap((r) => (r.hostname === null ? [] : [r.hostname])))
 
   const data: Exoplanet[] = page.map((row) => {
     const source: Source = { catalog: ARCHIVE_ID, release: row.release, record: row.pl_name }
@@ -265,6 +298,7 @@ export async function searchExoplanets(sql: Sql, query: SearchQuery) {
         object: summary(row.host_id, row.host_canonical_name, row.host_object_type),
       },
       system_distance: measurementsFrom(SYSTEM_DISTANCE, row, source)[0] ?? null,
+      host_distance: (row.hostname === null ? null : distances.get(row.hostname)) ?? null,
       measurements: measurementsFrom(PLANET, row, source),
       source,
     }
@@ -274,7 +308,11 @@ export async function searchExoplanets(sql: Sql, query: SearchQuery) {
     data,
     query: echo(search, query),
     page: { limit: query.limit, total, next_cursor: nextCursor },
-    catalogs: [ARCHIVE_ID, ...page.flatMap((r) => (r.host_catalog ? [r.host_catalog] : []))],
+    catalogs: [
+      ARCHIVE_ID,
+      ...page.flatMap((r) => (r.host_catalog ? [r.host_catalog] : [])),
+      ...data.flatMap((p) => p.host_distance?.inputs.map((m) => m.source.catalog) ?? []),
+    ],
   }
 }
 
@@ -323,6 +361,7 @@ function parseSearch(query: SearchQuery): Search {
   return {
     bounds: {
       distance: parseBounds(DISTANCE, 'distance', query.distance_min, query.distance_max),
+      host_distance: parseBounds(DISTANCE, 'host_distance', query.host_distance_min, query.host_distance_max),
       radius: parseBounds(PLANET_RADIUS, 'radius', query.radius_min, query.radius_max),
       mass: parseBounds(PLANET_MASS, 'mass', query.mass_min, query.mass_max),
       orbital_period: parseBounds(PERIOD, 'orbital_period', query.orbital_period_min, query.orbital_period_max),
@@ -347,6 +386,8 @@ function echo(search: Search, query: SearchQuery): ExoplanetQuery {
   return {
     distance_min: q(DISTANCE, b.distance.min),
     distance_max: q(DISTANCE, b.distance.max),
+    host_distance_min: q(DISTANCE, b.host_distance.min),
+    host_distance_max: q(DISTANCE, b.host_distance.max),
     radius_min: q(PLANET_RADIUS, b.radius.min),
     radius_max: q(PLANET_RADIUS, b.radius.max),
     mass_min: q(PLANET_MASS, b.mass.min),
@@ -369,10 +410,18 @@ function echo(search: Search, query: SearchQuery): ExoplanetQuery {
 
 // --- SQL ------------------------------------------------------------------------------
 
-/** The WHERE conditions for the search's filters, on nea.pscomppars as `p`. */
+/** nea.pscomppars as `p`, each planet with its host's derived distance in parsecs, as `h.host_distance`. */
+function planetsWithHosts(sql: Sql, distances: Awaited<ReturnType<typeof hostDistances>>): Fragment {
+  const known = [...distances].flatMap(([host, d]) => (d ? [{ host, pc: String(d.value) }] : []))
+  return sql`${sql(PLANET.table)} p
+    left join unnest(${known.map((k) => k.host)}::text[], ${known.map((k) => k.pc)}::text[]) k(host, pc) on k.host = p.hostname
+    left join lateral (select k.pc::float8 as host_distance) h on true`
+}
+
+/** The WHERE conditions for the search's filters, on nea.pscomppars as `p` (planetsWithHosts for the host's distance). */
 function conditions(sql: Sql, search: Search): Fragment[] {
   const result: Fragment[] = []
-  for (const [name, { column }] of Object.entries(RANGES) as [RangeName, (typeof RANGES)[RangeName]][]) {
+  for (const [name, { column }] of Object.entries(RANGES) as [ArchiveRange, (typeof RANGES)[ArchiveRange]][]) {
     const { min, max } = search.bounds[name]
     if (!min && !max) continue
     const value = sql(`p.${column}`)
@@ -384,6 +433,9 @@ function conditions(sql: Sql, search: Search): Fragment[] {
       result.push(sql`coalesce(${sql(`p.${column}_reflink`)}, '') not like ${CALCULATED_REFERENCE}`)
     }
   }
+  const { min: nearest, max: farthest } = search.bounds.host_distance
+  if (nearest) result.push(sql`h.host_distance >= ${nearest.canonical}::float8`)
+  if (farthest) result.push(sql`h.host_distance <= ${farthest.canonical}::float8`)
   if (search.massBasis) {
     result.push(sql`p.pl_bmassprov in ${sql(search.massBasis.flatMap((b) => MASS_BASES[b]))}`)
   }
@@ -400,6 +452,7 @@ function sortValue(sql: Sql, sort: SortKey): Fragment | null {
   switch (sort) {
     case 'name': return null
     case 'discovery_year': return sql`p.disc_year::float8`
+    case 'host_distance': return sql`h.host_distance`
     default: return sql`${sql(`p.${RANGES[sort].column}`)}::float8`
   }
 }

@@ -209,11 +209,15 @@ export function registerTools(server: McpServer, api: (tool: string) => Api): vo
       + 'regardless of its uncertainty; a planet without the value is left out, and an upper or lower limit '
       + 'matches only a bound it settles. The archive calculates some values itself where no paper gives one '
       + '(reference "Calculated Value"): masses from radii, radii from masses, temperatures and insolation; '
-      + '`calculated: "exclude"` keeps those from matching. Sorted (nearest first unless `sort` says otherwise) '
+      + '`calculated: "exclude"` keeps those from matching. To find planets near the Sun use `host_distance_max`: it '
+      + 'compares the host star\'s distance as Arcosmos derives it, from its best parallax, where `distance_max` compares '
+      + 'the archive\'s own, which is far off for some hosts. Sorted (nearest first unless `sort` says otherwise) '
       + 'and paged: send `next_cursor` back as `cursor` for more.',
     inputSchema: z.object({
-      distance_min: bound('Nearest system distance from the Sun.', DISTANCE_UNITS, '10 pc'),
-      distance_max: bound('Farthest system distance from the Sun.', DISTANCE_UNITS, '50 ly'),
+      distance_min: bound('Nearest system distance from the Sun, as the archive lists it.', DISTANCE_UNITS, '10 pc'),
+      distance_max: bound('Farthest system distance from the Sun, as the archive lists it.', DISTANCE_UNITS, '50 ly'),
+      host_distance_min: bound('Nearest distance of the host star from the Sun, derived.', DISTANCE_UNITS, '10 pc'),
+      host_distance_max: bound('Farthest distance of the host star from the Sun, derived.', DISTANCE_UNITS, '50 ly'),
       radius_min: bound('Smallest planet radius.', 'R_earth or R_jup', '0.5 R_earth'),
       radius_max: bound('Largest planet radius.', 'R_earth or R_jup', '1.6 R_earth'),
       mass_min: bound('Smallest planet mass: the archive\'s best mass, a true mass, M sin i, or one calculated '
@@ -236,7 +240,8 @@ export function registerTools(server: McpServer, api: (tool: string) => Api): vo
       calculated: z.enum(['include', 'exclude']).optional().describe(
         '`exclude`: a value the archive calculated itself never satisfies a bound. Default `include`.',
       ),
-      sort: z.enum(EXOPLANET_SORT_KEYS).optional().describe('The order; `distance` when left out. Ties by name.'),
+      sort: z.enum(EXOPLANET_SORT_KEYS).optional().describe('The order; `distance` (the archive\'s) when left out, or '
+        + '`host_distance`. Ties by name.'),
       order: z.enum(['asc', 'desc']).optional().describe('`asc` (the default) smallest first, `desc` largest first. '
         + 'Planets without the value come last either way.'),
       limit,
