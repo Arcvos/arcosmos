@@ -51,12 +51,16 @@ and the same text is on each type here.
 | `objects.system(identifier)` | `GET /objects/{identifier}/system` |
 | `objects.cone(identifier, { radius })` | `GET /objects/{identifier}/cone`, paged |
 | `objects.classifications(identifier)` | `GET /objects/{identifier}/classifications` |
+| `objects.exoplanetCandidates(identifier)` | `GET /objects/{identifier}/exoplanet-candidates` |
 | `sky.nearby({ ra, dec, distance, radius })` | `GET /sky/nearby`, paged |
 | `sky.cone({ ra, dec, radius })` | `GET /sky/cone`, paged |
 | `sky.match({ positions, radius })` | `POST /sky/match` |
 | `stars.search(query)`, `stars.bright(query)` | `GET /stars`, `/stars/bright`, paged |
 | `stars.all()` | `GET /stars/all`: the Response, an Arrow IPC stream |
 | `exoplanets.search(query)` | `GET /exoplanets`, paged |
+| `exoplanets.all()` | `GET /exoplanets/all`: the Response, an Arrow IPC stream |
+| `exoplanets.candidates(query)` | `GET /exoplanets/candidates`, paged |
+| `exoplanets.candidate(id)` | `GET /exoplanets/candidates/{id}` |
 | `catalogs.list()`, `catalogs.get(id)` | `GET /catalogs`, `/catalogs/{id}` |
 | `catalogs.record(id, key)` | `GET /catalogs/{id}/records/{key}` |
 | `catalogs.cone(id, { ra, dec, radius })` | `GET /catalogs/{id}/cone`, paged |

@@ -1,5 +1,6 @@
 ---
 '@arcosmos/sdk': patch
+'arcosmos': patch
 ---
 
 An exoplanet candidate's `gaia_source` gains `dr3_matched_by`: how its `dr3_designation` was
