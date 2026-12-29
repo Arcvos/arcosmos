@@ -36,14 +36,29 @@ export const SUPERSEDED_NOTE = /updated in|different values/i
 export const ADOPTED_DIAMETERS = '2014ApJ...797..119M'
 
 /**
- * JMDC rows under the wrong star, by record and paper: each paper measured the star of the same
- * constellation whose letter is upsilon, not nu.
+ * JMDC rows under the wrong star, by record and paper: another star of the paper's. Two are of the
+ * star of the same constellation whose letter is upsilon, not nu.
  */
 export const MISFILED_DIAMETERS = [
   // Wittkowski et al. 2017's check star, upsilon Cet: 5.89 mas, where nu Cet is about 1.2.
   { record: 'HD16161', bibcode: '2017A&A...601A...3W' },
   // Zhao et al. 2011's planet host, upsilon And: 1.121 mas, where nu And is about 0.26.
   { record: 'HD4727', bibcode: '2011PASP..123..964Z' },
+  // kappa Aqr's 5.9 ± 1.0 mas is 56 Gem's, the next line of Beavers et al.'s Table I, which JMDC
+  // lists under 56 Gem too. Their own four for kappa Aqr conflict (under 2, 2.5, 3.6 and under 2
+  // mas), and they read them as an upper limit of about 3 mas.
+  { record: 'HD214376', bibcode: '1981AJ.....86.1404B' },
+]
+
+/**
+ * A width its own paper gives grounds to doubt, by the same key. Hutter et al. 1989 report that
+ * for stars they predict to be under 5 mas their widths come out "systematically (up to 2 times)
+ * larger", put it down to their calibration, and add in proof that their errors may be twice as
+ * large. They give beta Sge 4.4 ± 0.4 mas, where van Belle et al. 2009 measure 1.73 (a uniform
+ * disk). JMDC's row of theirs can't stand in: its limb-darkened column holds a ratio.
+ */
+export const DOUBTED_DIAMETERS = [
+  { record: 'HD185958', bibcode: '1989ApJ...340.1103H' },
 ]
 
 /**
@@ -57,7 +72,8 @@ export const MISCOPIED_ERRORS = '2013MNRAS.434..437C'
 function measuresItsStar(m: Measurement): boolean {
   const bibcode = m.reference?.bibcode
   return bibcode !== ADOPTED_DIAMETERS && (bibcode !== MISCOPIED_ERRORS || fromLiterature(m))
-    && !MISFILED_DIAMETERS.some((row) => row.record === m.source.record && row.bibcode === bibcode)
+    && ![...MISFILED_DIAMETERS, ...DOUBTED_DIAMETERS]
+      .some((row) => row.record === m.source.record && row.bibcode === bibcode)
 }
 
 /**

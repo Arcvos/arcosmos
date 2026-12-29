@@ -5,5 +5,6 @@
 
 Docs: an object's `derived` field says that a radius is no longer computed from an estimated angular
 diameter for a star whose radius a paper publishes: read `radius` among its `measurements`. Nor is
-one computed from the diameters of Cruzalèbes et al. 2013, whose errors JMDC copied too small. The
-Python SDK's types carry the same description.
+one computed from the diameters JMDC gives of Cruzalèbes et al. 2013, whose errors it copied too
+small, or from one its own paper doubts (beta Sagittae's). The Python SDK's types carry the same
+description.
