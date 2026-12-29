@@ -3,6 +3,7 @@
 // file (dist/types/rpc.d.ts). `pnpm dev` keeps them current; `pnpm --filter api
 // build:types` builds them once.
 export type { AppType } from './index.ts'
+export type { DeletionPlan, DeletionPreview } from './account/schemas.ts'
 export type {
   AnswerData, AssignedClass, Assignment, AssignmentResults, AssignmentStudents, Classroom, CountedAnswer, Instructor,
   InstructorStatus, LabClass, StepSummary, Student, StudentAnswer, StudentAnswers, StudentLink, Verdict,

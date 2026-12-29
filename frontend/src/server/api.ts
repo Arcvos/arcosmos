@@ -143,5 +143,13 @@ export function surveyApi({ session }: { session?: string } = {}) {
   return client("api-keys", session).survey;
 }
 
+/**
+ * The client for /account/deletion: deleting the signed-in person's account
+ * (api/src/account/). This site's alone, and no part of the public API.
+ */
+export function deletionApi({ session }: { session?: string } = {}) {
+  return client("account", session).account.deletion;
+}
+
 /** What billingApi() gives, named here for the same reason as ClassroomApi. */
 export type BillingApi = ReturnType<typeof billingApi>;

@@ -35,6 +35,8 @@ export function forgetOffers() {
 
 const unavailable = () => new ApiError(503, 'billing_unavailable', 'Plans can\'t be bought here yet.')
 
+const accountDeleted = () => new ApiError(401, 'sign_in_required', 'This account has been deleted.')
+
 function stripeOf(c: Context<V1Env>): BillingStripe {
   const stripe = billingStripe(c.env)
   if (!stripe) throw unavailable()
@@ -169,7 +171,8 @@ export const billing = router
     // One customer per account, made the first time it's needed. The account's row is locked,
     // so two requests at once make one, and Stripe's idempotency key makes a retry the same.
     const customer = await sql.begin(async (tx) => {
-      await tx`select 1 from accounts where id = ${account.id} for update`
+      const [held] = await tx`select 1 from accounts where id = ${account.id} for update`
+      if (!held) throw accountDeleted()
       const [known] = await tx<[{ customer_id: string }?]>`
         select customer_id from billing_customers where account_id = ${account.id}`
       if (known) return known.customer_id
@@ -179,19 +182,26 @@ export const billing = router
         values (${account.id}, ${made.id}, ${made.livemode})`
       return made.id
     })
-    // Asked of Stripe, not of the webhook's copy, which may not have heard of a checkout just
-    // finished: a second subscription would bill twice.
-    const subscriptions = await stripe.subscriptionsOf(customer)
-    if (subscriptions.some((s) => grants(s.status))) {
-      throw new ApiError(409, 'already_subscribed', 'This account already has a plan. Change it from the billing portal.')
-    }
-    const url = await stripe.checkout({
-      customer,
-      price: price.id,
-      account: account.id,
-      success_url: siteUrl(c, '/account?billing=success'),
-      cancel_url: siteUrl(c, '/pricing?billing=canceled'),
-      automatic_tax: c.env.STRIPE_AUTOMATIC_TAX === 'true',
+    // Locked again, so the account can't be deleted between here and the checkout's being made:
+    // deleting it closes the checkouts there are (../account/deletion.ts), and one made after
+    // could still be paid.
+    const url = await sql.begin(async (tx) => {
+      const [held] = await tx`select 1 from accounts where id = ${account.id} for update`
+      if (!held) throw accountDeleted()
+      // Asked of Stripe, not of the webhook's copy, which may not have heard of a checkout just
+      // finished: a second subscription would bill twice.
+      const subscriptions = await stripe.subscriptionsOf(customer)
+      if (subscriptions.some((s) => grants(s.status))) {
+        throw new ApiError(409, 'already_subscribed', 'This account already has a plan. Change it from the billing portal.')
+      }
+      return stripe.checkout({
+        customer,
+        price: price.id,
+        account: account.id,
+        success_url: siteUrl(c, '/account?billing=success'),
+        cancel_url: siteUrl(c, '/pricing?billing=canceled'),
+        automatic_tax: c.env.STRIPE_AUTOMATIC_TAX === 'true',
+      })
     })
     const data: StripePage = { url }
     return c.json({ data }, 201)

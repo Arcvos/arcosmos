@@ -53,6 +53,13 @@ export interface BillingStripe {
   subscriptionsOf(customer: string): Promise<Stripe.Subscription[]>
   /** A Checkout Session's address, for a subscription to one price. */
   checkout(request: CheckoutRequest): Promise<string>
+  /** Closes the customer's Checkout Sessions still open, so none can be paid any more. */
+  closeCheckouts(customer: string): Promise<void>
+  /**
+   * Ends a subscription now, for good: nothing more is charged, and nothing is credited or
+   * refunded for the time left. One already ended is left as it is.
+   */
+  cancelNow(subscription: string): Promise<void>
   /** A Customer Portal session's address. */
   portal(customer: string, returnUrl: string): Promise<string>
 }
@@ -145,6 +152,28 @@ export function billingStripe(env: BillingBindings): BillingStripe | null {
       })
       if (!session.url) throw new Error(`Checkout session ${session.id} has no address.`)
       return session.url
+    },
+
+    async closeCheckouts(customer) {
+      for await (const { id } of stripe.checkout.sessions.list({ customer, status: 'open', limit: 100 })) {
+        try {
+          await stripe.checkout.sessions.expire(id)
+        } catch (err) {
+          // Paid or expired since it was listed: closed either way. Otherwise it failed.
+          if ((await stripe.checkout.sessions.retrieve(id)).status === 'open') throw err
+        }
+      }
+    },
+
+    async cancelNow(id) {
+      try {
+        // Both false are Stripe's defaults, said here because money depends on them: no credit
+        // for the time left, and no final invoice (docs.stripe.com/api/subscriptions/cancel).
+        await stripe.subscriptions.cancel(id, { prorate: false, invoice_now: false })
+      } catch (err) {
+        // Stripe refuses to cancel one that has ended, perhaps by a try whose answer was lost.
+        if ((await stripe.subscriptions.retrieve(id)).status !== 'canceled') throw err
+      }
     },
 
     async portal(customer, returnUrl) {

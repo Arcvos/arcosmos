@@ -1,7 +1,9 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ArrowRightIcon } from "lucide-react";
+import { useState } from "react";
 import type { Account, AccountUsage } from "api/rpc";
 import { BillingCard } from "#/components/account/BillingCard";
+import { DeleteAccountCard } from "#/components/account/DeleteAccountCard";
 import { DailyRequestsChart } from "#/components/account/DailyRequestsChart";
 import { formatCount, formatDate, formatDateTime } from "#/components/account/format";
 import { SignInButtons } from "#/components/auth/SignInButtons";
@@ -27,11 +29,14 @@ import { Method } from "#/components/docs/http";
 interface AccountSearch {
   /** Back from Stripe's checkout, paid (api/src/billing/, success_url). */
   billing?: "success";
+  /** Back from signing in again to delete the account (DeleteAccountCard). */
+  delete?: true;
 }
 
 export const Route = createFileRoute("/account")({
   validateSearch: (search: Record<string, unknown>): AccountSearch => ({
     billing: search.billing === "success" ? "success" : undefined,
+    delete: search.delete === true ? true : undefined,
   }),
   loader: async () => {
     const [account, billing] = await Promise.all([getAccount(), getBilling()]);
@@ -53,14 +58,28 @@ export const Route = createFileRoute("/account")({
 function AccountPage() {
   const { account: result, billing } = Route.useLoaderData();
   const search = Route.useSearch();
+  const [deleted, setDeleted] = useState(false);
+
+  if (deleted) {
+    return (
+      <ContentPage>
+        <Message tone="done" title="Your account is deleted">
+          <p>You're signed out everywhere, and its keys and connected apps have stopped working.</p>
+        </Message>
+      </ContentPage>
+    );
+  }
 
   return (
     <ContentPage>
       <div className="flex flex-col gap-6">
         {!("error" in result) ? (
-          <AccountView account={result.data}>
-            <BillingCard initial={billing} returning={search.billing === "success"} />
-          </AccountView>
+          <>
+            <AccountView account={result.data}>
+              <BillingCard initial={billing} returning={search.billing === "success"} />
+            </AccountView>
+            <DeleteAccountCard asked={search.delete === true} onDeleted={() => setDeleted(true)} />
+          </>
         ) : result.error.code === "sign_in_required" ? (
           <SignedOut />
         ) : (

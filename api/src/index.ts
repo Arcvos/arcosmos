@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
+import { ACCOUNT_BASE, account } from './account/index.ts'
 import { AUTH_BASE, handleAuth, protectedResourceMetadata, type AuthBindings } from './auth.ts'
 import { BILLING_BASE, billing } from './billing/index.ts'
 import type { BillingBindings } from './billing/stripe.ts'
@@ -115,11 +116,11 @@ internal.get('/gaia/source/:id', async (c) => {
 
 app.route('/internal', internal)
 
-// The classroom (classroom/index.ts), billing (billing/index.ts) and the survey
-// (survey/index.ts): the website's own routes. They aren't v1's, so they're in no OpenAPI
-// document.
+// The classroom (classroom/index.ts), billing (billing/index.ts), the survey
+// (survey/index.ts) and deleting an account (account/index.ts): the website's own routes. They
+// aren't v1's, so they're in no OpenAPI document.
 const routes = app.route(V1_BASE, v1).route(CLASSROOM_BASE, classroom).route(BILLING_BASE, billing)
-  .route(SURVEY_BASE, survey)
+  .route(SURVEY_BASE, survey).route(ACCOUNT_BASE, account)
 
 // The MCP endpoint (mcp/server.ts). Its tools call the routes above through this app, in
 // the same Worker, with this request's bindings and context.

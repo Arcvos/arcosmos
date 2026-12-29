@@ -243,8 +243,8 @@ function PrivacyPage() {
             where they're stored.
           </li>
           <li>
-            <Term>Retention and deletion:</Term> it's kept while you have an account. Write to{" "}
-            <Email /> to have it deleted (see Your rights, below). You can also remove Arcosmos's
+            <Term>Retention and deletion:</Term> it's kept while you have an account, and goes when you
+            delete it (see Your rights, below). You can also remove Arcosmos's
             access from your{" "}
             <ExternalLink href="https://myaccount.google.com/connections">
               Google Account
@@ -338,17 +338,29 @@ function PrivacyPage() {
 
       <PageSection id="your-rights" title="Your rights">
         <p>
-          Write to <Email /> from the address on your account, and within 30 days we'll:
+          You can delete your account yourself, at the foot of your{" "}
+          <Link to="/account" className={LINK}>
+            account page
+          </Link>
+          . That deletes at once your name, email address and picture, your keys and connected apps
+          (which stop working), sessions, sign-in records and usage counts, and a professor's classes
+          with their results. Some things last longer:
+        </p>
+        <List>
+          <li>
+            the request record, which can't be edited: what it holds about your keys and account is
+            gone within three months;
+          </li>
+          <li>backups of our database, until they expire;</li>
+          <li>mail you've sent us, as above.</li>
+        </List>
+        <p>
+          Or write to <Email /> from the address on your account, and within 30 days we'll:
         </p>
         <List>
           <li>tell you what we hold about you, and give you a copy;</li>
           <li>correct anything that's wrong;</li>
-          <li>
-            or delete your account, with its keys and connected apps (which stop working at once),
-            sessions, sign-in records and usage counts, and a professor's classes with their
-            results. The request record can't be edited, and what it holds about your key is gone
-            within three months.
-          </li>
+          <li>or delete your account for you.</li>
         </List>
         <p>
           A student whose class was asked for names can do the same without an account. Ask your

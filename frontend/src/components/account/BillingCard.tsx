@@ -10,12 +10,13 @@ import { ArrowRightIcon, ExternalLinkIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { BillingStatus, BillingSubscription } from "api/rpc";
 import { formatDate } from "#/components/account/format";
+import { useBillingPortal } from "#/components/account/useBillingPortal";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Card, CardTitle } from "#/components/ui/card";
 import { LINK } from "#/components/ui/looks";
 import { Message, Problem } from "#/components/ui/message";
-import { getBilling, openBillingPortal, type BillingAnswer } from "#/server/billing";
+import { getBilling, type BillingAnswer } from "#/server/billing";
 
 /** How often, and how long, a page back from checkout asks whether the plan has changed. */
 const POLL_MS = 2000;
@@ -59,8 +60,7 @@ export function BillingCard({
   const router = useRouter();
   const [answer, setAnswer] = useState(initial);
   const [waiting, setWaiting] = useState(returning);
-  const [opening, setOpening] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const { open: portal, opening, problem } = useBillingPortal();
   const status = answer.data;
   const paid = status?.subscriptions.some((s) => s.grants && s.plan) ?? false;
 
@@ -90,22 +90,6 @@ export function BillingCard({
   // Nothing to say where plans aren't sold and none was ever bought, as in production until
   // billing opens.
   if (!status.available && status.subscriptions.length === 0) return null;
-
-  async function portal() {
-    setOpening(true);
-    setProblem(null);
-    try {
-      const page = await openBillingPortal();
-      if (page.data) {
-        window.location.assign(page.data.url);
-        return;
-      }
-      setProblem(page.error.message);
-    } catch {
-      setProblem("The billing portal couldn't be opened. Try again.");
-    }
-    setOpening(false);
-  }
 
   const subscription = leading(status);
 

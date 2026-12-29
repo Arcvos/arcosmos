@@ -63,6 +63,10 @@ export class FakeStripe implements BillingStripe {
   customers = new Map<string, { id: string; metadata: Record<string, string> }>()
   subscriptions = new Map<string, FakeSubscription>()
   checkouts: CheckoutRequest[] = []
+  /** The customer of each checkout still open to be paid. */
+  openCheckouts: string[] = []
+  /** Set to have every call about a customer's checkouts fail, as when Stripe is down. */
+  down = false
   portals: { customer: string; return_url: string }[] = []
   /** How many times each customer's subscriptions were read. */
   reads = new Map<string, number>()
@@ -96,7 +100,24 @@ export class FakeStripe implements BillingStripe {
 
   async checkout(request: CheckoutRequest) {
     this.checkouts.push(request)
+    this.openCheckouts.push(request.customer)
     return `https://checkout.stripe.test/c/pay/${stripeId('cs')}`
+  }
+
+  async closeCheckouts(customer: string) {
+    if (this.down) throw new Error('Stripe is down')
+    this.openCheckouts = this.openCheckouts.filter((c) => c !== customer)
+  }
+
+  /** Set to have Stripe refuse to end a subscription. */
+  refusesToCancel = false
+  /** The subscriptions ended at once, in order. */
+  canceled: string[] = []
+
+  async cancelNow(id: string) {
+    if (this.refusesToCancel) throw new Error('Stripe refused')
+    this.canceled.push(id)
+    Object.assign(this.subscriptions.get(id)!, { status: 'canceled', ended_at: Math.floor(Date.now() / 1000) })
   }
 
   async portal(customer: string, returnUrl: string) {

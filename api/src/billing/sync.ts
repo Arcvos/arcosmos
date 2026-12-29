@@ -117,7 +117,7 @@ export interface SyncResult {
 
 /**
  * Brings one customer's subscriptions, and its account's plan, up to what Stripe holds now.
- * Null for a customer that pays for no account.
+ * Null for a customer that pays for no account, or whose account has just been deleted.
  */
 export async function syncCustomer(sql: Sql, stripe: BillingStripe, customerId: string): Promise<SyncResult | null> {
   const account = await accountOfCustomer(sql, stripe, customerId)
@@ -125,7 +125,8 @@ export async function syncCustomer(sql: Sql, stripe: BillingStripe, customerId: 
   return sql.begin(async (tx) => {
     // Locked first, read from Stripe after: a sync that started earlier but read earlier
     // can't then write over this one's newer state.
-    await tx`select 1 from accounts where id = ${account} for update`
+    const [held] = await tx`select 1 from accounts where id = ${account} for update`
+    if (!held) return null
     const subscriptions = await stripe.subscriptionsOf(customerId)
     const prices = await tx<{ lookup_key: string; plan_id: string }[]>`select lookup_key, plan_id from plan_prices`
     const planOf = new Map(prices.map((p) => [p.lookup_key, p.plan_id]))

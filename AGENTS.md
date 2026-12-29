@@ -1580,6 +1580,7 @@ limit, 100 positions at one request per 10, and stored objects only for now.
   tables by route and by key.
   - It is rendered on the server, so its numbers and dates use a fixed locale and UTC
     (`components/account/format.ts`). That way the server's render and the browser's match.
+  - At its foot, a person deletes their account (Deleting an account, below).
 
 **Plans and quotas** (`quota.ts`, `period.ts`, `key-lookup.ts`, `rate-limit.ts`;
 `db/migrations/0013`)
@@ -1649,7 +1650,8 @@ Checkout, and changes plan, cancels or updates a card in Stripe's billing portal
     address of Stripe's page. Only the account's owner may call them.
   - **Checkout** makes the account's one Stripe customer the first time (locked, with an
     idempotency key), and refuses a second subscription (409 `already_subscribed`), asking
-    Stripe rather than the webhook's copy.
+    Stripe rather than the webhook's copy. It opens Stripe's page while holding the account's
+    row, so an account being deleted can't be left with a page that still takes a payment.
   - It returns to `<AUTH_URL>/account?billing=success`, or `/pricing?billing=canceled`. Back
     on the account page, the card asks every 2 s, for up to a minute, until the plan changes.
 - **Only the webhook changes a plan** (`POST /webhooks/stripe`, `webhook.ts`, no API key).
@@ -1672,8 +1674,8 @@ Checkout, and changes plan, cancels or updates a card in Stripe's billing portal
   `STRIPE_WEBHOOK_SECRET`, and `STRIPE_AUTOMATIC_TAX=true` only once Stripe Tax has a head
   office address and a registration (`wrangler.jsonc`'s comments).
   - Without the key, billing is off.
-  - The restricted key needs write access to Customers, Checkout Sessions and the Customer
-    portal, and read access to Prices and Subscriptions.
+  - The restricted key needs write access to Customers, Checkout Sessions, the Customer portal
+    and Subscriptions (deleting an account ends its plan), and read access to Prices.
 - **Testing locally:**
   1. `stripe login` to the sandbox, then forward its events, which prints the webhook secret.
      The CLI (1.57 and later) wants the events named:
@@ -1692,8 +1694,40 @@ Checkout, and changes plan, cancels or updates a card in Stripe's billing portal
 - **Production needs** `pnpm ingest:prod migrate` (0028) before the API's next deploy: the
   account page reads `GET /billing`, which reads its tables, though no key is set there.
 - **Not built yet:** an institution's invoiced price, alerts for the events a
-  person must see, tax, the privacy policy's line on billing (before going live), and going
-  live (ARC-5).
+  person must see, tax, the privacy policy's line on billing (before going live, saying too
+  that Stripe keeps its records of a deleted account), and going live (ARC-5).
+
+**Deleting an account** (`api/src/account/`, `db/migrations/0031`; ARC-25, built 2026-12-29). A
+signed-in person deletes their own, at the foot of `/account` (`DeleteAccountCard.tsx`).
+
+- **Its routes, `/account`,** are the website's alone, as `/billing` is: `GET /account/deletion` is
+  what would go (keys, connected apps, classes, assignments, students) and what stands in the way,
+  `POST /account/deletion` (`{ confirm }`) deletes. No customer's key or app's token reaches them.
+- **It asks for** the account's email address, typed, and a sign-in within the last hour
+  (`SIGNED_IN_WITHIN_MINUTES`), else a 403 `sign_in_again`.
+- **An account Stripe still charges is refused** (409 `subscription_running`): its owner cancels in
+  the billing portal first. One set to end with its period is ended at once (`cancelNow`: no
+  credit, no refund), so no portal left open can resume it. That is the last step before the
+  commit, and if Stripe refuses, nothing is deleted.
+  - It asks Stripe, not the webhook's copy, and first closes any open checkout. If Stripe doesn't
+    answer, nothing is deleted (503).
+  - Stripe's customer isn't deleted: Stripe keeps its own payment records.
+- **What goes** (`deleteRows`), in one transaction with the account's row locked: its keys and
+  connections with their usage, the account with its classes and students' answers, pending
+  sign-in codes, then the person, whose sessions on both hosts, sign-in methods, tokens and
+  consents go with them. An app's registration stays, without the person's id.
+- **A new table about a person or an account must cascade** from `accounts` or `auth_user`. The
+  integration test puts a row in every such table, looks for what's left in the whole database,
+  and fails for a foreign key that does neither.
+- `formal/models/account-deletion.tla.ts` checks it against a checkout and the webhook at the same
+  moment.
+- **Known limits:**
+  - A second Stripe customer made in the dashboard and never linked to the account doesn't stop
+    a deletion.
+  - No email confirms a deletion.
+  - If the commit itself fails after the plan is ended, the account is kept without its plan.
+- **Production needs** `pnpm ingest:prod migrate` (0031, the grants) before the API's deploy, and
+  the API's before the frontend's.
 
 **Growth** (`api/src/survey/`, `ingest/src/arcosmos_ingest/growth.py`, `db/migrations/0030`;
 Linear ARC-10, built 2026-12-29): whether the marketing works.
@@ -5094,13 +5128,17 @@ home page; the footer links it on every page, and the sign-in page too.
   date. Each of these needs a line there: a cookie or anything kept in the browser, a third
   party a page loads from (the fonts come from Google Fonts), a table or log holding
   something about a person, another sign-in provider or scope, and billing.
-- **Deletion is by email request for now**, done by hand in SQL, in this order, since
-  neither `api_keys.account_id` nor `accounts.personal_user_id` cascades:
+- **People delete their own accounts** (Deleting an account, above). For someone who writes
+  instead, cancel any Stripe subscription, then do as `deleteRows` in `api/src/account/deletion.ts`
+  does, in SQL, in one transaction and this order, since neither `api_keys.account_id` nor
+  `accounts.personal_user_id` cascades:
   1. the account's `api_keys`, connections included (their `api_usage_daily` rows go with
      them);
   2. its `accounts` row (`account_members`, `account_usage`, how they found us, and an instructor's classes with
      their assignments and students' answers go with it);
-  3. the `auth_user` row (its sessions, `auth_account` rows, and apps' OAuth tokens and
+  3. `user_id` set to null on any `auth_oauth_client` they registered, and `auth_verification`
+     rows whose `value` holds their id deleted;
+  4. the `auth_user` row (its sessions, `auth_account` rows, and apps' OAuth tokens and
      consents go with it).
 
   The policy promises an answer within 30 days.

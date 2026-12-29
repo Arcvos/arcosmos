@@ -27,13 +27,15 @@ export const signedInErrors = {
   429: rateLimitedResponse,
 }
 
+const FOREIGN_KEY_VIOLATION = '23503'
+
 /** A signed-in person, and the account they act for. */
 export interface Viewer {
   user: SessionUser
   account: MemberAccount
 }
 
-function signInRequired(message: string) {
+export function signInRequired(message: string) {
   return new ApiError(401, 'sign_in_required', message)
 }
 
@@ -51,7 +53,13 @@ export async function requireViewer(c: Context<V1Env>): Promise<Viewer> {
   const sql = c.var.dbFresh()
   const user = await sessionUser(c.env, sql, session)
   if (!user) throw signInRequired('The session has expired or was signed out. Sign in again.')
-  const viewer = { user, account: await personalAccount(sql, user) }
+  const account = await personalAccount(sql, user).catch((err) => {
+    // The person was deleted since their session was read, so no account can be made for them.
+    if ((err as { code?: string }).code === FOREIGN_KEY_VIOLATION) return undefined
+    throw err
+  })
+  if (!account) throw signInRequired('This account has been deleted.')
+  const viewer = { user, account }
   c.set('viewer', viewer)
   return viewer
 }

@@ -338,6 +338,29 @@ describeWithDatabase('OAuth for /mcp', () => {
     expect((await connect(session)).asked).toBe(false)
   })
 
+  it('stops at once when the person deletes their account, with a code still to exchange', async () => {
+    const session = await signIn()
+    const { body } = await connect(session)
+    // Allowed again, and the app hasn't exchanged the code yet.
+    const { verifier, challenge } = await pkce()
+    const code = (await authorize(session, challenge)).searchParams.get('code')!
+    const gone = await apiWithBindings('/account/deletion', asSignedIn(session, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ confirm: `${session.userId}@arcosmos.test` }),
+    }), {})
+    expect(gone.response.status, JSON.stringify(gone.body)).toBe(200)
+
+    expect((await mcpWith(body.access_token, 'tools/list')).response.status).toBe(401)
+    const refreshed = await token({ grant_type: 'refresh_token', refresh_token: body.refresh_token })
+    expect(refreshed.status, JSON.stringify(refreshed.body)).toBe(400)
+    const exchanged = await token({ grant_type: 'authorization_code', code, redirect_uri: REDIRECT_URI, code_verifier: verifier })
+    expect(exchanged.status, JSON.stringify(exchanged.body)).toBeGreaterThanOrEqual(400)
+    expect(exchanged.body.access_token).toBeUndefined()
+    expect(await database()`select 1 from accounts where personal_user_id = ${session.userId}`).toHaveLength(0)
+    expect(await database()`select 1 from auth_verification where position(${session.userId} in value) > 0`).toHaveLength(0)
+  })
+
   it('refuses a token whose claims were changed', async () => {
     const session = await signIn()
     const { body } = await connect(session)

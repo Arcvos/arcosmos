@@ -21,7 +21,7 @@ import { ApiError } from './envelope.ts'
 import { API_KEYS_PAGE, generateKey, keyDigest, keyPrefix } from './keys.ts'
 import { apiRoute, createRouter, cursorParam, type V1Env } from './router.ts'
 import { ForbiddenSchema, InvalidRequestSchema, UnsupportedMediaTypeSchema, json } from './schemas.ts'
-import { requireViewer, signedInErrors, signedInOnly } from './session.ts'
+import { requireViewer, signInRequired, signedInErrors, signedInOnly } from './session.ts'
 
 const TAG = 'API keys'
 const MAX_LIMIT = 100
@@ -283,6 +283,8 @@ export const apiKeys = createRouter()
         from accounts a join plans p on p.id = a.plan_id
         where a.id = ${account.id}
         for update of a`
+      // Deleted by another request since the session was checked (../account/deletion.ts).
+      if (!plan) throw signInRequired('This account has been deleted.')
       // Connections (keys apps made by signing in) don't count toward the limit.
       const [{ active }] = await tx<{ active: number }[]>`
         select count(*)::int as active from api_keys
