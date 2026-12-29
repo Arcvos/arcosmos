@@ -22,6 +22,8 @@
 #   Red supergiants look much larger in broad or molecular bands, which measure the layers
 #   around the star rather than its photosphere. Name the band and method in `basis`.
 # - A luminosity or radius depends on the distance its paper assumed: say which in `note`.
+#   A radius's note starts "Assumes d = 641 pc" or "Assumes a parallax of 34.7 mas": the
+#   site reads it, and says so where it shows the star at another distance.
 # - A luminosity and a temperature from one paper give a radius by the Stefan-Boltzmann law
 #   when no angular diameter can be placed. So list at most one luminosity and one
 #   temperature per paper, the pair it uses together, and put any others in notes.
@@ -1230,6 +1232,317 @@ name = "* bet Per"
   basis = "Algol A: CHARA/MIRC, H band, three stars of uniform brightness fitted together"
   bibcode = "2012ApJ...752...20B"
   note = "Algol B's is 1.12 ± 0.07 mas, along its longer axis, and Algol C's 0.56 ± 0.10 mas."
+
+# --- Cruzalèbes et al. 2013's stars -------------------------------------------------------
+# JMDC lists this paper's 16 stars with errors 10 to 100 times too small (it writes Canopus's
+# 6.92(11) mas as 6.92 ± 0.0011), so the API uses none of its rows (MISCOPIED_ERRORS in the
+# API's derived.ts). These are the paper's own widths and errors, from its Table 4. JMDC's
+# other widths for Alphard, Yed Prior, 119 Tau and W Ori are less precise (rule 5).
+# No distance is listed: each radius is computed at the catalogs' parallax. The paper's radii
+# are at Hipparcos's, which for T Cet, TW Oph and W Ori later parallaxes replace.
+# Left out: β Cet and TX Psc, where another measured width in JMDC is more precise, and R Scl,
+# which has a better one here.
+# Montargès et al. 2018 (A&A 614, A12) find 9.94 ± 0.03 and 10.04 ± 0.03 mas for 119 Tau in the
+# H band, a month apart, with a bright spot fitted: the same width, so it isn't listed.
+#
+# Canopus's first width is Domiciano de Souza et al. 2021's, not Cruzalèbes': both are
+# interferometry in the near infrared (rule 2) and published (rule 3), and it is four times as
+# precise (rule 5). It also measures the limb darkening that Cruzalèbes takes from a model. The
+# two differ by 2.3 of their combined errors.
+
+[[star]]
+name = "HD 45348"
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 7.184
+  error = 0.029
+  unit = "mas"
+  basis = "VLTI/PIONIER, H band (1.6 µm), power-law limb-darkened disk, the limb darkening fitted"
+  bibcode = "2021A&A...654A..19D"
+  note = "Table 3, the paper's reference model. The error is systematic, from the instrument's wavelength calibration; the statistical one is 0.0017 mas."
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 6.92
+  error = 0.11
+  unit = "mas"
+  basis = "VLTI/AMBER, K band (2.3 µm), fitted with a MARCS model atmosphere"
+  bibcode = "2013MNRAS.434..437C"
+  note = "Table 4. JMDC lists it with an error of 0.0011 mas, a copying mistake."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 73.2
+  error = 3.9
+  unit = "R_sun"
+  basis = "Limb-darkened H-band diameter at the Hipparcos parallax"
+  bibcode = "2021A&A...654A..19D"
+  note = "Assumes a parallax of 10.55 ± 0.56 mas, whose error is nearly all of the radius's."
+
+# Atria (α TrA)
+[[star]]
+name = "HD 150798"
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 9.24
+  error = 0.02
+  unit = "mas"
+  basis = "VLTI/AMBER, K band (2.3 µm), fitted with a MARCS model atmosphere"
+  bibcode = "2013MNRAS.434..437C"
+  note = "Table 4. JMDC lists it with an error of 0.002 mas, a copying mistake."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 119
+  error = 2
+  unit = "R_sun"
+  basis = "K-band angular diameter at the parallax the note gives"
+  bibcode = "2013MNRAS.434..437C"
+  note = "Assumes a parallax of 8.4 ± 0.2 mas."
+
+# Alphard (α Hya)
+[[star]]
+name = "HD 81797"
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 9.36
+  error = 0.06
+  unit = "mas"
+  basis = "VLTI/AMBER, K band (2.3 µm), fitted with a MARCS model atmosphere"
+  bibcode = "2013MNRAS.434..437C"
+  note = "Table 4. JMDC lists it with an error of 0.006 mas, a copying mistake."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 55.7
+  error = 0.7
+  unit = "R_sun"
+  basis = "K-band angular diameter at the parallax the note gives"
+  bibcode = "2013MNRAS.434..437C"
+  note = "Assumes a parallax of 18.1 ± 0.2 mas."
+
+# ζ Ara
+[[star]]
+name = "HD 152786"
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 7.09
+  error = 0.12
+  unit = "mas"
+  basis = "VLTI/AMBER, K band (2.3 µm), fitted with a MARCS model atmosphere"
+  bibcode = "2013MNRAS.434..437C"
+  note = "Table 4. JMDC lists it with an error of 0.0012 mas, a copying mistake."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 114
+  error = 4
+  unit = "R_sun"
+  basis = "K-band angular diameter at the parallax the note gives"
+  bibcode = "2013MNRAS.434..437C"
+  note = "Assumes a parallax of 6.7 ± 0.2 mas."
+
+# Yed Prior (δ Oph)
+[[star]]
+name = "HD 146051"
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 9.93
+  error = 0.09
+  unit = "mas"
+  basis = "VLTI/AMBER, K band (2.3 µm), fitted with a MARCS model atmosphere"
+  bibcode = "2013MNRAS.434..437C"
+  note = "Table 4. JMDC lists it with an error of 0.009 mas, a copying mistake."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 56.0
+  error = 0.7
+  unit = "R_sun"
+  basis = "K-band angular diameter at the parallax the note gives"
+  bibcode = "2013MNRAS.434..437C"
+  note = "Assumes a parallax of 19.1 ± 0.2 mas."
+
+# γ Hyi
+[[star]]
+name = "HD 24512"
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 8.79
+  error = 0.09
+  unit = "mas"
+  basis = "VLTI/AMBER, K band (2.3 µm), fitted with a MARCS model atmosphere"
+  bibcode = "2013MNRAS.434..437C"
+  note = "Table 4. JMDC lists it with an error of 0.009 mas, a copying mistake."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 62
+  error = 1
+  unit = "R_sun"
+  basis = "K-band angular diameter at the parallax the note gives"
+  bibcode = "2013MNRAS.434..437C"
+  note = "Assumes a parallax of 15.2 ± 0.1 mas."
+
+# ο¹ Ori
+[[star]]
+name = "HD 30959"
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 9.78
+  error = 0.10
+  unit = "mas"
+  basis = "VLTI/AMBER, K band (2.3 µm), fitted with a MARCS model atmosphere"
+  bibcode = "2013MNRAS.434..437C"
+  note = "Table 4. JMDC lists it with an error of 0.001 mas, a copying mistake."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 214
+  error = 29
+  unit = "R_sun"
+  basis = "K-band angular diameter at the parallax the note gives"
+  bibcode = "2013MNRAS.434..437C"
+  note = "Assumes a parallax of 5.0 ± 0.7 mas."
+
+# Brachium (σ Lib)
+[[star]]
+name = "HD 133216"
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 11.33
+  error = 0.10
+  unit = "mas"
+  basis = "VLTI/AMBER, K band (2.3 µm), fitted with a MARCS model atmosphere"
+  bibcode = "2013MNRAS.434..437C"
+  note = "Table 4. JMDC lists it with an error of 0.001 mas, a copying mistake."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 108
+  error = 3
+  unit = "R_sun"
+  basis = "K-band angular diameter at the parallax the note gives"
+  bibcode = "2013MNRAS.434..437C"
+  note = "Assumes a parallax of 11.3 ± 0.3 mas."
+
+# γ Ret
+[[star]]
+name = "HD 25705"
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 7.44
+  error = 0.02
+  unit = "mas"
+  basis = "VLTI/AMBER, K band (2.3 µm), fitted with a MARCS model atmosphere"
+  bibcode = "2013MNRAS.434..437C"
+  note = "Table 4. JMDC lists it with an error of 0.002 mas, a copying mistake."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 115
+  error = 2
+  unit = "R_sun"
+  basis = "K-band angular diameter at the parallax the note gives"
+  bibcode = "2013MNRAS.434..437C"
+  note = "Assumes a parallax of 7.0 ± 0.1 mas."
+
+# 119 Tau (CE Tau)
+[[star]]
+name = "HD 36389"
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 9.97
+  error = 0.08
+  unit = "mas"
+  basis = "VLTI/AMBER, K band (2.3 µm), fitted with a MARCS model atmosphere"
+  bibcode = "2013MNRAS.434..437C"
+  note = "Table 4. JMDC lists it with an error of 0.008 mas, a copying mistake."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 601
+  error = 83
+  unit = "R_sun"
+  basis = "K-band angular diameter at the parallax the note gives"
+  bibcode = "2013MNRAS.434..437C"
+  note = "Assumes a parallax of 1.8 ± 0.3 mas."
+
+# W Ori
+[[star]]
+name = "HD 32736"
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 9.63
+  error = 0.04
+  unit = "mas"
+  basis = "VLTI/AMBER, K band (2.3 µm), fitted with a MARCS model atmosphere"
+  bibcode = "2013MNRAS.434..437C"
+  note = "Table 4. JMDC lists it with an error of 0.004 mas, a copying mistake."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 406
+  error = 185
+  unit = "R_sun"
+  basis = "K-band angular diameter at the parallax the note gives"
+  bibcode = "2013MNRAS.434..437C"
+  note = "Assumes a parallax of 2.6 ± 1.0 mas."
+
+# T Cet
+[[star]]
+name = "HD 1760"
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 9.70
+  error = 0.08
+  unit = "mas"
+  basis = "VLTI/AMBER, K band (2.3 µm), fitted with a MARCS model atmosphere"
+  bibcode = "2013MNRAS.434..437C"
+  note = "Table 4. JMDC lists it with an error of 0.008 mas, a copying mistake."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 275
+  error = 34
+  unit = "R_sun"
+  basis = "K-band angular diameter at the parallax the note gives"
+  bibcode = "2013MNRAS.434..437C"
+  note = "Assumes a parallax of 3.7 ± 0.5 mas."
+
+# TW Oph
+[[star]]
+name = "HD 158377"
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 9.46
+  error = 0.30
+  unit = "mas"
+  basis = "VLTI/AMBER, K band (2.3 µm), fitted with a MARCS model atmosphere"
+  bibcode = "2013MNRAS.434..437C"
+  note = "Table 4. JMDC lists it with an error of 0.003 mas, a copying mistake."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 278
+  error = 102
+  unit = "R_sun"
+  basis = "K-band angular diameter at the parallax the note gives"
+  bibcode = "2013MNRAS.434..437C"
+  note = "Assumes a parallax of 3.7 ± 1.2 mas."
 
 # --- R Lep (Hind's Crimson Star) ---------------------------------------------------------
 # A carbon Mira of about 430 days. Gaia DR4's model gives it 3,771 K, from oxygen-rich

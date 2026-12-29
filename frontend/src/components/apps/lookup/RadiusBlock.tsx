@@ -12,12 +12,14 @@ import { Hint, ReferenceLink, SourceLabel } from "#/components/apps/parts";
 import {
   modelPipeline,
   modelRadii,
+  otherDistancePc,
   radiusEvidence,
   radiusMethodLabel,
   usableModelRadii,
   WHITE_DWARF_MODELS,
   type RadiusEvidence,
 } from "#/components/apps/sizes/radius";
+import { otherDistanceSentence } from "./summary";
 import type { ObjectData } from "./types";
 
 /** What each kind of derived radius is, for its hint. */
@@ -111,6 +113,7 @@ export function RadiusBlock({
   const lead = derived && (evidence === "measured" || published.length === 0) ? derived : null;
   const others = lead ? published : published.slice(1);
   const aside = !lead && derived ? derived : null;
+  const other = lead ? null : otherDistancePc(object, published[0]);
 
   return (
     <div className="flex flex-col gap-2">
@@ -135,6 +138,9 @@ export function RadiusBlock({
         <p className="text-xs text-muted-foreground">
           <Provenance measurement={published[0]} catalogs={catalogs} />
         </p>
+      )}
+      {other !== null && (
+        <p className="text-xs text-muted-foreground">{otherDistanceSentence(other, "The")}</p>
       )}
       {(others.length > 0 || aside || models.length > 0) && (
         <ul className="flex flex-col gap-1 text-xs text-muted-foreground">

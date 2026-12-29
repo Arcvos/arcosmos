@@ -546,7 +546,7 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
     paper with its bibcode. It covers the famous red supergiants and hypergiants: VY CMa's
     diameter is in a paper JMDC lacks, μ Cep has no usable parallax, and Stephenson 2-18 has
     only a luminosity and a temperature.
-    - So far 32 stars: VY CMa, NML Cyg, S Per, UY Sct, KY Cyg, Westerlund 1-26, Stephenson
+    - So far 45 stars: VY CMa, NML Cyg, S Per, UY Sct, KY Cyg, Westerlund 1-26, Stephenson
       2-18, WOH G64, Alnilam, μ Cep, RW Cep, ρ Cas and the Pistol Star (2026-12-01), then
       Betelgeuse and Antares (2026-12-12), whose catalog radii rested on Hipparcos 2007's
       parallax and, for Antares, an 800 nm diameter, then Arcturus (2026-12-14), whose
@@ -554,7 +554,8 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
       2015, Table 10). Its spectral type read as 4,487 K, too hot for a metal-poor giant.
       Then R Lep (2026-12-15), R Scl, Y CVn, KW Sgr, AH Sco, VX Sgr and HR 5171 A
       (2026-12-17), four white dwarfs (2026-12-18), Aldebaran (2026-12-28), and Alpha Centauri
-      A and B, Capella and Algol (2026-12-29), all below.
+      A and B, Capella and Algol, and Cruzalèbes et al. 2013's 13 stars (2026-12-29), all
+      below.
       Research agents read each value in the paper itself (ar5iv, arXiv), quoting it; values
       they couldn't confirm, or converted themselves, were left out.
     - **R Lep** (Hind's Crimson Star, 2026-12-15, the user's call: a carbon Mira unusual
@@ -639,6 +640,19 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
         comparisons' pictures of Aldebaran (`arcturus-vs-aldebaran`,
         `aldebaran-vs-betelgeuse`, `sun-vs-aldebaran`) hide until they are drawn again from
         a site with production's data (`build-share-images.mjs --pairs …`).
+    - **Cruzalèbes et al. 2013's stars** (2026-12-29, the user's call): 13 whose widths JMDC gives
+      with errors 10 to 100 times too small, so the API skips its rows (`MISCOPIED_ERRORS`,
+      below). Each has the paper's own width, error and radius: Canopus, Atria, Alphard, ζ Ara,
+      Yed Prior, γ Hyi, ο¹ Ori, Brachium, γ Ret, 119 Tau, W Ori, T Cet and TW Oph. The
+      other three are R Scl, which the compilation has, and TX Psc and Diphda, which have
+      other widths in JMDC.
+      - **Canopus leads with Domiciano de Souza et al. 2021's** 7.184 ± 0.029 mas, by the fifth
+        rule: four times as precise as 6.92 ± 0.11, by the same method. The two differ by 2.3
+        sigma. Its radius goes from 70.5 to 73.2 R☉. The others' values barely move, and their
+        errors grow.
+      - Production needs `pnpm ingest:prod literature`, then `identity`, before the API's
+        deploy, or T Cet and TW Oph have no derived radius in between. Then the picture of
+        `sun-vs-canopus` is to be drawn again.
     - **Alpha Centauri, Capella and Algol** (2026-12-29, ARC-46):
       - **Alpha Centauri A and B:** Kervella et al. 2017's widths at Akeson et al. 2021's
         orbital parallax, 750.81 ± 0.38 mas, where SIMBAD gives each star Hipparcos 1997's.
@@ -752,12 +766,15 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
        - it can't be one a paper adopted rather than measured (`ADOPTED_DIAMETERS`: the Keck
          nuller survey's, Mennesson et al. 2014, which was the best diameter of 16 stars, Algol
          and Fomalhaut among them), nor one JMDC lists under the wrong star
-         (`MISFILED_DIAMETERS`: υ Cet's under ν Cet, υ And's under ν And);
+         (`MISFILED_DIAMETERS`: υ Cet's under ν Cet, υ And's under ν And,
+         and 56 Gem's under κ Aqr);
        - nor one of Cruzalèbes et al. 2013's (`MISCOPIED_ERRORS`, 2026-12-29, ARC-48): JMDC
          copied its 16 errors 10 to 100 times too small (Canopus's 6.92(11) mas as ± 0.0011),
-         so each won by false precision. JMDC's rows are listed unchanged. Of the 16, T Cet
-         and TW Oph are left with no derived radius. The paper's own values, with their right
-         errors, would count from the literature compilation;
+         so each won by false precision. JMDC's rows are listed unchanged. Thirteen of the 16
+         count with the paper's own errors, from the literature compilation (above);
+       - nor β Sge's of Hutter et al. 1989 (`DOUBTED_DIAMETERS`, 2026-12-29): the paper says its
+         widths of stars under 5 mas come out up to twice too large, and it is 2.5 times a later
+         one's. A width is skipped so only on its own paper's word, one star at a time;
        - the literature compilation's diameter comes before any catalog's, even a more
          precise one: its curator chose it (μ Cep's K-band diameter over JMDC's 800 nm one).
          Of its own, the first usable one it lists (`preferLiterature`);
@@ -2889,6 +2906,16 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     to three significant digits after "≈" (`roundToSignificant`). The size comparison and the
     constellations' star card rank radii the same way (`starRadius`, `radiusEvidence` in
     `sizes/radius.ts`).
+  - **A published radius worked out at another distance says so** (`otherDistancePc` in
+    `sizes/radius.ts`, 2026-12-29, for the Garnet Star: its 972 R☉ assumes 641 pc, and Gaia
+    DR4's parallax puts it at about 1,375). The summary, the page's card (a notice) and the
+    radius block then give the distance it assumes, and that the two don't belong together;
+    the size comparison's article has the summary.
+    - It reads the assumed distance from the value's note, so **a radius's note in
+      `literature.toml` starts "Assumes d = 641 pc" or "Assumes a parallax of 34.7 mas"**. A
+      test reads every such note in the file.
+    - It's said past 10% (`SAME_DISTANCE`), only where the published radius is the one shown.
+      S Per and Westerlund 1-26 say it too.
   - **A nearby star's page lists the stars nearest it** (`lookup/NearbyStars.tsx`,
     `#nearest-stars`, 2026-12-19), between the overview and the tabs: the ten nearest within
     20 ly by `GET /objects/{id}/nearby`, then 50 more at a time (`listNearby`). Each row gives

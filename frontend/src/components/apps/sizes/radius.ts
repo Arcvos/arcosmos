@@ -5,7 +5,11 @@
 // temperature, and last Gaia DR4's model radius (FLAME's, else GSP-Phot's), but never for a
 // white dwarf. The Sun is the unit itself. A planet's is the one a paper published, as the
 // NASA Exoplanet Archive lists it.
-import { NOMINAL_EARTH_RADIUS, NOMINAL_SOLAR_RADIUS } from "@arcosmos/astronomy";
+import {
+  NOMINAL_EARTH_RADIUS,
+  NOMINAL_SOLAR_RADIUS,
+  parallaxDistancePc,
+} from "@arcosmos/astronomy";
 import type { DerivedValue, Measurement } from "api/rpc";
 import {
   formatMeasurement,
@@ -176,6 +180,40 @@ export function starRadius(
   if (!model) return null;
   const value = Number(model.value);
   return { kind: "model", value, relativeError: relativeError(model, value), measurement: model };
+}
+
+/**
+ * The distance in parsecs a value's note says it was worked out at, or null: the literature
+ * compilation's notes say "Assumes d = 641 +148/-144 pc" or "Assumes a parallax of 34.7 ± 0.6
+ * mas" (literature.toml's rules ask for it). The first length or parallax of that sentence.
+ */
+export function assumedDistancePc(m: Pick<Measurement, "note">): number | null {
+  const found = m.note?.match(
+    /\bAssumes (?:[^.;]|\.\d|al\.)*?(\d[\d,]*(?:\.\d+)?)(?:\s*±\s*[\d.,]+|\s*\+[\d.]+\/[-−][\d.]+)?\s*(kpc|pc|mas)\b/,
+  );
+  if (!found) return null;
+  const value = Number(found[1].replaceAll(",", ""));
+  if (!(value > 0)) return null;
+  return found[2] === "mas" ? parallaxDistancePc(value) : found[2] === "kpc" ? value * 1000 : value;
+}
+
+/** How far a published radius's assumed distance may be from the star's before it's said. */
+const SAME_DISTANCE = 0.1;
+
+/**
+ * The distance in parsecs a published radius assumes, where that isn't the distance the star is
+ * shown at: the API's derived one, over 10% away. A radius from an angle or a brightness grows
+ * with the distance it's worked out at, so the two don't belong together. Null where they agree,
+ * or the note names no distance.
+ */
+export function otherDistancePc(
+  object: Pick<ObjectData, "derived">,
+  radius: Measurement,
+): number | null {
+  const assumed = assumedDistancePc(radius);
+  const shown = object.derived.find((d) => d.quantity === "distance" && d.unit === "pc")?.value;
+  if (assumed === null || !shown) return null;
+  return Math.abs(shown / assumed - 1) > SAME_DISTANCE ? assumed : null;
 }
 
 /** A planet's radius in Earth radii, as published, whether or not it can be drawn. */

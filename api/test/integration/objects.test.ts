@@ -264,7 +264,15 @@ describeWithDatabase('GET /objects/{identifier}', () => {
     }))
     const radius = body.data.derived.find((d: any) => d.quantity === 'radius')
     expect(radius.method).toBe('angular_diameter_and_parallax')
-    expect(radius.inputs[0].reference.bibcode).not.toBe(MISCOPIED_ERRORS)
+    expect(radius.inputs[0]).not.toMatchObject({ source: { catalog: 'jmdc' }, reference: { bibcode: MISCOPIED_ERRORS } })
+    // The compilation has the paper's own error, after a more precise width.
+    const [held] = await database()`select 1 from literature.entries where star = 'HD 45348' limit 1`
+    if (!held) return missing('the compilation\'s Canopus')
+    expect(radius.inputs[0]).toMatchObject({ value: 7.184, source: { catalog: 'literature' } })
+    expect(body.data.measurements).toContainEqual(expect.objectContaining({
+      quantity: 'angular_diameter_limb_darkened', value: 6.92, uncertainty: { kind: 'symmetric', value: 0.11 },
+      source: expect.objectContaining({ catalog: 'literature' }),
+    }))
   })
 
   it('gives Alpha Centauri, Capella and Algol the sizes papers measured for them', async () => {

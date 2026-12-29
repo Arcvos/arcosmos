@@ -82,11 +82,26 @@ describe('radius from angular diameter and parallax', () => {
     const nuCet = from('HD16161', '2017A&A...601A...3W', 5.89, 0.05)
     expect(radiusDiameter([nuCet])).toBeNull()
     expect(radiusDiameter([from('HD4727', '2011PASP..123..964Z', 1.121, 0.009)])).toBeNull()
+    // kappa Aqr's is 56 Gem's; 56 Gem's own still counts.
+    expect(radiusDiameter([from('HD214376', '1981AJ.....86.1404B', 5.9, 1)])).toBeNull()
+    const gem = from('HD57423', '1981AJ.....86.1404B', 5.9, 1)
+    expect(radiusDiameter([gem])).toBe(gem[0])
     // The same paper's own target, and another measurement of the same star, still count.
     const rScl = from('HD8879', '2017A&A...601A...3W', 8.79, 0.15)
     expect(radiusDiameter([rScl])).toBe(rScl[0])
     const other = from('HD16161', '2003AJ....126.2502M', 1.2, 0.1)
     expect(radiusDiameter([nuCet, other])).toBe(other[0])
+  })
+
+  it('skips the width its own paper doubts, for that star alone', () => {
+    const from = (record: string, ld: number) => [m('angular_diameter_limb_darkened', ld, 0.4, 'jmdc',
+      { reference: ref('1989ApJ...340.1103H'), source: { ...jmdc, record } })]
+    const betaSge = from('HD185958', 4.4)
+    expect(radiusDiameter([betaSge])).toBeNull()
+    expect(radiusFromAngularDiameter([betaSge, estimate(2.12, 0.15, 0.02), [SIMBAD_PLX]])!.method)
+      .toBe('estimated_angular_diameter_and_parallax')
+    const other = from('HD140573', 5)
+    expect(radiusDiameter([other])).toBe(other[0])
   })
 
   it('skips the paper whose errors JMDC miscopied, but not its values in the compilation', () => {
