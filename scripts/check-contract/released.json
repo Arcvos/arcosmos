@@ -6075,6 +6075,39 @@
          }
         ]
        },
+       "v_mag": {
+        "anyOf": [
+         {
+          "allOf": [
+           {
+            "$ref": "#/components/schemas/Magnitude"
+           },
+           {
+            "type": "object",
+            "properties": {
+             "reference": {
+              "allOf": [
+               {
+                "$ref": "#/components/schemas/Reference"
+               },
+               {}
+              ]
+             },
+             "source": {
+              "$ref": "#/components/schemas/Source"
+             }
+            },
+            "required": [
+             "source"
+            ]
+           }
+          ]
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
        "gaia_estimate": {
         "anyOf": [
          {
@@ -6090,6 +6123,7 @@
        "hp_mag",
        "b_v",
        "v_i",
+       "v_mag",
        "gaia_estimate"
       ]
      },
@@ -6125,7 +6159,8 @@
             "type": "string",
             "enum": [
              "b_v",
-             "v_i"
+             "v_i",
+             "v"
             ]
            },
            {
@@ -6517,9 +6552,13 @@
       ]
      },
      "uncertainty": {
-      "type": [
-       "number",
-       "null"
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MovedPositionUncertainty"
+       },
+       {
+        "type": "null"
+       }
       ]
      }
     },
@@ -6531,6 +6570,31 @@
      "epoch",
      "proper_motion",
      "uncertainty"
+    ]
+   },
+   "MovedPositionUncertainty": {
+    "type": "object",
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "symmetric"
+      ]
+     },
+     "value": {
+      "type": "number"
+     },
+     "unit": {
+      "type": "string",
+      "enum": [
+       "mas"
+      ]
+     }
+    },
+    "required": [
+     "kind",
+     "value",
+     "unit"
     ]
    },
    "UnmatchedPosition": {
@@ -9064,6 +9128,15 @@
        }
       }
      },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InvalidRequestError"
+        }
+       }
+      }
+     },
      "401": {
       "content": {
        "application/json": {
@@ -10141,6 +10214,15 @@
        }
       }
      },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InvalidRequestError"
+        }
+       }
+      }
+     },
      "401": {
       "content": {
        "application/json": {
@@ -10445,6 +10527,15 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/TypesResponse"
+        }
+       }
+      }
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InvalidRequestError"
         }
        }
       }
@@ -11677,6 +11768,15 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/AccountResponse"
+        }
+       }
+      }
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InvalidRequestError"
         }
        }
       }
