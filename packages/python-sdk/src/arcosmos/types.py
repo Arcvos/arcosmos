@@ -43,7 +43,8 @@ class Object(TypedDict):
         a diameter: JMDC has rows whose limb-darkened column holds the ratio of the two. A value
         whose note says its authors revised it in a later publication (`See values Updated in ...`,
         `... with markedly different values`) is skipped too, as are diameters a paper adopted
-        rather than measured (2014ApJ...797..119M) and two JMDC lists under the wrong star.
+        rather than measured (2014ApJ...797..119M), two JMDC lists under the wrong star, and those
+        of a paper whose errors JMDC copied 10 to 100 times too small (2013MNRAS.434..437C).
       - A diameter from the literature compilation (`literature`, values copied by hand from papers)
         comes before any other: its values were chosen for the purpose, such as a red supergiant's
         near-infrared continuum diameter over a broad-band one, which measures the molecular layers
@@ -58,10 +59,12 @@ class Object(TypedDict):
     - `radius` by `estimated_angular_diameter_and_parallax`: the same formula and parallax, from an
       angular diameter estimated rather than measured (`angular_diameter_limb_darkened_estimated`,
       from JSDC). It is given only when no measured diameter qualifies, however precise the
-      estimate: an estimate rests on relations calibrated on measured diameters. An estimate whose
-      `angular_diameter_estimate_chi2` is above 5 is skipped, as JSDC itself flags those. Its error
-      includes 2% for the method's biases. It is least reliable for stars unlike those the relations
-      were calibrated on: supergiants, peculiar stars and unresolved binaries.
+      estimate: an estimate rests on relations calibrated on measured diameters. Nor is it given for
+      a star with a published radius (a `radius` among its `measurements`, in solar radii and not a
+      limit), which comes before it. An estimate whose `angular_diameter_estimate_chi2` is above 5
+      is skipped, as JSDC itself flags those. Its error includes 2% for the method's biases. It is
+      least reliable for stars unlike those the relations were calibrated on: supergiants, peculiar
+      stars and unresolved binaries.
     - `radius` by `angular_diameter_and_distance` or `estimated_angular_diameter_and_distance`: as
       the two above, at a `distance` the literature compilation gives (from a cluster or association
       the star belongs to, or parallaxes averaged): `R = theta * d * au / (2 R_sun)`, about `107.516
@@ -508,7 +511,8 @@ class RateLimitedErrorBody(TypedDict):
 
 class RateLimitedError(TypedDict):
     """
-    The key made too many requests in a short time. Retry after the seconds `Retry-After` gives.
+    The key made too many requests in a short time, or the address sent too many keys that don't
+    work. Retry after the seconds `Retry-After` gives.
     """
 
     error: RateLimitedErrorBody
@@ -1658,6 +1662,16 @@ class Exoplanet(TypedDict):
     row: the value `distance_min`, `distance_max` and `sort=distance` use. Null when the archive has
     none.
     """
+    host_distance: DerivedValue | None
+    """
+    Derived: the host's distance from the Sun in parsecs, with its method and the measurement it
+    came from: the value `host_distance_min`, `host_distance_max` and `sort=host_distance` use. It
+    is the one `GET /objects/{identifier}` gives the host in `derived` (see the Object schema's
+    `derived`), except that Gaia DR4's parallaxes aren't read: where `inputs` name neither `simbad`
+    nor `literature`, or this is null, that route may give a distance from one. It can differ from
+    `system_distance`, which is as the archive publishes it. Null when no catalog gives the host a
+    usable parallax or a distance, or no host is linked.
+    """
     measurements: list[Measurement]
     """
     Every value the archive publishes for the planet, as `GET /objects/{identifier}` returns them:
@@ -1686,6 +1700,24 @@ class ExoplanetQueryDistanceMin(TypedDict):
 
 
 class ExoplanetQueryDistanceMax(TypedDict):
+    value: float
+    """The value as given."""
+    unit: Literal["pc", "ly"]
+    """The unit as given."""
+    pc: float
+    """The value in pc, the unit it is compared in."""
+
+
+class ExoplanetQueryHostDistanceMin(TypedDict):
+    value: float
+    """The value as given."""
+    unit: Literal["pc", "ly"]
+    """The unit as given."""
+    pc: float
+    """The value in pc, the unit it is compared in."""
+
+
+class ExoplanetQueryHostDistanceMax(TypedDict):
     value: float
     """The value as given."""
     unit: Literal["pc", "ly"]
@@ -1793,6 +1825,8 @@ class ExoplanetQuery(TypedDict):
 
     distance_min: ExoplanetQueryDistanceMin | None
     distance_max: ExoplanetQueryDistanceMax | None
+    host_distance_min: ExoplanetQueryHostDistanceMin | None
+    host_distance_max: ExoplanetQueryHostDistanceMax | None
     radius_min: ExoplanetQueryRadiusMin | None
     radius_max: ExoplanetQueryRadiusMax | None
     mass_min: ExoplanetQueryMassMin | None
@@ -1808,7 +1842,7 @@ class ExoplanetQuery(TypedDict):
     discovery_year_min: int | None
     discovery_year_max: int | None
     calculated: Literal["include", "exclude"]
-    sort: Literal["distance", "name", "radius", "mass", "orbital_period", "equilibrium_temperature", "insolation_flux", "discovery_year"]
+    sort: Literal["distance", "name", "radius", "mass", "orbital_period", "equilibrium_temperature", "insolation_flux", "discovery_year", "host_distance"]
     order: Literal["asc", "desc"]
 
 

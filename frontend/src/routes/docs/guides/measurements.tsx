@@ -162,10 +162,10 @@ function Measurements() {
           evidence it has: a measured angular diameter and a parallax or distance first, then an
           estimated diameter, then a luminosity and a temperature from one paper. An estimated
           diameter isn't used for a star whose <Code>radius</Code> a paper publishes: take that one,
-          from the measurements. An object's <Code>distance</Code> from the Sun, in parsecs, is from one parallax or published
-          distance: the one its radius was computed at, where that came from an angular diameter.
-          Find a value by its <Code>quantity</Code>, since an object may have either, both or
-          neither. For the famous stars in Arcosmos's{" "}
+          from the measurements. An object's <Code>distance</Code> from the Sun, in parsecs, is from
+          one parallax or published distance: the one its radius was computed at, where that came
+          from an angular diameter. Find a value by its <Code>quantity</Code>, since an object may
+          have either, both or neither. For the famous stars in Arcosmos's{" "}
           <Link to="/sources/literature" className={LINK}>
             literature compilation
           </Link>
