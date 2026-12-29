@@ -3,7 +3,7 @@
 import { afterAll, expect, it } from 'vitest'
 import { BrightStarsResponseSchema } from '../../src/v1/bright-stars.ts'
 import { HP_SATURATED_BELOW, gaiaEstimate } from '../../src/v1/hipparcos-photometry.ts'
-import { allPages, api, closeDatabase, database, describeWithDatabase, expectSchema } from '../helpers.ts'
+import { allPages, api, closeDatabase, database, describeWithDatabase, expectSchema, NO_FLUX, skipWithoutFullData } from '../helpers.ts'
 
 const enc = encodeURIComponent
 const BRIGHT = `/api/v1/stars/bright?hp_mag_max=${enc('3 mag')}`
@@ -81,28 +81,41 @@ describeWithDatabase('GET /stars/bright', () => {
     }
   })
 
-  it('gives the saturated stars SIMBAD\'s V, where SIMBAD\'s magnitudes are loaded', async () => {
+  /** Sirius and Canopus, the stars Hipparcos saturated on, whether or not their V is loaded. */
+  async function saturated() {
+    const { body } = await api(`/api/v1/stars/bright?hp_mag_max=${enc(`${HP_SATURATED_BELOW} mag`)}`)
+    expect(body.data.map((s: any) => s.hip).sort()).toEqual([30438, 32349])
+    return body
+  }
+
+  /** SIMBAD's V of each saturated star, or null where simbad.flux isn't loaded. */
+  async function publishedV() {
     const sql = database()
     const [{ loaded }] = await sql<{ loaded: boolean }[]>`select to_regclass('simbad.flux') is not null as loaded`
-    const rows = loaded
-      ? await sql<{ hip: number; flux: number }[]>`
-          select h."HIP" as hip, f.flux
-          from hipparcos.stars h
-          join object_catalog_records hr on hr.catalog_id = 'hipparcos' and hr.record_key = h."HIP"::text
-          join object_catalog_records sr on sr.object_id = hr.object_id and sr.catalog_id = 'simbad'
-          join simbad.flux f on f.oidref = sr.record_key::bigint and f.filter = 'V'
-          where h."Hpmag" < ${HP_SATURATED_BELOW}`
-      : []
-    const { body } = await api(`/api/v1/stars/bright?hp_mag_max=${enc(`${HP_SATURATED_BELOW} mag`)}`)
-    // Sirius and Canopus, saturated whether or not their V is loaded.
-    expect(body.data.map((s: any) => s.hip).sort()).toEqual([30438, 32349])
-    for (const star of body.data) {
-      const row = rows.find((r) => r.hip === star.hip)
-      if (!row) {
-        expect(star.photometry.v_mag).toBeNull()
-        continue
-      }
-      expect(star.photometry.v_mag).toMatchObject({ value: row.flux, unit: 'mag', source: { catalog: 'simbad' } })
+    if (!loaded) return null
+    return sql<{ hip: number; flux: number }[]>`
+      select h."HIP" as hip, f.flux
+      from hipparcos.stars h
+      join object_catalog_records hr on hr.catalog_id = 'hipparcos' and hr.record_key = h."HIP"::text
+      join object_catalog_records sr on sr.object_id = hr.object_id and sr.catalog_id = 'simbad'
+      join simbad.flux f on f.oidref = sr.record_key::bigint and f.filter = 'V'
+      where h."Hpmag" < ${HP_SATURATED_BELOW}`
+  }
+
+  it('gives a V to the saturated stars SIMBAD gives one, and to no other', async () => {
+    const rows = (await publishedV()) ?? []
+    for (const star of (await saturated()).data) {
+      if (!rows.some((r) => r.hip === star.hip)) expect(star.photometry.v_mag).toBeNull()
+    }
+  })
+
+  it('takes the saturated stars\' G from SIMBAD\'s V, where SIMBAD\'s magnitudes are loaded', async (ctx) => {
+    const rows = await publishedV()
+    if (!rows) return skipWithoutFullData(ctx, NO_FLUX)
+    const body = await saturated()
+    for (const { hip, flux } of rows) {
+      const star = body.data.find((s: any) => s.hip === hip)
+      expect(star.photometry.v_mag).toMatchObject({ value: flux, unit: 'mag', source: { catalog: 'simbad' } })
       expect(star.photometry.gaia_estimate.g_mag.from).toBe('v')
       expect(body.metadata.catalogs.map((c: any) => c.id)).toContain('simbad')
     }

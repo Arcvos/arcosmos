@@ -4911,6 +4911,7 @@ pnpm check:data     # well-known objects' values against published ones (Checkin
 pnpm check:models   # the formal models, in under a minute (`pnpm check:models map` for some)
 pnpm changeset      # describe a change to an npm package, for its version and changelog
 pnpm version-packages   # a release's versions: the changesets', then the Python SDK takes the SDK's
+pnpm --filter api test:fixture   # the integration tests as CI runs them (The fixture database)
 uv --directory packages/python-sdk run pytest   # the Python SDK's tests (and `run mypy`)
 pnpm ingest <command>   # catalog ingestion; `pnpm ingest --help` lists commands
 pnpm ingest:prod <command>   # the same against production, from ingest/.env.production
@@ -5261,9 +5262,84 @@ production runtime. The plugin's bundled workerd must support the compatibility 
   limits. No database.
 - **`integration/`** reads the database `pnpm ingest` loads, through `DATABASE_URL` in
   `api/.dev.vars`. Without it these tests skip; `ARCOSMOS_TEST_NO_DB=1` runs the suite that way.
+  CI runs them on the fixture database (below).
 - **The test runner needs a Hyperdrive connection string even with no database.** It won't
   start without `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` and `..._FRESH` set in
   the environment, even when no test connects. CI sets both to a port nothing listens on.
+  `test:fixture` sets them itself.
+
+### The fixture database
+
+A small copy of the loaded database (2026-12-29, ARC-31), so CI can run the integration tests:
+about 17,500 objects of 22 million, from the catalogs' own rows.
+
+- **`db/fixture/selection.toml` says what's in it:** objects by name, cones of sky, and samples
+  of the nearby-star, planet and candidate tables. Every object comes whole, with its catalog
+  records, SIMBAD identifiers, host and planets. So does everything SIMBAD gives a proper or IAU name,
+  and everything in the literature compilation and the curated names.
+- **`pnpm ingest fixture-extract`** reads that list and the loaded database (`DATABASE_URL`, in a
+  read-only session) and writes `db/fixture/catalogs.tar.xz` (about 5 MB, a CSV per table) in
+  about a minute. The same database and list give the same bytes. It takes catalog rows only,
+  never accounts, keys, usage, billing or classes.
+- **`pnpm ingest fixture-load`** builds the database: every migration, then the rows through the
+  loader's own code, then the real identity sync (`fixture.py`). Only the catalogs' rows are in
+  the file, so what we derive from them can't drift from the code.
+- **It's committed, not generated in CI,** since CI can't reach a loaded database. Its data's
+  licenses are in LICENSING.md.
+- **Its address is `FIXTURE_DATABASE_URL`, never `DATABASE_URL`.** Loading empties the database
+  first, so it refuses one whose name doesn't end in `_fixture`, and one with tables that no
+  fixture load made. The suite refuses a database no fixture load finished, or one loaded from
+  another checkout's file or migrations.
+
+**To run the tests on it** (one database per checkout, since loading replaces it):
+
+```sh
+export FIXTURE_DATABASE_URL=postgresql://user:password@localhost:5432/arcosmos_fixture
+pnpm ingest fixture-load
+pnpm --filter api test:fixture
+```
+
+**When a test needs rows it lacks:**
+
+1. Add the object, cone or condition to `selection.toml`.
+2. Run `pnpm ingest fixture-extract` where the full database is loaded, and commit both files.
+   `ingest/tests/test_fixture.py` and the load fail until the two agree.
+
+- A name added to `names.toml` or `literature.toml` needs step 2 too: its object isn't in the
+  file yet.
+- A new migration needs nothing: each load applies them all. Nor does a test that makes its own
+  rows (accounts, billing, OAuth, classes).
+- **Two branches that both extracted** conflict on the file. Merge `selection.toml`, then extract
+  again.
+
+**Never let a test pass by finding nothing:**
+
+- A test whose data may not be loaded ends with `return missing('JMDC')`, which is an error on
+  the fixture.
+- One that can't run on the fixture calls `skipWithoutFullData(ctx, reason)`. Each run lists
+  those with their reasons. Any other skip fails it (`test/skips-reporter.ts`), as does a test
+  that asserts nothing. Prefer adding rows.
+- **Skipped on it now:** the two tests of SIMBAD's magnitudes, since the database it was extracted
+  from was harvested before `simbad.flux`. Extracting again after its next SIMBAD ingest brings
+  the magnitudes in.
+
+**What passes there but means less than on the full database,** so run the file there after
+changing its code:
+
+- `/stars/all` never fills a 50,000-row batch, so its keyset batches aren't crossed;
+- the Pleiades has about 1,200 members of its 6,925;
+- fewer names compete in completion and suggestions, and fewer objects in crowded cones;
+- nothing says how fast a query is.
+
+### Migrations on an empty database
+
+Migrations 0017 to 0024 read columns of `simbad.basic` that only a SIMBAD harvest creates, so
+an empty database stopped at 0017. An applied migration can't be edited (`migrate` checks its
+hash), so `db/before/<migration>.sql` runs just before a pending migration of that name, in its
+transaction. `db/before/0017_…` gives the placeholder view those columns. A database already past
+0017, as production is, never runs it.
+
+A new migration that reads what only an ingest creates should allow for its absence itself.
 
 **CI** (`.github/workflows/ci.yml`) runs on every push to master and every pull request:
 
@@ -5273,6 +5349,8 @@ production runtime. The plugin's bundled workerd must support the compatibility 
 - the design system (`pnpm check:design`; The design system);
 - the monitor's typecheck and tests;
 - the npm packages' rules (`pnpm check:packages`), typecheck, tests and build;
+- the API's integration tests and ingestion's tests, on the fixture database and PostgreSQL 18,
+  production's version (the `integration` job; it fails, never skips, without its database);
 - the Python SDK's tests and mypy, on Python 3.11 and 3.13 (a job of its own).
 
 Formatting (`vp check`) isn't checked yet: 12 frontend files fail it, and they need a commit of
@@ -5299,5 +5377,4 @@ from CI, so a new advisory never blocks a push: its failed run is the report, wh
   SIMBAD updates change them.
 - Check paging with `allPages()` against a single large page.
 - Cone results are compared with a brute-force scan of every position.
-- The integration tests need the loaded database (about 25 GB), so CI skips them. A small fixture
-  database would let them run there.
+- A new integration test must pass on the fixture database too (above).

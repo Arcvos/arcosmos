@@ -11,7 +11,7 @@ Workers (see "Data model and ingestion" in [AGENTS.md](../AGENTS.md)).
 3. From the repo root:
 
 ```sh
-pnpm ingest migrate        # apply db/migrations
+pnpm ingest migrate        # apply db/migrations (db/before holds what an empty database needs first)
 pnpm ingest nea            # snapshot the NASA Exoplanet Archive        -> nea.ps, nea.pscomppars, nea.stellarhosts
 pnpm ingest cns5           # CNS5, all known objects within 25 pc        -> cns5.stars
 pnpm ingest gcns           # GCNS, Gaia objects within about 100 pc      -> gcns.selected
@@ -162,7 +162,8 @@ identifiers). Objects that turn out to be the same are merged: the merged one ke
 id, and `merged_into` names the one that remains. The first sync after a full SIMBAD
 harvest creates about 22 million objects, so expect it to take a while.
 
-The normalizer's tests need a database with the migrations applied (use a scratch one):
+The normalizer's tests need a database with the migrations applied. The fixture database
+serves (`pnpm ingest fixture-load`; AGENTS.md, The fixture database), as in CI:
 
 ```sh
 TEST_DATABASE_URL=postgresql://... uv run pytest
@@ -518,6 +519,16 @@ The builds on the desktop:
 | Slice | 64,481,316 stars, 4.8 GB; about 30 min at 880 Mbps | 998,366,246 stars, 113 GB; 62 min at about 800 Mbps |
 | Octree | 64,481,316 stars, 7,029 nodes over 8 levels, 1.29 GB of records, a 478 KB index, 1.3 min | 968,637,492 stars, 100,331 nodes over 12 levels, 19.4 GB of records (34.9 GB with both ids' files), a 7.3 MB index, 62 min on an NVMe SSD |
 | Directories | `G:/arcosmos-gaia/dr3-1kpc-poe5`, `octree-1kpc` | `G:/arcosmos-gaia/dr4-slice` (a hard drive), `D:/arcosmos-gaia/octree-dr4-20kpc` (an NVMe SSD) |
+
+## The fixture database
+
+```sh
+pnpm ingest fixture-extract   # DATABASE_URL's rows that db/fixture/selection.toml names -> db/fixture/catalogs.tar.xz
+pnpm ingest fixture-load      # replace FIXTURE_DATABASE_URL's contents with them, migrated and synced
+```
+
+CI runs the API's integration tests on it. AGENTS.md (The fixture database) says when to extract
+again.
 
 ## How a load works
 

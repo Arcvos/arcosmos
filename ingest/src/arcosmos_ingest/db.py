@@ -65,8 +65,17 @@ def _applied(conn: psycopg.Connection) -> dict[str, str]:
 
 
 def migrate(conn: psycopg.Connection, migrations_dir: Path) -> list[str]:
-    """Apply pending migrations in order, each in its own transaction."""
+    """Apply pending migrations in order, each in its own transaction.
+
+    An applied migration can't change, so what one turned out to need of the database is
+    in a file of the same name in db/before/, run first in the same transaction, and only
+    where the migration is still pending. So a database that has applied it is untouched.
+    """
     applied = _applied(conn)
+    before_dir = migrations_dir.parent / "before"
+    names = {path.stem for path in migrations_dir.glob("*.sql")}
+    if stray := sorted(p.name for p in before_dir.glob("*.sql") if p.stem not in names):
+        raise MigrationError(f"db/before has files that name no migration: {', '.join(stray)}")
     newly_applied = []
     for name, digest, body in _migration_files(migrations_dir):
         if name in applied:
@@ -76,7 +85,10 @@ def migrate(conn: psycopg.Connection, migrations_dir: Path) -> list[str]:
                 )
             continue
         log.info("applying migration %s", name)
+        before = before_dir / f"{name}.sql"
         with conn.transaction():
+            if before.is_file():
+                conn.execute(before.read_text(encoding="utf-8"))
             conn.execute(body)
             # When it ends, not now(), which is when its transaction began: the API caches
             # nothing for five minutes after this (SETTLE_MS in api/src/v1/cache.ts).

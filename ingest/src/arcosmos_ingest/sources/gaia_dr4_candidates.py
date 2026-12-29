@@ -92,6 +92,8 @@ log = logging.getLogger(__name__)
 VOTABLE_KEY = b"IVOA.VOTable-Parquet.content"
 CANDIDATES = "gaia_exoplanet_candidates"
 HOSTS = "hosts"
+HOSTS_UNIQUE = ("candidate_source_id",)
+HOSTS_INDEXED = ("source_id", "dr3_source_id")
 
 
 @dataclass(frozen=True)
@@ -99,10 +101,12 @@ class EsaTable:
     name: str          # ESA's table name, and the view's
     folder: str        # under Gaia/gdr4/ in ESA's repository
     indexed: tuple[str, ...] = ("source_id",)
+    unique: tuple[str, ...] = ()
 
 
 CANDIDATE_TABLE = EsaTable(CANDIDATES, "Performance_verification/GaiaExoplanetCandidates",
-                           indexed=("source_id", "gaia_confirmed_id"))
+                           indexed=("source_id", "gaia_confirmed_id"),
+                           unique=("gaia_candidate_id",))
 # Read whole, then filtered to the candidates' sources.
 SOLUTION_TABLES = (
     EsaTable("nss_two_body_orbit", "Non-single_stars/NssTwoBodyOrbit",
@@ -233,10 +237,9 @@ class GaiaDr4Candidates:
         for spec in ESA_TABLES:
             table = pq.read_table(paths[f"{spec.name}.parquet"])
             columns = esa_columns(table, spec.name)
-            unique = ("gaia_candidate_id",) if spec is CANDIDATE_TABLE else ()
             physical = f"{spec.name}_{suffix}"
             count = load_arrow(conn, self.pg_schema, physical, columns, table,
-                               unique=unique, indexed=spec.indexed)
+                               unique=spec.unique, indexed=spec.indexed)
             loaded.append(LoadedTable(spec.name, physical, columns, count,
                                       source_file=f"{spec.name}.parquet",
                                       details={"esa_folder": spec.folder},
@@ -245,8 +248,7 @@ class GaiaDr4Candidates:
         columns = host_columns(hosts)
         physical = f"{HOSTS}_{suffix}"
         count = load_arrow(conn, self.pg_schema, physical, columns, hosts,
-                           unique=("candidate_source_id",),
-                           indexed=("source_id", "dr3_source_id"))
+                           unique=HOSTS_UNIQUE, indexed=HOSTS_INDEXED)
         loaded.append(LoadedTable(HOSTS, physical, columns, count,
                                   source_file=f"{HOSTS}.parquet",
                                   details=snapshot.metadata["hosts"]))

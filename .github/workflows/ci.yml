@@ -1,8 +1,7 @@
 # Checks every push to master and every pull request: the API's types and its unit and
 # contract tests, the frontend's types, lint, tests and the apps' shared interface, the
-# monitor's, the npm packages' (packages/*), and the Python SDK's (packages/python-sdk). The
-# API's integration tests need the loaded database (about 25 GB), so they skip here;
-# AGENTS.md (Testing the API).
+# monitor's, the npm packages' (packages/*), the Python SDK's (packages/python-sdk), and the
+# API's integration tests, on a small fixture database (AGENTS.md, The fixture database).
 name: CI
 
 on:
@@ -97,3 +96,47 @@ jobs:
         run: uv run pytest
       - name: Types
         run: uv run mypy
+
+  # The API's integration tests, and ingestion's, on the fixture database: the rows of
+  # db/fixture/catalogs.tar.xz, put through every migration and the real ingest and identity
+  # sync. Nothing here may skip in silence: without FIXTURE_DATABASE_URL both commands fail, and
+  # the run lists the tests that need more than the fixture holds.
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        # Production's major version (PlanetScale), with pg_trgm, which the migrations create.
+        image: postgres:18
+        env:
+          POSTGRES_USER: arcosmos
+          POSTGRES_PASSWORD: arcosmos
+          POSTGRES_DB: arcosmos_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U arcosmos -d arcosmos_fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      FIXTURE_DATABASE_URL: postgresql://arcosmos:arcosmos@localhost:5432/arcosmos_fixture
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: astral-sh/setup-uv@v6
+      - run: pnpm install --frozen-lockfile
+      - run: uv sync --project ingest --locked
+
+      - name: Load the fixture database
+        run: pnpm ingest fixture-load
+      - name: API tests (integration)
+        run: pnpm --filter api test:fixture
+      - name: Ingestion tests
+        run: uv run --directory ingest pytest -rs
+        env:
+          TEST_DATABASE_URL: ${{ env.FIXTURE_DATABASE_URL }}

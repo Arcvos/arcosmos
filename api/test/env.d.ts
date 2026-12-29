@@ -2,6 +2,7 @@
 declare namespace Cloudflare {
   interface Env {
     DATABASE_URL?: string
+    ARCOSMOS_TEST_DATABASE?: 'fixture'
     INTERNAL_TOKEN?: string
     GOOGLE_CLIENT_ID?: string
     GOOGLE_CLIENT_SECRET?: string

@@ -2,7 +2,7 @@
 // the measurement says it came from.
 import { afterAll, expect, it } from 'vitest'
 import { CatalogResponseSchema, CatalogRowResponseSchema, CatalogsResponseSchema } from '../../src/v1/catalogs-schemas.ts'
-import { api, closeDatabase, database, describeWithDatabase, expectSchema } from '../helpers.ts'
+import { api, closeDatabase, database, describeWithDatabase, expectSchema, missing } from '../helpers.ts'
 
 const enc = encodeURIComponent
 
@@ -48,7 +48,7 @@ describeWithDatabase('catalogs', () => {
       where r.catalog_id = 'jmdc'
       group by 1, 2 having count(*) > 3
       order by r.record_key limit 1`
-    if (!star) return // JMDC isn't loaded
+    if (!star) return missing('a JMDC star with more than three rows')
 
     const { body } = await api(`/api/v1/objects/${star.object_id}`)
     const diameters = body.data.measurements.filter((m: any) => m.source.catalog === 'jmdc')

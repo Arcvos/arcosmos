@@ -2,7 +2,7 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { ResolveResponseSchema } from '../../src/v1/resolve.ts'
 import { AmbiguousSchema, ObjectResponseSchema, UnknownIdentifierSchema } from '../../src/v1/schemas.ts'
-import { api, closeDatabase, database, describeWithDatabase, expectSchema, postJson } from '../helpers.ts'
+import { api, closeDatabase, database, describeWithDatabase, expectSchema, missing, NO_FLUX, postJson, skipWithoutFullData } from '../helpers.ts'
 
 const enc = encodeURIComponent
 
@@ -39,7 +39,7 @@ describeWithDatabase('GET /objects/{identifier}', () => {
   // database harvested before has none, and the object reads without them.
   it('lists SIMBAD\'s magnitudes, every band SIMBAD holds, in band order, with references', async (ctx) => {
     const [{ loaded }] = await database()<{ loaded: boolean }[]>`select to_regclass('simbad.flux') is not null as loaded`
-    if (!loaded) ctx.skip()
+    if (!loaded) skipWithoutFullData(ctx, NO_FLUX)
     const rows = await database()<{ filter: string; flux: number; system: string | null; bibcode: string }[]>`
       select f.filter, f.flux, f.system, f.bibcode from simbad.flux f
       join object_catalog_records r on r.catalog_id = 'simbad' and r.record_key = f.oidref::text
@@ -101,7 +101,7 @@ describeWithDatabase('GET /objects/{identifier}', () => {
         join object_catalog_records r on r.catalog_id = 'simbad' and r.record_key = i.oidref::text
         join astronomical_objects o on o.id = r.object_id
         where i.id = ${name}`
-      if (!intended) return // SIMBAD isn't loaded
+      if (!intended) return missing('SIMBAD')
       const { status, body } = await api(`/api/v1/objects/${enc(query)}`)
       expect(status, query).toBe(404)
       expectSchema(UnknownIdentifierSchema, body)
@@ -151,7 +151,7 @@ describeWithDatabase('GET /objects/{identifier}', () => {
         limit 1
       )
       select * from diameter, parallax`
-    if (!row) return // JMDC isn't loaded
+    if (!row) return missing('JMDC')
     const expected = { ld: Number(row.ld), e: Number(row.e), plx: Number(row.plx), plx_err: Number(row.plx_err) }
 
     expectSchema(ObjectResponseSchema, body)
@@ -195,7 +195,7 @@ describeWithDatabase('GET /objects/{identifier}', () => {
                         where m.object_id = r.object_id and m.catalog_id in ('jmdc', 'literature'))
       order by j."Vmag", j."Name"
       limit 1`
-    if (!row) return // JSDC isn't loaded
+    if (!row) return missing('JSDC')
     const expected = { ld: Number(row.ld), e: Number(row.e), plx: Number(row.plx), plx_err: Number(row.plx_err) }
     const { body } = await api(`/api/v1/objects/${row.id}`)
 
@@ -227,7 +227,7 @@ describeWithDatabase('GET /objects/{identifier}', () => {
     const stars = await database()<{ star: string }[]>`
       select distinct star from literature.entries
       where quantity = 'angular_diameter_limb_darkened' and error is not null`
-    if (stars.length === 0) return // the compilation isn't loaded
+    if (stars.length === 0) return missing('the compilation')
     for (const { star } of stars) {
       const { status, body } = await api(`/api/v1/objects/${enc(star)}`)
       expect(status, star).toBe(200)
@@ -287,7 +287,7 @@ describeWithDatabase('GET /objects/{identifier}', () => {
       [['pi Gruis', 'π Gru'], '* pi.01 Gru', 'V* pi. Gru'],
       [['NGC 4258'], 'M 106', 'NAME NGC 4258*'],
     ]
-    if (!(await linked('NAME Mintaka'))) return // SIMBAD isn't loaded
+    if (!(await linked('NAME Mintaka'))) return missing('SIMBAD')
     for (const [queries, star, leftover] of cases) {
       const [wanted, empty] = [await linked(star), await linked(leftover)]
       expect(wanted, star).toBeDefined()
@@ -309,7 +309,7 @@ describeWithDatabase('GET /objects/{identifier}', () => {
   })
 
   it('finds the pairs and components SIMBAD has no name for, and gives 30 Doradus to the nebula', async () => {
-    if (!(await linked('NAME Mintaka'))) return
+    if (!(await linked('NAME Mintaka'))) return missing('SIMBAD')
     for (const [query, id] of [
       ['40 Eridani A', '* omi02 Eri'], ['40 Eri A', '* omi02 Eri'], ['beta Cygni', 'NAME Albereo'],
       ['Albireo A', 'NAME Albereo'], ['Albireo B', '* bet02 Cyg'], ['epsilon Lyrae', '* eps02 Lyr'],
@@ -332,7 +332,7 @@ describeWithDatabase('GET /objects/{identifier}', () => {
       join astronomical_objects o on o.id = r.object_id
       where i.namespace = 'name-iau'
       order by i.id`
-    if (iau.length === 0) return
+    if (iau.length === 0) return missing('SIMBAD\'s IAU names')
     for (let at = 0; at < iau.length; at += 100) {
       const some = iau.slice(at, at + 100)
       const { body } = await postJson('/api/v1/objects/resolve', { identifiers: some.map((n) => n.name) })
@@ -372,7 +372,7 @@ describeWithDatabase('GET /objects/{identifier}', () => {
       join object_catalog_records r on r.catalog_id = 'simbad' and r.record_key = b.oid::text
       join astronomical_objects o on o.id = r.object_id
       where b.main_id in ('* mu. Cep', 'V* MU Cep')`
-    if (rows.length < 2) return // SIMBAD isn't loaded
+    if (rows.length < 2) return missing('SIMBAD')
     const star = rows.find((r) => r.main_id === '* mu. Cep')!.id
     const cepheid = rows.find((r) => r.main_id === 'V* MU Cep')!.id
     const expected: [string, string][] = [
@@ -398,7 +398,7 @@ describeWithDatabase('GET /objects/{identifier}', () => {
       join object_catalog_records r on r.catalog_id = 'simbad' and r.record_key = b.oid::text
       join astronomical_objects o on o.id = r.object_id
       where b.main_id in ('V* CL Ori', 'V* CL CMa')`
-    if (rows.length < 2) return // SIMBAD isn't loaded
+    if (rows.length < 2) return missing('SIMBAD')
     const ori = rows.find((r) => r.main_id === 'V* CL Ori')!.id
     const cma = rows.find((r) => r.main_id === 'V* CL CMa')!.id
     const expected: [string, string][] = [
@@ -427,7 +427,7 @@ describeWithDatabase('GET /objects/{identifier}', () => {
     const names = await database()<{ identifier: string; object_id: string }[]>`
       select identifier, object_id from object_identifiers
       where namespace = 'display_name' and identifier ~ '[0-9]-[1-9]' order by identifier`
-    if (names.length === 0) return // the compilation isn't loaded
+    if (names.length === 0) return missing('the compilation')
     for (const { identifier, object_id } of names) {
       const exact = await api(`/api/v1/objects/${enc(identifier)}`)
       expect(exact.body.metadata.resolution.match, identifier).not.toBe('loose')
@@ -449,7 +449,7 @@ describeWithDatabase('GET /objects/{identifier}', () => {
       join object_catalog_records r on r.catalog_id = 'simbad' and r.record_key = b.oid::text
       join astronomical_objects o on o.id = r.object_id
       where b.main_id = 'M  87'`
-    if (!galaxy) return // SIMBAD isn't loaded
+    if (!galaxy) return missing('SIMBAD')
     const { status, body } = await api(`/api/v1/objects/${enc('M 87')}`)
     expect(status).toBe(200)
     expectSchema(ObjectResponseSchema, body)
@@ -528,7 +528,7 @@ describeWithDatabase('POST /objects/resolve', () => {
   it('gives a null position to an object no hosted catalog places', async () => {
     const [row] = await database()<{ id: string }[]>`
       select id from astronomical_objects where ra_deg is null and merged_into is null limit 1`
-    if (!row) return
+    if (!row) return missing('an object with no position')
     const { body } = await postJson('/api/v1/objects/resolve', { identifiers: [row.id] })
     expect(body.data[0].status).toBe('resolved')
     expect(body.data[0].position).toBeNull()

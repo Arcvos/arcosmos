@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 
 from psycopg.rows import dict_row
 
-from . import (client_keys, gaia_dr4, gaia_octree, gaia_octree_upload, gaia_release,
+from . import (client_keys, fixture, gaia_dr4, gaia_octree, gaia_octree_upload, gaia_release,
                gaia_slice, gaia_tiles, growth, identity, instructors, pipeline, plans, sky_index)
 from .client_keys import ClientKeyError
 from .plans import PlanError
@@ -176,6 +176,14 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("sky-index", help="rebuild the cone-search pixels for positions "
                                           "SIMBAD's own HEALPix index misses (identity "
                                           "sync also does this)")
+    commands.add_parser("fixture-extract",
+                        help="write the fixture database's file (db/fixture/) from the loaded "
+                             "database, which it only reads: the rows selection.toml chooses, "
+                             "for the API's integration tests in CI")
+    commands.add_parser("fixture-load",
+                        help=f"empty the database {fixture.URL_VAR} names (its name must end in "
+                             f"{fixture.NAME_SUFFIX}) and load the fixture into it: migrations, "
+                             "catalogs, identity sync")
     resolve = commands.add_parser("resolve", help="look up a name or designation")
     resolve.add_argument("name", nargs="+", help="e.g. Proxima Centauri b")
     client_key = commands.add_parser(
@@ -337,6 +345,12 @@ def main(argv: list[str] | None = None) -> int:
     logging.getLogger("botocore").setLevel(logging.WARNING)
 
     try:
+        if args.command in ("fixture-extract", "fixture-load") and args.prod:
+            raise ConfigError("The fixture is for tests: it never reads or writes production.")
+        if args.command == "fixture-load":
+            # Before load_config: this never knows the loaded database's address.
+            fixture.load()
+            return 0
         cfg = load_config(production=args.prod)
         if cfg.production:
             work_mem = f", work_mem {cfg.work_mem}" if cfg.work_mem else ""
@@ -347,6 +361,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Applied {', '.join(applied)}" if applied else "Database is up to date.")
         elif args.command == "status":
             _status(cfg.database_url)
+        elif args.command == "fixture-extract":
+            fixture.extract(cfg)
         elif args.command == "identity":
             totals = identity.sync(cfg)["totals"]
             print(json.dumps(totals, indent=2))

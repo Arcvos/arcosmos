@@ -2,7 +2,7 @@
 // process is then killed: the cache's version, and releases.publishing().
 // @models api/src/v1/cache.ts changedAt finished_at skipped
 // @models ingest/src/arcosmos_ingest/releases.py publishing finish_run
-// @models ingest/src/arcosmos_ingest/pipeline.py _publish publishing
+// @models ingest/src/arcosmos_ingest/pipeline.py publish publishing
 // @control DATED_WITH_THE_PUBLISH=false breaks oldAnswersRetireOnceTheIngestEnds
 //
 // Only finish_run() dated a run, after its housekeeping. One killed in between left the old

@@ -3,7 +3,7 @@
 // JPL's pages, orbiting the Sun; and the Sun's nominal values, on CNS5's Sun.
 import { afterAll, expect, it } from 'vitest'
 import { ObjectResponseSchema, PlanetsResponseSchema } from '../../src/v1/schemas.ts'
-import { api, closeDatabase, database, describeWithDatabase, expectSchema } from '../helpers.ts'
+import { api, closeDatabase, database, describeWithDatabase, expectSchema, missing } from '../helpers.ts'
 
 const enc = encodeURIComponent
 
@@ -43,7 +43,7 @@ describeWithDatabase('the Solar System compilation', () => {
 
   it('gives each planet an object, named and typed as the file says, with its values as published', async () => {
     const rows = (await entries()).filter((r) => r.orbits !== null)
-    if (rows.length === 0) return // the compilation isn't loaded
+    if (rows.length === 0) return missing('the Solar System compilation')
     const bodies = [...new Set(rows.map((r) => r.body))]
     for (const name of bodies) {
       const { status, body } = await api(`/api/v1/objects/${enc(name)}`)
@@ -63,7 +63,7 @@ describeWithDatabase('the Solar System compilation', () => {
 
   it("gives the Sun's own values to CNS5's Sun, which keeps its name and type", async () => {
     const rows = (await entries()).filter((r) => r.orbits === null)
-    if (rows.length === 0) return
+    if (rows.length === 0) return missing('the Solar System compilation')
     expect([...new Set(rows.map((r) => r.body))]).toEqual(['Sun'])
     const { status, body } = await api('/api/v1/objects/Sun')
     expect(status).toBe(200)
@@ -82,7 +82,7 @@ describeWithDatabase('the Solar System compilation', () => {
 
   it('lists the planets among the Sun\'s, while its planet count stays the archive\'s', async () => {
     const rows = (await entries()).filter((r) => r.orbits !== null)
-    if (rows.length === 0) return
+    if (rows.length === 0) return missing('the Solar System compilation')
     const bodies = new Set(rows.map((r) => r.body))
     const { body } = await api('/api/v1/objects/Sun/planets')
     expectSchema(PlanetsResponseSchema, body)
@@ -96,7 +96,7 @@ describeWithDatabase('the Solar System compilation', () => {
 
   it('stands a planet for the Sun in nearby search, as any planet stands for its star', async () => {
     const rows = await entries()
-    if (rows.length === 0) return
+    if (rows.length === 0) return missing('the Solar System compilation')
     const { status, body } = await api(`/api/v1/objects/Jupiter/nearby?radius=${enc('5 ly')}`)
     expect(status).toBe(200)
     expect(body.metadata.center.via).toBe('host_star')

@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { NamesResponseSchema } from '../../src/v1/names.ts'
-import { api, closeDatabase, database, describeWithDatabase, expectSchema } from '../helpers.ts'
+import { api, closeDatabase, database, describeWithDatabase, expectSchema, missing } from '../helpers.ts'
 
 afterAll(closeDatabase)
 
@@ -20,7 +20,7 @@ async function objectNamed(name: string): Promise<string | undefined> {
 describeWithDatabase('GET /names', () => {
   it('completes a name from its start, most studied first', async () => {
     const betelgeuse = await objectNamed('NAME Betelgeuse')
-    if (!betelgeuse) return // SIMBAD isn't loaded
+    if (!betelgeuse) return missing('SIMBAD\'s Betelgeuse')
     const { status, body } = await api(`/api/v1/names?q=${enc('Betel')}`)
     expect(status).toBe(200)
     expectSchema(NamesResponseSchema, body)
@@ -38,7 +38,7 @@ describeWithDatabase('GET /names', () => {
 
   it('completes a word inside a name, an alias, and a typo', async () => {
     const proxima = await objectNamed('NAME Proxima Centauri')
-    if (!proxima) return
+    if (!proxima) return missing('SIMBAD\'s Proxima Centauri')
     const word = await api(`/api/v1/names?q=${enc('Centauri')}&limit=20`)
     expect(word.body.data.map((c: any) => c.object.id)).toContain(proxima)
 
@@ -81,7 +81,7 @@ describeWithDatabase('GET /names', () => {
   }
 
   it('offers what a popular search resolves to first', async () => {
-    if (!(await objectNamed('NAME Betelgeuse'))) return
+    if (!(await objectNamed('NAME Betelgeuse'))) return missing('SIMBAD\'s Betelgeuse')
     for (const q of POPULAR) await expectOfferedFirst(q)
   })
 
@@ -96,14 +96,14 @@ describeWithDatabase('GET /names', () => {
   it('offers a curated name first, and shows the object by its display name', async () => {
     const [{ loaded }] = await database()<{ loaded: boolean }[]>`
       select to_regclass('names.entries') is not null as loaded`
-    if (!loaded || !(await objectNamed('NAME Betelgeuse'))) return
+    if (!loaded || !(await objectNamed('NAME Betelgeuse'))) return missing('SIMBAD\'s Betelgeuse')
     for (const q of CURATED) await expectOfferedFirst(q)
     const eagle = await api(`/api/v1/objects/${enc('Star Queen')}`)
     expect(eagle.body.data.canonical_name).toBe('Eagle Nebula')
   })
 
   it('completes a designation written out, from its start', async () => {
-    if (!(await objectNamed('NAME Betelgeuse'))) return
+    if (!(await objectNamed('NAME Betelgeuse'))) return missing('SIMBAD\'s Betelgeuse')
     for (const [typed, whole] of [['UY Scu', 'UY Scuti'], ['VY Canis', 'VY Canis Majoris'], ['Eta Car', 'Eta Carinae'],
       ['Rho Cass', 'Rho Cassiopeiae'], ['T Coronae', 'T Coronae Borealis'], ['UY Sct', 'UY Scuti']]) {
       const object = await api(`/api/v1/objects/${enc(whole)}`)
@@ -114,7 +114,7 @@ describeWithDatabase('GET /names', () => {
   })
 
   it('offers the IAU\'s names, and a star once where an empty SIMBAD record shares its designation', async () => {
-    if (!(await objectNamed('NAME Betelgeuse'))) return
+    if (!(await objectNamed('NAME Betelgeuse'))) return missing('SIMBAD\'s Betelgeuse')
     const malmok = (await api('/api/v1/names?q=Malm')).body.data
     expect(malmok[0]).toMatchObject({ name: 'Malmok', query: 'Malmok', object: { canonical_name: 'WASP-39' } })
     const { body } = await api(`/api/v1/names?q=${enc('Alpha Aurig')}`)
@@ -123,7 +123,7 @@ describeWithDatabase('GET /names', () => {
 
   it('offers a designation no name holds once it is typed whole', async () => {
     const object = await api(`/api/v1/objects/${enc('HD 206936')}`)
-    if (object.status !== 200) return
+    if (object.status !== 200) return missing('HD 206936')
     const { body } = await api(`/api/v1/names?q=${enc('HD 206936')}`)
     expectSchema(NamesResponseSchema, body)
     expect(body.data[0]).toMatchObject({ match: 'resolved', query: 'HD 206936' })
@@ -132,7 +132,7 @@ describeWithDatabase('GET /names', () => {
   })
 
   it('doesn\'t offer a loose match, nor a name that resolves to nothing, as resolved', async () => {
-    if (!(await objectNamed('NAME Betelgeuse'))) return
+    if (!(await objectNamed('NAME Betelgeuse'))) return missing('SIMBAD\'s Betelgeuse')
     // "Stephenson 218" resolves to Stephenson 2-18 by its letters alone; "Betel" by them would
     // be the variable BE Tel, and "Orion" was the variable CL Ori (db/migrations/0025).
     for (const q of ['Stephenson 218', 'Betel', 'Orion']) {

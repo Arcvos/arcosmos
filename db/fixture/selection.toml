@@ -1,0 +1,88 @@
+# What the fixture database holds: the rows of the loaded database that the API's integration
+# tests need, so CI can run them (AGENTS.md, The fixture database).
+#
+# `pnpm ingest fixture-extract` reads this list and the loaded database and writes
+# catalogs.tar.xz beside it. A test needs something that isn't here: add it below, then
+# extract. Every object chosen comes whole, with all its catalog records and SIMBAD
+# identifiers, its host star and its planets. An object that isn't listed may be here too.
+
+# Objects, by any name the API resolves. Every object a name could mean comes, so a name that
+# is ambiguous in the loaded database is ambiguous in the fixture. A name nothing answers to
+# stops the extraction.
+#
+# Besides these, every object SIMBAD gives a proper name (`NAME ...`, about 9,000) or an IAU one
+# comes, so
+# completion and suggestions are tried against all of the names they compete with, and every
+# object in ingest/curated/literature.toml and names.toml.
+objects = [
+    # Looked up by name across the suites
+    "Proxima Centauri", "Proxima Cen b", "M 31", "NGC 224", "Sirius", "TRAPPIST-1", "TRAPPIST-1 e",
+    "Betelgeuse", "HD 209458", "HD 209458 b", "Barnard's Star", "Sgr A*", "Pleiades", "Crab Nebula",
+    "3C 273", "CoRoT-10 b", "Kepler-16", "Kepler-16 b", "Vega", "Pollux", "Aldebaran", "Fomalhaut",
+    "Fomalhaut b", "Polaris", "51 Peg", "Ross 128", "Tau Ceti", "Altair", "Procyon", "Rigel", "Antares",
+    "Deneb", "Canopus",
+    # Systems, and the hierarchy above a star
+    "alf Cen", "alf Cen A", "alf Cen B",
+    # Names that mean several objects, or whose case or marker decides which
+    "1", "tau CMa", "M 87", "Mu Cephei", "V* MU Cep", "V* CL Ori", "V* CL CMa",
+    # Popular searches, written out (names.test.ts)
+    "UY Scuti", "VY Canis Majoris", "Eta Carinae", "Alpha Centauri", "R Leporis", "Wolf 359", "NML Cygni",
+    "61 Cygni", "T Coronae Borealis", "Rho Cassiopeiae", "Epsilon Eridani", "Delta Cephei", "Garnet Star",
+    "Stephenson 2-18", "VV Cephei", "Zeta Ophiuchi", "HD 206936",
+    # Stars whose name an empty SIMBAD record has too (db/migrations/0029)
+    "alpha Aurigae", "delta Lyrae", "delta1 Orionis", "pi Gruis", "NGC 4258",
+    # Candidate types: a star SIMBAD's main type only suspects, and a planet it does
+    "HD 169142 b",
+    # A nearby planet host only SIMBAD's Gaia identifier leads to
+    "DMPP-3 A",
+    # ESA's cross-match leaves its Gaia DR4 source out, and position finds it
+    "Stein 2051 B",
+    # SIMBAD gives it no position
+    "NGC 6522 ARP 25",
+    # SIMBAD gives it no HEALPix pixel
+    "bet Cen",
+    # Just under the proper motion that makes a fast mover
+    "tau Cyg",
+    # Gaia DR4 renumbered its star (candidates.test.ts)
+    "WASP-11",
+]
+
+# Objects whose members come too, by SIMBAD's hierarchy: the first `limit` by SIMBAD oid. More
+# than 1,000 of the Pleiades', so listing them takes two of the largest pages.
+members = [
+    { of = "Pleiades", limit = 1200 },
+]
+
+# Parts of the sky that come whole: every SIMBAD position within `radius` (degrees). Each cone
+# a test searches in a crowd is here, with a little room around it.
+cones = [
+    { name = "M 31's nucleus", ra = 10.684708, dec = 41.26875, radius = 0.085 },
+    { name = "a dense field of the LMC", ra = 80.894167, dec = -69.756111, radius = 0.052 },
+    { name = "across RA 0/360", ra = 359.95, dec = 10.0, radius = 0.35 },
+    { name = "near the north pole", ra = 123.4, dec = 89.7, radius = 0.51 },
+    { name = "M 13's core", ra = 250.423475, dec = 36.4613194, radius = 0.018 },
+    { name = "the Trapezium", ra = 83.8221, dec = -5.3911, radius = 0.018 },
+    { name = "around Betelgeuse", ra = 88.792939, dec = 7.407064, radius = 0.085 },
+    { name = "around Proxima Centauri", ra = 217.42895, dec = -62.67948, radius = 0.035 },
+    { name = "around beta Centauri", ra = 210.955856, dec = -60.373035, radius = 0.035 },
+]
+
+# Rows of the other catalogs, each by a condition in SQL on its table. The objects they stand
+# for come with them.
+[rows]
+# Within 12 pc, and a sample beyond, to CNS5's edge at 25 pc.
+"cns5.stars" = '"CNS5" = 0 or "plx" >= 1000.0 / 12 or source_row % 10 = 0'
+# A sample from 25 to 100 pc, and the star no object stands for (test/gaia-fixture.ts).
+"gcns.selected" = '"Plx" < 40 and source_row % 300 = 0 or "GaiaEDR3" = 5255978086921291648'
+# The sky's brightest, which GET /stars/bright lists.
+"hipparcos.stars" = '"Hpmag" <= 3'
+# The nearest planets, and a sample of the rest: every mass basis, most discovery methods.
+"nea.pscomppars" = 'sy_dist <= 16 or source_row % 25 = 0'
+# Candidates by the sources of their hosts: every one ESA links to no DR3 source, or that is
+# within 30 pc, every radial-velocity candidate, those the tests name, and a sample.
+"gaia_dr4_candidates.hosts" = '''
+    dr3_source_id is null or parallax >= 1000.0 / 30 or source_row % 40 = 0
+    or candidate_source_id in (
+        select source_id from gaia_dr4_candidates.gaia_exoplanet_candidates
+        where gaia_candidate_id like 'Gaia-RVOI-%'
+           or gaia_candidate_id in ('Gaia-ASOI-00047', 'Gaia-ASOI-01310', 'Gaia-TROI-00063'))'''

@@ -680,24 +680,9 @@ class Simbad:
                 recompute = meta["normalizer"] != _base_metadata(conn, meta)["normalizer"]
                 _build_delta(conn, spec, columns, suffix, base_suffix, release_id,
                              meta["refetched_windows"], recompute)
-            _index(conn, spec, suffix)
-            physical = f"{spec.name}_{suffix}"
-            (count,) = conn.execute(sql.SQL("select count(*) from {}").format(
-                sql.Identifier(SCHEMA, physical))).fetchone()
-            counts = _local_window_counts(conn, spec, physical)
-            all_columns = columns + (IDENT_EXTRAS if spec.name == "ident" else []) + [FETCHED]
-            loaded.append(LoadedTable(
-                spec.name, physical, _numbered(all_columns), count,
-                allow_empty=bool(meta["sample_ranges"]) and spec.name != "basic",
-                details={"window_counts": {str(w): n for w, n in sorted(counts.items())}}))
-
-        otypedef = f"otypedef_{suffix}"
-        target = sql.Identifier(SCHEMA, otypedef)
-        _create_table(conn, target, upstream["otypedef"])
-        _copy_csv(conn, target, workdir / "otypedef.csv", upstream["otypedef"])
-        conn.execute(sql.SQL("create unique index on {} (otype)").format(target))
-        (n,) = conn.execute(sql.SQL("select count(*) from {}").format(target)).fetchone()
-        loaded.append(LoadedTable("otypedef", otypedef, _numbered(upstream["otypedef"]), n))
+            loaded.append(_finish(conn, spec, columns, suffix,
+                                  allow_empty=bool(meta["sample_ranges"]) and spec.name != "basic"))
+        loaded.append(_load_otypedef(conn, upstream["otypedef"], suffix, workdir / "otypedef.csv"))
 
         merges, detected = _build_merges(conn, suffix, _previous_suffix(conn, meta),
                                          snapshot.release_identifier)
@@ -1103,6 +1088,45 @@ def _build_delta(conn: psycopg.Connection, spec: TableSpec, columns: list[Column
     conn.execute(sql.SQL("drop table if exists {}").format(target))
     conn.execute(sql.SQL("create table {} ({}{}) as {}").format(
         target, _names(columns), extra, query))
+
+
+def _finish(conn: psycopg.Connection, spec: TableSpec, columns: list[Column], suffix: str, *,
+            allow_empty: bool = False) -> LoadedTable:
+    """Index a filled table and describe it for the release."""
+    _index(conn, spec, suffix)
+    physical = f"{spec.name}_{suffix}"
+    counts = _local_window_counts(conn, spec, physical)
+    all_columns = columns + (IDENT_EXTRAS if spec.name == "ident" else []) + [FETCHED]
+    return LoadedTable(
+        spec.name, physical, _numbered(all_columns), _count(conn, physical),
+        allow_empty=allow_empty,
+        details={"window_counts": {str(w): n for w, n in sorted(counts.items())}})
+
+
+def _load_otypedef(conn: psycopg.Connection, columns: list[Column], suffix: str,
+                   path: Path) -> LoadedTable:
+    physical = f"otypedef_{suffix}"
+    target = sql.Identifier(SCHEMA, physical)
+    _create_table(conn, target, columns)
+    _copy_csv(conn, target, path, columns)
+    conn.execute(sql.SQL("create unique index on {} (otype)").format(target))
+    return LoadedTable("otypedef", physical, _numbered(columns), _count(conn, physical))
+
+
+def load_whole(conn: psycopg.Connection, columns: dict[str, list[Column]],
+               files: dict[str, Path], suffix: str, release_id: int) -> list[LoadedTable]:
+    """A release's tables from one whole CSV each, as a full harvest's are built: for the
+    fixture database (fixture.py). A table with no file is left out."""
+    loaded = []
+    for spec in WINDOWED:
+        if spec.name in files:
+            _build_full(conn, spec, columns[spec.name], suffix, release_id, [files[spec.name]])
+            loaded.append(_finish(conn, spec, columns[spec.name], suffix))
+    loaded.append(_load_otypedef(conn, columns["otypedef"], suffix, files["otypedef"]))
+    merges, _ = _build_merges(conn, suffix, None, "")
+    loaded.append(LoadedTable("merges", merges, MERGES_COLUMNS, 0, allow_empty=True))
+    _drop_staging(conn, suffix)
+    return loaded
 
 
 def _index(conn: psycopg.Connection, spec: TableSpec, suffix: str) -> None:

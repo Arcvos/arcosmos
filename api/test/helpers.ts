@@ -2,18 +2,43 @@
 // strictly, and reading the database for independent answers.
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test'
 import { env, exports } from 'cloudflare:workers'
-import { describe, expect } from 'vitest'
+import { describe, expect, type TestContext } from 'vitest'
 import type { z } from 'zod'
 import { openDatabase, type Sql } from '../src/db.ts'
 import app from '../src/index.ts'
 import type { Limiter } from '../src/v1/rate-limit.ts'
 import { TEST_KEY, type FixtureKey } from './fixture-keys.ts'
+import { NEEDS_FULL_DATA } from './full-data.ts'
 
 /** Whether the loaded database is configured (DATABASE_URL in .dev.vars). */
 export const hasDatabase = Boolean(env.DATABASE_URL)
 
 /** A describe block that needs the loaded database, skipped without it. */
 export const describeWithDatabase = describe.skipIf(!hasDatabase)
+
+/** Whether that database is the fixture CI loads (AGENTS.md, The fixture database). */
+export const onFixture = env.ARCOSMOS_TEST_DATABASE === 'fixture'
+
+/** Why a test of SIMBAD's magnitudes can't run where simbad.flux isn't loaded. */
+export const NO_FLUX = "simbad.flux isn't loaded: SIMBAD was harvested before its magnitudes were added"
+
+/**
+ * Skips the running test because the database lacks what `reason` says: on the fixture, the
+ * run lists it with that reason. For a test only the full data can answer, call it first
+ * thing `if (onFixture)`. Prefer adding what it needs to db/fixture/selection.toml.
+ */
+export function skipWithoutFullData(ctx: TestContext, reason: string): never {
+  return ctx.skip(`${NEEDS_FULL_DATA}${reason}`)
+}
+
+/**
+ * For a test that finds its data missing and returns: `if (!row) return missing('JMDC')`. A
+ * database loaded only in part passes over it. On the fixture it's an error, since the
+ * fixture is meant to hold what the tests need.
+ */
+export function missing(what: string): void {
+  if (onFixture) throw new Error(`The fixture database lacks ${what}: add it to db/fixture/selection.toml.`)
+}
 
 export interface ApiResponse<T = any> {
   status: number
