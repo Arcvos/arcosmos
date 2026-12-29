@@ -2044,3 +2044,38 @@ name = "G 175-34B"
   basis = "Pure-helium model fluxes fitted to BVRI and JHK photometry"
   bibcode = "2017Sci...356.1046S"
   note = "Corrects the 7178 ± 182 K of Giammichele et al. 2012, whose helium models had an error."
+
+# --- beta Sge ----------------------------------------------------------------------------
+# JMDC lists this paper's uniform disk, 1.728 mas, with the limb-darkening ratio in the
+# limb-darkened column. Its only other width is Hutter et al. 1989's 4.4 mas, which the API
+# skips (DOUBTED_DIAMETERS): the paper finds its widths of small stars up to twice too large.
+
+[[star]]
+name = "HD 185958"
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 1.765
+  error = 0.012
+  unit = "mas"
+  basis = "Palomar Testbed Interferometer, uniform disk times a limb-darkening ratio of 1.021"
+  bibcode = "2009MNRAS.394.1925V"
+  note = "Table 7. The uniform disk is 1.728 ± 0.012 mas."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 5294
+  error = 28
+  unit = "K"
+  basis = "Angular diameter and bolometric flux"
+  bibcode = "2009MNRAS.394.1925V"
+  note = "Table 5."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 27
+  error = 3
+  unit = "R_sun"
+  basis = "Angular diameter at the distance the note gives"
+  bibcode = "2009MNRAS.394.1925V"
+  note = "Table 5. Assumes a distance of 143 ± 14 pc."

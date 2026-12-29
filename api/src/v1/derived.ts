@@ -51,14 +51,16 @@ export const MISFILED_DIAMETERS = [
 ]
 
 /**
- * A width its own paper gives grounds to doubt, by the same key. Hutter et al. 1989 report that
+ * Widths their own paper gives grounds to doubt, by the same key. Hutter et al. 1989 report that
  * for stars they predict to be under 5 mas their widths come out "systematically (up to 2 times)
  * larger", put it down to their calibration, and add in proof that their errors may be twice as
- * large. They give beta Sge 4.4 ± 0.4 mas, where van Belle et al. 2009 measure 1.73 (a uniform
- * disk). JMDC's row of theirs can't stand in: its limb-darkened column holds a ratio.
+ * large. They give beta Sge 4.4 ± 0.4 mas, where van Belle et al. 2009 measure 1.765 (which the
+ * literature compilation has, since JMDC's limb-darkened column holds a ratio for it). They give
+ * lambda Her 4.6 ± 0.4, where JSDC estimates 2.9 and nobody else has measured it.
  */
 export const DOUBTED_DIAMETERS = [
   { record: 'HD185958', bibcode: '1989ApJ...340.1103H' },
+  { record: 'HD158899', bibcode: '1989ApJ...340.1103H' },
 ]
 
 /**

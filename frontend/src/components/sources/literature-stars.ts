@@ -34,6 +34,7 @@ export const LITERATURE_STARS: { name: string; q: string }[] = [
   { name: "W Orionis", q: "W Ori" },
   { name: "T Ceti", q: "T Cet" },
   { name: "TW Ophiuchi", q: "TW Oph" },
+  { name: "β Sagittae", q: "beta Sagittae" },
   { name: "R Leporis", q: "R Lep" },
   { name: "R Sculptoris", q: "R Scl" },
   { name: "La Superba", q: "Y CVn" },

@@ -70,8 +70,12 @@ describe('reminders', () => {
     expect(recovered.states[fresh]).toEqual({ failures: 0 })
   })
 
+  it('are sent while npm and PyPI differ, too', () => {
+    expect(hourly('sdk-versions', {}, 0, WEEK + 2).emails).toEqual(['1 failing', `${WEEK + 1} reminder`])
+  })
+
   it('are sent for no other check', () => {
-    for (const check of ['api', 'object:Mars', 'sdk-versions']) {
+    for (const check of ['api', 'site', 'errors', 'object:Mars']) {
       expect(hourly(check, {}, 0, 3 * WEEK).emails).toEqual(['1 failing'])
     }
   })

@@ -269,7 +269,7 @@ export const ObjectSchema = z.object({
       + 'limb-darkened column holds the ratio of the two. A value whose note says its authors revised it in a '
       + 'later publication (`See values Updated in ...`, `... with markedly different values`) is skipped too, '
       + 'as are diameters a paper adopted rather than measured (2014ApJ...797..119M), three JMDC lists under the '
-      + 'wrong star, one its own paper gives grounds to doubt (beta Sagittae\'s, 1989ApJ...340.1103H), and '
+      + 'wrong star, two their own paper gives grounds to doubt (those of beta Sagittae and lambda Herculis, 1989ApJ...340.1103H), and '
       + 'those of a paper whose errors JMDC copied 10 to 100 times too small (2013MNRAS.434..437C).\n'
       + '  - A diameter from the literature compilation (`literature`, values copied by hand from papers) comes '
       + 'before any other: its values were chosen for the purpose, such as a red supergiant\'s near-infrared '

@@ -93,13 +93,14 @@ describe('radius from angular diameter and parallax', () => {
     expect(radiusDiameter([nuCet, other])).toBe(other[0])
   })
 
-  it('skips the width its own paper doubts, for that star alone', () => {
+  it('skips the widths their own paper doubts, for those stars alone', () => {
     const from = (record: string, ld: number) => [m('angular_diameter_limb_darkened', ld, 0.4, 'jmdc',
       { reference: ref('1989ApJ...340.1103H'), source: { ...jmdc, record } })]
     const betaSge = from('HD185958', 4.4)
     expect(radiusDiameter([betaSge])).toBeNull()
     expect(radiusFromAngularDiameter([betaSge, estimate(2.12, 0.15, 0.02), [SIMBAD_PLX]])!.method)
       .toBe('estimated_angular_diameter_and_parallax')
+    expect(radiusDiameter([from('HD158899', 4.6)])).toBeNull()
     const other = from('HD140573', 5)
     expect(radiusDiameter([other])).toBe(other[0])
   })

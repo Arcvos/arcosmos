@@ -1,6 +1,6 @@
 // The monitor sends two emails for an outage, one when a check has failed twice running and
-// one when it passes again. Between them, overdue data (`fresh:`) is emailed again each week,
-// and nothing else is. The real advance(), with mail that works, checks that don't run every
+// one when it passes again. Between them, what waits on a person (overdue data, `fresh:`,
+// and SDK releases that differ) is emailed again each week, and nothing else is. The real advance(), with mail that works, checks that don't run every
 // time, and a state saved as alerted before reminders were sent.
 // @models monitor/src/alerts.ts advance REMIND_AFTER_DAYS
 // @control FAILURES_BEFORE_AN_EMAIL=3 breaks everyEmailIsDue

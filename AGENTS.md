@@ -546,7 +546,7 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
     paper with its bibcode. It covers the famous red supergiants and hypergiants: VY CMa's
     diameter is in a paper JMDC lacks, μ Cep has no usable parallax, and Stephenson 2-18 has
     only a luminosity and a temperature.
-    - So far 45 stars: VY CMa, NML Cyg, S Per, UY Sct, KY Cyg, Westerlund 1-26, Stephenson
+    - So far 46 stars: VY CMa, NML Cyg, S Per, UY Sct, KY Cyg, Westerlund 1-26, Stephenson
       2-18, WOH G64, Alnilam, μ Cep, RW Cep, ρ Cas and the Pistol Star (2026-12-01), then
       Betelgeuse and Antares (2026-12-12), whose catalog radii rested on Hipparcos 2007's
       parallax and, for Antares, an 800 nm diameter, then Arcturus (2026-12-14), whose
@@ -554,8 +554,8 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
       2015, Table 10). Its spectral type read as 4,487 K, too hot for a metal-poor giant.
       Then R Lep (2026-12-15), R Scl, Y CVn, KW Sgr, AH Sco, VX Sgr and HR 5171 A
       (2026-12-17), four white dwarfs (2026-12-18), Aldebaran (2026-12-28), and Alpha Centauri
-      A and B, Capella and Algol, and Cruzalèbes et al. 2013's 13 stars (2026-12-29), all
-      below.
+      A and B, Capella and Algol, Cruzalèbes et al. 2013's 13 stars and β Sge (2026-12-29),
+      all below.
       Research agents read each value in the paper itself (ar5iv, arXiv), quoting it; values
       they couldn't confirm, or converted themselves, were left out.
     - **R Lep** (Hind's Crimson Star, 2026-12-15, the user's call: a carbon Mira unusual
@@ -665,6 +665,9 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
         computed.
       - Production needs `pnpm ingest:prod literature`, then `identity`. Then the pictures of
         `sun-vs-capella`, `sun-vs-rigil-kentaurus` and `toliman-vs-sun` hide until drawn again.
+    - **β Sge** (2026-12-29, the user's call): van Belle et al. 2009's 1.765 ± 0.012 mas
+      (Table 7). JMDC lists the paper's uniform disk with a ratio beside it, so its only
+      usable width was Hutter et al. 1989's, 2.5 times as wide (`DOUBTED_DIAMETERS`, below).
     - μ Cep deliberately has no distance: Cep OB2 membership is disputed and the other
       distances come from comparing it with Betelgeuse, so it shows its first published
       radius (Montargès et al. 2019, 972 ± 228 R☉) instead of one derived from a guess.
@@ -772,9 +775,10 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
          copied its 16 errors 10 to 100 times too small (Canopus's 6.92(11) mas as ± 0.0011),
          so each won by false precision. JMDC's rows are listed unchanged. Thirteen of the 16
          count with the paper's own errors, from the literature compilation (above);
-       - nor β Sge's of Hutter et al. 1989 (`DOUBTED_DIAMETERS`, 2026-12-29): the paper says its
-         widths of stars under 5 mas come out up to twice too large, and it is 2.5 times a later
-         one's. A width is skipped so only on its own paper's word, one star at a time;
+       - nor β Sge's and λ Her's of Hutter et al. 1989 (`DOUBTED_DIAMETERS`, 2026-12-29): the
+         paper says its widths of stars under 5 mas come out up to twice too large. β Sge's is
+         2.5 times a later one's, λ Her's 1.6 times JSDC's estimate. A width is skipped so
+         only on its own paper's word, one star at a time;
        - the literature compilation's diameter comes before any catalog's, even a more
          precise one: its curator chose it (μ Cep's K-band diameter over JMDC's 800 nm one).
          Of its own, the first usable one it lists (`preferLiterature`);
@@ -5176,9 +5180,9 @@ outside, as a client would:
 - **Alerts:** a check that fails two runs in a row is emailed once, and once more when it passes
   again (`monitor/src/alerts.ts`). The state lives in KV. An email that can't be sent waits
   there too (`withUnsent`), and the next run sends it, whatever it finds by then.
-  - **The `fresh:` checks alone are emailed again every 7 days** while they fail
-    (`REMIND_AFTER_DAYS`, 2026-12-29), as a reminder saying how overdue the data is: a refresh
-    waits on a person, and one missed email meant silence.
+  - **The `fresh:` checks and `sdk-versions` alone are emailed again every 7 days** while they
+    fail (`REMIND_AFTER_DAYS`, 2026-12-29), as a reminder with the check's latest detail: a
+    refresh or a release waits on a person, and one missed email meant silence.
 - **History:** every result is also a data point in `arcosmos_probes`: index1 and blob1 the check,
   blob2 its detail, double1 1 when it passed, double2 the request's milliseconds.
 - **Email:** sent with Email Service's `send_email` binding. That is free to a verified

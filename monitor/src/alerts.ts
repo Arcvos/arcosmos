@@ -1,7 +1,7 @@
 // When a check's results become an email: once it has failed FAILURES_BEFORE_ALERT runs in a
 // row, and once more when it passes again. Nothing in between, so an outage is two emails,
-// however long it lasts. Only overdue data is emailed again, weekly: it waits on a person, and
-// nothing else would show that the first email was missed.
+// however long it lasts. Only what waits on a person is emailed again, weekly: overdue data, and
+// SDK releases that differ. Nothing else would show that the first email was missed.
 import type { CheckResult } from './checks.ts'
 
 /** What the monitor remembers of a check between runs (in KV). */
@@ -29,8 +29,8 @@ export const FAILURES_BEFORE_ALERT = 2
 /** How often a check that repeats is emailed while it goes on failing. */
 export const REMIND_AFTER_DAYS = 7
 
-/** The checks that repeat: the catalogs' freshness. */
-const repeats = (check: string) => check.startsWith('fresh:')
+/** The checks that repeat: the catalogs' freshness, and whether npm and PyPI have the same SDK. */
+const repeats = (check: string) => check.startsWith('fresh:') || check === 'sdk-versions'
 
 export interface Transition {
   check: string
