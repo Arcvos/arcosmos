@@ -12,14 +12,19 @@ export function Code({ children }: { children: React.ReactNode }) {
   return <code className="code">{children}</code>;
 }
 
+/** Its links are underlined, as a paragraph's are (LINK). */
+const LINKS = "[&_a]:underline [&_a]:decoration-nebula-soft/60";
+
 /** A list in a text, numbered when the order is what it says (a ranking, steps). */
 export function List({ children, ordered }: { children: React.ReactNode; ordered?: boolean }) {
   return ordered ? (
-    <ol className="flex list-decimal flex-col gap-2 pl-5 marker:text-muted-foreground">
+    <ol className={cn("flex list-decimal flex-col gap-2 pl-5 marker:text-muted-foreground", LINKS)}>
       {children}
     </ol>
   ) : (
-    <ul className="flex list-disc flex-col gap-2 pl-5 marker:text-muted-foreground">{children}</ul>
+    <ul className={cn("flex list-disc flex-col gap-2 pl-5 marker:text-muted-foreground", LINKS)}>
+      {children}
+    </ul>
   );
 }
 

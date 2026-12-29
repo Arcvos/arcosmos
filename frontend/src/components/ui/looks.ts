@@ -117,9 +117,12 @@ export const ROW_BUTTON = cn(
 
 // --- Links ----------------------------------------------------------------------------------
 
-/** A link in a line of text. */
+/**
+ * A link in a line of text. In a paragraph it is underlined, since its color alone isn't enough
+ * to tell it from the words around it; in a table or on its own its place says what it is.
+ */
 export const LINK =
-  "rounded-sm text-nebula-soft underline-offset-4 transition-colors hover:text-foreground hover:underline";
+  "rounded-sm text-nebula-soft underline-offset-4 transition-colors hover:text-foreground hover:underline in-[p]:underline in-[p]:decoration-nebula-soft/60 in-[p]:hover:decoration-current";
 
 /** A button that reads as a link, in a line of text or a table: "Change". */
 export const LINK_BUTTON = cn(FOCUS, LINK, "text-left font-semibold disabled:opacity-50");

@@ -71,7 +71,8 @@ dock, the search box, a picked star): they're in AGENTS.md, under Demo apps.
 - `LABEL_GLASS` for a few words on a drawing, and `ON_THE_SKY` for words with no glass.
 
 **Buttons.** `<Button>`, or `<Button asChild>` around a link. A button does something or goes
-somewhere worth a button; a link in a sentence is `LINK`.
+somewhere worth a button; a link in a sentence is `LINK`. In a paragraph or a `List` it is
+underlined: its color alone doesn't tell it from the words around it.
 
 - By weight: `main` (purple) for the one thing most worth doing, at most one to a card or a page;
   `plain` (the default); `quiet` for the least; `danger` for what can't be undone, asked once more.
