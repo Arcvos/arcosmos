@@ -6,8 +6,8 @@
 // sends the browser there. Neither changes a plan: the API's webhook does, once Stripe says
 // the subscription is paid for. Sandbox-only until ESA's authorisation (Linear ARC-2, ARC-5).
 //
-// The ones that change something are POSTs, which a cross-site page can't make with the
-// visitor's cookies (they are SameSite=Lax).
+// The ones that change something are POSTs, and TanStack Start refuses a call from any other
+// origin (AGENTS.md, Security headers).
 import { createServerFn } from "@tanstack/react-start";
 import type { BillingStatus, Interval, Offers, StripePage } from "api/rpc";
 import { billingApi } from "./api";

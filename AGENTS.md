@@ -1536,8 +1536,8 @@ limit, 100 positions at one request per 10, and stored objects only for now.
   there too. It lists the account's keys, each with its totals, and shows a new key's secret
   once, in the page only. Usage in detail is on `/account`.
   - Its server functions (`server/api-keys.ts`) send the session cookie with `api(app, { session })`.
-  - The ones that change something are POSTs, which a cross-site page can't send with the
-    SameSite=Lax cookie.
+  - The ones that change something are POSTs, and another origin's page can't call them (Security
+    headers, below).
   - It clears the localStorage copies the page kept before accounts.
 - The frontend's `/account` page shows `GET /account`: this month's quota (the lead figure, with
   a meter), errors, keys in use, a bar chart of requests per day (`components/account/`), and
@@ -2141,6 +2141,11 @@ http (HSTS, a year, for that host alone: no `includeSubDomains`, no preload).
   list is for every page, since a page reached by a link keeps the policy the visit began with.
 - **The policy is on in development too,** so what it stops shows in the browser's console.
   Scalar logs one: Zod asks whether `eval` works, is told no, and goes on without it.
+- **Server functions take calls only from their own origin.** That is TanStack Start's default
+  while there is no `src/start.ts`: one added later must include its CSRF middleware. The
+  cookies' SameSite=Lax isn't enough, since the site and the labs' host count as the same site.
+- **Cloudflare adds a bot-detection script to each page.** It reads the nonce from the policy's
+  header and puts it on that script, so the policy allows it.
 - **No Cross-Origin-Opener-Policy:** an app may open `/connect` in a window of its own.
 - **The API's** come from `securityHeaders` (`api/src/security-headers.ts`), first in
   `api/src/index.ts`: a policy that loads nothing. `/api/v1/docs` sets its own, and loads

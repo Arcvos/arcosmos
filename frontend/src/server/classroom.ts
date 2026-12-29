@@ -4,8 +4,9 @@
 //
 // A professor's calls carry their session, which the API checks, with whether the account is
 // an instructor's. A student's carry nothing about them but the name their class may ask for,
-// once, to start: after that the API knows a sitting by its random id alone. The functions that change something are POSTs, which a cross-site page
-// can't make with the visitor's cookies (they are SameSite=Lax).
+// once, to start: after that the API knows a sitting by its random id alone. The functions that
+// change something are POSTs, and TanStack Start refuses a call from any other origin
+// (AGENTS.md, Security headers).
 //
 // The API knows labs, activities and steps only by their ids. This site has the labs
 // (lib/labs.ts), so it checks them here: nothing is assigned, or answered, that isn't there.

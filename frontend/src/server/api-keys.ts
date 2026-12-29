@@ -5,8 +5,8 @@
 // the API with the site's first-party key and the visitor's session cookie
 // (server/session.ts); the API checks the session and acts for its account. Without a
 // session cookie the API isn't called at all, and the answer is the API's own
-// `sign_in_required` error. The functions that change something are POSTs, which a
-// cross-site page can't make with the visitor's cookies (they are SameSite=Lax).
+// `sign_in_required` error. The functions that change something are POSTs, and
+// TanStack Start refuses a call from any other origin (AGENTS.md, Security headers).
 import { createServerFn } from "@tanstack/react-start";
 import { api, apiOrigin } from "./api";
 import { sessionCookie } from "./session";
