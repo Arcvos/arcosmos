@@ -10,6 +10,7 @@ import type { DatabaseBindings } from './db.ts'
 import { GaiaCatalog } from './gaia/catalog.ts'
 import { r2Store } from './gaia/store.ts'
 import { MCP_PATH, serveMcp } from './mcp/server.ts'
+import { securityHeaders } from './security-headers.ts'
 import { routes as v1, V1_BASE } from './v1/index.ts'
 import { QUOTA_HEADERS } from './v1/quota.ts'
 import type { Limiter, RateLimitBindings } from './v1/rate-limit.ts'
@@ -23,6 +24,9 @@ type Bindings = DatabaseBindings & RateLimitBindings & AuthBindings & BillingBin
 }
 
 const app = new Hono<{ Bindings: Bindings }>()
+
+// First, so every answer takes them: errors, preflights and unknown paths too.
+app.use('*', securityHeaders)
 
 app.get('/', (c) => c.text(`Arcosmos API. Documentation: ${V1_BASE}/docs`))
 

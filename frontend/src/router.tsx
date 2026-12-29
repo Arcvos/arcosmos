@@ -1,4 +1,5 @@
 import { createRouter as createTanStackRouter } from '@tanstack/react-router'
+import { renderNonce } from './lib/csp-nonce'
 import { HOST_REWRITE } from './lib/hosts'
 import { parseSearch, stringifySearch } from './lib/search-params'
 import { routeTree } from './routeTree.gen'
@@ -15,6 +16,9 @@ export function getRouter() {
     // (lib/hosts.ts): an address there is read as its route, and a link to a route is
     // written on the host it belongs to.
     rewrite: HOST_REWRITE,
+    // On the server, the router puts the response's nonce on every inline script it writes
+    // (server/security-headers.ts).
+    ssr: { nonce: renderNonce() },
   })
 
   return router

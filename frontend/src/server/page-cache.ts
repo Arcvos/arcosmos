@@ -17,11 +17,15 @@
 //   later calls checked too.
 // - **The key** is the page's URL under the deployed version (CF_VERSION_METADATA), so a
 //   deploy never serves a page whose scripts the new version no longer has.
+// - **The nonce** in a page's inline scripts (server/security-headers.ts) is kept beside it,
+//   and each hit gets its own response's in its place.
 // - **Freshness.** A page may show data up to PAGE_TTL_SECONDS older than the API's.
 //
 // Off in development (`vp dev`), where code changes under a running server. X-Page-Cache
 // says HIT, MISS or BYPASS.
 import { AsyncLocalStorage } from "node:async_hooks";
+import { renderNonce } from "#/lib/csp-nonce";
+import { NONCE_HEADER } from "./security-headers";
 
 /** How long a location keeps a page. */
 export const PAGE_TTL_SECONDS = 600;
@@ -121,19 +125,29 @@ function entryOf(response: Response, body: ArrayBuffer): Response {
   const headers = new Headers(response.headers);
   const original = headers.get("cache-control");
   if (original) headers.set(ORIGINAL_CACHE_CONTROL, original);
+  const nonce = renderNonce();
+  if (nonce) headers.set(NONCE_HEADER, nonce);
   headers.set("cache-control", `public, max-age=${PAGE_TTL_SECONDS}`);
   return new Response(body, { status: response.status, statusText: response.statusText, headers });
 }
 
-/** A kept page as served: its own Cache-Control back, marked a hit. */
-function servedFrom(entry: Response): Response {
+/**
+ * A kept page as served: its own Cache-Control back, marked a hit, and this response's nonce
+ * wherever the page has the one it was rendered with.
+ */
+async function servedFrom(entry: Response): Promise<Response> {
   const headers = new Headers(entry.headers);
   const original = headers.get(ORIGINAL_CACHE_CONTROL);
   headers.delete(ORIGINAL_CACHE_CONTROL);
   if (original) headers.set("cache-control", original);
   else headers.delete("cache-control");
   headers.set(PAGE_CACHE_HEADER, "HIT");
-  return new Response(entry.body, { status: entry.status, statusText: entry.statusText, headers });
+  const kept = headers.get(NONCE_HEADER);
+  headers.delete(NONCE_HEADER);
+  const nonce = renderNonce();
+  const body =
+    kept && nonce && entry.body ? (await entry.text()).replaceAll(kept, nonce) : entry.body;
+  return new Response(body, { status: entry.status, statusText: entry.statusText, headers });
 }
 
 /**
@@ -151,7 +165,7 @@ export async function withPageCache(
   const key = pageKey(request.url, version);
   try {
     const hit = await store.match(key);
-    if (hit) return servedFrom(hit);
+    if (hit) return await servedFrom(hit);
   } catch (err) {
     console.error("page cache: read failed", err);
   }

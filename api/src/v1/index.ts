@@ -7,6 +7,7 @@
 // chain that builds `routes` below (directly, or as a router mounted with .route), or
 // clients won't see them.
 import { Scalar } from '@scalar/hono-api-reference'
+import type { Context } from 'hono'
 import { account } from './account.ts'
 import { apiKeys } from './api-keys.ts'
 import { responseCache } from './cache.ts'
@@ -42,6 +43,7 @@ import { stars } from './stars.ts'
 import { allStarsRouter } from './stars-all.ts'
 import { getSystemRoute, loadSystem } from './system.ts'
 import { meteredRoute, recordRequest, requestRecord } from './usage.ts'
+import { docsPolicy, newNonce } from '../security-headers.ts'
 
 /** The metadata every response starts with. */
 const stamp = () => ({ api_version: 'v1' as const, generated_at: new Date().toISOString() })
@@ -49,8 +51,11 @@ const stamp = () => ({ api_version: 'v1' as const, generated_at: new Date().toIS
 /** Where the root app mounts this API. */
 export const V1_BASE = '/api/v1'
 
-// Pinned so the docs page doesn't change under us. Scalar's renderer loads from this CDN.
-const SCALAR_CDN = 'https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.76.4'
+// Scalar's renderer, from a CDN. Pinned, and refused by the browser unless it hashes to
+// SCALAR_INTEGRITY: readers type their API keys into this page. A new version needs both:
+// openssl dgst -sha384 -binary dist/browser/standalone.js | base64
+const SCALAR_CDN = 'https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.76.4/dist/browser/standalone.js'
+const SCALAR_INTEGRITY = 'sha384-hwB9WroDTpZaI38gr+u9CXA6ksz5gUYgD2GxXazKl/agT1L2GWUiRFWGJYNiFu4Q'
 
 const v1 = createRouter()
 
@@ -376,11 +381,17 @@ v1.get('/openapi.json', (c) => c.json(openEnums(v1.getOpenAPI31Document(DOCUMENT
 // Kept out of search results: the website's reference (https://arcosmos.space/docs/api) is
 // the one to find, written out on the server where this page draws itself in the browser.
 v1.get('/docs', async (c, next) => {
-  c.header('X-Robots-Tag', 'noindex')
-  await next()
-}, Scalar({
-  url: `${V1_BASE}/openapi.json`,
-  pageTitle: 'Arcosmos API',
-  theme: 'deepSpace',
-  cdn: SCALAR_CDN,
-}))
+  const nonce = newNonce()
+  const page = await Scalar({
+    url: `${V1_BASE}/openapi.json`,
+    pageTitle: 'Arcosmos API',
+    theme: 'deepSpace',
+    cdn: SCALAR_CDN,
+    nonce,
+  })(c as unknown as Context, next)
+  const html = await (page as Response).text()
+  return c.html(html.replace(`src="${SCALAR_CDN}"`, `$& integrity="${SCALAR_INTEGRITY}" crossorigin="anonymous"`), 200, {
+    'X-Robots-Tag': 'noindex',
+    'Content-Security-Policy': docsPolicy(nonce),
+  })
+})
