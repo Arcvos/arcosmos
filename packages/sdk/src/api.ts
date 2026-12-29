@@ -277,7 +277,7 @@ export interface Schemas {
     /** How many publications SIMBAD lists for the object. Null without a SIMBAD record. */
     citations: number | null
   }
-  /** The key made too many requests in a short time. Retry after the seconds `Retry-After` gives. */
+  /** The key made too many requests in a short time, or the address sent too many keys that don't work. Retry after the seconds `Retry-After` gives. */
   RateLimitedError: {
     error: {
       code: 'rate_limited'
@@ -972,6 +972,8 @@ export interface Schemas {
     }
     /** The system's distance from the Sun (`sy_dist`), as the archive publishes it in this planet's row: the value `distance_min`, `distance_max` and `sort=distance` use. Null when the archive has none. */
     system_distance: Schemas['Measurement'] | null
+    /** Derived: the host's distance from the Sun in parsecs, with its method and the measurement it came from: the value `host_distance_min`, `host_distance_max` and `sort=host_distance` use. It is the one `GET /objects/{identifier}` gives the host in `derived` (see the Object schema's `derived`), except that Gaia DR4's parallaxes aren't read: where `inputs` name neither `simbad` nor `literature`, or this is null, that route may give a distance from one. It can differ from `system_distance`, which is as the archive publishes it. Null when no catalog gives the host a usable parallax or a distance, or no host is linked. */
+    host_distance: Schemas['DerivedValue'] | null
     /** Every value the archive publishes for the planet, as `GET /objects/{identifier}` returns them: orbit, radius, mass (`minimum_mass` when it is M sin i), equilibrium temperature, insolation, and discovery. A value the archive calculated rather than took from a paper has the reference "Calculated Value". */
     measurements: Schemas['Measurement'][]
     source: Schemas['Source']
@@ -994,6 +996,22 @@ export interface Schemas {
       pc: number
     } | null
     distance_max: {
+      /** The value as given. */
+      value: number
+      /** The unit as given. */
+      unit: 'pc' | 'ly'
+      /** The value in pc, the unit it is compared in. */
+      pc: number
+    } | null
+    host_distance_min: {
+      /** The value as given. */
+      value: number
+      /** The unit as given. */
+      unit: 'pc' | 'ly'
+      /** The value in pc, the unit it is compared in. */
+      pc: number
+    } | null
+    host_distance_max: {
       /** The value as given. */
       value: number
       /** The unit as given. */
@@ -1086,7 +1104,7 @@ export interface Schemas {
     discovery_year_min: number | null
     discovery_year_max: number | null
     calculated: 'include' | 'exclude'
-    sort: 'distance' | 'name' | 'radius' | 'mass' | 'orbital_period' | 'equilibrium_temperature' | 'insolation_flux' | 'discovery_year'
+    sort: 'distance' | 'name' | 'radius' | 'mass' | 'orbital_period' | 'equilibrium_temperature' | 'insolation_flux' | 'discovery_year' | 'host_distance'
     order: 'asc' | 'desc'
   }
   ExoplanetCandidateSearchResponse: {
@@ -2168,6 +2186,10 @@ export interface Operations {
       distance_min?: `${number} pc` | `${number} ly` | Quantity<'length'>
       /** Farthest system distance from the Sun (`sy_dist`). A number and a unit: `pc` or `ly`. */
       distance_max?: `${number} pc` | `${number} ly` | Quantity<'length'>
+      /** Nearest derived distance of the host from the Sun (`host_distance`, see Two distances above). A number and a unit: `pc` or `ly`. */
+      host_distance_min?: `${number} pc` | `${number} ly` | Quantity<'length'>
+      /** Farthest derived distance of the host from the Sun (`host_distance`, see Two distances above). A number and a unit: `pc` or `ly`. */
+      host_distance_max?: `${number} pc` | `${number} ly` | Quantity<'length'>
       /** Smallest planet radius (`pl_rade`). A number and a unit: `R_earth` or `R_jup`. */
       radius_min?: `${number} R_earth` | `${number} R_jup` | Quantity<'length'>
       /** Largest planet radius (`pl_rade`). A number and a unit: `R_earth` or `R_jup`. */
@@ -2198,8 +2220,8 @@ export interface Operations {
       discovery_year_max?: number
       /** With `exclude`, a value the archive calculated itself (see Calculated values above) never satisfies a range bound, as if the archive had none. It changes which planets match, not what each result contains. */
       calculated?: 'include' | 'exclude'
-      /** The order: `distance` (system distance), `name` (the archive's name, by character code), or one of the quantities above, by its published value. Ties are broken by name. */
-      sort?: 'distance' | 'name' | 'radius' | 'mass' | 'orbital_period' | 'equilibrium_temperature' | 'insolation_flux' | 'discovery_year'
+      /** The order: `distance` (`system_distance`), `host_distance` (the host's derived distance), `name` (the archive's name, by character code), or one of the quantities above, by its published value. Ties are broken by name. */
+      sort?: 'distance' | 'name' | 'radius' | 'mass' | 'orbital_period' | 'equilibrium_temperature' | 'insolation_flux' | 'discovery_year' | 'host_distance'
       /** `asc` smallest first, `desc` largest first. Planets without a value still come last. */
       order?: 'asc' | 'desc'
       /** Planets per page. */
@@ -2539,7 +2561,7 @@ export const OPERATIONS = {
   getCatalog: { method: 'GET', path: '/catalogs/{id}', query: {}, response: 'json', paged: false },
   getCatalogRecord: { method: 'GET', path: '/catalogs/{id}/records/{key}', query: {}, response: 'json', paged: false },
   catalogCone: { method: 'GET', path: '/catalogs/{id}/cone', query: { ra: {}, dec: {}, radius: { units: ['arcsec', 'arcmin', 'deg'] }, g_mag_min: { units: ['mag'] }, g_mag_max: { units: ['mag'] }, parallax_min: { units: ['mas', 'arcsec'] }, parallax_max: { units: ['mas', 'arcsec'] }, parallax_over_error_min: {}, limit: {}, cursor: {} }, response: 'json', paged: true },
-  searchExoplanets: { method: 'GET', path: '/exoplanets', query: { distance_min: { units: ['pc', 'ly'] }, distance_max: { units: ['pc', 'ly'] }, radius_min: { units: ['R_earth', 'R_jup'] }, radius_max: { units: ['R_earth', 'R_jup'] }, mass_min: { units: ['M_earth', 'M_jup'] }, mass_max: { units: ['M_earth', 'M_jup'] }, mass_basis: {}, orbital_period_min: { units: ['d', 'h', 'yr'] }, orbital_period_max: { units: ['d', 'h', 'yr'] }, equilibrium_temperature_min: { units: ['K'] }, equilibrium_temperature_max: { units: ['K'] }, insolation_flux_min: { units: ['S_earth'] }, insolation_flux_max: { units: ['S_earth'] }, discovery_method: {}, discovery_year_min: {}, discovery_year_max: {}, calculated: {}, sort: {}, order: {}, limit: {}, cursor: {} }, response: 'json', paged: true },
+  searchExoplanets: { method: 'GET', path: '/exoplanets', query: { distance_min: { units: ['pc', 'ly'] }, distance_max: { units: ['pc', 'ly'] }, host_distance_min: { units: ['pc', 'ly'] }, host_distance_max: { units: ['pc', 'ly'] }, radius_min: { units: ['R_earth', 'R_jup'] }, radius_max: { units: ['R_earth', 'R_jup'] }, mass_min: { units: ['M_earth', 'M_jup'] }, mass_max: { units: ['M_earth', 'M_jup'] }, mass_basis: {}, orbital_period_min: { units: ['d', 'h', 'yr'] }, orbital_period_max: { units: ['d', 'h', 'yr'] }, equilibrium_temperature_min: { units: ['K'] }, equilibrium_temperature_max: { units: ['K'] }, insolation_flux_min: { units: ['S_earth'] }, insolation_flux_max: { units: ['S_earth'] }, discovery_method: {}, discovery_year_min: {}, discovery_year_max: {}, calculated: {}, sort: {}, order: {}, limit: {}, cursor: {} }, response: 'json', paged: true },
   allExoplanets: { method: 'GET', path: '/exoplanets/all', query: {}, response: 'arrow', paged: false },
   searchExoplanetCandidates: { method: 'GET', path: '/exoplanets/candidates', query: { method: {}, flagged: {}, confirmed: {}, distance_max: { units: ['pc', 'ly'] }, sort: {}, order: {}, limit: {}, cursor: {} }, response: 'json', paged: true },
   getExoplanetCandidate: { method: 'GET', path: '/exoplanets/candidates/{id}', query: {}, response: 'json', paged: false },

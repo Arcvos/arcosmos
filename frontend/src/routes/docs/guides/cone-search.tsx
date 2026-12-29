@@ -12,7 +12,7 @@ export const Route = createFileRoute("/docs/guides/cone-search")({
   component: ConeSearch,
 });
 
-// Trimmed from the API's answers, 2026-12-05.
+// Trimmed from the API's answers, 2026-12-29.
 const FIRST_HIT = {
   object: {
     id: "36721d15-0143-4565-808f-3fd1a016b204",
@@ -30,7 +30,7 @@ const FIRST_HIT = {
     quality: "D",
     reference: null,
   },
-  source: { catalog: "simbad", release: "2026-10-14", record: "3580414" },
+  source: { catalog: "simbad", release: "2026-10-14.2", record: "3580414" },
 };
 
 const BARNARD = {
@@ -60,9 +60,9 @@ const BARNARD = {
     frame: "ICRS",
     epoch: 2016,
     proper_motion: { ra: -801.551, dec: 10362.394, unit: "mas/yr" },
-    uncertainty: 0.5126699132970454,
+    uncertainty: { kind: "symmetric", value: 0.5126699132970454, unit: "mas" },
   },
-  source: { catalog: "simbad", release: "2026-10-14", record: "2669393" },
+  source: { catalog: "simbad", release: "2026-10-14.2", record: "2669393" },
 };
 
 function ConeSearch() {

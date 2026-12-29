@@ -15,12 +15,13 @@ from arcosmos import Arcosmos, quantity, sky_coord
 astro = Arcosmos()  # reads ARCOSMOS_API_KEY, or Arcosmos(api_key=...)
 
 proxima = astro.objects.get("Proxima Centauri")["data"]
-sky_coord(proxima["position"]).galactic.to_string()  # '313.926 -1.91776'
+if proxima["position"]:
+    sky_coord(proxima["position"]).galactic.to_string()  # '313.926 -1.91776'
 parallax = next(m for m in proxima["measurements"] if m["quantity"] == "parallax")
 quantity(parallax).to("arcsec")  # 0.7680665391873573 ± 5.6201234000000006e-05 arcsec
 
 for star in astro.objects.nearby("Sun", radius="10 ly", has_planets=True):
-    print(star["object"]["canonical_name"], quantity(star["distance"]).to("ly"))
+    print(star["object"] and star["object"]["canonical_name"], quantity(star["distance"]).to("ly"))
 ```
 
 The same, async (on asyncio or trio):
@@ -63,12 +64,16 @@ the same text is in each method's and type's docstring.
 | `objects.system(identifier)` | `GET /objects/{identifier}/system` |
 | `objects.cone(identifier, radius=)` | `GET /objects/{identifier}/cone`, paged |
 | `objects.classifications(identifier)` | `GET /objects/{identifier}/classifications` |
+| `objects.exoplanet_candidates(identifier)` | `GET /objects/{identifier}/exoplanet-candidates` |
 | `sky.nearby(ra=, dec=, distance=, radius=)` | `GET /sky/nearby`, paged |
 | `sky.cone(ra=, dec=, radius=)` | `GET /sky/cone`, paged |
 | `sky.match(positions=, radius=)` | `POST /sky/match` |
 | `stars.search(...)`, `stars.bright(...)` | `GET /stars`, `/stars/bright`, paged |
 | `stars.all()` | `GET /stars/all`: the bytes of an Arrow IPC stream (`pyarrow.ipc.open_stream`) |
 | `exoplanets.search(...)` | `GET /exoplanets`, paged |
+| `exoplanets.all()` | `GET /exoplanets/all`: the bytes of an Arrow IPC stream |
+| `exoplanets.candidates(...)` | `GET /exoplanets/candidates`, paged |
+| `exoplanets.candidate(id)` | `GET /exoplanets/candidates/{id}` |
 | `catalogs.list()`, `catalogs.get(id)` | `GET /catalogs`, `/catalogs/{id}` |
 | `catalogs.record(id, key)` | `GET /catalogs/{id}/records/{key}` |
 | `catalogs.cone(id, ra=, dec=, radius=)` | `GET /catalogs/{id}/cone`, paged |

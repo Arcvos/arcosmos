@@ -18,7 +18,7 @@ import {
   type ApiKey, type ApiKeyUsage,
 } from './api-keys-schemas.ts'
 import { ApiError } from './envelope.ts'
-import { API_KEYS_PAGE, generateKey, keyDigest, keyPrefix } from './keys.ts'
+import { API_KEYS_PAGE, issueKey, keyDigest, keyPrefix } from './keys.ts'
 import { apiRoute, createRouter, cursorParam, type V1Env } from './router.ts'
 import { ForbiddenSchema, InvalidRequestSchema, UnsupportedMediaTypeSchema, json } from './schemas.ts'
 import { requireViewer, signInRequired, signedInErrors, signedInOnly } from './session.ts'
@@ -176,13 +176,15 @@ function apiKey({ oauth_client_id, ...row }: KeyRow): ApiKey {
 }
 
 /**
- * Forgets what a revoked connection's app was given: its refresh tokens, so it can't get
- * another access token, and the person's consent, so connecting it again asks again.
- * Access tokens already issued are refused at /mcp once the connection is revoked.
+ * Forgets what a revoked connection's app was given: its refresh tokens, and codes it hasn't
+ * exchanged, so it can't get another access token, and the person's consent, so connecting
+ * it again asks again. A code exchange or a refresh already past those reads the consent
+ * before it gets a connection (../oauth.ts), so the revocation holds for them too. Access
+ * tokens already issued are refused at /mcp once the connection is revoked.
  *
  * Tokens and consent name the person and the app, not the connection, so this runs in the
- * transaction that revokes it. Connecting again waits for that transaction
- * (api_keys_one_connection), so what it deletes is never the next connection's.
+ * transaction that revokes it. Connecting again waits for that transaction, which holds the
+ * account's row (revokeKey), so what it deletes is never the next connection's.
  */
 async function forgetConnection(tx: TransactionSql, keyId: string, clientId: string) {
   const owner = tx`
@@ -190,6 +192,30 @@ async function forgetConnection(tx: TransactionSql, keyId: string, clientId: str
   await tx`delete from auth_oauth_refresh_token where client_id = ${clientId} and user_id = (${owner})`
   await tx`delete from auth_oauth_access_token where client_id = ${clientId} and user_id = (${owner})`
   await tx`delete from auth_oauth_consent where client_id = ${clientId} and user_id = (${owner})`
+  // A code's row is the authorization request as JSON, which names the client and the person.
+  await tx`
+    delete from auth_verification
+    where position(${`"client_id":${JSON.stringify(clientId)}`} in value) > 0
+      and position('"userId":' || to_json((${owner}))::text in value) > 0`
+}
+
+/** Revokes a key, and gives it as it then is. Revoked before, it is left as it was. */
+export async function revokeKey(tx: TransactionSql, id: string): Promise<KeyRow> {
+  // The account first, as a code exchange takes it (connectionForCode in ../oauth.ts), so an
+  // app can't be making this connection again meanwhile. A first-party key has none.
+  await tx`
+    select 1 from accounts where id = (select account_id from api_keys where id = ${id}) for no key update`
+  const [revoked] = await tx<KeyRow[]>`
+    update api_keys set revoked_at = now()
+    where id = ${id} and revoked_at is null
+    returning ${tx(KEY_COLUMNS)}`
+  if (!revoked) {
+    // Revoked before: nothing to do. The app may have been connected again since.
+    const [already] = await tx<KeyRow[]>`select ${tx(KEY_COLUMNS)} from api_keys where id = ${id}`
+    return already
+  }
+  if (revoked.oauth_client_id !== null) await forgetConnection(tx, id, revoked.oauth_client_id)
+  return revoked
 }
 
 function metadata() {
@@ -274,7 +300,8 @@ export const apiKeys = createRouter()
   .openapi(createApiKeyRoute, async (c) => {
     const { name } = c.req.valid('json')
     const { user, account } = await requireViewer(c)
-    const secret = generateKey()
+    // requireViewer checked a session, so the secret that signs sessions is set.
+    const secret = await issueKey(c.env.BETTER_AUTH_SECRET!)
     const [prefix, digest] = [keyPrefix(secret), await keyDigest(secret)]
     const row = await c.var.dbFresh().begin(async (tx) => {
       // Locks the account, so two requests at once can't both pass the limit.
@@ -355,18 +382,6 @@ export const apiKeys = createRouter()
   })
   .openapi(revokeApiKeyRoute, async (c) => {
     const id = await managedKey(c, c.req.valid('param').id)
-    const row = await c.var.dbFresh().begin(async (tx) => {
-      const [revoked] = await tx<KeyRow[]>`
-        update api_keys set revoked_at = now()
-        where id = ${id} and revoked_at is null
-        returning ${tx(KEY_COLUMNS)}`
-      if (!revoked) {
-        // Revoked before: nothing to do. The app may have been connected again since.
-        const [already] = await tx<KeyRow[]>`select ${tx(KEY_COLUMNS)} from api_keys where id = ${id}`
-        return already
-      }
-      if (revoked.oauth_client_id !== null) await forgetConnection(tx, id, revoked.oauth_client_id)
-      return revoked
-    })
+    const row = await c.var.dbFresh().begin((tx) => revokeKey(tx, id))
     return c.json({ data: apiKey(row), metadata: metadata() }, 200)
   })

@@ -82,7 +82,7 @@ export interface Plotted {
   place: Uint8Array;
   /** 1 where its star lies outside the model's range, and is placed at the nearest end. */
   clamped: Uint8Array;
-  /** Its distance from the Sun, light-years; NaN where none is given. */
+  /** Its star's distance from the Sun as the API derives it, light-years; NaN where none is known. */
   distanceLy: Float64Array;
   /** Rows with no starlight, or no host temperature, or only a limit: not plotted. */
   unplotted: number;
@@ -94,7 +94,7 @@ const LY_PER_PC = unit("pc").to(unit("ly"));
 /** Places every planet with a starlight and a host temperature, each a measurement. */
 export function placePlanets(planets: Planets): Plotted {
   const n = planets.count;
-  const { insolation_flux: s, host_effective_temperature: t, radius, distance } = planets.values;
+  const { insolation_flux: s, host_effective_temperature: t, radius } = planets.values;
   const rows = new Uint32Array(n);
   const x = new Float64Array(n);
   const y = new Float64Array(n);
@@ -119,7 +119,7 @@ export function placePlanets(planets: Planets): Plotted {
     starlightCalculated[count] = s.calculated[row];
     place[count] = PLACES.indexOf(habitableZonePlace(flux, temperature));
     clamped[count] = temperature < MODEL_COOLEST || temperature > MODEL_HOTTEST ? 1 : 0;
-    distanceLy[count] = distance.value[row] * LY_PER_PC;
+    distanceLy[count] = planets.hostDistance.value[row] * LY_PER_PC;
     count++;
   }
   return {
@@ -136,6 +136,14 @@ export function placePlanets(planets: Planets): Plotted {
     distanceLy: distanceLy.subarray(0, count),
     unplotted: n - count,
   };
+}
+
+/** How far the archive's distance may be from the derived one before both are shown. */
+export const DISTANCE_TOLERANCE = 0.05;
+
+/** Whether two distances differ enough to show both; false where either is missing. */
+export function distancesDiffer(archive: number, derived: number) {
+  return Math.abs(archive - derived) > DISTANCE_TOLERANCE * derived;
 }
 
 /** The plotted planet for a row of the stream, or -1. */

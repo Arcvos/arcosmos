@@ -102,7 +102,8 @@ export function Controls({
         label="Within"
         hint={
           <Hint label="About the distance">
-            Only planets this near the Sun, by the distance the archive gives their system.
+            Only planets whose star is this near the Sun, by the star's distance as Arcosmos derives
+            it, mostly from its parallax. The archive's own is far off for some nearby stars.
           </Hint>
         }
         steps={DISTANCES.length}

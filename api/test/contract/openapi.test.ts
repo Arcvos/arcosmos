@@ -70,6 +70,7 @@ describe('OpenAPI document', () => {
       ...withErrors('eccentricity'), ...withErrors('orbital_period', 'd'), ...withErrors('radius', 'R_earth'),
       ...withErrors('mass', 'M_earth'), ...withErrors('equilibrium_temperature', 'K'), ...withErrors('distance', 'pc'),
       'mass_basis', 'discovery_method', 'discovery_year',
+      'host_distance pc', 'host_distance_uncertainty pc', 'host_distance_method', 'host_distance_catalog',
     ]
     expect(columns('/stars/all').slice(0, stars.length)).toEqual(stars)
     expect(columns('/exoplanets/all').slice(0, planets.length)).toEqual(planets)

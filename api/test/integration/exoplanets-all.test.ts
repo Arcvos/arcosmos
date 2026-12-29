@@ -35,12 +35,16 @@ describeWithDatabase('GET /exoplanets/all', () => {
       ...Object.keys(QUANTITIES).flatMap((q) =>
         [q, `${q}_error_plus`, `${q}_error_minus`, `${q}_limit`, `${q}_calculated`]),
       'mass_basis', 'discovery_method', 'discovery_year',
+      'host_distance', 'host_distance_uncertainty', 'host_distance_method', 'host_distance_catalog',
     ])
     const unit = (name: string) => table.schema.fields.find((f) => f.name === name)?.metadata.get('unit')
     expect([unit('insolation_flux'), unit('host_log_luminosity'), unit('semi_major_axis'), unit('eccentricity'),
       unit('radius_error_plus')]).toEqual(['S_earth', 'log10(L_sun)', 'AU', undefined, 'R_earth'])
     const catalogs = JSON.parse(table.schema.metadata.get('catalogs') ?? '[]').map((c: { id: string }) => c.id)
-    expect(catalogs).toEqual(['nasa-exoplanet-archive'])
+    const drawnOn = new Set(['nasa-exoplanet-archive'])
+    for (let i = 0; i < table.numRows; i++) if (column('host_distance_catalog').get(i)) drawnOn.add(column('host_distance_catalog').get(i))
+    expect(drawnOn).toContain('simbad')
+    expect([...catalogs].sort()).toEqual([...drawnOn].sort())
     expect(table.schema.metadata.get('api_version')).toBe('v1')
   })
 
@@ -102,5 +106,18 @@ describeWithDatabase('GET /exoplanets/all', () => {
     }
     expect(hosts).toBeGreaterThan(400)
     expect(column('id').nullCount).toBe(0)
+  })
+
+  it('gives each host the derived distance GET /exoplanets gives', async () => {
+    const { body } = await api('/api/v1/exoplanets?sort=host_distance&limit=500')
+    const index = new Map<string, number>()
+    for (let i = 0; i < table.numRows; i++) index.set(column('name').get(i), i)
+    for (const planet of body.data) {
+      const i = index.get(planet.name)!
+      const d = planet.host_distance
+      expect([column('host_distance').get(i), column('host_distance_uncertainty').get(i), column('host_distance_method').get(i),
+        column('host_distance_catalog').get(i)], planet.name)
+        .toEqual([d?.value ?? null, d?.uncertainty?.value ?? null, d?.method ?? null, d?.inputs[0].source.catalog ?? null])
+    }
   })
 })

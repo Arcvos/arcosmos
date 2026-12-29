@@ -708,7 +708,8 @@ export const ApiKeyRequiredSchema = z.object({ error: errorBody('api_key_require
   description: 'The request sent no API key. Every route needs one.',
 })
 export const RateLimitedSchema = z.object({ error: errorBody('rate_limited') }).openapi('RateLimitedError', {
-  description: 'The key made too many requests in a short time. Retry after the seconds `Retry-After` gives.',
+  description: 'The key made too many requests in a short time, or the address sent too many keys that don\'t work. '
+    + 'Retry after the seconds `Retry-After` gives.',
 })
 export const QuotaExceededSchema = z.object({
   error: errorBody('quota_exceeded').extend({

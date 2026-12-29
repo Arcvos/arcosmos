@@ -511,7 +511,8 @@ class RateLimitedErrorBody(TypedDict):
 
 class RateLimitedError(TypedDict):
     """
-    The key made too many requests in a short time. Retry after the seconds `Retry-After` gives.
+    The key made too many requests in a short time, or the address sent too many keys that don't
+    work. Retry after the seconds `Retry-After` gives.
     """
 
     error: RateLimitedErrorBody
@@ -1661,6 +1662,16 @@ class Exoplanet(TypedDict):
     row: the value `distance_min`, `distance_max` and `sort=distance` use. Null when the archive has
     none.
     """
+    host_distance: DerivedValue | None
+    """
+    Derived: the host's distance from the Sun in parsecs, with its method and the measurement it
+    came from: the value `host_distance_min`, `host_distance_max` and `sort=host_distance` use. It
+    is the one `GET /objects/{identifier}` gives the host in `derived` (see the Object schema's
+    `derived`), except that Gaia DR4's parallaxes aren't read: where `inputs` name neither `simbad`
+    nor `literature`, or this is null, that route may give a distance from one. It can differ from
+    `system_distance`, which is as the archive publishes it. Null when no catalog gives the host a
+    usable parallax or a distance, or no host is linked.
+    """
     measurements: list[Measurement]
     """
     Every value the archive publishes for the planet, as `GET /objects/{identifier}` returns them:
@@ -1689,6 +1700,24 @@ class ExoplanetQueryDistanceMin(TypedDict):
 
 
 class ExoplanetQueryDistanceMax(TypedDict):
+    value: float
+    """The value as given."""
+    unit: Literal["pc", "ly"]
+    """The unit as given."""
+    pc: float
+    """The value in pc, the unit it is compared in."""
+
+
+class ExoplanetQueryHostDistanceMin(TypedDict):
+    value: float
+    """The value as given."""
+    unit: Literal["pc", "ly"]
+    """The unit as given."""
+    pc: float
+    """The value in pc, the unit it is compared in."""
+
+
+class ExoplanetQueryHostDistanceMax(TypedDict):
     value: float
     """The value as given."""
     unit: Literal["pc", "ly"]
@@ -1796,6 +1825,8 @@ class ExoplanetQuery(TypedDict):
 
     distance_min: ExoplanetQueryDistanceMin | None
     distance_max: ExoplanetQueryDistanceMax | None
+    host_distance_min: ExoplanetQueryHostDistanceMin | None
+    host_distance_max: ExoplanetQueryHostDistanceMax | None
     radius_min: ExoplanetQueryRadiusMin | None
     radius_max: ExoplanetQueryRadiusMax | None
     mass_min: ExoplanetQueryMassMin | None
@@ -1811,7 +1842,7 @@ class ExoplanetQuery(TypedDict):
     discovery_year_min: int | None
     discovery_year_max: int | None
     calculated: Literal["include", "exclude"]
-    sort: Literal["distance", "name", "radius", "mass", "orbital_period", "equilibrium_temperature", "insolation_flux", "discovery_year"]
+    sort: Literal["distance", "name", "radius", "mass", "orbital_period", "equilibrium_temperature", "insolation_flux", "discovery_year", "host_distance"]
     order: Literal["asc", "desc"]
 
 

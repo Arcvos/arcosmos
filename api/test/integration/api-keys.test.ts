@@ -4,16 +4,17 @@
 //
 // Keys are created as the website creates them: with the test file's first-party key, for
 // someone signed in. Each test signs in its own person, so key limits never collide.
-import { exports } from 'cloudflare:workers'
+import { env, exports } from 'cloudflare:workers'
 import { afterAll, expect, it, vi } from 'vitest'
 import {
   ApiKeyResponseSchema, ApiKeysResponseSchema, KeyLimitReachedSchema,
   NewApiKeyResponseSchema, RevokedApiKeyResponseSchema, SignInRequiredSchema,
 } from '../../src/v1/api-keys-schemas.ts'
-import { KEY_PATTERN, generateKey, keyDigest } from '../../src/v1/keys.ts'
+import { KEY_PATTERN, generateKey, isTagged, keyDigest } from '../../src/v1/keys.ts'
 import { ForbiddenSchema, InvalidApiKeySchema, InvalidRequestSchema } from '../../src/v1/schemas.ts'
+import { CLIENT_KEY } from '../fixture-keys.ts'
 import {
-  allPages, api, closeDatabase, database, describeWithDatabase, expectSchema, postJson, withKey,
+  allPages, api, apiWithBindings, closeDatabase, database, describeWithDatabase, expectSchema, fakeLimiter, postJson, withKey,
 } from '../helpers.ts'
 import { asSignedIn, deleteTestUsers, signIn, type TestSession } from '../sessions.ts'
 
@@ -270,6 +271,29 @@ describeWithDatabase('using a key', () => {
       expect(status, init.method).toBe(403)
       expectSchema(ForbiddenSchema, body)
     }
+  })
+})
+
+describeWithDatabase('an address that sends too many keys that don\'t work', () => {
+  it('gets a 429 for more of them, while every good key sent from it works', async () => {
+    const over = { RL_BAD_KEYS: fakeLimiter(false) }
+    const from = (secret: string) => withKey({ secret }, { headers: { 'cf-connecting-ip': '198.51.100.77' } })
+    const status = async (secret: string) => (await apiWithBindings('/api/v1/catalogs', from(secret), over)).response.status
+
+    // One made before keys were tagged, never sent before from anywhere.
+    const older = await createKey()
+    const untagged = generateKey()
+    await database()`update api_keys set secret_sha256 = ${await keyDigest(untagged)} where id = ${older.id}`
+
+    expect(await status(generateKey())).toBe(401)
+    expect(await status(generateKey())).toBe(429)
+    // The list of older keys is read by now, so a key made since isn't on it.
+    const fresh = await createKey()
+    expect(await isTagged(fresh.secret, env.BETTER_AUTH_SECRET!)).toBe(true)
+    expect(await status(fresh.secret)).toBe(200)
+    expect(await status(untagged)).toBe(200)
+    expect(await status(CLIENT_KEY.secret)).toBe(200)
+    expect(await status(generateKey())).toBe(429)
   })
 })
 

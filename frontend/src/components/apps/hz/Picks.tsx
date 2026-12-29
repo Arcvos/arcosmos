@@ -1,7 +1,7 @@
 // What's picked on the chart, as sections of its card: a planet, one of the Sun's, a searched
 // system's planets and a selected box.
 import { Link } from "@tanstack/react-router";
-import type { Measurement, Uncertainty } from "api/rpc";
+import type { DerivedValue, Measurement, Uncertainty } from "api/rpc";
 import { cn } from "cn";
 import { DownloadIcon, FileTextIcon, LoaderCircleIcon, OrbitIcon } from "lucide-react";
 import { roundToSignificant } from "@arcosmos/astronomy";
@@ -23,6 +23,7 @@ import { saveFile } from "#/lib/csv";
 import { idPath } from "#/lib/object-paths";
 import { objectLink } from "#/lib/object-routes";
 import {
+  distancesDiffer,
   isConservative,
   isOptimistic,
   MODEL_COOLEST,
@@ -38,7 +39,7 @@ import {
   type Plotted,
 } from "./chart";
 import { selectionCsv } from "./export";
-import type { Column } from "./planets";
+import type { Column, Planets } from "./planets";
 import type { SolarPlanet } from "./solar";
 import type { PapersState } from "./usePapers";
 
@@ -87,6 +88,66 @@ function Zone({ place, clamped }: { place: (typeof PLACES)[number]; clamped: boo
 /** The archive's measurement of a quantity in a record, its paper's link beside the value. */
 function archiveValue(measurements: Measurement[] | undefined, quantity: string) {
   return measurements?.find((m) => m.quantity === quantity && m.source.catalog === ARCHIVE);
+}
+
+/** The star's distance as the API derives it, as a measurement would give it; null where there's none. */
+function derivedDistance({ hostDistance: d }: Planets, row: number) {
+  if (!Number.isFinite(d.value[row])) return null;
+  const sigma = d.uncertainty[row];
+  const uncertainty: Uncertainty | null = Number.isFinite(sigma)
+    ? { kind: "symmetric", value: sigma }
+    : null;
+  return { value: d.value[row], unit: "pc", uncertainty };
+}
+
+/** A catalog's name, by its id. */
+function catalogName({ catalogs }: Planets, id: string | null) {
+  return catalogs.find((c) => c.id === id)?.name ?? id ?? "";
+}
+
+/** The derived distance in the star's own record, where that comes from another catalog than the chart's. */
+function pageDistance(papers: PapersState | null, catalog: string | null): DerivedValue | null {
+  const host = papers?.status === "done" ? papers.answer.host : null;
+  if (!host || !("data" in host)) return null;
+  const distance = host.data.derived.find((d) => d.quantity === "distance");
+  return distance && distance.inputs[0]?.source.catalog !== catalog ? distance : null;
+}
+
+/**
+ * Where the picked planet's distance isn't the whole story: the archive's, when it differs from
+ * the derived one, and the star's own page's, when Gaia DR4 gives it one there.
+ */
+function OtherDistances({
+  planets,
+  row,
+  papers,
+}: {
+  planets: Planets;
+  row: number;
+  papers: PapersState | null;
+}) {
+  const archive = planets.values.distance;
+  const onPage = pageDistance(papers, planets.hostDistance.catalog[row]);
+  return (
+    <>
+      {distancesDiffer(archive.value[row], planets.hostDistance.value[row]) && (
+        <p className={FINE_PRINT}>
+          The archive gives this system's distance as{" "}
+          {lightYearsText({ ...published(archive, row), unit: "pc" })} light-years. The chart goes
+          by the star's own, from {catalogName(planets, planets.hostDistance.catalog[row])}.
+        </p>
+      )}
+      {onPage && (
+        <p className={FINE_PRINT}>
+          The star's own page gives {lightYearsText(onPage)} light-years, by a parallax from{" "}
+          {onPage.inputs[0].source.catalog === "gaia-dr4"
+            ? "Gaia DR4"
+            : onPage.inputs[0].source.catalog}
+          , which the chart's list of planets doesn't read.
+        </p>
+      )}
+    </>
+  );
 }
 
 /**
@@ -169,9 +230,9 @@ export function PlanetPick({
     v.semi_major_axis.value[row],
   );
   const differs = starlightDiffers(v.insolation_flux.value[row], fromOrbit);
-  const lightYears = Number.isFinite(v.distance.value[row])
-    ? lightYearsText({ ...published(v.distance, row), unit: "pc" }).split(" ± ")
-    : null;
+  const distance = derivedDistance(planets, row);
+  const lightYears = distance && lightYearsText(distance).split(" ± ");
+  const distanceFrom = catalogName(planets, planets.hostDistance.catalog[row]);
 
   const facts: Fact[] = [
     {
@@ -215,7 +276,11 @@ export function PlanetPick({
       label: "Distance",
       value: lightYears ? `${lightYears[0]} ly` : "—",
       extra: lightYears?.[1] && `± ${lightYears[1]}`,
-      source: "The archive's distance to the system, in light-years, rounded to its uncertainty.",
+      source: distance
+        ? planets.hostDistance.method[row] === "parallax"
+          ? `The star's distance as the Arcosmos API derives it, from the parallax in ${distanceFrom}, rounded to its uncertainty.`
+          : `No catalog has a good enough parallax for the star, so this is the distance ${distanceFrom} publishes, rounded to its uncertainty.`
+        : "No catalog gives the star a distance.",
     },
   ];
 
@@ -268,6 +333,7 @@ export function PlanetPick({
       )}
 
       <Facts facts={facts} columns={2} />
+      <OtherDistances planets={planets} row={row} papers={papers} />
       <Zone place={place} clamped={plotted.clamped[index] === 1} />
 
       {differs && (
@@ -465,7 +531,7 @@ export function SelectionPick({
         type="button"
         className={PLAIN_BUTTON}
         disabled={selected.total === 0}
-        title="The selected planets as a CSV file: the archive's starlight, star temperature, radius and distance as published, with each planet's place against its star's zone"
+        title="The selected planets as a CSV file: the archive's starlight, star temperature, radius and distance as published, its star's derived distance, and each planet's place against its star's zone"
         onClick={() =>
           saveFile(selectionCsv(plotted, mask, selection), "habitable-zone-selection.csv")
         }

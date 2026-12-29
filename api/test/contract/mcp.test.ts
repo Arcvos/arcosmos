@@ -38,7 +38,8 @@ const PARAMETERS: Record<string, { required: string[]; optional: string[] }> = {
   search_exoplanets: {
     required: [],
     optional: [
-      'distance_min', 'distance_max', 'radius_min', 'radius_max', 'mass_min', 'mass_max', 'mass_basis',
+      'distance_min', 'distance_max', 'host_distance_min', 'host_distance_max', 'radius_min', 'radius_max',
+      'mass_min', 'mass_max', 'mass_basis',
       'orbital_period_min', 'orbital_period_max', 'equilibrium_temperature_min', 'equilibrium_temperature_max',
       'insolation_flux_min', 'insolation_flux_max', 'discovery_method', 'discovery_year_min', 'discovery_year_max',
       'calculated', 'sort', 'order', 'limit', 'cursor', 'detail',

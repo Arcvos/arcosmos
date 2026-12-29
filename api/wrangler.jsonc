@@ -110,6 +110,17 @@
 			}
 		},
 		{
+			// API keys that don't work, by the caller's address (src/v1/key-guard.ts). Asked only once a
+			// key has been looked up and refused, so a good key never counts. BAD_KEYS there repeats
+			// the limit.
+			"name": "RL_BAD_KEYS",
+			"namespace_id": "1011",
+			"simple": {
+				"limit": 30,
+				"period": 60
+			}
+		},
+		{
 			// Sign-in traffic (/auth/*, src/auth.ts), by the visitor's address.
 			"name": "RL_SIGN_IN",
 			"namespace_id": "1007",

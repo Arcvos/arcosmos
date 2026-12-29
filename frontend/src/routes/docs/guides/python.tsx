@@ -15,8 +15,8 @@ export const Route = createFileRoute("/docs/guides/python")({
   component: PythonGuide,
 });
 
-// Each snippet was type-checked with mypy (strict) against packages/python-sdk and run
-// against the local API on 2026-12-06; the comments are what it printed.
+// Each snippet was type-checked with mypy (strict) against arcosmos 0.2.0 and run against the
+// production API on 2026-12-29; the comments are what it printed.
 
 const PIP = `pip install "arcosmos[astropy]"`;
 
@@ -34,15 +34,17 @@ const FIRST = `answer = astro.objects.get("Betelgeuse")
 star = answer["data"]
 
 print(star["canonical_name"], star["object_type"])  # Betelgeuse star
-print(len(star["identifiers"]), len(star["measurements"]))  # 45 25
+print(len(star["identifiers"]), len(star["measurements"]))  # 45 41
 
 for m in star["measurements"]:
     if m["quantity"] == "parallax":
         print(m["value"], m["unit"], m["uncertainty"], m["source"]["catalog"])
 # 6.55 mas {'kind': 'symmetric', 'value': 0.83} hipparcos
+# 5.8 mas {'kind': 'symmetric', 'value': 0.4} literature
+# 4.51 mas {'kind': 'symmetric', 'value': 0.8} literature
 # 6.55 mas {'kind': 'symmetric', 'value': 0.83} simbad
 
-print([c["id"] for c in answer["metadata"]["catalogs"]])  # ['hipparcos', 'jmdc', 'jsdc', 'simbad']`;
+print([c["id"] for c in answer["metadata"]["catalogs"]])  # ['hipparcos', 'jmdc', 'jsdc', 'literature', 'simbad']`;
 
 const TYPES = `from arcosmos.types import Measurement, Object
 

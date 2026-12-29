@@ -26,6 +26,12 @@ export const MCP_SCOPE = 'data:read'
 /** The access token's claim naming its connection: the id of the key it acts as. */
 export const CONNECTION_CLAIM = 'arcosmos_connection'
 
+/** What a connection needs of the client it is for. */
+interface OAuthClient {
+  clientId: string
+  name?: string | null
+}
+
 export interface OAuthBindings {
   /**
    * The MCP endpoint's address, as tokens name it in their audience:
@@ -64,43 +70,81 @@ function fetchClientMetadataResource(input: RequestInfo | URL, init?: RequestIni
 /** Replaced by tests, which can't reach a client's real metadata document. */
 export const clientMetadata = { fetch: fetchClientMetadataResource }
 
+/** How far apart the clocks that date a consent and its first token may be. */
+const CLOCKS_AGREE = '1 second'
+
+const revoked = () => new APIError('BAD_REQUEST', {
+  error: 'invalid_grant',
+  error_description: 'This connection was revoked. Connect Arcosmos again.',
+})
+
 /**
- * The connection a client's tokens act as, for this person: found, or made on the first
- * code exchange. A refresh never makes one, so revoking a connection ends the client's
- * access until the person allows it again.
+ * How the provider stores a refresh token or a code: its SHA-256 in base64url. It's the
+ * provider's own default, given to it from here so refreshedConnection finds the same row.
  */
-async function connectionFor(
-  sql: Sql, user: { id: string; name: string; email: string }, client: { clientId: string; name?: string | null }, create: boolean,
-): Promise<string> {
-  const userId = user.id
-  const find = () => sql<{ id: string }[]>`
-    select k.id from api_keys k
-    join accounts a on a.id = k.account_id and a.personal_user_id = ${userId}
-    where k.oauth_client_id = ${client.clientId} and k.revoked_at is null`
-  const [found] = await find()
-  if (found) return found.id
-  if (!create) {
-    throw new APIError('BAD_REQUEST', {
-      error: 'invalid_grant',
-      error_description: 'This connection was revoked. Connect Arcosmos again.',
-    })
-  }
+export async function storedToken(token: string): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)))
+  return btoa(String.fromCharCode(...digest)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+// Revoking a connection (revokeKey in v1/api-keys.ts) also deletes the person's consent, the
+// app's refresh tokens and its codes. The provider reads a code or a refresh token, asks here
+// for the connection, then writes the new refresh token, each a statement of its own. So a
+// revocation can come between any two, and it has to win
+// (formal/models/connection.tla.ts, test/unit/oauth-revoke.test.ts):
+//
+// - A code exchange makes a connection only while the person's consent stands, holding the
+//   account's row, which revoking takes first too. One goes wholly before the other.
+// - A refresh token written just after its connection was revoked stays in the table. It is
+//   older than any consent the person gives later, so it never works again.
+//   The provider dates both to the second, by a Worker's clock, and a token can follow its
+//   consent at once. So one dated a second earlier still counts (CLOCKS_AGREE).
+
+/**
+ * The connection a code exchange's tokens act as, for this person: found, or made the first
+ * time. Refused once the person has revoked the app since allowing it.
+ */
+async function connectionForCode(sql: Sql, user: { id: string; name: string; email: string }, client: OAuthClient): Promise<string> {
   // Made here if the person has never needed it before (auth.ts makes it at first sign-in).
   const account = await personalAccount(sql, user)
   const secret = generateKey()
+  const digest = await keyDigest(secret)
   const name = (client.name?.trim() || client.clientId).slice(0, 100)
-  try {
-    const [row] = await sql<{ id: string }[]>`
+  return sql.begin(async (tx) => {
+    // Each statement after this sees what a revocation it waited for has done.
+    const [held] = await tx`select 1 from accounts where id = ${account.id} for no key update`
+    const [allowed] = await tx`
+      select 1 from auth_oauth_consent where client_id = ${client.clientId} and user_id = ${user.id} limit 1`
+    if (!held || !allowed) throw revoked()
+    const [found] = await tx<{ id: string }[]>`
+      select id from api_keys
+      where account_id = ${account.id} and oauth_client_id = ${client.clientId} and revoked_at is null`
+    if (found) return found.id
+    const [made] = await tx<{ id: string }[]>`
       insert into api_keys (account_id, name, prefix, secret_sha256, oauth_client_id)
-      values (${account.id}, ${name}, ${keyPrefix(secret)}, ${await keyDigest(secret)}, ${client.clientId})
+      values (${account.id}, ${name}, ${keyPrefix(secret)}, ${digest}, ${client.clientId})
       returning id`
-    return row!.id
-  } catch (err) {
-    // Two code exchanges at once: the other one made it (api_keys_one_connection).
-    const [made] = await find()
-    if (made) return made.id
-    throw err
-  }
+    return made!.id
+  })
+}
+
+/**
+ * The connection a refresh's tokens act as. A refresh never makes one, so revoking a
+ * connection ends the client's access until the person allows it again, and a refresh token
+ * from before then doesn't count as the new connection's.
+ */
+async function refreshedConnection(sql: Sql, user: { id: string }, client: OAuthClient, refreshToken: string): Promise<string> {
+  const [found] = await sql<{ id: string }[]>`
+    select k.id from api_keys k
+    join accounts a on a.id = k.account_id and a.personal_user_id = ${user.id}
+    join auth_oauth_consent c on c.client_id = k.oauth_client_id and c.user_id = a.personal_user_id
+    join auth_oauth_refresh_token t on t.client_id = c.client_id and t.user_id = c.user_id
+      and t.created_at >= c.created_at - ${CLOCKS_AGREE}::interval
+    where k.oauth_client_id = ${client.clientId} and k.revoked_at is null
+      and t.token = ${await storedToken(refreshToken)}
+    limit 1`
+  if (!found) throw revoked()
+  return found.id
 }
 
 /** Whether this Worker serves OAuth for /mcp. */
@@ -143,6 +187,7 @@ export function oauthPlugins(env: OAuthBindings & { MCP_URL: string }, sql: Sql)
       // OAuth 2.1, no OpenID Connect: a client needs an access token, not the person's identity.
       grantTypes: ['authorization_code', 'refresh_token'],
       accessTokenExpiresIn: 3600,
+      storeTokens: { hash: storedToken },
       // Clients that don't publish a metadata document (cimd, below) register themselves, as
       // most MCP clients still do (RFC 7591). Registering grants nothing: the person still
       // signs in and allows the client, on a page that shows where it will send them back.
@@ -157,9 +202,11 @@ export function oauthPlugins(env: OAuthBindings & { MCP_URL: string }, sql: Sql)
       resourcePrivileges: () => false,
       extensions: [{
         claims: {
-          accessToken: async ({ user, client, grantType }) => {
+          accessToken: async ({ ctx, user, client, grantType }) => {
             if (!user) return {}
-            const id = await connectionFor(sql, user, client, grantType === 'authorization_code')
+            const id = grantType === 'authorization_code'
+              ? await connectionForCode(sql, user, client)
+              : await refreshedConnection(sql, user, client, String(ctx.body?.refresh_token ?? ''))
             return { [CONNECTION_CLAIM]: id }
           },
         },

@@ -186,6 +186,25 @@ for planet in page.data:
     print(planet["name"], planet["host"] and planet["host"]["name"])
 # Proxima Cen b Proxima Cen, Proxima Cen d Proxima Cen, Barnard b Barnard's star, …`,
   },
+  nearbyExoplanets: {
+    request: {
+      path: "/exoplanets",
+      query: { host_distance_max: "10 ly", sort: "host_distance" },
+    },
+    ts: `const page = await astro.exoplanets.search({
+  host_distance_max: "10 ly",
+  sort: "host_distance",
+});
+for (const { name, host_distance, system_distance } of page.data) {
+  console.log(name, host_distance?.value, system_distance?.value); // both in pc
+}
+// Proxima Cen b 1.3019705975979945 1.30119, …, GJ 411 b 2.546130149516401 5.675773, …`,
+    python: `page = astro.exoplanets.search(host_distance_max="10 ly", sort="host_distance")
+for planet in page.data:
+    derived, archive = planet["host_distance"], planet["system_distance"]
+    print(planet["name"], derived and derived["value"], archive and archive["value"])  # both in pc
+# Proxima Cen b 1.3019705975979945 1.30119, …, GJ 411 b 2.546130149516401 5.675773, …`,
+  },
   temperate: {
     request: {
       path: "/exoplanets",
@@ -296,7 +315,7 @@ print(quantity(data["distance"]).to("ly"))  # 9.352836842249124 ± 0.03194589063
 })) {
   console.log(star.object?.canonical_name, star.photometry.absolute_g_mag?.value);
 }
-// Sirius B 11.39145351662943, van Maanen's Star 14.124832579641176, …`,
+// Sirius B 11.39145351662943, van Maanen's Star 14.124832579641179, …`,
     python: `for star in astro.stars.search(
     distance_max="10 pc",
     absolute_g_mag_min="10 mag",
@@ -304,7 +323,7 @@ print(quantity(data["distance"]).to("ly"))  # 9.352836842249124 ± 0.03194589063
 ):
     absolute_g = star["photometry"]["absolute_g_mag"]
     print(star["object"] and star["object"]["canonical_name"], absolute_g and absolute_g["value"])
-# Sirius B 11.39145351662943, van Maanen's Star 14.124832579641176, …`,
+# Sirius B 11.39145351662943, van Maanen's Star 14.124832579641179, …`,
   },
 
   // --- Cone search and cross-match -------------------------------------------------------

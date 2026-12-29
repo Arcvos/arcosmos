@@ -9,14 +9,18 @@
 // without one is a 401 `api_key_required`; a malformed, unknown or revoked key is a 401
 // `invalid_api_key`, so a client never mistakes a broken key for working access.
 //
+// A key that doesn't work costs one lookup, and an address that keeps sending such keys is
+// soon refused without one (key-guard.ts). A good key is never refused for it.
+//
 // Arcosmos's own apps call the API with first-party keys (api_keys.client), which may say
 // which visitor and which app a request is for (first-party.ts).
-import type { MiddlewareHandler } from 'hono'
+import type { Context, MiddlewareHandler } from 'hono'
 import { ApiError } from './envelope.ts'
 import {
-  APP_HEADER, SESSION_HEADER, VISITOR_HEADER, appHeader, sessionHeader, visitorHeader,
+  APP_HEADER, SESSION_HEADER, VISITOR_HEADER, appHeader, sessionHeader, visitorAddress, visitorHeader,
 } from './first-party.ts'
-import { findKey, findKeyById, type AccountQuota, type KeyRecord } from './key-lookup.ts'
+import { BAD_KEYS, KeyGuard, type Refusal } from './key-guard.ts'
+import { findKey, findKeyById, untaggedKeys, type AccountQuota, type KeyRecord } from './key-lookup.ts'
 import { periodOf } from './period.ts'
 import type { V1Env } from './router.ts'
 
@@ -65,6 +69,33 @@ export function generateKey(): string {
     }
   }
   return KEY_PREFIX + chars.join('')
+}
+
+/** How many of a key's last characters are its tag (issueKey). */
+const TAG_LENGTH = 6
+
+/** The tag of a key's other characters: a MAC under the Worker's secret, in the key's alphabet. */
+async function tagOf(body: string, secret: string): Promise<string> {
+  const encoder = new TextEncoder()
+  const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const mac = new DataView(await crypto.subtle.sign('HMAC', key, encoder.encode(`arcosmos api key: ${body}`)))
+  return Array.from({ length: TAG_LENGTH }, (_, i) => ALPHABET[mac.getUint32(i * 4) % 62]).join('')
+}
+
+/**
+ * A new key to give someone. Its last six characters are a tag of the other 26 (154 random
+ * bits), so the API can tell a key it made from an invented one without the database
+ * (key-guard.ts). The tag proves nothing else: every key is looked up. `secret` is
+ * BETTER_AUTH_SECRET; keys tagged under an earlier one work as those made before tags do.
+ */
+export async function issueKey(secret: string): Promise<string> {
+  const body = generateKey().slice(0, -TAG_LENGTH)
+  return body + await tagOf(body, secret)
+}
+
+/** Whether a key carries the tag issueKey gives. */
+export async function isTagged(key: string, secret: string): Promise<boolean> {
+  return await tagOf(key.slice(0, -TAG_LENGTH), secret) === key.slice(-TAG_LENGTH)
 }
 
 /** The key's SHA-256 in hex, as api_keys.secret_sha256 stores it. */
@@ -132,6 +163,28 @@ export class FirstPartyKeys {
 }
 
 const firstPartyKeys = new FirstPartyKeys()
+const guard = new KeyGuard()
+
+function refusedKey(why: Refusal) {
+  return invalidKey(why === 'revoked'
+    ? 'This API key was revoked. Create a new one.'
+    : 'Arcosmos issued no such key. Check that it was copied whole.')
+}
+
+/**
+ * Refuses a key from an address that has sent too many that don't work, without looking it
+ * up, unless it may be a good one (key-guard.ts).
+ */
+async function admitKey(c: Context<V1Env>, key: string, digest: string, now: number): Promise<void> {
+  const secret = c.env.BETTER_AUTH_SECRET
+  // Without a secret no key is tagged, so a new one couldn't be told from an invented one.
+  if (!secret || await isTagged(key, secret)) return
+  if (await guard.known.has(digest, now, () => untaggedKeys(c.var.dbFresh))) return
+  throw new ApiError(429, 'rate_limited',
+    `Too many requests from this address sent API keys that don't work, and this key isn't one Arcosmos knows. `
+    + `Check the key, wait ${BAD_KEYS.windowSeconds} seconds, then try again.`,
+    undefined, { 'Retry-After': String(BAD_KEYS.windowSeconds) })
+}
 
 /** The key each request the API makes for a connection acts as, keyed by the request (actAs). */
 const actingKeys = new WeakMap<Request, string>()
@@ -149,7 +202,8 @@ export function actAs(request: Request, keyId: string): Request {
 /**
  * Middleware that requires a good key and sets `apiKey`. One indexed lookup per request,
  * on the uncached database client, so a revoked key is refused at once; a first-party key
- * is looked up once a minute per isolate instead (FirstPartyKeys).
+ * is looked up once a minute per isolate instead (FirstPartyKeys), and so is one that was
+ * refused (key-guard.ts).
  */
 export const authenticate: MiddlewareHandler<V1Env> = async (c, next) => {
   const now = Date.now()
@@ -164,10 +218,21 @@ export const authenticate: MiddlewareHandler<V1Env> = async (c, next) => {
         `Every request needs an API key, sent as \`Authorization: Bearer <key>\`. Create one at ${API_KEYS_PAGE}.`)
     }
     const digest = await keyDigest(key)
-    row = await firstPartyKeys.lookup(digest, now, () => findKey(c.var.dbFresh, digest, periodOf(new Date(now))))
+    const refused = guard.refusal(digest, now)
+    if (refused) throw refusedKey(refused)
+    // Cloudflare sets the header, replacing anything a client sends. The website's requests,
+    // over a service binding, have none, and are never refused for it.
+    const address = visitorAddress(c.req.header('cf-connecting-ip') ?? '')
+    row = await firstPartyKeys.lookup(digest, now, async () => {
+      if (address !== null && guard.isFlooding(address, now)) await admitKey(c, key, digest, now)
+      return findKey(c.var.dbFresh, digest, periodOf(new Date(now)))
+    })
+    if (!row || row.revoked_at) {
+      await guard.refuse(digest, row ? 'revoked' : 'unknown', address, c.env.RL_BAD_KEYS, now)
+    }
   }
-  if (!row) throw invalidKey('Arcosmos issued no such key. Check that it was copied whole.')
-  if (row.revoked_at) throw invalidKey('This API key was revoked. Create a new one.')
+  if (!row) throw refusedKey('unknown')
+  if (row.revoked_at) throw refusedKey('revoked')
   // Only a first-party key speaks for its visitors; from any other key the headers are ignored.
   const firstParty = row.client !== null
   c.set('apiKey', {

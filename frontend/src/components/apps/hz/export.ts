@@ -1,6 +1,6 @@
 // The selected planets as a CSV file, for a lab report or a spreadsheet: the archive's
-// values as the chart holds them, which are its doubles as published, and where the chart
-// places each against its star's zone (Kopparapu et al. 2014).
+// values as the chart holds them, which are its doubles as published, where the chart
+// places each against its star's zone (Kopparapu et al. 2014), and its star's derived distance.
 import { textCell } from "#/lib/csv";
 import {
   inBox,
@@ -39,6 +39,10 @@ export const CSV_COLUMNS = [
   "distance_pc",
   "discovery_method",
   "discovery_year",
+  "host_distance_pc",
+  "host_distance_uncertainty_pc",
+  "host_distance_method",
+  "host_distance_catalog",
 ];
 
 /**
@@ -46,9 +50,12 @@ export const CSV_COLUMNS = [
  * order. `size_class` is by the radius's value; `radius_calculated` says where the archive
  * calculated it from the mass. `zone_place` is @arcosmos/astronomy's word for where the
  * planet's starlight puts it, at the nearest end's zone where `host_outside_model_range`.
+ * `distance_pc` is the archive's; the `host_distance` columns are the API's derived distance,
+ * which the chart filters by, as computed.
  */
 export function selectionCsv(p: Plotted, mask: Uint8Array, box: Box | null) {
   const { planets } = p;
+  const { hostDistance } = planets;
   const { insolation_flux: s, host_effective_temperature: t, radius, distance } = planets.values;
   const lines = [CSV_COLUMNS.join(",")];
   for (let i = 0; i < p.count; i++) {
@@ -79,6 +86,10 @@ export function selectionCsv(p: Plotted, mask: Uint8Array, box: Box | null) {
         number(distance.value[row]),
         planets.method[row] ?? "",
         planets.year[row] === null ? "" : String(planets.year[row]),
+        number(hostDistance.value[row]),
+        number(hostDistance.uncertainty[row]),
+        hostDistance.method[row] ?? "",
+        hostDistance.catalog[row] ?? "",
       ].join(","),
     );
   }

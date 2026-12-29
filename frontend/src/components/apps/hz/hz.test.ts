@@ -5,6 +5,7 @@ import {
   BAND_TEMPERATURES,
   boxOf,
   census,
+  distancesDiffer,
   HOME,
   indexOfId,
   inView,
@@ -35,7 +36,10 @@ interface TestPlanet {
   radiusCalculated?: boolean;
   starlightCalculated?: boolean;
   starlightLimit?: boolean;
+  /** Its star's derived distance. */
   distancePc?: number;
+  /** The archive's, where it differs. */
+  archivePc?: number;
   method?: string;
 }
 
@@ -57,7 +61,7 @@ function planetsOf(list: TestPlanet[]): Planets {
     values.host_effective_temperature.value[i] = p.temperature ?? NaN;
     values.radius.value[i] = p.radius ?? NaN;
     values.radius.calculated[i] = p.radiusCalculated ? 1 : 0;
-    values.distance.value[i] = p.distancePc ?? NaN;
+    values.distance.value[i] = p.archivePc ?? p.distancePc ?? NaN;
   });
   return {
     count: n,
@@ -66,6 +70,12 @@ function planetsOf(list: TestPlanet[]): Planets {
     hostId: list.map(() => null),
     hostName: list.map(() => null),
     values,
+    hostDistance: {
+      value: Float64Array.from(list, (p) => p.distancePc ?? NaN),
+      uncertainty: new Float64Array(n).fill(NaN),
+      method: list.map((p) => (p.distancePc ? "parallax" : null)),
+      catalog: list.map((p) => (p.distancePc ? "simbad" : null)),
+    },
     massBasis: list.map(() => null),
     method: list.map((p) => p.method ?? null),
     year: list.map(() => null),
@@ -310,6 +320,37 @@ describe("the search", () => {
     expect(back?.yHi).toBe(6000);
     expect(selectionOf("1,1,3000,6000")).toBeNull();
     expect(selectionOf("1,-2,3000,6000")).toBeNull();
+  });
+});
+
+describe("distance", () => {
+  // Lalande 21185, as the archive and SIMBAD's parallax place it.
+  const p = placePlanets(
+    planetsOf([
+      { name: "GJ 411 b", starlight: 3.13, temperature: 3719, distancePc: 2.546, archivePc: 5.676 },
+      { name: "Nowhere b", starlight: 1, temperature: 5000 },
+    ]),
+  );
+
+  it("filters by the star's derived distance, not the archive's", () => {
+    expect([...visibility(p, { ...NO_FILTERS, maxDistanceLy: 10 })]).toEqual([1, 0]);
+    expect([...visibility(p, { ...NO_FILTERS, maxDistanceLy: 5 })]).toEqual([0, 0]);
+  });
+
+  it("writes both to the CSV", () => {
+    const [header, row] = selectionCsv(p, visibility(p, NO_FILTERS), null)
+      .split("\r\n")
+      .map((line) => line.split(","));
+    expect(row[header.indexOf("distance_pc")]).toBe("5.676");
+    expect(row[header.indexOf("host_distance_pc")]).toBe("2.546");
+    expect(row[header.indexOf("host_distance_catalog")]).toBe("simbad");
+  });
+
+  it("shows both only past 5%", () => {
+    expect(distancesDiffer(5.676, 2.546)).toBe(true);
+    expect(distancesDiffer(10.4, 10)).toBe(false);
+    expect(distancesDiffer(NaN, 10)).toBe(false);
+    expect(distancesDiffer(10, NaN)).toBe(false);
   });
 });
 

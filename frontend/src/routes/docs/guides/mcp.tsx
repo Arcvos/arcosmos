@@ -40,7 +40,8 @@ const MCP_JSON = `{
 const CONNECTORS_HELP =
   "https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp";
 
-// Trimmed from get_object's answer for Betelgeuse, from the local API on 2026-12-12.
+// Trimmed from get_object's answer for Betelgeuse, as the production API's
+// data gives it on 2026-12-29.
 const BETELGEUSE = {
   object: {
     id: "ef957432-56ce-418c-b315-f03357c83dac",
@@ -98,7 +99,7 @@ const BETELGEUSE = {
     {
       id: "simbad",
       name: "SIMBAD",
-      release: "2026-10-14",
+      release: "2026-10-14.2",
       license: "ODbL 1.0 (Open Database License)",
       citation:
         "This research has made use of the SIMBAD database, operated at CDS, Strasbourg, France (Wenger et al. 2000, A&AS 143, 9).",
@@ -272,7 +273,7 @@ function McpGuide() {
         </List>
         <Answer
           value={BETELGEUSE}
-          caption="Part of get_object's answer for Betelgeuse: 4.3 KB in all, 18 KB in full"
+          caption="Part of get_object's answer for Betelgeuse: 6.4 KB in all, 26.5 KB in full"
         />
       </PageSection>
 

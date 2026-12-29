@@ -13,8 +13,12 @@ import { V1_BASE } from '../v1/index.ts'
 import { actAs } from '../v1/keys.ts'
 import { markVia } from '../v1/usage.ts'
 
-/** The headers of an MCP request that its tools' requests carry too, besides Authorization. */
-export const FORWARDED_HEADERS = [VISITOR_HEADER, APP_HEADER]
+/**
+ * The headers of an MCP request that its tools' requests carry too, besides Authorization. The
+ * caller's address is among them, so keys that don't work are counted against it here too
+ * (key-guard.ts).
+ */
+export const FORWARDED_HEADERS = [VISITOR_HEADER, APP_HEADER, 'cf-connecting-ip']
 
 /** The headers a tool's requests send: the caller's Authorization, and those of FORWARDED_HEADERS it sent. */
 export function callerHeaders(request: Request): Record<string, string> {
@@ -48,7 +52,7 @@ export class Api {
     private readonly fetch: AppFetch,
     /** The origin the MCP request came to, so the inner requests share the response cache's keys. */
     private readonly origin: string,
-    /** The caller's Authorization header, and the first-party headers it sent (callerHeaders). */
+    /** The caller's Authorization header, and those of FORWARDED_HEADERS it sent (callerHeaders). */
     private readonly headers: Record<string, string>,
     /** The tool, for the requests dataset. */
     private readonly tool: string,

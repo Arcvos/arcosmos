@@ -51,7 +51,8 @@ class NotFoundError(ArcosmosError):
 
 class RateLimitedError(ArcosmosError):
     """
-    The key made too many requests in a short time. Retry after the seconds `Retry-After` gives.
+    The key made too many requests in a short time, or the address sent too many keys that don't
+    work. Retry after the seconds `Retry-After` gives.
     """
 
     code: str = "rate_limited"

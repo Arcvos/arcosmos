@@ -2,6 +2,7 @@
 // Apache Arrow stream of about 6,500 rows that this site relays at PLANETS_URL. Read once per
 // page load and kept as columns, one array per quantity, with no object per planet. Values
 // are the archive's doubles as published: never rounded, NaN where the archive gives none.
+// The host's distance is the API's own, derived.
 import { useEffect, useState } from "react";
 import type { CatalogInfo } from "api/rpc";
 
@@ -54,6 +55,21 @@ export const UNITS: Record<QuantityName, string | null> = {
   distance: "pc",
 };
 
+/**
+ * Each planet's host's distance from the Sun as the API derives it (`host_distance` in GET
+ * /exoplanets), parsecs: SIMBAD's parallax for most hosts. The archive's own `distance` is far
+ * off for some (Lalande 21185: 5.68 pc, against 2.55). NaN where nothing gives one.
+ */
+export interface HostDistance {
+  value: Float64Array;
+  /** One sigma; NaN where none is known. */
+  uncertainty: Float64Array;
+  /** How it was derived: `parallax` or `published_distance`, null where there's none. */
+  method: (string | null)[];
+  /** The id of the catalog it came from, null where there's none. */
+  catalog: (string | null)[];
+}
+
 export interface Planets {
   count: number;
   /** The planet's Arcosmos object id, null where none is linked. */
@@ -63,6 +79,7 @@ export interface Planets {
   hostId: (string | null)[];
   hostName: (string | null)[];
   values: Record<QuantityName, Column>;
+  hostDistance: HostDistance;
   /** What `mass` is (`mass`, `msini`, `mass_radius_relation`), null where there's none. */
   massBasis: (string | null)[];
   /** How it was found, in GET /exoplanets's words (`transit`), null where none is given. */
@@ -139,6 +156,12 @@ export async function readPlanets(stream: Uint8Array): Promise<Planets> {
     hostId: each("host_id", text),
     hostName: each("host_name", text),
     values,
+    hostDistance: {
+      value: floats("host_distance"),
+      uncertainty: floats("host_distance_uncertainty"),
+      method: each("host_distance_method", text),
+      catalog: each("host_distance_catalog", text),
+    },
     massBasis: each("mass_basis", text),
     method: each("discovery_method", text),
     year: each("discovery_year", (v) => (typeof v === "number" ? v : null)),

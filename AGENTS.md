@@ -417,8 +417,7 @@ this file win.
         differ (`scripts/sdk-versions.mjs`, which also runs alone and prints them).
       - Only plain `x.y.z` versions: npm and PyPI write a pre-release differently
         (`0.2.0-beta.1`, `0.2.0b1`), so those wait until one is needed.
-      - The cost: a release can carry nothing new for one language (0.1.1 changes only the
-        npm READMEs).
+      - The cost: a release can carry nothing new for one language.
     - **0.1.0 went out on 2026-12-10,** to TestPyPI then PyPI, through the workflow. PyPI
       keeps an attestation naming `Arcvos/arcosmos`, `release-python.yml` and the `pypi`
       environment. Installed fresh from PyPI, the README's examples ran against production.
@@ -1420,15 +1419,33 @@ limit, 100 positions at one request per 10, and stored objects only for now.
 - A limit value counts only toward a bound it settles: an upper limit can meet `_max`, a lower
   limit `_min`.
 - `calculated=exclude` ignores values the archive calculated itself.
+- **Two distances** (2026-12-29, ARC-49). `distance_min`, `distance_max` and `sort=distance` use
+  the archive's `sy_dist`, as v1 fixes them. It is mostly the TESS Input Catalog's, and wrong for
+  some nearby hosts: Lalande 21185 is at 5.68 pc there, Luyten's Star at 5.92 and Gl 725 B at
+  6.84, against 2.55, 3.79 and 3.52. So `host_distance` was added, with `host_distance_min`,
+  `host_distance_max` and `sort=host_distance`.
+  - It is the host's derived distance (`derived`, under Objects), by the same code:
+    `hostDistances` in `distances.ts` reads the hosts' parallaxes and distances and gives them to
+    `distanceFromSun`. A search that uses it works it out for all 4,857 hosts on each request;
+    any other, for its page's. There is no stored table.
+  - **Its source is always given,** in `method` and `inputs`. SIMBAD's parallax settles 4,460
+    hosts. For 379 nothing hosted has a 5-sigma parallax, so it is the archive's `sy_dist`
+    (`published_distance`). 18 have none: null, which no bound passes and the sort puts last.
+  - **It doesn't read Gaia DR4,** whose tiles are on R2. So 56 of those 379 hosts, the nearest at
+    115 pc, get another distance on their own page, from DR4's parallax, and some differ greatly
+    (Kepler-1652: 820 ly here, 2,840 there). The route's description says so. Closing the gap
+    takes a stored DR4 parallax per host.
+  - 305 hosts differ from the archive's by more than 5%, 17 of them within 100 pc.
 - `GET /exoplanets/all` (`exoplanets-all.ts`, 2026-12-13) is every planet of the composite
   table at once (about 6,500), as an Apache Arrow IPC stream like `GET /stars/all`, for the
   habitable zone chart. Each of ten quantities (insolation, the host's temperature and log
   luminosity, semi-major axis, eccentricity, period, radius, mass, equilibrium temperature,
   distance) comes as five columns: the value, `_error_plus` and `_error_minus` as published,
   `_limit` (`upper` or `lower`) and `_calculated`. Then `mass_basis` and
-  `discovery_method` in GET /exoplanets's words, and the discovery year.
+  `discovery_method` in GET /exoplanets's words, and the discovery year. Last, the host's derived
+  distance in pc: `host_distance`, `_uncertainty`, `_method` and `_catalog`.
   - Values are float64, the archive's doubles exactly, where the stars' stream uses float32:
-    about 2.4 MB, 0.85 MB gzipped (2026-12-13).
+    about 2.5 MB, 0.92 MB gzipped (2026-12-29).
   - Ids are the planet's object and its host's, found as GET /exoplanets finds them. Rows are
     in name order, byte by byte (`collate "C"`), one record batch.
   - Each dictionary column has a dictionary type of its own, so each carries its own id in
@@ -1472,7 +1489,7 @@ limit, 100 positions at one request per 10, and stored objects only for now.
 **API keys** (`api-keys.ts`, `keys.ts`, `first-party.ts`, `session.ts`, `rate-limit.ts`,
 `usage.ts`; `db/migrations/0009`, `0010`, `0011`, `0014`)
 
-- A key is `arc_` and 32 base62 characters, sent as `Authorization: Bearer <key>`. Only its
+- A key is `arc_` and 32 base62 characters (the last six a tag; Rate limits, below), sent as `Authorization: Bearer <key>`. Only its
   SHA-256 is stored, so `POST /api-keys` shows the key once, in `secret`.
 - **Every route needs a key.** Only `/api/v1/docs`, `/api/v1/openapi.json` and CORS preflights
   don't. A request without one is a 401 `api_key_required`. A malformed, unknown or revoked key
@@ -1538,6 +1555,23 @@ limit, 100 positions at one request per 10, and stored objects only for now.
     - Checked through the site on 2026-12-06: a made-up visitor was refused after about 160
       uncached lookups (two requests each), and the pages showing the refusal weren't kept by
       the page cache.
+  - `RL_BAD_KEYS` counts keys that don't work, 30 a minute for each caller's address
+    (`cf-connecting-ip`, an IPv6 one as its /64), since each unknown key costs a lookup
+    (`key-guard.ts`, 2026-12-29). A binding counts whenever it's asked, so it is asked only once
+    the database has refused a key: good keys never count.
+    - An isolate remembers a refused key for a minute (at most 4,096 of them) and answers its
+      401 without the database.
+    - Past the limit, an isolate stops looking up keys it can't place from that address for a
+      minute: a 429 `rate_limited` with `Retry-After: 60`.
+    - **A good key is never refused for someone else's failures,** since many people can share an
+      address. A key made by `POST /api-keys` ends in a tag, a MAC of the rest under
+      `BETTER_AUTH_SECRET` (`issueKey`), so one made a moment ago is recognised. Older keys are
+      among the 10,000 oldest, which an isolate lists at most once a minute, and only while an
+      address is over the limit (`untaggedKeys`). First-party keys are on that list too, so only
+      one made within the last minute could be refused, from such an address.
+    - The tag lets nothing in: every key is still looked up. A key keeps the documented form.
+    - The site's requests come over the service binding, with no address, so they aren't counted.
+      A tool call through `/mcp` counts against its caller's address (`FORWARDED_HEADERS`).
   - Past the limit, a request is a 429 `rate_limited` with `Retry-After: 10`.
   - The limits are counted per Cloudflare location and are approximate, so they stop bursts.
     The API runs in one placed location (us-east-1, under the database clients below), so
@@ -1907,7 +1941,8 @@ runs it in its data center nearest that region, beside PlanetScale and the Gaia 
   calls this one, but it works: production showed the site's repeated requests as hits on
   2026-11-20. The hit rate is `blob4` of the requests dataset (`GROUP BY blob4`).
 
-`/internal/gaia/*` are prototype benchmark routes, enabled only when `INTERNAL_TOKEN` is set.
+`/internal/gaia/*` are prototype benchmark routes, enabled only when `INTERNAL_TOKEN` is set
+and sent as `X-Internal-Token` (compared in constant time).
 
 **API conventions**, set by the routes above:
 
@@ -2012,18 +2047,27 @@ Claude Desktop, other agents) at `https://api.arcosmos.space/mcp`.
     days from their last use, both stored hashed.
   - **Each grant is a connection, stored as a key** (`api_keys.oauth_client_id`), one per
     account and client (`api_keys_one_connection`), made at the first code exchange
-    (`connectionFor`). The access token names it in its `arcosmos_connection` claim. A refresh
+    (`connectionForCode`). The access token names it in its `arcosmos_connection` claim. A refresh
     never makes one, so a revoked connection's refresh fails with `invalid_grant`.
+  - **A revocation wins over what is in flight** (2026-12-29, `formal/models/connection.tla.ts`,
+    `test/unit/oauth-revoke.test.ts`). The provider reads a code or a token, asks us for the
+    connection, then writes the refresh token, each a statement of its own. So:
+    - a code exchange makes a connection only while the person's consent stands, holding the
+      account's row, which revoking takes first too (`revokeKey`);
+    - a refresh token works only if it is no older than that consent. One written just after
+      its connection was revoked stays in the table, and never works again.
   - **At /mcp** (`withAccessToken` in `auth.ts`): the token's signature, issuer, audience
     (`MCP_URL`), `azp` and scope are checked, against signing keys read in process (a Worker
-    can't fetch its own zone) and kept per isolate for 5 minutes (`SIGNING_KEYS`). The
+    can't fetch its own zone) and kept per isolate for 5 minutes (`SIGNING_KEYS`). A token
+    naming a key we don't have makes the library read them again, at most once in 30 seconds
+    per isolate, so a rotated key is known within that (`signing-keys.test.ts`). The
     connection must be unrevoked (one query), else a 401 `invalid_token`. Tool calls then act
     as that key (`actAs` in `keys.ts`), without the token, so rate limits, the quota, usage, the
     requests dataset and the cache treat them as a key's.
   - **Connections in the API** (additions, so v1-compatible): `connection` (`{ client_id }` or
     null) on `ApiKey` and on the account's usage by key. They don't count toward
     `max_active_keys` or `active_keys`. Revoking one (`DELETE /api-keys/{id}`) also deletes its
-    tokens and the consent, so connecting again asks again. Those name the person and the app,
+    tokens, codes not yet exchanged and the consent, so connecting again asks again. Those name the person and the app,
     not the connection, so it is one transaction, and revoking one already revoked deletes
     nothing: they'd be the next connection's.
   - **Locked down:** the provider's endpoints for managing clients, consents and resources, and
@@ -2118,7 +2162,8 @@ Claude Desktop, other agents) at `https://api.arcosmos.space/mcp`.
     stays out of the repo, in a file on the user's machine, so it never goes on a command
     line.
   - **Published on 2026-12-12** as version 1.0.0 (`mcp-publisher` 1.8.26), and listed as
-    active. The TXT record stays: each publish proves the namespace again.
+    active. The TXT record stays: each publish proves the namespace again. Version 1.1.0
+    (2026-12-29, `search_exoplanets`' `host_distance`) is to be published once deployed.
 - **Not yet:** the production load test's `mcp` mix, the plan's fixed
   set of questions through clients, signing in from claude.ai, ChatGPT and VS Code with
   Copilot, pruning registered clients nobody uses (unauthenticated registration adds rows,
@@ -2571,10 +2616,10 @@ meant to bring visitors from search, so every public page is built to be found:
   - Every example is in `examples.ts`: the request, from which `curlOf` writes the curl, and
     the same in the TypeScript and Python SDKs, which assume a client named `astro`. All three
     are in the server's HTML; the reader's choice shows, kept in localStorage for every page.
-  - The snippets' comments and the trimmed answers (`Answer`) are what the local API answered
-    on 2026-12-05 (the SDK guides' on 2026-12-06). Each snippet was type-checked (tsc in
-    `packages/sdk`, mypy in `packages/python-sdk`) and run against it then. Do the same after
-    changing one, or after a change to a route or the SDKs that one uses.
+  - The snippets' comments and the trimmed answers (`Answer`) are what the production API
+    answered on 2026-12-29. Each snippet was type-checked (tsc, and mypy's strict mode) and run
+    against it then, with SDK 0.2.0 installed from its packed files. Do the same after changing
+    one, or after a change to a route or the SDKs that one uses.
   - **The SDK guides** (`typescript.tsx`, `python.tsx`, 2026-12-06): installing, the
     client, a first request, how a method is called, pages, values and units, errors and
     retries, options, any operation by id, Python's async client, and every method.
@@ -2592,8 +2637,8 @@ meant to bring visitors from search, so every public page is built to be found:
     - The tool list is `MCP_TOOLS` in `mcp-tools.ts`, each with the routes it calls.
       `mcp-tools.test.ts` reads `api/src/mcp/tools.ts` and fails when a tool is added,
       renamed or reordered, or calls other routes, until the list follows.
-    - Its sample answer is Betelgeuse's `get_object` summary as the local API gave it on
-      2026-12-11, trimmed. Its client set-ups follow each client's docs as read that day;
+    - Its sample answer is Betelgeuse's `get_object` summary as production's data gives it on
+      2026-12-29, trimmed. Its client set-ups follow each client's docs as read that day;
       Cursor's were unreachable, so it isn't named.
 - **Code in the docs is colored as VS Code's Dark+ colors it** (2026-12-06,
   `components/docs/highlight.tsx`, `shiki.tsx`): Shiki with VS Code's TextMate grammars for
@@ -3267,21 +3312,23 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     radius unless `calcr=true`, and is drawn hollow either way. Points are colored by the size
     the filters count, so hiding a size hides every point of its color.
   - **Filters** (all in the URL): sizes, calculated radii, `calc=hide` (only papers'
-    starlight), discovery method, distance from the Sun (`ly`).
+    starlight), discovery method, distance from the Sun (`ly`), by the host's derived distance.
   - **The Sun's planets** are marked from `GET /objects/Sun/system`, at L / a² with the Sun's
     nominal luminosity and temperature (`solar.ts`), so Earth sits at 1.
   - **A search** (`q`) asks `GET /objects/{q}/system`: a star's planets are ringed and listed
     with their zones, and a planet named is picked too. Only `q` reaches the server.
-  - **A picked planet's card** gives its starlight, star temperature, radius and distance as
-    published, with errors, its place by both zones, and L / a² where it differs from the
-    archive's starlight by more than 20%. Its papers come from `GET /objects/{id}` and its
+  - **A picked planet's card** gives its starlight, star temperature and radius as
+    published, with errors, its star's derived distance, its place by both zones, and L / a²
+    where it differs from the archive's starlight by more than 20%. It gives the archive's
+    distance too where the two differ by more than 5% (`DISTANCE_TOLERANCE`), and the one on
+    the star's own page where Gaia DR4 gives it another. Its papers come from `GET /objects/{id}` and its
     star's, asked for on the pick (`usePapers.ts`). The archive keeps a star's values per
     planet, and the star's record is its first planet's row, so a temperature from another
     row is named as such. It links to the system viewer, the object's page and the size
     comparison beside Earth (a measured radius only).
   - **Box selection** (Shift + drag, B, or the button; `sel` as starlight and temperature)
     counts the planets by size and zone, and downloads them as CSV (`export.ts`): values as
-    published, each planet's place, and whether its star lies outside the model.
+    published, each planet's place, whether its star lies outside the model, and both distances.
   - **Controls:** drag pans, scrolling, pinch and double click zoom, 0 shows the zone's
     window, A every planet, a click picks (one of the Sun's planets first), Escape clears.
     Names give way where another name is (`drawMarks` in `draw.ts`).
@@ -5080,10 +5127,20 @@ outside, as a client would:
 | --- | --- |
 | `api` | A cone search at a random place, with its key, so the response cache can't answer and PostgreSQL is read |
 | `site` | The lookup page for Sirius, which calls the API over the service binding |
+| `object:<name>` | Mars, Betelgeuse, Proxima Centauri, TRAPPIST-1 e and a Gaia DR4 exoplanet candidate, from the API: that it answers, with a measurement from each catalog named for it (`KNOWN_OBJECTS`) |
 | `errors` | How many data requests the API answered 5xx in 15 minutes, from the requests dataset (`arcosmos_requests`) through the Analytics SQL binding. At least 10, and 5% of all, fails |
 | `fresh:simbad`, `fresh:nasa-exoplanet-archive` | Hourly: whether the active release is under 38 days old |
 | `sdk-versions` | Hourly: whether npm's latest `@arcosmos/sdk` and `arcosmos` and PyPI's latest `arcosmos` are one version. A release reaches npm first and PyPI after an approval, so they may differ for 24 hours (`SDK_LAG_HOURS`), counted from the newest's publication |
 
+- **The `object:` checks cover every catalog's record table** (2026-12-29). An API that reads a
+  column a loaded release lacks breaks that table's objects and nothing else: the Sun's planets
+  were down that way while Sirius loaded, and too few people asked for them to trip `errors`.
+  - A new record table needs an object in the list, or the monitor's test fails.
+  - They run every time, each with its own count of failures, but not while `api` fails, which
+    says it for them.
+  - Between deploys and ingests the response cache answers them, so they cost next to nothing.
+    Both retire its entries, so a break from either shows within ten minutes. One from anything
+    else, such as a table changed by hand, can stay hidden for up to 7 days.
 - **Alerts:** a check that fails two runs in a row is emailed once, and once more when it passes
   again (`monitor/src/alerts.ts`). The state lives in KV. An email that can't be sent waits
   there too (`withUnsent`), and the next run sends it, whatever it finds by then.

@@ -1,12 +1,18 @@
-// The distance from the Sun of many stored objects at once, exactly as GET /objects gives
-// each in `derived` (derivedValues, distanceFromSun in derived.ts), for lists that place
-// stars by it: GET /stars/bright. Their catalog records are read one query per table
-// (readRecords), and Gaia DR4's parallaxes only for the objects whose distance they could
-// change (distanceSettled), a few columns each.
+// The distance from the Sun of many stored objects at once, for lists that place stars by it.
+//
+// hostDistances gives the NASA Exoplanet Archive's hosts theirs, all of them in one go, for
+// GET /exoplanets to filter and sort by: from PostgreSQL alone, so without Gaia DR4's
+// parallaxes.
+//
+// distancesOf gives each object's exactly as GET /objects does in `derived` (derivedValues,
+// distanceFromSun in derived.ts), for GET /stars/bright. Their catalog records are read one
+// query per table (readRecords), and Gaia DR4's parallaxes only for the objects whose distance
+// they could change (distanceSettled), a few columns each.
 import type { Sql } from '../db.ts'
-import { derivedValues, distanceSettled } from './derived.ts'
+import { derivedValues, distanceFromSun, distanceSettled } from './derived.ts'
 import { GAIA_DR4, gaiaDesignationId, gaiaDr4Measurements } from './gaia-objects.ts'
 import { gaia } from './gaia-sources.ts'
+import { measurementsFrom, readRecordsOf, recordLabel, recordTable, type RecordTable } from './measurements.ts'
 import { catalogInfo, readRecords } from './objects.ts'
 import type { DerivedValue, Measurement, Source } from './schemas.ts'
 
@@ -79,4 +85,75 @@ async function dr4Parallaxes(sql: Sql, ids: string[]): Promise<Map<string, Measu
     found.set(id, parallaxes.flat())
   }))
   return found
+}
+
+const ARCHIVE_ID = 'nasa-exoplanet-archive'
+
+/** The part of each record table a distance can come from, or null where there is none. */
+const distanceTables = new Map<RecordTable, RecordTable | null>()
+
+/** `spec` with only its parallax and distance (or the quantities its rows name), and no companions. */
+function distanceTable(spec: RecordTable): RecordTable | null {
+  let narrow = distanceTables.get(spec)
+  if (narrow === undefined) {
+    const quantities = spec.quantities.filter((q) =>
+      typeof q.quantity === 'object' || q.quantity === 'parallax' || q.quantity === 'distance')
+    narrow = quantities.length > 0 ? { ...spec, quantities, companions: undefined, extra: undefined } : null
+    distanceTables.set(spec, narrow)
+  }
+  return narrow
+}
+
+/**
+ * The distance from the Sun of the archive's hosts, by the archive's name for each
+ * (`hostname`), null where none is known: every host's, or those of `hostnames`. A host with no
+ * object yet (identity sync hasn't linked it) isn't in the map.
+ *
+ * It is distanceFromSun's rule on every catalog in PostgreSQL. That is the distance GET /objects
+ * gives the host whenever distanceSettled holds, so for every host whose `inputs` name SIMBAD
+ * or the literature compilation. For the others GET /objects also reads Gaia DR4's parallaxes, from the
+ * tiles on R2, which thousands of hosts in one request can't. On 2026-12-29 that changed the
+ * distance of 56 of 4,857 hosts, the nearest at 115 pc; the rest agreed.
+ *
+ * The radius plays no part: an angular diameter's is computed at the same distance
+ * (radiusDistance), so only the parallaxes and distances are read.
+ */
+export async function hostDistances(sql: Sql, hostnames?: string[]): Promise<Map<string, DerivedValue | null>> {
+  const distances = new Map<string, DerivedValue | null>()
+  if (hostnames?.length === 0) return distances
+  const keys = hostnames && [...new Set(hostnames)].map((name) => `host:${name}`)
+  const records = await sql<{ host: string; catalog_id: string; record_key: string; release: string | null }[]>`
+    select substr(h.record_key, 6) as host, r.catalog_id, r.record_key, a.release_identifier as release
+    from object_catalog_records h
+    join object_catalog_records r on r.object_id = h.object_id
+    left join catalog_releases a on a.catalog_id = r.catalog_id and a.status = 'active'
+    where h.catalog_id = ${ARCHIVE_ID} and ${keys ? sql`h.record_key in ${sql(keys)}` : sql`h.record_key like 'host:%'`}
+    order by r.catalog_id, r.confidence desc, r.record_key`
+
+  const targets = records.map((r) => {
+    const target = recordTable(r.catalog_id, r.record_key)
+    const spec = target && distanceTable(target.spec)
+    return spec ? { spec, key: target.key } : null
+  })
+  const wanted = new Map<RecordTable, string[]>()
+  for (const t of targets) {
+    if (!t) continue
+    const list = wanted.get(t.spec)
+    if (list) list.push(t.key)
+    else wanted.set(t.spec, [t.key])
+  }
+  const read = new Map(await Promise.all([...wanted].map(async ([spec, list]) =>
+    [spec, await readRecordsOf(sql, spec, list)] as const)))
+
+  const measurements = new Map<string, Measurement[]>()
+  records.forEach((r, i) => {
+    let list = measurements.get(r.host)
+    if (!list) measurements.set(r.host, list = [])
+    const target = targets[i]
+    if (!target) return
+    const source: Source = { catalog: r.catalog_id, release: r.release, record: recordLabel(r.catalog_id, r.record_key) }
+    for (const row of read.get(target.spec)?.get(target.key) ?? []) list.push(...measurementsFrom(target.spec, row, source))
+  })
+  for (const [host, list] of measurements) distances.set(host, distanceFromSun(list, null))
+  return distances
 }

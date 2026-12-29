@@ -508,6 +508,8 @@ class ExoplanetsResource:
         *,
         distance_min: QuantityLike | None = None,
         distance_max: QuantityLike | None = None,
+        host_distance_min: QuantityLike | None = None,
+        host_distance_max: QuantityLike | None = None,
         radius_min: QuantityLike | None = None,
         radius_max: QuantityLike | None = None,
         mass_min: QuantityLike | None = None,
@@ -523,7 +525,7 @@ class ExoplanetsResource:
         discovery_year_min: int | None = None,
         discovery_year_max: int | None = None,
         calculated: Literal["include", "exclude"] | None = None,
-        sort: Literal["distance", "name", "radius", "mass", "orbital_period", "equilibrium_temperature", "insolation_flux", "discovery_year"] | None = None,
+        sort: Literal["distance", "name", "radius", "mass", "orbital_period", "equilibrium_temperature", "insolation_flux", "discovery_year", "host_distance"] | None = None,
         order: Literal["asc", "desc"] | None = None,
         limit: int | None = None,
         cursor: str | None = None,
@@ -539,6 +541,12 @@ class ExoplanetsResource:
                 `pc` or `ly`. Text with a unit, or an Astropy Quantity (pc, ly).
             distance_max: Farthest system distance from the Sun (`sy_dist`). A number and a
                 unit: `pc` or `ly`. Text with a unit, or an Astropy Quantity (pc, ly).
+            host_distance_min: Nearest derived distance of the host from the Sun
+                (`host_distance`, see Two distances above). A number and a unit: `pc` or `ly`. Text
+                with a unit, or an Astropy Quantity (pc, ly).
+            host_distance_max: Farthest derived distance of the host from the Sun
+                (`host_distance`, see Two distances above). A number and a unit: `pc` or `ly`. Text
+                with a unit, or an Astropy Quantity (pc, ly).
             radius_min: Smallest planet radius (`pl_rade`). A number and a unit: `R_earth` or
                 `R_jup`. Text with a unit, or an Astropy Quantity (R_earth, R_jup).
             radius_max: Largest planet radius (`pl_rade`). A number and a unit: `R_earth` or
@@ -575,9 +583,9 @@ class ExoplanetsResource:
             calculated: With `exclude`, a value the archive calculated itself (see Calculated
                 values above) never satisfies a range bound, as if the archive had none. It changes
                 which planets match, not what each result contains.
-            sort: The order: `distance` (system distance), `name` (the archive's name, by
-                character code), or one of the quantities above, by its published value. Ties are
-                broken by name.
+            sort: The order: `distance` (`system_distance`), `host_distance` (the host's derived
+                distance), `name` (the archive's name, by character code), or one of the quantities
+                above, by its published value. Ties are broken by name.
             order: `asc` smallest first, `desc` largest first. Planets without a value still
                 come last.
             limit: Planets per page.
@@ -586,7 +594,7 @@ class ExoplanetsResource:
         """
         return self._client._paged(
             "searchExoplanets",
-            query={"distance_min": distance_min, "distance_max": distance_max, "radius_min": radius_min, "radius_max": radius_max, "mass_min": mass_min, "mass_max": mass_max, "mass_basis": mass_basis, "orbital_period_min": orbital_period_min, "orbital_period_max": orbital_period_max, "equilibrium_temperature_min": equilibrium_temperature_min, "equilibrium_temperature_max": equilibrium_temperature_max, "insolation_flux_min": insolation_flux_min, "insolation_flux_max": insolation_flux_max, "discovery_method": discovery_method, "discovery_year_min": discovery_year_min, "discovery_year_max": discovery_year_max, "calculated": calculated, "sort": sort, "order": order, "limit": limit, "cursor": cursor},
+            query={"distance_min": distance_min, "distance_max": distance_max, "host_distance_min": host_distance_min, "host_distance_max": host_distance_max, "radius_min": radius_min, "radius_max": radius_max, "mass_min": mass_min, "mass_max": mass_max, "mass_basis": mass_basis, "orbital_period_min": orbital_period_min, "orbital_period_max": orbital_period_max, "equilibrium_temperature_min": equilibrium_temperature_min, "equilibrium_temperature_max": equilibrium_temperature_max, "insolation_flux_min": insolation_flux_min, "insolation_flux_max": insolation_flux_max, "discovery_method": discovery_method, "discovery_year_min": discovery_year_min, "discovery_year_max": discovery_year_max, "calculated": calculated, "sort": sort, "order": order, "limit": limit, "cursor": cursor},
         )
 
     def candidates(
@@ -1256,6 +1264,8 @@ class AsyncExoplanetsResource:
         *,
         distance_min: QuantityLike | None = None,
         distance_max: QuantityLike | None = None,
+        host_distance_min: QuantityLike | None = None,
+        host_distance_max: QuantityLike | None = None,
         radius_min: QuantityLike | None = None,
         radius_max: QuantityLike | None = None,
         mass_min: QuantityLike | None = None,
@@ -1271,7 +1281,7 @@ class AsyncExoplanetsResource:
         discovery_year_min: int | None = None,
         discovery_year_max: int | None = None,
         calculated: Literal["include", "exclude"] | None = None,
-        sort: Literal["distance", "name", "radius", "mass", "orbital_period", "equilibrium_temperature", "insolation_flux", "discovery_year"] | None = None,
+        sort: Literal["distance", "name", "radius", "mass", "orbital_period", "equilibrium_temperature", "insolation_flux", "discovery_year", "host_distance"] | None = None,
         order: Literal["asc", "desc"] | None = None,
         limit: int | None = None,
         cursor: str | None = None,
@@ -1287,6 +1297,12 @@ class AsyncExoplanetsResource:
                 `pc` or `ly`. Text with a unit, or an Astropy Quantity (pc, ly).
             distance_max: Farthest system distance from the Sun (`sy_dist`). A number and a
                 unit: `pc` or `ly`. Text with a unit, or an Astropy Quantity (pc, ly).
+            host_distance_min: Nearest derived distance of the host from the Sun
+                (`host_distance`, see Two distances above). A number and a unit: `pc` or `ly`. Text
+                with a unit, or an Astropy Quantity (pc, ly).
+            host_distance_max: Farthest derived distance of the host from the Sun
+                (`host_distance`, see Two distances above). A number and a unit: `pc` or `ly`. Text
+                with a unit, or an Astropy Quantity (pc, ly).
             radius_min: Smallest planet radius (`pl_rade`). A number and a unit: `R_earth` or
                 `R_jup`. Text with a unit, or an Astropy Quantity (R_earth, R_jup).
             radius_max: Largest planet radius (`pl_rade`). A number and a unit: `R_earth` or
@@ -1323,9 +1339,9 @@ class AsyncExoplanetsResource:
             calculated: With `exclude`, a value the archive calculated itself (see Calculated
                 values above) never satisfies a range bound, as if the archive had none. It changes
                 which planets match, not what each result contains.
-            sort: The order: `distance` (system distance), `name` (the archive's name, by
-                character code), or one of the quantities above, by its published value. Ties are
-                broken by name.
+            sort: The order: `distance` (`system_distance`), `host_distance` (the host's derived
+                distance), `name` (the archive's name, by character code), or one of the quantities
+                above, by its published value. Ties are broken by name.
             order: `asc` smallest first, `desc` largest first. Planets without a value still
                 come last.
             limit: Planets per page.
@@ -1334,7 +1350,7 @@ class AsyncExoplanetsResource:
         """
         return self._client._paged(
             "searchExoplanets",
-            query={"distance_min": distance_min, "distance_max": distance_max, "radius_min": radius_min, "radius_max": radius_max, "mass_min": mass_min, "mass_max": mass_max, "mass_basis": mass_basis, "orbital_period_min": orbital_period_min, "orbital_period_max": orbital_period_max, "equilibrium_temperature_min": equilibrium_temperature_min, "equilibrium_temperature_max": equilibrium_temperature_max, "insolation_flux_min": insolation_flux_min, "insolation_flux_max": insolation_flux_max, "discovery_method": discovery_method, "discovery_year_min": discovery_year_min, "discovery_year_max": discovery_year_max, "calculated": calculated, "sort": sort, "order": order, "limit": limit, "cursor": cursor},
+            query={"distance_min": distance_min, "distance_max": distance_max, "host_distance_min": host_distance_min, "host_distance_max": host_distance_max, "radius_min": radius_min, "radius_max": radius_max, "mass_min": mass_min, "mass_max": mass_max, "mass_basis": mass_basis, "orbital_period_min": orbital_period_min, "orbital_period_max": orbital_period_max, "equilibrium_temperature_min": equilibrium_temperature_min, "equilibrium_temperature_max": equilibrium_temperature_max, "insolation_flux_min": insolation_flux_min, "insolation_flux_max": insolation_flux_max, "discovery_method": discovery_method, "discovery_year_min": discovery_year_min, "discovery_year_max": discovery_year_max, "calculated": calculated, "sort": sort, "order": order, "limit": limit, "cursor": cursor},
         )
 
     def candidates(

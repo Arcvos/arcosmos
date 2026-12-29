@@ -355,7 +355,8 @@ const DOCUMENT: Parameters<typeof v1.getOpenAPI31Document>[0] = {
       `**Rate limits.** An account's keys share a burst limit, set by its plan: about ${RATE_TIERS.free.limit} requests `
         + `every ${RATE_WINDOW_SECONDS} seconds on Free, ${RATE_TIERS.starter.limit} on Starter and `
         + `${RATE_TIERS.pro.limit} on Pro. Past that, requests are a 429 \`rate_limited\` with a \`Retry-After\` header, `
-        + 'until the window has passed.',
+        + 'until the window has passed. An address that keeps sending keys that don\'t work gets the same answer '
+        + 'for them, and working keys sent from it are still answered.',
       ...VERSIONING,
     ].join('\n\n'),
   },

@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
+import measurementsSource from '../../api/src/v1/measurements.ts?raw'
 import { lookupHead } from '../../frontend/src/components/apps/head-text.ts'
 import {
-  APP_LABEL, ERROR_WINDOW_MINUTES, MAX_AGE_DAYS, SDK_LAG_HOURS, checkApi, checkErrors, checkFreshness, checkSdkVersions,
-  checkSite, compareVersions, type AnalyticsSql, type Fetch,
+  APP_LABEL, ERROR_WINDOW_MINUTES, KNOWN_OBJECTS, MAX_AGE_DAYS, SDK_LAG_HOURS, checkApi, checkErrors, checkFreshness,
+  checkObject, checkSdkVersions, checkSite, compareVersions, type AnalyticsSql, type Fetch,
 } from '../src/checks.ts'
+import brokenMars from './fixtures/mars-broken-2026-12-29.html?raw'
 
 const API = 'https://api.example'
 const SITE = 'https://site.example'
@@ -57,6 +59,55 @@ describe('checkSite', () => {
   it('fails when the page renders without the object', async () => {
     const { fetcher } = answering(() => new Response('<html><title>Star lookup: find any star, exoplanet or galaxy | Arcosmos</title>'))
     expect(await checkSite(SITE, fetcher)).toMatchObject({ ok: false, detail: 'the lookup page shows no object' })
+  })
+
+  // Production's /planets/mars on 2026-12-29, less the script Cloudflare adds: the API answered 503, the page 200.
+  it('fails on a page that is a 200 but says the API couldn\'t answer, quoting it', async () => {
+    const { fetcher } = answering(() => new Response(brokenMars, { status: 200 }))
+    expect(await checkSite(SITE, fetcher)).toMatchObject({
+      ok: false, detail: 'the lookup page shows no object, and says "The database cannot be reached. Try again shortly."',
+    })
+  })
+})
+
+describe('checkObject', () => {
+  const mars = KNOWN_OBJECTS.find((o) => o.name === 'Mars')!
+  const from = (...catalogs: string[]) => catalogs.map((catalog) => ({ quantity: 'radius', source: { catalog } }))
+
+  it('asks the API for the object, with the key and the app label', async () => {
+    const { fetcher, calls } = answering(json({ data: { measurements: from('solar-system') } }))
+    expect(await checkObject(API, 'arc_key', mars, fetcher))
+      .toMatchObject({ check: 'object:Mars', ok: true, detail: 'Mars (solar-system): HTTP 200' })
+    expect(calls[0].url).toBe(`${API}/api/v1/objects/Mars`)
+    expect(calls[0].init?.headers).toEqual({ Authorization: 'Bearer arc_key', 'X-Arcosmos-App': APP_LABEL })
+  })
+
+  it('names the object, its catalogs and the error when it fails', async () => {
+    const { fetcher } = answering(json({ error: { code: 'unavailable', message: 'The database cannot be reached. Try again shortly.' } }, 503))
+    expect(await checkObject(API, 'k', mars, fetcher)).toMatchObject({ ok: false, detail: 'Mars (solar-system): HTTP 503 unavailable' })
+  })
+
+  it('fails when a catalog gives it nothing, though the answer lists the catalog', async () => {
+    const object = { name: 'X', path: '/objects/X', catalogs: ['simbad', 'jmdc'] }
+    const { fetcher } = answering(json({
+      data: { measurements: from('simbad'), sources: [{ catalog: 'jmdc' }] }, metadata: { catalogs: [{ id: 'jmdc' }] },
+    }))
+    expect(await checkObject(API, 'k', object, fetcher)).toMatchObject({ ok: false, detail: 'X (simbad, jmdc): no measurements from jmdc' })
+  })
+
+  it('finds a candidate\'s measurements inside its solutions', async () => {
+    const object = { name: 'C', path: '/exoplanets/candidates/C', catalogs: ['gaia-dr4-exoplanet-candidates'] }
+    const { fetcher } = answering(json({ data: { solutions: [{ measurements: from('gaia-dr4-exoplanet-candidates') }] } }))
+    expect(await checkObject(API, 'k', object, fetcher)).toMatchObject({ ok: true })
+  })
+
+  // Read as text: importing the API's module would bring its types into this package.
+  it('asks for an object from every catalog with a record table in the API', () => {
+    const body = /export function recordTable\([\s\S]*?\n\}/.exec(measurementsSource)![0]
+    const catalogs = [...body.matchAll(/case (?:'([^']+)'|(\w+)):/g)]
+      .map(([, id, constant]) => id ?? new RegExp(`const ${constant} = '([^']+)'`).exec(measurementsSource)![1])
+    expect(catalogs).toContain('solar-system')
+    expect(catalogs.filter((id) => !KNOWN_OBJECTS.some((o) => o.catalogs.includes(id)))).toEqual([])
   })
 })
 

@@ -33,6 +33,8 @@ describe('request validation', () => {
     ['a bare Hipparcos magnitude', '/stars/bright?hp_mag_max=3'],
     ['a cursor this API did not issue', '/stars/bright?cursor=abc'],
     ['a bare planet radius', '/exoplanets?radius_max=2'],
+    ['a bare host distance', '/exoplanets?host_distance_max=10'],
+    ['a host distance range upside down', `/exoplanets?host_distance_min=${enc('20 pc')}&host_distance_max=${enc('10 pc')}`],
     ['a limit of zero', `/sky/cone?ra=10&dec=10&radius=${enc('1 arcmin')}&limit=0`],
     ['a Gaia cone without a radius', '/catalogs/gaia-dr3/cone?ra=10&dec=10'],
     ['a Gaia cone beyond 1 deg', `/catalogs/gaia-dr3/cone?ra=10&dec=10&radius=${enc('61 arcmin')}`],
