@@ -5055,10 +5055,20 @@ outside, as a client would:
 | --- | --- |
 | `api` | A cone search at a random place, with its key, so the response cache can't answer and PostgreSQL is read |
 | `site` | The lookup page for Sirius, which calls the API over the service binding |
+| `object:<name>` | Mars, Betelgeuse, Proxima Centauri, TRAPPIST-1 e and a Gaia DR4 exoplanet candidate, from the API: that it answers, with a measurement from each catalog named for it (`KNOWN_OBJECTS`) |
 | `errors` | How many data requests the API answered 5xx in 15 minutes, from the requests dataset (`arcosmos_requests`) through the Analytics SQL binding. At least 10, and 5% of all, fails |
 | `fresh:simbad`, `fresh:nasa-exoplanet-archive` | Hourly: whether the active release is under 38 days old |
 | `sdk-versions` | Hourly: whether npm's latest `@arcosmos/sdk` and `arcosmos` and PyPI's latest `arcosmos` are one version. A release reaches npm first and PyPI after an approval, so they may differ for 24 hours (`SDK_LAG_HOURS`), counted from the newest's publication |
 
+- **The `object:` checks cover every catalog's record table** (2026-12-29). An API that reads a
+  column a loaded release lacks breaks that table's objects and nothing else: the Sun's planets
+  were down that way while Sirius loaded, and too few people asked for them to trip `errors`.
+  - A new record table needs an object in the list, or the monitor's test fails.
+  - They run every time, each with its own count of failures, but not while `api` fails, which
+    says it for them.
+  - Between deploys and ingests the response cache answers them, so they cost next to nothing.
+    Both retire its entries, so a break from either shows within ten minutes. One from anything
+    else, such as a table changed by hand, can stay hidden for up to 7 days.
 - **Alerts:** a check that fails two runs in a row is emailed once, and once more when it passes
   again (`monitor/src/alerts.ts`). The state lives in KV. An email that can't be sent waits
   there too (`withUnsent`), and the next run sends it, whatever it finds by then.

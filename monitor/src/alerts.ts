@@ -83,6 +83,10 @@ const WHAT: Record<string, string> = {
   'fresh:nasa-exoplanet-archive': 'the NASA Exoplanet Archive\'s active release, refreshed monthly',
 }
 
+/** The same for each `object:` check, which only runs while `api` passes. */
+const OBJECT = 'an object read from the catalogs named, from the API. The database itself answers, so look for a '
+  + 'catalog whose loaded release lacks something the deployed API reads, and ingest it again'
+
 /** The email for a run's transitions. */
 export function alertEmail(transitions: Transition[], now: Date): { subject: string; text: string } {
   const failing = transitions.filter((t) => t.kind === 'failing').map((t) => t.check)
@@ -92,7 +96,7 @@ export function alertEmail(transitions: Transition[], now: Date): { subject: str
     recovered.length ? `${recovered.join(', ')} recovered` : '',
   ].filter(Boolean).join('; ')
   const lines = transitions.map((t) => {
-    const what = WHAT[t.check] ?? t.check
+    const what = t.check.startsWith('object:') ? OBJECT : WHAT[t.check] ?? t.check
     return t.kind === 'failing'
       ? `${t.check} is failing, since ${clock(t.since)}: ${t.detail}.\n  (${what})`
       : `${t.check} recovered after ${minutes(t.since, now)}: ${t.detail}.\n  (${what})`
