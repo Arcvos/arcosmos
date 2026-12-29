@@ -55,6 +55,24 @@ export function findKeyById(db: () => Sql, id: string, period: string): Promise<
   return lookUp(db, period, (sql) => sql`k.id = ${id}`)
 }
 
+/** How many of the oldest keys untaggedKeys reads: about a megabyte in an isolate. */
+const OLDEST_KEYS = 10_000
+
+/**
+ * The digests of the keys in use that may carry no tag (issueKey in keys.ts): the oldest,
+ * since every key the API makes now is tagged, and the first-party ones, which ingest makes.
+ * A connection's key is never sent. For telling good keys from invented ones (key-guard.ts).
+ */
+export async function untaggedKeys(db: () => Sql): Promise<string[]> {
+  const rows = await db()<{ secret_sha256: string }[]>`
+    (select secret_sha256 from api_keys
+     where revoked_at is null and oauth_client_id is null and client is null
+     order by created_at limit ${OLDEST_KEYS})
+    union all
+    select secret_sha256 from api_keys where revoked_at is null and client is not null`
+  return rows.map((row) => row.secret_sha256)
+}
+
 async function lookUp(db: () => Sql, period: string, where: (sql: Sql) => ReturnType<Sql>): Promise<KeyRecord | undefined> {
   const sql = db()
   const [row] = await sql<Row[]>`

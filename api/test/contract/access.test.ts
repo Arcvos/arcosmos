@@ -2,14 +2,16 @@
 // each key or visitor has a rate limit. Rate limiters are replaced by fakes here, so the
 // limits are tested without making hundreds of requests. Needs no database: without one,
 // test/setup.ts lets the fixture keys through.
-import { exports } from 'cloudflare:workers'
+import { env, exports } from 'cloudflare:workers'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { SignInRequiredSchema } from '../../src/v1/api-keys-schemas.ts'
 import {
   ApiKeyRequiredSchema, ForbiddenSchema, InvalidRequestSchema, RateLimitedSchema,
 } from '../../src/v1/schemas.ts'
-import { CLIENT_KEY, TEST_ACCOUNT_ID, TEST_KEY } from '../fixture-keys.ts'
+import { generateKey, issueKey } from '../../src/v1/keys.ts'
+import { CLIENT_KEY, FIXTURE_KEYS, TEST_ACCOUNT_ID, TEST_KEY } from '../fixture-keys.ts'
 import { api, apiWithBindings, apiWithoutKey, expectSchema, fakeLimiter, postJson, withKey } from '../helpers.ts'
+import { mcpInit } from '../mcp.ts'
 
 /** A path that matches no route: answered 404 once the key and its rate limit have passed. */
 const NO_ROUTE = '/api/v1/no-such-route'
@@ -207,5 +209,65 @@ describe('rate limits', () => {
       expectSchema(InvalidRequestSchema, body)
       expect(body.error.details).toMatchObject({ target: 'header', issues: [{ path: header }] })
     }
+  })
+})
+
+describe('keys that don\'t work', () => {
+  /** Requests from an address of their own, as Cloudflare names it. */
+  const from = (address: string, secret: string, init: RequestInit = {}) =>
+    withKey({ secret }, { ...init, headers: { ...init.headers as Record<string, string>, 'cf-connecting-ip': address } })
+
+  it('are counted by address, once each, and a good key never is', async () => {
+    const limiter = fakeLimiter(true)
+    const bad = generateKey()
+    for (let i = 0; i < 3; i++) {
+      const { response, body } = await apiWithBindings(NO_ROUTE, from('2001:db8:9:1::5', bad), { RL_BAD_KEYS: limiter })
+      expect(response.status).toBe(401)
+      expect(body.error.code).toBe('invalid_api_key')
+    }
+    // Remembered as refused, the same key is neither looked up nor counted again.
+    expect(limiter.keys).toEqual(['2001:db8:9:1::/64'])
+    expect((await apiWithBindings(NO_ROUTE, from('2001:db8:9:1::5', TEST_KEY.secret), { RL_BAD_KEYS: limiter })).response.status).toBe(404)
+    expect(limiter.keys).toHaveLength(1)
+  })
+
+  it('are refused with 429 once an address sends too many, and good keys sent from it still work', async () => {
+    const address = '203.0.113.90'
+    const over = fakeLimiter(false)
+    expect((await apiWithBindings(NO_ROUTE, from(address, generateKey()), { RL_BAD_KEYS: over })).response.status).toBe(401)
+
+    const { response, body } = await apiWithBindings(NO_ROUTE, from(address, generateKey()), { RL_BAD_KEYS: over })
+    expect(response.status).toBe(429)
+    expect(response.headers.get('retry-after')).toBe('60')
+    expectSchema(RateLimitedSchema, body)
+    // Not looked up, so not counted: only the first was.
+    expect(over.keys).toEqual([address])
+
+    // A key without a tag, known from the list, and the website's.
+    for (const key of FIXTURE_KEYS) {
+      expect((await apiWithBindings(NO_ROUTE, from(address, key.secret), { RL_BAD_KEYS: over })).response.status).toBe(404)
+    }
+    // A key the API made a moment ago is still looked up (and here, isn't in the database).
+    const fresh = await issueKey(env.BETTER_AUTH_SECRET!)
+    expect((await apiWithBindings(NO_ROUTE, from(address, fresh), { RL_BAD_KEYS: over })).response.status).toBe(401)
+    // Elsewhere, an invented key is answered as before.
+    expect((await apiWithBindings(NO_ROUTE, from('203.0.113.91', generateKey()), { RL_BAD_KEYS: over })).response.status).toBe(401)
+  })
+
+  it('aren\'t counted or limited without an address, as over the website\'s service binding', async () => {
+    const over = fakeLimiter(false)
+    for (let i = 0; i < 3; i++) {
+      expect((await apiWithBindings(NO_ROUTE, withKey({ secret: generateKey() }), { RL_BAD_KEYS: over })).response.status).toBe(401)
+    }
+    expect(over.keys).toEqual([])
+  })
+
+  it('are counted by address through /mcp too', async () => {
+    const limiter = fakeLimiter(true)
+    const init = mcpInit('tools/call', { name: 'get_object', arguments: { identifier: 'Sirius' } },
+      { authorization: `Bearer ${generateKey()}`, 'cf-connecting-ip': '203.0.113.92' })
+    const { body } = await apiWithBindings('/mcp', init, { RL_BAD_KEYS: limiter })
+    expect(body.result.isError).toBe(true)
+    expect(limiter.keys).toEqual(['203.0.113.92'])
   })
 })

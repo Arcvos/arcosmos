@@ -11,6 +11,7 @@ import { env } from 'cloudflare:workers'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import app from '../../src/index.ts'
 import { clientMetadata } from '../../src/oauth.ts'
+import { revokeKey } from '../../src/v1/api-keys.ts'
 import { apiWithBindings, closeDatabase, database, describeWithDatabase, hasDatabase } from '../helpers.ts'
 import { mcpInit } from '../mcp.ts'
 import { asSignedIn, deleteTestUsers, signIn, type TestSession } from '../sessions.ts'
@@ -359,6 +360,78 @@ describeWithDatabase('OAuth for /mcp', () => {
     expect(exchanged.body.access_token).toBeUndefined()
     expect(await database()`select 1 from accounts where personal_user_id = ${session.userId}`).toHaveLength(0)
     expect(await database()`select 1 from auth_verification where position(${session.userId} in value) > 0`).toHaveLength(0)
+  })
+
+  it('makes a code exchange wait for a revocation under way, then refuses it', async () => {
+    const session = await signIn()
+    const connection = claimsOf((await connect(session)).body.access_token).arcosmos_connection as string
+    const { verifier, challenge } = await pkce()
+    const code = (await authorize(session, challenge)).searchParams.get('code')!
+    const sql = database()
+    const waiting = () => sql`
+      select 1 from pg_stat_activity
+      where datname = current_database() and wait_event_type = 'Lock' and query like '%from accounts where id =%for no key update%'`
+
+    let exchanged!: ReturnType<typeof token>
+    await sql.begin(async (tx) => {
+      // The account is held first, so the exchange is caught wherever it is before its connection.
+      await tx`select 1 from accounts where personal_user_id = ${session.userId} for no key update`
+      exchanged = token({ grant_type: 'authorization_code', code, redirect_uri: REDIRECT_URI, code_verifier: verifier })
+      for (let tries = 0; (await waiting()).length === 0; tries++) {
+        if (tries === 100) throw new Error('the exchange never waited for the account')
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      }
+      await revokeKey(tx, connection)
+    })
+    const refused = await exchanged
+    expect(refused.status, JSON.stringify(refused.body)).toBe(400)
+    expect(refused.body.error).toBe('invalid_grant')
+    expect(await sql`
+      select 1 from api_keys k join accounts a on a.id = k.account_id
+      where a.personal_user_id = ${session.userId} and k.revoked_at is null`).toHaveLength(0)
+  })
+
+  it("forgets a code the app hasn't exchanged when its connection is revoked", async () => {
+    const [session, other] = [await signIn(), await signIn()]
+    const connection = claimsOf((await connect(session)).body.access_token).arcosmos_connection as string
+    await connect(other)
+    const codeOf = async (person: TestSession) => {
+      const { verifier, challenge } = await pkce()
+      const code = (await authorize(person, challenge)).searchParams.get('code')!
+      return { grant_type: 'authorization_code', code, redirect_uri: REDIRECT_URI, code_verifier: verifier }
+    }
+    const [mine, theirs] = [await codeOf(session), await codeOf(other)]
+    expect((await keysRoute(session, `/${connection}`, { method: 'DELETE' })).response.status).toBe(200)
+    expect((await token(mine)).body.error).toBe('invalid_grant')
+    // Someone else's, for the same app, is untouched.
+    const kept = await token(theirs)
+    expect(kept.status, JSON.stringify(kept.body)).toBe(200)
+  })
+
+  it('never takes a refresh token from before a revocation, once connected again', async () => {
+    const session = await signIn()
+    const sql = database()
+    const { body } = await connect(session)
+    const connection = claimsOf(body.access_token).arcosmos_connection as string
+    // What a refresh in flight leaves behind: a token written after the revocation. A minute
+    // older than it is, so the person needn't be waited for.
+    const [row] = await sql`
+      select to_jsonb(t)::text as token from auth_oauth_refresh_token t where client_id = ${CLIENT_ID} and user_id = ${session.userId}`
+    expect((await keysRoute(session, `/${connection}`, { method: 'DELETE' })).response.status).toBe(200)
+    await sql`
+      insert into auth_oauth_refresh_token
+      select * from jsonb_populate_record(null::auth_oauth_refresh_token, ${row.token}::text::jsonb)`
+    await sql`
+      update auth_oauth_refresh_token set created_at = created_at - interval '1 minute'
+      where client_id = ${CLIENT_ID} and user_id = ${session.userId}`
+
+    const old = () => token({ grant_type: 'refresh_token', refresh_token: body.refresh_token })
+    expect((await old()).body.error).toBe('invalid_grant')
+    const again = await connect(session)
+    expect(again.asked).toBe(true)
+    expect((await old()).body.error).toBe('invalid_grant')
+    const kept = await token({ grant_type: 'refresh_token', refresh_token: again.body.refresh_token })
+    expect(kept.status, JSON.stringify(kept.body)).toBe(200)
   })
 
   it('refuses a token whose claims were changed', async () => {

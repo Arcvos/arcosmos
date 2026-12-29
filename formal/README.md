@@ -34,7 +34,7 @@ size, but a pass says nothing about what only happens beyond it.
 
 | Model | What holds |
 | --- | --- |
-| `connection` | An app's live connection keeps its tokens, however its sign-ins and revokes interleave |
+| `connection` | Revoking an app's connection wins over a sign-in or a refresh in flight, and never takes the next connection's tokens |
 | `key-limit` | Two API keys created at once never pass the plan's limit |
 | `billing-webhooks` | Once Stripe stops sending, an account's subscriptions are Stripe's, whatever order its events come in |
 | `account-deletion` | Nobody can be charged for a deleted account, however a checkout, a payment and the deletion interleave |

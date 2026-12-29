@@ -19,7 +19,8 @@ export interface TestSession {
 
 const users: string[] = []
 
-async function sign(token: string): Promise<string> {
+/** The session cookie for a session's token. */
+export async function sign(token: string): Promise<string> {
   const secret = env.BETTER_AUTH_SECRET
   if (!secret) throw new Error('BETTER_AUTH_SECRET is not set (vitest.config.ts sets it)')
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])

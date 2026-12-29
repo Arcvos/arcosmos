@@ -20,6 +20,7 @@ vi.mock('../src/v1/key-lookup.ts', async (importOriginal) => {
     // fixture-keys.ts is imported on lookup, not here: it imports keys.ts, which imports
     // this module, so importing it while this factory runs would wait on itself forever.
     findKey: async (_db: unknown, digest: string) => (await import('./fixture-keys.ts')).fixtureRecord(digest),
+    untaggedKeys: async () => (await import('./fixture-keys.ts')).fixtureDigests(),
   }
 })
 
