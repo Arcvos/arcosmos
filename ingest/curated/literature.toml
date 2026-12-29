@@ -1090,6 +1090,147 @@ name = "* alf Tau"
   bibcode = "2005A&A...433..305R"
   note = "Assumes d = 19.96 ± 0.38 pc (Hipparcos 1997)."
 
+# --- Alpha Centauri A and B --------------------------------------------------------------
+# SIMBAD gives each star Hipparcos's 1997 parallax (742.12 ± 1.4 mas), and the pair Akeson et
+# al. 2021's. Theirs is the orbit's: its size on the sky, from ALMA and older positions, over
+# its size in km, from radial velocities. It is over three times as precise, and replaces Kervella
+# et al. 2016's 747.17 ± 0.61 mas, found the same way without ALMA (rule 1).
+# The widths are the ones the Gaia FGK benchmark stars adopt (Soubiran et al. 2024, with this
+# parallax). JMDC also has the same group's K-band widths, 8.511 ± 0.016 (2003) and 6.000 ±
+# 0.021 mas (2006), which agree but take their limb darkening from model atmospheres; these
+# measure it.
+
+[[star]]
+name = "* alf Cen A"
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 8.502
+  error = 0.038
+  unit = "mas"
+  basis = "VLTI/PIONIER, H band (1.65 µm), power-law limb-darkened disk, the limb darkening fitted"
+  bibcode = "2017A&A...597A.137K"
+  note = "The error is nearly all systematic, from the instrument's wavelength calibration. At its assumed parallax, 747.17 ± 0.61 mas, the paper gives a radius of 1.2234 ± 0.0053 R_sun."
+
+  [[star.values]]
+  quantity = "parallax"
+  value = 750.81
+  error = 0.38
+  unit = "mas"
+  basis = "Orbital parallax of Alpha Centauri AB, from ALMA and earlier astrometry and radial velocities"
+  bibcode = "2021AJ....162...14A"
+  note = "Gives d = 1.3319 ± 0.0007 pc."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 1.2175
+  error = 0.0055
+  unit = "R_sun"
+  basis = "Kervella et al. 2017's limb-darkened diameter at the orbital parallax"
+  bibcode = "2021AJ....162...14A"
+  note = "Table 8. Assumes a parallax of 750.81 ± 0.38 mas."
+
+[[star]]
+name = "* alf Cen B"
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 5.999
+  error = 0.025
+  unit = "mas"
+  basis = "VLTI/PIONIER, H band (1.65 µm), power-law limb-darkened disk, the limb darkening fitted"
+  bibcode = "2017A&A...597A.137K"
+  note = "The error is nearly all systematic, from the instrument's wavelength calibration. At its assumed parallax, 747.17 ± 0.61 mas, the paper gives a radius of 0.8632 ± 0.0037 R_sun."
+
+  [[star.values]]
+  quantity = "parallax"
+  value = 750.81
+  error = 0.38
+  unit = "mas"
+  basis = "Orbital parallax of Alpha Centauri AB, from ALMA and earlier astrometry and radial velocities"
+  bibcode = "2021AJ....162...14A"
+  note = "Gives d = 1.3319 ± 0.0007 pc."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 0.8591
+  error = 0.0036
+  unit = "R_sun"
+  basis = "Kervella et al. 2017's limb-darkened diameter at the orbital parallax"
+  bibcode = "2021AJ....162...14A"
+  note = "Table 8. Assumes a parallax of 750.81 ± 0.38 mas."
+
+# --- Capella and Algol -------------------------------------------------------------------
+# Close pairs that SIMBAD, and so Arcosmos, keeps as one object each. JSDC estimates a width
+# from the pair's blended light (9.58 mas for Capella, 1.25 for Algol), larger than either
+# star's. These are the larger or brighter star's own, Capella Aa's and Algol A's.
+#
+# Capella goes by its HD number: an empty SIMBAD record, V* alf Aur, normalizes like
+# "* alf Aur". Its luminosity (78.7 ± 4.2 L_sun) isn't listed, since its width places it.
+
+[[star]]
+name = "HD 34029"
+
+  [[star.values]]
+  quantity = "angular_diameter_limb_darkened"
+  value = 8.47
+  error = 0.40
+  unit = "mas"
+  basis = "Capella Aa, the cooler giant: weighted average of three interferometric diameters, put on one limb-darkening scale"
+  bibcode = "2009ApJ...700.1349T"
+  note = "Table 11: di Benedetto & Bonneau 1991, Hummel et al. 1994 and Kraus et al. 2005. The error allows for their scatter. Capella Ab's is 6.24 ± 0.23 mas."
+
+  [[star.values]]
+  quantity = "parallax"
+  value = 75.994
+  error = 0.089
+  unit = "mas"
+  basis = "Orbital parallax of Capella Aa and Ab, from interferometry, speckle positions and radial velocities"
+  bibcode = "2015ApJ...807...26T"
+  note = "Gives d = 13.159 ± 0.015 pc."
+
+  [[star.values]]
+  quantity = "effective_temperature"
+  value = 4970
+  error = 50
+  unit = "K"
+  basis = "Capella Aa: weighted average of four determinations, two from spectra, one from the angular diameter and one from colors"
+  bibcode = "2015ApJ...807...26T"
+  note = "Capella Ab's is 5730 ± 60 K."
+
+  [[star.values]]
+  quantity = "radius"
+  value = 11.98
+  error = 0.57
+  unit = "R_sun"
+  basis = "Capella Aa: Torres et al. 2009's angular diameter at the orbital parallax"
+  bibcode = "2015ApJ...807...26T"
+  note = "Assumes a parallax of 75.994 ± 0.089 mas. Capella Ab's is 8.83 ± 0.33 R_sun."
+
+# Algol A's width was fitted as a uniform disk, so it isn't listed as limb-darkened, and the
+# radius is the paper's own.
+
+[[star]]
+name = "* bet Per"
+
+  [[star.values]]
+  quantity = "radius"
+  value = 2.73
+  error = 0.20
+  unit = "R_sun"
+  basis = "Algol A, the brightest star: its H-band angular diameter at the orbital parallax"
+  bibcode = "2012ApJ...752...20B"
+  note = "Table 4. Assumes a parallax of 34.7 ± 0.6 mas (Zavala et al. 2010; Peterson et al. 2011). Algol B's is 3.48 ± 0.28 R_sun. Richards 1993's light curves give 2.90 ± 0.04 for A."
+
+  [[star.values]]
+  quantity = "angular_diameter_uniform_disk"
+  value = 0.88
+  error = 0.05
+  unit = "mas"
+  basis = "Algol A: CHARA/MIRC, H band, three stars of uniform brightness fitted together"
+  bibcode = "2012ApJ...752...20B"
+  note = "Algol B's is 1.12 ± 0.07 mas, along its longer axis, and Algol C's 0.56 ± 0.10 mas."
+
 # --- R Lep (Hind's Crimson Star) ---------------------------------------------------------
 # A carbon Mira of about 430 days. Gaia DR4's model gives it 3,771 K, from oxygen-rich
 # model atmospheres, which don't fit a carbon star; its measured temperatures are 2,050 to

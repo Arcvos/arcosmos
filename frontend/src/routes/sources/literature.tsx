@@ -68,6 +68,13 @@ function LiteraturePage() {
           brightness and its distance.
         </p>
         <p>
+          Close pairs are here too. The catalogs see Capella's two giants, or Algol's three stars,
+          as one point of light, and take them for one larger star. Papers that resolved them give
+          each star's own size. The values here are for the larger of Capella's giants, and for
+          Algol A, the brightest of its three. Alpha Centauri's two stars have the parallax measured
+          from their orbit, more precise than the catalogs'.
+        </p>
+        <p>
           So Arcosmos compiles values for them from the papers themselves: measured angular
           diameters, parallaxes of masers measured by radio interferometry, distances from cluster
           and association membership, effective temperatures, luminosities and published radii. Each
