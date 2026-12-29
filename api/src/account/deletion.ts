@@ -5,7 +5,8 @@
 //
 // - api_keys, by hand: its reference to accounts doesn't cascade. Connected apps are keys
 //   too. api_usage_daily goes with them.
-// - accounts, by hand. With it go account_members, account_usage, billing_customers,
+// - accounts, by hand. With it go account_members, account_usage,
+//   account_found_arcosmos, billing_customers,
 //   billing_subscriptions, and an instructor's row, classes, assignments, and their students'
 //   sittings, names and answers.
 // - auth_verification, by hand: a code an app hasn't exchanged yet names the person.

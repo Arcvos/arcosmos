@@ -243,9 +243,8 @@ function PrivacyPage() {
             where they're stored.
           </li>
           <li>
-            <Term>Retention and deletion:</Term> it's kept while you have an account, and goes when you
-            delete it (see Your rights, below). You can also remove Arcosmos's
-            access from your{" "}
+            <Term>Retention and deletion:</Term> it's kept while you have an account, and goes when
+            you delete it (see Your rights, below). You can also remove Arcosmos's access from your{" "}
             <ExternalLink href="https://myaccount.google.com/connections">
               Google Account
             </ExternalLink>{" "}
@@ -343,8 +342,8 @@ function PrivacyPage() {
             account page
           </Link>
           . That deletes at once your name, email address and picture, your keys and connected apps
-          (which stop working), sessions, sign-in records and usage counts, and a professor's classes
-          with their results. Some things last longer:
+          (which stop working), sessions, sign-in records, usage counts and how you found us, and a
+          professor's classes with their results. Some things last longer:
         </p>
         <List>
           <li>

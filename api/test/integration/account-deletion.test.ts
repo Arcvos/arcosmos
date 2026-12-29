@@ -96,6 +96,7 @@ async function settled(name: string): Promise<Person> {
   await sql`insert into billing_customers (account_id, customer_id, livemode) values (${account}, ${customer}, false)`
   await sql`insert into billing_subscriptions (id, account_id, status, livemode) values (${stripeId('sub')}, ${account}, 'canceled', false)`
 
+  await sql`insert into account_found_arcosmos (account_id, source) values (${account}, 'reddit')`
   await sql`insert into instructors (account_id, shown_name, school) values (${account}, ${`Dr. ${name}`}, 'A university')`
   const [{ id: classId }] = await sql<[{ id: string }]>`
     insert into lab_classes (account_id, name, names) values (${account}, 'Stars', true) returning id`
@@ -130,7 +131,7 @@ async function traces(who: Person): Promise<Record<string, number>> {
 }
 
 const EVERYWHERE = {
-  accounts: 1, account_members: 1, account_usage: 1, api_keys: 2, api_usage_daily: 1,
+  accounts: 1, account_members: 1, account_usage: 1, account_found_arcosmos: 1, api_keys: 2, api_usage_daily: 1,
   auth_user: 1, auth_session: 2, auth_account: 1, auth_verification: 1,
   auth_oauth_refresh_token: 1, auth_oauth_access_token: 1, auth_oauth_consent: 1,
   billing_customers: 1, billing_subscriptions: 1,
