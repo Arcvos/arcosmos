@@ -130,7 +130,7 @@ describe('checkFreshness', () => {
   it('fails once it is older, naming the release and its age', async () => {
     const { fetcher } = answering(catalog(MAX_AGE_DAYS + 1))
     expect(await checkFreshness(API, 'k', 'simbad', fetcher, NOW))
-      .toMatchObject({ ok: false, detail: `release new is ${MAX_AGE_DAYS + 1} days old` })
+      .toMatchObject({ ok: false, detail: `release new is ${MAX_AGE_DAYS + 1} days old, 1 over the limit of ${MAX_AGE_DAYS}` })
   })
 })
 
