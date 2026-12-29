@@ -15,11 +15,21 @@ aliases = ["Star Queen Nebula"]
 
 def test_reads_names_display_first():
     assert parse(OBJECT) == [
-        {"object": "NGC 6611", "name": "Eagle Nebula", "display": True},
-        {"object": "NGC 6611", "name": "Star Queen Nebula", "display": False},
+        {"object": "NGC 6611", "name": "Eagle Nebula", "display": True,
+         "object_type": None},
+        {"object": "NGC 6611", "name": "Star Queen Nebula", "display": False,
+         "object_type": None},
     ]
     assert parse('[[object]]\nname = "HD 140283"\naliases = ["Methuselah Star"]\n') == [
-        {"object": "HD 140283", "name": "Methuselah Star", "display": False}]
+        {"object": "HD 140283", "name": "Methuselah Star", "display": False,
+         "object_type": None}]
+
+
+def test_an_entry_may_set_its_type():
+    rows = parse(OBJECT + 'object_type = "nebula"\n')
+    assert {r["object_type"] for r in rows} == {"nebula"}
+    with pytest.raises(IngestError, match="unknown object_type 'quasar'"):
+        parse(OBJECT + 'object_type = "quasar"\n')
 
 
 @pytest.mark.parametrize("change, message", [

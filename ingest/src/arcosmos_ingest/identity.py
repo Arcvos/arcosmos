@@ -31,8 +31,8 @@ Runs as one transaction over the active releases and is safe to repeat:
   9. Hipparcos stars, when a release is active, are linked to the one object that carries
      their HIP number (see _link_hipparcos). Hipparcos creates no objects.
   10. The curated names, when a release is active: each entry's object is found by name like
-     a literature star, and its display name and aliases become its identifiers (see
-     _link_names).
+     a literature star, its display name and aliases become its identifiers, and the few
+     types set by hand replace SIMBAD's (see _link_names).
   11. Canonical names are recomputed from the best identifier each object has, SIMBAD's
      proper names included, with SIMBAD's main identifier as the fallback. A traditional
      name ('Aldebaran') beats another source's designation ('alf Tau'): see
@@ -141,6 +141,7 @@ def sync(cfg: Config) -> dict[str, Any]:
                 if SOLAR_SYSTEM_ID in inputs:
                     _sync_solar_system(conn, inputs, stats)
                 _link_gcns(conn, inputs, stats)
+                _clear_curated_types(conn)
                 if "simbad" in inputs:
                     _sync_simbad(conn, inputs, stats)
                 if JMDC_ID in inputs:
@@ -1596,6 +1597,15 @@ def _link_hipparcos(conn: psycopg.Connection, inputs: dict, stats: dict) -> None
 
 # --- 10. Curated names ----------------------------------------------------------------
 
+def _clear_curated_types(conn: psycopg.Connection) -> None:
+    """Forget the types the curated names set, before SIMBAD's are applied, so an object whose
+    entry no longer gives one gets SIMBAD's back. _link_names sets the current ones again."""
+    conn.execute("""
+        update astronomical_objects set object_type = null, object_type_catalog_id = null
+        where object_type_catalog_id = %s
+    """, (NAMES_ID,))
+
+
 def _link_names(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
     """Give each object of the curated names its display name and aliases.
 
@@ -1605,10 +1615,10 @@ def _link_names(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
     its names are its only rows, rebuilt from the current release on each sync.
 
     Every entry is meant to be found, so one that links to no single object is logged as a
-    warning. So is an alias the object already has from another source (it does nothing),
-    and an alias another object has (the name is then ambiguous). A display name another
-    object has is only noted in the stats: resolution prefers the object whose own name the
-    query is, so it wins the name, as the file's comment should say.
+    warning. So is an alias the object already has from another source (it does nothing).
+    A name another object has is noted in the stats: resolution puts the object a name is
+    curated for first (db/migrations/0029), so it takes the name, as the file's comment
+    should say. An entry's `object_type` replaces the object's type.
     """
     names = inputs[NAMES_ID]
     params = {"names": NAMES_ID, "release": names["release_id"], "min": MIN_SIMBAD_LINK,
@@ -1624,6 +1634,15 @@ def _link_names(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
         from {entries} e
         join curated_links l on l.name = e.object
     """).format(entries=names["entries"]), params)
+    typed = conn.execute(sql.SQL("""
+        update astronomical_objects o
+        set object_type = t.object_type, object_type_catalog_id = %(names)s, updated_at = now()
+        from (select distinct l.object_id, e.object_type
+              from {entries} e
+              join curated_links l on l.name = e.object
+              where e.object_type is not null) t
+        where o.id = t.object_id
+    """).format(entries=names["entries"]), params).rowcount
     objects, unmatched, ambiguous = _unlinked_names(conn, "curated")
 
     # Each name against the identifiers other sources give: the linked object's own (an
@@ -1662,15 +1681,15 @@ def _link_names(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
                       where w.key = n.key and w.object_id = n.object_id)
         order by n.name""")]
     shared = conn.execute("""
-        select n.name, n.display, string_agg(distinct o.canonical_name, '; ')
+        select n.name, string_agg(distinct o.canonical_name, '; ')
         from curated_named n
         join curated_owners w on w.key = n.key and w.object_id <> n.object_id
         join astronomical_objects o on o.id = w.object_id
-        group by n.name, n.display
+        group by n.name
         order by n.name""").fetchall()
     stats["names"] = {"objects": objects, "unmatched": unmatched, "ambiguous": ambiguous,
                       "redundant_aliases": redundant,
-                      "shared": {name: other for name, _, other in shared},
+                      "shared": dict(shared), "types_set": typed,
                       **_apply_identifiers(conn, [NAMES_ID])}
     if unmatched or ambiguous:
         log.warning("names: entries that link to no single object, probably misnamed: %s",
@@ -1678,10 +1697,6 @@ def _link_names(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
     if redundant:
         log.warning("names: aliases that already resolve to their object, to remove: %s",
                     redundant)
-    if shared_aliases := [f"{name} (also {other})" for name, display, other in shared
-                          if not display]:
-        log.warning("names: aliases another object also has, so ambiguous: %s",
-                    shared_aliases)
     log.info("names: %s", stats["names"])
 
 
@@ -1709,7 +1724,8 @@ def _set_canonical_names(conn: psycopg.Connection, inputs: dict, stats: dict) ->
     'GJ 406' would otherwise name Wolf 359, whose SIMBAD main identifier is a designation
     and so came last. Ross 154's main identifier is 'CD-23 14742', so any of the object's
     identifiers counts, not only the main one. Objects only SIMBAD knows keep SIMBAD's main
-    identifier: there, SIMBAD's editors chose it over the object's other designations. A
+    identifier, a curated alias or not (an alias doesn't rename: with "Epsilon Lyrae" counted
+    as a name of ours, eps02 Lyr would be '5 Lyr'): there, SIMBAD's editors chose it over the object's other designations. A
     designation written as another SIMBAD object's is written doesn't count: GJ 9332 A is
     SIMBAD's '* Y Vel', and the Mira 'V* Y Vel' is another star. Case still tells names
     apart here, as normalizing doesn't: 'eps Ind B' is the brown dwarf, 'eps Ind b' a planet.
@@ -1766,7 +1782,7 @@ def _set_canonical_names(conn: psycopg.Connection, inputs: dict, stats: dict) ->
                                           and simbad_display_name(i.id) ~ '^V[0-9]'
                                      then 'variable_star_number' else i.namespace end,
                    simbad_display_name(i.id), r.confidence
-            from (select distinct object_id from own_names) d
+            from (select distinct object_id from own_names where namespace <> %(alias)s) d
             join object_catalog_records r on r.object_id = d.object_id
                                          and r.catalog_id = {simbad}
             join {ident} i on i.oidref = r.record_key::bigint
@@ -1792,7 +1808,8 @@ def _set_canonical_names(conn: psycopg.Connection, inputs: dict, stats: dict) ->
         order by object_id, array_position(%(order)s::text[], namespace),
                  confidence desc, length(identifier), identifier
     """).format(simbad=simbad_candidates), {"order": CANONICAL_NAME_ORDER,
-                                            "designations": SIMBAD_NAME_DESIGNATIONS})
+                                            "designations": SIMBAD_NAME_DESIGNATIONS,
+                                            "alias": ALIAS_NAMESPACE})
     conn.execute("analyze best_names")
     renamed = conn.execute("""
         update astronomical_objects o

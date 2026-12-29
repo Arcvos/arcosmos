@@ -187,9 +187,10 @@ canonical name, or `aliases`, which resolve to it without renaming it. The file'
 gives the rules. `pnpm ingest names` checks it (no name given twice, nor to two objects) and
 loads `names.entries`, one row per name; its release is named as the literature
 compilation's. Identity sync links each entry and adds its names as identifiers (namespaces
-`display_name` and `popular_name`, method `curated_display_name` or `curated_alias`), so run
-`pnpm ingest identity` after loading it. It logs an entry that links to no single object, an
-alias that already resolves to its object, and an alias another object already has.
+`display_name` and `popular_name`, method `curated_display_name` or `curated_alias`), and
+the type of an entry that sets one, so run `pnpm ingest identity` after loading it. It logs
+an entry that links to no single object and an alias that already resolves to its object. A
+name another object has goes to the entry's object, which resolution puts first.
 
 The Solar System compilation (`curated/solar_system.toml`) is written the same way: the
 Sun's planets, which no hosted catalog lists, with values copied from their sources: their

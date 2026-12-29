@@ -11,13 +11,15 @@ another ranking rule.
 
 An object is named by `name`, an identifier of it (usually SIMBAD's) that names no other
 object once normalized. It may have a `display_name`, which identity sync makes its
-canonical name, and `aliases`, which resolve to it without renaming it. Both resolve.
+canonical name, and `aliases`, which resolve to it without renaming it. Both resolve. An
+entry may also set its `object_type`, for the rare object whose SIMBAD type says only how it
+was seen (Sgr A*, an X-ray source).
 
 The file is the catalog's source and is reviewed like code. A release is the file as it
 stands: its identifier is the date and the start of the file's checksum, so an unchanged
 file is skipped and a changed one is a new release. Loading checks the file's shape and
 that no name is given twice; identity sync (identity._link_names) checks each name against
-the objects it links to and logs what it can't link or what another object already has.
+the objects it links to and logs what it can't link or what it takes from another object.
 """
 
 from __future__ import annotations
@@ -53,10 +55,15 @@ CATALOG = CatalogInfo(
         "shown by where Arcosmos would otherwise choose a lesser one (the Eagle Nebula, not Star "
         "Queen). Chosen by hand."
     ),
-    citation="Compiled by Arcosmos.",
+    citation=("Compiled by Arcosmos. Some star names are from the IAU Catalog of Star Names "
+              "(IAU Working Group on Star Names)."),
 )
 
-OBJECT_KEYS = {"name", "display_name", "aliases"}
+OBJECT_KEYS = {"name", "display_name", "aliases", "object_type"}
+# astronomical_objects' types (its check constraint, db/migrations/0004).
+OBJECT_TYPES = {"star", "brown_dwarf", "multiple_star", "planet", "star_cluster",
+                "stellar_association", "nebula", "galaxy", "galaxy_group", "galaxy_cluster",
+                "black_hole", "transient"}
 
 ENTRY_COLUMNS = [
     ("object", "text", None, "The object, by an identifier of it that names no other object "
@@ -64,6 +71,8 @@ ENTRY_COLUMNS = [
     ("name", "text", None, "A name the object is known by: its display name, or an alias."),
     ("display", "boolean", None, "True for the object's display name, which identity sync makes "
      "its canonical name; false for an alias, which only resolves to it."),
+    ("object_type", "text", None, "The object's Arcosmos type, set by hand where SIMBAD's main type "
+     "says only how it was seen; null for the rest. The same on each of the object's names."),
 ]
 
 
@@ -102,6 +111,11 @@ def parse(source: str) -> list[dict[str, Any]]:
             raise IngestError(f"{where}: listed twice")
         listed.add(name_key(obj))
 
+        object_type = text(where, "object_type", entry.get("object_type"), required=False)
+        if object_type is not None and object_type not in OBJECT_TYPES:
+            raise IngestError(f"{where}: unknown object_type {object_type!r}; expected one of "
+                              f"{', '.join(sorted(OBJECT_TYPES))}")
+
         aliases = entry.get("aliases", [])
         if not isinstance(aliases, list):
             raise IngestError(f"{where}: aliases must be a list of names")
@@ -116,14 +130,15 @@ def parse(source: str) -> list[dict[str, Any]]:
             if key in owners:
                 raise IngestError(f"{where}: {name!r} is also {owners[key]}'s name or alias")
             owners[key] = obj
-            rows.append({"object": obj, "name": name, "display": display})
+            rows.append({"object": obj, "name": name, "display": display,
+                         "object_type": object_type})
     return rows
 
 
 class NamesJob:
     catalog = CATALOG
     pg_schema = "names"
-    schema_version = 1
+    schema_version = 2  # 2: object_type
 
     def snapshot(self, cfg: Config, conn: psycopg.Connection, *, release: str | None,
                  refresh: bool) -> Snapshot:

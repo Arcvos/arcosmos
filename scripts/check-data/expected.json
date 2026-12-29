@@ -175,7 +175,7 @@
       ]
     },
     {
-      "ask": "alpha Aurigae", "type": "star", "is": "HIP 24608", "isSource": "csn", "open": "Let \"alpha Aurigae\" find Capella", "note": "Capella's Bayer name; it finds an empty SIMBAD record",
+      "ask": "alpha Aurigae", "type": "star", "is": "HIP 24608", "isSource": "csn", "note": "Capella's Bayer name, which an empty SIMBAD record also has",
       "values": []
     },
     {
@@ -311,7 +311,7 @@
       ]
     },
     {
-      "ask": "Albireo", "type": "multiple_star", "is": "HIP 95947", "isSource": "csn", "also": ["beta1 Cygni"],
+      "ask": "Albireo", "type": "multiple_star", "is": "HIP 95947", "isSource": "csn", "also": ["beta1 Cygni","beta Cygni","Albireo A"],
       "values": []
     },
     {
@@ -324,6 +324,18 @@
     },
     {
       "ask": "Alkaid", "type": "star", "is": "HIP 67301", "isSource": "csn", "also": ["eta UMa"],
+      "values": []
+    },
+    {
+      "ask": "Alpheratz", "type": "star", "is": "HIP 677", "isSource": "csn", "also": ["alpha Andromedae"],
+      "values": []
+    },
+    {
+      "ask": "Celaeno", "type": "star", "is": "HIP 17489", "isSource": "csn", "also": ["16 Tau"],
+      "values": []
+    },
+    {
+      "ask": "Sagittarius A*", "type": "black_hole", "also": ["Sgr A*"], "note": "typed by the curated names; SIMBAD's main type for it is X-ray source",
       "values": []
     },
     {
@@ -473,7 +485,7 @@
       ]
     },
     {
-      "ask": "40 Eridani A", "type": "star", "is": "GJ 166 A", "isSource": "recons", "open": "Resolve \"40 Eridani A\"",
+      "ask": "40 Eridani A", "type": "star", "is": "GJ 166 A", "isSource": "recons",
       "values": []
     },
     {
@@ -902,7 +914,7 @@
       "values": []
     },
     {
-      "ask": "Tarantula Nebula", "type": "nebula", "also": [], "at": {"ra":84.6765,"dec":-69.1009,"within_arcmin":2,"source":"ngc"},
+      "ask": "Tarantula Nebula", "type": "nebula", "also": ["30 Doradus"], "at": {"ra":84.6765,"dec":-69.1009,"within_arcmin":2,"source":"ngc"},
       "values": []
     },
     {
