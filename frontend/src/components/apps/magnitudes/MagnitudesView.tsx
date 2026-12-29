@@ -19,6 +19,7 @@ import {
   type MagnitudesLab,
   type MagnitudesState,
   type Show,
+  type Situation,
   type StarSet,
 } from "./lab";
 import { starsOf, type Folded, type GSource, type MagStar, type Stars } from "./model";
@@ -163,9 +164,7 @@ export function MagnitudesView({
                 </select>
               </label>
             </div>
-            <p className={cn(FINE_PRINT, "text-balance")}>
-              {sourcesOf(shown, wide, situation.folded)}
-            </p>
+            <p className={cn(FINE_PRINT, "text-balance")}>{sourcesOf(shown, wide, situation)}</p>
           </Foot>
         </>
       )}
@@ -304,7 +303,7 @@ function PickNote({ star, wide, folded }: { star: MagStar; wide: boolean; folded
       )}
       {companions.map((f) => (
         <span key={f.name} className="max-w-60 text-xs text-muted-foreground">
-          {`${f.name} is ${Math.round(f.arcsec)}″ away, too close for the eye to split: the two count as one star.`}
+          {`${f.name} is ${f.arcsec === null ? "beside it" : `${Math.round(f.arcsec)}″ away`}, too close for the eye to split: the two count as one star.`}
         </span>
       ))}
     </NoteCard>
@@ -320,13 +319,20 @@ const ordinal = (n: number) => {
 };
 
 /** Where the magnitudes come from, and how they differ, in one quiet line. */
-function sourcesOf(stars: MagStar[], wide: boolean, folded: Folded[]) {
-  const counted = folded.filter((f) => stars.some((s) => s.name === f.into));
-  const once = counted.map((f) =>
-    wide
-      ? `${f.name} is ${Math.round(f.arcsec)}″ from ${f.into}, too close for the eye to split, so the two count as one star in both lists, as the nearby-stars catalog counts them.`
-      : `${f.name} counts with ${f.into}: the eye can't split them.`,
-  );
+function sourcesOf(stars: MagStar[], wide: boolean, { folded, brownDwarfs }: Situation) {
+  const once = folded.some((f) => stars.some((s) => s.name === f.into));
+  const near = stars.some((s) => s.nearRank !== null);
+  const counting = [
+    once &&
+      (wide
+        ? "Stars too close together for the eye to split count as one, the brighter."
+        : "Stars the eye can't split count as one."),
+    near &&
+      brownDwarfs.length > 0 &&
+      (wide
+        ? `Brown dwarfs aren't stars, so ${brownDwarfs.join(" and ")} aren't among the nearest.`
+        : "Brown dwarfs aren't counted."),
+  ];
   const count = (source: GSource) => stars.filter((s) => s.gSource === source).length;
   const gaia = count("gaia");
   const estimated = count("cns5") + count("estimate") + count("v");
@@ -335,8 +341,10 @@ function sourcesOf(stars: MagStar[], wide: boolean, folded: Folded[]) {
   if (!wide) {
     return [
       `All in Gaia's G band: measured by Gaia${estimated > 0 ? `, or estimated from Hipparcos for ${estimated} stars too bright for it` : ""}.`,
-      ...once,
-    ].join(" ");
+      ...counting,
+    ]
+      .filter(Boolean)
+      .join(" ");
   }
   const parts = [
     `Every magnitude is in Gaia's G band, so they compare.`,
@@ -345,8 +353,8 @@ function sourcesOf(stars: MagStar[], wide: boolean, folded: Folded[]) {
       `${estimated} are too bright for Gaia, and their G is estimated from Hipparcos's magnitudes (by CNS5, or the API with Riello et al. 2021).`,
     fromV.length > 0 &&
       `Hipparcos saturated on ${fromV.join(" and ")} too, so ${fromV.length === 1 ? "its G is" : "theirs are"} estimated from V instead.`,
-    none > 0 && `${none} have no G in the catalog.`,
-    ...once,
+    none > 0 && `${none} ${none === 1 ? "has" : "have"} no G in the catalog.`,
+    ...counting,
     "Distances are each star's own, as its page gives them.",
   ];
   return parts.filter(Boolean).join(" ");

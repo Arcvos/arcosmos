@@ -11,10 +11,14 @@
 // about 0.4 mag too faint. A star's distance and absolute G come from the same row as its G,
 // so the three always agree.
 //
-// A star counts once as the eye sees it: a bright star too close to a brighter one for the eye
-// to split counts with it, in both lists (foldCompanions). So α Centauri is one star, Rigel
-// Kentaurus (A), as the nearby-stars catalog lists it, and the brightest are those of the
-// textbooks' lists.
+// A star counts once as the eye sees it, in both lists: one too close to a brighter one for the
+// eye to split counts with it (foldCompanions). So α Centauri is one star, Rigel Kentaurus (A),
+// and the brightest are those of the textbooks' lists. Of the nearest, CNS5 gives some pairs one
+// row (α Centauri, EZ Aquarii) and others two (Sirius, 61 Cygni): counted so, each is one.
+//
+// Brown dwarfs aren't stars, so they aren't among the nearest (isBrownDwarf). The 20 nearest are
+// then the 19 nearest star systems, as RECONS lists them (recons.org/TOP100.posted.htm), with
+// Proxima Centauri, 2.2° from α Centauri, counted apart.
 import { q, skyCoord } from "@arcosmos/astronomy";
 import { oneSigma } from "#/components/apps/format";
 import { designation, starColor, type Rgb } from "#/components/apps/nearby/stars";
@@ -28,6 +32,12 @@ export const LIST_SIZE = 20;
  * companions are folded into their stars. Among the 26 brightest by Hp only Toliman is one.
  */
 export const BRIGHT_SPARE = 6;
+
+/**
+ * How many more rows of the nearest are asked for than LIST_SIZE: the Sun's own, and enough for
+ * the companions and brown dwarfs that don't count. The 20 nearest take 28 rows of CNS5.
+ */
+export const NEAR_SPARE = 16;
 
 /**
  * Two stars closer together than this on the sky look like one: the eye splits about 1
@@ -149,13 +159,18 @@ function brightStar(row: BrightRow, rank: number): MagStar | null {
   };
 }
 
-/** A bright star counted with a brighter one, which the eye can't split from it. */
+/** A star counted with a brighter one, which the eye can't split from it. */
 export interface Folded {
   name: string;
   /** The brighter star's name. */
   into: string;
-  /** How far apart they are on the sky, in arcseconds. */
-  arcsec: number;
+  /** The list it would have been in. */
+  group: Group;
+  /**
+   * How far apart they are on the sky, in arcseconds; null where their positions are for
+   * different years, since both have moved in between.
+   */
+  arcsec: number | null;
 }
 
 /** The stars, and the names of any of the brightest the API places at no distance. */
@@ -166,51 +181,93 @@ export interface Stars {
   /** Keys, nearest first. */
   nearest: string[];
   unplaced: string[];
-  /** The bright stars counted with a brighter one, brightest first. */
+  /** The stars counted with a brighter one: the bright ones, then the near ones. */
   folded: Folded[];
+  /** The brown dwarfs as near as the nearest stars, by name, which aren't counted. */
+  brownDwarfs: string[];
 }
 
-const nameOf = (row: BrightRow) => row.object?.canonical_name ?? `HIP ${row.hip}`;
+const nameOf = (row: BrightRow | NearRow) =>
+  row.object?.canonical_name ?? ("hip" in row ? `HIP ${row.hip}` : designation(row.designations));
 
 /**
- * The brightest rows less those within EYE_SPLIT_ARCMIN of a brighter one, and those, each
- * with the star it counts with. Hipparcos measured α Centauri's two stars apart, where the eye
- * and the nearby-stars catalog see one.
+ * The rows of a list, brightest first, less those within EYE_SPLIT_ARCMIN of a brighter one, and
+ * those, each with the star it counts with. Hipparcos measured α Centauri's two stars apart, and
+ * CNS5 Sirius's, where the eye sees one.
  */
-export function foldCompanions(rows: readonly BrightRow[]): {
-  kept: BrightRow[];
-  folded: Folded[];
-} {
-  const kept: { row: BrightRow; at: ReturnType<typeof skyCoord> }[] = [];
+export function foldCompanions<Row extends BrightRow | NearRow>(
+  rows: readonly Row[],
+  group: Group,
+): { kept: Row[]; folded: Folded[] } {
+  const kept: { row: Row; at: ReturnType<typeof skyCoord> | null }[] = [];
   const folded: Folded[] = [];
   for (const row of rows) {
-    const at = skyCoord({ ra: q(row.position.ra, "deg"), dec: q(row.position.dec, "deg") });
-    const near = kept
-      .map((k) => ({ k, arcsec: k.at.separation(at).to("arcsec").value }))
-      .find(({ arcsec }) => arcsec < EYE_SPLIT_ARCMIN * 60);
-    if (near) folded.push({ name: nameOf(row), into: nameOf(near.k.row), arcsec: near.arcsec });
-    else kept.push({ row, at });
+    const { position } = row;
+    const at = position && skyCoord({ ra: q(position.ra, "deg"), dec: q(position.dec, "deg") });
+    const near =
+      at &&
+      kept
+        .map((k) => ({ k, arcsec: k.at ? k.at.separation(at).to("arcsec").value : Infinity }))
+        .find(({ arcsec }) => arcsec < EYE_SPLIT_ARCMIN * 60);
+    if (near) {
+      const sameYear = near.k.row.position?.epoch === position?.epoch;
+      folded.push({
+        name: nameOf(row),
+        into: nameOf(near.k.row),
+        group,
+        arcsec: sameYear ? near.arcsec : null,
+      });
+    } else kept.push({ row, at });
   }
   return { kept: kept.map((k) => k.row), folded };
 }
 
 /**
- * The two lists as one: the nearest stars less the Sun, and the brightest, a bright star that
+ * Luhman 16, by its number in CNS5's GJ column: a pair of brown dwarfs, L8 and T1 (OpenStax
+ * Astronomy 2e, Table I1), which the API types only as a multiple star.
+ */
+const BROWN_DWARF_PAIR = "11551";
+
+/** Whether a row of the nearby-stars table is a brown dwarf, too light to shine as a star does. */
+export const isBrownDwarf = (row: NearRow) =>
+  row.object?.object_type === "brown_dwarf" || row.designations.gj === BROWN_DWARF_PAIR;
+
+/** A near row's G, Gaia's or CNS5's, and past every star's where it has none. */
+const nearG = ({ photometry: p }: NearRow) => p.g_mag?.value ?? p.g_mag_from_hip?.value ?? Infinity;
+
+/** The nearest stars' rows, nearest first, and what was left out of them on the way. */
+function nearestOf(rows: readonly NearRow[]) {
+  const around = rows.filter((row) => row.distance_from_sun.value > 0);
+  const { kept, folded } = foldCompanions(
+    around.filter((row) => !isBrownDwarf(row)).sort((a, b) => nearG(a) - nearG(b)),
+    "nearest",
+  );
+  const counted = around.filter((row) => kept.includes(row)).slice(0, LIST_SIZE);
+  const reach = counted.at(-1)?.distance_from_sun.value ?? 0;
+  return {
+    counted,
+    folded,
+    brownDwarfs: around
+      .filter((row) => isBrownDwarf(row) && row.distance_from_sun.value <= reach)
+      .map(nameOf),
+  };
+}
+
+/**
+ * The two lists as one: the nearest stars less the Sun (nearestOf), and the brightest, a bright star that
  * is a row of the nearby table (its `nearby_star`) taking that row's values and the bright
  * star's name, so it's one star in both lists. But a bright star whose G the API estimated
  * from its V (Sirius) gives the row its own G, absolute G and distance: the row's G is from a
  * saturated Hp.
  */
 export function starsOf(brightRows: readonly BrightRow[], nearRows: readonly NearRow[]): Stars {
-  const near = nearRows
-    .filter((row) => row.distance_from_sun.value > 0)
-    .slice(0, LIST_SIZE)
-    .map((row, i) => nearStar(row, i + 1));
+  const nearest = nearestOf(nearRows);
+  const near = nearest.counted.map((row, i) => nearStar(row, i + 1));
   const byKey = new Map(near.map((star) => [star.key, star]));
   const stars = [...near];
   const brightest: string[] = [];
   const unplaced: string[] = [];
-  const { kept, folded } = foldCompanions(brightRows);
+  const { kept, folded } = foldCompanions(brightRows, "brightest");
   const counted = kept.slice(0, LIST_SIZE);
   counted.forEach((row, i) => {
     const rank = i + 1;
@@ -244,8 +301,16 @@ export function starsOf(brightRows: readonly BrightRow[], nearRows: readonly Nea
     brightest.push(star.key);
   });
   // Only the companions of the stars counted, not of the spares past them.
-  const shown = folded.filter((f) => counted.some((row) => nameOf(row) === f.into));
-  return { stars, brightest, nearest: near.map((s) => s.key), unplaced, folded: shown };
+  const companionsOf = (all: Folded[], rows: readonly (BrightRow | NearRow)[]) =>
+    all.filter((f) => rows.some((row) => nameOf(row) === f.into));
+  return {
+    stars,
+    brightest,
+    nearest: near.map((s) => s.key),
+    unplaced,
+    folded: [...companionsOf(folded, counted), ...companionsOf(nearest.folded, nearest.counted)],
+    brownDwarfs: nearest.brownDwarfs,
+  };
 }
 
 /** The lists a star is in. */

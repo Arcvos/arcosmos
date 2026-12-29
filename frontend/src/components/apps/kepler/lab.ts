@@ -147,7 +147,10 @@ export interface Situation {
   daysPerYear: number;
 }
 
-/** Why a situation can't be made: the API's answer, or a star without two planets to compare. */
+/**
+ * Why a situation can't be made (the API's answer, a star without two planets to compare, a
+ * planet the activity names that isn't there), or why a step can't be asked of one.
+ */
 export interface Problem {
   title: string;
   text: string;
@@ -245,11 +248,13 @@ function hostOf(system: FoundSystem): Host {
 
 /**
  * The situation, from the two systems as the API answered them and the step's state; or why
- * there is none.
+ * there is none. `needs` is the planets the activity names: a catalog that drops one, or its
+ * distance or year, gives a reason, not a page that fails.
  */
 export function situationOf(
   answers: { host: SystemAnswer; sun: SystemAnswer },
   state: Pick<KeplerState, "marked">,
+  needs?: Needs,
 ): Situation | Problem {
   const { host: hostAnswer, sun: sunAnswer } = answers;
   if ("error" in hostAnswer) {
@@ -265,6 +270,18 @@ export function situationOf(
     return {
       title: `Not enough planets around ${host.name}`,
       text: "Comparing orbits takes at least two planets with a published distance and year.",
+    };
+  }
+  const lacks = (orbits: Orbit[], wanted: readonly string[] = []) =>
+    wanted.filter((label) => !orbits.some((o) => o.label === label));
+  const missing = [
+    ...lacks(planets, needs?.host).map((label) => `${host.name} ${label}`),
+    ...lacks(sun, needs?.sun),
+  ];
+  if (missing.length > 0) {
+    return {
+      title: "Some of this activity's planets are missing",
+      text: `The catalogs give no distance and year for ${missing.join(", ")} right now, and the questions need every planet they name. Please tell your instructor.`,
     };
   }
   const labels = planets.map((p) => p.label);
@@ -283,8 +300,24 @@ export const isProblem = (s: Situation | Problem): s is Problem => "title" in s;
 
 // --- The lab's types ------------------------------------------------------------------------
 
-export type KeplerActivity = Activity<Situation, KeplerState>;
-export type KeplerStep = Step<Situation, KeplerState>;
+/** The planets an activity names: the star's by label, the Sun's by name. */
+export interface Needs {
+  host: readonly string[];
+  sun: readonly string[];
+}
+
+export type KeplerStep = Step<Situation, KeplerState> & {
+  /**
+   * Why the step can't be asked of the page's values, or null when it can: for a step whose
+   * right answer rests on where the values came from, which a new release may change.
+   */
+  unasked?: (s: Situation) => Problem | null;
+};
+
+export interface KeplerActivity extends Activity<Situation, KeplerState> {
+  steps: KeplerStep[];
+  needs?: Needs;
+}
 
 /** An activity of a lab, run on the instrument: the page hands it over (routes/_lab/labs/). */
 export interface KeplerLab {
@@ -300,7 +333,10 @@ export interface KeplerLab {
 
 // --- What a question works out ----------------------------------------------------------
 
-/** A planet of the star by its label ("f"), else of the Sun by its name ("Mars"). */
+/**
+ * A planet of the star by its label ("f"), else of the Sun by its name ("Mars"). Throws for one
+ * that isn't there, which is the activity's mistake: it left the planet out of its `needs`.
+ */
 export function planetOf(s: Situation, label: string): Orbit {
   const found =
     s.planets.find((p) => p.label === label) ?? s.sun.find((p) => p.label === label) ?? null;
@@ -346,6 +382,11 @@ export function cubeOverSquareText(s: Situation, o: Orbit) {
 export function spread(s: Situation, of: "host" | "sun"): [number, number] {
   const values = (of === "host" ? s.planets : s.sun).map((o) => cubeOverSquare(s, o).value);
   return [Math.min(...values), Math.max(...values)];
+}
+
+/** Whether the star's published mass and every one of its planets' distances are one paper's. */
+export function valuesFrom(s: Situation, paper: string) {
+  return s.host.mass?.source === paper && s.planets.every((o) => o.sources.au === paper);
 }
 
 /** How many times as far from its star one planet is as another. */

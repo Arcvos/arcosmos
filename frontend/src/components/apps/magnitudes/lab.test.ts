@@ -20,7 +20,14 @@ import {
   timesTheSun,
   withoutG,
 } from "./lab";
-import { EYE_SPLIT_ARCMIN, foldCompanions, LIST_SIZE, starsOf, timesBrighter } from "./model";
+import {
+  EYE_SPLIT_ARCMIN,
+  foldCompanions,
+  LIST_SIZE,
+  NEAR_SPARE,
+  starsOf,
+  timesBrighter,
+} from "./model";
 import { derivedText, publishedText } from "./text";
 import { shownSituation } from "./testSituation";
 
@@ -37,7 +44,7 @@ describe("the magnitudes instrument's stars", () => {
     // Sirius, Rigel Kentaurus and Procyon are rows of the nearby table: one star each.
     expect(stars).toHaveLength(2 * LIST_SIZE - 3);
     const sirius = starNamed(SHOWN, "Sirius");
-    expect(sirius).toMatchObject({ key: "cns5:1676", brightRank: 1, nearRank: 8, gSource: "v" });
+    expect(sirius).toMatchObject({ key: "cns5:1676", brightRank: 1, nearRank: 6, gSource: "v" });
     // Hipparcos saturated on it, so its G is the API's from V, not CNS5's from Hp: about 0.44
     // mag brighter. Its absolute G and distance come from the same row, so the three agree.
     const bright = BRIGHT_ROWS.find((row) => row.hip === 32349)!;
@@ -55,8 +62,13 @@ describe("the magnitudes instrument's stars", () => {
   it("count α Centauri once, as the eye sees it, so the brightest are the textbooks' 20", () => {
     const { stars, brightest, folded } = starsOf(BRIGHT_ROWS, NEAR_ROWS);
     // Hipparcos measured Toliman (α Centauri B) apart, 19″ from Rigel Kentaurus (A).
-    expect(folded).toEqual([
-      { name: "Toliman", into: "Rigel Kentaurus", arcsec: expect.closeTo(19.1, 1) },
+    expect(folded.filter((f) => f.group === "brightest")).toEqual([
+      {
+        name: "Toliman",
+        into: "Rigel Kentaurus",
+        group: "brightest",
+        arcsec: expect.closeTo(19.1, 1),
+      },
     ]);
     expect(names(stars)).not.toContain("Toliman");
     // So the 20th brightest by Hp is Deneb, as in the V lists, and the spares go unused.
@@ -64,8 +76,56 @@ describe("the magnitudes instrument's stars", () => {
     expect(last.name).toBe("Deneb");
     expect(names(stars)).not.toContain("Regulus");
     // A star farther than the eye's limit from every brighter one counts on its own.
-    expect(foldCompanions(BRIGHT_ROWS).kept).toHaveLength(BRIGHT_ROWS.length - 1);
+    expect(foldCompanions(BRIGHT_ROWS, "brightest").kept).toHaveLength(BRIGHT_ROWS.length - 1);
     expect(EYE_SPLIT_ARCMIN).toBe(1);
+  });
+
+  it("count the nearest the same way: a close pair once, and no brown dwarfs", () => {
+    const { folded, brownDwarfs } = SHOWN;
+    // RECONS's 19 nearest star systems, in CNS5's order, Proxima Centauri apart from α Centauri.
+    expect(names(listOf(SHOWN, "nearest"))).toEqual([
+      "Proxima Centauri",
+      "Rigel Kentaurus",
+      "Barnard's star",
+      "Wolf 359",
+      "Lalande 21185",
+      "Sirius",
+      "BL Cet",
+      "Ross 154",
+      "Ross 248",
+      "Ran",
+      "Lacaille 9352",
+      "Ross 128",
+      "EZ Aqr",
+      "61 Cyg A",
+      "Procyon",
+      "Struve 2398 A",
+      "Groombridge 34 A",
+      "DX Cnc",
+      "eps Ind A",
+      "tau Cet",
+    ]);
+    const near = folded.filter((f) => f.group === "nearest");
+    expect(near.map((f) => [f.name, f.into])).toEqual([
+      ["61 Cyg B", "61 Cyg A"],
+      ["Sirius B", "Sirius"],
+      ["Struve 2398 B", "Struve 2398 A"],
+      ["Groombridge 34 B", "Groombridge 34 A"],
+      ["UV Cet", "BL Cet"],
+    ]);
+    // Sirius's position is for 1991 and Sirius B's for 2016, so no distance apart is given.
+    expect(near.find((f) => f.name === "Sirius B")!.arcsec).toBeNull();
+    expect(near[0].arcsec).toBeCloseTo(31.6, 0);
+    // eps Ind B lies just past the 20th star. Luhman 16 is typed a multiple star.
+    expect(brownDwarfs).toEqual(["Luhman 16", "WISE 0855-0714"]);
+  });
+
+  it("ask for enough rows to spare", () => {
+    // The Sun's, the pairs' second stars and the brown dwarfs, and some for a new release.
+    const used = NEAR_ROWS.findIndex((row) => row.object?.canonical_name === "tau Cet") + 1;
+    expect(used).toBe(28);
+    expect(LIST_SIZE + NEAR_SPARE).toBe(NEAR_ROWS.length);
+    expect(NEAR_ROWS.length - used).toBeGreaterThanOrEqual(5);
   });
 
   it("draw a star once even where its link to its nearby row is missing", () => {
@@ -80,7 +140,7 @@ describe("the magnitudes instrument's stars", () => {
     expect(starNamed(SHOWN, "Rigel").gSource).toBe("estimate");
     expect(starNamed(SHOWN, "Procyon").gSource).toBe("cns5");
     expect(starNamed(SHOWN, "Canopus").gSource).toBe("v");
-    expect(names(withoutG(SHOWN, "nearest"))).toEqual(["Luhman 16", "WISE 0855-0714", "EZ Aqr"]);
+    expect(names(withoutG(SHOWN, "nearest"))).toEqual(["EZ Aqr"]);
   });
 
   it("print values as published, and derived ones rounded to their uncertainty", () => {
@@ -137,9 +197,10 @@ describe("what the magnitudes instrument works out", () => {
       "Rigel Kentaurus",
       "Sirius",
       "Ran",
-      "61 Cyg B",
       "61 Cyg A",
       "Procyon",
+      "eps Ind A",
+      "tau Cet",
     ]);
     expect(seenByEye(SHOWN, "brightest")).toHaveLength(LIST_SIZE);
   });
@@ -152,7 +213,7 @@ describe("what the magnitudes instrument works out", () => {
   });
 
   it("finds how few of the brightest are as near as the nearest", () => {
-    expect(nearestReachLy(SHOWN)).toBeCloseTo(11.46, 2);
+    expect(nearestReachLy(SHOWN)).toBeCloseTo(11.905, 2);
     expect(names(brightestThatNear(SHOWN))).toEqual(["Sirius", "Rigel Kentaurus", "Procyon"]);
     const farther = brightestFarther(SHOWN);
     expect(farther).toHaveLength(17);
@@ -183,7 +244,7 @@ describe("what the magnitudes instrument works out", () => {
   it("checks a star picked as the most luminous", () => {
     const task = pickMostLight("Which?", (_, star) => `Not ${star.name}.`);
     expect(task.check(SHOWN)).toEqual({ problem: expect.stringContaining("Pick a star first") });
-    expect(task.check(shownSituation("Luhman 16"))).toEqual({
+    expect(task.check(shownSituation("EZ Aqr"))).toEqual({
       problem: expect.stringContaining("no absolute magnitude"),
     });
     expect(task.check(shownSituation("Antares"))).toMatchObject({
@@ -211,7 +272,7 @@ describe("the magnitudes chart", () => {
     const places = placesOf(SHOWN.stars, "sky", "both", span);
     const shown = [...SHOWN.stars].sort((a, b) => places.get(a.key)!.u - places.get(b.key)!.u);
     expect(shown[0].name).toBe("Sirius");
-    expect(names(shown.slice(-3)).sort()).toEqual(["EZ Aqr", "Luhman 16", "WISE 0855-0714"]);
+    expect(shown.at(-1)!.name).toBe("EZ Aqr");
     expect([...places.values()].every((p) => p.u > 0 && p.u < 1 && p.alpha === 1)).toBe(true);
   });
 

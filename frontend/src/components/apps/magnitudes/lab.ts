@@ -89,8 +89,10 @@ export interface Situation {
   nearest: string[];
   /** The brightest stars the API places at no distance, by name, which aren't drawn. */
   unplaced: string[];
-  /** The bright stars counted with a brighter one the eye can't split them from (Toliman). */
+  /** The stars counted with a brighter one the eye can't split them from (Toliman, Sirius B). */
   folded: Folded[];
+  /** The brown dwarfs as near as the nearest stars, by name, which aren't counted as stars. */
+  brownDwarfs: string[];
   /** The faintest magnitude seen without a telescope, about: 6. */
   eye: number;
   /** The Sun's absolute G (Casagrande & VandenBerg 2018). */

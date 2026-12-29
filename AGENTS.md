@@ -4608,17 +4608,28 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
     - **It always draws TRAPPIST-1** (the route ignores `q`), since its steps name the planets.
     - **Step 7 is about a circularity:** the archive's distances in AU for TRAPPIST-1 (Agol
       et al. 2021) were worked out from the star's published mass, so a³ ÷ P² gives it back
-      within 0.12%, closer than its own 2.6% error. The right answer depends on that provenance,
-      and nothing checks it at run time yet; nor does anything stop a missing planet from
-      throwing (`planetOf`). Both are to be guarded before the lab leaves draft.
+      within 0.12%, closer than its own 2.6% error. The prompt's hint is a distance's own error,
+      which cubed is the mass's.
+      - **The right answer depends on that provenance,** so the step is asked only while the mass
+        and every distance are that paper's (`notFromTheMass` in its activities; a step's
+        `unasked` in `kepler/lab.ts`). Otherwise a card says why there's no question.
+      - **An activity lists the planets it names** (`needs`). One that's missing gives the page
+        that says why the orbits can't be drawn, instead of `planetOf` throwing.
   - **Nearest and brightest** (`/labs/magnitudes`, `components/apps/magnitudes/`,
     `server/magnitudes.ts`): "Bright doesn't mean near", 9 steps, OpenStax 17.1, 18.1 and 19.2. The 20 brightest stars by Hp
     (`GET /stars/bright`) and the 20 nearest (`GET /stars`) on one chart, in G throughout
     (Gaia's, else estimated from Hipparcos), by how bright they look, then by distance, then
     moved to 10 pc. Its question is the headline. A lab of its own rather than a fourth H–R
     activity, since the H–R diagram's axes can't show apparent brightness against distance.
-    - CNS5 holds α Centauri A and B as one row, so the 20 nearest count the pair once and end
-      at Procyon. No extinction correction, which matters for Rigel, Betelgeuse and Antares.
+    - **The 20 nearest are counted as the brightest are** (2026-12-28, after the lab review: CNS5
+      gives some pairs one row and others two, and lists brown dwarfs):
+      - a star within 1′ of a brighter one counts with it (Sirius B, 61 Cyg B, UV Cet);
+      - brown dwarfs aren't stars, so Luhman 16 and WISE 0855-0714 aren't counted (`isBrownDwarf`
+        in `model.ts`; the API types Luhman 16 a multiple star, so it is named there).
+
+      They are then RECONS's 19 nearest systems, with Proxima Centauri apart, and end at tau Cet,
+      11.9 ly. Seven are seen by eye. The server asks for `NEAR_SPARE` rows more.
+    - No extinction correction, which matters for Rigel, Betelgeuse and Antares.
     - **α Centauri counts once in both lists** (2026-12-28, after the lab review: Hipparcos
       lists Toliman, α Centauri B, apart, so the brightest counted the pair twice and the
       nearest once).

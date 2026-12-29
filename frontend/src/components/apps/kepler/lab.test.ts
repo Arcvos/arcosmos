@@ -10,16 +10,56 @@ import {
   parseLabSearch,
   percentError,
   planetOf,
+  isProblem,
+  situationOf,
   spread,
   starRadiiOut,
+  valuesFrom,
   withSun,
   yearAt,
   years,
 } from "./lab";
 import { along, axisOver, openBand, positionAt, reachOf, secondsPerDay, ticksOf } from "./plot";
+import type { SystemAnswer } from "#/server/system-answer";
 import { shownSituation } from "./testSituation";
 
 const SHOWN = shownSituation();
+
+/** A system as the API answers it, trimmed to what the situation reads, `noYear` a planet with none. */
+function system(star: string, planets: string[], noYear?: string): SystemAnswer {
+  const measured = (quantity: string, value: number, unit: string) => ({
+    quantity,
+    value,
+    unit,
+    uncertainty: null,
+    limit: null,
+    source: { catalog: "test" },
+    reference: null,
+  });
+  const object = { id: star, canonical_name: star, object_type: "star" };
+  return {
+    data: {
+      system: null,
+      stars: [
+        {
+          object,
+          measurements: [],
+          planets: planets.map((label, i) => ({
+            id: label,
+            canonical_name: star === "Sun" ? label : `${star} ${label}`,
+            object_type: "planet",
+            measurements: [
+              measured("semi_major_axis", i + 1, "AU"),
+              ...(label === noYear ? [] : [measured("orbital_period", (i + 1) ** 1.5, "yr")]),
+            ],
+          })),
+        },
+      ],
+      system_planets: [],
+    },
+    metadata: { target: object },
+  } as unknown as SystemAnswer;
+}
 
 describe("the Kepler instrument's state", () => {
   it("reads what an address holds, and only that", () => {
@@ -63,6 +103,31 @@ describe("what the Kepler instrument works out", () => {
     expect(planetOf(SHOWN, "f").name).toBe("TRAPPIST-1 f");
     expect(planetOf(SHOWN, "Mars").au.value).toBe(1.52371034);
     expect(() => planetOf(SHOWN, "z")).toThrow();
+  });
+
+  it("says whether the mass and every distance are one paper's", () => {
+    expect(valuesFrom(SHOWN, "Agol et al. 2021")).toBe(true);
+    expect(valuesFrom(SHOWN, "Someone et al. 2027")).toBe(false);
+    const { host, planets } = SHOWN;
+    expect(valuesFrom({ ...SHOWN, host: { ...host, mass: null } }, "Agol et al. 2021")).toBe(false);
+    const mixed = planets.map((p, i) => (i ? p : { ...p, sources: { ...p.sources, au: "X" } }));
+    expect(valuesFrom({ ...SHOWN, planets: mixed }, "Agol et al. 2021")).toBe(false);
+  });
+
+  it("gives a reason, not an error, when a planet the activity names is missing", () => {
+    const answers = { host: system("TRAPPIST-1", ["b", "c"]), sun: system("Sun", ["Mars"]) };
+    const made = situationOf(answers, {}, { host: ["b", "c"], sun: ["Mars"] });
+    expect(isProblem(made)).toBe(false);
+    const short = situationOf(answers, {}, { host: ["b", "f"], sun: ["Mars", "Mercury"] });
+    expect(short).toEqual({
+      title: "Some of this activity's planets are missing",
+      text: expect.stringContaining("no distance and year for TRAPPIST-1 f, Mercury right now"),
+    });
+    // A planet with a distance and no year is missing too.
+    const noYear = { ...answers, host: system("TRAPPIST-1", ["b", "c", "f"], "f") };
+    expect(isProblem(situationOf(noYear, {}, { host: ["f"], sun: [] }))).toBe(true);
+    // An activity that names none takes what there is.
+    expect(isProblem(situationOf(answers, {}))).toBe(false);
   });
 
   it("turns a year into years, its error with it", () => {

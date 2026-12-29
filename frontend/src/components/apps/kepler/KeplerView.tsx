@@ -74,7 +74,10 @@ export function KeplerView({
   const answered = step !== null && settled(answers.outcomes[step.id]);
   // Once a step that had the plot fill is answered, every planet goes on it.
   const marked = answered || report ? undefined : state.marked;
-  const made = useMemo(() => situationOf(data, { marked }), [data, marked]);
+  const made = useMemo(
+    () => situationOf(data, { marked }, activity.needs),
+    [data, marked, activity.needs],
+  );
   // The report stands over what the last step came to.
   const plot = (answered || report ? state.after : undefined) ?? state.plot;
   // A step that has the plot fill as planets are clicked, until it's answered.
@@ -113,6 +116,7 @@ export function KeplerView({
     );
   }
   const situation = made;
+  const unasked = activity.steps[index]?.unasked?.(situation) ?? null;
   const order = situation.planets.map((p) => p.label);
 
   const pick = (label: string) => {
@@ -155,14 +159,25 @@ export function KeplerView({
         </LabCard>
       ) : (
         <>
-          <LabHeadline
-            activity={activity}
-            index={index}
-            situation={situation}
-            answers={answers}
-            moving={null}
-          />
-          <Sources>{sourcesOf(situation, state.orbits === "sun" ? "sun" : "host")}</Sources>
+          {unasked ? (
+            <LabCard label="Why this step has no question" eyebrow={step.title}>
+              <p className="text-sm leading-relaxed text-foreground/85">
+                <span className="font-semibold text-foreground">{unasked.title}.</span>{" "}
+                {unasked.text}
+              </p>
+            </LabCard>
+          ) : (
+            <LabHeadline
+              activity={activity}
+              index={index}
+              situation={situation}
+              answers={answers}
+              moving={null}
+            />
+          )}
+          {!unasked && (
+            <Sources>{sourcesOf(situation, state.orbits === "sun" ? "sun" : "host")}</Sources>
+          )}
         </>
       )}
     </>
