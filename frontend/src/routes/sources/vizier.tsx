@@ -258,11 +258,13 @@ function VizierPage() {
             <Link to="/sources/literature" className={LINK}>
               literature compilation
             </Link>
-            , else JMDC's most precise with an error.
+            , else JMDC's most precise with an error. Diameters a paper adopted rather than
+            measured, and those of one paper whose errors JMDC copied too small, are listed but not
+            used.
           </li>
           <li>
-            JSDC's estimate is used only when no measured diameter qualifies, and not when JSDC
-            flags it with a chi-square above 5.
+            JSDC's estimate is used only when no measured diameter qualifies and no paper's radius
+            is hosted for the star, and not when JSDC flags it with a chi-square above 5.
           </li>
           <li>
             The distance comes from a parallax, SIMBAD's or else the most precise, at 5 sigma or

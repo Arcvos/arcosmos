@@ -157,7 +157,9 @@ function Measurements() {
           with the <Code>method</Code> used and the <Code>inputs</Code> it used, each as listed in
           the measurements. So far that is a star's radius, from the best evidence it has: a
           measured angular diameter and a parallax or distance first, then an estimated diameter,
-          then a luminosity and a temperature from one paper. For the famous stars in Arcosmos's{" "}
+          then a luminosity and a temperature from one paper. An estimated diameter isn't used for a
+          star whose <Code>radius</Code> a paper publishes: take that one, from the measurements.
+          For the famous stars in Arcosmos's{" "}
           <Link to="/sources/literature" className={LINK}>
             literature compilation
           </Link>

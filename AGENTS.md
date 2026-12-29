@@ -547,14 +547,15 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
     paper with its bibcode. It covers the famous red supergiants and hypergiants: VY CMa's
     diameter is in a paper JMDC lacks, μ Cep has no usable parallax, and Stephenson 2-18 has
     only a luminosity and a temperature.
-    - So far 28 stars: VY CMa, NML Cyg, S Per, UY Sct, KY Cyg, Westerlund 1-26, Stephenson
+    - So far 32 stars: VY CMa, NML Cyg, S Per, UY Sct, KY Cyg, Westerlund 1-26, Stephenson
       2-18, WOH G64, Alnilam, μ Cep, RW Cep, ρ Cas and the Pistol Star (2026-12-01), then
       Betelgeuse and Antares (2026-12-12), whose catalog radii rested on Hipparcos 2007's
       parallax and, for Antares, an 800 nm diameter, then Arcturus (2026-12-14), whose
       temperature no catalog gave: the Gaia FGK benchmark stars' 4,286 ± 35 K (Heiter et al.
       2015, Table 10). Its spectral type read as 4,487 K, too hot for a metal-poor giant.
       Then R Lep (2026-12-15), R Scl, Y CVn, KW Sgr, AH Sco, VX Sgr and HR 5171 A
-      (2026-12-17), four white dwarfs (2026-12-18) and Aldebaran (2026-12-28), all below.
+      (2026-12-17), four white dwarfs (2026-12-18), Aldebaran (2026-12-28), and Alpha Centauri
+      A and B, Capella and Algol (2026-12-29), all below.
       Research agents read each value in the paper itself (ar5iv, arXiv), quoting it; values
       they couldn't confirm, or converted themselves, were left out.
     - **R Lep** (Hind's Crimson Star, 2026-12-15, the user's call: a carbon Mira unusual
@@ -639,6 +640,18 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
         comparisons' pictures of Aldebaran (`arcturus-vs-aldebaran`,
         `aldebaran-vs-betelgeuse`, `sun-vs-aldebaran`) hide until they are drawn again from
         a site with production's data (`build-share-images.mjs --pairs …`).
+    - **Alpha Centauri, Capella and Algol** (2026-12-29, ARC-46):
+      - **Alpha Centauri A and B:** Kervella et al. 2017's widths at Akeson et al. 2021's
+        orbital parallax, 750.81 ± 0.38 mas, where SIMBAD gives each star Hipparcos 1997's.
+        Radii 1.217 and 0.859 R☉ (were 1.233 and 0.875), at 1.3319 pc.
+      - **Capella** is one object in SIMBAD, two giants in fact. Its values are the larger's,
+        Aa's: Torres et al. 2009's width at Torres et al. 2015's orbital parallax, 11.98 ± 0.57
+        R☉ (was 13.5). It goes by HD 34029, since `* alf Aur` is also an empty record's.
+      - **Algol**'s radius is Algol A's, Baron et al. 2012's 2.73 ± 0.20 R☉ (was 3.7, JSDC's
+        estimate from three stars' light). Its width was fitted as a uniform disk, so none is
+        computed.
+      - Production needs `pnpm ingest:prod literature`, then `identity`. Then the pictures of
+        `sun-vs-capella`, `sun-vs-rigil-kentaurus` and `toliman-vs-sun` hide until drawn again.
     - μ Cep deliberately has no distance: Cep OB2 membership is disputed and the other
       distances come from comparing it with Betelgeuse, so it shows its first published
       radius (Montargès et al. 2019, 972 ± 228 R☉) instead of one derived from a guess.
@@ -741,6 +754,11 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
          nuller survey's, Mennesson et al. 2014, which was the best diameter of 16 stars, Algol
          and Fomalhaut among them), nor one JMDC lists under the wrong star
          (`MISFILED_DIAMETERS`: υ Cet's under ν Cet, υ And's under ν And);
+       - nor one of Cruzalèbes et al. 2013's (`MISCOPIED_ERRORS`, 2026-12-29, ARC-48): JMDC
+         copied its 16 errors 10 to 100 times too small (Canopus's 6.92(11) mas as ± 0.0011),
+         so each won by false precision. JMDC's rows are listed unchanged. Of the 16, T Cet
+         and TW Oph are left with no derived radius. The paper's own values, with their right
+         errors, would count from the literature compilation;
        - the literature compilation's diameter comes before any catalog's, even a more
          precise one: its curator chose it (μ Cep's K-band diameter over JMDC's 800 nm one).
          Of its own, the first usable one it lists (`preferLiterature`);
@@ -752,9 +770,16 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
        first (`radiusDistance`). VY CMa's averaged 1.17 kpc is listed before its two maser
        parallaxes. An asymmetric error counts as its larger side.
     3. `estimated_angular_diameter_and_parallax` and `..._and_distance`: the same from
-       JSDC's estimate, when no measured diameter qualifies. An estimate with a chi-square
-       above 5 is skipped, as JSDC flags those itself. A measured diameter always wins,
-       however precise the estimate.
+       JSDC's estimate, when no measured diameter qualifies **and no radius is published**
+       (`hasPublishedRadius`, the user's decision of 2026-12-29). An estimate with a
+       chi-square above 5 is skipped, as JSDC flags those itself. A measured diameter always
+       wins, however precise the estimate.
+       - A published radius is a `radius` in R☉ that isn't a limit, with or without an error:
+         the compilation's or an archive host's, never a model's `radius_estimated`. The site's
+         `starRadius` ranks by the same test.
+       - No radius is derived then, since the published one is among the measurements. 839
+         archive hosts lost theirs, and the site showed the published one already.
+       - It doesn't come before a luminosity and a temperature's (4), nor a measured diameter's.
     4. `luminosity_and_temperature`: by the Stefan-Boltzmann law against the nominal Sun
        (5772 K), from a luminosity (or log luminosity) and a temperature that one paper in
        the compilation gives together: the first luminosity listed whose paper also gives a

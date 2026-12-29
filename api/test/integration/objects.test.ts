@@ -1,5 +1,6 @@
 // Object lookup and resolution, against the loaded database.
 import { afterAll, describe, expect, it } from 'vitest'
+import { MISCOPIED_ERRORS } from '../../src/v1/derived.ts'
 import { ResolveResponseSchema } from '../../src/v1/resolve.ts'
 import { AmbiguousSchema, ObjectResponseSchema, UnknownIdentifierSchema } from '../../src/v1/schemas.ts'
 import { api, closeDatabase, database, describeWithDatabase, expectSchema, missing, NO_FLUX, postJson, skipWithoutFullData } from '../helpers.ts'
@@ -178,7 +179,8 @@ describeWithDatabase('GET /objects/{identifier}', () => {
   it('falls back on JSDC\'s estimated diameter, under its own method, without a measured one', async () => {
     // The rules, in SQL: the brightest star with JSDC's diameter (with an error and a
     // chi-square of at most 5), no measured diameter (no JMDC or literature record), and
-    // SIMBAD's parallax at 5 sigma or better.
+    // SIMBAD's parallax at 5 sigma or better. Nor an Exoplanet Archive record, whose
+    // published radius would come before the estimate.
     const [row] = await database()<Record<'id' | 'ld' | 'e' | 'plx' | 'plx_err', number | string>[]>`
       select r.object_id as id, j."LDD" as ld, j."e_LDD" as e, b.plx_value as plx, b.plx_err
       from jsdc.stars j
@@ -192,7 +194,8 @@ describeWithDatabase('GET /objects/{identifier}', () => {
       where j."Vmag" < 3 and j."LDD" > 0 and j."e_LDD" > 0 and j."LDDCHI" <= 5
         and b.plx_err > 0 and b.plx_value >= 5 * b.plx_err
         and not exists (select 1 from object_catalog_records m
-                        where m.object_id = r.object_id and m.catalog_id in ('jmdc', 'literature'))
+                        where m.object_id = r.object_id
+                          and m.catalog_id in ('jmdc', 'literature', 'nasa-exoplanet-archive'))
       order by j."Vmag", j."Name"
       limit 1`
     if (!row) return missing('JSDC')
@@ -220,6 +223,72 @@ describeWithDatabase('GET /objects/{identifier}', () => {
     // JSDC's diameter is never listed as a measured one.
     expect(body.data.measurements.filter((m: any) => m.source.catalog === 'jsdc').map((m: any) => m.quantity)
       .sort()).toEqual(['angular_diameter_estimate_chi2', 'angular_diameter_limb_darkened_estimated'])
+  })
+
+  it('leaves a published radius to stand where JSDC only estimates the diameter', async () => {
+    // Stars with the archive's record and JSDC's, and no measured diameter.
+    const stars = await database()<{ id: string }[]>`
+      select r.object_id as id
+      from object_catalog_records r
+      join jsdc.stars j on j."Name" = r.record_key
+      where r.catalog_id = 'jsdc' and j."LDD" > 0 and j."e_LDD" > 0 and j."LDDCHI" <= 5
+        and exists (select 1 from object_catalog_records a
+                    where a.object_id = r.object_id and a.catalog_id = 'nasa-exoplanet-archive')
+        and not exists (select 1 from object_catalog_records m
+                        where m.object_id = r.object_id and m.catalog_id in ('jmdc', 'literature'))
+      order by j."Vmag", j."Name"
+      limit 20`
+    let published = 0
+    for (const { id } of stars) {
+      const { body } = await api(`/api/v1/objects/${id}`)
+      expectSchema(ObjectResponseSchema, body)
+      const has = body.data.measurements.some((m: any) =>
+        m.quantity === 'radius' && m.unit === 'R_sun' && !m.limit && m.value > 0)
+      if (!has) continue
+      published += 1
+      // The estimate is still listed; no radius is computed from it.
+      expect(body.data.measurements.map((m: any) => m.quantity)).toContain('angular_diameter_limb_darkened_estimated')
+      expect(body.data.derived.map((d: any) => d.quantity)).not.toContain('radius')
+    }
+    if (published === 0) return missing('a planet host with a published radius and an estimated diameter')
+  })
+
+  it('lists the diameters whose errors JMDC miscopied, but computes no radius from them', async () => {
+    const { body } = await api('/api/v1/objects/Canopus')
+    const rows = body.data.measurements.filter((m: any) =>
+      m.source.catalog === 'jmdc' && m.reference?.bibcode === MISCOPIED_ERRORS)
+    if (rows.length === 0) return missing('JMDC')
+    // As the catalog publishes it: 6.92 ± 0.0011 mas, where the paper has 6.92(11).
+    expect(rows).toContainEqual(expect.objectContaining({
+      quantity: 'angular_diameter_limb_darkened', value: 6.92, uncertainty: { kind: 'symmetric', value: 0.0011 },
+    }))
+    const radius = body.data.derived.find((d: any) => d.quantity === 'radius')
+    expect(radius.method).toBe('angular_diameter_and_parallax')
+    expect(radius.inputs[0].reference.bibcode).not.toBe(MISCOPIED_ERRORS)
+  })
+
+  it('gives Alpha Centauri, Capella and Algol the sizes papers measured for them', async () => {
+    const [held] = await database()`select 1 from literature.entries where star = '* bet Per' limit 1`
+    if (!held) return missing('the compilation\'s Algol')
+    const derived = async (name: string) => {
+      const { body } = await api(`/api/v1/objects/${enc(name)}`)
+      const of = (quantity: string) => body.data.derived.find((d: any) => d.quantity === quantity)
+      return { body, radius: of('radius'), distance: of('distance') }
+    }
+    for (const [name, parallax, size] of [
+      ['Alpha Centauri A', 750.81, 1.2175], ['Alpha Centauri B', 750.81, 0.8591], ['Capella', 75.994, 11.98],
+    ] as const) {
+      const { radius, distance } = await derived(name)
+      expect(radius.inputs.map((m: any) => m.source.catalog), name).toEqual(['literature', 'literature'])
+      expect(radius.value / size, name).toBeCloseTo(1, 2)
+      expect(distance.value, name).toBeCloseTo(1000 / parallax, 9)
+    }
+    // Algol's radius is Baron et al. 2012's: JSDC's estimate takes three stars' light for one's.
+    const algol = await derived('Algol')
+    expect(algol.radius).toBeUndefined()
+    expect(algol.body.data.measurements).toContainEqual(expect.objectContaining({
+      quantity: 'radius', value: 2.73, source: expect.objectContaining({ catalog: 'literature' }),
+    }))
   })
 
   it('uses the literature compilation\'s diameter first, and its radius recomputes from its inputs', async () => {
