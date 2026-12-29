@@ -114,11 +114,18 @@ export interface CandidateRow {
   citations: number | null
   /** True when only the loose key matched: letters and digits alike, nothing exactly. */
   loose: boolean
+  /**
+   * What ranks before the rest: 2 when the query is a name curated for the object, 0 for an
+   * empty SIMBAD record beside an object the query names as exactly, else 1. See
+   * db/migrations/0029.
+   */
+  standing: number
 }
 
-/** Two candidates the query names equally well: the same confidence and both ranks. */
+/** Two candidates the query names equally well: the same standing, confidence and both ranks. */
 function tied(a: CandidateRow, b: CandidateRow): boolean {
-  return a.confidence === b.confidence && a.letter_match === b.letter_match && a.name_match === b.name_match
+  return a.standing === b.standing && a.confidence === b.confidence
+    && a.letter_match === b.letter_match && a.name_match === b.name_match
 }
 
 function matchOf(c: CandidateRow) {
@@ -386,7 +393,7 @@ export async function resolveOutcomes(sql: Sql, queries: string[], parallel = 5)
       select q.ord::int as ord, r.*
       from json_array_elements_text(${JSON.stringify(chunk)}::text::json) with ordinality as q(query, ord)
       cross join lateral resolve_identifier(q.query) r
-      order by q.ord, r.confidence desc, r.letter_match desc, r.name_match desc,
+      order by q.ord, r.standing desc, r.confidence desc, r.letter_match desc, r.name_match desc,
                r.citations desc nulls last, r.canonical_name`),
   ])
 
@@ -421,7 +428,7 @@ export async function storedOutcomes(sql: Sql, names: string[]): Promise<Outcome
     select q.ord::int as ord, r.*
     from json_array_elements_text(${JSON.stringify(names)}::text::json) with ordinality as q(query, ord)
     cross join lateral resolve_identifier(q.query) r
-    order by q.ord, r.confidence desc, r.letter_match desc, r.name_match desc,
+    order by q.ord, r.standing desc, r.confidence desc, r.letter_match desc, r.name_match desc,
              r.citations desc nulls last, r.canonical_name`
   const byOrd = new Map<number, CandidateRow[]>()
   for (const row of rows) {

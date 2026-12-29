@@ -27,6 +27,7 @@ def db():
     ("Cl 0024+1654", "Cl 0024+1654"),
     ("Cl* NGC 2516 SKV 123", "NGC 2516 SKV 123"),
     ("HD 209458", "HD 209458"),
+    ("NAME-IAU Malmok", "Malmok"),
 ])
 def test_display_name(db, raw, expected):
     assert db("select simbad_display_name(%s)", raw) == expected
@@ -34,6 +35,7 @@ def test_display_name(db, raw, expected):
 
 @pytest.mark.parametrize(("raw", "expected"), [
     ("NAME Sirius", "name"),
+    ("NAME-IAU Malmok", "name-iau"),
     ("* alf CMa", "bayer_flamsteed"),
     ("** STF 2272", "double_star"),
     ("V* V645 Cen", "variable_star"),

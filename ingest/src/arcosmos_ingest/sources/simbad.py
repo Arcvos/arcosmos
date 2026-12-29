@@ -1122,6 +1122,9 @@ def _index(conn: psycopg.Connection, spec: TableSpec, suffix: str) -> None:
             "create index {} on {} (oidref) "
             "where namespace in ('bayer_flamsteed', 'wolf', 'ross', 'variable_star')").format(
             sql.Identifier(f"{spec.name}_{suffix}_designations"), target))
+        # The names the IAU approved, for the same table (db/migrations/0029).
+        conn.execute(sql.SQL("create index {} on {} (oidref) where namespace = 'name-iau'").format(
+            sql.Identifier(f"{spec.name}_{suffix}_iau_names"), target))
     if spec.name == "basic":
         # Objects with a position but no hpx (about 18,400, all older SIMBAD records; SIMBAD
         # leaves the column empty for them). sky_index.refresh() finds them through this and

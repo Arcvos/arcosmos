@@ -90,6 +90,7 @@ describeWithDatabase('GET /names', () => {
   const CURATED = [
     'Cygnus X-1', 'Tabby\'s Star', 'Lalande 21185', 'Hind\'s Crimson Star', 'Eagle Nebula', 'Crab Nebula',
     'Andromeda Galaxy', 'Sombrero Galaxy', 'Omega Centauri', 'Kepler-90', 'WR 104', 'Gaia BH1',
+    '30 Doradus', 'Hadar', 'Beta Cygni', 'Kepler-90 h',
   ]
 
   it('offers a curated name first, and shows the object by its display name', async () => {
@@ -110,6 +111,14 @@ describeWithDatabase('GET /names', () => {
       expectSchema(NamesResponseSchema, body)
       expect(body.data.map((c: any) => c.object.id), typed).toContain(object.body.data.id)
     }
+  })
+
+  it('offers the IAU\'s names, and a star once where an empty SIMBAD record shares its designation', async () => {
+    if (!(await objectNamed('NAME Betelgeuse'))) return
+    const malmok = (await api('/api/v1/names?q=Malm')).body.data
+    expect(malmok[0]).toMatchObject({ name: 'Malmok', query: 'Malmok', object: { canonical_name: 'WASP-39' } })
+    const { body } = await api(`/api/v1/names?q=${enc('Alpha Aurig')}`)
+    expect(body.data.map((c: any) => [c.name, c.object.canonical_name])).toEqual([['Alpha Aurigae', 'Capella']])
   })
 
   it('offers a designation no name holds once it is typed whole', async () => {

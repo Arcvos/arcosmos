@@ -267,6 +267,103 @@ describeWithDatabase('GET /objects/{identifier}', () => {
     }
   })
 
+  /** The object a SIMBAD identifier, written as SIMBAD writes it, is linked to. */
+  const linked = async (simbadId: string) => {
+    const [row] = await database()<{ id: string }[]>`
+      select coalesce(o.merged_into, o.id) as id
+      from simbad.ident i
+      join object_catalog_records r on r.catalog_id = 'simbad' and r.record_key = i.oidref::text
+      join astronomical_objects o on o.id = r.object_id
+      where i.normalized = normalize_identifier(${simbadId}) and i.id = ${simbadId}`
+    return row?.id
+  }
+
+  it('prefers an object with a position to an empty SIMBAD record of the same name', async () => {
+    // Each star's identifier, and the leftover record beside it (db/migrations/0029).
+    const cases: [string[], string, string][] = [
+      [['alpha Aurigae', 'alf Aur', 'α Aur', 'ALPHA AURIGAE'], '*  13 Aur', 'V* alf Aur'],
+      [['delta Lyrae', 'del Lyr'], '* del02 Lyr', 'V* del Lyr'],
+      [['delta1 Orionis', 'δ1 Ori'], 'NAME Mintaka', 'V* del01 Ori'],
+      [['pi Gruis', 'π Gru'], '* pi.01 Gru', 'V* pi. Gru'],
+      [['NGC 4258'], 'M 106', 'NAME NGC 4258*'],
+    ]
+    if (!(await linked('NAME Mintaka'))) return // SIMBAD isn't loaded
+    for (const [queries, star, leftover] of cases) {
+      const [wanted, empty] = [await linked(star), await linked(leftover)]
+      expect(wanted, star).toBeDefined()
+      expect(empty, leftover).toBeDefined()
+      const { body: batch } = await postJson('/api/v1/objects/resolve', { identifiers: queries })
+      for (const [i, query] of queries.entries()) {
+        const { status, body } = await api(`/api/v1/objects/${enc(query)}`)
+        expect(status, query).toBe(200)
+        expect(body.data.id, query).toBe(wanted)
+        // The leftover stays among the candidates.
+        expect(body.metadata.resolution.other_candidates.map((c: any) => c.id), query).toContain(empty)
+        expect(batch.data[i].object.id, query).toBe(wanted)
+      }
+      // As SIMBAD writes it, the leftover's own identifier still finds it.
+      if (leftover.startsWith('V*')) {
+        expect((await api(`/api/v1/objects/${enc(leftover)}`)).body.data.id, leftover).toBe(empty)
+      }
+    }
+  })
+
+  it('finds the pairs and components SIMBAD has no name for, and gives 30 Doradus to the nebula', async () => {
+    if (!(await linked('NAME Mintaka'))) return
+    for (const [query, id] of [
+      ['40 Eridani A', '* omi02 Eri'], ['40 Eri A', '* omi02 Eri'], ['beta Cygni', 'NAME Albereo'],
+      ['Albireo A', 'NAME Albereo'], ['Albireo B', '* bet02 Cyg'], ['epsilon Lyrae', '* eps02 Lyr'],
+      ['zeta Reticuli', '* zet02 Ret'], ['30 Doradus', 'NAME Tarantula Nebula'],
+      ['30 Dor', 'NAME Tarantula Nebula'],
+    ]) {
+      const { status, body } = await api(`/api/v1/objects/${enc(query)}`)
+      expect(status, query).toBe(200)
+      expect(body.data.id, query).toBe(await linked(id))
+    }
+    const { body } = await api('/api/v1/objects/30%20Doradus')
+    expect(body.metadata.resolution.other_candidates.map((c: any) => c.canonical_name)).toContain('R136')
+  })
+
+  it('resolves every name the IAU approved, by SIMBAD\'s NAME-IAU, and shows six stars by theirs', async () => {
+    const iau = await database()<{ name: string; id: string }[]>`
+      select simbad_display_name(i.id) as name, coalesce(o.merged_into, o.id) as id
+      from simbad.ident i
+      join object_catalog_records r on r.catalog_id = 'simbad' and r.record_key = i.oidref::text
+      join astronomical_objects o on o.id = r.object_id
+      where i.namespace = 'name-iau'
+      order by i.id`
+    if (iau.length === 0) return
+    for (let at = 0; at < iau.length; at += 100) {
+      const some = iau.slice(at, at + 100)
+      const { body } = await postJson('/api/v1/objects/resolve', { identifiers: some.map((n) => n.name) })
+      for (const [i, n] of some.entries()) expect(body.data[i].object?.id, n.name).toBe(n.id)
+    }
+    // An exoplanet's host keeps the designation it's known by.
+    expect((await api('/api/v1/objects/Malmok')).body.data.canonical_name).toBe('WASP-39')
+    for (const [name, was, hip] of [
+      ['Rigil Kentaurus', 'Rigel Kentaurus', 'HIP 71683'], ['Hadar', 'Agena', 'HIP 68702'],
+      ['Alkaid', 'Alcaid', 'HIP 67301'], ['Alpheratz', 'Sirrah', 'HIP 677'], ['Meissa', 'Heka', '* lam Ori'],
+      ['Celaeno', 'Celeno', 'HIP 17489'],
+    ]) {
+      for (const query of [name, was, hip]) {
+        expect((await api(`/api/v1/objects/${enc(query)}`)).body.data.canonical_name, query).toBe(name)
+      }
+    }
+  })
+
+  it('names Kepler-90\'s planets as their star, and types Sgr A* a black hole', async () => {
+    const { body } = await api('/api/v1/objects/Kepler-90/planets')
+    expect(body.data.map((p: any) => p.canonical_name).sort())
+      .toEqual([...'bcdefghi'].map((letter) => `Kepler-90 ${letter}`))
+    expect((await api('/api/v1/objects/KOI-351%20h')).body.data.canonical_name).toBe('Kepler-90 h')
+
+    const sgr = (await api('/api/v1/objects/Sgr%20A*')).body.data
+    expect(sgr.object_type).toBe('black_hole')
+    expect(sgr.object_type_source.catalog).toBe('names')
+    const types = (await api('/api/v1/objects/Sgr%20A*/classifications')).body.metadata.current_types
+    expect(JSON.stringify(types)).toContain('black_hole')
+  })
+
   it('reads mu and nu as Greek letters unless they are written in capitals, as variable stars are', async () => {
     // mu Cephei, the Garnet Star, and the unrelated Cepheid MU Cep share the key 'mu cep'.
     const rows = await database()<{ main_id: string; id: string }[]>`

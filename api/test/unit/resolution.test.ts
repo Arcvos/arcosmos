@@ -15,6 +15,7 @@ function row(name: string, more: Partial<CandidateRow> = {}): CandidateRow {
     letter_match: 0,
     citations: 100,
     loose: false,
+    standing: 1,
     ...more,
   }
 }
@@ -51,6 +52,15 @@ describe('resolving a name among candidates', () => {
     expect(outcome.resolution.chosen_by).toBeUndefined()
     expect(nameOutcome('x', [row('1', { name_match: 2, citations: 1 }), row('2', { name_match: 1, citations: 900 })]).status)
       .toBe('resolved')
+  })
+
+  it('needs no citations when one candidate stands higher', () => {
+    // An empty SIMBAD record (0) beside the star, and a name curated for one object (2).
+    expect(nameOutcome('alpha Aurigae', [row('1', { citations: 9 }), row('2', { standing: 0, citations: 8 })]).status)
+      .toBe('resolved')
+    expect(nameOutcome('30 Doradus', [row('1', { standing: 2, citations: 1290 }), row('2', { citations: 2273 })]).status)
+      .toBe('resolved')
+    expect(nameOutcome('x', [row('1', { citations: 9 }), row('2', { citations: 8 })]).status).toBe('ambiguous')
   })
 
   it('reports a loose match as such', () => {

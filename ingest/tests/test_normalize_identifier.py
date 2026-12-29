@@ -38,6 +38,7 @@ SAME = [
     ["eps Eridani", "epsilon Eri", "ε Eri"],
     ["51 Pegasi b", "51 Peg b"],
     ["47 Ursae Majoris", "47 UMa"],
+    ["NAME-IAU Malmok", "NAME Malmok", "Malmok"],
     ["alpha Canis Majoris", "alf CMa"],
     ["xi Bootis", "ksi Boo", "ξ Boötes"],
     ["Gaia DR3 5853498713190525696", "Gaia EDR3 5853498713190525696",
