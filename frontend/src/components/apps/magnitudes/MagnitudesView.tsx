@@ -164,7 +164,9 @@ export function MagnitudesView({
                 </select>
               </label>
             </div>
-            <p className={cn(FINE_PRINT, "text-balance")}>{sourcesOf(shown, wide, situation)}</p>
+            <p className={cn(FINE_PRINT, "text-balance")}>
+              {sourcesOf(shown, wide, situation, set !== "brightest")}
+            </p>
           </Foot>
         </>
       )}
@@ -319,9 +321,14 @@ const ordinal = (n: number) => {
 };
 
 /** Where the magnitudes come from, and how they differ, in one quiet line. */
-function sourcesOf(stars: MagStar[], wide: boolean, { folded, brownDwarfs }: Situation) {
+function sourcesOf(
+  stars: MagStar[],
+  wide: boolean,
+  { folded, brownDwarfs }: Situation,
+  /** Whether the nearest are shown as a set, not only the bright ones among them. */
+  near: boolean,
+) {
   const once = folded.some((f) => stars.some((s) => s.name === f.into));
-  const near = stars.some((s) => s.nearRank !== null);
   const counting = [
     once &&
       (wide
