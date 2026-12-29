@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../src/v1/envelope.ts'
 import type { KeyRecord } from '../../src/v1/key-lookup.ts'
-import { FirstPartyKeys, KEY_PATTERN, generateKey, keyDigest, keyPrefix, presentedKey } from '../../src/v1/keys.ts'
+import { FirstPartyKeys, KEY_PATTERN, generateKey, isTagged, issueKey, keyDigest, keyPrefix, presentedKey } from '../../src/v1/keys.ts'
 
 describe('API keys', () => {
   it('generates keys in the documented format, never the same twice', () => {
@@ -13,6 +13,17 @@ describe('API keys', () => {
   it('uses every character of the alphabet', () => {
     const chars = new Set(Array.from({ length: 200 }, generateKey).flatMap((key) => [...key.slice(4)]))
     expect(chars.size).toBe(62)
+  })
+
+  it('tags the keys it gives out, so they are told from invented ones', async () => {
+    const keys = await Promise.all(Array.from({ length: 50 }, () => issueKey('secret')))
+    expect(new Set(keys).size).toBe(keys.length)
+    for (const key of keys) {
+      expect(key).toMatch(KEY_PATTERN)
+      expect(await isTagged(key, 'secret')).toBe(true)
+      expect(await isTagged(key, 'another secret')).toBe(false)
+      expect(await isTagged(generateKey(), 'secret')).toBe(false)
+    }
   })
 
   it('hashes a key with SHA-256, in hex', async () => {

@@ -285,8 +285,26 @@ type VerifierOptions = McpProtectedRequestHandlerOptions & {
  * The cache key of the signing keys, per isolate: the verifier keeps the key set for five
  * minutes, and reads it again sooner for a token signed by a key it hasn't seen. A key per
  * request, as requireMcpAuth uses, would read them on every call to /mcp.
+ *
+ * Anyone can name a key that doesn't exist, so the verifier reads again for that at most once
+ * in 30 seconds, which is also the longest a new signing key waits to be known
+ * (JWKS_REFETCH_COOLDOWN_MS in @better-auth/core; test/unit/signing-keys.test.ts holds it).
  */
 const SIGNING_KEYS = {}
+
+/** How tokens for /mcp are checked. `read` reads the signing keys, kept under `cacheKey`. */
+export function verifierOptions(
+  env: { AUTH_URL: string; MCP_URL: string }, read: () => Promise<unknown>, cacheKey: object = SIGNING_KEYS,
+): VerifierOptions {
+  return {
+    issuer: oauthIssuer(env),
+    audience: env.MCP_URL,
+    jwtVerifyOptions: { requiredClaims: ['azp'] },
+    requiredScopes: [MCP_SCOPE],
+    jwksFetch: read,
+    jwksCacheKey: cacheKey,
+  }
+}
 
 /**
  * Answers a request to /mcp that presents an access token rather than a key. The token must
@@ -308,15 +326,8 @@ export async function withAccessToken(
   // connection check, with the signing keys cached, opens no connection at all.
   const sql = openDatabase(url)
   try {
-    const options: VerifierOptions = {
-      issuer: oauthIssuer(env),
-      audience: env.MCP_URL,
-      jwtVerifyOptions: { requiredClaims: ['azp'] },
-      requiredScopes: [MCP_SCOPE],
-      // The signing keys, read in process and kept per isolate (SIGNING_KEYS).
-      jwksFetch: () => createAuth(env, sql, true).api.getJwks(),
-      jwksCacheKey: SIGNING_KEYS,
-    }
+    // The signing keys, read in process and kept per isolate (SIGNING_KEYS).
+    const options = verifierOptions(env, () => createAuth(env, sql, true).api.getJwks())
     const verify = createMcpProtectedRequestHandler(options, async (_request, claims) => {
       const connection = claims[CONNECTION_CLAIM]
       const [active] = typeof connection === 'string'

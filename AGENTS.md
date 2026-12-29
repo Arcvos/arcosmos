@@ -1447,7 +1447,7 @@ limit, 100 positions at one request per 10, and stored objects only for now.
 **API keys** (`api-keys.ts`, `keys.ts`, `first-party.ts`, `session.ts`, `rate-limit.ts`,
 `usage.ts`; `db/migrations/0009`, `0010`, `0011`, `0014`)
 
-- A key is `arc_` and 32 base62 characters, sent as `Authorization: Bearer <key>`. Only its
+- A key is `arc_` and 32 base62 characters (the last six a tag; Rate limits, below), sent as `Authorization: Bearer <key>`. Only its
   SHA-256 is stored, so `POST /api-keys` shows the key once, in `secret`.
 - **Every route needs a key.** Only `/api/v1/docs`, `/api/v1/openapi.json` and CORS preflights
   don't. A request without one is a 401 `api_key_required`. A malformed, unknown or revoked key
@@ -1513,6 +1513,23 @@ limit, 100 positions at one request per 10, and stored objects only for now.
     - Checked through the site on 2026-12-06: a made-up visitor was refused after about 160
       uncached lookups (two requests each), and the pages showing the refusal weren't kept by
       the page cache.
+  - `RL_BAD_KEYS` counts keys that don't work, 30 a minute for each caller's address
+    (`cf-connecting-ip`, an IPv6 one as its /64), since each unknown key costs a lookup
+    (`key-guard.ts`, 2026-12-29). A binding counts whenever it's asked, so it is asked only once
+    the database has refused a key: good keys never count.
+    - An isolate remembers a refused key for a minute (at most 4,096 of them) and answers its
+      401 without the database.
+    - Past the limit, an isolate stops looking up keys it can't place from that address for a
+      minute: a 429 `rate_limited` with `Retry-After: 60`.
+    - **A good key is never refused for someone else's failures,** since many people can share an
+      address. A key made by `POST /api-keys` ends in a tag, a MAC of the rest under
+      `BETTER_AUTH_SECRET` (`issueKey`), so one made a moment ago is recognised. Older keys are
+      among the 10,000 oldest, which an isolate lists at most once a minute, and only while an
+      address is over the limit (`untaggedKeys`). First-party keys are on that list too, so only
+      one made within the last minute could be refused, from such an address.
+    - The tag lets nothing in: every key is still looked up. A key keeps the documented form.
+    - The site's requests come over the service binding, with no address, so they aren't counted.
+      A tool call through `/mcp` counts against its caller's address (`FORWARDED_HEADERS`).
   - Past the limit, a request is a 429 `rate_limited` with `Retry-After: 10`.
   - The limits are counted per Cloudflare location and are approximate, so they stop bursts.
     The API runs in one placed location (us-east-1, under the database clients below), so
@@ -1991,7 +2008,9 @@ Claude Desktop, other agents) at `https://api.arcosmos.space/mcp`.
     never makes one, so a revoked connection's refresh fails with `invalid_grant`.
   - **At /mcp** (`withAccessToken` in `auth.ts`): the token's signature, issuer, audience
     (`MCP_URL`), `azp` and scope are checked, against signing keys read in process (a Worker
-    can't fetch its own zone) and kept per isolate for 5 minutes (`SIGNING_KEYS`). The
+    can't fetch its own zone) and kept per isolate for 5 minutes (`SIGNING_KEYS`). A token naming a key we don't have makes the library read them again, at
+    most once in 30 seconds per isolate, so a rotated key is known within that
+    (`signing-keys.test.ts`). The
     connection must be unrevoked (one query), else a 401 `invalid_token`. Tool calls then act
     as that key (`actAs` in `keys.ts`), without the token, so rate limits, the quota, usage, the
     requests dataset and the cache treat them as a key's.

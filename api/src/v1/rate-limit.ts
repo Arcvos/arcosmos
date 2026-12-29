@@ -11,12 +11,14 @@
 // - RL_UNCACHED limits the same visitors' requests that reach the database: data requests
 //   the response cache doesn't answer (uncachedAdmission, below), 300 a minute.
 //   Sign-in has a binding of its own (RL_SIGN_IN, auth.ts).
+// - RL_BAD_KEYS counts keys that don't work, by the caller's address, before any of these: 30
+//   a minute (key-guard.ts).
 //
 // The bindings count per Cloudflare location, approximately, and only over 10 or 60
 // seconds. They stop bursts; monthly quotas (quota.ts) account for usage. They report only
 // whether a request is allowed, so a 429 can say when to retry but not how much is left.
 //
-// Runs after authentication, so every request it sees has a key.
+// The middleware here runs after authentication, so every request it sees has a key.
 import type { Context, MiddlewareHandler } from 'hono'
 import { ApiError } from './envelope.ts'
 import type { V1Env } from './router.ts'
@@ -34,6 +36,7 @@ export interface RateLimitBindings {
   RL_VISITOR: Limiter
   RL_GAIA: Limiter
   RL_UNCACHED: Limiter
+  RL_BAD_KEYS: Limiter
 }
 
 /** A plan's burst limit (plans.rate_tier). */

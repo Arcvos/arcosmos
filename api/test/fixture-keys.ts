@@ -40,6 +40,11 @@ export const CLIENT_KEY: FixtureKey = { id: crypto.randomUUID(), secret: generat
 
 export const FIXTURE_KEYS = [TEST_KEY, CLIENT_KEY]
 
+/** The fixture keys' digests, as untaggedKeys would list them: the suite makes them without a tag. */
+export function fixtureDigests(): Promise<string[]> {
+  return Promise.all(FIXTURE_KEYS.map((key) => keyDigest(key.secret)))
+}
+
 /** The fixture key with this digest, as the key lookup would return it, for runs without a database. */
 export async function fixtureRecord(digest: string): Promise<KeyRecord | undefined> {
   for (const key of FIXTURE_KEYS) {

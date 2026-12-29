@@ -18,7 +18,7 @@ import {
   type ApiKey, type ApiKeyUsage,
 } from './api-keys-schemas.ts'
 import { ApiError } from './envelope.ts'
-import { API_KEYS_PAGE, generateKey, keyDigest, keyPrefix } from './keys.ts'
+import { API_KEYS_PAGE, issueKey, keyDigest, keyPrefix } from './keys.ts'
 import { apiRoute, createRouter, cursorParam, type V1Env } from './router.ts'
 import { ForbiddenSchema, InvalidRequestSchema, UnsupportedMediaTypeSchema, json } from './schemas.ts'
 import { requireViewer, signInRequired, signedInErrors, signedInOnly } from './session.ts'
@@ -274,7 +274,8 @@ export const apiKeys = createRouter()
   .openapi(createApiKeyRoute, async (c) => {
     const { name } = c.req.valid('json')
     const { user, account } = await requireViewer(c)
-    const secret = generateKey()
+    // requireViewer checked a session, so the secret that signs sessions is set.
+    const secret = await issueKey(c.env.BETTER_AUTH_SECRET!)
     const [prefix, digest] = [keyPrefix(secret), await keyDigest(secret)]
     const row = await c.var.dbFresh().begin(async (tx) => {
       // Locks the account, so two requests at once can't both pass the limit.

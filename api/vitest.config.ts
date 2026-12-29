@@ -79,6 +79,7 @@ export default defineConfig({
           RL_SIGN_IN: { namespace_id: '1007', ...UNLIMITED },
           RL_GAIA: { namespace_id: '1008', ...UNLIMITED },
           RL_UNCACHED: { namespace_id: '1010', ...UNLIMITED },
+          RL_BAD_KEYS: { namespace_id: '1011', ...UNLIMITED },
         },
       },
     }),
