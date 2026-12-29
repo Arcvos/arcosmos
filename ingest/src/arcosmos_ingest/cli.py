@@ -170,9 +170,12 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("migrate", help="apply pending database migrations from db/migrations")
     commands.add_parser("status", help="list catalog releases and recent ingestion runs")
-    commands.add_parser("identity", help="sync canonical objects and identifiers from the "
+    sync = commands.add_parser("identity", help="sync canonical objects and identifiers from the "
                                          "active nearby-stars and Exoplanet Archive releases, "
-                                         "and SIMBAD and JMDC when loaded")
+                                         "and SIMBAD and JMDC when loaded. Fast when only the "
+                                         "curated files changed since the last one")
+    sync.add_argument("--full", action="store_true",
+                      help="work out every object again, whatever changed")
     commands.add_parser("sky-index", help="rebuild the cone-search pixels for positions "
                                           "SIMBAD's own HEALPix index misses (identity "
                                           "sync also does this)")
@@ -364,8 +367,9 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "fixture-extract":
             fixture.extract(cfg)
         elif args.command == "identity":
-            totals = identity.sync(cfg)["totals"]
-            print(json.dumps(totals, indent=2))
+            stats = identity.sync(cfg, full=args.full)
+            # A fast sync counts only what it changed: the totals take a scan of every object.
+            print(json.dumps(stats.get("totals", stats), indent=2))
         elif args.command == "sky-index":
             with connect(cfg.database_url, work_mem=cfg.work_mem) as conn:
                 print(json.dumps(sky_index.refresh(conn), indent=2))

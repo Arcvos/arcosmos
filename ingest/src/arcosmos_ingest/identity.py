@@ -38,6 +38,17 @@ Runs as one transaction over the active releases and is safe to repeat:
      name ('Aldebaran') beats another source's designation ('alf Tau'): see
      _set_canonical_names.
 
+The curated names come right after SIMBAD in the code (step 10 before 6), so a star whose
+name one of them shares links the same way however many syncs follow.
+
+The fast path: most syncs follow an edit to a curated file, which can touch only objects
+that have an identifier of our own, about 17,000 of 22 million. When everything else a sync
+reads is as the last one left it (_plan), types, positions and canonical names are worked out
+for those objects alone (temp table `scope`), the large star catalogs are linked again only
+where a changed identifier is one of their names, and the tables the API searches change only
+where these did. The result is the one a full sync gives (tests/test_identity_sync.py). When
+in doubt it is a full sync, and `--full` asks for one.
+
 Objects are never deleted or re-keyed. A record maps to the same object in every
 release, and a source that stops asserting an identifier has it removed. When two
 objects turn out to be one, the SIMBAD-only one is merged into the other: it keeps its
@@ -46,7 +57,10 @@ id, its catalog records move, and merged_into points at the object that remains.
 
 from __future__ import annotations
 
+import hashlib
 import logging
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import psycopg
@@ -126,60 +140,51 @@ HIPPARCOS_ID = HIPPARCOS.catalog.id
 SOLAR_SYSTEM_ID = SOLAR_SYSTEM.catalog.id
 
 
-def sync(cfg: Config) -> dict[str, Any]:
+# The inputs whose every row a sync reads. A new release of any of them means a full sync.
+# The rest (the curated files and JMDC) are small enough to be read whole on the fast path.
+LARGE_INPUTS = ("nearby-stars", "cns5", "gcns", NEA_ID, "simbad", JSDC_ID, HIPPARCOS_ID)
+
+
+@dataclass
+class Plan:
+    """How much a sync has to do."""
+    fast: bool
+    # Why it is a full one.
+    reason: str = ""
+    # The last sync changed identifiers of an object with no SIMBAD object, after its own
+    # SIMBAD step, so one may match now.
+    link_pending: bool = False
+    # A fast sync linked or merged objects after all: the steps after it run in full.
+    relinked: bool = False
+
+    @property
+    def scoped(self) -> bool:
+        return self.fast and not self.relinked
+
+
+def sync(cfg: Config, *, full: bool = False) -> dict[str, Any]:
     with connect(cfg.database_url, work_mem=cfg.work_mem) as conn:
         require_migrated(conn, cfg.migrations_dir)
         releases.lock_catalog(conn, "identity")
         run_id = releases.start_job_run(conn, JOB_NAME, ingest_version(), {})
         try:
+            inputs = _inputs(conn)
+            state = _state(conn, inputs)
+            plan = _plan(conn, state, full=full)
+            log.info("fast sync: only the curated files can have changed" if plan.fast
+                     else f"full sync: {plan.reason}")
+            stats: dict[str, Any] = {}
             with releases.publishing(conn, run_id):
-                inputs = _inputs(conn)
-                _create_work_tables(conn, inputs)
-                stats: dict[str, Any] = {}
-                _sync_cns5(conn, inputs, stats)
-                _sync_nea(conn, inputs, stats)
-                if SOLAR_SYSTEM_ID in inputs:
-                    _sync_solar_system(conn, inputs, stats)
-                _link_gcns(conn, inputs, stats)
-                _clear_curated_types(conn)
-                if "simbad" in inputs:
-                    _sync_simbad(conn, inputs, stats)
-                if JMDC_ID in inputs:
-                    _link_jmdc(conn, inputs, stats)
-                if JSDC_ID in inputs:
-                    _link_jsdc(conn, inputs, stats)
-                if LITERATURE_ID in inputs:
-                    _link_literature(conn, inputs, stats)
-                if HIPPARCOS_ID in inputs:
-                    _link_hipparcos(conn, inputs, stats)
-                if NAMES_ID in inputs:
-                    _link_names(conn, inputs, stats)
-                _set_canonical_names(conn, inputs, stats)
-                stats["totals"] = _totals(conn)
-            # A sync can add millions of rows (one object per SIMBAD object). Until the
-            # statistics catch up, the planner takes these tables to be as small as
-            # before and picks plans that scan them, so lookups by SIMBAD oid get slow.
-            conn.execute("analyze astronomical_objects, object_catalog_records, "
-                         "object_identifiers, object_relations")
-            # Which object each nearby star stands for, read by the API's 3D searches
-            # (db/migrations/0007). It follows the links just synced, so it's rebuilt here.
-            with releases.publishing(conn, run_id):
-                (stats["nearby_star_links"],) = conn.execute(
-                    "select refresh_star_objects()").fetchone()
-            log.info("nearby-stars links: %s", stats["nearby_star_links"])
-            # Cone-search pixels for positions SIMBAD's own index misses (sky_index.py).
-            with releases.publishing(conn, run_id):
-                stats["sky_index_fallback"] = sky_index.refresh(conn)
-            # The SIMBAD objects too fast for cross-match's widened search (db/migrations/0021).
-            with releases.publishing(conn, run_id):
-                (stats["sky_fast_movers"],) = conn.execute(
-                    "select refresh_sky_fast_movers()").fetchone()
-            log.info("fast movers: %s", stats["sky_fast_movers"])
-            # Name-like identifiers by loose key, for resolution's loose match
-            # (db/migrations/0017). They follow the identifiers just synced.
-            with releases.publishing(conn, run_id):
-                (stats["name_lookup"],) = conn.execute("select refresh_name_lookup()").fetchone()
-            log.info("name lookup: %s names", stats["name_lookup"])
+                _sync_objects(conn, inputs, plan, stats)
+                # Written with the objects it describes. _plan trusts it only once the run
+                # has succeeded, so a run that stops before the tables below are refreshed
+                # is followed by a full one.
+                conn.execute("update ingestion_runs set details = details || %s where id = %s",
+                             (Jsonb({"state": state | {"link_pending": _link_pending(conn)}}),
+                              run_id))
+            if not plan.scoped:
+                _refresh_served(conn, run_id, stats)
+            stats["mode"] = "fast" if plan.scoped else "full"
             releases.finish_run(conn, run_id, "succeeded", details={
                 "inputs": {k: v["release_id"] for k, v in inputs.items()}, **stats})
             return stats
@@ -189,6 +194,170 @@ def sync(cfg: Config) -> dict[str, Any]:
             except Exception:
                 log.exception("could not record the failed run")
             raise
+
+
+def _sync_objects(conn: psycopg.Connection, inputs: dict, plan: Plan,
+                  stats: dict[str, Any]) -> None:
+    """Everything that decides which objects exist and what they are, in one transaction."""
+    _create_work_tables(conn, inputs)
+    _sync_cns5(conn, inputs, stats)
+    _sync_nea(conn, inputs, stats)
+    if SOLAR_SYSTEM_ID in inputs:
+        _sync_solar_system(conn, inputs, stats)
+    _link_gcns(conn, inputs, stats)
+    _clear_curated_types(conn, plan)
+    if "simbad" in inputs:
+        _sync_simbad(conn, inputs, plan, stats)
+    if NAMES_ID in inputs:
+        _link_names(conn, inputs, stats)
+    if JMDC_ID in inputs:
+        _link_jmdc(conn, inputs, stats)
+    if JSDC_ID in inputs:
+        _link_jsdc(conn, inputs, plan, stats)
+    if LITERATURE_ID in inputs:
+        _link_literature(conn, inputs, stats)
+    if HIPPARCOS_ID in inputs:
+        _link_hipparcos(conn, inputs, plan, stats)
+    _set_canonical_names(conn, inputs, plan, stats)
+    if plan.scoped:
+        _refresh_served_in_scope(conn, inputs, stats)
+    else:
+        stats["totals"] = _totals(conn)
+
+
+def _refresh_served(conn: psycopg.Connection, run_id: int, stats: dict[str, Any]) -> None:
+    """The tables the API searches, from the objects just synced. Their refreshes change only
+    the rows that differ, so requests never wait for one (db/migrations/0032)."""
+    # A sync can add millions of rows (one object per SIMBAD object). Until the statistics
+    # catch up, the planner takes these tables to be as small as before and picks plans that
+    # scan them, so lookups by SIMBAD oid get slow.
+    conn.execute("analyze astronomical_objects, object_catalog_records, "
+                 "object_identifiers, object_relations")
+    # Which object each nearby star stands for, read by the API's 3D searches
+    # (db/migrations/0007). It follows the links just synced, so it's rebuilt here.
+    with releases.publishing(conn, run_id):
+        (stats["nearby_star_links"],) = conn.execute("select refresh_star_objects()").fetchone()
+    log.info("nearby-stars links: %s", stats["nearby_star_links"])
+    # Cone-search pixels for positions SIMBAD's own index misses (sky_index.py).
+    with releases.publishing(conn, run_id):
+        stats["sky_index_fallback"] = sky_index.refresh(conn)
+    # The SIMBAD objects too fast for cross-match's widened search (db/migrations/0021).
+    with releases.publishing(conn, run_id):
+        (stats["sky_fast_movers"],) = conn.execute("select refresh_sky_fast_movers()").fetchone()
+    log.info("fast movers: %s", stats["sky_fast_movers"])
+    # Name-like identifiers by loose key, for resolution's loose match (db/migrations/0017).
+    # They follow the identifiers just synced.
+    with releases.publishing(conn, run_id):
+        (stats["name_lookup"],) = conn.execute("select refresh_name_lookup()").fetchone()
+    log.info("name lookup: %s names", stats["name_lookup"])
+
+
+# --- The fast path --------------------------------------------------------------------
+
+def _state(conn: psycopg.Connection, inputs: dict) -> dict[str, Any]:
+    """What a sync's result depends on, apart from the small inputs: the large inputs'
+    releases, this code, and the SQL functions it calls (all of the public schema's, so none
+    can be forgotten). A migration that changes the synced rows themselves has to ask for a
+    full sync: see "Object identity" in ingest/README.md."""
+    code = hashlib.sha256()
+    for path in (Path(__file__), Path(sky_index.__file__)):
+        code.update(path.read_bytes().replace(b"\r\n", b"\n"))
+    (functions,) = conn.execute("""
+        select md5(string_agg(pg_get_functiondef(p.oid), '' order by p.oid::regprocedure::text))
+        from pg_proc p
+        where p.pronamespace = 'public'::regnamespace and p.prokind = 'f'
+          and not exists (select 1 from pg_depend d
+                          where d.classid = 'pg_proc'::regclass and d.objid = p.oid
+                            and d.deptype = 'e')
+    """).fetchone()
+    return {"inputs": {k: inputs[k]["release_id"] for k in LARGE_INPUTS if k in inputs},
+            "code": code.hexdigest(), "functions": functions}
+
+
+def _plan(conn: psycopg.Connection, state: dict[str, Any], *, full: bool) -> Plan:
+    """Fast when the last sync that changed anything finished, from the same state."""
+    if full:
+        return Plan(False, "asked for")
+    last = conn.execute("""
+        select status, details->'state' from ingestion_runs
+        where job = %s and jsonb_typeof(details->'state') = 'object'
+        order by id desc limit 1
+    """, (JOB_NAME,)).fetchone()
+    if not last:
+        return Plan(False, "no earlier sync says what it read")
+    status, before = last
+    if status != "succeeded":
+        return Plan(False, "the last sync didn't finish")
+    if before.get("inputs") != state["inputs"]:
+        changed = [k for k in LARGE_INPUTS
+                   if before.get("inputs", {}).get(k) != state["inputs"].get(k)]
+        return Plan(False, f"new release of {', '.join(changed)}")
+    for key, what in (("code", "the sync's code"), ("functions", "the database's functions")):
+        if before.get(key) != state[key]:
+            return Plan(False, f"{what} changed since the last one")
+    return Plan(True, link_pending=before.get("link_pending", True))
+
+
+def _extend_scope(conn: psycopg.Connection) -> None:
+    """Add the objects that have identifiers of ours by now. Those that had one when the sync
+    began stay, since one that lost its last goes back to what SIMBAD says of it."""
+    conn.execute("""
+        insert into scope select distinct object_id from object_identifiers
+        on conflict do nothing
+    """)
+    conn.execute("analyze scope")
+
+
+def _in_scope(plan: Plan, column: str) -> sql.SQL:
+    """A condition keeping a scoped sync to its objects, and nothing for a full one."""
+    return sql.SQL(f"and {column} in (select object_id from scope)" if plan.scoped else "")
+
+
+def _link_pending(conn: psycopg.Connection) -> bool:
+    (pending,) = conn.execute("""
+        select exists (
+            select 1 from changed_ids c
+            where not exists (select 1 from object_catalog_records r
+                              where r.object_id = c.object_id and r.catalog_id = %s))
+    """, (SIMBAD_ID,)).fetchone()
+    return pending
+
+
+def _refresh_served_in_scope(conn: psycopg.Connection, inputs: dict,
+                             stats: dict[str, Any]) -> None:
+    """_refresh_served for a scoped sync: nearby stars' names, and the search names of the
+    objects whose identifiers changed. A name can also hide another object's empty record
+    (refresh_name_lookup), so objects that share a changed one are refreshed too. Nothing
+    else those tables hold can have changed."""
+    stats["nearby_stars_renamed"] = conn.execute("""
+        update nearby.star_objects so set canonical_name = o.canonical_name
+        from scope
+        join astronomical_objects o on o.id = scope.object_id
+        where so.object_id = o.id and so.canonical_name is distinct from o.canonical_name
+    """).rowcount
+    simbad_owners = sql.SQL("")
+    if s := inputs.get("simbad"):
+        simbad_owners = sql.SQL("""
+            union
+            select r.object_id from changed_ids c
+            join {ident} i on i.normalized = c.normalized
+            join object_catalog_records r on r.catalog_id = {simbad}
+                                         and r.record_key = i.oidref::text
+        """).format(ident=s["ident"], simbad=sql.Literal(SIMBAD_ID))
+    (objects,) = conn.execute(sql.SQL("""
+        select array_agg(object_id) from (
+            select object_id from changed_ids
+            union
+            select i.object_id from changed_ids c
+            join object_identifiers i on i.normalized = c.normalized
+            {simbad_owners}) x
+    """).format(simbad_owners=simbad_owners)).fetchone()
+    if objects:
+        (stats["name_lookup"],) = conn.execute(
+            "select refresh_name_lookup(%s::uuid[])", (objects,)).fetchone()
+    stats["objects_with_changed_identifiers"] = len(objects or [])
+    log.info("search names refreshed for %d objects; %d nearby stars renamed",
+             len(objects or []), stats["nearby_stars_renamed"])
 
 
 def _inputs(conn: psycopg.Connection) -> dict[str, dict[str, Any]]:
@@ -310,6 +479,17 @@ def _create_work_tables(conn: psycopg.Connection, inputs: dict) -> None:
             source_row         integer
         ) on commit drop
     """)
+    # Identifiers this sync added, removed or changed, as others see them.
+    conn.execute("""
+        create temp table changed_ids (
+            object_id   uuid not null,
+            namespace   text not null,
+            normalized  text not null
+        ) on commit drop
+    """)
+    # The objects a scoped sync looks at (see "The fast path" above).
+    conn.execute("create temp table scope (object_id uuid primary key) on commit drop")
+    _extend_scope(conn)
     conn.execute("""
         create temp table desired_relations (
             object_id          uuid not null,
@@ -325,6 +505,21 @@ def _create_work_tables(conn: psycopg.Connection, inputs: dict) -> None:
 
 
 # --- Records and objects -------------------------------------------------------------
+
+# For an insert into object_catalog_records of links that may exist: rewrites only those that
+# changed. Most syncs change none, and there are 580,000.
+UPDATE_CHANGED_LINKS = """
+    on conflict (catalog_id, record_key) do update set
+        object_id = excluded.object_id, release_id = excluded.release_id,
+        source_row = excluded.source_row, match_method = excluded.match_method,
+        confidence = excluded.confidence, last_seen_at = now()
+    where (object_catalog_records.object_id, object_catalog_records.release_id,
+           object_catalog_records.source_row, object_catalog_records.match_method,
+           object_catalog_records.confidence)
+          is distinct from (excluded.object_id, excluded.release_id, excluded.source_row,
+                            excluded.match_method, excluded.confidence)
+"""
+
 
 def _create_missing_objects(conn: psycopg.Connection, *, catalog_id: str, source: str,
                             key: str, name: str, object_type: str, release_id: int) -> int:
@@ -361,6 +556,7 @@ def _refresh_records(conn: psycopg.Connection, *, catalog_id: str, source: str, 
         set release_id = %(release)s, source_row = s.source_row, last_seen_at = now()
         from {source} s
         where r.catalog_id = %(catalog)s and r.record_key = {key}
+          and (r.release_id, r.source_row) is distinct from (%(release)s, s.source_row)
     """).format(source=sql.Identifier(source), key=sql.SQL(key)),
         {"catalog": catalog_id, "release": release_id})
 
@@ -389,33 +585,50 @@ def _update_positions(conn: psycopg.Connection, *, catalog_id: str, source: str,
 
 def _apply_identifiers(conn: psycopg.Connection, sources: list[str]) -> dict[str, int]:
     removed = conn.execute("""
-        delete from object_identifiers i
-        where i.source_catalog_id = any(%(sources)s)
-          and not exists (
-              select 1 from desired_ids d
-              where d.object_id = i.object_id and d.namespace = i.namespace
-                and d.normalized = i.normalized and d.source_catalog_id = i.source_catalog_id)
+        with removed as (
+            delete from object_identifiers i
+            where i.source_catalog_id = any(%(sources)s)
+              and not exists (
+                  select 1 from desired_ids d
+                  where d.object_id = i.object_id and d.namespace = i.namespace
+                    and d.normalized = i.normalized
+                    and d.source_catalog_id = i.source_catalog_id)
+            returning i.object_id, i.namespace, i.normalized
+        )
+        insert into changed_ids select * from removed
     """, {"sources": sources}).rowcount
-    written = conn.execute("""
-        insert into object_identifiers
-            (object_id, namespace, identifier, confidence, method,
-             source_catalog_id, source_release_id, source_row)
-        select distinct on (object_id, namespace, normalized, source_catalog_id)
-               object_id, namespace, identifier, confidence, method,
-               source_catalog_id, source_release_id, source_row
-        from desired_ids
-        where source_catalog_id = any(%(sources)s)
-        order by object_id, namespace, normalized, source_catalog_id, confidence desc, identifier
-        on conflict (object_id, namespace, normalized, source_catalog_id) do update set
-            identifier = excluded.identifier, confidence = excluded.confidence,
-            method = excluded.method, source_release_id = excluded.source_release_id,
-            source_row = excluded.source_row, updated_at = now()
-        where (object_identifiers.identifier, object_identifiers.confidence,
-               object_identifiers.method, object_identifiers.source_release_id,
-               object_identifiers.source_row)
-              is distinct from (excluded.identifier, excluded.confidence, excluded.method,
-                                excluded.source_release_id, excluded.source_row)
-    """, {"sources": sources}).rowcount
+    # A new release gives every identifier a new release id, which changes nothing others see.
+    (written,) = conn.execute("""
+        with written as (
+            insert into object_identifiers
+                (object_id, namespace, identifier, confidence, method,
+                 source_catalog_id, source_release_id, source_row)
+            select distinct on (object_id, namespace, normalized, source_catalog_id)
+                   object_id, namespace, identifier, confidence, method,
+                   source_catalog_id, source_release_id, source_row
+            from desired_ids
+            where source_catalog_id = any(%(sources)s)
+            order by object_id, namespace, normalized, source_catalog_id, confidence desc,
+                     identifier
+            on conflict (object_id, namespace, normalized, source_catalog_id) do update set
+                identifier = excluded.identifier, confidence = excluded.confidence,
+                method = excluded.method, source_release_id = excluded.source_release_id,
+                source_row = excluded.source_row, updated_at = now()
+            where (object_identifiers.identifier, object_identifiers.confidence,
+                   object_identifiers.method, object_identifiers.source_release_id,
+                   object_identifiers.source_row)
+                  is distinct from (excluded.identifier, excluded.confidence, excluded.method,
+                                    excluded.source_release_id, excluded.source_row)
+            returning new.object_id, new.namespace, new.normalized,
+                      (old.identifier, old.confidence)
+                          is distinct from (new.identifier, new.confidence) as changed
+        ),
+        noted as (
+            insert into changed_ids
+            select object_id, namespace, normalized from written where changed
+        )
+        select count(*) from written
+    """, {"sources": sources}).fetchone()
     return {"identifiers_removed": removed, "identifiers_written": written}
 
 
@@ -622,6 +835,20 @@ def _sync_nea(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
         join object_catalog_records r on r.catalog_id = %(nea)s
                                      and r.record_key = 'planet:' || p.pl_name
     """, params)
+    # The hosts' designations in an indexed table: the planner takes the planets below for one
+    # row, and would read every identifier again for each of them.
+    conn.execute("""
+        create temp table nea_host_names on commit drop as
+        select object_id, identifier from object_identifiers
+        where source_catalog_id <> %(nea)s
+          and namespace in ('name', 'gj', 'hd', 'hip') and confidence >= 0.9
+        union all
+        select object_id, identifier from desired_ids
+        where source_catalog_id = %(nea)s
+          and namespace in ('name', 'gj', 'hd', 'hip') and confidence >= 0.9
+    """, params)
+    conn.execute("create index on nea_host_names (object_id)")
+    conn.execute("analyze nea_host_names")
     conn.execute("""
         insert into desired_ids (object_id, namespace, identifier, confidence, method,
                                  source_catalog_id, source_release_id, source_row)
@@ -632,16 +859,8 @@ def _sync_nea(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
                                       and pr.record_key = 'planet:' || p.pl_name
         join object_catalog_records hr on hr.catalog_id = %(nea)s
                                       and hr.record_key = 'host:' || p.hostname
-        join (
-            select object_id, namespace, identifier, confidence from object_identifiers
-            where source_catalog_id <> %(nea)s
-            union all
-            select object_id, namespace, identifier, confidence from desired_ids
-            where source_catalog_id = %(nea)s
-        ) host_id on host_id.object_id = hr.object_id
+        join nea_host_names host_id on host_id.object_id = hr.object_id
         where p.pl_letter is not null
-          and host_id.namespace in ('name', 'gj', 'hd', 'hip')
-          and host_id.confidence >= 0.9
     """, {**params, "confidence": DERIVED_PLANET_NAME_CONFIDENCE})
     conn.execute("""
         insert into desired_relations (object_id, relation, related_object_id, confidence,
@@ -729,11 +948,7 @@ def _sync_solar_system(conn: psycopg.Connection, inputs: dict, stats: dict) -> N
         select %(ss)s, name, object_id, %(release)s, source_row, 'catalog_name', 1
         from solar_links
         where objects = 1
-        on conflict (catalog_id, record_key) do update set
-            release_id = excluded.release_id, source_row = excluded.source_row,
-            match_method = excluded.match_method, confidence = excluded.confidence,
-            last_seen_at = now()
-    """, params).rowcount
+    """ + UPDATE_CHANGED_LINKS, params).rowcount
     unlinked = [r[0] for r in conn.execute("""
         select s.name from solar_bodies s
         where s.orbits is null
@@ -837,12 +1052,9 @@ def _link_gcns(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
             order by gaia_id, confidence desc
         ) i
         join {gcns} g on g."GaiaEDR3" = i.gaia_id
-        on conflict (catalog_id, record_key) do update set
-            object_id = excluded.object_id, release_id = excluded.release_id,
-            source_row = excluded.source_row, match_method = excluded.match_method,
-            confidence = excluded.confidence, last_seen_at = now()
-    """).format(gcns=inputs["gcns"]["table"]), {"release": inputs["gcns"]["release_id"]}).rowcount
-    stats["gcns"] = {"records_linked_or_refreshed": linked}
+    """ + UPDATE_CHANGED_LINKS).format(gcns=inputs["gcns"]["table"]),
+        {"release": inputs["gcns"]["release_id"]}).rowcount
+    stats["gcns"] = {"links_written": linked}
     log.info("gcns: %s", stats["gcns"])
 
 
@@ -859,14 +1071,31 @@ SIMBAD_ONLY = """
 """
 
 
-def _sync_simbad(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
+def _sync_simbad(conn: psycopg.Connection, inputs: dict, plan: Plan, stats: dict) -> None:
     s = inputs["simbad"]
     params = {"release": s["release_id"], "simbad": SIMBAD_ID}
     result: dict[str, int] = {}
     result |= _follow_simbad_merges(conn, s, params)
-    result |= _link_to_simbad(conn, s, params)
-    result["objects_created"] = _create_simbad_objects(conn, s, params)
-    result |= _apply_simbad_properties(conn, s, params)
+    # Linking reads SIMBAD's planets and every object without a SIMBAD object. On the fast path
+    # it can find something new only for an identifier that is new since it last ran.
+    (changed, gaia_changed) = conn.execute("""
+        select count(*) > 0, coalesce(bool_or(namespace = 'gaia_dr3'), false) from changed_ids
+    """).fetchone()
+    if not plan.fast or plan.link_pending or changed:
+        result |= _link_to_simbad(conn, s, params)
+    if plan.fast and (gaia_changed or result.get("objects_linked")
+                      or result["successors_joined_predecessor"]
+                      or result["objects_merged_after_simbad_merge"]):
+        log.info("objects were linked or merged, so the rest of the sync runs in full")
+        plan.relinked = True
+    _extend_scope(conn)
+    if not plan.scoped:
+        result["objects_created"] = _create_simbad_objects(conn, s, params)
+    result |= _apply_simbad_properties(conn, s, plan, params)
+    if plan.scoped:
+        stats["simbad"] = result
+        log.info("simbad: %s", result)
+        return
     (result["records_no_longer_in_simbad"],) = conn.execute(sql.SQL("""
         select count(*) from object_catalog_records r
         where r.catalog_id = %(simbad)s
@@ -1147,7 +1376,7 @@ def _create_simbad_objects(conn: psycopg.Connection, s: dict, params: dict) -> i
         params).rowcount
 
 
-def _apply_simbad_properties(conn: psycopg.Connection, s: dict, params: dict
+def _apply_simbad_properties(conn: psycopg.Connection, s: dict, plan: Plan, params: dict
                              ) -> dict[str, int]:
     """Positions (ICRS, epoch J2000) and coarse types from SIMBAD, where no other source
     set them. Objects with several SIMBAD records use the most confident one."""
@@ -1158,10 +1387,10 @@ def _apply_simbad_properties(conn: psycopg.Connection, s: dict, params: dict
         from object_catalog_records r
         join {basic} b on b.oid = r.record_key::bigint
         left join {otypedef} d on d.otype = b.otype
-        where r.catalog_id = %(simbad)s
+        where r.catalog_id = %(simbad)s {in_scope}
         order by r.object_id, r.confidence desc, r.record_key
-    """).format(basic=s["basic"], otypedef=s["otypedef"], object_type=_simbad_type(s)),
-        params)
+    """).format(basic=s["basic"], otypedef=s["otypedef"], object_type=_simbad_type(s),
+                in_scope=_in_scope(plan, "r.object_id")), params)
     positions = conn.execute("""
         update astronomical_objects o
         set ra_deg = c.ra, dec_deg = c.dec, coord_frame = 'ICRS', coord_epoch = 2000.0,
@@ -1275,11 +1504,7 @@ def _link_jmdc(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
             (catalog_id, record_key, object_id, release_id, source_row, match_method, confidence)
         select %(jmdc)s, star, object_id, %(release)s, source_row, method, confidence
         from jmdc_links
-        on conflict (catalog_id, record_key) do update set
-            release_id = excluded.release_id, source_row = excluded.source_row,
-            match_method = excluded.match_method, confidence = excluded.confidence,
-            last_seen_at = now()
-    """, params).rowcount
+    """ + UPDATE_CHANGED_LINKS, params).rowcount
     (stars,) = conn.execute("select count(*) from jmdc_stars").fetchone()
     unmatched = [r[0] for r in conn.execute("""
         select star from jmdc_stars s
@@ -1288,14 +1513,25 @@ def _link_jmdc(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
     ambiguous = [r[0] for r in conn.execute("""
         select star from jmdc_candidates group by star having count(*) > 1
         order by star limit 50""")]
-    stats["jmdc"] = {"stars": stars, "records_linked_or_refreshed": linked,
+    stats["jmdc"] = {"stars": stars, "links_written": linked,
                      "links_removed": removed, "unmatched": unmatched, "ambiguous": ambiguous}
     log.info("jmdc: %s", stats["jmdc"])
 
 
 # --- 7. JSDC --------------------------------------------------------------------------
 
-def _link_jsdc(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
+def _name_changed(conn: psycopg.Connection, plan: Plan, namespace: str | None = None) -> bool:
+    """Whether a star catalog has to be linked again: always, unless the sync is scoped and no
+    identifier (of the namespace, if given) changed."""
+    if not plan.scoped:
+        return True
+    (changed,) = conn.execute(
+        "select exists (select 1 from changed_ids where %(ns)s::text is null or namespace = %(ns)s)",
+        {"ns": namespace}).fetchone()
+    return changed
+
+
+def _link_jsdc(conn: psycopg.Connection, inputs: dict, plan: Plan, stats: dict) -> None:
     """Link each JSDC star to the one object that carries its name, where the catalog puts it.
 
     A record is a star, keyed by Name: SIMBAD's main identifier for the brightest stars
@@ -1304,8 +1540,11 @@ def _link_jsdc(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
     normalizes like the name and that lie within MAX_LINK_SEPARATION_ARCMIN of the
     catalog's J2000 position (or have no position), and only when exactly one does. The
     position guards against a name SIMBAD has since given to another object. As with JMDC,
-    the links are rebuilt from the current release on each sync.
+    the links are rebuilt from the current release on each sync, but for a scoped one, which
+    rebuilds those of the stars whose name is an identifier that changed.
     """
+    if not _name_changed(conn, plan):
+        return
     j = inputs[JSDC_ID]
     params = {"jsdc": JSDC_ID, "release": j["release_id"], "min": MIN_SIMBAD_LINK,
               "max_sep": MAX_LINK_SEPARATION_ARCMIN}
@@ -1316,7 +1555,10 @@ def _link_jsdc(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
                case when "DE-" = '-' then -1 else 1 end
                  * ("DEd" + "DEm" / 60.0 + "DEs" / 3600.0) as dec
         from {table}
-    """).format(table=j["table"]))
+        where {only}
+    """).format(table=j["table"], only=sql.SQL(
+        """normalize_identifier("Name") in (select normalized from changed_ids)"""
+        if plan.scoped else "true")))
     conn.execute("delete from jsdc_stars where key = ''")
     conn.execute("create index on jsdc_stars (star)")
     conn.execute("analyze jsdc_stars")
@@ -1367,22 +1609,20 @@ def _link_jsdc(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
         where c.objects = 1
     """)
     conn.execute("analyze jsdc_links")
-    removed = conn.execute("""
+    removed = conn.execute(sql.SQL("""
         delete from object_catalog_records r
         where r.catalog_id = %(jsdc)s
           and not exists (select 1 from jsdc_links l
                           where l.star = r.record_key and l.object_id = r.object_id)
-    """, params).rowcount
+          {among}
+    """).format(among=sql.SQL("and r.record_key in (select star from jsdc_stars)"
+                              if plan.scoped else "")), params).rowcount
     linked = conn.execute("""
         insert into object_catalog_records
             (catalog_id, record_key, object_id, release_id, source_row, match_method, confidence)
         select %(jsdc)s, star, object_id, %(release)s, source_row, 'catalog_name', confidence
         from jsdc_links
-        on conflict (catalog_id, record_key) do update set
-            release_id = excluded.release_id, source_row = excluded.source_row,
-            match_method = excluded.match_method, confidence = excluded.confidence,
-            last_seen_at = now()
-    """, params).rowcount
+    """ + UPDATE_CHANGED_LINKS, params).rowcount
     (stars,) = conn.execute("select count(*) from jsdc_stars").fetchone()
     (unmatched,) = conn.execute("""
         select count(*) from jsdc_stars s
@@ -1393,7 +1633,7 @@ def _link_jsdc(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
     ambiguous = [r[0] for r in conn.execute("""
         select star from jsdc_candidates group by star having count(*) > 1
         order by star limit 50""")]
-    stats["jsdc"] = {"stars": stars, "records_linked_or_refreshed": linked,
+    stats["jsdc"] = {"stars": stars, "links_written": linked,
                      "links_removed": removed, "unmatched": unmatched,
                      "named_but_too_far": too_far, "ambiguous": ambiguous}
     log.info("jsdc: %s", stats["jsdc"])
@@ -1496,13 +1736,9 @@ def _link_literature(conn: psycopg.Connection, inputs: dict, stats: dict) -> Non
             (catalog_id, record_key, object_id, release_id, source_row, match_method, confidence)
         select %(lit)s, name, object_id, %(release)s, source_row, 'catalog_name', confidence
         from literature_links
-        on conflict (catalog_id, record_key) do update set
-            release_id = excluded.release_id, source_row = excluded.source_row,
-            match_method = excluded.match_method, confidence = excluded.confidence,
-            last_seen_at = now()
-    """, params).rowcount
+    """ + UPDATE_CHANGED_LINKS, params).rowcount
     stars, unmatched, ambiguous = _unlinked_names(conn, "literature")
-    stats["literature"] = {"stars": stars, "records_linked_or_refreshed": linked,
+    stats["literature"] = {"stars": stars, "links_written": linked,
                            "links_removed": removed, "unmatched": unmatched,
                            "ambiguous": ambiguous,
                            **_apply_identifiers(conn, [LITERATURE_ID])}
@@ -1514,13 +1750,16 @@ def _link_literature(conn: psycopg.Connection, inputs: dict, stats: dict) -> Non
 
 # --- 9. Hipparcos ---------------------------------------------------------------------
 
-def _link_hipparcos(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
+def _link_hipparcos(conn: psycopg.Connection, inputs: dict, plan: Plan, stats: dict) -> None:
     """Link each Hipparcos star to the one object that carries its HIP number.
 
     A record is a star, keyed by its HIP number. It links to the objects that have
     'HIP <number>' among their identifiers, ours or SIMBAD's, and only when exactly one
-    does. As with JMDC, the links are rebuilt from the current release on each sync.
+    does. As with JMDC, the links are rebuilt from the current release on each sync, unless
+    it's a scoped one and no HIP number changed.
     """
+    if not _name_changed(conn, plan, "hip"):
+        return
     h = inputs[HIPPARCOS_ID]
     params = {"hip": HIPPARCOS_ID, "release": h["release_id"], "min": MIN_SIMBAD_LINK}
     conn.execute(sql.SQL("""
@@ -1577,11 +1816,7 @@ def _link_hipparcos(conn: psycopg.Connection, inputs: dict, stats: dict) -> None
             (catalog_id, record_key, object_id, release_id, source_row, match_method, confidence)
         select %(hip)s, star, object_id, %(release)s, source_row, 'hip_number', confidence
         from hip_links
-        on conflict (catalog_id, record_key) do update set
-            release_id = excluded.release_id, source_row = excluded.source_row,
-            match_method = excluded.match_method, confidence = excluded.confidence,
-            last_seen_at = now()
-    """, params).rowcount
+    """ + UPDATE_CHANGED_LINKS, params).rowcount
     (stars,) = conn.execute("select count(*) from hip_stars").fetchone()
     (unmatched,) = conn.execute("""
         select count(*) from hip_stars s
@@ -1589,7 +1824,7 @@ def _link_hipparcos(conn: psycopg.Connection, inputs: dict, stats: dict) -> None
     ambiguous = [r[0] for r in conn.execute("""
         select star from hip_candidates group by star having count(*) > 1
         order by star::int limit 50""")]
-    stats["hipparcos"] = {"stars": stars, "records_linked_or_refreshed": linked,
+    stats["hipparcos"] = {"stars": stars, "links_written": linked,
                           "links_removed": removed, "unmatched": unmatched,
                           "ambiguous": ambiguous}
     log.info("hipparcos: %s", stats["hipparcos"])
@@ -1597,13 +1832,14 @@ def _link_hipparcos(conn: psycopg.Connection, inputs: dict, stats: dict) -> None
 
 # --- 10. Curated names ----------------------------------------------------------------
 
-def _clear_curated_types(conn: psycopg.Connection) -> None:
+def _clear_curated_types(conn: psycopg.Connection, plan: Plan) -> None:
     """Forget the types the curated names set, before SIMBAD's are applied, so an object whose
-    entry no longer gives one gets SIMBAD's back. _link_names sets the current ones again."""
-    conn.execute("""
+    entry no longer gives one gets SIMBAD's back. _link_names sets the current ones again.
+    An entry's object has its names, so it's in a scoped sync's scope."""
+    conn.execute(sql.SQL("""
         update astronomical_objects set object_type = null, object_type_catalog_id = null
-        where object_type_catalog_id = %s
-    """, (NAMES_ID,))
+        where object_type_catalog_id = {names} {in_scope}
+    """).format(names=sql.Literal(NAMES_ID), in_scope=_in_scope(plan, "id")))
 
 
 def _link_names(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
@@ -1702,8 +1938,10 @@ def _link_names(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
 
 # --- 11. Canonical names --------------------------------------------------------------
 
-def _set_canonical_names(conn: psycopg.Connection, inputs: dict, stats: dict) -> None:
-    """Name every object by its best name (CANONICAL_NAME_ORDER).
+def _set_canonical_names(conn: psycopg.Connection, inputs: dict, plan: Plan,
+                         stats: dict) -> None:
+    """Name every object by its best name (CANONICAL_NAME_ORDER): in a scoped sync, every
+    object with an identifier of ours, the only ones whose best name can have changed.
 
     Two kinds of name are told apart here. Another source's name ('name') that SIMBAD
     lists as one of the object's designations, such as the Exoplanet Archive's host names
@@ -1730,6 +1968,8 @@ def _set_canonical_names(conn: psycopg.Connection, inputs: dict, stats: dict) ->
     SIMBAD's '* Y Vel', and the Mira 'V* Y Vel' is another star. Case still tells names
     apart here, as normalizing doesn't: 'eps Ind B' is the brown dwarf, 'eps Ind b' a planet.
     """
+    _extend_scope(conn)
+    in_scope = _in_scope(plan, "r.object_id")
     own_candidates = sql.SQL("""
         select object_id, namespace, identifier, confidence from object_identifiers
         where confidence >= 0.9
@@ -1763,7 +2003,7 @@ def _set_canonical_names(conn: psycopg.Connection, inputs: dict, stats: dict) ->
             from object_catalog_records r
             join {ident} i on i.oidref = r.record_key::bigint and i.namespace = 'name'
             join astronomical_objects o on o.id = r.object_id
-            where r.catalog_id = {simbad} and r.confidence >= 0.9
+            where r.catalog_id = {simbad} and r.confidence >= 0.9 {in_scope}
             union all
             select r.object_id,
                    case when simbad_namespace(b.main_id) <> 'name' then 'simbad_main'
@@ -1775,7 +2015,7 @@ def _set_canonical_names(conn: psycopg.Connection, inputs: dict, stats: dict) ->
                    simbad_display_name(b.main_id), r.confidence
             from object_catalog_records r
             join {basic} b on b.oid = r.record_key::bigint
-            where r.catalog_id = {simbad} and r.confidence >= 0.9
+            where r.catalog_id = {simbad} and r.confidence >= 0.9 {in_scope}
             union all
             select r.object_id,
                    'simbad:' || case when i.namespace = 'variable_star'
@@ -1791,7 +2031,8 @@ def _set_canonical_names(conn: psycopg.Connection, inputs: dict, stats: dict) ->
               and not exists (select 1 from {ident} j
                               where j.normalized = i.normalized and j.oidref <> i.oidref
                                 and simbad_display_name(j.id) = simbad_display_name(i.id))
-        """).format(ident=s["ident"], basic=s["basic"], simbad=sql.Literal(SIMBAD_ID))
+        """).format(ident=s["ident"], basic=s["basic"], simbad=sql.Literal(SIMBAD_ID),
+                    in_scope=in_scope)
     # The other sources' names (some 40,000) first, so SIMBAD's can be weighed against them.
     conn.execute(sql.SQL("""
         create temp table own_names (object_id, namespace, identifier, confidence)

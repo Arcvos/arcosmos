@@ -5143,6 +5143,11 @@ pnpm ingest:prod nea        # a new snapshot of the archive
 pnpm ingest:prod identity   # objects, identifiers and names from both
 ```
 
+**Identity sync is fast after an edit to a curated file** (`names.toml`, `literature.toml`,
+`solar_system.toml`; 2026-12-29), and full after a new release of a large catalog, or a change to
+its code or to any SQL function. It decides by itself and logs why. The rules, and what a migration
+that changes its rows must do, are in `ingest/README.md` (Object identity).
+
 The response cache retires its entries by itself after an ingest. The monitor emails when either
 catalog's active release passes 38 days (`MAX_AGE_DAYS` in `monitor/src/checks.ts`), a week after
 the refresh was due.
