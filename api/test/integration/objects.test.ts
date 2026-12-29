@@ -125,7 +125,8 @@ describeWithDatabase('GET /objects/{identifier}', () => {
   })
 
   it('derives a star\'s radius from its best angular diameter and SIMBAD\'s parallax', async () => {
-    const { body } = await api('/api/v1/objects/Aldebaran')
+    // A star the literature compilation gives no diameter for, since its diameters come first.
+    const { body } = await api('/api/v1/objects/Pollux')
     const id = body.data.id
     // The rules, in SQL: the most precise limb-darkened diameter with an error, within 1 to
     // 1.2 times its row's uniform disk and not revised later, and SIMBAD's parallax at 5 sigma

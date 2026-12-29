@@ -73,6 +73,22 @@ describe('radius from angular diameter and parallax', () => {
     expect(radiusDiameter([precise, first, equal])).toBe(first[0])
   })
 
+  it('skips diameters a paper adopted, and rows JMDC lists under the wrong star', () => {
+    const from = (record: string, bibcode: string, ld: number, error: number) => [
+      m('angular_diameter_limb_darkened', ld, error, 'jmdc', { reference: ref(bibcode), source: { ...jmdc, record } }),
+    ]
+    const algol = from('HD19356', '2014ApJ...797..119M', 1.35, 0.1)
+    expect(radiusDiameter([algol])).toBeNull()
+    const nuCet = from('HD16161', '2017A&A...601A...3W', 5.89, 0.05)
+    expect(radiusDiameter([nuCet])).toBeNull()
+    expect(radiusDiameter([from('HD4727', '2011PASP..123..964Z', 1.121, 0.009)])).toBeNull()
+    // The same paper's own target, and another measurement of the same star, still count.
+    const rScl = from('HD8879', '2017A&A...601A...3W', 8.79, 0.15)
+    expect(radiusDiameter([rScl])).toBe(rScl[0])
+    const other = from('HD16161', '2003AJ....126.2502M', 1.2, 0.1)
+    expect(radiusDiameter([nuCet, other])).toBe(other[0])
+  })
+
   it('skips diameters without an error, and limb-darkened values outside 1 to 1.2 times their uniform disk', () => {
     expect(radiusDiameter([row(12.21, 19.689, 0.196)])).toBeNull() // smaller than the uniform disk
     expect(radiusDiameter([row(1.029, 3.857, 0.006)])).toBeNull() // a ratio in the diameter column

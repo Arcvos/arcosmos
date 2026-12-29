@@ -28,6 +28,32 @@ export const MAX_LIMB_DARKENING_RATIO = 1.2
 export const SUPERSEDED_NOTE = /updated in|different values/i
 
 /**
+ * A paper whose diameters in JMDC aren't measurements. Mennesson et al. 2014 searched 47 stars
+ * for warm dust with the Keck nuller, and list for each the diameter they took for the star to
+ * subtract its own light: Vega's is Aufdenberg et al. 2006's, 61 Cyg A's Kervella et al. 2008's.
+ * Algol's 1.35 mas made its radius 4.0 R_sun, where Baron et al. 2012 measure 2.73 ± 0.20.
+ */
+export const ADOPTED_DIAMETERS = '2014ApJ...797..119M'
+
+/**
+ * JMDC rows under the wrong star, by record and paper: each paper measured the star of the same
+ * constellation whose letter is upsilon, not nu.
+ */
+export const MISFILED_DIAMETERS = [
+  // Wittkowski et al. 2017's check star, upsilon Cet: 5.89 mas, where nu Cet is about 1.2.
+  { record: 'HD16161', bibcode: '2017A&A...601A...3W' },
+  // Zhao et al. 2011's planet host, upsilon And: 1.121 mas, where nu And is about 0.26.
+  { record: 'HD4727', bibcode: '2011PASP..123..964Z' },
+]
+
+/** Whether a row's diameter was measured, and on the star it's listed under. */
+function measuresItsStar(m: Measurement): boolean {
+  const bibcode = m.reference?.bibcode
+  return bibcode !== ADOPTED_DIAMETERS
+    && !MISFILED_DIAMETERS.some((row) => row.record === m.source.record && row.bibcode === bibcode)
+}
+
+/**
  * An estimated diameter whose estimates from different pairs of magnitudes disagree by a
  * chi-square above this is not used: JSDC flags such stars itself (bit 0 of CalFlag).
  * Variable stars and stars with poor photometry are most of them.
@@ -102,6 +128,7 @@ export function radiusDiameter(rows: Measurement[][]): Measurement | null {
     const ld = row.find((m) => m.quantity === LIMB_DARKENED)
     if (!ld || typeof ld.value !== 'number') return []
     if (ld.note && SUPERSEDED_NOTE.test(ld.note)) return []
+    if (!measuresItsStar(ld)) return []
     const ud = row.find((m) => m.quantity === UNIFORM_DISK)
     if (ud && typeof ud.value === 'number' && ud.unit === ld.unit && ud.value > 0) {
       const ratio = ld.value / ud.value

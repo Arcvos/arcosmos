@@ -721,6 +721,10 @@ written from the OpenAPI document; Scalar's, to try requests in, is at `/docs/ap
        - it must lie within 1 to 1.2 times its row's uniform disk, which catches about 70
          JMDC rows that hold the LD/UD ratio instead;
        - it can't be one JMDC notes as revised later;
+       - it can't be one a paper adopted rather than measured (`ADOPTED_DIAMETERS`: the Keck
+         nuller survey's, Mennesson et al. 2014, which was the best diameter of 16 stars, Algol
+         and Fomalhaut among them), nor one JMDC lists under the wrong star
+         (`MISFILED_DIAMETERS`: υ Cet's under ν Cet, υ And's under ν And);
        - the literature compilation's diameter comes before any catalog's, even a more
          precise one: its curator chose it (μ Cep's K-band diameter over JMDC's 800 nm one).
          Of its own, the first usable one it lists (`preferLiterature`);

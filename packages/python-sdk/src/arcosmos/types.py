@@ -42,7 +42,8 @@ class Object(TypedDict):
         stays under about 1.12 even for a fully darkened disk, so a value outside that range is not
         a diameter: JMDC has rows whose limb-darkened column holds the ratio of the two. A value
         whose note says its authors revised it in a later publication (`See values Updated in ...`,
-        `... with markedly different values`) is skipped too.
+        `... with markedly different values`) is skipped too, as are diameters a paper adopted
+        rather than measured (2014ApJ...797..119M) and two JMDC lists under the wrong star.
       - A diameter from the literature compilation (`literature`, values copied by hand from papers)
         comes before any other: its values were chosen for the purpose, such as a red supergiant's
         near-infrared continuum diameter over a broad-band one, which measures the molecular layers
