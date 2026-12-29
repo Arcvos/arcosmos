@@ -148,6 +148,27 @@ or re-keys an object, so object IDs survive new catalog releases and Gaia DR4. R
 after loading or refreshing a catalog. How records are matched is documented in
 [identity.py](src/arcosmos_ingest/identity.py).
 
+**After an edit to a curated file it's fast.** Such an edit can touch only the objects with an
+identifier of our own, about 17,000 of 22 million, so only those are worked out again.
+
+- **It decides by itself,** and logs which it is and why. A sync is full when, since the last
+  one, any of these changed: a release of SIMBAD, the Exoplanet Archive, JSDC, Hipparcos or the
+  nearby-star catalogs; `identity.py` or `sky_index.py`; any SQL function in the public schema.
+  It is also full when the last sync stopped partway.
+- **`pnpm ingest identity --full`** runs a full one whatever changed.
+- **A migration that changes the synced rows themselves,** other than through a function, isn't
+  noticed. End it with this, so the next sync is a full one:
+
+  ```sql
+  update ingestion_runs set details = details - 'state' where job = 'identity_sync';
+  ```
+
+- **The API is never kept waiting.** The nearby-star, name-search and fast-mover tables are
+  worked out apart, then only their changed rows are written (`db/migrations/0032`). Don't go
+  back to `truncate`, which shuts readers out until the commit.
+- `tests/test_identity_sync.py` holds a fast sync to a full one's result, on the fixture
+  database. A new step in the sync, or a new input, needs a case there.
+
 Names are compared through the SQL function `normalize_identifier`, so the ingest code
 and the API share one implementation. `resolve_identifier(name)` returns every
 candidate object, best first:

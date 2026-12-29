@@ -61,15 +61,19 @@ def refresh(conn: psycopg.Connection) -> dict[str, int]:
         simbad_pix = pixels([r[2] for r in simbad_rows], [r[3] for r in simbad_rows])
         own_pix = pixels([r[1] for r in own_rows], [r[2] for r in own_rows])
 
-        conn.execute("truncate sky_index_fallback")
+        # Filled apart, so the table is locked only while it's swapped, not for the upload.
+        conn.execute("create temp table new_sky_index (like sky_index_fallback) on commit drop")
         with conn.cursor().copy(
-            "copy sky_index_fallback (object_id, simbad_oid, ra_deg, dec_deg, hpx, "
+            "copy new_sky_index (object_id, simbad_oid, ra_deg, dec_deg, hpx, "
             "position_catalog_id, position_release_id) from stdin"
         ) as copy:
             for (object_id, oid, ra, dec, release_id), hpx in zip(simbad_rows, simbad_pix):
                 copy.write_row((object_id, oid, ra, dec, hpx, "simbad", release_id))
             for (object_id, ra, dec, catalog_id, release_id), hpx in zip(own_rows, own_pix):
                 copy.write_row((object_id, None, ra, dec, hpx, catalog_id, release_id))
+        conn.execute("truncate sky_index_fallback")
+        conn.execute("insert into sky_index_fallback select * from new_sky_index")
+        conn.execute("drop table new_sky_index")
     conn.execute("analyze sky_index_fallback")
     stats = {"simbad_without_hpx": len(simbad_rows), "objects_without_simbad": len(own_rows)}
     log.info("sky index fallback: %s", stats)
