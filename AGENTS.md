@@ -2836,6 +2836,10 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     (`SIZE_BY_TYPE`): the main type, then a secondary one, then a main candidate type.
     Stephenson 2-18 has no spectral type and is `s?r`, so it's drawn and titled as "a
     supergiant candidate". A candidate type otherwise counts only for a black hole (`BH?`).
+  - **Starspots are drawn and named only on a star under 6,300 K** (`SPOTS_BELOW`), or one with
+    no temperature: SIMBAD's rotating and BY Draconis variables (`Ro*`, `BY*`) include hot
+    stars (Achernar, Naos), which have no convective surface to spot. A `multiple_star` with
+    no more said of it is "a multiple star", not "a star" (Mizar).
   - The shaders center the picture on `uFrame`, the free area.
   - **A portrait renders as sharp as the GPU allows** (`resolution.ts`, 2026-12-14, after the
     user found it blurry on 1440p and 4K screens). Before, every portrait rendered at most

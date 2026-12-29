@@ -270,18 +270,28 @@ function lower(text: string) {
 
 /**
  * A SIMBAD description in a sentence: its capitalized words in lower case, acronyms and
- * class letters as written ("Spiral Galaxy" as "spiral galaxy", "HII Region" as "HII region").
+ * class letters as written ("Spiral Galaxy" as "spiral galaxy", "HII Region" as "HII region"),
+ * and names too ("Seyfert 2 Galaxy" as "Seyfert 2 galaxy", "BL Lac").
  */
 function sentenceWords(text: string) {
   // A capitalized word, or capitalized parts run together ("SuperNova"); not "HII" or "X".
-  return text.replace(/\b[A-Z][a-z]+(?:[A-Z][a-z]+)*\b/g, (word) => word.toLowerCase());
+  return text.replace(/\b[A-Z][a-z]+(?:[A-Z][a-z]+)*\b/g, (word) =>
+    PROPER_NAMES.has(word) ? word : word.toLowerCase(),
+  );
 }
+
+/** People and constellations SIMBAD names a type after. */
+const PROPER_NAMES = new Set(
+  "Seyfert Herbig Haro Wolf Rayet Orion Lac Cep Sct Dor Dra Phe Lyrae Tauri".split(" "),
+);
 
 /** Letters whose name starts with a vowel sound, for an acronym: an HII region, an M dwarf. */
 const AN_LETTERS = new Set("AEFHILMNORSX");
 
 function withArticle(text: string) {
   const acronym = /^[A-Z][A-Z0-9-]/.test(text);
-  const an = acronym ? AN_LETTERS.has(text[0]) : /^[aeiou]/i.test(text);
+  // LINER is read as a word, not letter by letter.
+  const an =
+    acronym && !text.startsWith("LINER") ? AN_LETTERS.has(text[0]) : /^[aeiou]/i.test(text);
   return `${an ? "an" : "a"} ${text}`;
 }

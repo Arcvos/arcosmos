@@ -109,6 +109,17 @@ const TEMPERATURE_BY_TYPE: [string, number][] = [
 const STELLAR = new Set(["star", "brown_dwarf", "multiple_star"]);
 
 /**
+ * Starspots are drawn and named only on a star cooler than this, in K (about F7). They come of
+ * deep convection, which hotter stars lack: SIMBAD's rotating (`Ro*`) and BY Draconis (`BY*`)
+ * types also hold Achernar (B6), Procyon (F5) and Zeta Puppis (O4), whose light varies for
+ * other reasons.
+ */
+const SPOTS_BELOW = 6300;
+
+/** What a star is called when nothing published says what kind it is. */
+const UNTYPED = new Set(["star", "multiple star"]);
+
+/**
  * Within this distance (pc) dust reddens a star's colors by nothing to speak of: Aumer &
  * Binney 2009 (MNRAS 397, 1286), Sect. 4.1, after Vergely et al. 1998 and Lallement et al.
  * 2003; Holmberg et al. 2007 measure E(B-V) about 0.0065 from 40 to 70 pc.
@@ -293,7 +304,7 @@ export function portraitOf(
       ? TEMPERATURE_BY_TYPE.find(([t]) => t === candidateSize[0])
       : undefined);
   const flaring = confirmed.get("Er*") ?? confirmed.get("Fl*");
-  const spotted = confirmed.get("BY*") ?? confirmed.get("RS*") ?? confirmed.get("Ro*");
+  const spotType = confirmed.get("BY*") ?? confirmed.get("RS*") ?? confirmed.get("Ro*");
   // A published temperature sets a single star's color; a pair's belongs to neither star.
   const measuredTemperature = measurements.find(
     (m) => m.quantity === "effective_temperature" && typeof m.value === "number",
@@ -427,7 +438,7 @@ export function portraitOf(
       // A star with no luminosity class is drawn as a dwarf, as most stars are.
       size: size ?? "dwarf",
       flares: i === 0 && (!!flaring || (!!c?.emission && coolDwarf)),
-      spots: i === 0 && !!spotted,
+      spots: i === 0 && !!spotType && (temperature === null || temperature < SPOTS_BELOW),
       outflow: c?.letter === "LBV" || size === "wolf_rayet",
       // With nothing to set its temperature, the star is drawn white.
       color: molecularColor ?? (temperature === null ? [1, 1, 1] : starColor(temperature, size)),
@@ -439,9 +450,14 @@ export function portraitOf(
     };
     // A size only a candidate type gave is named as a candidate: "a supergiant candidate".
     const candidate = i === 0 && !c?.size && candidateSize !== undefined;
+    const noun = describe(c, size);
     return {
       spec,
-      word: assumed?.kind ?? `${describe(c, size)}${candidate ? " candidate" : ""}`,
+      word:
+        assumed?.kind ??
+        (noun === "star" && objectType === "multiple_star"
+          ? "multiple star"
+          : `${noun}${candidate ? " candidate" : ""}`),
     };
   });
 
@@ -481,7 +497,7 @@ export function portraitOf(
       ? (confirmed.get(sizeType[0]) ?? mainCandidate.get(sizeType[0]))
       : undefined,
     flaring,
-    spotted,
+    stars[0].spec.spots ? spotType : undefined,
   ];
   for (const c of types) {
     if (c && !basis.some((b) => b.value.startsWith(`${c.otype},`))) basis.push(typeBasis(c));
@@ -496,7 +512,7 @@ export function portraitOf(
   const title = second
     ? `A pair: ${withArticle(leadText)} and ${withArticle(second.word)}`
     : `${assumed ? "Likely " : ""}${withArticle(leadText)}`;
-  const typed = !assumed && (second !== undefined || lead.word !== "star");
+  const typed = !assumed && (second !== undefined || !UNTYPED.has(lead.word));
   return { kind: "stars", stars: stars.map((s) => s.spec), title: capitalize(title), basis, typed };
 }
 

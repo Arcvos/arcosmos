@@ -209,6 +209,26 @@ describe("an object's summary", () => {
       }),
     ).toEqual(["Ori Nebula is a nebula.", "SIMBAD classifies it as an HII region (HII)."]);
   });
+
+  it.each([
+    ["Sy2", "Seyfert 2 Galaxy", "a Seyfert 2 galaxy"],
+    ["BLL", "BL Lac", "a BL Lac"],
+    ["HH", "Herbig-Haro Object", "a Herbig-Haro object"],
+    ["LIN", "LINER-type Active Galaxy Nucleus", "a LINER-type active galaxy nucleus"],
+    ["SNR", "SuperNova Remnant", "a supernova remnant"],
+    ["AGN", "Active Galaxy Nucleus", "an active galaxy nucleus"],
+  ])("writes SIMBAD's %s as prose", (otype, description, words) => {
+    const summary = summaryOf({
+      object: object({ canonical_name: "M 51", object_type: "galaxy" }),
+      catalogs: CATALOGS,
+      portrait: null,
+      classifications: [
+        { otype, main: true, definition: { description, candidate: false } },
+      ] as unknown as Classification[],
+      sun: false,
+    });
+    expect(summary[1]).toBe(`SIMBAD classifies it as ${words} (${otype}).`);
+  });
 });
 
 describe("a summary as a page's description", () => {

@@ -72,6 +72,40 @@ function object(
 const name = (id: string) => id;
 
 describe("portraitOf", () => {
+  it("gives starspots only to a star cool enough for them", () => {
+    const rotating = [type("Ro*", ["*", "V*", "Ro*"])];
+    const spots = (spectral: string) => {
+      const p = portraitOf(object("star", [spectralType(spectral)]), rotating, name);
+      if (p?.kind !== "stars") throw new Error("expected a star");
+      return { title: p.title, spots: p.stars[0].spots, basis: p.basis.map((b) => b.value) };
+    };
+    expect(spots("K2 V")).toEqual({
+      title: "An orange dwarf with starspots",
+      spots: true,
+      basis: ["K2 V", "Ro*, ro*"],
+    });
+    // Achernar and Procyon, which SIMBAD types rotating variables.
+    expect(spots("B6Vpe").title).toBe("A B-type main-sequence star");
+    expect(spots("F5IV-V+DQZ").title).not.toContain("starspots");
+    expect(spots("B6Vpe").basis).toEqual(["B6Vpe"]);
+    // Zeta Puppis, typed BY Draconis.
+    const naos = portraitOf(
+      object("star", [spectralType("O4I(n)fp")]),
+      [type("BY*", ["*", "V*", "Ro*", "BY*"], { main: true })],
+      name,
+    );
+    expect(naos?.title).toBe("A blue supergiant");
+  });
+
+  it("calls a multiple star with no spectral type one, still untyped (Mizar)", () => {
+    const mizar = portraitOf(
+      object("multiple_star"),
+      [type("**", ["*", "**"], { main: true })],
+      name,
+    );
+    expect(mizar).toMatchObject({ kind: "stars", title: "A multiple star", typed: false });
+  });
+
   it("colors a carbon star by its Gaia BP - RP, or its class's without it (R Lep)", () => {
     const carbon = [type("C*", ["*", "Ev*", "C*"], { main: true })];
     // Hipparcos's placeholder colors, which a carbon star's color no longer reads.
