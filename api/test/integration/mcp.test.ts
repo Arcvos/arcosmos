@@ -84,6 +84,14 @@ describeWithDatabase('the searches', () => {
     expect(next.value.planets.map((p: any) => p.name)).toEqual(restNext.body.data.map((p: any) => p.name))
   })
 
+  it('search_exoplanets searches by the host\'s derived distance', async () => {
+    const rest = await api('/api/v1/exoplanets?host_distance_max=10%20pc&sort=host_distance&limit=5')
+    const { value } = await callTool('search_exoplanets', { host_distance_max: '10 pc', sort: 'host_distance', limit: 5 })
+    expect(value.planets.map((p: any) => [p.name, p.host_distance.value, p.host_distance.inputs[0].catalog]))
+      .toEqual(rest.body.data.map((p: any) => [p.name, p.host_distance.value, p.host_distance.inputs[0].source.catalog]))
+    expect(value.page.total).toBe(rest.body.metadata.page.total)
+  })
+
   it('search_exoplanets sends lists as the route takes them', async () => {
     const rest = await api('/api/v1/exoplanets?discovery_method=imaging,astrometry&mass_basis=mass&limit=10')
     const { value } = await callTool('search_exoplanets', { discovery_method: ['imaging', 'astrometry'], mass_basis: ['mass'], limit: 10 })

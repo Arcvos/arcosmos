@@ -252,7 +252,7 @@ export function HzView({
       body: null,
       binary: {
         summary: planets
-          ? `An Apache Arrow stream of ${count(planets.count)} planets, ${(planets.bytes / 1e6).toFixed(1)} MB: every planet in the NASA Exoplanet Archive's composite table, with its starlight, its star's temperature and luminosity, its orbit, radius, mass, equilibrium temperature and distance, each with its errors, limit and whether the archive calculated it. The chart plots the ${plotted ? count(plotted.count) : ""} with a starlight and a star temperature. pyarrow, polars and DuckDB read it directly.`
+          ? `An Apache Arrow stream of ${count(planets.count)} planets, ${(planets.bytes / 1e6).toFixed(1)} MB: every planet in the NASA Exoplanet Archive's composite table, with its starlight, its star's temperature and luminosity, its orbit, radius, mass, equilibrium temperature and distance, each with its errors, limit and whether the archive calculated it, and its star's distance as the API derives it. The chart plots the ${plotted ? count(plotted.count) : ""} with a starlight and a star temperature. pyarrow, polars and DuckDB read it directly.`
           : "An Apache Arrow stream of every planet in the NASA Exoplanet Archive, still loading.",
         file: "exoplanets.arrow",
       },
@@ -515,6 +515,14 @@ export function HzView({
               on an eccentric orbit it swings in and out. Most planets plotted are giants, which
               have no surface at all; a radius the archive calculated from the mass is drawn hollow,
               since it's only an estimate.
+            </Reading>
+            <Reading title="How far each planet is">
+              "Within" goes by the star's distance as the Arcosmos API derives it, mostly from
+              SIMBAD's parallax, not by the distance the archive gives. The archive takes most of
+              its distances from the TESS Input Catalog, and some are far off: Lalande 21185 is 18.5
+              light-years away there, where its parallax gives 8.3. A picked planet's card shows
+              both where they differ by more than 5%. Where no catalog has a good parallax, the
+              distance is the archive's own.
             </Reading>
           </div>
         </section>

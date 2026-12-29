@@ -57,7 +57,7 @@ export const INSTRUCTIONS = [
  * How the server names itself to clients. Its listing in the MCP Registry (api/server.json)
  * gives the same version: raise both when the tools change, then publish the listing again.
  */
-export const SERVER_INFO = { name: 'arcosmos', title: 'Arcosmos', version: '1.0.0', websiteUrl: 'https://arcosmos.space' }
+export const SERVER_INFO = { name: 'arcosmos', title: 'Arcosmos', version: '1.1.0', websiteUrl: 'https://arcosmos.space' }
 
 /** The server for one request, its tools reaching the API with the caller's key. */
 export function mcpServer(api: (tool: string) => Api): McpServer {

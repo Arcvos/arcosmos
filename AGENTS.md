@@ -1419,15 +1419,33 @@ limit, 100 positions at one request per 10, and stored objects only for now.
 - A limit value counts only toward a bound it settles: an upper limit can meet `_max`, a lower
   limit `_min`.
 - `calculated=exclude` ignores values the archive calculated itself.
+- **Two distances** (2026-12-29, ARC-49). `distance_min`, `distance_max` and `sort=distance` use
+  the archive's `sy_dist`, as v1 fixes them. It is mostly the TESS Input Catalog's, and wrong for
+  some nearby hosts: Lalande 21185 is at 5.68 pc there, Luyten's Star at 5.92 and Gl 725 B at
+  6.84, against 2.55, 3.79 and 3.52. So `host_distance` was added, with `host_distance_min`,
+  `host_distance_max` and `sort=host_distance`.
+  - It is the host's derived distance (`derived`, under Objects), by the same code:
+    `hostDistances` in `distances.ts` reads the hosts' parallaxes and distances and gives them to
+    `distanceFromSun`. A search that uses it works it out for all 4,857 hosts on each request;
+    any other, for its page's. There is no stored table.
+  - **Its source is always given,** in `method` and `inputs`. SIMBAD's parallax settles 4,460
+    hosts. For 379 nothing hosted has a 5-sigma parallax, so it is the archive's `sy_dist`
+    (`published_distance`). 18 have none: null, which no bound passes and the sort puts last.
+  - **It doesn't read Gaia DR4,** whose tiles are on R2. So 56 of those 379 hosts, the nearest at
+    115 pc, get another distance on their own page, from DR4's parallax, and some differ greatly
+    (Kepler-1652: 820 ly here, 2,840 there). The route's description says so. Closing the gap
+    takes a stored DR4 parallax per host.
+  - 305 hosts differ from the archive's by more than 5%, 17 of them within 100 pc.
 - `GET /exoplanets/all` (`exoplanets-all.ts`, 2026-12-13) is every planet of the composite
   table at once (about 6,500), as an Apache Arrow IPC stream like `GET /stars/all`, for the
   habitable zone chart. Each of ten quantities (insolation, the host's temperature and log
   luminosity, semi-major axis, eccentricity, period, radius, mass, equilibrium temperature,
   distance) comes as five columns: the value, `_error_plus` and `_error_minus` as published,
   `_limit` (`upper` or `lower`) and `_calculated`. Then `mass_basis` and
-  `discovery_method` in GET /exoplanets's words, and the discovery year.
+  `discovery_method` in GET /exoplanets's words, and the discovery year. Last, the host's derived
+  distance in pc: `host_distance`, `_uncertainty`, `_method` and `_catalog`.
   - Values are float64, the archive's doubles exactly, where the stars' stream uses float32:
-    about 2.4 MB, 0.85 MB gzipped (2026-12-13).
+    about 2.5 MB, 0.92 MB gzipped (2026-12-29).
   - Ids are the planet's object and its host's, found as GET /exoplanets finds them. Rows are
     in name order, byte by byte (`collate "C"`), one record batch.
   - Each dictionary column has a dictionary type of its own, so each carries its own id in
@@ -2144,7 +2162,8 @@ Claude Desktop, other agents) at `https://api.arcosmos.space/mcp`.
     stays out of the repo, in a file on the user's machine, so it never goes on a command
     line.
   - **Published on 2026-12-12** as version 1.0.0 (`mcp-publisher` 1.8.26), and listed as
-    active. The TXT record stays: each publish proves the namespace again.
+    active. The TXT record stays: each publish proves the namespace again. Version 1.1.0
+    (2026-12-29, `search_exoplanets`' `host_distance`) is to be published once deployed.
 - **Not yet:** the production load test's `mcp` mix, the plan's fixed
   set of questions through clients, signing in from claude.ai, ChatGPT and VS Code with
   Copilot, pruning registered clients nobody uses (unauthenticated registration adds rows,
@@ -3293,21 +3312,23 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     radius unless `calcr=true`, and is drawn hollow either way. Points are colored by the size
     the filters count, so hiding a size hides every point of its color.
   - **Filters** (all in the URL): sizes, calculated radii, `calc=hide` (only papers'
-    starlight), discovery method, distance from the Sun (`ly`).
+    starlight), discovery method, distance from the Sun (`ly`), by the host's derived distance.
   - **The Sun's planets** are marked from `GET /objects/Sun/system`, at L / a² with the Sun's
     nominal luminosity and temperature (`solar.ts`), so Earth sits at 1.
   - **A search** (`q`) asks `GET /objects/{q}/system`: a star's planets are ringed and listed
     with their zones, and a planet named is picked too. Only `q` reaches the server.
-  - **A picked planet's card** gives its starlight, star temperature, radius and distance as
-    published, with errors, its place by both zones, and L / a² where it differs from the
-    archive's starlight by more than 20%. Its papers come from `GET /objects/{id}` and its
+  - **A picked planet's card** gives its starlight, star temperature and radius as
+    published, with errors, its star's derived distance, its place by both zones, and L / a²
+    where it differs from the archive's starlight by more than 20%. It gives the archive's
+    distance too where the two differ by more than 5% (`DISTANCE_TOLERANCE`), and the one on
+    the star's own page where Gaia DR4 gives it another. Its papers come from `GET /objects/{id}` and its
     star's, asked for on the pick (`usePapers.ts`). The archive keeps a star's values per
     planet, and the star's record is its first planet's row, so a temperature from another
     row is named as such. It links to the system viewer, the object's page and the size
     comparison beside Earth (a measured radius only).
   - **Box selection** (Shift + drag, B, or the button; `sel` as starlight and temperature)
     counts the planets by size and zone, and downloads them as CSV (`export.ts`): values as
-    published, each planet's place, and whether its star lies outside the model.
+    published, each planet's place, whether its star lies outside the model, and both distances.
   - **Controls:** drag pans, scrolling, pinch and double click zoom, 0 shows the zone's
     window, A every planet, a click picks (one of the Sun's planets first), Escape clears.
     Names give way where another name is (`drawMarks` in `draw.ts`).
