@@ -15,6 +15,7 @@
     "check:packages": "node scripts/check-packages.mjs",
     "check:design": "node scripts/check-design.mjs",
     "check:data": "node scripts/check-data.mjs",
+    "check:contract": "node --experimental-transform-types --disable-warning=ExperimentalWarning scripts/check-contract.mjs",
     "check:models": "node formal/check.mjs",
     "version-packages": "node scripts/version-packages.mjs"
   },

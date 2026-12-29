@@ -40,6 +40,11 @@ jobs:
         run: pnpm --filter api typecheck
       - name: API tests (unit and contract)
         run: pnpm --filter api test
+      # That nothing here breaks a client of the released API: v1 allows only additions.
+      - name: The API's contract
+        run: |
+          node --test scripts/check-contract/compare.test.mjs
+          pnpm check:contract
 
       # The frontend takes the API's route types from declarations the API emits.
       - name: Frontend types

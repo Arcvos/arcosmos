@@ -1828,7 +1828,8 @@ runs it in its data center nearest that region, beside PlanetScale and the Gaia 
   middleware runs before validation, as `POST /api-keys` does with its first-party check.
 
 **v1 is stable.** Its compatibility policy is the Versioning part of the OpenAPI description
-(`VERSIONING` in `api/src/v1/index.ts`), and binds every change under `/api/v1`:
+(`VERSIONING` in `api/src/v1/index.ts`), and binds every change under `/api/v1`. CI holds changes to
+it (The contract check, below):
 
 - **Only additions:** routes, optional parameters, response fields, error codes, and values of
   open enums.
@@ -4759,6 +4760,7 @@ pnpm deploy         # the API, the frontend and the monitor
 pnpm test           # the API's suite, the monitor's and the npm packages' (pnpm --filter api test:watch to rerun on change)
 pnpm check:packages # the rules between the npm packages, and that the API and apps use them
 pnpm check:design   # that every page is made of the one design system (frontend/DESIGN.md)
+pnpm check:contract # that the API breaks no client of the released one (The contract check)
 pnpm check:data     # well-known objects' values against published ones (Checking the data)
 pnpm check:models   # the formal models, in under a minute (`pnpm check:models map` for some)
 pnpm changeset      # describe a change to an npm package, for its version and changelog
@@ -4992,6 +4994,35 @@ home page; the footer links it on every page, and the sign-in page too.
   The policy promises an answer within 30 days.
 - **No terms of service yet** (the user's call): only the privacy policy is linked.
 
+## The contract check
+
+`pnpm check:contract` (2026-12-29, ARC-28) fails when this checkout's API would break a client of
+the released one. It builds the OpenAPI document from `api/src` and compares it with
+`scripts/check-contract/released.json`, in about 2 s, with no server, database or network. CI runs
+it.
+
+- **After each deploy of the API, run `pnpm check:contract --update` and commit
+  `released.json`.** It records the document production now serves, with one plain GET. Until
+  then, what the deploy added isn't protected. It refuses a document that breaks the recorded one.
+- **Why production's document, and not master's:** a client can only depend on what is deployed,
+  so a field stays free to change until then.
+- **The rules** are in `scripts/check-contract/compare.mjs`, each with a test
+  (`compare.test.mjs`):
+  - a request may accept more, never less;
+  - a response may gain fields, error statuses and codes, and values of an open enum. It never
+    loses anything, nor changes a type, format, unit, nullability or closed enum;
+  - an operation keeps its id, which the SDKs' `request` takes;
+  - a schema keyword it doesn't know is an error, not a pass.
+- **A break needs the owner's approval,** never an agent's own. It goes in
+  `scripts/check-contract/approved.json`, as `{ "break": …, "reason": …, "approved": "<date>,
+  <who>" }`, where `break` is the line the check printed. An approval lets through that break alone.
+  One that matches nothing fails the check, and `--update` removes those a deploy released.
+- **What it can't see:**
+  - a changed meaning under the same name and type, so read a description's change as a contract
+    change;
+  - the Arrow streams' columns and the MCP tools' parameters, which contract tests pin instead
+    (`openapi.test.ts`, `mcp.test.ts`), and the summaries the MCP tools give.
+
 ## Checking the data
 
 `pnpm check:data` (2026-12-28, ARC-27) asks the API about 141 well-known objects and compares
@@ -5087,6 +5118,7 @@ production runtime. The plugin's bundled workerd must support the compatibility 
 **CI** (`.github/workflows/ci.yml`) runs on every push to master and every pull request:
 
 - the API's typecheck, and its unit and contract tests, without a database;
+- the contract check (`pnpm check:contract`) and its own tests;
 - the frontend's typecheck (after `build:types`), lint (`vp lint`) and tests (`vp test`);
 - the design system (`pnpm check:design`; The design system);
 - the monitor's typecheck and tests;
