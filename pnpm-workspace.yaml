@@ -12,7 +12,7 @@ packages:
 catalog:
   # Apache Arrow: the API writes GET /stars/all in its format, and the H-R diagram reads it.
   apache-arrow: ^21.2.0
-  hono: ^4.13.17
+  hono: ^4.13.28
 
 allowBuilds:
   esbuild: true
@@ -24,7 +24,11 @@ allowBuilds:
   vue-demi: false
 
 overrides:
-  vite: npm:@voidzero-dev/vite-plus-core@1.0.0
+  vite: npm:@voidzero-dev/vite-plus-core@1.5.1
+  # Development tools pin older ones: wrangler's miniflare, TanStack's devtools, Vitest's
+  # browser mode. GHSA-37g9-w4hg-h9qr, fixed in 8.23.0. Goes once `pnpm audit` is
+  # clean without it.
+  ws@8: ^8.23.0
 
 # Runs package scripts in pnpm's own bash-like shell, so `VAR=value command` works on
 # Windows too. The dev scripts use it to share one dev registry: wrangler (the API) and the

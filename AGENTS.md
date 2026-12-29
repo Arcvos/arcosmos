@@ -4985,6 +4985,20 @@ production runtime. The plugin's bundled workerd must support the compatibility 
 Formatting (`vp check`) isn't checked yet: 12 frontend files fail it, and they need a commit of
 their own (`vp check --fix`).
 
+**Security advisories** (cleared 2026-12-28). `pnpm audit` must find nothing, development tools
+included. The Security audit workflow (`.github/workflows/audit.yml`) runs it every Monday, apart
+from CI, so a new advisory never blocks a push: its failed run is the report, which GitHub emails.
+
+- **Fix one with a patched version:** update what brings the package in (`pnpm why -r <package>`),
+  else add a narrow override in `pnpm-workspace.yaml` that says why and when it can go. Moving a
+  package to `devDependencies` fixes nothing.
+- **One with no fix, that doesn't reach what we deploy,** goes under `audit.ignore` in
+  `pnpm-workspace.yaml`, by its GHSA id, with a comment giving the reason.
+- **`vite-plus` and the `vite` override move together,** to one version (`frontend/package.json`,
+  `pnpm-workspace.yaml`). It brings the frontend's Vitest too.
+- **shadcn isn't installed:** it's a command-line tool (`pnpm dlx shadcn add`). The variants its
+  components use are in `frontend/src/shadcn.css`.
+
 **Conventions:**
 
 - Check responses with `expectSchema()`, which also fails on fields the schema doesn't declare.

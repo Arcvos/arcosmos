@@ -1,0 +1,25 @@
+# Checks every npm dependency, development tools included, against the published security
+# advisories, once a week. It is apart from CI, so an advisory published overnight never blocks
+# a push. A failed run is the report: GitHub emails it. AGENTS.md (Security advisories) says
+# what to do then, and how to set aside one that can't be fixed.
+name: Security audit
+
+on:
+  schedule:
+    # Mondays, 13:17 UTC.
+    - cron: '17 13 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      # Installs the pnpm that package.json's packageManager names.
+      - uses: pnpm/action-setup@v4
+      # Reads the lockfile alone, so nothing is installed.
+      - run: pnpm audit
