@@ -38,6 +38,9 @@ export function LabsFooter() {
           , one API for astronomical data, and run by Arcvos LLC.
         </p>
         <nav aria-label="Labs" className="flex flex-wrap gap-x-5 gap-y-2">
+          <Link to="/accessibility" className={FOOTER_LINK}>
+            Accessibility
+          </Link>
           {/* Google's sign-in review needs the home page to link the policy. */}
           <Link to="/privacy" className={FOOTER_LINK}>
             Privacy policy

@@ -259,6 +259,12 @@ function Start({ link }: { link: StudentLink }) {
           </p>
         </div>
       )}
+      <p className={FINE_PRINT}>
+        Using a keyboard, a screen reader or zoom?{" "}
+        <Link to="/accessibility" className={LINK}>
+          How the labs work with each
+        </Link>
+      </p>
     </Cover>
   );
 }

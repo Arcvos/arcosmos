@@ -91,6 +91,7 @@ describe("a link", () => {
       expect(write(origin, "/")).toBe(`${SITE}/`);
       expect(write(origin, "/apps/hr?q=Vega#notes")).toBe(`${SITE}/apps/hr?q=Vega#notes`);
       expect(write(origin, "/privacy")).toBe(`${SITE}/privacy`);
+      expect(write(origin, "/accessibility")).toBe(`${SITE}/accessibility`);
     }
   });
 

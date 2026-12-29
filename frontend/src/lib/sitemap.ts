@@ -32,6 +32,7 @@ export function sitemapUrls(): string[] {
     siteUrl("/pricing"),
     siteUrl("/about"),
     siteUrl("/contact"),
+    siteUrl("/accessibility"),
     siteUrl("/privacy"),
   ];
 }

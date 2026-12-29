@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ClassroomRouteImport } from './routes/_classroom'
 import { Route as LabRouteImport } from './routes/_lab'
 import { Route as AboutRouteImport } from './routes/about'
+import { Route as AccessibilityRouteImport } from './routes/accessibility'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as ApiKeysRouteImport } from './routes/api-keys'
 import { Route as BrightestStarsRouteImport } from './routes/brightest-stars'
@@ -100,6 +101,11 @@ const LabRoute = LabRouteImport.update({
 const AboutRoute = AboutRouteImport.update({
   id: '/about',
   path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccessibilityRoute = AccessibilityRouteImport.update({
+  id: '/accessibility',
+  path: '/accessibility',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountRoute = AccountRouteImport.update({
@@ -464,6 +470,7 @@ const ClassroomClassroomAssignmentsIdStudentsStudentRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/accessibility': typeof AccessibilityRoute
   '/account': typeof AccountRoute
   '/api-keys': typeof ApiKeysRoute
   '/brightest-stars': typeof BrightestStarsRoute
@@ -538,6 +545,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/accessibility': typeof AccessibilityRoute
   '/account': typeof AccountRoute
   '/api-keys': typeof ApiKeysRoute
   '/brightest-stars': typeof BrightestStarsRoute
@@ -615,6 +623,7 @@ export interface FileRoutesById {
   '/_classroom': typeof ClassroomRouteWithChildren
   '/_lab': typeof LabRouteWithChildren
   '/about': typeof AboutRoute
+  '/accessibility': typeof AccessibilityRoute
   '/account': typeof AccountRoute
   '/api-keys': typeof ApiKeysRoute
   '/brightest-stars': typeof BrightestStarsRoute
@@ -691,6 +700,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/about'
+    | '/accessibility'
     | '/account'
     | '/api-keys'
     | '/brightest-stars'
@@ -765,6 +775,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/about'
+    | '/accessibility'
     | '/account'
     | '/api-keys'
     | '/brightest-stars'
@@ -841,6 +852,7 @@ export interface FileRouteTypes {
     | '/_classroom'
     | '/_lab'
     | '/about'
+    | '/accessibility'
     | '/account'
     | '/api-keys'
     | '/brightest-stars'
@@ -918,6 +930,7 @@ export interface RootRouteChildren {
   ClassroomRoute: typeof ClassroomRouteWithChildren
   LabRoute: typeof LabRouteWithChildren
   AboutRoute: typeof AboutRoute
+  AccessibilityRoute: typeof AccessibilityRoute
   AccountRoute: typeof AccountRoute
   ApiKeysRoute: typeof ApiKeysRoute
   BrightestStarsRoute: typeof BrightestStarsRoute
@@ -1008,6 +1021,13 @@ declare module '@tanstack/react-router' {
       path: '/about'
       fullPath: '/about'
       preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/accessibility': {
+      id: '/accessibility'
+      path: '/accessibility'
+      fullPath: '/accessibility'
+      preLoaderRoute: typeof AccessibilityRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account': {
@@ -1568,6 +1588,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClassroomRoute: ClassroomRouteWithChildren,
   LabRoute: LabRouteWithChildren,
   AboutRoute: AboutRoute,
+  AccessibilityRoute: AccessibilityRoute,
   AccountRoute: AccountRoute,
   ApiKeysRoute: ApiKeysRoute,
   BrightestStarsRoute: BrightestStarsRoute,
