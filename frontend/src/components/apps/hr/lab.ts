@@ -4,6 +4,8 @@
 // lab content lives apart (lib/labs.ts), and the diagram runs whichever one it is handed.
 import type { Activity, Checked, Problem, Question, Step } from "#/components/labs/engine";
 import { rounded } from "#/components/labs/engine";
+import type { PageLink } from "#/components/labs/LabStep";
+import type { ReportSource } from "#/components/labs/report";
 import type { Box, Census, Plotted } from "./plot";
 import { isGiant, isWhiteDwarf } from "./scales";
 import type { HrSearch } from "./search";
@@ -76,6 +78,18 @@ export interface Situation {
 /** An activity on the diagram: each step sets the diagram's state, as its URL holds it. */
 export type HrActivity = Activity<Situation, HrSearch>;
 export type HrStep = Step<Situation, HrSearch>;
+
+/** An activity of a lab, run on the diagram: the page hands it over (routes/_lab/labs/). */
+export interface HrLab {
+  /** The lab's id, which with the activity's names the saved answers. */
+  id: string;
+  activity: HrActivity;
+  /** The step shown, from 0; one past the last is the report. */
+  index: number;
+  /** The page of the step at an index, with that step's whole diagram. */
+  link: (index: number) => PageLink;
+  source: ReportSource;
+}
 
 /** The shown stars of a group. */
 export function shownOf(census: Census, region: Region) {

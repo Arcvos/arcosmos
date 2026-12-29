@@ -66,7 +66,6 @@ const EXCEPTIONS = [
   { file: 'frontend/src/components/apps/sizes/ZoomBar.tsx', rule: 'control', count: 1, why: 'a zoom with its buttons at either end, and no steps to name' },
   { file: 'frontend/src/components/apps/gaia/StageDialog.tsx', rule: 'glass', count: 1, why: 'the page dimmed behind a dialog, not a card' },
   { file: 'frontend/src/components/layout/SiteHeader.tsx', rule: 'glass', count: 1, why: 'the header turns to glass only once the page scrolls under it' },
-  { file: 'frontend/src/components/labs/LabStep.tsx', rule: 'button', count: 1, why: 'the dots of an activity\'s steps, each a link' },
   { file: 'frontend/src/components/docs/highlight.tsx', rule: 'color', count: 1, why: 'the plain text of VS Code\'s Dark+, the colors code is shown in' },
   { file: 'frontend/src/components/home/Hero.tsx', rule: 'size', count: 1, why: 'the logo across the home page' },
   { file: 'frontend/src/components/labs/LabCard.tsx', rule: 'card', count: 1, why: 'a picture whose drawer opens over it, under a title outside it' },

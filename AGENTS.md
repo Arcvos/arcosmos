@@ -2526,9 +2526,8 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     each naming its source on hover). `lead` goes before the title in the page's H1, unseen;
   - `children`: the app's own controls, each group a `CardPart`;
   - `notices` for this result, and `notes` true of every result, folded at the card's end;
-  - `pickLast` keeps what's picked under the result, for a lab's step and the system viewer,
-    which always has a planet picked. Otherwise a pick leads the card, the result smaller
-    under it;
+  - `pickLast` keeps what's picked under the result, for the system viewer, which always has
+    a planet picked. Otherwise a pick leads the card, the result smaller under it;
   - `inline`, the same at the top of a page with no visual;
   - `credit`, `help` (`HelpItem`s, by whether the frame fills the screen; F and I are added),
     and the examples.
@@ -2538,7 +2537,7 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
   boxes, the constellations' picker. An app with one
   query whose examples set more than it, as the H–R diagram's set filters, adds them as
   `exampleLinks`. An app that acts
-  on a query in place, as the H–R diagram does on a lab's page, passes `onSearch`. The box
+  on a query in place passes `onSearch`. The box
   then navigates only before the page hydrates. Requests that aren't API calls can join the
   calls in a tab of their own (`ApiCall.content`), as the Milky Way map shows its octree
   files.
@@ -2579,7 +2578,7 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     wheel to the page. The strip below the frame always scrolls it.
 - **The card hides to a bar and comes back** (its button, or I with focus in the frame). The bar
   holds the result's title (and `header.detail`) and brings it back, as a new pick does. Hidden,
-  the card stays mounted, so what's typed in a lab's step is kept. Focus follows the buttons.
+  the card stays mounted, so what's typed in it is kept. Focus follows the buttons.
 - **The free area.** `useViewport().insets` is the part of the frame the interface leaves free
   (`insets.ts`).
   - The card takes a column off the left, or, as a phone's sheet, a band off the bottom. Hidden,
@@ -3807,17 +3806,19 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
     comparison beside the Sun when it has a radius, and to the system viewer when it has
     planets. For the radius, each pick asks for the star's object and classifications
     (`starObject` in `server/hr.ts`), which join the API calls.
-  - **It runs a lab's activity when a page hands it one** (`HrView`'s `lab` prop, `HrLab`):
-    the panel then shows the activity's step in place of the filters. Its own page,
-    `/apps/hr`, hands it none, and only points to the lab. See Classroom, below.
+  - **It runs a lab's activity when a page hands it one** (`HrView`'s `lab` prop, `HrLab`),
+    in the labs' frame (`LabActivity`), not a Viewport. Its own page, `/apps/hr`, hands it none,
+    and only points to the lab. See Classroom, below.
     - `hr/lab.ts` is what the diagram offers a lab: its `Situation` (the census, the
       selection, the pick, and a count within a distance) and the two tasks only it can
       check, `selectRegion` and `pickRegion`. It names no activity.
     - A box is right when it holds 70% of its group (`SELECT_HELD`) and 60% of what it holds
       is the group (`SELECT_PURE`): a rectangle around a slanted band can't do much better.
-    - In an activity the panel leaves out the standing notices and the examples, and shows
-      the counts only for a step that reads one (`facts`), since they would answer most
-      questions, and the filters only for a step that sets `controls`.
+    - The step's card holds the step, then only the search's own notices, a search
+      (`LabFind`), the diagram's buttons and what's picked or boxed. It shows the counts only
+      for a step that reads one (`facts`), since they would answer most questions, and the
+      filters only for a step that sets `controls`.
+    - A step that asks for a box offers "Draw a box" (`LabTool`), so it works by touch too.
     - A new step clears the pick and any half-made selection, except the star the step
       itself searches for, and drops a filter change still waiting to reach the URL.
     - **The plain diagram stays free and public for now**, like the other apps. This may be
@@ -3984,10 +3985,9 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
 - **Three layers, kept apart:**
   - **The engine** (`components/labs/`) knows no instrument. `engine.ts` has the types
     (`Activity<S, D>`, `Step`, `Question`), `check`, and `stepAt`; `LabStep.tsx` shows a step
-    in an instrument's card (`LabStepBody`, the step alone, in a lab's); `LabActivity.tsx`
-    runs a step in the labs' frame (below), or `LabHeadline.tsx` as a headline over the
-    drawing; `stepForm.tsx` is the form both answer by; `report.ts` makes the printed report
-    and key;
+    in a lab's card (`LabStepBody`), and the report; `LabActivity.tsx` runs a step in the
+    labs' frame (below), or `LabHeadline.tsx` as a headline over the drawing; `stepForm.tsx`
+    is the form both answer by; `report.ts` makes the printed report and key;
     `useAnswers.ts` keeps a student's answers (stored by `saved.ts`) and sends them where the
     activity runs for a class (`assignment.tsx`); `LabPages.tsx` has the section's page pieces.
   - **An instrument's lab interface** (`components/apps/hr/lab.ts`,
@@ -4037,10 +4037,8 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
     says students and instructors get. An unknown lab goes to `/labs`.
   - `/labs/<lab>/<activity>?step=…` (`routes/_lab/labs/$lab/$activity.tsx`) runs an
     activity on its lab's instrument.
-    - **In the labs' frame for every lab but the H–R diagram's** (`IN_FRAME`): its
-      `beforeLoad` gives the frame its `labShell`, the activity's title and the way back to
-      its lab's page. The H–R lab gives none, so it keeps the site's page and runs in the
-      diagram's card, as before.
+    - **In the labs' frame**, whatever the lab: its `beforeLoad` gives the frame its
+      `labShell`, the activity's title and the way back to its lab's page.
     - **Its search** is `step` (from 1, left out for the first; one past the last step is
       the report) and every key any instrument keeps, as plain values (`SEARCH_KEYS`):
       the route can't see its params when it reads its search. Each instrument parses its
@@ -4195,7 +4193,7 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
     The due date is shown, never enforced.
 - A step's `id` names its saved answer, in the browser and in classes' results: don't reuse one
   for a different question.
-- The step's text has no scroll box of its own: the card scrolls as a whole, under the search.
+- The step's text has no scroll box of its own: the card scrolls as a whole.
 - **A new lab** is a folder under `frontend/private/labs/`, with its `lab.ts`, activities,
   `keys.ts` and card picture (a shot added to `build-lab-cards.mjs`). No route or list changes.
   - It needs an instrument with a lab interface.
@@ -4210,12 +4208,9 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
   site header or footer, and floats its interface over the instrument's drawing.
   - **A layout route,** `routes/_lab.tsx` (pathless, id `/_lab`): every page under
     `routes/_lab/` renders in it.
-    - Its `staticData.siteChrome: "outside-labs"` makes the root (`__root.tsx`) leave out the
-      site's header and footer (`StaticDataRouteOption` in `router.tsx` types it) for a page
-      that gives a `labShell` (below). `false`, the classroom's, leaves them out always.
-    - A page here that gives none renders as an ordinary page, outside the frame
-      (`LabLayout`), header and footer included: the H–R lab's activities, which share
-      their route with the habitable zone's.
+    - Its `staticData.siteChrome: false` makes the root (`__root.tsx`) leave out the site's
+      header and footer (`StaticDataRouteOption` in `router.tsx` types it), as the classroom's
+      layout does.
     - A 404 keeps them, whoever threw it: the router marks the boundary `notFound`, or the
       root, which shows most 404s, `_notFound`.
     - A page names its lab and its way out in its `beforeLoad`'s context, `labShell`
@@ -4229,12 +4224,14 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
       the top and the card the bottom (`useLabPiece`); on a wider screen they float, and
       `chrome` lists their boxes for notes to keep clear of.
     - `LabExit` and `LabFullscreen`, which the layout draws: ‹ Labs and the lab's name at the
-      top left (a round ✕ on a phone), full screen at the top right.
+      top left (a round ✕ on a phone), full screen at the top right. The way out may be as wide
+      as the steps leave it (`--lab-exit` on the frame, by the steps' `place`); a longer name is
+      cut short.
     - `LabSteps`, the steps pill: back, "Step N of M", the step's title (the page's h1), a
       segment per step, and Next (`finish` on the last, "Done" for the prototype). `after`
       names a page past the last step, an activity's report, which has no Next. Its `place`
       is `center` (the scale lab's tour, the star size lab) or `right` (beside a card: the
-      habitable zone lab, the scale lab; and planned for the H–R lab).
+      H–R, habitable zone and scale labs).
     - `LabCard`, the step's card: `place` bottom left, bottom right, top right or in the
       `center` (the star size lab's report); a sheet across the bottom on a phone.
     - `NoteCard` and `NoteChip` (`LabNote.tsx`), notes on the drawing: cards with values on a
@@ -4243,19 +4240,17 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
       or × closes it, and focus goes back to what opened it.
     - Their look is `surface.ts` (`LAB_SURFACE`).
   - **An engine activity in the frame** is `LabActivity` (`components/labs/LabActivity.tsx`,
-    the habitable zone's views and the scale lab use it):
+    the H–R diagram, the habitable zone's views and the scale lab use it):
     - the steps at the right (`ActivitySteps`, each answered step full, Finish to the
       report);
     - the card at the top right: `LabStepBody`, then what the instrument adds, a row for
       its `ViewportControls`, and what's picked. `LabFind` is a search box for it;
     - from a wider screen up, the drawing gets the frame's area left of the card and below
-      the top row, measured, as a nested `ViewportScope`'s insets, so no planet hides
-      behind the card;
+      the top row, measured, as a nested `ViewportScope`'s insets, so no planet or star
+      hides behind the card;
     - nothing below the frame, no API calls sheet and no ? popover.
   - **A phone's layout below 48rem** (`md`, `useWide` in `LabFrame.tsx`), not `sm`: in a
     window snapped to half a laptop's screen, the cards covered most of the drawing.
-  - **Not moved yet:** the H–R lab still runs in the diagram's card
-    (`/labs/<lab>/<activity>`; `IN_FRAME` leaves it out).
 - **The scale of the universe** is the third lab, a draft, designed in the Claude Doc
   [Scale of the universe lab: design](https://claude.ai/artifact/WppMPQagUbaNiNuvrbSJg6). Its
   zoom from Earth to Betelgeuse, Betelgeuse in the Sun's place, the planets out to Neptune,

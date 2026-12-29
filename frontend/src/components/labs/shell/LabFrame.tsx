@@ -210,8 +210,9 @@ export function LabFrame({ children }: { children: React.ReactNode }) {
           ref={frameRef}
           onKeyDown={onKeyDown}
           // --lab-side: what the top corners hold (the way out, with the lab's name from xl,
-          // and full screen), kept clear by steps across the middle.
-          className="relative h-dvh w-full overflow-hidden overscroll-none bg-[radial-gradient(80%_70%_at_50%_45%,#0d0b1f,#030309_70%)] text-foreground [--lab-side:8.5rem] xl:[--lab-side:21rem]"
+          // and full screen), kept clear by steps across the middle. --lab-exit: how wide the
+          // way out and the name may be, up to the steps (LabSteps' `place`).
+          className="relative h-dvh w-full overflow-hidden overscroll-none bg-[radial-gradient(80%_70%_at_50%_45%,#0d0b1f,#030309_70%)] text-foreground [--lab-side:8.5rem] [--lab-exit:calc(max(var(--lab-side),50%-22.5rem)-1.5rem)] xl:[--lab-side:21rem] has-[nav[data-place=right]]:[--lab-exit:calc(100%-40rem)]"
         >
           {children}
         </main>

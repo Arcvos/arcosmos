@@ -181,7 +181,7 @@ export type HzStep = Step<Situation, HzLabState>;
 
 /**
  * An activity of a lab, run on the chart or the system view: the page hands it over
- * (routes/labs/), and the view's panel shows its step in place of its controls.
+ * (routes/_lab/labs/).
  */
 export interface HzLab {
   /** The lab's id, which with the activity's names the saved answers. */
@@ -191,8 +191,6 @@ export interface HzLab {
   index: number;
   /** The page of the step at an index, with that step's whole state. */
   link: (index: number) => PageLink;
-  /** Where leaving the activity goes. */
-  exit: PageLink;
   source: ReportSource;
 }
 

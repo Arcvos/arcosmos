@@ -17,8 +17,8 @@ export function LabExit({ title, tag, exit }: LabShellInfo) {
   return (
     <div
       ref={piece}
-      // No farther than the steps pill where it's centered (LabSteps): a long name gives way.
-      className="absolute top-4 left-2 z-20 flex items-center gap-3 md:top-[1.375rem] md:left-4 xl:max-w-[calc(max(var(--lab-side),50%-22.5rem)-1.5rem)]"
+      // No farther than the steps pill, wherever it is (LabFrame): a long name gives way.
+      className="absolute top-4 left-2 z-20 flex items-center gap-3 md:top-[1.375rem] md:left-4 md:max-w-(--lab-exit)"
     >
       <PageAnchor
         link={exit.link}
@@ -27,12 +27,12 @@ export function LabExit({ title, tag, exit }: LabShellInfo) {
         className={cn(
           LAB_SURFACE,
           LAB_ROUND,
-          "text-foreground transition-colors hover:bg-[rgb(20_16_44/0.92)] md:w-auto md:gap-1.5 md:pr-4 md:pl-2.5",
+          "text-foreground transition-colors hover:bg-[rgb(20_16_44/0.92)] md:w-auto md:min-w-0 md:shrink md:gap-1.5 xl:shrink-0 md:pr-4 md:pl-2.5",
         )}
       >
         <XIcon className="size-4.5 md:hidden" />
-        <ChevronLeftIcon className="hidden size-4 md:block" />
-        <span className="hidden text-sm font-semibold md:inline">{exit.label}</span>
+        <ChevronLeftIcon className="hidden size-4 shrink-0 md:block" />
+        <span className="hidden truncate text-sm font-semibold md:inline">{exit.label}</span>
       </PageAnchor>
       <span className="hidden min-w-0 items-center gap-2 xl:flex">
         <span className="max-w-40 truncate text-xs font-semibold text-muted-foreground">

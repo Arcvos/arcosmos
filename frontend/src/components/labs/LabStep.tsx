@@ -1,30 +1,18 @@
 import { useEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
   CheckIcon,
   ExternalLinkIcon,
   PrinterIcon,
   RotateCcwIcon,
-  XIcon,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "cn";
 import { toggle } from "#/components/ui/controls";
 import { FINE_PRINT, GroupLabel } from "#/components/ui/facts";
-import { CHIP, MAIN, PLAIN_BUTTON, QUIET, LINK } from "#/components/ui/looks";
-import { Button } from "#/components/ui/button";
+import { PLAIN_BUTTON, QUIET, LINK } from "#/components/ui/looks";
 import { Input } from "#/components/ui/input";
-import {
-  asks,
-  promptOf,
-  settled,
-  type Activity,
-  type Asked,
-  type Outcome,
-  type Step,
-} from "./engine";
+import { asks, promptOf, type Activity, type Asked, type Outcome, type Step } from "./engine";
 import { printHtml, reportDate, reportHtml, type ReportSource } from "./report";
 import { AnswerInput, useStepForm } from "./stepForm";
 import type { Sending, useAnswers } from "./useAnswers";
@@ -67,112 +55,8 @@ export interface LabTool {
 const BODY = "flex flex-col gap-3";
 
 /**
- * An activity in an instrument's panel: the step at `index` with its question, or, one past
- * the last step, the report. Under it, the steps as dots and the way on.
- */
-export function LabStep<S, D>({
-  activity,
-  index,
-  situation,
-  answers,
-  tools,
-  link,
-  exit,
-  source,
-}: {
-  activity: Activity<S, D>;
-  index: number;
-  /** What the instrument shows, to check answers against; null while it loads. */
-  situation: S | null;
-  answers: Answers;
-  /** The instrument's tools a task can offer, by name. */
-  tools?: Record<string, LabTool>;
-  /** The page of the step at an index; one past the last is the report. */
-  link: (index: number) => PageLink;
-  /** Where leaving the activity goes. */
-  exit: PageLink;
-  source: ReportSource;
-}) {
-  const { steps } = activity;
-  const step = steps[index] as Step<S, D> | undefined;
-  return (
-    <div className="flex flex-col gap-3">
-      <LabStepBody
-        activity={activity}
-        index={index}
-        situation={situation}
-        answers={answers}
-        tools={tools}
-        link={link}
-        source={source}
-      />
-
-      <div className="flex items-center justify-between gap-2 border-t pt-2.5">
-        <div className="flex items-center gap-1.5">
-          <Button asChild variant="quiet" size="icon-sm" className="text-muted-foreground">
-            <PageAnchor
-              link={exit}
-              aria-label="Leave the activity"
-              title="Leave the activity. Your answers are kept while this tab stays open."
-            >
-              <XIcon />
-            </PageAnchor>
-          </Button>
-          <nav aria-label="Steps" className="flex items-center gap-1">
-            {steps.map((s, i) => {
-              const outcome = answers.outcomes[s.id];
-              return (
-                <PageAnchor
-                  key={s.id}
-                  link={link(i)}
-                  aria-label={`Step ${i + 1}: ${s.title}${outcome ? (settled(outcome) ? ", answered" : ", not right yet") : ""}`}
-                  aria-current={i === index ? "step" : undefined}
-                  title={`${i + 1}. ${s.title}`}
-                  className="flex size-4 items-center justify-center"
-                >
-                  <span
-                    className={cn(
-                      "size-2 rounded-full border transition-colors",
-                      settled(outcome)
-                        ? "border-nebula-soft bg-nebula-soft"
-                        : outcome
-                          ? "border-warm bg-warm/60"
-                          : "border-muted-foreground",
-                      i === index &&
-                        "ring-2 ring-foreground/70 ring-offset-1 ring-offset-background",
-                    )}
-                  />
-                </PageAnchor>
-              );
-            })}
-          </nav>
-        </div>
-        <div className="flex items-center gap-1.5">
-          {index > 0 && (
-            <PageAnchor link={link(index - 1)} className={cn(CHIP, QUIET)}>
-              <ArrowLeftIcon />
-              Back
-            </PageAnchor>
-          )}
-          {step && (
-            <PageAnchor
-              link={link(index + 1)}
-              className={cn(CHIP, (!asks(step) || settled(answers.outcomes[step.id])) && MAIN)}
-            >
-              {index === steps.length - 1 ? "Finish" : "Next"}
-              <ArrowRightIcon />
-            </PageAnchor>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/**
- * The step at `index` with its question, or, one past the last step, the report: what
- * LabStep shows above its way on, and what a lab's card (components/labs/shell/) holds
- * under the frame's steps.
+ * An activity's step at `index` with its question, or, one past the last step, the report:
+ * what a lab's card (components/labs/shell/) holds. The frame's steps lead on.
  */
 export function LabStepBody<S, D>({
   activity,

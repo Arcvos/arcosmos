@@ -10,6 +10,7 @@ import type { CardNote } from "#/components/apps/viewport/card";
 import { StageStatus } from "#/components/apps/viewport/StageStatus";
 import { AppPage, PageBody, Viewport } from "#/components/apps/viewport/Viewport";
 import {
+  Notices,
   ViewportPanel,
   type ExampleLink,
   type HelpItem,
@@ -17,12 +18,14 @@ import {
   type PanelHeader,
 } from "#/components/apps/viewport/ViewportPanel";
 import { stepAt } from "#/components/labs/engine";
-import { LabStep, type LabTool, type PageLink } from "#/components/labs/LabStep";
-import type { ReportSource } from "#/components/labs/report";
+import { LabActivity } from "#/components/labs/LabActivity";
+import { LabFind } from "#/components/labs/LabFind";
+import type { LabTool } from "#/components/labs/LabStep";
 import { useAnswers } from "#/components/labs/useAnswers";
+import { Facts } from "#/components/ui/facts";
 import { LAB_IDS } from "#/lib/lab-ids";
 import { BRIGHT_QUERY, LOCATE_QUERY, starObject, type viewDiagram } from "#/server/hr";
-import { BRUSH_TOOL, countWithin, tally, type HrActivity, type Situation } from "./lab";
+import { BRUSH_TOOL, countWithin, tally, type HrLab, type Situation } from "./lab";
 import { brightOfObject, placeBrightest, shownBrightest, type Brightest } from "./bright";
 import { Controls } from "./Controls";
 import { HrCanvas, type Pick } from "./HrCanvas";
@@ -54,6 +57,10 @@ function diagramHelp(): HelpItem[] {
 function megabytes(bytes: number) {
   return `${(bytes / 1e6).toFixed(1)} MB`;
 }
+
+/** What the count of stars plotted counts. */
+const PLOTTED_SOURCE =
+  "Rows of the nearby-stars catalogs (CNS5 and GCNS) with an absolute G and a color, after the filters. Counted by this page.";
 
 /** What a searched star comes to on the diagram: a pick, a note about it, or why there's none. */
 function findLocated(
@@ -118,27 +125,10 @@ function findLocated(
 }
 
 /**
- * An activity of a lab, run on the diagram: the page hands it over (routes/labs/), and the
- * diagram's panel shows its step in place of the filters. The diagram knows no activity of
- * its own.
- */
-export interface HrLab {
-  /** The lab's id, which with the activity's names the saved answers. */
-  id: string;
-  activity: HrActivity;
-  /** The step shown, from 0; one past the last is the report. */
-  index: number;
-  /** The page of the step at an index, with that step's whole diagram. */
-  link: (index: number) => PageLink;
-  /** Where leaving the activity goes. */
-  exit: PageLink;
-  source: ReportSource;
-}
-
-/**
  * The H-R diagram of every star in the nearby-stars catalogs, in a Viewport: its card holds
- * the filters (or a lab's step) and what's picked and selected; below, how to read the
- * diagram, and the catalogs.
+ * the filters and what's picked and selected; below, how to read the diagram, and the
+ * catalogs. Given a lab's activity, it runs in the labs' frame instead (LabActivity): the
+ * step's card holds the step, its controls and what's picked, and nothing is below.
  */
 export function HrView({
   search,
@@ -367,16 +357,16 @@ export function HrView({
     notices.push({ tone: "info", text: `The brightest stars didn't load: ${brightError}` });
   }
   if (found?.notice) notices.push(found.notice);
-  // What the diagram leaves out or adds. A step's own text is what to read, so it has none.
+  // What the diagram leaves out or adds. A step's own text is what to read, so its card has none.
   const notes: CardNote[] = [];
-  if (plotted && !activity) {
+  if (plotted) {
     notes.push({
       tone: "info",
       title: `${plotted.unplotted.toLocaleString("en-US")} rows aren't plotted`,
       text: `Of the catalogs' ${plotted.all.count.toLocaleString("en-US")} rows, these have no G magnitude or no color. ${plotted.convertedCount} bright stars Gaia has no G for are placed by CNS5's values from Hipparcos.`,
     });
   }
-  if (brightest && brightOn && !activity) {
+  if (brightest && brightOn) {
     notes.push({
       tone: "info",
       title: "✦ marks the sky's brightest stars",
@@ -386,34 +376,25 @@ export function HrView({
 
   const count = (n: number) => n.toLocaleString("en-US");
   const share = (n: number, of: number) => (of > 0 ? `${((100 * n) / of).toFixed(1)}%` : "—");
+  // The app's card: in a lab, the frame's pill and card say what the step is, and only its
+  // facts are taken from here.
   const header: PanelHeader = {
-    lead: activity?.title ?? "Hertzsprung–Russell (HR) diagram",
-    title: activity
-      ? (step?.title ?? "Your report")
-      : `${eye ? "Naked-eye stars" : "Stars"} ${d ? `within ${d} pc` : "near the Sun"}`,
-    kind: activity
-      ? `${activity.title}${step ? ` · step ${stepIndex + 1} of ${activity.steps.length}` : ""}`
-      : "Hertzsprung–Russell diagram",
-    // In an activity, only a step that reads the counts shows them.
-    figure:
-      census && (!activity || step?.facts)
-        ? {
-            value: count(census.shown),
-            unit: census.shown === 1 ? "star plotted" : "stars plotted",
-            source:
-              "Rows of the nearby-stars catalogs (CNS5 and GCNS) with an absolute G and a color, after the filters. Counted by this page.",
-          }
-        : null,
-    detail: activity
-      ? step
-        ? `step ${stepIndex + 1} of ${activity.steps.length}`
-        : "report"
-      : census
-        ? `${count(census.shown)} stars`
-        : undefined,
+    lead: "Hertzsprung–Russell (HR) diagram",
+    title: `${eye ? "Naked-eye stars" : "Stars"} ${d ? `within ${d} pc` : "near the Sun"}`,
+    kind: "Hertzsprung–Russell diagram",
+    figure: census && {
+      value: count(census.shown),
+      unit: census.shown === 1 ? "star plotted" : "stars plotted",
+      source: PLOTTED_SOURCE,
+    },
+    detail: census ? `${count(census.shown)} stars` : undefined,
+    // In an activity, only a step that reads the counts shows them, the total among them.
     facts:
       census && (!activity || step?.facts)
         ? [
+            ...(activity
+              ? [{ label: "Stars plotted", value: count(census.shown), source: PLOTTED_SOURCE }]
+              : []),
             {
               label: "Fainter than Sun",
               value: share(census.fainterThanSun, census.shown),
@@ -440,6 +421,94 @@ export function HrView({
 
   const reach = plotted ? Math.min(d ?? Infinity, plotted.reach) : 100;
 
+  // What's picked or selected, at the start of the app's card, or the end of a lab's.
+  const picks = (picked || (selection && plotted && mask && census)) && (
+    <>
+      {picked && (
+        <PickedStar
+          picked={picked}
+          besideSun={besideSun}
+          catalogs={{
+            nearby: plotted?.all.catalogs ?? [],
+            bright: brightBody?.metadata.catalogs ?? [],
+          }}
+          onClear={() => setPick(null)}
+        />
+      )}
+      {selection && plotted && mask && census && (
+        <Selection
+          plotted={plotted}
+          mask={mask}
+          selection={selection}
+          census={census}
+          reach={reach}
+          onClear={() => change({ sel: undefined })}
+        />
+      )}
+    </>
+  );
+
+  const diagram = (
+    <>
+      <HrCanvas
+        plotted={plotted}
+        mask={mask}
+        shown={census?.shown ?? 0}
+        selection={selection}
+        pick={pick}
+        bright={shownBright}
+        regions={state.regions !== false}
+        radii={Boolean(state.radii)}
+        brushing={brushing}
+        onPick={setPick}
+        onSelect={(box) => change({ sel: box ? selectionParam(box) : undefined })}
+        onBrushing={setBrushing}
+      />
+      {!plotted && (
+        <StageStatus
+          loading="Loading the stars"
+          detail={
+            stars.received > 0
+              ? `${megabytes(stars.received)} so far`
+              : "Every star in CNS5 and GCNS"
+          }
+          error={stars.error && `The stars didn't load: ${stars.error}`}
+        />
+      )}
+    </>
+  );
+
+  // In a lab, the frame's (components/labs/LabActivity.tsx): the step's card holds what the
+  // app's would, and its search picks the star in place.
+  if (lab && activity) {
+    return (
+      <LabActivity
+        activity={activity}
+        index={stepIndex}
+        situation={situation}
+        answers={answers}
+        tools={tools}
+        link={lab.link}
+        source={lab.source}
+        drawing={diagram}
+        picked={picks}
+      >
+        <Notices notices={notices} />
+        {header.facts && <Facts facts={header.facts} columns={2} />}
+        {step?.controls && <Controls search={state} onChange={change} />}
+        <LabFind
+          q={search.q}
+          app="hr"
+          onSearch={(q) => onSearch({ q })}
+          pending={pending}
+          placeholder="Star name or Gaia/HIP ID"
+          label="Star to find on the diagram"
+          submitLabel="Find it"
+        />
+      </LabActivity>
+    );
+  }
+
   return (
     <AppPage>
       <Viewport
@@ -457,8 +526,6 @@ export function HrView({
               bright: search.bright === false ? "false" : undefined,
               sel: search.sel,
             }}
-            // On a lab's page a search picks the star in place: the page isn't this app's.
-            onSearch={lab ? (q) => onSearch({ q }) : undefined}
             pending={pending}
             placeholder="Star name or Gaia/HIP ID"
             searchLabel="Star to find on the diagram"
@@ -468,86 +535,18 @@ export function HrView({
             notes={notes}
             exampleLinks={examples}
             help={diagramHelp}
-            // The step stays first, whatever it has the student pick.
-            pickLast={activity !== null}
           >
-            {lab && activity ? (
-              <>
-                <LabStep
-                  activity={activity}
-                  index={stepIndex}
-                  situation={situation}
-                  answers={answers}
-                  tools={tools}
-                  link={lab.link}
-                  exit={lab.exit}
-                  source={lab.source}
-                />
-                {step?.controls && <Controls search={state} onChange={change} />}
-              </>
-            ) : (
-              <Controls search={state} onChange={change} />
-            )}
+            <Controls search={state} onChange={change} />
           </ViewportPanel>
         }
-        pick={() =>
-          (picked || (selection && plotted && mask && census)) && (
-            <>
-              {picked && (
-                <PickedStar
-                  picked={picked}
-                  besideSun={besideSun}
-                  catalogs={{
-                    nearby: plotted?.all.catalogs ?? [],
-                    bright: brightBody?.metadata.catalogs ?? [],
-                  }}
-                  onClear={() => setPick(null)}
-                />
-              )}
-              {selection && plotted && mask && census && (
-                <Selection
-                  plotted={plotted}
-                  mask={mask}
-                  selection={selection}
-                  census={census}
-                  reach={reach}
-                  onClear={() => change({ sel: undefined })}
-                />
-              )}
-            </>
-          )
-        }
+        pick={() => picks}
       >
-        <HrCanvas
-          plotted={plotted}
-          mask={mask}
-          shown={census?.shown ?? 0}
-          selection={selection}
-          pick={pick}
-          bright={shownBright}
-          regions={state.regions !== false}
-          radii={Boolean(state.radii)}
-          brushing={brushing}
-          onPick={setPick}
-          onSelect={(box) => change({ sel: box ? selectionParam(box) : undefined })}
-          onBrushing={setBrushing}
-        />
-        {!plotted && (
-          <StageStatus
-            loading="Loading the stars"
-            detail={
-              stars.received > 0
-                ? `${megabytes(stars.received)} so far`
-                : "Every star in CNS5 and GCNS"
-            }
-            error={stars.error && `The stars didn't load: ${stars.error}`}
-          />
-        )}
+        {diagram}
       </Viewport>
 
       <PageBody>
         {/* The H–R diagram lab, whose id is "hr", where this copy of the site has it. */}
-        {!lab && LAB_IDS.includes("hr") && (
+        {LAB_IDS.includes("hr") && (
           <LabPointer lab="hr" title="Teaching with the diagram?">
             The H–R diagram lab has activities students work through on this diagram, a step at a
             time, with checked answers, a report to hand in and an instructor's key.

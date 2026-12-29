@@ -123,7 +123,7 @@ export function ViewportPanel(
      * popover. The keys every Viewport has (F, I) are added after them.
      */
     help?: (fullscreen: boolean) => HelpItem[];
-    /** What's picked goes under the app's controls: an activity's step stays first. */
+    /** What's picked goes under the app's controls, for an app that always has a pick. */
     pickLast?: boolean;
     /** Words at the bottom right, on the visual itself: a sky's license. Not on a phone. */
     credit?: React.ReactNode;

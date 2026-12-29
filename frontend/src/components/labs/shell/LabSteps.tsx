@@ -70,6 +70,7 @@ export function LabSteps({
     <nav
       ref={piece}
       aria-label={`${noun}s`}
+      data-place={place}
       className={cn(
         LAB_SURFACE,
         "absolute top-3 right-2 left-15 z-20 flex h-13 items-center gap-2.5 rounded-full p-1 md:top-4 md:h-14 md:gap-3 md:p-1.5",
