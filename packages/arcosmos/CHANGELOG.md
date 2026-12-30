@@ -1,6 +1,34 @@
 # arcosmos
 
+## 0.3.0
+
+### Minor Changes
+
+- c14a649: `exoplanets.search()` can go by the star's own distance: `host_distance_min`, `host_distance_max`
+  and `sort: 'host_distance'`, with each planet's `host_distance` in the answer. The API derives it for
+  the star, from SIMBAD's parallax for most, and gives its uncertainty, method and inputs. The archive's
+  `system_distance`, which `distance_min` and `distance_max` compare, is unchanged, and far off for some
+  nearby stars: Lalande 21185 is at 5.68 pc there, against 2.55. `exoplanets.all()`'s stream gains four
+  columns, last: `host_distance`, `host_distance_uncertainty`, `host_distance_method` and
+  `host_distance_catalog`. The Python SDK has the same parameters and types.
+
+### Patch Changes
+
+- 076ed17: Docs: a `rate_limited` error can also mean that the caller's address sent too many keys that
+  don't work. The Python SDK's types carry the same description.
+- 87e6f7f: Docs: an object's `derived` field says that a radius is no longer computed from an estimated angular
+  diameter for a star whose radius a paper publishes: read `radius` among its `measurements`. Nor is
+  one computed from the diameters JMDC gives of Cruzalèbes et al. 2013, whose errors it copied too
+  small, or from two their own paper doubts (beta Sagittae's and lambda Herculis's). The Python SDK's
+  types carry the same description.
+- Updated dependencies [076ed17]
+- Updated dependencies [c14a649]
+- Updated dependencies [87e6f7f]
+  - @arcosmos/sdk@0.3.0
+
 ## 0.2.0
+
+Not published by itself: these changes came out with 0.3.0.
 
 ### Minor Changes
 

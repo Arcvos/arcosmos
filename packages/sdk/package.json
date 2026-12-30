@@ -1,6 +1,6 @@
 {
   "name": "@arcosmos/sdk",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "The Arcosmos API client for TypeScript: objects, stars, exoplanets, catalogs and the sky, typed from the API's own OpenAPI document.",
   "license": "Apache-2.0",
   "repository": {
