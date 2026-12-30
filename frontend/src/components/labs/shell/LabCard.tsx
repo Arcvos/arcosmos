@@ -51,6 +51,8 @@ export function LabCard({
       aria-label={label}
       // Takes the focus as a step opens (useStepFocus), and reads its number and title.
       tabIndex={-1}
+      // Each new page starts it at its top (scrollToTopSelectors in router.tsx).
+      data-step-words
       className={cn(
         LAB_SURFACE,
         "absolute inset-x-2 bottom-2 z-20 flex max-h-[55%] flex-col gap-3 overflow-y-auto rounded-xl p-4 outline-none scrollbar-thin focus-visible:ring-2 focus-visible:ring-ring md:inset-x-auto md:w-100 md:rounded-lg",

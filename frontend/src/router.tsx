@@ -10,6 +10,9 @@ export function getRouter() {
     parseSearch,
     stringifySearch,
     scrollRestoration: true,
+    // A lab step's words start at their top. Without this the router carries the last step's
+    // scroll over to the next one, whose card is the same element.
+    scrollToTopSelectors: ['[data-step-words]'],
     defaultPreload: 'intent',
     defaultPreloadStaleTime: 0,
     // The labs are on a host of their own, labs.arcosmos.space, from the same routes

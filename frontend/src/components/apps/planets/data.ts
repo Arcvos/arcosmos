@@ -133,7 +133,9 @@ export function selectPlanets(planets: Planets): Selected {
       left.none++;
     }
   }
-  return { total: planets.count, placed, left, catalogs: planets.catalogs };
+  // The stream also names the catalogs of the hosts' distances, which this chart doesn't use.
+  const catalogs = planets.catalogs.filter((c) => c.id === "nasa-exoplanet-archive");
+  return { total: planets.count, placed, left, catalogs };
 }
 
 /** A value as published: its errors as the archive gives them, null where none is. */

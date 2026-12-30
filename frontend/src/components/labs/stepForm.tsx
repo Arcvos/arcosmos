@@ -216,7 +216,7 @@ export function AnswerInput<S>({
           aria-describedby={problem ? `${ids.unit} ${ids.problem}` : ids.unit}
           aria-invalid={problem !== null || undefined}
           placeholder={name}
-          className={cn("h-10 w-40 font-mono", row && "h-11")}
+          className={cn("h-10 w-44 font-mono", row && "h-11")}
         />
         <span id={ids.unit} className={row ? "text-foreground/85" : "text-muted-foreground"}>
           {question.unit}

@@ -67,6 +67,7 @@ export function LabHeadline<S, D>({
       }}
       // Takes the focus as an answer's form goes, so a keyboard is left here, not at the top.
       tabIndex={-1}
+      data-step-words
       role="region"
       aria-label={`Step ${index + 1}: ${step.title}`}
       className={cn(

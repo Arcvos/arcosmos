@@ -160,7 +160,7 @@ export function PlanetsView({
   const markedSet = useMemo(() => new Set(marked), [marked]);
   const madeUp = useMemo(() => {
     const point = pointOf(at);
-    return point && { ...point, label: `${point.mass} M⊕, ${point.radius} R⊕` };
+    return point && { ...point, label: "This planet" };
   }, [at]);
   const home = homeOf(state, stepped);
 
