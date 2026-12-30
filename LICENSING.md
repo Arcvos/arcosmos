@@ -23,7 +23,11 @@ permissive license, and the code that runs the service is under the AGPL.
 
 ## Data and media in this repository
 
-The licenses above cover code. Data and images from other sources keep their own licenses:
+The licenses above cover code. The part of the Arcosmos database derived from SIMBAD is offered under
+the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), as the code that makes it (`ingest/`,
+`db/migrations/`; section 4.6(b)).
+
+Data and images from other sources keep their own licenses:
 
 | Path | What it is | License |
 | --- | --- | --- |

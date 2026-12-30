@@ -3,7 +3,7 @@ import { Endpoints, SourcePage, type Endpoint, type Fact } from "#/components/so
 import { pageHead, siteUrl } from "#/lib/site";
 import { sourceGraph } from "#/lib/structured-data";
 import { PageSection } from "#/components/layout/ContentPage";
-import { Code, List, Note } from "#/components/ui/prose";
+import { Code, ExternalLink, List, Note } from "#/components/ui/prose";
 
 export const Route = createFileRoute("/sources/simbad")({
   head: () =>
@@ -16,6 +16,9 @@ export const Route = createFileRoute("/sources/simbad")({
     }),
   component: SimbadPage,
 });
+
+/** The public repository, whose code is how the SIMBAD-derived database is offered. */
+const CODE = "https://github.com/Arcvos/arcosmos/tree/master";
 
 const FACTS: Fact[] = [
   { label: "Operated by", value: "CDS, the Strasbourg Astronomical Data Center" },
@@ -155,6 +158,36 @@ function SimbadPage() {
           Every API response that draws on SIMBAD names it in <Code>metadata.catalogs</Code>, with
           its release, license and citation.
         </p>
+      </PageSection>
+
+      <PageSection id="license" title="Our database, under the same license">
+        <p>
+          The license is share-alike: a public database made from SIMBAD's must be offered under it
+          too. So the part of the Arcosmos database derived from SIMBAD is available under the{" "}
+          <ExternalLink href="https://opendatacommons.org/licenses/odbl/1-0/">
+            ODbL 1.0
+          </ExternalLink>
+          . That covers SIMBAD's tables as we host them, the names and identifiers that lead to each
+          object, and the matches between SIMBAD and other catalogs.
+        </p>
+        <p>
+          The ODbL lets a derived database be offered as the method that makes it (section 4.6).
+          Ours is the code that builds it, free to download and run:
+        </p>
+        <List>
+          <li>
+            <ExternalLink href={`${CODE}/ingest`}>The ingest code</ExternalLink> harvests SIMBAD
+            from CDS and matches it with the other catalogs. Its README says how to run it.
+          </li>
+          <li>
+            <ExternalLink href={`${CODE}/db/migrations`}>The database's definition</ExternalLink>{" "}
+            holds the rules for normalizing names.
+          </li>
+          <li>
+            <ExternalLink href={`${CODE}/ingest/curated`}>What we add by hand</ExternalLink>: names
+            people use that SIMBAD doesn't have, and values copied from papers.
+          </li>
+        </List>
       </PageSection>
     </SourcePage>
   );

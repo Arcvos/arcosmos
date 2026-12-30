@@ -321,6 +321,7 @@ that a database derived from it that we make public must be offered under the OD
 
 `pnpm ingest gaia-tiles --build <name>` writes every Gaia DR3 source, in the 33 columns
 listed in [gaia_tiles.py](src/arcosmos_ingest/gaia_tiles.py), to R2 as HATS Parquet tiles
+This code is how we offer ours (`/sources/simbad` says so), so it has to stay public.
 under `catalogs/gaia/dr3/<name>/`. The Worker reads them from there. It needs the R2
 settings, since nothing else reads the tiles. The current build is `v2`.
 

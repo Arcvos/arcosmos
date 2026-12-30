@@ -113,7 +113,7 @@ clean public API.
 - **SIMBAD is harvested, not queried per request.** It has no bulk download, and request-time TAP
   queries would hit its rate limits at scale. `pnpm ingest simbad` harvests its TAP service once in
   full, then only what changed (about 5% of objects a month), into PostgreSQL. SIMBAD is ODbL 1.0, so
-  this is permitted with attribution (see the ODbL note under Open decisions).
+  this is permitted with attribution (see SIMBAD's share-alike term, under Open decisions).
 
 | Tier               | Data                                                                       | Where                          |
 | ------------------ | -------------------------------------------------------------------------- | ------------------------------ |
@@ -205,10 +205,17 @@ handles one source file at a time and discards it, so terabytes are never stored
 
 **Open decisions**, to settle with real imports and benchmarks: PostgreSQL provider, analytical
 engine, where ingestion runs, job coordination,
-resolution strategy beyond shared IDs, and which VizieR catalogs to host. Also how to meet SIMBAD's
-ODbL share-alike term: a database derived from SIMBAD that we make public, which includes the alias
-index once SIMBAD identifiers are mixed in, must also be offered under the ODbL (likely as periodic
-dumps). Keep `source_catalog_id` on every row so the SIMBAD-derived part stays separable.
+resolution strategy beyond shared IDs, and which VizieR catalogs to host.
+
+**Decided: SIMBAD's share-alike term is met by the public code, not dumps** (the user,
+2026-12-30). A public database derived from SIMBAD, our name index included, must be offered
+under the ODbL (section 4.4). Section 4.6(b) accepts "the method of making the alterations to the
+Database (such as an algorithm), including any additional Contents": the ingest code, the
+migrations and the curated files, all in this public repo. `/sources/simbad` says so.
+
+- So the code that makes the SIMBAD-derived part, and any data we add to it by hand, must stay
+  public. If either ever can't be, we owe a dump of that part instead.
+- Keep `source_catalog_id` on every row, so the SIMBAD-derived part stays separable.
 
 **Decided:** cone search on PostgreSQL positions uses HEALPix indexing, not PostGIS. This matches
 the Gaia tiles, which are HEALPix too. It is a hybrid, built as follows:
