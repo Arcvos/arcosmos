@@ -42,9 +42,9 @@ const LABS_ROUTES = ["/labs", "/classroom", "/a"];
 
 /**
  * The first parts of a labs' host's address that aren't a lab: the routes above, and what
- * both hosts serve (`shared`). No lab may take one as its id (lib/labs.test.ts).
+ * both hosts serve (`shared`), and the pilot's page (/labs/pilot). No lab may take one as its id (lib/labs.test.ts).
  */
-export const RESERVED_ON_LABS = ["labs", "classroom", "a", "sign-in", "auth"];
+export const RESERVED_ON_LABS = ["labs", "classroom", "a", "sign-in", "auth", "pilot"];
 
 /** Whether a route is one of the labs' host's. */
 export function isLabsRoute(path: string): boolean {

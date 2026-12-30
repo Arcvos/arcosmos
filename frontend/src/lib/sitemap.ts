@@ -21,7 +21,7 @@ export function sitemapUrls(): string[] {
     ...FIGURES.map((figure) => constellationUrl(figure.key)),
     siteUrl("/sources"),
     ...DATA_SOURCES.map((source) => siteUrl(String(source.to))),
-    ...(LABS.length > 0 ? [siteUrl("/labs")] : []),
+    ...(LABS.length > 0 ? [siteUrl("/labs"), siteUrl("/labs/pilot")] : []),
     ...LABS.flatMap((lab) => [
       siteUrl(`/labs/${lab.id}`),
       ...lab.activities.map((activity) => stepUrl(SITE_ORIGIN, lab, activity, 0)),

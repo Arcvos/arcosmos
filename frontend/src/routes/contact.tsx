@@ -10,15 +10,20 @@ import { Textarea } from "#/components/ui/textarea";
 import { authClient } from "#/lib/auth-client";
 import {
   CONTACT_LIMITS,
+  CONTACT_STARTS,
+  type ContactAbout,
   type ContactField,
   type ContactMessage,
   contactProblems,
+  isContactAbout,
   readContact,
 } from "#/lib/contact";
 import { pageHead, siteUrl } from "#/lib/site";
 import { sendContactMessage } from "#/server/contact";
 
 export const Route = createFileRoute("/contact")({
+  validateSearch: (search: Record<string, unknown>): { about?: ContactAbout } =>
+    isContactAbout(search.about) ? { about: search.about } : {},
   head: () =>
     pageHead({
       title: "Contact | Arcosmos",
@@ -38,7 +43,11 @@ type Status =
   | { state: "failed"; message: string };
 
 function ContactPage() {
-  const [form, setForm] = useState<ContactMessage>(EMPTY);
+  const { about } = Route.useSearch();
+  const [form, setForm] = useState<ContactMessage>({
+    ...EMPTY,
+    ...(about && CONTACT_STARTS[about]),
+  });
   const [status, setStatus] = useState<Status>({ state: "editing" });
   // Shown once the visitor has tried to send, not while they're still typing.
   const [problems, setProblems] = useState<Partial<Record<ContactField, string>>>({});

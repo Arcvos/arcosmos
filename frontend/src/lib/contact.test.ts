@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
-import { CONTACT_LIMITS, contactProblems, readContact } from "./contact";
+import {
+  CONTACT_LIMITS,
+  CONTACT_STARTS,
+  contactProblems,
+  isContactAbout,
+  readContact,
+} from "./contact";
 
 const GOOD = { email: "reader@example.org", subject: "Hello", message: "A question.", website: "" };
 
@@ -62,5 +68,20 @@ describe("contactProblems", () => {
     expect(
       contactProblems({ ...GOOD, email: `${long(CONTACT_LIMITS.email)}@example.org` }).email,
     ).toBeDefined();
+  });
+});
+
+describe("what a link can start the form with", () => {
+  it("is a message the form would take once it has an address", () => {
+    for (const start of Object.values(CONTACT_STARTS)) {
+      expect(contactProblems({ ...GOOD, ...start })).toEqual({});
+    }
+  });
+
+  it("is only what the list names", () => {
+    expect(isContactAbout("pilot")).toBe(true);
+    for (const other of ["", "toString", "__proto__", undefined, 3]) {
+      expect(isContactAbout(other)).toBe(false);
+    }
   });
 });

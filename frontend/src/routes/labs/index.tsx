@@ -32,6 +32,13 @@ function Classroom() {
           . Students work on real catalog data, a step at a time, and every answer is checked
           against that data.
         </p>
+        <p>
+          Do you teach astronomy?{" "}
+          <Link to="/labs/pilot" className={LINK}>
+            Use the labs with your class, free for a semester
+          </Link>
+          .
+        </p>
       </LabsHeading>
 
       <LabsSection title="Labs">
@@ -113,13 +120,13 @@ function Classroom() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="main">
-            <Link to="/classroom">
-              Open your classes
+            <Link to="/labs/pilot">
+              Use them free for a semester
               <ArrowRightIcon />
             </Link>
           </Button>
           <Button asChild>
-            <Link to="/contact">Ask for an instructor account</Link>
+            <Link to="/classroom">Open your classes</Link>
           </Button>
         </div>
       </LabsSection>

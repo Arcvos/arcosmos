@@ -111,6 +111,21 @@ export const UPCOMING: UpcomingLab[] = Object.values(upcoming)
   .flatMap((file) => file.UPCOMING)
   .filter(({ id }) => !LABS.some((lab) => lab.id === id));
 
+/** The pilot page's video (routes/labs/pilot.tsx): a lab done by a student, then its results. */
+export interface PilotVideo {
+  src: string;
+  poster: string;
+  /** What it shows and says, a line for each part: it has no sound. */
+  transcript: string[];
+}
+
+const pilot = import.meta.glob<{ VIDEO: PilotVideo }>("../../private/pilot/pilot.ts", {
+  eager: true,
+});
+
+/** Null where this copy has none. */
+export const PILOT_VIDEO: PilotVideo | null = Object.values(pilot)[0]?.VIDEO ?? null;
+
 export function labOf(id: string | undefined) {
   return LABS.find((lab) => lab.id === id) ?? null;
 }

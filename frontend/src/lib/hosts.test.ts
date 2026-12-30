@@ -52,6 +52,7 @@ describe("an address on the labs' host", () => {
   it("names the labs' routes by their short addresses", () => {
     expect(read(`${LABS}/`)).toBe("/labs");
     expect(read(`${LABS}/hr`)).toBe("/labs/hr");
+    expect(read(`${LABS}/pilot`)).toBe("/labs/pilot");
     expect(read(`${LABS}/hr/census?step=2`)).toBe("/labs/hr/census?step=2");
     expect(read(`${LABS}/classroom/assignments/x`)).toBe("/classroom/assignments/x");
     expect(read(`${LABS}/a/k7qm-r2xd`)).toBe("/a/k7qm-r2xd");

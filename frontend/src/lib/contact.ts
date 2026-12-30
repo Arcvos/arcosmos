@@ -17,6 +17,30 @@ export interface ContactMessage {
   website: string;
 }
 
+/**
+ * What a link to the form can start it with (`/contact?about=pilot`): the subject, and what
+ * the reply needs to know.
+ */
+export const CONTACT_STARTS = {
+  pilot: {
+    subject: "Pilot the labs",
+    message: [
+      "Name:",
+      "School:",
+      "Course, and about how many students:",
+      "Textbook:",
+      "When you teach stars or exoplanets:",
+      "How you run labs (in a lab room, as homework, online):",
+      "",
+    ].join("\n"),
+  },
+} as const;
+
+export type ContactAbout = keyof typeof CONTACT_STARTS;
+
+export const isContactAbout = (value: unknown): value is ContactAbout =>
+  typeof value === "string" && Object.hasOwn(CONTACT_STARTS, value);
+
 export type ContactField = "email" | "subject" | "message";
 
 /** What the server answers. `message` is written for the visitor. */

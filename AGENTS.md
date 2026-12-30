@@ -4340,6 +4340,14 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
     is a `LabCard` with no link: not clickable, its picture dimmed until hovered, and no
     "Open the lab". So far the scale of the universe and our place in the Milky Way. A lab that opens moves from that
     list to a folder of its own.
+  - `/labs/pilot` (`pilot.tsx`, on the labs' host `/pilot`; 2026-12-30) is where an email to an
+    instructor leads: the offer (free for a semester in 2027), what it asks in return, and a
+    table of the open labs, read from the registry.
+    - Its button is the contact form with a start filled in (`/contact?about=pilot`,
+      `CONTACT_STARTS` in `lib/contact.ts`).
+    - Its video is the private repo's (`pilot/pilot.ts`, `PILOT_VIDEO` in `lib/labs.ts`); without
+      it the section isn't shown. It is a recording, so record it again when the H–R lab or
+      the dashboard changes its look. A Worker's file is at most 25 MB.
   - `/labs/<lab>` (`$lab/index.tsx`) is a lab's own page, its title with no breadcrumb above
     it: its activities, each with "Start as a student" and its key, and what its `lab.ts`
     says students and instructors get. An unknown lab goes to `/labs`.
