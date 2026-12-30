@@ -10,7 +10,8 @@ from datetime import UTC, datetime
 from psycopg.rows import dict_row
 
 from . import (client_keys, fixture, gaia_dr4, gaia_octree, gaia_octree_upload, gaia_release,
-               gaia_slice, gaia_tiles, growth, identity, instructors, pipeline, plans, sky_index)
+               gaia_slice, gaia_tiles, growth, identity, instructors, pipeline, planet_hosts, plans,
+               sky_index)
 from .client_keys import ClientKeyError
 from .plans import PlanError
 from .config import Config, ConfigError, load_config
@@ -179,6 +180,9 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("sky-index", help="rebuild the cone-search pixels for positions "
                                           "SIMBAD's own HEALPix index misses (identity "
                                           "sync also does this)")
+    commands.add_parser("planet-hosts", help="copy Gaia DR4's parallax of each planet host from "
+                                             "the builds on R2, for planet searches, where it's "
+                                             "missing (identity sync also does this)")
     commands.add_parser("fixture-extract",
                         help="write the fixture database's file (db/fixture/) from the loaded "
                              "database, which it only reads: the rows selection.toml chooses, "
@@ -370,6 +374,10 @@ def main(argv: list[str] | None = None) -> int:
             stats = identity.sync(cfg, full=args.full)
             # A fast sync counts only what it changed: the totals take a scan of every object.
             print(json.dumps(stats.get("totals", stats), indent=2))
+            # Apart from the sync, which has succeeded: this may have to read from R2.
+            planet_hosts.refresh(cfg)
+        elif args.command == "planet-hosts":
+            print(json.dumps(planet_hosts.refresh(cfg), indent=2))
         elif args.command == "sky-index":
             with connect(cfg.database_url, work_mem=cfg.work_mem) as conn:
                 print(json.dumps(sky_index.refresh(conn), indent=2))

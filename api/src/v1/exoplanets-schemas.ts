@@ -73,9 +73,8 @@ export const ExoplanetSchema = z.object({
   host_distance: orNull(DerivedValueSchema).openapi({
     description: "Derived: the host's distance from the Sun in parsecs, with its method and the measurement it came "
       + 'from: the value `host_distance_min`, `host_distance_max` and `sort=host_distance` use. It is the one '
-      + "`GET /objects/{identifier}` gives the host in `derived` (see the Object schema's `derived`), except that "
-      + "Gaia DR4's parallaxes aren't read: where `inputs` name neither `simbad` nor `literature`, or this is null, "
-      + 'that route may give a distance from one. It can differ from `system_distance`, which is as the archive '
+      + "`GET /objects/{identifier}` gives the host in `derived` (see the Object schema's `derived`). "
+      + 'It can differ from `system_distance`, which is as the archive '
       + 'publishes it. Null when no catalog gives the host a usable parallax or a distance, or no host is linked.',
   }),
   measurements: z.array(MeasurementSchema).openapi({

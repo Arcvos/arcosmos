@@ -1,7 +1,7 @@
 // What's picked on the chart, as sections of its card: a planet, one of the Sun's, a searched
 // system's planets and a selected box.
 import { Link } from "@tanstack/react-router";
-import type { DerivedValue, Measurement, Uncertainty } from "api/rpc";
+import type { Measurement, Uncertainty } from "api/rpc";
 import { cn } from "cn";
 import { DownloadIcon, FileTextIcon, LoaderCircleIcon, OrbitIcon } from "lucide-react";
 import { roundToSignificant } from "@arcosmos/astronomy";
@@ -105,48 +105,16 @@ function catalogName({ catalogs }: Planets, id: string | null) {
   return catalogs.find((c) => c.id === id)?.name ?? id ?? "";
 }
 
-/** The derived distance in the star's own record, where that comes from another catalog than the chart's. */
-function pageDistance(papers: PapersState | null, catalog: string | null): DerivedValue | null {
-  const host = papers?.status === "done" ? papers.answer.host : null;
-  if (!host || !("data" in host)) return null;
-  const distance = host.data.derived.find((d) => d.quantity === "distance");
-  return distance && distance.inputs[0]?.source.catalog !== catalog ? distance : null;
-}
-
-/**
- * Where the picked planet's distance isn't the whole story: the archive's, when it differs from
- * the derived one, and the star's own page's, when Gaia DR4 gives it one there.
- */
-function OtherDistances({
-  planets,
-  row,
-  papers,
-}: {
-  planets: Planets;
-  row: number;
-  papers: PapersState | null;
-}) {
+/** The archive's distance to the picked planet, where it differs from the derived one. */
+function ArchiveDistance({ planets, row }: { planets: Planets; row: number }) {
   const archive = planets.values.distance;
-  const onPage = pageDistance(papers, planets.hostDistance.catalog[row]);
+  if (!distancesDiffer(archive.value[row], planets.hostDistance.value[row])) return null;
   return (
-    <>
-      {distancesDiffer(archive.value[row], planets.hostDistance.value[row]) && (
-        <p className={FINE_PRINT}>
-          The archive gives this system's distance as{" "}
-          {lightYearsText({ ...published(archive, row), unit: "pc" })} light-years. The chart goes
-          by the star's own, from {catalogName(planets, planets.hostDistance.catalog[row])}.
-        </p>
-      )}
-      {onPage && (
-        <p className={FINE_PRINT}>
-          The star's own page gives {lightYearsText(onPage)} light-years, by a parallax from{" "}
-          {onPage.inputs[0].source.catalog === "gaia-dr4"
-            ? "Gaia DR4"
-            : onPage.inputs[0].source.catalog}
-          , which the chart's list of planets doesn't read.
-        </p>
-      )}
-    </>
+    <p className={FINE_PRINT}>
+      The archive gives this system's distance as{" "}
+      {lightYearsText({ ...published(archive, row), unit: "pc" })} light-years. The chart goes by
+      the star's own, from {catalogName(planets, planets.hostDistance.catalog[row])}.
+    </p>
   );
 }
 
@@ -333,7 +301,7 @@ export function PlanetPick({
       )}
 
       <Facts facts={facts} columns={2} />
-      <OtherDistances planets={planets} row={row} papers={papers} />
+      <ArchiveDistance planets={planets} row={row} />
       <Zone place={place} clamped={plotted.clamped[index] === 1} />
 
       {differs && (

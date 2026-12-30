@@ -1455,14 +1455,24 @@ limit, 100 positions at one request per 10, and stored objects only for now.
   - It is the host's derived distance (`derived`, under Objects), by the same code:
     `hostDistances` in `distances.ts` reads the hosts' parallaxes and distances and gives them to
     `distanceFromSun`. A search that uses it works it out for all 4,857 hosts on each request;
-    any other, for its page's. There is no stored table.
+    any other, for its page's.
   - **Its source is always given,** in `method` and `inputs`. SIMBAD's parallax settles 4,460
-    hosts. For 379 nothing hosted has a 5-sigma parallax, so it is the archive's `sy_dist`
-    (`published_distance`). 18 have none: null, which no bound passes and the sort puts last.
-  - **It doesn't read Gaia DR4,** whose tiles are on R2. So 56 of those 379 hosts, the nearest at
-    115 pc, get another distance on their own page, from DR4's parallax, and some differ greatly
-    (Kepler-1652: 820 ly here, 2,840 there). The route's description says so. Closing the gap
-    takes a stored DR4 parallax per host.
+    hosts, and Gaia DR4's places 56 (Kepler-1652: 2,840 ly, where the archive has 820). For 329
+    nothing has a 5-sigma parallax, so it is the archive's `sy_dist` (`published_distance`). 12
+    have none: null, which no bound passes and the sort puts last.
+  - **It is the distance the host's own page gives, for every host** (2026-12-30, ARC-56).
+    `GET /objects` reads DR4's parallax from the tiles on R2, which thousands of hosts in one
+    request can't, so ingestion copies it to `planet_host_dr4` (`planet_hosts.py`,
+    `db/migrations/0033`), a row per DR3 source.
+    - `pnpm ingest identity` runs it after each sync, since a new host's identifiers come from
+      there. Only sources without a row are read: 2 minutes the first time, for 4,539. It needs
+      R2's settings, and `pnpm ingest planet-hosts` runs it alone.
+    - The rule for which DR4 source a DR3 one is stays the API's (`dr4Of`): a source found by its
+      number alone carries both positions, for `sameSourceByPosition`.
+    - Checked against `GET /objects` on the real tiles on 2026-12-30: all 397 hosts DR4 could
+      change agree, and 75 others.
+    - Production needs `pnpm ingest:prod migrate` (0033), then `planet-hosts`, before the API's
+      deploy, which reads the table.
   - 305 hosts differ from the archive's by more than 5%, 17 of them within 100 pc.
 - `GET /exoplanets/all` (`exoplanets-all.ts`, 2026-12-13) is every planet of the composite
   table at once (about 6,500), as an Apache Arrow IPC stream like `GET /stars/all`, for the
@@ -3358,8 +3368,7 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
   - **A picked planet's card** gives its starlight, star temperature and radius as
     published, with errors, its star's derived distance, its place by both zones, and L / a²
     where it differs from the archive's starlight by more than 20%. It gives the archive's
-    distance too where the two differ by more than 5% (`DISTANCE_TOLERANCE`), and the one on
-    the star's own page where Gaia DR4 gives it another. Its papers come from `GET /objects/{id}` and its
+    distance too where the two differ by more than 5% (`DISTANCE_TOLERANCE`). Its papers come from `GET /objects/{id}` and its
     star's, asked for on the pick (`usePapers.ts`). The archive keeps a star's values per
     planet, and the star's record is its first planet's row, so a temperature from another
     row is named as such. It links to the system viewer, the object's page and the size
@@ -5151,7 +5160,7 @@ fixed releases. From the repo root, against production:
 ```sh
 pnpm ingest:prod simbad     # only what changed since the active release
 pnpm ingest:prod nea        # a new snapshot of the archive
-pnpm ingest:prod identity   # objects, identifiers and names from both
+pnpm ingest:prod identity   # objects, identifiers and names from both, then new hosts' DR4 parallaxes
 ```
 
 **Identity sync is fast after an edit to a curated file** (`names.toml`, `literature.toml`,

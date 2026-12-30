@@ -436,21 +436,24 @@ def with_same_number(hosts: pa.Table, same: pa.Table | None,
         pa.int64()))
 
 
-def read_hosts(cfg: Config, source_ids: np.ndarray) -> tuple[pa.Table, dict[str, Any]]:
-    """Each candidate source's row of our DR4 build, core and companion columns, and how
-    they were found. A source is looked for in the order-12 pixel its id encodes, then in
-    the rings around it (a source's position can lie outside that pixel). One not found is
-    looked up as a DR3 id in the links build, and its probable DR4 match is looked for
-    the same way. A host with no DR3 counterpart gets the DR3 source of its own number,
-    found the same way in our DR3 build (with_same_number)."""
-    store = R2RawStore(cfg.r2, cfg.data_dir)
-    fetch_pool = ThreadPoolExecutor(32, thread_name_prefix="hosts-fetch")
+class Builds:
+    """Reads rows of our Gaia builds on R2 by source id. Close it, or use it with `with`."""
 
-    def get(key: str, start: int | None = None, end: int | None = None) -> bytes:
+    def __init__(self, cfg: Config):
+        self.store = R2RawStore(cfg.r2, cfg.data_dir)
+        self.fetch_pool = ThreadPoolExecutor(32, thread_name_prefix="hosts-fetch")
+
+    def __enter__(self) -> Builds:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.fetch_pool.shutdown()
+
+    def get(self, key: str, start: int | None = None, end: int | None = None) -> bytes:
         extra = {"Range": f"bytes={start}-{end - 1}"} if start is not None else {}
         for attempt in range(FETCH_ATTEMPTS):
             try:
-                body = store.client.get_object(Bucket=store.bucket, Key=key,
+                body = self.store.client.get_object(Bucket=self.store.bucket, Key=key,
                                                **extra)["Body"].read()
                 break
             except Exception as exc:  # noqa: BLE001 - R2 reads stall now and then; retried
@@ -462,29 +465,27 @@ def read_hosts(cfg: Config, source_ids: np.ndarray) -> tuple[pa.Table, dict[str,
             raise IngestError(f"{key}: asked for {end - start} bytes at {start}, got {len(body)}")
         return body
 
-    def complete(root: str) -> dict[str, Any]:
-        metadata = json.loads(get(f"{root}/metadata.json"))
+    def complete(self, root: str) -> dict[str, Any]:
+        metadata = json.loads(self.get(f"{root}/metadata.json"))
         if metadata.get("status") != "complete":
-            raise IngestError(f"r2://{store.bucket}/{root} is {metadata.get('status')}, not "
+            raise IngestError(f"r2://{self.store.bucket}/{root} is {metadata.get('status')}, not "
                               "complete")
         return metadata
 
-    def partitions_of(root: str) -> set[Tile]:
+    def partitions_of(self, root: str) -> set[Tile]:
         return {Tile(int(r["Norder"]), int(r["Npix"])) for r in csv.DictReader(
-            io.StringIO(get(f"{root}/partition_info.csv").decode()))}
+            io.StringIO(self.get(f"{root}/partition_info.csv").decode()))}
 
-    def tiles_of(root: str, columns: list[str],
+    def tiles_of(self, root: str, columns: list[str],
                  companion: tuple[str, list[str]] | None = None) -> _Tiles:
         def sizes(root: str) -> dict[str, int]:
-            return {t["path"]: t["bytes"] for t in complete(root)["tiles"]}
-        return _Tiles(root, sizes(root), partitions_of(root), columns,
+            return {t["path"]: t["bytes"] for t in self.complete(root)["tiles"]}
+        return _Tiles(root, sizes(root), self.partitions_of(root), columns,
                       None if companion is None else
                       (companion[0], sizes(companion[0]), companion[1]))
 
-    dr4 = tiles_of(f"{CORE_ROOT}/{HOST_BUILD}", HOST_CORE,
-                   (f"{COMPANION_ROOT}/{HOST_BUILD}", ["source_id", *HOST_COMPANION]))
-
-    def search(tiles: _Tiles, tile: Tile, pixels: set[int], wanted: set[int]) -> pa.Table | None:
+    def search(self, tiles: _Tiles, tile: Tile, pixels: set[int],
+               wanted: set[int]) -> pa.Table | None:
         ranges = sorted(index29_range(p) for p in pixels)
 
         def groups(metadata: pq.FileMetaData) -> list[int]:
@@ -503,15 +504,15 @@ def read_hosts(cfg: Config, source_ids: np.ndarray) -> tuple[pa.Table, dict[str,
             return chosen
 
         path = tile.relative_path
-        core, _, _ = _read_columns(lambda s, e: get(f"{tiles.root}/{path}", s, e),
-                                   fetch_pool, tiles.sizes[path], tiles.columns, path, remember)
+        core, _, _ = _read_columns(lambda s, e: self.get(f"{tiles.root}/{path}", s, e),
+                                   self.fetch_pool, tiles.sizes[path], tiles.columns, path, remember)
         if not chosen:
             return None
         rows = core
         if tiles.companion is not None:
             root, sizes, columns = tiles.companion
             companion, _, _ = _read_columns(
-                lambda s, e: get(f"{root}/{path}", s, e), fetch_pool, sizes[path], columns,
+                lambda s, e: self.get(f"{root}/{path}", s, e), self.fetch_pool, sizes[path], columns,
                 path, lambda _: chosen)
             if not pc.all(pc.equal(core["source_id"], companion["source_id"])).as_py():
                 raise IngestError(f"{path}: the core and companion tiles aren't aligned")
@@ -521,7 +522,7 @@ def read_hosts(cfg: Config, source_ids: np.ndarray) -> tuple[pa.Table, dict[str,
         value_set = pa.array(sorted(wanted), type=pa.int64())
         return rows.filter(pc.is_in(rows["source_id"], value_set=value_set))
 
-    def find(tiles: _Tiles, ids: set[int],
+    def find(self, tiles: _Tiles, ids: set[int],
              label: str) -> tuple[pa.Table | None, set[int], list[dict]]:
         """The rows of these ids in a build, the ids not found, and each ring's pass."""
         remaining = set(ids)
@@ -546,7 +547,7 @@ def read_hosts(cfg: Config, source_ids: np.ndarray) -> tuple[pa.Table, dict[str,
                         pixels.add(pixel)
                         sources.add(source)
                 started = time.monotonic()
-                parts = [p for p in tile_pool.map(lambda item: search(tiles, item[0], *item[1]),
+                parts = [p for p in tile_pool.map(lambda item: self.search(tiles, item[0], *item[1]),
                                                   by_tile.items()) if p is not None]
                 hits = pa.concat_tables(parts) if parts else None
                 got = set(hits["source_id"].to_pylist()) & remaining if hits else set()
@@ -562,11 +563,11 @@ def read_hosts(cfg: Config, source_ids: np.ndarray) -> tuple[pa.Table, dict[str,
                          len(remaining))
         return (pa.concat_tables(found) if found else None), remaining, passes
 
-    def renumbered(dr3_ids: set[int]) -> dict[int, int]:
+    def renumbered(self, dr3_ids: set[int]) -> dict[int, int]:
         """The DR4 id of each DR3 id's probable match, where DR4 renumbered it."""
         root = f"{LINKS_ROOT}/{HOST_LINKS_BUILD}"
-        written = {t["path"] for t in complete(root)["tiles"]}
-        link_tiles = partitions_of(root)
+        written = {t["path"] for t in self.complete(root)["tiles"]}
+        link_tiles = self.partitions_of(root)
         by_tile: dict[Tile, set[int]] = {}
         for dr3 in dr3_ids:
             tile = tile_of(link_tiles, dr3 >> 35)
@@ -574,58 +575,68 @@ def read_hosts(cfg: Config, source_ids: np.ndarray) -> tuple[pa.Table, dict[str,
                 by_tile.setdefault(tile, set()).add(dr3)
         out: dict[int, int] = {}
         for tile, wanted in by_tile.items():
-            table = pq.read_table(io.BytesIO(get(f"{root}/{tile.relative_path}")))
+            table = pq.read_table(io.BytesIO(self.get(f"{root}/{tile.relative_path}")))
             table = table.filter(pc.is_in(table["dr3_source_id"],
                                           value_set=pa.array(sorted(wanted), pa.int64())))
             out.update(zip(table["dr3_source_id"].to_pylist(), table["source_id"].to_pylist()))
         return out
 
-    numbers = {int(s) for s in source_ids}
-    direct, missing, passes = find(dr4, numbers, "source_id")
-    links = renumbered(missing)
-    log.info("hosts: %d of %d not found are DR3 ids DR4 renumbered", len(links), len(missing))
-    moved, lost, more = find(dr4, set(links.values()), "dr3_neighbourhood")
-    passes += more
-    missing = (missing - set(links)) | {dr3 for dr3, dr4 in links.items() if dr4 in lost}
 
-    def keyed(table: pa.Table | None, numbers: list[int], how: str) -> pa.Table | None:
-        if table is None:
-            return None
-        table = table.add_column(0, "found_by", pa.array([how] * table.num_rows, pa.string()))
-        return table.add_column(0, "candidate_source_id", pa.array(numbers, pa.int64()))
+def read_hosts(cfg: Config, source_ids: np.ndarray) -> tuple[pa.Table, dict[str, Any]]:
+    """Each candidate source's row of our DR4 build, core and companion columns, and how
+    they were found. A source is looked for in the order-12 pixel its id encodes, then in
+    the rings around it (a source's position can lie outside that pixel). One not found is
+    looked up as a DR3 id in the links build, and its probable DR4 match is looked for
+    the same way. A host with no DR3 counterpart gets the DR3 source of its own number,
+    found the same way in our DR3 build (with_same_number)."""
+    with Builds(cfg) as builds:
+        dr4 = builds.tiles_of(f"{CORE_ROOT}/{HOST_BUILD}", HOST_CORE,
+                              (f"{COMPANION_ROOT}/{HOST_BUILD}", ["source_id", *HOST_COMPANION]))
+        numbers = {int(s) for s in source_ids}
+        direct, missing, passes = builds.find(dr4, numbers, "source_id")
+        links = builds.renumbered(missing)
+        log.info("hosts: %d of %d not found are DR3 ids DR4 renumbered", len(links), len(missing))
+        moved, lost, more = builds.find(dr4, set(links.values()), "dr3_neighbourhood")
+        passes += more
+        missing = (missing - set(links)) | {dr3 for dr3, dr4 in links.items() if dr4 in lost}
 
-    by_dr4 = {dr4: dr3 for dr3, dr4 in links.items()}
-    parts = [t for t in (
-        keyed(direct, direct["source_id"].to_pylist() if direct else [], "source_id"),
-        keyed(moved, [by_dr4[s] for s in moved["source_id"].to_pylist()] if moved else [],
-              "dr3_neighbourhood"),
-    ) if t is not None]
-    hosts = pa.concat_tables(parts).sort_by("candidate_source_id")
-    keys = hosts["candidate_source_id"].to_numpy()
-    if len(np.unique(keys)) != len(keys):
-        raise IngestError("a candidate source was found twice")
+        def keyed(table: pa.Table | None, numbers: list[int], how: str) -> pa.Table | None:
+            if table is None:
+                return None
+            table = table.add_column(0, "found_by", pa.array([how] * table.num_rows, pa.string()))
+            return table.add_column(0, "candidate_source_id", pa.array(numbers, pa.int64()))
 
-    # The DR3 source of each unlinked host's own number, and whom the links give it to.
-    unlinked = set(pc.filter(hosts["source_id"], pc.is_null(hosts["dr3_source_id"])).to_pylist())
-    dr3 = tiles_of(f"{DR3_ROOT}/{HOST_DR3_BUILD}", ["source_id", *HOST_DR3_COLUMNS])
-    same, _, dr3_passes = find(dr3, unlinked, "same_number_dr3")
-    fetch_pool.shutdown()
-    same_ids = set(same["source_id"].to_pylist()) if same is not None else set()
-    given = renumbered(same_ids)
-    hosts = with_same_number(hosts, same, given)
-    log.info("hosts: %d have no DR3 counterpart; DR3 has a source of the same number for %d, "
-             "%d of which DR4 renumbered", len(unlinked), len(same_ids), len(given))
-    if missing:
-        log.warning("%d candidate sources weren't found in the DR4 build: %s", len(missing),
-                    sorted(missing)[:10])
-    return hosts, {"build": HOST_BUILD, "links_build": HOST_LINKS_BUILD,
-                   "sources": len(numbers), "found": hosts.num_rows,
-                   "outside_their_pixel": sum(p["found"] for p in passes if p["ring"] > 0),
-                   "renumbered": {str(dr3): dr4 for dr3, dr4 in sorted(links.items())},
-                   "missing": sorted(missing), "passes": passes,
-                   "same_number_dr3": {"build": HOST_DR3_BUILD, "unlinked": len(unlinked),
-                                       "found": len(same_ids), "renumbered": len(given),
-                                       "passes": dr3_passes}}
+        by_dr4 = {dr4: dr3 for dr3, dr4 in links.items()}
+        parts = [t for t in (
+            keyed(direct, direct["source_id"].to_pylist() if direct else [], "source_id"),
+            keyed(moved, [by_dr4[s] for s in moved["source_id"].to_pylist()] if moved else [],
+                  "dr3_neighbourhood"),
+        ) if t is not None]
+        hosts = pa.concat_tables(parts).sort_by("candidate_source_id")
+        keys = hosts["candidate_source_id"].to_numpy()
+        if len(np.unique(keys)) != len(keys):
+            raise IngestError("a candidate source was found twice")
+
+        # The DR3 source of each unlinked host's own number, and whom the links give it to.
+        unlinked = set(pc.filter(hosts["source_id"], pc.is_null(hosts["dr3_source_id"])).to_pylist())
+        dr3 = builds.tiles_of(f"{DR3_ROOT}/{HOST_DR3_BUILD}", ["source_id", *HOST_DR3_COLUMNS])
+        same, _, dr3_passes = builds.find(dr3, unlinked, "same_number_dr3")
+        same_ids = set(same["source_id"].to_pylist()) if same is not None else set()
+        given = builds.renumbered(same_ids)
+        hosts = with_same_number(hosts, same, given)
+        log.info("hosts: %d have no DR3 counterpart; DR3 has a source of the same number for %d, "
+                 "%d of which DR4 renumbered", len(unlinked), len(same_ids), len(given))
+        if missing:
+            log.warning("%d candidate sources weren't found in the DR4 build: %s", len(missing),
+                        sorted(missing)[:10])
+        return hosts, {"build": HOST_BUILD, "links_build": HOST_LINKS_BUILD,
+                       "sources": len(numbers), "found": hosts.num_rows,
+                       "outside_their_pixel": sum(p["found"] for p in passes if p["ring"] > 0),
+                       "renumbered": {str(dr3): dr4 for dr3, dr4 in sorted(links.items())},
+                       "missing": sorted(missing), "passes": passes,
+                       "same_number_dr3": {"build": HOST_DR3_BUILD, "unlinked": len(unlinked),
+                                           "found": len(same_ids), "renumbered": len(given),
+                                           "passes": dr3_passes}}
 
 
 # --- Loading -------------------------------------------------------------------------------

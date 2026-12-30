@@ -91,9 +91,7 @@ const HOST_DISTANCE =
   + '`inputs`. Where no catalog has a usable parallax that is the archive\'s own `sy_dist`, with the method '
   + '`published_distance`, and the bounds compare that. A host with none of these has a null `host_distance`, which '
   + 'any `host_distance` bound leaves out and `sort=host_distance` puts last.\n'
-  + '- *The host\'s own page.* It is the distance `GET /objects/{identifier}` gives the host in `derived`, wherever its '
-  + '`inputs` name `simbad` or `literature`. Where they name another catalog, or `host_distance` is null, that '
-  + 'route also considers Gaia DR4\'s parallax, which this search doesn\'t read, and may give a distance from it.'
+  + '- *The host\'s own page.* It is the distance `GET /objects/{identifier}` gives the host in `derived`.'
 
 const SEMANTICS =
   '**What a bound compares.** Each bound is compared with the value the archive publishes, its nominal value, '

@@ -259,6 +259,11 @@ V-I. It holds what Gaia lacks, the parallaxes and magnitudes of the brightest st
 - Identity sync links each star to the one object with its HIP number, ours or SIMBAD's,
   and creates no objects. Run `pnpm ingest identity` after loading it.
 
+`planet_host_dr4` holds Gaia DR4's parallax of each planet host, copied from the builds on R2
+so that a planet search gives a host its own page's distance
+([planet_hosts.py](src/arcosmos_ingest/planet_hosts.py)). The identity command fills in whichever
+hosts have none yet, after its sync, and `pnpm ingest planet-hosts` does it alone. It reads R2.
+
 `nearby.stars` has clean column names, positions in parsecs (`x_pc`, `y_pc`, `z_pc`,
 ICRS-aligned, Sun at the origin) and a GiST-indexed `position` cube. Stars within 10
 light-years (3.066 pc) of Proxima Centauri:
@@ -316,12 +321,12 @@ harvest, as `flux` was on 2026-12-04, needs no `--full`: the next delta fetches 
 
 SIMBAD is published under the ODbL 1.0. Credit it as `catalogs.citation` says, and note
 that a database derived from it that we make public must be offered under the ODbL too.
+This code is how we offer ours (`/sources/simbad` says so), so it has to stay public.
 
 ## Gaia DR3 subset
 
 `pnpm ingest gaia-tiles --build <name>` writes every Gaia DR3 source, in the 33 columns
 listed in [gaia_tiles.py](src/arcosmos_ingest/gaia_tiles.py), to R2 as HATS Parquet tiles
-This code is how we offer ours (`/sources/simbad` says so), so it has to stay public.
 under `catalogs/gaia/dr3/<name>/`. The Worker reads them from there. It needs the R2
 settings, since nothing else reads the tiles. The current build is `v2`.
 

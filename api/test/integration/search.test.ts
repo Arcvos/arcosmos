@@ -39,7 +39,7 @@ describeWithDatabase('GET /exoplanets', () => {
   })
 
   // The tests' bucket holds no Gaia DR4 build unless one is bound, so here GET /objects reads no
-  // DR4 parallax, and every host's page agrees, not only those SIMBAD or the compilation settles.
+  // DR4 parallax: a host placed by one is left to host-distances.test.ts.
   it("gives each host the distance its own page gives", async () => {
     const near = await api('/api/v1/exoplanets?sort=host_distance&limit=60')
     const far = await api('/api/v1/exoplanets?sort=host_distance&order=desc&limit=60')
@@ -53,6 +53,7 @@ describeWithDatabase('GET /exoplanets', () => {
         const { status, body } = await api(`/api/v1/objects/${id}`)
         expect(status).toBe(200)
         const own = body.data.derived.find((d: any) => d.quantity === 'distance') ?? null
+        if (planet.host_distance?.inputs[0].source.catalog === 'gaia-dr4') return
         expect(planet.host_distance, planet.name).toEqual(own)
       }))
     }
