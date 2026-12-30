@@ -42,7 +42,7 @@ jobs:
   build:
     if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     permissions:
       contents: read
     defaults:
@@ -70,7 +70,16 @@ jobs:
           node scripts/sdk-versions.mjs
           version=$(node -p "require('./packages/sdk/package.json').version")
           if [ "$TARGET" = pypi ]; then
-            status=$(curl -s -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/@arcosmos/sdk/$version")
+            # npm can take minutes to serve a version it has just accepted (0.3.1 was still a
+            # 404 after 24 s), so a run the Release workflow started waits for it.
+            tries=1
+            [ -n "$COMMIT" ] && tries=60
+            for try in $(seq "$tries"); do
+              status=$(curl -s -m 20 -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/@arcosmos/sdk/$version") || true
+              if [ "$status" = 200 ] || [ "$try" = "$tries" ]; then break; fi
+              echo "npm answers $status for $version. Asking again in 10 s."
+              sleep 10
+            done
             if [ "$status" != 200 ]; then
               echo "::error::@arcosmos/sdk $version isn't on npm (HTTP $status). Run the Release workflow: it publishes npm's, then starts this one."
               exit 1

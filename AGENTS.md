@@ -446,6 +446,7 @@ this file win.
       already ends it.
       - That workflow builds the commit npm's packages came from, though master may have moved
         on. It refuses a version the npm SDK doesn't share, and one npm lacks.
+        It waits up to 10 minutes for npm to serve a version just published.
       - To rehearse on TestPyPI, run it by hand with `testpypi`, its default. Only a change to
         how the package is built needs that.
       - The `python` job may start it because a `workflow_dispatch` is one of the events

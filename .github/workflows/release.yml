@@ -138,7 +138,7 @@ jobs:
   python:
     needs: publish
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     permissions:
       contents: read
       # To start the other workflow. A workflow_dispatch is one of the events GITHUB_TOKEN may
