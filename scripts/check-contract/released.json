@@ -3948,6 +3948,16 @@
        }
       ]
      },
+     "host_distance": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/DerivedValue"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "measurements": {
       "type": "array",
       "items": {
@@ -3963,6 +3973,7 @@
      "object",
      "host",
      "system_distance",
+     "host_distance",
      "measurements",
      "source"
     ]
@@ -4031,6 +4042,58 @@
       ]
      },
      "distance_max": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "value": {
+        "type": "number"
+       },
+       "unit": {
+        "type": "string",
+        "enum": [
+         "pc",
+         "ly"
+        ]
+       },
+       "pc": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "value",
+       "unit",
+       "pc"
+      ]
+     },
+     "host_distance_min": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "value": {
+        "type": "number"
+       },
+       "unit": {
+        "type": "string",
+        "enum": [
+         "pc",
+         "ly"
+        ]
+       },
+       "pc": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "value",
+       "unit",
+       "pc"
+      ]
+     },
+     "host_distance_max": {
       "type": [
        "object",
        "null"
@@ -4379,7 +4442,8 @@
        "orbital_period",
        "equilibrium_temperature",
        "insolation_flux",
-       "discovery_year"
+       "discovery_year",
+       "host_distance"
       ]
      },
      "order": {
@@ -4393,6 +4457,8 @@
     "required": [
      "distance_min",
      "distance_max",
+     "host_distance_min",
+     "host_distance_max",
      "radius_min",
      "radius_max",
      "mass_min",
@@ -9646,6 +9712,26 @@
       "schema": {
        "type": "string",
        "maxLength": 64,
+       "pattern": "^\\s*(\\d+(?:\\.\\d*)?|\\.\\d+)\\s*(pc|ly)\\s*$"
+      },
+      "required": false,
+      "name": "host_distance_min",
+      "in": "query"
+     },
+     {
+      "schema": {
+       "type": "string",
+       "maxLength": 64,
+       "pattern": "^\\s*(\\d+(?:\\.\\d*)?|\\.\\d+)\\s*(pc|ly)\\s*$"
+      },
+      "required": false,
+      "name": "host_distance_max",
+      "in": "query"
+     },
+     {
+      "schema": {
+       "type": "string",
+       "maxLength": 64,
        "pattern": "^\\s*(\\d+(?:\\.\\d*)?|\\.\\d+)\\s*(R_earth|R_jup)\\s*$"
       },
       "required": false,
@@ -9806,7 +9892,8 @@
         "orbital_period",
         "equilibrium_temperature",
         "insolation_flux",
-        "discovery_year"
+        "discovery_year",
+        "host_distance"
        ],
        "default": "distance"
       },
