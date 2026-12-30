@@ -5,9 +5,9 @@
     "sentence": "The Sun is about 1.5 times as wide as 61 Cyg A."
   },
   "aldebaran-vs-betelgeuse": {
-    "src": "/share/compare/aldebaran-vs-betelgeuse-550527d5.jpg",
+    "src": "/share/compare/aldebaran-vs-betelgeuse-b42804b9.jpg",
     "title": "Aldebaran vs Betelgeuse",
-    "sentence": "Betelgeuse is about 17.0 times as wide as Aldebaran."
+    "sentence": "Betelgeuse is about 17.4 times as wide as Aldebaran."
   },
   "antares-vs-betelgeuse": {
     "src": "/share/compare/antares-vs-betelgeuse-e42dff11.jpg",
@@ -15,9 +15,9 @@
     "sentence": "Betelgeuse is about 1.15 times as wide as Antares."
   },
   "arcturus-vs-aldebaran": {
-    "src": "/share/compare/arcturus-vs-aldebaran-12290be7.jpg",
+    "src": "/share/compare/arcturus-vs-aldebaran-7bda095b.jpg",
     "title": "Arcturus vs Aldebaran",
-    "sentence": "Aldebaran is about 1.83 times as wide as Arcturus."
+    "sentence": "Aldebaran is about 1.78 times as wide as Arcturus."
   },
   "barnards-star-vs-sun": {
     "src": "/share/compare/barnards-star-vs-sun-ef280104.jpg",
@@ -270,9 +270,9 @@
     "sentence": "Achernar is about 8.83 times as wide as the Sun."
   },
   "sun-vs-aldebaran": {
-    "src": "/share/compare/sun-vs-aldebaran-dd9c635b.jpg",
+    "src": "/share/compare/sun-vs-aldebaran-ace2d31a.jpg",
     "title": "Sun vs Aldebaran",
-    "sentence": "Aldebaran is about 46.4 times as wide as the Sun."
+    "sentence": "Aldebaran is about 45.2 times as wide as the Sun."
   },
   "sun-vs-alnilam": {
     "src": "/share/compare/sun-vs-alnilam-2426ef5d.jpg",
@@ -305,14 +305,14 @@
     "sentence": "Betelgeuse is about 788 times as wide as the Sun."
   },
   "sun-vs-canopus": {
-    "src": "/share/compare/sun-vs-canopus-d9f6f0d6.jpg",
+    "src": "/share/compare/sun-vs-canopus-4ae03eb7.jpg",
     "title": "Sun vs Canopus",
-    "sentence": "Canopus is about 70.5 times as wide as the Sun."
+    "sentence": "Canopus is about 73.2 times as wide as the Sun."
   },
   "sun-vs-capella": {
-    "src": "/share/compare/sun-vs-capella-e43fa436.jpg",
+    "src": "/share/compare/sun-vs-capella-25ec2faf.jpg",
     "title": "Sun vs Capella",
-    "sentence": "Capella is about 13.5 times as wide as the Sun."
+    "sentence": "Capella is about 12 times as wide as the Sun."
   },
   "sun-vs-deneb": {
     "src": "/share/compare/sun-vs-deneb-452f1b59.jpg",
@@ -325,9 +325,9 @@
     "sentence": "Enif is about 170 times as wide as the Sun."
   },
   "sun-vs-fomalhaut": {
-    "src": "/share/compare/sun-vs-fomalhaut-e1920819.jpg",
+    "src": "/share/compare/sun-vs-fomalhaut-d8d270e8.jpg",
     "title": "Sun vs Fomalhaut",
-    "sentence": "Fomalhaut is about 1.84 times as wide as the Sun."
+    "sentence": "Fomalhaut is about 1.85 times as wide as the Sun."
   },
   "sun-vs-garnet-star": {
     "src": "/share/compare/sun-vs-garnet-star-0bcb96d9.jpg",
@@ -385,9 +385,9 @@
     "sentence": "Rigel is about 74.1 times as wide as the Sun."
   },
   "sun-vs-rigil-kentaurus": {
-    "src": "/share/compare/sun-vs-rigil-kentaurus-5efbc999.jpg",
+    "src": "/share/compare/sun-vs-rigil-kentaurus-c96a6f70.jpg",
     "title": "Sun vs Rigil Kentaurus",
-    "sentence": "Rigil Kentaurus is about 1.23 times as wide as the Sun."
+    "sentence": "Rigil Kentaurus is about 1.22 times as wide as the Sun."
   },
   "sun-vs-s-per": {
     "src": "/share/compare/sun-vs-s-per-032f24e9.jpg",
@@ -450,9 +450,9 @@
     "sentence": "The Sun is about 1.23 times as wide as tau Cet."
   },
   "toliman-vs-sun": {
-    "src": "/share/compare/toliman-vs-sun-c83894e1.jpg",
+    "src": "/share/compare/toliman-vs-sun-401ac625.jpg",
     "title": "Toliman vs Sun",
-    "sentence": "The Sun is about 1.14 times as wide as Toliman."
+    "sentence": "The Sun is about 1.16 times as wide as Toliman."
   },
   "trappist-1-e-vs-earth": {
     "src": "/share/compare/trappist-1-e-vs-earth-98a01efe.jpg",
