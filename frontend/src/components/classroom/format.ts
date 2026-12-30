@@ -67,3 +67,12 @@ export function isLate(iso: string | null, dueOn: string | null, timeZone: strin
 export function withUnit(value: string, unit: string) {
   return unit === "%" ? `${value}%` : `${value} ${unit}`.trim();
 }
+
+/** What a professor is told of letting students finish an assignment later, wherever they can. */
+export const FINISH_LATER = {
+  label: "Let students finish later",
+  does: "A student's work stays in their browser for 30 days, so they can close the lab and carry on from where they were.",
+  note: "A student's work stays in their browser for 30 days, so they can close the lab and carry on from where they were. When this is off, closing the tab loses their place.",
+  shared:
+    "On a shared computer, the next student to open the link sees the last one's work, unless that student removed it.",
+};

@@ -1,6 +1,19 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import type { Outcome } from "./engine";
-import { EMPTY, nextUnsent, readSaved, runKey, writeSaved, type Saved } from "./saved";
+import {
+  EMPTY,
+  forgetOld,
+  forgetSaved,
+  KEEP_DAYS,
+  latest,
+  moveSaved,
+  nextUnsent,
+  readSaved,
+  runKey,
+  withSent,
+  writeSaved,
+  type Saved,
+} from "./saved";
 
 /** A tab's sessionStorage, or one that refuses everything, as with cookies blocked. */
 function storage(works: boolean) {
@@ -98,5 +111,128 @@ describe("what is left to send", () => {
     const { sitting: _, ...alone } = RUN;
     expect(nextUnsent(alone)).toBeNull();
     expect(nextUnsent(EMPTY)).toBeNull();
+  });
+});
+
+describe("a run the browser keeps for every tab", () => {
+  const KEY = runKey("hr/census", "k7qm-r2xd");
+  const KEPT: Saved = { ...RUN, kept: true };
+
+  /** One browser with two tabs: each has a sessionStorage, and they share the localStorage. */
+  function browser() {
+    const store = () => {
+      const kept = new Map<string, string>();
+      return {
+        kept,
+        get length() {
+          return kept.size;
+        },
+        key: (at: number) => [...kept.keys()][at] ?? null,
+        getItem: (key: string) => kept.get(key) ?? null,
+        setItem: (key: string, value: string) => void kept.set(key, value),
+        removeItem: (key: string) => void kept.delete(key),
+      };
+    };
+    const localStorage = store();
+    const tabs = [store(), store()];
+    const tab = (at: number) => vi.stubGlobal("window", { localStorage, sessionStorage: tabs[at] });
+    tab(0);
+    return { tab, shared: localStorage.kept, tabs: tabs.map((t) => t.kept) };
+  }
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date("2027-02-01T12:00:00Z") });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  const days = (n: number) => vi.advanceTimersByTime(n * 86_400_000);
+
+  test("is there in another tab, and after this one is closed", () => {
+    const { tab, tabs } = browser();
+    writeSaved(KEY, KEPT);
+    tab(1);
+    expect(readSaved(KEY)).toEqual(KEPT);
+    expect(tabs[0].size + tabs[1].size).toBe(0);
+  });
+
+  test("isn't there in another tab where the professor hasn't let students finish later", () => {
+    const { tab, shared } = browser();
+    writeSaved(KEY, RUN);
+    expect(shared.size).toBe(0);
+    tab(1);
+    expect(readSaved(KEY)).toBe(EMPTY);
+  });
+
+  test("is forgotten once its days are over, counted from its last change", () => {
+    const { shared } = browser();
+    writeSaved(KEY, KEPT);
+    days(KEEP_DAYS - 1);
+    writeSaved(KEY, readSaved(KEY));
+    days(KEEP_DAYS - 1);
+    forgetOld();
+    expect(readSaved(KEY)).toEqual(KEPT);
+    days(1);
+    expect(readSaved(KEY)).toBe(EMPTY);
+    shared.set("another-page's", "{}");
+    forgetOld();
+    expect([...shared.keys()]).toEqual(["another-page's"]);
+  });
+
+  test("leaves the browser when removed", () => {
+    const { shared } = browser();
+    writeSaved(KEY, KEPT);
+    forgetSaved(KEY);
+    expect([shared.size, readSaved(KEY)]).toEqual([0, EMPTY]);
+  });
+
+  test("follows the professor's choice into the browser and back into a tab", () => {
+    const { shared, tab } = browser();
+    writeSaved(KEY, RUN);
+    expect(moveSaved(KEY, RUN, false)).toBe(RUN);
+    expect(moveSaved(KEY, RUN, true)).toEqual(KEPT);
+    tab(1);
+    expect(readSaved(KEY)).toEqual(KEPT);
+    expect(moveSaved(KEY, readSaved(KEY), false)).toEqual(RUN);
+    expect([shared.size, readSaved(KEY)]).toEqual([0, RUN]);
+  });
+
+  test("never takes the place of another student's", () => {
+    const { tab } = browser();
+    writeSaved(KEY, { ...KEPT, sitting: "another" });
+    tab(1);
+    writeSaved(KEY, RUN);
+    expect(moveSaved(KEY, RUN, true)).toBe(RUN);
+    expect(readSaved(KEY)).toEqual(RUN);
+    tab(0);
+    expect(readSaved(KEY).sitting).toBe("another");
+  });
+});
+
+describe("the run a change is made to", () => {
+  test("is what's stored, which another tab may have added to", () => {
+    const added = { ...RUN, outcomes: { ...RUN.outcomes, reach: outcome(1) } };
+    expect(latest(added, RUN)).toEqual({ run: added, replaced: false });
+    expect(latest(RUN, null)).toEqual({ run: RUN, replaced: false });
+  });
+
+  test("isn't another student's", () => {
+    const theirs = { ...RUN, sitting: "another" };
+    expect(latest(theirs, RUN)).toEqual({ run: theirs, replaced: true });
+  });
+
+  test("is the page's own, in its tab alone, once the stored one is removed", () => {
+    expect(latest(EMPTY, { ...RUN, kept: true })).toEqual({ run: RUN, replaced: false });
+  });
+});
+
+describe("an answer the results have", () => {
+  test("is marked on its own sitting, never as fewer tries than they have", () => {
+    const { sitting } = RUN;
+    expect(withSent(RUN, sitting!, "census", 2).sent).toEqual({ census: 2 });
+    expect(withSent({ ...RUN, sent: { census: 3 } }, sitting!, "census", 2).sent).toEqual({
+      census: 3,
+    });
+    expect(withSent(RUN, "another", "census", 2)).toBe(RUN);
   });
 });

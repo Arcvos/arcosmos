@@ -3,23 +3,25 @@
 // the page's heading (AssignmentPanel).
 import { useId, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { CalendarIcon, LockIcon, LockOpenIcon, TrashIcon } from "lucide-react";
+import { CalendarIcon, HistoryIcon, LockIcon, LockOpenIcon, TrashIcon } from "lucide-react";
 import type { Assignment } from "api/rpc";
 import { Card, CardTitle } from "#/components/ui/card";
 import { Field, Input } from "#/components/ui/input";
 import { deleteAssignment, updateAssignment } from "#/server/classroom";
-import { count } from "./format";
+import { FINISH_LATER, count } from "./format";
 import { ConfirmDelete, FormButtons } from "./forms";
 import { MoreMenu } from "./MoreMenu";
 import { useAction } from "./useAction";
 
-export type AssignmentChange = "due" | "close" | "delete";
+export type AssignmentChange = "due" | "later" | "close" | "delete";
 
 export function AssignmentMenu({
   closed,
+  finishLater,
   onChoose,
 }: {
   closed: boolean;
+  finishLater: boolean;
   onChoose: (change: AssignmentChange) => void;
 }) {
   return (
@@ -30,6 +32,11 @@ export function AssignmentMenu({
           icon: <CalendarIcon />,
           label: "Change the due date",
           onChoose: () => onChoose("due"),
+        },
+        {
+          icon: <HistoryIcon />,
+          label: finishLater ? "Make students finish in one go" : FINISH_LATER.label,
+          onChoose: () => onChoose("later"),
         },
         {
           icon: closed ? <LockOpenIcon /> : <LockIcon />,
@@ -55,7 +62,7 @@ export function AssignmentPanel({
   change: AssignmentChange;
   onDone: () => void;
 }) {
-  const Form = { due: DueDate, close: Closing, delete: Deleting }[change];
+  const Form = { due: DueDate, later: FinishingLater, close: Closing, delete: Deleting }[change];
   return <Form assignment={assignment} onDone={onDone} />;
 }
 
@@ -92,6 +99,39 @@ function DueDate({ assignment, onDone }: FormProps) {
           />
         </Field>
         <FormButtons label="Save" busy={busy} problem={problem} onCancel={onDone} />
+      </form>
+    </Card>
+  );
+}
+
+function FinishingLater({ assignment, onDone }: FormProps) {
+  const { busy, problem, run } = useAction();
+  const on = assignment.finish_later;
+  return (
+    <Card asChild className="max-w-2xl">
+      <form
+        onSubmit={async (event) => {
+          event.preventDefault();
+          const data = { id: assignment.id, finishLater: !on };
+          if (await run(() => updateAssignment({ data }))) onDone();
+        }}
+      >
+        <CardTitle
+          text={
+            on
+              ? "Closing the tab will lose a student's place. Work a browser has already stays there until its student opens the link again, or for 30 days. The answers you have aren't affected."
+              : `${FINISH_LATER.does} ${FINISH_LATER.shared} A student who has started gets this by opening the link again in the same tab.`
+          }
+        >
+          {on ? "Make students finish in one go?" : "Let students finish later?"}
+        </CardTitle>
+        <FormButtons
+          label={on ? "Make them finish in one go" : "Let them finish later"}
+          autoFocus
+          busy={busy}
+          problem={problem}
+          onCancel={onDone}
+        />
       </form>
     </Card>
   );

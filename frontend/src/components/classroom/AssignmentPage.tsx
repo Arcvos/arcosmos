@@ -101,13 +101,18 @@ export function AssignmentPage({
                 Answer key
               </Button>
             )}
-            <AssignmentMenu closed={assignment.closed_at !== null} onChoose={setChange} />
+            <AssignmentMenu
+              closed={assignment.closed_at !== null}
+              finishLater={assignment.finish_later}
+              onChoose={setChange}
+            />
           </div>
         }
       >
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
           {classLine(owner)}.{" "}
           {assignment.due_on ? `Due ${dayText(assignment.due_on)}.` : "No due date."}
+          {assignment.finish_later && " Students can finish later."}
           {assignment.closed_at && <Badge variant="outline">Closed</Badge>}
         </p>
       </PageHeading>

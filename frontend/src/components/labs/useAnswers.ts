@@ -1,11 +1,22 @@
 // A student's answers to an activity. They stay in the browser (saved.ts), and on its own a
 // lab sends nothing: the report is how answers leave. Done for a class (assignment.tsx), each
 // answer is also sent to the class's results, and kept until it arrives: a failed one is
-// tried again, and a reload picks up where it was.
-import { useCallback, useEffect, useState } from "react";
+// tried again, and a reload picks up where it was. Where the browser keeps the run for every
+// tab, each tab shows what the others change.
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAssignment } from "./assignment";
 import { nextOutcome, type Outcome } from "./engine";
-import { EMPTY, nextUnsent, readSaved, runKey, writeSaved, type Saved } from "./saved";
+import {
+  EMPTY,
+  forgetOld,
+  latest,
+  nextUnsent,
+  readSaved,
+  runKey,
+  withSent,
+  writeSaved,
+  type Saved,
+} from "./saved";
 
 /** How the class's results stand: they have every answer, some are on their way, or can't be. */
 export type Sending = "sent" | "sending" | "failing" | "stopped";
@@ -23,20 +34,37 @@ export function useAnswers(activity: string | null) {
     key: null,
     saved: EMPTY,
   });
+  // The same, for what runs between renders.
+  const shown = useRef(state);
+  const show = useCallback(
+    (saved: Saved) => {
+      shown.current = { key, saved };
+      setState(shown.current);
+    },
+    [key],
+  );
   useEffect(() => {
-    setState({ key, saved: key ? readSaved(key) : EMPTY });
-  }, [key]);
+    forgetOld();
+    show(key ? readSaved(key) : EMPTY);
+    // Another tab changed the run. One removed there stays here, on this page.
+    const heard = (event: StorageEvent) => {
+      if (key && event.key === key && event.newValue !== null) show(readSaved(key));
+    };
+    window.addEventListener("storage", heard);
+    return () => window.removeEventListener("storage", heard);
+  }, [key, show]);
 
   const update = useCallback(
     (change: (saved: Saved) => Saved) => {
       if (!key) return;
-      setState((now) => {
-        const saved = change(now.key === key ? now.saved : readSaved(key));
-        writeSaved(key, saved);
-        return { key, saved };
-      });
+      const mine = shown.current.key === key ? shown.current.saved : null;
+      const { run, replaced } = latest(readSaved(key), mine);
+      if (replaced) return show(run);
+      const saved = change(run);
+      writeSaved(key, saved);
+      show(saved);
     },
-    [key],
+    [key, show],
   );
 
   const saved = state.key === key ? state.saved : EMPTY;
@@ -49,16 +77,18 @@ export function useAnswers(activity: string | null) {
   const [failures, setFailures] = useState(0);
   const [stopped, setStopped] = useState(false);
   const step = unsent?.step;
-  const outcome = unsent?.outcome;
+  const attempts = unsent?.outcome.attempts;
   useEffect(() => {
-    if (!save || !sitting || !step || !outcome || stopped) return;
+    if (!save || !sitting || !step || !attempts || stopped) return;
     let current = true;
     const send = async () => {
+      const outcome = shown.current.saved.outcomes[step];
+      if (!outcome) return;
       const result = await save(sitting, step, outcome).catch(() => "retry" as const);
       if (!current) return;
       if (result === "saved") {
         setFailures(0);
-        update((s) => ({ ...s, sent: { ...s.sent, [step]: outcome.attempts } }));
+        update((s) => withSent(s, sitting, step, attempts));
       } else if (result === "stopped") {
         setStopped(true);
       } else {
@@ -71,7 +101,7 @@ export function useAnswers(activity: string | null) {
       current = false;
       window.clearTimeout(timer);
     };
-  }, [save, sitting, step, outcome, stopped, failures, update]);
+  }, [save, sitting, step, attempts, stopped, failures, update]);
 
   const sending: Sending = !unsent
     ? "sent"

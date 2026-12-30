@@ -9,8 +9,8 @@ import { LAB_ROUND, LAB_SURFACE } from "./surface";
 
 /**
  * The way out, top left: a pill back to the page the lab came from, and the lab's name
- * beside it on a wide screen; on a phone, a round ✕. Answers stay in the tab (useAnswers),
- * so leaving loses nothing.
+ * beside it on a wide screen; on a phone, a round ✕. Answers stay in the browser
+ * (useAnswers), so leaving loses nothing.
  */
 export function LabExit({ title, tag, exit }: LabShellInfo) {
   const piece = useLabPiece();
@@ -23,7 +23,7 @@ export function LabExit({ title, tag, exit }: LabShellInfo) {
       <PageAnchor
         link={exit.link}
         aria-label={`Leave the lab, back to ${exit.label}`}
-        title="Leave the lab. Your answers are kept while this tab stays open."
+        title="Leave the lab. You can carry on from where you were."
         className={cn(
           LAB_SURFACE,
           LAB_ROUND,

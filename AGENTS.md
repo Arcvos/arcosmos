@@ -4498,6 +4498,21 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
   - **Instructors are approved by hand:** `pnpm ingest instructor <account> [--name "Dr. …"]
     [--school "…"]`, the account named by its id or its owner's email, once they have signed in.
     With no account it lists them; `--revoke` takes the dashboard away and keeps the classes.
+  - **A closed tab loses a student's place, unless the professor lets the class finish later**
+    (2026-12-30, the user's decision: chosen for each assignment, off by default, and may be
+    revisited; `lab_assignments.finish_later`, migration 0034).
+    - **Off,** the run is in the tab's sessionStorage, and the link's page says to do the lab in
+      one go. **On,** it's in localStorage for 30 days after it last changed (`KEEP_DAYS` in
+      `saved.ts`), so it's there in the same browser another day.
+    - **The catch is a shared computer:** the next student to open the link sees the last one's
+      work. The page offers to start as someone else, and to remove the work from the computer,
+      and the professor is told before turning it on.
+    - **Every tab shares a kept run.** Each change is made to what is stored at that moment, never
+      to what the page last showed (`latest`), and a tab whose student has been replaced records
+      nothing. `formal/models/kept-work.tla.ts` checks it.
+    - A change of the setting reaches a student who has started when they next open the link's
+      page (`moveSaved`).
+    - The privacy policy and the link's page both say 30 days. Change them together.
   - **A closed assignment** takes no new students and no more answers, and can be opened again.
     The due date is shown, never enforced.
 - A step's `id` names its saved answer, in the browser and in classes' results: don't reuse one

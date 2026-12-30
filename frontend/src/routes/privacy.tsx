@@ -15,7 +15,7 @@ import { breadcrumbs } from "#/lib/structured-data";
 // - a table or log holding something about a person;
 // - another sign-in provider, or more scopes from one;
 // - billing.
-const EFFECTIVE = "December 29, 2026";
+const EFFECTIVE = "December 30, 2026";
 const PRIVACY_EMAIL = "privacy@arcosmos.space";
 
 export const Route = createFileRoute("/privacy")({
@@ -74,8 +74,11 @@ function PrivacyPage() {
           <li>
             <Term>Storage in your browser.</Term> The guides remember which programming language you
             chose for their examples, and a lab keeps your answers, and the name you type for its
-            report, in the browser tab until you close it. None of it is sent to us, except from a
-            lab you opened with a professor's link (see{" "}
+            report, in the browser tab until you close it. Where a professor lets their class finish
+            a lab later, the browser itself keeps them, with your name if the class asked for it,
+            for 30 days after you last worked on it, so closing the tab doesn't lose them. Anyone
+            using that browser can open them. The lab's link has a button that removes them. None of
+            this is sent to us, except from a lab you opened with a professor's link (see{" "}
             <a href="#labs" className={LINK}>
               Labs assigned to a class
             </a>
@@ -105,7 +108,7 @@ function PrivacyPage() {
           </li>
           <li>
             <Term>A random number</Term> that tells your answers from another student's. Your
-            browser tab holds it. We don't keep your IP address or your device with it.
+            browser holds it. We don't keep your IP address or your device with it.
           </li>
           <li>
             <Term>Your name, only if your professor asks for it.</Term> Then you type your first and

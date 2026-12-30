@@ -89,11 +89,18 @@ export const deleteClass = createServerFn({ method: "POST" })
 
 export const assignActivity = createServerFn({ method: "POST" })
   .validator(
-    (input: { classId: string; lab: string; activity: string; dueOn: string | null }) => input,
+    (input: {
+      classId: string;
+      lab: string;
+      activity: string;
+      dueOn: string | null;
+      /** Whether students' work stays in their browser, so they can stop and carry on. */
+      finishLater: boolean;
+    }) => input,
   )
   .handler(
     async ({
-      data: { classId, lab, activity, dueOn },
+      data: { classId, lab, activity, dueOn, finishLater },
     }): Promise<Answer<{ id: string; code: string }>> => {
       const found = labOf(lab);
       if (!found || !activityOf(found, activity)) {
@@ -102,17 +109,23 @@ export const assignActivity = createServerFn({ method: "POST" })
       return asProfessor((client) =>
         client.classes[":id"].assignments.$post({
           ...byId(classId),
-          json: { lab, activity, due_on: dueOn },
+          json: { lab, activity, due_on: dueOn, finish_later: finishLater },
         }),
       );
     },
   );
 
 export const updateAssignment = createServerFn({ method: "POST" })
-  .validator((input: { id: string; dueOn?: string | null; closed?: boolean }) => input)
-  .handler(({ data: { id, dueOn, closed } }) =>
+  .validator(
+    (input: { id: string; dueOn?: string | null; closed?: boolean; finishLater?: boolean }) =>
+      input,
+  )
+  .handler(({ data: { id, dueOn, closed, finishLater } }) =>
     asProfessor<{ id: string }>((client) =>
-      client.assignments[":id"].$patch({ ...byId(id), json: { due_on: dueOn, closed } }),
+      client.assignments[":id"].$patch({
+        ...byId(id),
+        json: { due_on: dueOn, closed, finish_later: finishLater },
+      }),
     ),
   );
 
@@ -179,12 +192,13 @@ export const openLink = createServerFn({ method: "GET" })
 
 /**
  * Starts one student's run through an assignment. Its id is kept by their browser alone.
- * `named` says whether the class keeps the name given, which it does only where it asks for one.
+ * `named` says whether the class keeps the name given, which it does only where it asks for one,
+ * and `finish_later` whether the browser is to keep their work.
  */
 export const startSitting = createServerFn({ method: "POST" })
   .validator((input: { code: string; name: StudentName | null }) => input)
   .handler(({ data: { code, name } }) =>
-    relay<{ id: string; named: boolean }>(
+    relay<{ id: string; named: boolean; finish_later: boolean }>(
       classroomApi().links[":code"].sittings.$post({ ...byCode(code), json: { name } }),
     ),
   );

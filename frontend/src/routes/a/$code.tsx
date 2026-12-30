@@ -1,15 +1,20 @@
 import { useEffect, useState } from "react";
 import { Link, createFileRoute, notFound, useNavigate, useRouter } from "@tanstack/react-router";
-import { ArrowRightIcon, LoaderCircleIcon, RotateCcwIcon } from "lucide-react";
+import { ArrowRightIcon, LoaderCircleIcon, RotateCcwIcon, TrashIcon } from "lucide-react";
 import type { StudentLink } from "api/rpc";
 import { Cover, CoverHeading } from "#/components/classroom/Cover";
+import { ConfirmDelete } from "#/components/classroom/forms";
 import { NameForm } from "#/components/classroom/NameForm";
 import { classLine, count, dayText } from "#/components/classroom/format";
 import { assignedActivity, questionsOf } from "#/components/classroom/insight";
 import { settled } from "#/components/labs/engine";
 import {
   EMPTY,
+  KEEP_DAYS,
+  forgetOld,
+  forgetSaved,
   fullName,
+  moveSaved,
   nextUnsent,
   readSaved,
   runKey,
@@ -92,24 +97,27 @@ function Start({ link }: { link: StudentLink }) {
   const code = writtenCode(link.code);
   const key = runKey(`${lab.id}/${activity.id}`, code);
 
-  // What this tab has of the lab already, read once the page is the browser's.
+  // What this tab, or the browser, has of the lab already, read once the page is the browser's.
   const [saved, setSaved] = useState<Saved>(EMPTY);
   useEffect(() => {
-    const { name, ...rest } = readSaved(key);
-    if (name && !link.names) {
+    forgetOld();
+    let run = readSaved(key);
+    if (run.name && !link.names) {
       // The class has stopped asking, which deleted the names it had. This student's answers
       // are anonymous now, and they hand in the report like anyone else's.
-      writeSaved(key, rest);
-      setSaved(rest);
-    } else {
-      setSaved(readSaved(key));
+      const { name: _, ...rest } = run;
+      run = rest;
+      writeSaved(key, run);
     }
-  }, [key, link.names]);
+    setSaved(moveSaved(key, run, link.finish_later));
+  }, [key, link.names, link.finish_later]);
   const answered = questions.filter(({ step }) => settled(saved.outcomes[step.id])).length;
   const under = Boolean(saved.sitting);
   const finished = under && answered === questions.length;
   /** Someone else is typing their name, over a run this tab has. It's kept until they start. */
   const [anew, setAnew] = useState(false);
+  /** Asking once more before the run leaves this browser. */
+  const [removing, setRemoving] = useState(false);
 
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -143,6 +151,7 @@ function Start({ link }: { link: StudentLink }) {
         // Only a name the class has: it may have stopped asking since the page was opened.
         ...(name && sitting.data.named && { name }),
         sent: {},
+        ...(sitting.data.finish_later && { kept: true }),
       });
       // The first step as the activity opens it, whichever question comes first.
       const at = stepLink(lab, activity, 0);
@@ -198,7 +207,9 @@ function Start({ link }: { link: StudentLink }) {
             </Button>
             <p className={FINE_PRINT}>
               {!finished
-                ? `You've answered ${answered} of ${questions.length} in this tab.`
+                ? saved.kept
+                  ? `You've answered ${answered} of ${questions.length}. Your work stays in this browser for ${KEEP_DAYS} days.`
+                  : `You've answered ${answered} of ${questions.length} in this tab. Keep it open until you've finished: closing it loses your place.`
                 : saved.name
                   ? "Every question with your answer, to print or keep for studying."
                   : "You've answered every question. Print the report and hand it in."}
@@ -222,7 +233,37 @@ function Start({ link }: { link: StudentLink }) {
                   : "Start again as a new student"}
               </Button>
             )}
+            {saved.kept && !removing && (
+              <Button
+                variant="quiet"
+                size="sm"
+                className="self-start"
+                onClick={() => setRemoving(true)}
+              >
+                <TrashIcon />
+                Remove your work from this computer
+              </Button>
+            )}
           </div>
+          {removing && (
+            <ConfirmDelete
+              inset
+              title="Remove your work from this computer?"
+              label="Remove it"
+              busy={false}
+              problem={null}
+              onDelete={() => {
+                forgetSaved(key);
+                setSaved(EMPTY);
+                setRemoving(false);
+              }}
+              onCancel={() => setRemoving(false)}
+            >
+              {nextUnsent(saved)
+                ? "Some of your answers haven't reached your professor yet, and they would be lost. Open the lab first and leave it open until they have."
+                : "You won't be able to carry on from here or print this report again. Your professor keeps the answers they have."}
+            </ConfirmDelete>
+          )}
         </>
       ) : link.names ? (
         <NameForm
@@ -242,6 +283,13 @@ function Start({ link }: { link: StudentLink }) {
           Start the lab
           {busy ? <LoaderCircleIcon className="animate-spin" /> : <ArrowRightIcon />}
         </Button>
+      )}
+      {!link.closed && (!under || anew) && (
+        <p className={FINE_PRINT}>
+          {link.finish_later
+            ? `You can stop and come back: your work stays in this browser for ${KEEP_DAYS} days. On a shared computer, come back to this page to remove it when you're done.`
+            : "Do the lab in one go: closing its tab loses your place."}
+        </p>
       )}
       {problem && (
         <Message inset tone="error" title="The lab didn't start">

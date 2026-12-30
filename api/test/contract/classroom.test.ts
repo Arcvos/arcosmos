@@ -52,6 +52,7 @@ describe('/classroom', () => {
       ['/classroom/links/k7qm-r2xd/sittings', json('POST', { name: { first: 'Maya', last: 'Tor\nres' } })],
       [`/classroom/classes/${ID}/assignments`, json('POST', { lab: 'hr', activity: 'census', due_on: '2027-02-30' })],
       [`/classroom/classes/${ID}/assignments`, json('POST', { lab: '../hr', activity: 'census' })],
+      [`/classroom/classes/${ID}/assignments`, json('POST', { lab: 'hr', activity: 'census', finish_later: 'yes' })],
       [`/classroom/sittings/${ID}/answers/axes`, json('PUT', { answer: 'Upper left' })],
     ]
     for (const [path, init] of bad) {

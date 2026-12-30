@@ -21,7 +21,7 @@ export async function loadAssignments(sql: Sql, accountId: string, id?: string):
     where ${mine}`
   const [assignments, steps, misses] = await Promise.all([
     sql<AssignmentRow[]>`
-      select a.id, a.class_id, a.code, a.lab, a.activity, a.due_on::text as due_on, a.closed_at, a.created_at,
+      select a.id, a.class_id, a.code, a.lab, a.activity, a.due_on::text as due_on, a.finish_later, a.closed_at, a.created_at,
         t.opened, t.finished, t.typical_seconds
       from lab_assignments a
       join lab_classes c on c.id = a.class_id

@@ -39,6 +39,7 @@ size, but a pass says nothing about what only happens beyond it.
 | `billing-webhooks` | Once Stripe stops sending, an account's subscriptions are Stripe's, whatever order its events come in |
 | `account-deletion` | Nobody can be charged for a deleted account, however a checkout, a payment and the deletion interleave |
 | `class-answers` | A class's results end with each student's last answer, and keep the first |
+| `kept-work` | Two tabs on one assignment never lose each other's answers, nor give one to another student |
 | `student-names` | A class that has stopped asking for names holds none, however students start as it stops |
 | `first-party-key` | A revoked first-party key is refused once the minute an isolate keeps it is over |
 | `gaia-lookup` | A Gaia build that can't be read for a moment never leaves a wrong match behind |

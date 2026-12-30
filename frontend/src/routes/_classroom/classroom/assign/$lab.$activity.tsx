@@ -5,11 +5,12 @@ import { useCopy } from "#/components/apps/CopyButton";
 import { AskForNames, ClassFields, classInput, NO_CLASS } from "#/components/classroom/ClassFields";
 import { BackLink, useClasses } from "#/components/classroom/ClassroomPage";
 import { Cover, CoverHeading } from "#/components/classroom/Cover";
-import { classLine, count } from "#/components/classroom/format";
+import { FINISH_LATER, classLine, count } from "#/components/classroom/format";
 import { questionsOf } from "#/components/classroom/insight";
 import { useAction } from "#/components/classroom/useAction";
 import { PageAnchor } from "#/components/labs/LabStep";
 import { Button } from "#/components/ui/button";
+import { Switch } from "#/components/ui/controls";
 import { Field, Input, Select } from "#/components/ui/input";
 import { Problem } from "#/components/ui/message";
 import { List } from "#/components/ui/prose";
@@ -63,6 +64,8 @@ interface Made {
   for: string;
   /** Whether that class's students type their names. */
   names: boolean;
+  /** Whether they may stop and carry on another day. */
+  finishLater: boolean;
 }
 
 /** The choice of a class that isn't there yet. */
@@ -86,6 +89,7 @@ function AssignForm({
   const [text, setText] = useState(NO_CLASS);
   const [names, setNames] = useState(false);
   const [dueOn, setDueOn] = useState("");
+  const [finishLater, setFinishLater] = useState(false);
   const { busy, problem, run } = useAction();
   const existing = classes.find((c) => c.id === chosen);
 
@@ -99,9 +103,17 @@ function AssignForm({
       classId = created.id;
       setChosen(created.id);
     }
-    const data = { classId, lab: lab.id, activity: activity.id, dueOn: dueOn || null };
+    const data = {
+      classId,
+      lab: lab.id,
+      activity: activity.id,
+      dueOn: dueOn || null,
+      finishLater,
+    };
     const assigned = await run(() => assignActivity({ data }));
-    if (assigned) onMade({ code: assigned.code, for: classLine(into), names: into.names });
+    if (assigned) {
+      onMade({ code: assigned.code, for: classLine(into), names: into.names, finishLater });
+    }
   }
 
   return (
@@ -161,6 +173,14 @@ function AssignForm({
           onChange={(event) => setDueOn(event.target.value)}
         />
       </Field>
+      <Switch
+        on={finishLater}
+        onChange={setFinishLater}
+        label={FINISH_LATER.label}
+        note={FINISH_LATER.note}
+      >
+        <p>{FINISH_LATER.shared}</p>
+      </Switch>
       <div className="flex flex-col gap-2.5">
         <Button
           type="submit"
@@ -225,6 +245,11 @@ function LinkReady({ made, activity }: { made: Made; activity: LabActivity }) {
               <li>At the end they print a report, which they can hand in for a grade.</li>
             </>
           )}
+          <li>
+            {made.finishLater
+              ? "They can stop and carry on later, in the same browser on the same computer."
+              : "They do it in one go: closing the tab loses their place."}
+          </li>
         </List>
       </div>
       <Button asChild size="lg">

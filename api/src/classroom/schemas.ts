@@ -54,12 +54,15 @@ export const NewAssignmentSchema = z.strictObject({
   lab: slug,
   activity: slug,
   due_on: day.nullish(),
+  /** Students' work stays in their browser, so they can stop and carry on. Off unless asked for. */
+  finish_later: z.boolean().optional(),
 })
 
 export const AssignmentChangesSchema = z.strictObject({
   due_on: day.nullable().optional(),
   /** True stops the link taking answers; false opens it again. */
   closed: z.boolean().optional(),
+  finish_later: z.boolean().optional(),
 })
 
 /** What a student starts with: their name, where the class asks for one. Dropped where it doesn't. */
@@ -112,6 +115,8 @@ export interface Assignment {
   lab: string
   activity: string
   due_on: string | null
+  /** Whether a student's work stays in their browser once they close the lab. */
+  finish_later: boolean
   closed_at: string | null
   created_at: string
   /** Students who started it. */
@@ -220,6 +225,8 @@ export interface StudentLink {
   lab: string
   activity: string
   due_on: string | null
+  /** Whether the student's work stays in their browser once they close the lab. */
+  finish_later: boolean
   closed: boolean
   /** Whether starting it takes a name. */
   names: boolean

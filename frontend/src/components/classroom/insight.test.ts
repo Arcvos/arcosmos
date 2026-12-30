@@ -47,6 +47,7 @@ const assigned = (overrides: Partial<Assignment> = {}): Assignment => ({
   lab: "hr",
   activity: "census",
   due_on: "2027-02-12",
+  finish_later: false,
   closed_at: null,
   created_at: "2027-02-01T15:00:00Z",
   opened: 20,

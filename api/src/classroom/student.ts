@@ -17,7 +17,7 @@ type LinkRow = Omit<StudentLink, 'class'> & { id: string; class_id: string; clas
 async function findLink(sql: Sql, text: string): Promise<LinkRow> {
   if (text.length !== CODE_LENGTH) throw noSuchLink()
   const [row] = await sql<[LinkRow?]>`
-    select a.id, a.code, a.lab, a.activity, a.due_on::text as due_on, a.closed_at is not null as closed,
+    select a.id, a.code, a.lab, a.activity, a.due_on::text as due_on, a.finish_later, a.closed_at is not null as closed,
       c.id as class_id, c.name as class_name, c.section, c.names, coalesce(i.shown_name, o.name) as instructor
     from lab_assignments a
     join lab_classes c on c.id = a.class_id
@@ -36,7 +36,8 @@ export const student = new Hono<V1Env>()
   })
 
   // `named` says whether the student's name is kept: it isn't where the class doesn't ask for
-  // one, which the page they typed it on may not know yet.
+  // one, which the page they typed it on may not know yet. `finish_later` says, for the same
+  // reason, whether their browser is to keep their work.
   .post('/links/:code/sittings', body(NewSittingSchema), async (c) => {
     const sql = c.var.dbFresh()
     const { name } = c.req.valid('json')
@@ -57,7 +58,7 @@ export const student = new Hono<V1Env>()
         where (select count(*) from lab_sittings where assignment_id = ${link.id}) < ${LIMITS.sittings}
         returning id`
       if (!row) throw new ApiError(409, 'limit_reached', 'This assignment has taken as many students as it can.')
-      return { id: row.id, named: kept !== null }
+      return { id: row.id, named: kept !== null, finish_later: link.finish_later }
     })
     return c.json({ data }, 201)
   })

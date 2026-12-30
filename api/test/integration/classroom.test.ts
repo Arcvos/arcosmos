@@ -81,7 +81,7 @@ describeWithDatabase('the classroom', () => {
     expect(data.classes[0]).toMatchObject({ names: false, named: 0 })
     expect(data.classes[0].assignments[0]).toMatchObject({
       id: assignment.id, code: assignment.code, lab: 'hr', activity: 'census', due_on: '2027-02-12',
-      closed_at: null, opened: 0, finished: 0, typical_seconds: null, steps: [],
+      finish_later: false, closed_at: null, opened: 0, finished: 0, typical_seconds: null, steps: [],
     })
   })
 
@@ -90,7 +90,7 @@ describeWithDatabase('the classroom', () => {
     const { status, body } = await student(`/links/${typed}`)
     expect(status).toBe(200)
     expect(body.data satisfies StudentLink).toEqual({
-      code: assignment.code, lab: 'hr', activity: 'census', due_on: '2027-02-12', closed: false, names: false,
+      code: assignment.code, lab: 'hr', activity: 'census', due_on: '2027-02-12', finish_later: false, closed: false, names: false,
       class: { name: 'Stars and Galaxies', section: 'ASTR 102, Section 1' }, instructor: 'Professor Marsh',
     })
     for (const wrong of ['aaaaaaaa', 'short', 'k7qm-r2xd-and-more']) {
@@ -176,6 +176,20 @@ describeWithDatabase('the classroom', () => {
     expect((await results()).class).toMatchObject({ name: 'Stars and Galaxies', section: null })
   })
 
+  it('says whether students may finish later: not unless the professor lets them', async () => {
+    const link = async (code: string) => (await student(`/links/${code}`)).body.data.finish_later
+    const starts = async (code: string) => made(await student(`/links/${code}/sittings`, init('POST'))).finish_later
+    const later = made(await as(marsh, `/classes/${classId}/assignments`,
+      init('POST', { lab: 'hr', activity: 'census', finish_later: true })))
+    expect([await link(later.code), await starts(later.code), (await results(later.id)).assignment.finish_later]).toEqual([true, true, true])
+    expect([await link(assignment.code), await starts(assignment.code)]).toEqual([false, false])
+    await as(marsh, `/assignments/${later.id}`, init('PATCH', { due_on: null }))
+    expect(await link(later.code)).toBe(true)
+    await as(marsh, `/assignments/${later.id}`, init('PATCH', { finish_later: false }))
+    expect([await link(later.code), await starts(later.code)]).toEqual([false, false])
+    await as(marsh, `/assignments/${later.id}`, init('DELETE'))
+  })
+
   it('bounds what one sitting can hold', async () => {
     const sitting = await sit()
     await database()`
@@ -219,7 +233,7 @@ describeWithDatabase('the classroom', () => {
 
   it('keeps no name in a class that doesn\'t ask for one', async () => {
     const start = await student(`/links/${assignment.code}/sittings`, init('POST', { name: { first: 'Maya', last: 'Torres' } }))
-    expect(made(start)).toEqual({ id: expect.any(String), named: false })
+    expect(made(start)).toEqual({ id: expect.any(String), named: false, finish_later: false })
     const [row] = await database()`
       select first_name, last_name, student_id from lab_sittings where id = ${start.body.data.id}`
     expect(row).toEqual({ first_name: null, last_name: null, student_id: null })

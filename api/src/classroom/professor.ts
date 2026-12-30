@@ -152,7 +152,7 @@ export const professor = new Hono<V1Env>()
   .post('/classes/:id/assignments', body(NewAssignmentSchema), async (c) => {
     const account = await requireInstructor(c)
     const id = pathParam(c, 'id', uuid)
-    const { lab, activity, due_on } = c.req.valid('json')
+    const { lab, activity, due_on, finish_later } = c.req.valid('json')
     const data = await c.var.dbFresh().begin(async (tx) => {
       await lockAccount(tx, account)
       const [owned] = await tx`select 1 from lab_classes where id = ${id} and account_id = ${account}`
@@ -161,8 +161,8 @@ export const professor = new Hono<V1Env>()
         select count(*)::int as held from lab_assignments where class_id = ${id}`
       if (held >= LIMITS.assignments) throw tooMany('assignments in one class', LIMITS.assignments)
       const [row] = await tx<[{ id: string; code: string }]>`
-        insert into lab_assignments (class_id, code, lab, activity, due_on)
-        values (${id}, ${newCode()}, ${lab}, ${activity}, ${due_on ?? null})
+        insert into lab_assignments (class_id, code, lab, activity, due_on, finish_later)
+        values (${id}, ${newCode()}, ${lab}, ${activity}, ${due_on ?? null}, ${finish_later ?? false})
         returning id, code`
       return row
     })
@@ -221,10 +221,11 @@ export const professor = new Hono<V1Env>()
   .patch('/assignments/:id', body(AssignmentChangesSchema), async (c) => {
     const account = await requireInstructor(c)
     const id = pathParam(c, 'id', uuid)
-    const { due_on, closed } = c.req.valid('json')
+    const { due_on, closed, finish_later } = c.req.valid('json')
     const [row] = await c.var.dbFresh()<[{ id: string }?]>`
       update lab_assignments a set
         due_on = case when ${due_on !== undefined} then ${due_on ?? null}::date else a.due_on end,
+        finish_later = coalesce(${finish_later ?? null}, a.finish_later),
         closed_at = case when ${closed === undefined} then a.closed_at
           when ${closed === true} then coalesce(a.closed_at, now()) end
       from lab_classes c
