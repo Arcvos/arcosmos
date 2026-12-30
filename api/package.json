@@ -14,6 +14,7 @@
     "dev:types": "tsc -p tsconfig.types.json --watch --preserveWatchOutput",
     "build:types": "tsc -p tsconfig.types.json",
     "deploy": "wrangler deploy --minify",
+    "postdeploy": "pnpm -w run after:api-deploy",
     "cf-typegen": "wrangler types --env-interface CloudflareBindings",
     "test": "vitest run",
     "test:fixture": "ARCOSMOS_TEST_DATABASE=fixture vitest run test/integration test/smoke.test.ts",

@@ -61,6 +61,8 @@ jobs:
       # the loaded database.
       - name: The data check's own tests
         run: node --test scripts/check-data/compare.test.mjs
+      - name: The release plan's tests
+        run: node --test scripts/release-plan.test.mjs
 
       - name: Monitor types and tests
         run: |

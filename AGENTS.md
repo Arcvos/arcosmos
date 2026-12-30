@@ -391,10 +391,22 @@ this file win.
     with the SDK at the SDK's version (`fixed` in `.changeset/config.json`), and its test
     holds both. The repo's root package is `arcosmos-monorepo`, so the names don't clash.
   - **Each change to a package adds a changeset** (`pnpm changeset`), a change to the Python
-    SDK too (below). A release is `pnpm version-packages` (`scripts/version-packages.mjs`:
-    `changeset version`, then the Python SDK's version), committed to master, then the Release
-    workflow (`.github/workflows/release.yml`), run from the Actions tab. It publishes to npm,
-    then starts the Python SDK's release to PyPI.
+    SDK too (below).
+  - **Merging the "Version Packages" pull request is a release** (decided by the user on
+    2026-12-30: the merge is the only approval). The Release workflow
+    (`.github/workflows/release.yml`) runs on every push to master:
+    1. While changesets wait, it keeps that pull request open and up to date, with the versions
+       and changelogs of `pnpm version-packages` (`scripts/version-packages.mjs`:
+       `changeset version`, then the Python SDK's version). Changesets' own action writes it.
+    2. A push that changes a package's version releases it (`scripts/release-plan.mjs`), as that
+       merge does: both SDKs' checks and tests, then npm, then PyPI.
+    - **If a release fails,** run its failed jobs again from the Actions tab. That builds the
+      same commit, and skips what is published. Starting the workflow by hand publishes
+      whatever npm or PyPI lacks of master's versions.
+    - CI doesn't run on that pull request, since `GITHUB_TOKEN` opens it. The release's own
+      checks come before anything is published.
+    - It needs two settings on GitHub: "Allow GitHub Actions to create and approve pull requests"
+      (Actions, General), and no required reviewer on the `pypi` environment.
   - **The workflow publishes with npm's trusted publishing:** no token is stored, and npm adds
     a provenance statement to each version. It runs `scripts/publish-packages.mjs`, which
     publishes each package whose version npm lacks, after the packages it depends on. pnpm
@@ -429,14 +441,13 @@ this file win.
       keeps an attestation naming `Arcvos/arcosmos`, `release-python.yml` and the `pypi`
       environment. Installed fresh from PyPI, the README's examples ran against production.
     - **A release reaches PyPI through the Release workflow.** Once npm has the version, its
-      `python` job starts the Release Python SDK workflow (`release-python.yml`) on the same
-      commit with the target `pypi`, unless PyPI has the version already. Its publish job then
-      waits for the `pypi` environment's approval.
-      - That workflow refuses a version the npm SDK doesn't share, a PyPI release of a version
-        npm lacks, and, when the Release workflow started it, any commit but the one npm's
-        came from (master moved on: check what changed, then run it by hand).
-      - To try a release first, run it by hand with `testpypi`, its default, before the
-        Release workflow.
+      `python` job starts the Release Python SDK workflow (`release-python.yml`) with the target
+      `pypi` and waits for it, so a failure there fails the release. PyPI having the version
+      already ends it.
+      - That workflow builds the commit npm's packages came from, though master may have moved
+        on. It refuses a version the npm SDK doesn't share, and one npm lacks.
+      - To rehearse on TestPyPI, run it by hand with `testpypi`, its default. Only a change to
+        how the package is built needs that.
       - The `python` job may start it because a `workflow_dispatch` is one of the events
         `GITHUB_TOKEN` can trigger a run with (`actions: write`). PyPI's trusted publisher
         still sees `release-python.yml`.
@@ -446,8 +457,7 @@ this file win.
       publishing and PyPI's own action (`pypa/gh-action-pypi-publish`), which uploads an
       attestation for each file. A version already there is skipped.
     - **PyPI never takes a version twice,** even after it is deleted, nor does npm: a broken
-      release is yanked (deprecated on npm) and followed by the next version, on both. So try
-      a release on TestPyPI first.
+      release is yanked (deprecated on npm) and followed by the next version, on both.
     - **No first release by hand:** unlike npm, PyPI takes a trusted publisher for a project
       that doesn't exist yet (a pending publisher, under Publishing in the account), and the
       first run creates the project. One is set on pypi.org and one on test.pypi.org:
@@ -2191,8 +2201,12 @@ Claude Desktop, other agents) at `https://api.arcosmos.space/mcp`.
   header (`Bearer {api_key}`, a secret), since a client may sign in instead. It validates
   against the registry's 2025-12-11 schema.
   - Its version is the server's (`SERVER_INFO` in `server.ts`), which `test/contract/mcp.test.ts`
-    holds. When the tools change, raise both, deploy, then publish again: the registry never
+    holds. When the tools change, raise both and deploy: the registry never
     takes a version twice.
+  - **A deploy of the API publishes it** when the registry lacks its version
+    (`scripts/after-api-deploy.mjs`; The contract check). That needs `api/.env.mcp`, which git
+    ignores: `MCP_PUBLISHER` and `MCP_PRIVATE_KEY_FILE`, the paths of the program and the key.
+    So the key stays off GitHub, and the listing never comes before the API it describes.
   - **Publishing** proves the `space.arcosmos` namespace by DNS: an Ed25519 key pair, its
     public half in a TXT record on `arcosmos.space` (`v=MCPv1; k=ed25519; p=<key>`), then
     `mcp-publisher login dns --domain arcosmos.space --private-key-file <hex file>`,
@@ -2201,7 +2215,7 @@ Claude Desktop, other agents) at `https://api.arcosmos.space/mcp`.
     line.
   - **Published on 2026-12-12** as version 1.0.0 (`mcp-publisher` 1.8.26), and listed as
     active. The TXT record stays: each publish proves the namespace again. Version 1.1.0
-    (2026-12-29, `search_exoplanets`' `host_distance`) is to be published once deployed.
+    (`search_exoplanets`' `host_distance`) followed on 2026-12-30.
 - **Not yet:** the production load test's `mcp` mix, the plan's fixed
   set of questions through clients, signing in from claude.ai, ChatGPT and VS Code with
   Copilot, pruning registered clients nobody uses (unauthenticated registration adds rows,
@@ -5321,9 +5335,15 @@ the released one. It builds the OpenAPI document from `api/src` and compares it 
 `scripts/check-contract/released.json`, in about 2 s, with no server, database or network. CI runs
 it.
 
-- **After each deploy of the API, run `pnpm check:contract --update` and commit
-  `released.json`.** It records the document production now serves, with one plain GET. Until
-  then, what the deploy added isn't protected. It refuses a document that breaks the recorded one.
+- **After each deploy of the API, commit `released.json` if it changed.** Until then, what the
+  deploy added isn't protected.
+  - `pnpm --filter api run deploy` runs `scripts/after-api-deploy.mjs` by itself (api's
+    `postdeploy`). It waits until production serves this checkout's API, records the document
+    it serves (`pnpm check:contract --update`, which refuses one that breaks the recorded one),
+    then publishes the MCP Registry's listing if its version is new.
+  - If that part fails, the API is still deployed: fix it, then `pnpm after:api-deploy`.
+  - Don't dry-run a deploy with that command, since what follows would still run: use
+    `npx wrangler deploy --dry-run` in `api/`.
 - **Why production's document, and not master's:** a client can only depend on what is deployed,
   so a field stays free to change until then.
 - **The rules** are in `scripts/check-contract/compare.mjs`, each with a test

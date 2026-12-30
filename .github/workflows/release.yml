@@ -1,61 +1,144 @@
-# Publishes the npm packages (packages/*) whose versions npm doesn't have yet, with npm's trusted
-# publishing: no token is stored anywhere, and npm adds a provenance statement to each, since the
-# repo is public. Then it starts the Python SDK's release to PyPI, at the same version, on the
-# same commit. Run it from the Actions tab once the commit from `pnpm version-packages` is on
-# master. AGENTS.md (The npm packages, Releases) gives the steps of a release.
+# Releases the packages: npm's (packages/*), then the Python SDK's on PyPI, at the same version
+# and from the same commit. AGENTS.md (The npm packages, Releases) describes the process.
 #
-# Each package's trusted publisher on npmjs.com names this file, release.yml, so renaming it
-# stops releases until every package's setting is changed too.
+#   1. While changesets wait on master, it keeps a pull request open, "Version Packages", with
+#      the versions and changelogs they make.
+#   2. Merging that pull request is the approval: the push changes the versions, so this
+#      publishes them. Nothing else asks.
+#
+# If a release fails, run its failed jobs again from the Actions tab: what is published already
+# is skipped. Started by hand, it publishes whatever npm or PyPI lacks of master's versions.
+#
+# npm's trusted publishing stores no token, and adds a provenance statement to each package. Each
+# package's trusted publisher on npmjs.com names this file, release.yml, so renaming it stops
+# releases until every package's setting is changed too.
 name: Release
 
 on:
+  push:
+    branches: [master]
   workflow_dispatch:
 
-concurrency:
-  group: release
-  cancel-in-progress: false
+permissions:
+  contents: read
 
 jobs:
-  publish:
+  plan:
     if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      release: ${{ steps.plan.outputs.release }}
+      changesets: ${{ steps.plan.outputs.changesets }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # To read the versions as they were before the push.
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: node scripts/release-plan.mjs
+
+  # Opens the "Version Packages" pull request, or brings it up to date. CI doesn't run on it,
+  # since GITHUB_TOKEN opens it: the checks below run before anything is published.
+  # Needs "Allow GitHub Actions to create and approve pull requests" in the repo's settings.
+  version:
+    needs: plan
+    if: needs.plan.outputs.changesets == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: release-version
+      cancel-in-progress: true
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The changelogs name the commit each changeset came with.
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      # pnpm version-packages writes the version into the Python SDK's lock with uv.
+      - uses: astral-sh/setup-uv@v6
+      - run: pnpm install --frozen-lockfile
+      # v2.2.0, pinned to its commit since it may write to the repo.
+      - uses: changesets/action/version@8e7ff653316c02f4d48119ea3c54515d9625d65a
+        with:
+          script: pnpm version-packages
+          pr-title: Version Packages
+          commit-message: Version Packages
+
+  # Everything both registries' packages must pass, before either gets one.
+  check:
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    runs-on: ubuntu-latest
     timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # Installs the pnpm that package.json's packageManager names.
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: astral-sh/setup-uv@v6
+      - run: pnpm install --frozen-lockfile
+      - name: The npm packages
+        run: |
+          pnpm check:packages
+          pnpm --filter "./packages/**" typecheck
+          pnpm --filter "./packages/**" test
+      - name: The Python SDK
+        working-directory: packages/python-sdk
+        run: |
+          uv sync --locked
+          uv run pytest
+          uv run mypy
+          uv build --out-dir dist
+          uvx twine check --strict dist/*
+
+  publish:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: release-publish
+      cancel-in-progress: false
     permissions:
       contents: read
       # The OIDC token npm's trusted publishing signs in with.
       id-token: write
     steps:
       - uses: actions/checkout@v4
-      # Installs the pnpm that package.json's packageManager names.
       - uses: pnpm/action-setup@v4
       # Node 24's npm is 11.5.1 or later, which trusted publishing needs.
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: pnpm
           registry-url: https://registry.npmjs.org
       - run: pnpm install --frozen-lockfile
-
-      - name: Check and test the packages
-        run: |
-          pnpm check:packages
-          pnpm --filter "./packages/**" typecheck
-          pnpm --filter "./packages/**" test
-
       - name: Publish
         run: |
           npm --version
           node scripts/publish-packages.mjs
 
-  # The Python SDK releases at the npm SDK's version (scripts/sdk-versions.mjs, which the
-  # package checks above hold). PyPI's trusted publisher names release-python.yml, so the upload
-  # has to run there: this starts it on this commit, and its publish job waits for the pypi
-  # environment's approval. Running this workflow again starts it again only while PyPI lacks
-  # the version.
+  # PyPI's trusted publisher names release-python.yml, so the upload has to run there: this
+  # starts it for this commit and waits, so that a failure there fails this run too.
   python:
     needs: publish
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 30
     permissions:
       contents: read
       # To start the other workflow. A workflow_dispatch is one of the events GITHUB_TOKEN may
@@ -63,20 +146,37 @@ jobs:
       actions: write
     steps:
       - uses: actions/checkout@v4
-      - name: Start the PyPI release, unless PyPI has this version
+      - name: Release to PyPI, unless it has this version
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          # Names the run it starts, to find it again.
+          RUN: ${{ github.run_id }}.${{ github.run_attempt }}
         run: |
           version=$(node -p "require('./packages/sdk/package.json').version")
           status=$(curl -s -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/arcosmos/$version/json")
           case "$status" in
             200)
-              echo "arcosmos $version is on PyPI already." | tee -a "$GITHUB_STEP_SUMMARY" ;;
-            404)
-              gh workflow run release-python.yml --ref master -f target=pypi -f commit="$GITHUB_SHA"
-              echo "Started the Release Python SDK workflow for arcosmos $version. Approve its publish job." | tee -a "$GITHUB_STEP_SUMMARY" ;;
+              echo "arcosmos $version is on PyPI already." | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0 ;;
+            404) ;;
             *)
               echo "::error::PyPI answered HTTP $status about arcosmos $version"
               exit 1 ;;
           esac
+          gh workflow run release-python.yml --ref master -f target=pypi -f commit="$GITHUB_SHA" -f started_by="$RUN"
+          for _ in $(seq 20); do
+            sleep 5
+            id=$(gh run list --workflow release-python.yml --event workflow_dispatch --limit 20 \
+              --json databaseId,displayTitle --jq "map(select(.displayTitle | endswith(\"($RUN)\"))) | .[0].databaseId // empty")
+            [ -n "$id" ] && break
+          done
+          if [ -z "$id" ]; then
+            echo "::error::Started the Release Python SDK workflow for arcosmos $version, but couldn't find its run. Look in the Actions tab."
+            exit 1
+          fi
+          gh run watch "$id" --interval 10 --exit-status > /dev/null || {
+            echo "::error::arcosmos $version didn't reach PyPI: https://github.com/$GH_REPO/actions/runs/$id"
+            exit 1
+          }
+          echo "arcosmos $version is on PyPI." | tee -a "$GITHUB_STEP_SUMMARY"

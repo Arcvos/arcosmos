@@ -3,7 +3,7 @@
 // (VERSIONING in api/src/v1/index.ts) allows only additions.
 //
 //   pnpm check:contract            # needs no server, database, key or network
-//   pnpm check:contract --update   # after deploying the API: record what production serves
+//   pnpm check:contract --update   # record what production serves; a deploy of the API runs it
 //   pnpm check:contract --help
 //
 // It builds the OpenAPI document from api/src and compares it with check-contract/released.json,
@@ -11,7 +11,7 @@
 // check-contract/compare.mjs. A break the owner has approved is listed in
 // check-contract/approved.json. AGENTS.md (The contract check) says how to use both.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { parseArgs } from "node:util";
+import { isDeepStrictEqual, parseArgs } from "node:util";
 import { apiDocument } from "../packages/sdk/scripts/api-document.ts";
 import { breaks, judge, released } from "./check-contract/compare.mjs";
 
@@ -95,6 +95,10 @@ async function update() {
       console.log("Released, and removed from approved.json:");
       print(allowed);
     }
+  }
+  if (existsSync(file("released.json")) && isDeepStrictEqual(read(file("released.json")), now)) {
+    console.log("released.json is up to date already.");
+    return 0;
   }
   write(file("released.json"), now);
   console.log("released.json is updated. Commit it.");

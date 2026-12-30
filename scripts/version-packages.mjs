@@ -1,8 +1,8 @@
 // A release's versions (AGENTS.md, The npm packages, Releases): Changesets turns the pending
 // changesets into the npm packages' versions and changelogs, then the Python SDK takes
-// @arcosmos/sdk's version, in its pyproject.toml and uv.lock (sdk-versions.mjs). Commit what
-// it changes to master, then run the Release workflow, which publishes to npm and then starts
-// the Python SDK's release to PyPI.
+// @arcosmos/sdk's version, in its pyproject.toml and uv.lock (sdk-versions.mjs). The
+// Release workflow runs it to make the "Version Packages" pull request, whose merge releases
+// them.
 //
 //   pnpm version-packages
 import { execSync } from 'node:child_process'

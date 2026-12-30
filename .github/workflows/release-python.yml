@@ -4,24 +4,31 @@
 #
 # The API clients release as one version (scripts/sdk-versions.mjs), npm first: the Release
 # workflow (release.yml) publishes the npm packages, then starts this one with the target pypi
-# and the commit it published. Run it by hand for a TestPyPI trial before that, or for PyPI
-# again if a run was stopped. AGENTS.md (The npm packages, Releases) gives the steps.
+# and the commit it published, which is the one built here. Run it by hand only to rehearse on
+# TestPyPI, after changing how the package is built. AGENTS.md (The npm packages, Releases)
+# describes the process.
 #
 # The trusted publishers on pypi.org and test.pypi.org name this file, release-python.yml, and
 # the GitHub environment of each target (pypi, testpypi). Renaming either stops releases until
 # both sites' settings are changed too.
 name: Release Python SDK
+run-name: Release Python SDK to ${{ inputs.target }}${{ inputs.started_by && format(' ({0})', inputs.started_by) || '' }}
 
 on:
   workflow_dispatch:
     inputs:
       target:
-        description: Where to publish (TestPyPI for a trial run first)
+        description: Where to publish (TestPyPI to rehearse)
         type: choice
         options: [testpypi, pypi]
         default: testpypi
       commit:
         description: Set by the Release workflow, the commit whose npm packages it published. Leave it empty.
+        type: string
+        required: false
+        default: ''
+      started_by:
+        description: Set by the Release workflow, to find this run. Leave it empty.
         type: string
         required: false
         default: ''
@@ -42,19 +49,22 @@ jobs:
       run:
         working-directory: packages/python-sdk
     steps:
+      # The commit npm's packages came from, though master may have moved on since.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          fetch-depth: 0
 
       # The version is the npm SDK's, and PyPI never gets one npm doesn't have: a release
-      # reaches npm first. Started by the Release workflow, the commit must be the one it
-      # published from.
+      # reaches npm first. A commit given must be one of master's.
       - name: Check the version
         working-directory: .
         env:
           TARGET: ${{ inputs.target }}
           COMMIT: ${{ inputs.commit }}
         run: |
-          if [ -n "$COMMIT" ] && [ "$COMMIT" != "$GITHUB_SHA" ]; then
-            echo "::error::master has moved on since the npm release ($COMMIT, now $GITHUB_SHA). Check what changed, then run this workflow again by hand."
+          if [ -n "$COMMIT" ] && ! git merge-base --is-ancestor "$COMMIT" "$GITHUB_SHA"; then
+            echo "::error::$COMMIT isn't on master."
             exit 1
           fi
           node scripts/sdk-versions.mjs

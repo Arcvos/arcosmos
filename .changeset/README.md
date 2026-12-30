@@ -13,8 +13,7 @@ The Python SDK (`packages/python-sdk`) isn't an npm package, but it releases at 
 version, so a change to it adds a changeset too, naming `@arcosmos/sdk` and saying what changed
 for Python.
 
-A release turns the changesets into versions and changelogs with `pnpm version-packages`, which
-runs `changeset version` and then gives the Python SDK the new version. Commit that to master.
-The Release workflow (`.github/workflows/release.yml`, run from the Actions tab) then publishes
-the npm packages with npm's trusted publishing, and starts the Python SDK's release to PyPI.
+While changesets wait here, the Release workflow (`.github/workflows/release.yml`) keeps a pull
+request open, "Version Packages", with the versions and changelogs they make
+(`pnpm version-packages`). Merging it publishes the npm packages, then the Python SDK to PyPI.
 AGENTS.md (The npm packages, Releases) has the details.
