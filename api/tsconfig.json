@@ -7,6 +7,9 @@
     "skipLibCheck": true,
     "noEmit": true,
     "allowImportingTsExtensions": true,
+    // Only syntax a type stripper can erase, so Node runs the source as is: scripts build the
+    // OpenAPI document from it.
+    "erasableSyntaxOnly": true,
     "lib": [
       "ESNext"
     ],

@@ -40,9 +40,7 @@ async function live() {
 }
 
 function contract() {
-  execFileSync(process.execPath, [
-    "--experimental-transform-types", "--disable-warning=ExperimentalWarning", "scripts/check-contract.mjs", "--update",
-  ], { cwd: root, stdio: "inherit" });
+  execFileSync(process.execPath, ["scripts/check-contract.mjs", "--update"], { cwd: root, stdio: "inherit" });
 }
 
 async function registry() {

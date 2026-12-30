@@ -1,6 +1,7 @@
 // The API's OpenAPI document, built from its source exactly as the Worker serves it at
 // GET /api/v1/openapi.json, with no server, database or key: that route is public and reads
-// nothing. Node needs --experimental-transform-types for the API's source (vitest needs nothing).
+// nothing. Node runs the API's source as it is, since its types can be erased (erasableSyntaxOnly
+// in api/tsconfig.json).
 import type { Document } from './openapi-types.ts'
 
 /** The API's app, imported through a computed path so the SDK's type check stays out of api/. */

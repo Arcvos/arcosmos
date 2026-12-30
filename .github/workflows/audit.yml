@@ -18,8 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Installs the pnpm that package.json's packageManager names.
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
       # Reads the lockfile alone, so nothing is installed.
       - run: pnpm audit

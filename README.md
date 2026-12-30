@@ -114,7 +114,7 @@ runs with no labs.
 
 ## Running it
 
-You need Node 24, pnpm (the version `package.json` names) and [uv](https://docs.astral.sh/uv/) for
+You need Node 26, pnpm (the version `package.json` names) and [uv](https://docs.astral.sh/uv/) for
 the Python parts. The tests run without a database:
 
 ```sh

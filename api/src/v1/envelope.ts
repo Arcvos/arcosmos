@@ -5,15 +5,24 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import type { Reference } from './schemas.ts'
 
 export class ApiError extends Error {
+  readonly status: ContentfulStatusCode
+  readonly code: string
+  readonly details?: Record<string, unknown>
+  /** Response headers the error comes with, such as Retry-After. */
+  readonly headers?: Record<string, string>
+
   constructor(
-    readonly status: ContentfulStatusCode,
-    readonly code: string,
+    status: ContentfulStatusCode,
+    code: string,
     message: string,
-    readonly details?: Record<string, unknown>,
-    /** Response headers the error comes with, such as Retry-After. */
-    readonly headers?: Record<string, string>,
+    details?: Record<string, unknown>,
+    headers?: Record<string, string>,
   ) {
     super(message)
+    this.status = status
+    this.code = code
+    this.details = details
+    this.headers = headers
   }
 
   body() {

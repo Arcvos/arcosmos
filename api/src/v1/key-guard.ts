@@ -44,7 +44,11 @@ export type Refusal = 'unknown' | 'revoked'
 /** A map whose entries last a while and which holds at most `max`, the oldest going first. */
 class Remembered<T> {
   private readonly entries = new Map<string, { value: T; until: number }>()
-  constructor(private readonly max: number) {}
+  private readonly max: number
+
+  constructor(max: number) {
+    this.max = max
+  }
 
   get size(): number {
     return this.entries.size
@@ -69,7 +73,11 @@ class Remembered<T> {
 export class KnownKeys {
   private list: { digests: Set<string>; readAt: number } | null = null
   private reading = false
-  constructor(private readonly ttlMs = REFUSED_TTL_MS) {}
+  private readonly ttlMs: number
+
+  constructor(ttlMs = REFUSED_TTL_MS) {
+    this.ttlMs = ttlMs
+  }
 
   /**
    * Whether the key with this digest is on the list, reading it if it's more than a minute

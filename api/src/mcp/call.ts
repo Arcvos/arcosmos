@@ -48,20 +48,26 @@ type QueryValue = string | number | boolean | null | undefined
 
 /** The API, as one tool call sees it. */
 export class Api {
-  constructor(
-    private readonly fetch: AppFetch,
-    /** The origin the MCP request came to, so the inner requests share the response cache's keys. */
-    private readonly origin: string,
-    /** The caller's Authorization header, and those of FORWARDED_HEADERS it sent (callerHeaders). */
-    private readonly headers: Record<string, string>,
-    /** The tool, for the requests dataset. */
-    private readonly tool: string,
-    /**
-     * For an OAuth client, the id of the connection's key, which its requests act as (actAs):
-     * the client's token isn't a key, and isn't passed on. Undefined for a caller with a key.
-     */
-    private readonly connection?: string,
-  ) {}
+  private readonly fetch: AppFetch
+  /** The origin the MCP request came to, so the inner requests share the response cache's keys. */
+  private readonly origin: string
+  /** The caller's Authorization header, and those of FORWARDED_HEADERS it sent (callerHeaders). */
+  private readonly headers: Record<string, string>
+  /** The tool, for the requests dataset. */
+  private readonly tool: string
+  /**
+   * For an OAuth client, the id of the connection's key, which its requests act as (actAs):
+   * the client's token isn't a key, and isn't passed on. Undefined for a caller with a key.
+   */
+  private readonly connection?: string
+
+  constructor(fetch: AppFetch, origin: string, headers: Record<string, string>, tool: string, connection?: string) {
+    this.fetch = fetch
+    this.origin = origin
+    this.headers = headers
+    this.tool = tool
+    this.connection = connection
+  }
 
   /** GETs a route under /api/v1; `path` is already encoded, and empty query values are left out. */
   get<T>(path: string, query: Record<string, QueryValue> = {}): Promise<ApiAnswer<T>> {

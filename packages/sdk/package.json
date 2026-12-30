@@ -41,13 +41,13 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run",
-    "generate": "node --experimental-transform-types --disable-warning=ExperimentalWarning scripts/generate.ts"
+    "generate": "node scripts/generate.ts"
   },
   "dependencies": {
     "@arcosmos/astronomy": "workspace:^"
   },
   "devDependencies": {
-    "@types/node": "^22.10.2",
+    "@types/node": "^26.0.0",
     "typescript": "^7.0.2",
     "vitest": "4.1.12"
   }
