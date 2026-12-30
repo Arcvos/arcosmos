@@ -133,6 +133,11 @@ describe('OpenAPI document', () => {
     expect(nullable).toEqual([])
   })
 
+  it('names the terms of service', () => {
+    expect(doc.info.termsOfService).toBe('https://arcosmos.space/terms')
+    expect(doc.info.description).toContain('(https://arcosmos.space/terms)')
+  })
+
   it('keeps shared descriptions intact (no .openapi({...}) on a registered schema at a use site)', () => {
     const schemas = doc.components.schemas
     expect(schemas.Source.description).toBe('Where a value comes from.')

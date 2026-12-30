@@ -1,6 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ArrowRightIcon } from "lucide-react";
 import { cn } from "cn";
+import { AgreeToTerms } from "#/components/auth/AgreeToTerms";
 import { SignInButtons } from "#/components/auth/SignInButtons";
 import { ContentPage, PageHeading } from "#/components/layout/ContentPage";
 import { useOnLabsHost } from "#/components/layout/host";
@@ -102,7 +103,10 @@ function SignInPage() {
               </Button>
             </div>
           ) : (
-            <SignInButtons callbackURL={next} oauthQuery={connect?.query} />
+            <>
+              <SignInButtons callbackURL={next} oauthQuery={connect?.query} />
+              <AgreeToTerms />
+            </>
           )}
         </Card>
 

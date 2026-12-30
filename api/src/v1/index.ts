@@ -24,7 +24,7 @@ import { exoplanets } from './exoplanets.ts'
 import { allExoplanetsRouter } from './exoplanets-all.ts'
 import { gaiaLookup, withGaia } from './gaia-sources.ts'
 import { listMembersRoute, listParentsRoute, loadHierarchy } from './hierarchy.ts'
-import { API_KEYS_PAGE, PRICING_PAGE, authenticate } from './keys.ts'
+import { API_KEYS_PAGE, PRICING_PAGE, TERMS_PAGE, authenticate } from './keys.ts'
 import { distanceBetween, distanceRoute, listNearbyRoute, nearPointRoute, searchNearby, searchNearPoint } from './nearby.ts'
 import { catalogInfo, getObjectRoute, loadObject, objectSummary, resolveObject } from './objects.ts'
 import { openEnums } from './open-enums.ts'
@@ -324,6 +324,7 @@ const DOCUMENT: Parameters<typeof v1.getOpenAPI31Document>[0] = {
   info: {
     title: 'Arcosmos API',
     version: 'v1',
+    termsOfService: TERMS_PAGE,
     description: [
       'One API for public astronomical data. Resolve any name or designation to one object and get '
         + 'what the hosted catalogs hold for it: SIMBAD, Gaia DR3 and DR4, the NASA Exoplanet Archive and others. '
@@ -337,6 +338,9 @@ const DOCUMENT: Parameters<typeof v1.getOpenAPI31Document>[0] = {
         + 'the distance between two stars, are documented as derived and carry propagated uncertainties. '
         + '`metadata.catalogs` lists each catalog a response draws on, with its license and citation. SIMBAD '
         + 'data is under the ODbL 1.0 and needs attribution.',
+      `**Terms and licenses.** Using the API means agreeing to the [terms of service](${TERMS_PAGE}). Each catalog's `
+        + 'data keeps its own license. Gaia\'s is CC BY-NC 3.0 IGO, so commercial use needs ESA\'s authorization, which '
+        + 'an API key doesn\'t include.',
       '**Data freshness.** SIMBAD and the NASA Exoplanet Archive are refreshed once a month. The other '
         + 'catalogs are fixed releases, replaced when their publishers issue new ones. `GET /catalogs/{id}` '
         + 'gives each release and when the API started serving it. A name SIMBAD added since the latest '

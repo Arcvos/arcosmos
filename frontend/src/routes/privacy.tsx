@@ -11,7 +11,8 @@ import { breadcrumbs } from "#/lib/structured-data";
 // Every statement here describes what the code does, so change the page with the code, and
 // move EFFECTIVE when the policy changes. Each of these needs a line here:
 // - a cookie, or anything kept in the browser;
-// - a third party a page loads from (as the fonts come from Google Fonts, in __root.tsx);
+// - a third party a page loads from (as the fonts come from Google Fonts, in __root.tsx), or
+//   one Cloudflare adds to our pages: Web Analytics is turned on in its dashboard, not here;
 // - a table or log holding something about a person;
 // - another sign-in provider, or more scopes from one;
 // - billing.
@@ -39,7 +40,8 @@ function PrivacyPage() {
           Arcosmos is run by Arcvos LLC. Most of it needs no account, and used that way we keep
           nothing that says who you are, with one exception: a professor can ask their class for
           names. If you sign in, we keep your name, email address and picture, your API keys, and
-          how much they've been used. We don't sell any of it, show ads, or use tracking services.
+          how much they've been used. We count page views without cookies. We don't sell any of it,
+          show ads, or follow you to other sites.
         </p>
       </PageHeading>
       <PageSection id="who" title="Who we are">
@@ -65,6 +67,18 @@ function PrivacyPage() {
             and which app asked. The record names the website as the caller, not you, and holds no
             IP address. It's kept for three months, to find problems and to see which parts of the
             site get used.
+          </li>
+          <li>
+            <Term>Page views are counted</Term> with Cloudflare Web Analytics, to see which pages
+            get used and how fast they load. A script on each page reports the page's address
+            (without anything after a "?"), the page that linked to it, how long it took to load,
+            and your browser and operating system. Cloudflare works out your country and kind of
+            device from the request. The report sets no cookie, keeps nothing in your browser, and
+            carries no name, email address or account. Cloudflare says it{" "}
+            <ExternalLink href="https://developers.cloudflare.com/web-analytics/about/">
+              doesn't collect or use visitors' personal data
+            </ExternalLink>{" "}
+            for this. An ad blocker can stop it, and everything here still works.
           </li>
           <li>
             <Term>Cookies.</Term> We set none for a visitor who isn't signed in. Cloudflare, which
@@ -115,6 +129,10 @@ function PrivacyPage() {
             last name to start.
           </li>
         </List>
+        <p>
+          Page views are counted here as on the rest of the site. A lab's page address can include
+          the class link's code, but never an answer or a name.
+        </p>
         <p>
           The link's page says what your professor will see before you start. We use the answers,
           and the names, only to show the professor who assigned the lab how it went.
@@ -282,7 +300,7 @@ function PrivacyPage() {
           <li>
             <Term>Cloudflare</Term> hosts the website and the API and protects them from abuse. It
             sends the contact form's mail and receives mail sent to us, holds the request record,
-            and keeps our servers' error logs.
+            keeps our servers' error logs, and counts page views.
           </li>
           <li>
             <Term>PlanetScale</Term> hosts our database, on Amazon Web Services in the United
@@ -299,8 +317,8 @@ function PrivacyPage() {
           </li>
         </List>
         <p>
-          We don't use advertising or analytics services, and we don't sell or rent personal data.
-          We disclose it otherwise only when the law requires us to.
+          We use no advertising services, and no analytics service but Cloudflare's. We don't sell
+          or rent personal data, and disclose it otherwise only when the law requires us to.
         </p>
       </PageSection>
 
@@ -329,6 +347,9 @@ function PrivacyPage() {
           </li>
           <li>
             <Term>The request record:</Term> three months.
+          </li>
+          <li>
+            <Term>Page view counts:</Term> as long as Cloudflare keeps them, which we don't set.
           </li>
           <li>
             <Term>Error logs:</Term> up to a week.
@@ -376,7 +397,7 @@ function PrivacyPage() {
           data is used, or to complain to your data protection authority. Under the EU's and UK's
           GDPR, we rely on providing the service you asked for (your account, keys and classes) and
           on our legitimate interest in keeping Arcosmos secure and working (the request record,
-          logs and rate limits). We hold students' names on behalf of the professor who asked for
+          page view counts, logs and rate limits). We hold students' names on behalf of the professor who asked for
           them.
         </p>
       </PageSection>

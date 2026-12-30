@@ -6,6 +6,7 @@ import { BillingCard } from "#/components/account/BillingCard";
 import { DeleteAccountCard } from "#/components/account/DeleteAccountCard";
 import { DailyRequestsChart } from "#/components/account/DailyRequestsChart";
 import { formatCount, formatDate, formatDateTime } from "#/components/account/format";
+import { AgreeToTerms } from "#/components/auth/AgreeToTerms";
 import { SignInButtons } from "#/components/auth/SignInButtons";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
@@ -100,8 +101,9 @@ function SignedOut() {
         <CardTitle text="Your account shows how many requests your API keys have made, by day, route and key.">
           Sign in to see your account
         </CardTitle>
-        <div className="max-w-sm">
+        <div className="flex max-w-sm flex-col gap-4">
           <SignInButtons callbackURL="/account" />
+          <AgreeToTerms />
         </div>
       </Card>
     </>

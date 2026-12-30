@@ -1802,8 +1802,9 @@ Checkout, and changes plan, cancels or updates a card in Stripe's billing portal
 - **Production needs** `pnpm ingest:prod migrate` (0028) before the API's next deploy: the
   account page reads `GET /billing`, which reads its tables, though no key is set there.
 - **Not built yet:** an institution's invoiced price, alerts for the events a
-  person must see, tax, the privacy policy's line on billing (before going live, saying too
-  that Stripe keeps its records of a deleted account), and going live (ARC-5).
+  person must see, tax, terms for paying and refunds on `/terms`, the privacy policy's line on
+  billing (before going live, saying too that Stripe keeps its records of a deleted account), and
+  going live (ARC-5).
 
 **Deleting an account** (`api/src/account/`, `db/migrations/0031`; ARC-25, built 2026-12-29). A
 signed-in person deletes their own, at the foot of `/account` (`DeleteAccountCard.tsx`).
@@ -2362,7 +2363,8 @@ http (HSTS, a year, for that host alone: no `includeSubDomains`, no preload).
   while there is no `src/start.ts`: one added later must include its CSRF middleware. The
   cookies' SameSite=Lax isn't enough, since the site and the labs' host count as the same site.
 - **Cloudflare adds a bot-detection script to each page.** It reads the nonce from the policy's
-  header and puts it on that script, so the policy allows it.
+  header and puts it on that script, so the policy allows it. Web Analytics' script is added the
+  same way (The privacy policy, under Operations).
 - **No Cross-Origin-Opener-Policy:** an app may open `/connect` in a window of its own.
 - **The API's** come from `securityHeaders` (`api/src/security-headers.ts`), first in
   `api/src/index.ts`: a policy that loads nothing. `/api/v1/docs` sets its own, and loads
@@ -2601,8 +2603,8 @@ meant to bring visitors from search, so every public page is built to be found:
   does meta tags.
 - **`/sitemap.xml`** (`lib/sitemap.ts`) lists the home page, the hubs, every app, star list,
   constellation, source, lab and activity, the reference, the guides, pricing, about,
-  contact, the accessibility page and the privacy policy, each by its canonical address. Then
-  the pages of well-known objects, systems and comparisons (`lib/notable-objects.ts`),
+  contact, the accessibility page, the privacy policy and the terms of service, each by its
+  canonical address. Then the pages of well-known objects, systems and comparisons (`lib/notable-objects.ts`),
   resolved in batches when it's asked for (`server/object-pages.ts`, about 0.6 s for some
   500 addresses):
   - objects: the constellations' stars, the literature compilation's, the Solar System,
@@ -4271,8 +4273,8 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
     router's origin (`useOnLabsHost`), so the server's render and the browser's agree.
     - The header has the wordmark with "Labs", leading to the labs' home (`HomeLink`), and the
       account menu, which holds only "Your classes" and "Sign out" there.
-    - The footer leads back to Arcosmos, in the site's words, with the privacy policy and
-      contact.
+    - The footer leads back to Arcosmos, in the site's words, with the privacy policy,
+      the terms of service and contact.
     - Titles end "| Arcosmos Labs", and a 404 there points to the labs.
   - **Its own sign-in** (`api/src/auth.ts`). The API answers `/auth/*` for the labs' origin
     with that origin as Better Auth's base URL, so the cookie and the callbacks are that host's.
@@ -5313,6 +5315,15 @@ home page; the footer links it on every page, and the sign-in page too.
   date. Each of these needs a line there: a cookie or anything kept in the browser, a third
   party a page loads from (the fonts come from Google Fonts), a table or log holding
   something about a person, another sign-in provider or scope, and billing.
+- **Cloudflare Web Analytics is on, for both hosts** (kept by the user on 2026-12-30). It is turned
+  on in Cloudflare's dashboard, so nothing in this repo shows it: Cloudflare adds its script
+  (`static.cloudflareinsights.com`) to each page, which reports to `/cdn-cgi/rum`.
+  - **What it sends,** as seen in production that day: the page's address without its query, load
+    times, and the browser and system. No cookie, and nothing kept in the browser.
+  - **So never put anything private in a page's path.** A student link's code and an
+    assignment's id are in theirs, and are reported.
+  - The policy and the labs' summary for IT offices (a Claude Doc) both describe it. Turning it
+    off, or adding another such service, changes both.
 - **People delete their own accounts** (Deleting an account, above). For someone who writes
   instead, cancel any Stripe subscription, then do as `deleteRows` in `api/src/account/deletion.ts`
   does, in SQL, in one transaction and this order, since neither `api_keys.account_id` nor
@@ -5327,7 +5338,23 @@ home page; the footer links it on every page, and the sign-in page too.
      consents go with it).
 
   The policy promises an answer within 30 days.
-- **No terms of service yet** (the user's call): only the privacy policy is linked.
+
+**The terms of service** (`/terms`, `frontend/src/routes/terms.tsx`, drafted 2026-12-29, ARC-19)
+hold the acceptable-use policy and the data's licenses. The user approved the text on 2026-12-30.
+
+- **How a person agrees:** by signing in or using the API. The sign-in buttons say so
+  (`AgreeToTerms`, on `/sign-in` and the signed-out `/account`), and the API's OpenAPI document
+  names the page (`info.termsOfService`, and its Terms and licenses part). Both footers and the
+  form that creates a key link it. Nothing records which version a person agreed to.
+- **It describes what the code does,** so change it with the free plan's limits, what counts as a
+  request, v1's versioning policy, a catalog's license, and deleting accounts. It must agree with
+  the privacy policy. Its header lists these.
+- **Set its `EFFECTIVE` date to the day it's deployed.** It promises people with accounts an
+  email before a change that matters to them.
+- **Left out until the owner settles them:** governing law, how disputes are settled, a cap on
+  liability, an address for legal notices. It should be read by a lawyer.
+- **Before a plan goes on sale,** it needs terms for paying and refunds. It says now that nothing
+  is sold.
 
 ## The contract check
 

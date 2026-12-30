@@ -26,6 +26,7 @@ import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ACodeRouteImport } from './routes/a/$code'
 import { Route as AppsIndexRouteImport } from './routes/apps/index'
 import { Route as AppsConstellationsRouteImport } from './routes/apps/constellations'
@@ -167,6 +168,11 @@ const SignInRoute = SignInRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ACodeRoute = ACodeRouteImport.update({
@@ -489,6 +495,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/terms': typeof TermsRoute
   '/a/$code': typeof ACodeRoute
   '/apps/constellations': typeof AppsConstellationsRoute
   '/apps/gaia': typeof AppsGaiaRoute
@@ -565,6 +572,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/terms': typeof TermsRoute
   '/a/$code': typeof ACodeRoute
   '/apps/constellations': typeof AppsConstellationsRoute
   '/apps/gaia': typeof AppsGaiaRoute
@@ -644,6 +652,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/terms': typeof TermsRoute
   '/a/$code': typeof ACodeRoute
   '/apps/constellations': typeof AppsConstellationsRoute
   '/apps/gaia': typeof AppsGaiaRoute
@@ -722,6 +731,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/sign-in'
     | '/sitemap.xml'
+    | '/terms'
     | '/a/$code'
     | '/apps/constellations'
     | '/apps/gaia'
@@ -798,6 +808,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/sign-in'
     | '/sitemap.xml'
+    | '/terms'
     | '/a/$code'
     | '/apps/constellations'
     | '/apps/gaia'
@@ -876,6 +887,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/sign-in'
     | '/sitemap.xml'
+    | '/terms'
     | '/a/$code'
     | '/apps/constellations'
     | '/apps/gaia'
@@ -955,6 +967,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   SignInRoute: typeof SignInRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  TermsRoute: typeof TermsRoute
   ACodeRoute: typeof ACodeRoute
   AppsConstellationsRoute: typeof AppsConstellationsRoute
   AppsGaiaRoute: typeof AppsGaiaRoute
@@ -1125,6 +1138,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/a/$code': {
@@ -1621,6 +1641,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   SignInRoute: SignInRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  TermsRoute: TermsRoute,
   ACodeRoute: ACodeRoute,
   AppsConstellationsRoute: AppsConstellationsRoute,
   AppsGaiaRoute: AppsGaiaRoute,

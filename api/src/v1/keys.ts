@@ -38,6 +38,9 @@ export const ACCOUNT_PAGE = 'https://arcosmos.space/account'
 /** Where the plans are described. */
 export const PRICING_PAGE = 'https://arcosmos.space/pricing'
 
+/** The terms of service, which using the API agrees to. */
+export const TERMS_PAGE = 'https://arcosmos.space/terms'
+
 /** The key a request was made with, once authenticated. */
 export interface RequestKey {
   id: string

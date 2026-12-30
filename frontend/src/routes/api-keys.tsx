@@ -292,6 +292,13 @@ function CreateKeyForm({
         </Button>
       </form>
       {error && <p className="text-sm text-destructive">{error}</p>}
+      <p className={FINE_PRINT}>
+        Using a key is under the{" "}
+        <Link to="/terms" className={LINK}>
+          terms of service
+        </Link>
+        . They say what isn't allowed, and which data has a license that limits commercial use.
+      </p>
     </Card>
   );
 }

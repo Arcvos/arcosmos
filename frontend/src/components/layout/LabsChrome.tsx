@@ -45,6 +45,9 @@ export function LabsFooter() {
           <Link to="/privacy" className={FOOTER_LINK}>
             Privacy policy
           </Link>
+          <Link to="/terms" className={FOOTER_LINK}>
+            Terms of service
+          </Link>
           <Link to="/contact" className={FOOTER_LINK}>
             Contact
           </Link>

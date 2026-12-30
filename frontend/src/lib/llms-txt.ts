@@ -58,6 +58,11 @@ export function llmsTxt(): string {
     ...STAR_LISTS.map((list) => entry(list.title, siteUrl(list.to))),
     entry("About", siteUrl("/about"), "why Arcosmos was started, and what it holds to"),
     entry("Pricing", siteUrl("/pricing"), "plans and their request limits"),
+    entry(
+      "Terms of service",
+      siteUrl("/terms"),
+      "limits, what isn't allowed, and the data's own licenses",
+    ),
     entry("Source code", SOURCE_REPO, "the API, the site, ingestion and the SDKs, open source"),
     "",
   ].join("\n");
