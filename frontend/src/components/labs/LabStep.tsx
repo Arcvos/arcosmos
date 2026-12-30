@@ -63,6 +63,7 @@ export function LabStepBody<S, D>({
   activity,
   index,
   situation,
+  situationAt,
   answers,
   tools,
   answerWith,
@@ -72,6 +73,8 @@ export function LabStepBody<S, D>({
   activity: Activity<S, D>;
   index: number;
   situation: S | null;
+  /** The situation as a step's own state sets it, for the report's text (planets it rings). */
+  situationAt?: (state: D) => S | null;
   answers: Answers;
   tools?: Record<string, LabTool>;
   /** What a task is done with, between its question and its button: planets to mark, by name. */
@@ -85,6 +88,7 @@ export function LabStepBody<S, D>({
       <Report
         activity={activity}
         situation={situation}
+        situationAt={situationAt}
         answers={answers}
         link={link}
         source={source}
@@ -306,12 +310,14 @@ function whereabouts({ sending, named }: Answers, finished: boolean) {
 function Report<S, D>({
   activity,
   situation,
+  situationAt,
   answers,
   link,
   source,
 }: {
   activity: Activity<S, D>;
   situation: S | null;
+  situationAt?: (state: D) => S | null;
   answers: Answers;
   link: (index: number) => PageLink;
   source: ReportSource;
@@ -394,6 +400,7 @@ function Report<S, D>({
               reportHtml({
                 activity,
                 situation,
+                situationAt,
                 source,
                 outcomes: answers.outcomes,
                 student: answers.student,

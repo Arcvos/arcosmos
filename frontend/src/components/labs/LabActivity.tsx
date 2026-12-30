@@ -78,6 +78,7 @@ export function LabActivity<S, D>({
   activity,
   index,
   situation,
+  situationAt,
   answers,
   tools,
   answerWith,
@@ -93,6 +94,8 @@ export function LabActivity<S, D>({
   index: number;
   /** What the instrument shows, to check answers against; null while it loads. */
   situation: S | null;
+  /** The situation as a step's own state sets it, where the steps' text reads that (LabStepBody). */
+  situationAt?: (state: D) => S | null;
   answers: ReturnType<typeof useAnswers>;
   /** The instrument's tools a task can offer, by name. */
   tools?: Record<string, LabTool>;
@@ -170,6 +173,7 @@ export function LabActivity<S, D>({
           activity={activity}
           index={index}
           situation={situation}
+          situationAt={situationAt}
           answers={answers}
           tools={tools}
           answerWith={answerWith}

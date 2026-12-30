@@ -60,6 +60,7 @@ export interface ReportSource {
 export function reportHtml<S, D>({
   activity,
   situation = null,
+  situationAt,
   source,
   outcomes,
   keys,
@@ -69,6 +70,8 @@ export function reportHtml<S, D>({
   activity: Activity<S, D>;
   /** What the instrument shows, for the steps whose text takes its numbers from it; a key has none. */
   situation?: S | null;
+  /** The situation as a step's own state sets it, where the steps' text reads that too. */
+  situationAt?: (state: D) => S | null;
   source: ReportSource;
   outcomes?: Record<string, Outcome>;
   keys?: Record<string, string>;
@@ -79,7 +82,7 @@ export function reportHtml<S, D>({
   const steps = activity.steps.map((step, i) => {
     const { question } = step;
     if (question.kind === "look") return "";
-    const paragraphs = promptOf(step, situation);
+    const paragraphs = promptOf(step, situationAt ? situationAt(step.state) : situation);
     const prompt =
       paragraphs.length > 0
         ? paragraphs.map((p) => `<p>${escape(p)}</p>`).join("")

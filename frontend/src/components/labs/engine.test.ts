@@ -303,6 +303,18 @@ describe("a step to watch, and one with the page's numbers", () => {
     expect(key).toContain("The page gives this step's text");
     expect(key.match(/Full answer/g)).toHaveLength(1);
   });
+
+  it("gives each step's text by that step's own state, not the report page's", () => {
+    const html = reportHtml({
+      activity: watched,
+      situation: null,
+      situationAt: (state) => (state === watched.steps[1].state ? SHOWN : null),
+      source,
+      outcomes: {},
+      date: "December 30, 2026",
+    });
+    expect(html).toContain("The page shows 8.");
+  });
 });
 
 describe("the report", () => {

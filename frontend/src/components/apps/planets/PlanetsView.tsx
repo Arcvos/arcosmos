@@ -215,6 +215,7 @@ export function PlanetsView({
       activity={activity}
       index={index}
       situation={situation}
+      situationAt={(state) => base && withStep(base, state)}
       answers={answers}
       link={lab.link}
       source={lab.source}

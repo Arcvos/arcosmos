@@ -4394,6 +4394,9 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
   answer it was ("Boxed the red dwarfs instead"). A group's wording names one kind of mistake,
   is always right or always wrong, and is what students are counted by, so a reworded group
   splits a class's count in two.
+- **A report's step takes its text from its own state,** not the report page's. An instrument whose
+  situation depends on the step (the planets lab's ringed planets) gives `LabActivity` a
+  `situationAt`. Without it, that step printed "0 planets are ringed".
 - **The report** is a document of its own, black on white, printed from a hidden iframe, so
   the student prints it or saves it as a PDF. It lists each step's question, answer, result
   and a link to its page.
