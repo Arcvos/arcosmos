@@ -94,6 +94,28 @@ export function useShort() {
   );
 }
 
+/**
+ * A window with no room for a headline over a drawing (LabHeadline): a small phone's, or one
+ * as low as a laptop's zoomed in. A lab with a headline puts its question in the side card
+ * (LabActivity) there, or the two would cover each other.
+ */
+const CRAMPED = "(max-width: 47.99rem) and (max-height: 47.5rem), (max-height: 38.5rem)";
+
+function onCrampedChange(change: () => void) {
+  const query = window.matchMedia(CRAMPED);
+  query.addEventListener("change", change);
+  return () => query.removeEventListener("change", change);
+}
+
+/** Whether the window has no room for a headline. False on the server and while hydrating. */
+export function useCramped() {
+  return useSyncExternalStore(
+    onCrampedChange,
+    () => window.matchMedia(CRAMPED).matches,
+    () => false,
+  );
+}
+
 /** Whether the screen is wider than a phone's. True on the server and while hydrating. */
 export function useWide() {
   return useSyncExternalStore(

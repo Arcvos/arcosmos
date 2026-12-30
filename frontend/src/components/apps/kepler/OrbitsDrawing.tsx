@@ -29,8 +29,8 @@ export const SERIES_STROKE: Record<Series, string> = {
  * relative speeds, sped up so the innermost goes around every few seconds: the inner ones lap
  * the outer. Where each is on its orbit, and which way an orbit points, are made up.
  *
- * In `marking`, a planet not yet on the plot is drawn hollow. Without motion (reduced
- * motion), the planets stand where they start.
+ * In `marking`, a planet not yet on the plot is drawn hollow. Not `playing`, the planets stand
+ * where they are. Without motion (reduced motion), they stand where they start.
  */
 export function OrbitsDrawing({
   orbits,
@@ -40,6 +40,7 @@ export function OrbitsDrawing({
   marked,
   picked,
   onPick,
+  playing,
   width,
   height,
   label,
@@ -54,6 +55,7 @@ export function OrbitsDrawing({
   marked: string[] | null;
   picked: string | null;
   onPick: (label: string) => void;
+  playing: boolean;
   width: number;
   height: number;
   label: string;
@@ -83,6 +85,10 @@ export function OrbitsDrawing({
         );
       });
     };
+    if (!playing) {
+      place(clock.current);
+      return;
+    }
     const loop = startRenderLoop(
       el,
       (time) => {
@@ -92,7 +98,7 @@ export function OrbitsDrawing({
       { startTime: clock.current, restTime: 0 },
     );
     return () => loop.stop();
-  }, [orbits, perDay, scale, cx, cy, width]);
+  }, [orbits, perDay, scale, cx, cy, width, playing]);
 
   const color = temperature ? displayColor(starColor(temperature, null)) : [1, 0.85, 0.6];
   const rgb = `rgb(${color.map((c) => Math.round(255 * Math.min(1, c))).join(" ")})`;

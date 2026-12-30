@@ -4227,10 +4227,10 @@ mode does** (decided by the user on 2026-12-05). It uses the shared viewport
 **Classroom** (the labs' own host, `labs.arcosmos.space`, below; the site's header links it as Labs
 only under `vp dev`, for building labs, and the footer not at all; the H–R diagram and the sitemap
 still link it) is the section for teaching: labs built on the apps' instruments. The
-apps under `/apps` stay free and public; the labs are what is to be sold. So far there are two
-labs, on the H–R diagram and on the habitable zone, and five drafts that only development
-offers: the scale of the universe, measuring a star's size, and three prototypes (Kepler's
-third law, nearest and brightest, what planets are made of). Professors assign them from a dashboard (`/classroom`,
+apps under `/apps` stay free and public; the labs are what is to be sold. So far there are four
+labs, on the H–R diagram, the habitable zone, Kepler's third law and what planets are made of, and
+three drafts that only development offers: the scale of the universe, measuring a star's size, and
+nearest and brightest. Professors assign them from a dashboard (`/classroom`,
 below). Nothing is charged for; the keys and the dashboard are for approved instructors.
 
 - **The labs have a host of their own, `labs.arcosmos.space`** (the user's decision, 2026-12-22:
@@ -4338,8 +4338,7 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
   - Under them, **Coming soon**: labs still being built, from the private repo's
     `upcoming/upcoming.ts` (`UPCOMING` in `lib/labs.ts`, found by glob like the labs). Each
     is a `LabCard` with no link: not clickable, its picture dimmed until hovered, and no
-    "Open the lab". So far the scale of the universe, our place in the Milky Way, and what
-    planets are made of (2026-12-13). A lab that opens moves from that
+    "Open the lab". So far the scale of the universe and our place in the Milky Way. A lab that opens moves from that
     list to a folder of its own.
   - `/labs/<lab>` (`$lab/index.tsx`) is a lab's own page, its title with no breadcrumb above
     it: its activities, each with "Start as a student" and its key, and what its `lab.ts`
@@ -4578,6 +4577,12 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
   - **In a `short` window** (`useShort`, and `short:` in `styles.css`: narrower than that and low,
     as a laptop's zoomed to 200%, or a phone on its side), an activity's card takes the right
     half. Across the bottom it left the chart a strip 40 px high.
+  - **A window with no room for a headline is `useCramped`** (2026-12-30): a small phone's, or one
+    as low as a laptop's zoomed in. There a lab whose question is a headline (`LabHeadline`) uses
+    `LabActivity` instead, or the two cover each other. The Kepler lab does. The star size and
+    nearest and brightest drafts don't yet, and must before they open.
+  - **A step's words start at their top** (`data-step-words`, `scrollToTopSelectors` in
+    `router.tsx`): the router otherwise carries the last step's scroll over.
 - **Accessibility** (ARC-37, 2026-12-29). The target is WCAG 2.2 AA, and every step must be
   doable with a keyboard alone. A new lab, step or drawing meets these:
   - **Every task has a keyboard way, on the page for everyone,** checked by the same code as a
@@ -4604,7 +4609,7 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
     `viewport/chartKeys.test.ts` hold what can be held without a browser.
   - **The page `/accessibility`** (`routes/accessibility.tsx`, on the site's host as `/privacy`
     is, linked from both footers and a student's link) says what works and what doesn't, for
-    the two open labs. It claims no conformance: no screen reader's user has tested the labs.
+    the open labs. It claims no conformance: no screen reader's user has tested the labs.
     Change it with the code, move its `CHECKED` date, and add a draft lab when it opens.
 - **The scale of the universe** is the third lab, a draft, designed in the Claude Doc
   [Scale of the universe lab: design](https://claude.ai/artifact/WppMPQagUbaNiNuvrbSJg6). Its
@@ -4947,19 +4952,22 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
     of stars, so the activities' rule that no step shows a size too soon doesn't apply to them.
   - Walked start to report in headless Chrome on 2026-12-20 at 1440 × 900 and as a 390 × 844
     phone.
-- **Three prototypes for review** (2026-12-20, built by agents while the user was away, on the
+- **Three prototypes** (2026-12-20, built by agents while the user was away, on the
   user's request for 2 or 3 of the pilot plan's labs; each a draft with one activity, its own
   instrument and server function). Each was reviewed by a second agent for its science and
-  rules. None is reviewed by the user yet, so what follows may change.
+  rules. **Kepler's and the planets lab opened on 2026-12-30,** on the user's decision, after a
+  walk through both by mouse and by keyboard (ARC-33). Nearest and brightest is still a draft.
+  - **The user kept both places for a question** (2026-12-30): a headline where the drawing is
+    small and has room over it (Kepler), the side card where a chart needs the height (planets).
   - **Their card pictures are their own** (2026-12-21, on the user's report that all three
     showed the star size lab's): `build-lab-cards.mjs` draws each from a step of its activity.
-    The planets lab's card is `planets-lab` there, since `planets` is the coming lab's picture.
     Its step card is shrunk to the frame's edge, not hidden: LabActivity gives the chart the
     room left of where that card starts.
   - **Kepler's third law** (`/labs/kepler`, `components/apps/kepler/`, `server/kepler.ts`):
     "Weighing a star by its planets", 8 steps, OpenStax 3.1, 3.3, 21.4. TRAPPIST-1's orbits
     animated beside a plot of year against distance, then the Sun's planets on log axes, then
     a³ ÷ P² as the star's mass in Suns. Its question is the headline (`LabHeadline`).
+    - **A button pauses the orbits,** since they move by themselves (WCAG 2.2.2).
     - **It always draws TRAPPIST-1** (the route ignores `q`), since its steps name the planets.
     - **Step 7 is about a circularity:** the archive's distances in AU for TRAPPIST-1 (Agol
       et al. 2021) were worked out from the star's published mass, so a³ ÷ P² gives it back
@@ -5006,9 +5014,7 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
     21.25. The archive's planets with both a measured mass and a measured radius (about 1,600)
     on a mass–radius diagram, with density lines and Zeng et al. 2019's composition curves
     (iron, Earth-like, rock, 300 K water) and Becker et al. 2014's cold hydrogen, as Zeng
-    tabulates them (`models.ts`). It runs in `LabActivity`, the question in the side card,
-    which gives the user both layouts to compare.
-    - The curves' tables are numbers in the repo; LICENSING.md has no row for them yet.
+    tabulates them (`models.ts`). It runs in `LabActivity`, the question in the side card.
     - The Sun's planets other than Earth and Jupiter aren't on the chart: the Solar System
       compilation holds no masses.
     - **Jupiter is at its mean radius** (2026-12-28, after the lab review): 69,911 km

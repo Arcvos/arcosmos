@@ -320,7 +320,8 @@ function PrivacyPage() {
           </li>
           <li>
             <Term>Students' names,</Term> in a class that asks for them: six months from when each
-            student starts, or until the professor stops asking.
+            student starts, or until the professor stops asking. Copies in our database's backups
+            expire within a few days after that.
           </li>
           <li>
             <Term>Sessions:</Term> signing out deletes a session. One that expires stops working at
@@ -353,7 +354,7 @@ function PrivacyPage() {
             the request record, which can't be edited: what it holds about your keys and account is
             gone within three months;
           </li>
-          <li>backups of our database, until they expire;</li>
+          <li>backups of our database, which expire within a few days;</li>
           <li>mail you've sent us, as above.</li>
         </List>
         <p>

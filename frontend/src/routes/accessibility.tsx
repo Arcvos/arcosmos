@@ -11,7 +11,7 @@ import { breadcrumbs } from "#/lib/structured-data";
 //
 // Every statement describes what the code does, so change the page with the code (AGENTS.md,
 // Classroom, Accessibility), and move CHECKED when the labs are checked again.
-const CHECKED = "December 29, 2026";
+const CHECKED = "December 30, 2026";
 
 export const Route = createFileRoute("/accessibility")({
   head: () =>
@@ -37,29 +37,29 @@ function AccessibilityPage() {
           they conform.
         </p>
         <p>
-          This page is about the two labs open now, the Hertzsprung–Russell diagram and the
-          habitable zone, and the pages around them: a class's link, the report, and an instructor's
-          dashboard.
+          This page is about the four labs open now (the Hertzsprung–Russell diagram, the habitable
+          zone, Kepler's third law and what planets are made of) and the pages around them: a
+          class's link, the report, and an instructor's dashboard.
         </p>
       </PageHeading>
 
       <PageSection id="works" title="What works">
         <List>
           <li>
-            <Term>A keyboard alone.</Term> Every step of both labs can be done without a mouse. To
+            <Term>A keyboard alone.</Term> Every step of every lab can be done without a mouse. To
             pick a star or a planet, press Pick with the keyboard: arrow keys move a cursor over the
             chart, and Enter picks what's nearest. To select a group, press Draw a box: arrow keys
             move the box, Shift with the arrow keys sizes it, and Enter keeps it. Planets on their
-            orbits are marked with buttons under the question.
+            orbits, and those to sort, are marked with buttons.
           </li>
           <li>
             <Term>A mouse without dragging.</Term> A box can be drawn with two clicks, one at each
             of two opposite corners.
           </li>
           <li>
-            <Term>The drawings in words.</Term> Under each question, The drawing in words says what
-            the chart shows: its axes, its lines and bands, and where the stars or planets crowd. As
-            the cursor or a box moves, its place is given as text for a screen reader.
+            <Term>The drawings in words.</Term> On each step, The drawing in words says what the
+            chart shows: its axes, its lines and bands, and where the stars or planets crowd. As the
+            cursor or a box moves, its place is given as text for a screen reader.
           </li>
           <li>
             <Term>Feedback.</Term> A new step takes the focus and gives its number and title.
@@ -70,9 +70,10 @@ function AccessibilityPage() {
             pixels wide, with the question beside the drawing or under it.
           </li>
           <li>
-            <Term>Color and motion.</Term> No question depends on telling colors apart. The planets
-            move along their orbits only when you press Play, and with reduced motion turned on in
-            your system, panels appear without sliding.
+            <Term>Color and motion.</Term> No question depends on telling colors apart. Where
+            planets move along their orbits, a button pauses them. With reduced motion turned on in
+            your system, they stand still until you press Play, or altogether, and panels appear
+            without sliding.
           </li>
         </List>
       </PageSection>
@@ -111,11 +112,11 @@ function AccessibilityPage() {
 
       <PageSection id="checked" title="How we checked">
         <p>
-          We did every activity of both labs from its first question to its report with a keyboard
-          alone, in Chrome on Windows, and read the text and names Chrome gives a screen reader. We
-          measured the contrast of text, tried the pages at 200% zoom, in a window 320 pixels wide
-          and with reduced motion, and ran axe, an automatic checker, on every page. Automatic
-          checkers find only some problems.
+          We did every activity of the four labs from its first question to its report with a
+          keyboard alone, in Chrome on Windows, and read the text and names Chrome gives a screen
+          reader. We measured the contrast of text, tried the pages at 200% zoom, in a window 320
+          pixels wide and with reduced motion, and ran axe, an automatic checker, on every page.
+          Automatic checkers find only some problems.
         </p>
       </PageSection>
 

@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { PauseIcon, PlayIcon } from "lucide-react";
 import { cn } from "cn";
 import { q } from "@arcosmos/astronomy";
 import { listInProse } from "#/components/apps/head-text";
-import type { Box } from "#/components/apps/viewport/insets";
+import { NO_INSETS, type Box, type Insets } from "#/components/apps/viewport/insets";
+import { useViewport } from "#/components/apps/viewport/Viewport";
 import { useLabWords } from "#/components/labs/shell/LabWords";
 import { settled, stepAt } from "#/components/labs/engine";
-import { ActivitySteps } from "#/components/labs/LabActivity";
+import { ActivitySteps, LabActivity } from "#/components/labs/LabActivity";
 import { LabHeadline } from "#/components/labs/LabHeadline";
 import { LabStepBody } from "#/components/labs/LabStep";
 import { LabCard } from "#/components/labs/shell/LabCard";
-import { useLabPiece, useLabShell, useWide } from "#/components/labs/shell/LabFrame";
+import { useCramped, useLabPiece, useLabShell, useWide } from "#/components/labs/shell/LabFrame";
 import { useAnswers } from "#/components/labs/useAnswers";
 import { toggle } from "#/components/ui/controls";
 import { FINE_PRINT } from "#/components/ui/facts";
@@ -38,6 +40,9 @@ const INNER_AU = 2;
 
 /** Space between the drawing and the pieces around it, and between its two parts, in px. */
 const GAP = { phone: 8, wide: 28 };
+
+/** The least width the orbits and the plot stand side by side in, in px. */
+const SIDE_BY_SIDE = 640;
 
 /** The row of planets' names under the orbits, in px. */
 const NAMES_ROW = 44;
@@ -70,6 +75,7 @@ export function KeplerView({
   const { chrome } = useLabShell();
   const words = useLabWords();
   const wide = useWide();
+  const cramped = useCramped();
   const { activity, link } = lab;
   const answers = useAnswers(`${lab.id}/${activity.id}`);
   const { index, step } = stepAt(activity, lab.index);
@@ -130,18 +136,30 @@ export function KeplerView({
     }
   };
 
+  const drawing = { situation, orbits: state.orbits, plot, marking, picked, onPick: pick, wide };
+  const sources = sourcesOf(situation, state.orbits === "sun" ? "sun" : "host");
+
+  // Where a headline would cover the drawing, the question is in the side card.
+  if (cramped && !unasked) {
+    return (
+      <LabActivity
+        activity={activity}
+        index={index}
+        situation={situation}
+        answers={answers}
+        described={() => <KeplerInWords s={situation} orbits={state.orbits} plot={plot} />}
+        link={link}
+        source={lab.source}
+        drawing={<DrawingBesideCard {...drawing} />}
+      >
+        {!report && <p className={FINE_PRINT}>{sources}</p>}
+      </LabActivity>
+    );
+  }
+
   return (
     <>
-      <KeplerDrawing
-        situation={situation}
-        orbits={state.orbits}
-        plot={plot}
-        marking={marking}
-        picked={picked}
-        onPick={pick}
-        avoid={report && wide ? before.current : chrome}
-        wide={wide}
-      />
+      <KeplerDrawing {...drawing} avoid={report && wide ? before.current : chrome} />
       <ActivitySteps
         activity={activity}
         index={index}
@@ -181,7 +199,7 @@ export function KeplerView({
           )}
           {!unasked && (
             <Sources>
-              {sourcesOf(situation, state.orbits === "sun" ? "sun" : "host")} {words.link}
+              {sources} {words.link}
             </Sources>
           )}
           {words.drawer(() =>
@@ -193,7 +211,12 @@ export function KeplerView({
   );
 }
 
-/** The orbits and the plot, in the band the headline and the sources leave. */
+/** The drawing in the room LabActivity's card leaves. */
+function DrawingBesideCard(props: Omit<Parameters<typeof KeplerDrawing>[0], "avoid" | "insets">) {
+  return <KeplerDrawing {...props} insets={useViewport().insets} />;
+}
+
+/** The orbits and the plot, in the band the headline and the sources leave, or the `insets`. */
 function KeplerDrawing({
   situation: s,
   orbits,
@@ -201,8 +224,9 @@ function KeplerDrawing({
   marking,
   picked,
   onPick,
-  avoid,
-  wide,
+  avoid = [],
+  insets = NO_INSETS,
+  wide: wideWindow,
 }: {
   situation: Situation;
   orbits: KeplerState["orbits"];
@@ -210,10 +234,12 @@ function KeplerDrawing({
   marking: boolean;
   picked: string | null;
   onPick: (label: string) => void;
-  avoid: Box[];
+  avoid?: Box[];
+  insets?: Insets;
   wide: boolean;
 }) {
   const frame = useRef<HTMLDivElement | null>(null);
+  const [playing, setPlaying] = useState(true);
   const [size, setSize] = useState({ width: 0, height: 0 });
   useEffect(() => {
     const el = frame.current;
@@ -224,13 +250,23 @@ function KeplerDrawing({
     measure();
     return () => watch.disconnect();
   }, []);
+  const band = openBand(avoid, size.height);
+  const free = {
+    left: insets.left,
+    width: size.width - insets.left - insets.right,
+    top: Math.max(band.top, insets.top),
+    bottom: Math.min(band.bottom, size.height - insets.bottom),
+  };
+
+  // Side by side only where both fit: beside the card, a small laptop's window has room for one.
+  const wide = wideWindow && free.width >= SIDE_BY_SIDE;
 
   const series: Series = orbits === "sun" ? "sun" : "host";
   const drawn = series === "sun" ? s.sun.filter((o) => o.au.value < INNER_AU) : s.planets;
   const starRadiusAu =
     series === "host" && s.host.radius ? q(s.host.radius.value, "R_sun").to("AU").value : null;
 
-  const layout = layoutOf(size, openBand(avoid, size.height), plot !== "none", wide);
+  const layout = layoutOf(free, plot !== "none", wide);
   const pickedOrbit =
     picked === null
       ? null
@@ -262,6 +298,7 @@ function KeplerDrawing({
                 marked={marking && series === "host" ? s.marked : null}
                 picked={picked}
                 onPick={onPick}
+                playing={playing}
                 width={layout.orbits.width}
                 height={layout.orbits.height}
                 label={orbitsLabel(s, series, drawn)}
@@ -273,6 +310,7 @@ function KeplerDrawing({
               marked={s.marked}
               picked={picked}
               onPick={onPick}
+              motion={layout.orbits ? { playing, onToggle: () => setPlaying(!playing) } : null}
             />
           </div>
           {layout.plot && plot !== "none" && (
@@ -313,18 +351,17 @@ interface Layout {
  * the planets' names. Null before the frame is measured.
  */
 function layoutOf(
-  size: { width: number; height: number },
-  band: { top: number; bottom: number },
+  free: { left: number; width: number; top: number; bottom: number },
   withPlot: boolean,
   wide: boolean,
 ): Layout | null {
-  if (size.width === 0 || size.height === 0) return null;
+  if (free.width <= 0 || free.bottom <= 0) return null;
   const gap = wide ? GAP.wide : GAP.phone;
-  const top = band.top + gap;
-  const height = Math.max(120, band.bottom - band.top - 2 * gap);
+  const top = free.top + gap;
+  const height = Math.max(120, free.bottom - free.top - 2 * gap);
   const side = wide ? 48 : 8;
-  const width = Math.min(size.width - 2 * side, 1500);
-  const left = (size.width - width) / 2;
+  const width = Math.min(free.width - 2 * side, 1500);
+  const left = free.left + (free.width - width) / 2;
   const box = { left, top, width, height, gap };
 
   if (!withPlot) {
@@ -342,13 +379,14 @@ function layoutOf(
     };
   }
   // A phone has room for one of them: the plot, with the planets' names to pick them by.
-  const plotHeight = Math.max(160, Math.min(height - NAMES_ROW - gap, Math.round(width * 1.15)));
+  const plotHeight = Math.max(120, Math.min(height - NAMES_ROW - gap, Math.round(width * 1.15)));
   return { ...box, row: false, orbits: null, plot: { width, height: plotHeight } };
 }
 
 /**
  * The planets by name, under the orbits: each picks its planet, as a click on it does, and puts
- * it on the plot where a step has the plot fill.
+ * it on the plot where a step has the plot fill. First, a button to pause the orbits, where they
+ * are drawn and move.
  */
 function PlanetNames({
   orbits,
@@ -356,34 +394,53 @@ function PlanetNames({
   marked,
   picked,
   onPick,
+  motion,
 }: {
   orbits: Orbit[];
   marking: boolean;
   marked: string[];
   picked: string | null;
   onPick: (label: string) => void;
+  /** Whether the orbits run; null where they aren't drawn. */
+  motion: { playing: boolean; onToggle: () => void } | null;
 }) {
   return (
-    <div
-      role="group"
-      aria-label={marking ? "Put a planet on the plot" : "Pick a planet"}
-      className="flex h-11 flex-wrap items-end justify-center gap-1.5"
-    >
-      {orbits.map((o) => {
-        const on = marking ? marked.includes(o.label) : picked === o.label;
-        return (
-          <button
-            key={o.id}
-            type="button"
-            aria-pressed={on}
-            aria-label={marking ? `Put ${o.name} on the plot` : o.name}
-            onClick={() => onPick(o.label)}
-            className={cn(toggle(on), "min-w-9.5 px-2.5")}
-          >
-            {o.label}
-          </button>
-        );
-      })}
+    <div className="flex h-11 items-end justify-center gap-1.5">
+      {motion && (
+        <button
+          type="button"
+          aria-label={motion.playing ? "Pause the orbits" : "Play the orbits"}
+          title={motion.playing ? "Pause" : "Play"}
+          onClick={motion.onToggle}
+          className={cn(
+            toggle(false),
+            "min-w-9.5 px-2.5 max-md:min-w-8 max-md:px-2 motion-reduce:hidden",
+          )}
+        >
+          {motion.playing ? <PauseIcon /> : <PlayIcon />}
+        </button>
+      )}
+      <div
+        role="group"
+        aria-label={marking ? "Put a planet on the plot" : "Pick a planet"}
+        className="flex flex-wrap items-end justify-center gap-1.5"
+      >
+        {orbits.map((o) => {
+          const on = marking ? marked.includes(o.label) : picked === o.label;
+          return (
+            <button
+              key={o.id}
+              type="button"
+              aria-pressed={on}
+              aria-label={marking ? `Put ${o.name} on the plot` : o.name}
+              onClick={() => onPick(o.label)}
+              className={cn(toggle(on), "min-w-9.5 px-2.5 max-md:min-w-8 max-md:px-2")}
+            >
+              {o.label}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
