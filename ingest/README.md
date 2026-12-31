@@ -36,6 +36,7 @@ pnpm ingest status         # releases and recent runs
 pnpm ingest client-key arcosmos-web   # API key of a first-party client (see below)
 pnpm ingest plan ada@example.org starter   # move an account to a plan (see below)
 pnpm ingest instructor ada@example.org     # approve a professor for the dashboard (see below)
+pnpm ingest restore-check  # whether a restored copy of the database is whole (AGENTS.md, Restoring the database)
 pnpm ingest growth         # sign-ups, first calls, weekly use, where people came from (see below)
 ```
 

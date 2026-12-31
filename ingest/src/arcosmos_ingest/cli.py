@@ -11,7 +11,7 @@ from psycopg.rows import dict_row
 
 from . import (client_keys, fixture, gaia_dr4, gaia_octree, gaia_octree_upload, gaia_release,
                gaia_slice, gaia_tiles, growth, identity, instructors, pipeline, planet_hosts, plans,
-               sky_index)
+               restore_check, sky_index)
 from .client_keys import ClientKeyError
 from .plans import PlanError
 from .config import Config, ConfigError, load_config
@@ -222,6 +222,12 @@ def main(argv: list[str] | None = None) -> int:
                          help="how many weeks to list, this one included (default: 8)")
     growing.add_argument("--everyone", action="store_true",
                          help="count Arcosmos's own accounts too")
+    restored = commands.add_parser(
+        "restore-check", help="whether a restored copy of the database, at "
+                              "RESTORED_DATABASE_URL, is whole. Reads it and this one, "
+                              "and changes neither")
+    restored.add_argument("--alone", action="store_true",
+                          help="read the copy only, for when production can't be read")
     gaia = commands.add_parser(
         "gaia-tiles", help="build the Gaia DR3 subset on R2: every source, 33 columns, as "
                            "HATS Parquet tiles (about 300 GB downloaded, 205 GB written)")
@@ -392,6 +398,10 @@ def main(argv: list[str] | None = None) -> int:
                         revoke=args.revoke)
         elif args.command == "growth":
             _growth(cfg, weeks=args.weeks, everyone=args.everyone)
+        elif args.command == "restore-check":
+            report, whole = restore_check.check(cfg, alone=args.alone)
+            print(report)
+            return 0 if whole else 1
         elif args.command == "gaia-tiles":
             tiles = ([gaia_tiles.Tile(*map(int, t.split(":"))) for t in args.tile]
                      if args.tile else None)

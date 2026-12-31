@@ -5171,6 +5171,68 @@ between requests, up to each config's `origin_connection_limit`:
   value comes from that file alone, never from `ingest/.env` or the shell. Resizing the
   database is the time to change it, as it is for the Hyperdrive limits.
 
+**Restoring the database** (ARC-22, written 2026-12-31 from PlanetScale's documentation; **not
+practised yet**). The catalogs can be loaded again. Accounts, API keys, usage, billing, classes and
+students' answers are only in production's PostgreSQL.
+
+- **What there is to restore:** PlanetScale backs the database up every 12 hours and keeps each
+  backup 2 days, with every change between them. So any moment from 2 days ago to 5 minutes ago
+  can be restored. That is PlanetScale's default. A schedule that keeps backups longer would make
+  the privacy policy's "within a few days" untrue.
+- **A restore never touches production.** It makes a new branch, a database of its own in the same
+  region, billed by the time it exists. Its roles are kept, with new passwords. PlanetScale says
+  extensions are not restored: we need `pg_trgm`.
+- **Deleting a branch deletes its backups,** and deleting the database deletes them all. So never
+  delete the damaged branch until the restored one has been live for days.
+
+**1. Stop what's doing the damage, and note the time (UTC)** just before it began. Run no ingest.
+
+**2. Restore to a new branch.** In PlanetScale: the database, Backups, then Point-in-time recovery
+with the branch `main` and that time (or a backup's Restore to new branch). Choose production's
+cluster size, and raise the throughput if offered, which is what a large restore waits on.
+
+**3. Check it.**
+
+1. On the new branch's Roles page, reset the default role's password.
+2. Put its connection string in `ingest/.env.production` as `RESTORED_DATABASE_URL`, on port 5432.
+3. Run `pnpm ingest:prod restore-check` (`restore_check.py`). It only reads. It compares the copy
+   with production and says it is whole or what is wrong. `--alone` reads only the copy, for when
+   production can't be read.
+   - A missing extension: `create extension pg_trgm;` on the branch, then check again.
+   - It also lists what going back in time undoes, for step 4B.
+
+**4A. Production works but lost some rows: copy them back.** Prefer this, since nothing else goes
+back in time. With `psql`, `\copy (select …) to` a file from the branch and `\copy … from` it into
+production, parents before children (`auth_user`, `accounts`, `account_members`, then `api_keys`;
+`lab_classes`, `lab_assignments`, `lab_sittings`, `lab_answers`), in one transaction. Copy only the
+rows that were lost: anything else missing from production may be something a person deleted.
+
+**4B. Production is gone or can't be trusted: switch to the branch.**
+
+1. **First do again what people had done since:** accounts and classes they deleted, names they
+   removed and **keys they revoked are back, and those keys would work.** `restore-check` counts
+   them while the old branch can be read. Delete and revoke them on the new branch, by the ids the
+   old one lacks or has revoked. If the old one can't be read, tell the people with accounts.
+2. `migrate` on the branch, if the time was before a migration: make it `DATABASE_URL` in
+   `ingest/.env.production`, empty `RESTORED_DATABASE_URL`, then `pnpm ingest:prod migrate`.
+3. Promote the branch to production, and on its Roles page reset the password of the API's role
+   (`pscale_api_…`).
+4. In Cloudflare's dashboard, under Hyperdrive, edit both configs (`arcosmos-pg`,
+   `arcosmos-pg-fresh`) to the branch's host, user and password. Not with `wrangler`, which would
+   put the password in the shell's history. The Workers name the configs by id, so nothing is
+   deployed.
+   - Then check that both kept their connection limits and that `arcosmos-pg-fresh` still has
+     caching off (`npx wrangler hyperdrive get <id>`).
+5. Look at the site, sign in, call the API with a key, and open a class. The monitor's emails say
+   when its checks pass again.
+6. Resend Stripe's events since that time from its dashboard, once billing is live.
+7. Make the branch the default in PlanetScale's settings.
+
+**5. Afterwards,** delete the branch if it isn't production, and empty `RESTORED_DATABASE_URL`. A
+copy left behind keeps people's data past what the privacy policy promises.
+
+**To practise:** steps 2, 3 and 5, with a time an hour ago. Time step 2, and write it here.
+
 **Load testing** (`scripts/load-test.mjs`, 2026-12-06). It steps up the number of concurrent
 clients, each sending requests back to back, and stops at the first step past a p95 latency
 or a failure rate (`--help` lists the options). Mixes:

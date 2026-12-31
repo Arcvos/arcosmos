@@ -27,6 +27,7 @@ WORK_MEM = re.compile(r"[1-9][0-9]*(kB|MB|GB)")
 # or sign-in email addresses, separated by commas. They live here, not in the code, because the
 # repo is public.
 OWN_ACCOUNTS_VAR = "OWN_ACCOUNTS"
+RESTORED_VAR = "RESTORED_DATABASE_URL"
 
 
 class ConfigError(RuntimeError):
@@ -79,6 +80,8 @@ class Config:
     work_mem: str | None = None
     # Our own accounts in this database, as OWN_ACCOUNTS names them.
     own_accounts: tuple[str, ...] = ()
+    # A restored copy of this database, for restore-check, or None.
+    restored_database_url: str | None = None
 
     @property
     def database_host(self) -> str:
@@ -95,7 +98,8 @@ def load_config(*, production: bool = False) -> Config:
 
     DATABASE_WORK_MEM belongs to its database as DATABASE_URL does: production's comes from
     ingest/.env.production alone, so a value tuned for the local server never reaches it. So
-    does OWN_ACCOUNTS, which names accounts of one database.
+    does OWN_ACCOUNTS, which names accounts of one database, and RESTORED_DATABASE_URL, a copy
+    of it.
     """
     if production:
         path = INGEST_ROOT / ".env.production"
@@ -109,6 +113,7 @@ def load_config(*, production: bool = False) -> Config:
             raise ConfigError("ingest/.env.production doesn't set DATABASE_URL.")
         work_mem = (dotenv_values(path).get(WORK_MEM_VAR) or "").strip()
         own_accounts = dotenv_values(path).get(OWN_ACCOUNTS_VAR) or ""
+        restored = (dotenv_values(path).get(RESTORED_VAR) or "").strip()
         load_dotenv(path)
     load_dotenv(INGEST_ROOT / ".env")
 
@@ -120,6 +125,7 @@ def load_config(*, production: bool = False) -> Config:
             )
         work_mem = os.environ.get(WORK_MEM_VAR, "").strip()
         own_accounts = os.environ.get(OWN_ACCOUNTS_VAR, "")
+        restored = os.environ.get(RESTORED_VAR, "").strip()
     if work_mem and not WORK_MEM.fullmatch(work_mem):
         raise ConfigError(
             f"{WORK_MEM_VAR} should be a whole number and a unit, as PostgreSQL writes "
@@ -148,6 +154,7 @@ def load_config(*, production: bool = False) -> Config:
         production=production,
         work_mem=work_mem or None,
         own_accounts=tuple(a.strip() for a in own_accounts.split(",") if a.strip()),
+        restored_database_url=restored or None,
     )
 
 
