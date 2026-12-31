@@ -4450,7 +4450,8 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
       5 answers, a third of them wrong, due within 14 days). With no class yet, it opens on adding
       them, not on the labs. **Classes are the top level, and every assignment is within one** (the
       user, 2026-12-31): anything that assigns a lab names its class, and with several classes
-      the form has the professor choose, never choosing for them;
+      the form has the professor choose, never choosing for them. So the classes page has no
+      "Assign a lab" but each class's own;
     - `/classroom/labs`: every lab's activities, to preview, assign, or print the key;
     - `/classroom/assign/<lab>/<activity>`: the form, then the link to copy;
     - `/classroom/assignments/<id>`: one assignment's results, question by question, each

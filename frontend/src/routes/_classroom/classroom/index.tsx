@@ -32,7 +32,7 @@ function ClassesPage() {
   const none = classes.length === 0;
   const goOver = worthGoingOver(classes, today);
   return (
-    <ClassroomPage current="Classes" assign={!none}>
+    <ClassroomPage current="Classes">
       {none ? (
         <PageHeading title="Add your classes">
           <p>

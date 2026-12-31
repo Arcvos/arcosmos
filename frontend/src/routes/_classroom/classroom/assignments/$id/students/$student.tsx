@@ -69,7 +69,7 @@ function StudentOf({ of }: { of: StudentAnswers }) {
   const found = assignedActivity(assignment);
   const seconds = secondsOf(student);
   return (
-    <ClassroomPage current="Classes" assign>
+    <ClassroomPage current="Classes" assign={of.class.id}>
       <PageHeading
         eyebrow={
           <BackLink to="/classroom/assignments/$id/students" params={{ id }} label="Students" />
