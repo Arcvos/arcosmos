@@ -83,7 +83,7 @@ export function AssignmentPage({
   const [change, setChange] = useState<AssignmentChange | null>(null);
   const key = useKey(`/classroom/assignments/${assignment.id}`);
   return (
-    <ClassroomPage current="Classes" assign>
+    <ClassroomPage current="Classes" assign={owner.id}>
       <PageHeading
         eyebrow={BACK}
         title={found?.activity.title ?? assignment.activity}

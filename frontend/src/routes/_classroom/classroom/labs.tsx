@@ -43,7 +43,7 @@ function LabLibrary() {
         <p>
           {into
             ? `To assign to ${classLine(into)}. Each activity gets a link of its own.`
-            : "Assign one activity at a time. Each gets a link of its own."}
+            : "An activity is assigned to one class at a time, and each class gets a link of its own."}
         </p>
       </PageHeading>
       {key.problem && (

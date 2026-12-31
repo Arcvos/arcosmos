@@ -20,7 +20,8 @@ export function FormButtons({
   disabled?: boolean;
   /** Why it didn't go, as a sentence. */
   problem: string | null;
-  onCancel: () => void;
+  /** Left out where there's nothing to go back to. */
+  onCancel?: () => void;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -34,9 +35,11 @@ export function FormButtons({
         {busy && <LoaderCircleIcon className="animate-spin" />}
         {label}
       </Button>
-      <Button variant="quiet" size="lg" type="button" disabled={busy} onClick={onCancel}>
-        Cancel
-      </Button>
+      {onCancel && (
+        <Button variant="quiet" size="lg" type="button" disabled={busy} onClick={onCancel}>
+          Cancel
+        </Button>
+      )}
       {problem && <Problem>{problem}</Problem>}
     </div>
   );

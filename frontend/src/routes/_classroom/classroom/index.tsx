@@ -3,16 +3,16 @@ import { ClassCard, NewClass } from "#/components/classroom/ClassCard";
 import { ClassroomPage, useClasses, useFreshResults } from "#/components/classroom/ClassroomPage";
 import { classLine, count } from "#/components/classroom/format";
 import { assignedActivity, worthGoingOver, type GoOver } from "#/components/classroom/insight";
-import { PageAnchor } from "#/components/labs/LabStep";
 import { PageHeading } from "#/components/layout/ContentPage";
 import { Button } from "#/components/ui/button";
-import { Card, CardBody, CardTitle } from "#/components/ui/card";
+import { Card, CardBody } from "#/components/ui/card";
 import { GroupLabel } from "#/components/ui/facts";
-import { LABS, stepLink, type Lab } from "#/lib/labs";
+import { LINK_BUTTON } from "#/components/ui/looks";
 import { pageHead } from "#/lib/site";
 
 // The dashboard: a professor's classes, what each has been assigned and how it's going, led
-// by the question most worth going over in class.
+// by the question most worth going over in class. Before there's a class, adding one comes first:
+// a lab is assigned to one class at a time.
 export const Route = createFileRoute("/_classroom/classroom/")({
   head: () =>
     pageHead({
@@ -29,16 +29,31 @@ function ClassesPage() {
   const today = getRouteApi("/_classroom").useLoaderData({ select: (data) => data.today });
   useFreshResults();
 
-  if (classes.length === 0) return <FirstLab />;
+  const none = classes.length === 0;
   const goOver = worthGoingOver(classes, today);
   return (
-    <ClassroomPage current="Classes" assign>
-      <PageHeading title="Your classes" />
+    <ClassroomPage current="Classes" assign={!none}>
+      {none ? (
+        <PageHeading title="Add your classes">
+          <p>
+            Add each class you teach, one at a time, then choose labs for it. Every class gets its
+            own student links, so its results stay apart.
+          </p>
+          <p>
+            Want to see the labs first?{" "}
+            <Link to="/classroom/labs" className={LINK_BUTTON}>
+              Look through them
+            </Link>
+          </p>
+        </PageHeading>
+      ) : (
+        <PageHeading title="Your classes" />
+      )}
       {goOver && <WorthGoingOver {...goOver} />}
       {classes.map((of) => (
         <ClassCard key={of.id} of={of} />
       ))}
-      <NewClass />
+      <NewClass first={none} />
     </ClassroomPage>
   );
 }
@@ -82,63 +97,6 @@ function WorthGoingOver({ class: of, assignment, missed }: GoOver) {
               See their answers
             </Link>
           </Button>
-        </CardBody>
-      </section>
-    </Card>
-  );
-}
-
-/** Before there's a class: the labs, each a way in. */
-function FirstLab() {
-  return (
-    <ClassroomPage current="Classes">
-      <PageHeading title="Assign your first lab">
-        <p>
-          Choose an activity and send your class its link. What they answer shows up here, question
-          by question.
-        </p>
-      </PageHeading>
-      <div className="grid gap-5 md:grid-cols-2">
-        {LABS.map((lab) => (
-          <LabOffer key={lab.id} lab={lab} />
-        ))}
-      </div>
-    </ClassroomPage>
-  );
-}
-
-function LabOffer({ lab }: { lab: Lab }) {
-  return (
-    <Card asChild flush>
-      <section>
-        <img
-          src={lab.image.src}
-          alt={lab.image.alt}
-          width={1200}
-          height={750}
-          className="aspect-[19/10] w-full object-cover"
-        />
-        <CardBody size="lg" className="flex-1">
-          <div className="flex flex-col gap-2">
-            <CardTitle size="lg" text={lab.summary}>
-              {lab.title}
-            </CardTitle>
-            <p className="text-muted-foreground">
-              {count(lab.activities.length, "activity", "activities")}, {lab.textbook}
-            </p>
-          </div>
-          <div className="mt-auto flex flex-wrap gap-2">
-            <Button asChild variant="main" size="lg">
-              <Link to="/classroom/labs" hash={lab.id}>
-                Choose an activity
-              </Link>
-            </Button>
-            <Button asChild size="lg">
-              <PageAnchor link={stepLink(lab, lab.activities[0], 0)} target="_blank">
-                Try it yourself
-              </PageAnchor>
-            </Button>
-          </div>
         </CardBody>
       </section>
     </Card>

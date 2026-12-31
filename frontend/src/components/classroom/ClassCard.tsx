@@ -298,8 +298,11 @@ function DeleteClass({ of, onDone }: { of: LabClass; onDone: () => void }) {
   );
 }
 
-/** The button that opens the form for a new class, and the form. */
-export function NewClass() {
+/**
+ * The button that opens the form for a new class, and the form. For the `first` class the form
+ * is open already, with nothing to cancel.
+ */
+export function NewClass({ first }: { first: boolean }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState(NO_CLASS);
   const [names, setNames] = useState(false);
@@ -310,11 +313,11 @@ export function NewClass() {
     setNames(false);
     forget();
   }
-  if (!open) {
+  if (!open && !first) {
     return (
       <Button className="self-start" onClick={() => setOpen(true)}>
         <PlusIcon />
-        Add a class
+        Add another class
       </Button>
     );
   }
@@ -326,7 +329,7 @@ export function NewClass() {
           if (await run(() => createClass({ data: { ...classInput(text), names } }))) close();
         }}
       >
-        <CardTitle>A new class</CardTitle>
+        <CardTitle>{first ? "Your first class" : "A new class"}</CardTitle>
         <div className="grid gap-4 md:grid-cols-2">
           <ClassFields value={text} onChange={setText} autoFocus />
         </div>
@@ -336,7 +339,7 @@ export function NewClass() {
           busy={busy}
           disabled={!text.name.trim()}
           problem={problem}
-          onCancel={close}
+          onCancel={first ? undefined : close}
         />
       </form>
     </Card>

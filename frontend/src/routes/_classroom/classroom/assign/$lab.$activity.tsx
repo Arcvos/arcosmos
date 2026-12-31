@@ -20,7 +20,8 @@ import { pageHead } from "#/lib/site";
 import { assignActivity, createClass } from "#/server/classroom";
 
 // Assigning an activity: to which class, by when, and then the link to send them. The class
-// it was opened from is chosen already (`class`, its id).
+// it was opened from is chosen already (`class`, its id), and so is a professor's only class.
+// With several, they choose: a class is never picked for them.
 export const Route = createFileRoute("/_classroom/classroom/assign/$lab/$activity")({
   validateSearch: (search: Record<string, unknown>): { class?: string } => ({
     class: typeof search.class === "string" ? search.class : undefined,
@@ -70,6 +71,8 @@ interface Made {
 
 /** The choice of a class that isn't there yet. */
 const NEW = "new";
+/** No class chosen yet. */
+const NONE = "";
 
 function AssignForm({
   lab,
@@ -83,9 +86,11 @@ function AssignForm({
   const classes = useClasses();
   const { class: from } = Route.useSearch();
   const id = useId();
-  const [chosen, setChosen] = useState(
-    () => (classes.find((c) => c.id === from) ?? classes[0])?.id ?? NEW,
-  );
+  const [chosen, setChosen] = useState(() => {
+    if (classes.length === 0) return NEW;
+    if (classes.length === 1) return classes[0].id;
+    return classes.find((c) => c.id === from)?.id ?? NONE;
+  });
   const [text, setText] = useState(NO_CLASS);
   const [names, setNames] = useState(false);
   const [dueOn, setDueOn] = useState("");
@@ -94,6 +99,8 @@ function AssignForm({
   const existing = classes.find((c) => c.id === chosen);
 
   async function submit() {
+    // The browser asks for a class before this runs (`required`).
+    if (chosen === NONE) return;
     const into = existing ?? { ...classInput(text), names };
     let classId = existing?.id;
     if (!classId) {
@@ -132,7 +139,7 @@ function AssignForm({
       {classes.length > 0 && (
         <Field
           id={`${id}-class`}
-          label="Assign to"
+          label="Assign to one class"
           note={
             existing?.names
               ? "Students in this class type their name to start. Each class gets a link of its own."
@@ -142,9 +149,13 @@ function AssignForm({
           <Select
             id={`${id}-class`}
             value={chosen}
+            required
             aria-describedby={`${id}-class-note`}
             onChange={(event) => setChosen(event.target.value)}
           >
+            <option value={NONE} disabled hidden>
+              Choose a class
+            </option>
             {classes.map((c) => (
               <option key={c.id} value={c.id}>
                 {classLine(c)}
@@ -156,6 +167,12 @@ function AssignForm({
       )}
       {chosen === NEW && (
         <>
+          {classes.length === 0 && (
+            <p className="leading-relaxed text-muted-foreground">
+              You have no classes yet, so this adds your first and assigns the activity to it alone.
+              You can add your other classes afterward.
+            </p>
+          )}
           <ClassFields value={text} onChange={setText} />
           <AskForNames on={names} onChange={setNames} />
         </>

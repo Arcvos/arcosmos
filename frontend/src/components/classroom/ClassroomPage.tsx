@@ -49,8 +49,8 @@ export function ClassroomPage({
 }: {
   /** Which of the header's two places this page is in, or none. */
   current: "Classes" | "Labs" | null;
-  /** Offers to assign a lab, from the header. */
-  assign?: boolean;
+  /** Offers to assign a lab, from the header: to the class with this id, or to one they choose. */
+  assign?: boolean | string;
   children: React.ReactNode;
 }) {
   return (
@@ -75,7 +75,10 @@ export function ClassroomPage({
           <div className="ml-auto flex items-center gap-3">
             {assign && (
               <Button asChild variant="main" size="lg" className="hidden sm:inline-flex">
-                <Link to="/classroom/labs">
+                <Link
+                  to="/classroom/labs"
+                  search={typeof assign === "string" ? { class: assign } : {}}
+                >
                   <PlusIcon />
                   Assign a lab
                 </Link>

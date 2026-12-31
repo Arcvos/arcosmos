@@ -4447,7 +4447,10 @@ below). Nothing is charged for; the keys and the dashboard are for approved inst
   - **The pages** (`routes/_classroom/`, `components/classroom/`, app label `classroom`):
     - `/classroom`: the classes, each assignment's figures (students who started, finished, the
       question missed most), and the one question worth going over in class (`insight.ts`: from
-      5 answers, a third of them wrong, due within 14 days);
+      5 answers, a third of them wrong, due within 14 days). With no class yet, it opens on adding
+      them, not on the labs. **Classes are the top level, and every assignment is within one** (the
+      user, 2026-12-31): anything that assigns a lab names its class, and with several classes
+      the form has the professor choose, never choosing for them;
     - `/classroom/labs`: every lab's activities, to preview, assign, or print the key;
     - `/classroom/assign/<lab>/<activity>`: the form, then the link to copy;
     - `/classroom/assignments/<id>`: one assignment's results, question by question, each
