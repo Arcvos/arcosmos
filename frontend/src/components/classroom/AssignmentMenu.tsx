@@ -6,7 +6,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { CalendarIcon, HistoryIcon, LockIcon, LockOpenIcon, TrashIcon } from "lucide-react";
 import type { Assignment } from "api/rpc";
 import { Card, CardTitle } from "#/components/ui/card";
-import { Field, Input } from "#/components/ui/input";
+import { DatePicker } from "#/components/ui/date-picker";
+import { Field } from "#/components/ui/input";
 import { deleteAssignment, updateAssignment } from "#/server/classroom";
 import { FINISH_LATER, count } from "./format";
 import { ConfirmDelete, FormButtons } from "./forms";
@@ -89,13 +90,12 @@ function DueDate({ assignment, onDone }: FormProps) {
           label="Due date"
           note="Leave it empty for none. Students see it when they open the lab, and late answers still count."
         >
-          <Input
+          <DatePicker
             id={id}
-            type="date"
             value={dueOn}
             autoFocus
             aria-describedby={`${id}-note`}
-            onChange={(event) => setDueOn(event.target.value)}
+            onChange={setDueOn}
           />
         </Field>
         <FormButtons label="Save" busy={busy} problem={problem} onCancel={onDone} />

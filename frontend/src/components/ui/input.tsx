@@ -49,7 +49,7 @@ export function Field({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={id} className="text-sm font-semibold">
+        <label id={`${id}-label`} htmlFor={id} className="text-sm font-semibold">
           {label}
         </label>
         {hint && <span className="text-xs text-muted-foreground tabular-nums">{hint}</span>}

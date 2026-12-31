@@ -95,9 +95,10 @@ does, and read the same whichever way it's set: only the switch moves.
   off, …".
 - What only matters once it's on goes inside it, and shows only then.
 
-**Forms.** `<Field>` around an `<Input>`, a `<Select>` or a `<Textarea>`: it gives the label, a
+**Forms.** `<Field>` around an `<Input>`, a `<Select>`, a `<DatePicker>` or a `<Textarea>`: it gives the label, a
 few words beside it (`hint`), a sentence under the field (`note`) and the error (`problem`). A form's
-button is `lg`, as tall as its fields. Why it didn't go is a `<Problem>` beside it.
+button is `lg`, as tall as its fields. Why it didn't go is a `<Problem>` beside it. A day is a
+`<DatePicker>`, never an `<input type="date">`, whose calendar is the browser's own.
 
 **Values.** `<Facts>` for a list of them, `<Table>` for rows to compare. Rows with a picture or
 buttons in them, too full for a table on a phone, are a list under `LIST_HEAD`, each a `LIST_ROW`

@@ -11,6 +11,7 @@ import { useAction } from "#/components/classroom/useAction";
 import { PageAnchor } from "#/components/labs/LabStep";
 import { Button } from "#/components/ui/button";
 import { Switch } from "#/components/ui/controls";
+import { DatePicker } from "#/components/ui/date-picker";
 import { Field, Input, Select } from "#/components/ui/input";
 import { Problem } from "#/components/ui/message";
 import { List } from "#/components/ui/prose";
@@ -182,12 +183,11 @@ function AssignForm({
         label="Due date (optional)"
         note="Students see it when they open the lab. Late answers still count."
       >
-        <Input
+        <DatePicker
           id={`${id}-due`}
-          type="date"
           value={dueOn}
           aria-describedby={`${id}-due-note`}
-          onChange={(event) => setDueOn(event.target.value)}
+          onChange={setDueOn}
         />
       </Field>
       <Switch

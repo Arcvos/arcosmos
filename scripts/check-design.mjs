@@ -5,7 +5,7 @@
 //   with the shared panel, and the list of apps (app-list.ts) and the apps' pages are the same.
 // - Cards: each is a <Card>, so its corners, its space and its title are the shared ones.
 // - Buttons: each is a <Button>, or takes its look from ui/looks.ts or ui/controls.tsx, and so
-//   does a link drawn as one. Sliders and checkboxes are the shared ones.
+//   does a link drawn as one. Sliders, checkboxes and date pickers are the shared ones.
 // - The glass behind a card or a label is the shared one.
 // - Text sizes, corners, colors and weights are the ones styles.css names, in sentence case.
 //
@@ -171,6 +171,7 @@ const BOX = /(?:^|[\s"'`])(?:border(?:-(?!b\b|t\b|l\b|r\b|transparent)[^\s"'`]+)
 /** The shared control for each kind of input. */
 const CONTROLS = { range: 'Slider', checkbox: 'ToggleButton', radio: 'SEGMENTS and segment' }
 
+
 const problems = []
 const found = []
 /** Notes a broken rule, at a place in the file where it has one. */
@@ -293,6 +294,11 @@ for (const file of held) {
   for (const match of text.matchAll(/<input(?=[\s>])/g)) {
     const type = /\btype="(range|checkbox|radio)"/.exec(openingTag(text, match.index))?.[1]
     if (type) report(file, 'control', `its own ${type} input; use ui/controls.tsx's ${CONTROLS[type]}`, match.index)
+  }
+  for (const match of text.matchAll(/<[iI]nput(?=[\s>])/g)) {
+    if (/\btype="date"/.test(openingTag(text, match.index))) {
+      report(file, 'control', "the browser's own date input; use ui/date-picker.tsx's DatePicker", match.index)
+    }
   }
   // Where it's used, not where it's imported.
   for (const match of text.matchAll(/(?<=\bcn\(\s*|className=\{)PANEL\b|(?<=["\s])rounded-2xl border bg-card\b/g)) {

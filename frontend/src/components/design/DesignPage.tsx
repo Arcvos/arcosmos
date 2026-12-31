@@ -39,6 +39,7 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
 import { Facts, FINE_PRINT, GroupLabel } from "#/components/ui/facts";
+import { DatePicker } from "#/components/ui/date-picker";
 import { Field, Input, Select } from "#/components/ui/input";
 import {
   CHIP,
@@ -497,6 +498,7 @@ function Fields() {
   const [on, setOn] = useState(true);
   const [step, setStep] = useState(4);
   const [asked, setAsked] = useState(true);
+  const [day, setDay] = useState("");
   return (
     <PageSection id="fields" title="Fields and choices">
       <div className="grid gap-5 sm:grid-cols-2">
@@ -516,6 +518,9 @@ function Fields() {
               <option>Select</option>
               <option>Another choice</option>
             </Select>
+          </Field>
+          <Field id="design-date" label="A day">
+            <DatePicker id="design-date" value={day} onChange={setDay} />
           </Field>
           <Field id="design-message" label="More than a line">
             <Textarea id="design-message" placeholder="Textarea" />
